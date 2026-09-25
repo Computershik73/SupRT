@@ -1,0 +1,10 @@
+* text=auto
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.sln text eol=crlf
+*.csproj text eol=crlf
+*.pfx binary
+*.png binary
+*.jpg binary
+*.der binary
+*.lib binary

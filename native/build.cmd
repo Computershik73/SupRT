@@ -92,7 +92,7 @@ for %%f in (WaCore LovitWebP LovitLottie) do (
   if exist "%BUILD%\%%f.pdb" copy /y "%BUILD%\%%f.pdb" "%OUT%\" > nul
 )
 if /i "%PLAT%"=="desktop" (
-  for %%f in ("%BUILD%\tools\*.exe") do copy /y "%%f" "%OUT%\" > nul
+  for %%f in ("%BUILD%\*.exe") do copy /y "%%f" "%OUT%\" > nul
 )
 
 echo.

@@ -29,6 +29,9 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
 
+# Every DLL/EXE lands next to the others (build.cmd stages them from here).
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
 set(TP ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 set(BAILEYS ${TP}/BaileysCPP)
 
@@ -65,7 +68,7 @@ if(WA_PLATFORM STREQUAL "wp81")
   # API-set import library covers the allowed subset.
   string(APPEND WA_DLL_LINK_FLAGS
     " /NODEFAULTLIB:kernel32.lib /NODEFAULTLIB:ole32.lib /NODEFAULTLIB:user32.lib"
-    " /NODEFAULTLIB:advapi32.lib")
+    " /NODEFAULTLIB:advapi32.lib /NODEFAULTLIB:msvcrt.lib /NODEFAULTLIB:msvcprt.lib /NODEFAULTLIB:vcruntime.lib /NODEFAULTLIB:ucrt.lib")
 endif()
 if(NOT WA_PLATFORM STREQUAL "desktop")
   # CMake would add kernel32.lib user32.lib ... to every link: an app

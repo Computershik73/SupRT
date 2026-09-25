@@ -216,3 +216,54 @@ BOOL WINAPI CertFreeCertificateContext(PCCERT_CONTEXT context)
     (void)context;
     return TRUE;
 }
+
+/* ---------------------------------------------- x86 emulator: thread pool */
+
+#if defined(_M_IX86)
+/* The x86 static STL imports these directly (on ARM it looks them up at run
+ * time); the emulator's API sets do not have them. The STL only uses them to
+ * back optional features and copes with a NULL pool object. */
+PTP_TIMER WINAPI CreateThreadpoolTimer(PTP_TIMER_CALLBACK callback, PVOID context, PTP_CALLBACK_ENVIRON environ)
+{
+    (void)callback; (void)context; (void)environ;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return NULL;
+}
+
+VOID WINAPI SetThreadpoolTimer(PTP_TIMER timer, PFILETIME due, DWORD period, DWORD window)
+{
+    (void)timer; (void)due; (void)period; (void)window;
+}
+
+VOID WINAPI WaitForThreadpoolTimerCallbacks(PTP_TIMER timer, BOOL cancel)
+{
+    (void)timer; (void)cancel;
+}
+
+VOID WINAPI CloseThreadpoolTimer(PTP_TIMER timer)
+{
+    (void)timer;
+}
+
+PTP_WAIT WINAPI CreateThreadpoolWait(PTP_WAIT_CALLBACK callback, PVOID context, PTP_CALLBACK_ENVIRON environ)
+{
+    (void)callback; (void)context; (void)environ;
+    SetLastError(ERROR_NOT_SUPPORTED);
+    return NULL;
+}
+
+VOID WINAPI SetThreadpoolWait(PTP_WAIT wait, HANDLE handle, PFILETIME timeout)
+{
+    (void)wait; (void)handle; (void)timeout;
+}
+
+VOID WINAPI CloseThreadpoolWait(PTP_WAIT wait)
+{
+    (void)wait;
+}
+
+VOID WINAPI FreeLibraryWhenCallbackReturns(PTP_CALLBACK_INSTANCE instance, HMODULE module)
+{
+    (void)instance; (void)module;
+}
+#endif

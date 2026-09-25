@@ -3,12 +3,14 @@
 #include "client.h"
 
 #include "IXNetConfig.h"
+#include <ixwebsocket/IXNetSystem.h>
 
 namespace wacore {
 
 namespace fs = std::filesystem;
 
 Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dataDir)), options_(std::move(options)) {
+  ix::initNetSystem();  // WSAStartup: IXWebSocket leaves it to the application
   fs::create_directories(dataDir_);
   store_ = std::make_unique<Store>(dataDir_ / "store.db");
   auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
