@@ -11,6 +11,19 @@
 
 С WhatsApp и Meta не связано.
 
+Разработчик: Computershik —
+[Telegram-канал](https://t.me/cmplog) ·
+[профиль на 4PDA](https://4pda.to/forum/index.php?showuser=4458524) ·
+[поддержать финансово](https://pay.cloudtips.ru/p/83821e32).
+
+## Благодарности
+
+Спасибо [@iarchep](https://github.com/IarChep) за
+[BaileysCPP](https://github.com/IarChep/BaileysCPP) — порт Baileys на C++,
+который реализует здесь весь протокол WhatsApp: вход, Signal, сообщения,
+медиа, историю и группы. Без этой библиотеки клиента для Windows Phone
+не было бы.
+
 ## Что работает
 
 **Вход.** QR-код на экране или код привязки по номеру телефона. Сессия

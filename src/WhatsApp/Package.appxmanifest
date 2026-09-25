@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
-  <Identity Name="ru.computershik.whatsappwp" Publisher="CN=Computershik" Version="0.1.0.7" />
+  <Identity Name="ru.computershik.whatsappwp" Publisher="CN=Computershik" Version="0.1.0.8" />
   <mp:PhoneIdentity PhoneProductId="7b3e6a12-4c59-4d2e-9e0a-1f6c3b8d2a71" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>WhatsApp WP</DisplayName>

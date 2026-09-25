@@ -21,10 +21,40 @@
                 <TextBlock x:Name="VersionText" FontSize="20" />
                 <TextBlock x:Name="CoreText" Style="{StaticResource HintStyle}" Margin="0,4,0,0" />
 
-                <TextBlock Style="{StaticResource HintStyle}" Margin="0,16,0,0">
-                    <Run Text="Неофициальный клиент WhatsApp для Windows Phone 8.1 и Windows 10. С WhatsApp и Meta не связан." />
-                    <LineBreak /><LineBreak />
-                    <Run Text="Протокол — BaileysCPP (C++-порт Baileys). Шифрование соединения, разбор WebP, движущиеся стикеры и потоковое видео — из клиента «Ловит» для Windows Phone." />
+                <TextBlock TextWrapping="Wrap" Margin="0,16,0,16">
+                    Неофициальный клиент WhatsApp для Windows Phone 8.1 и Windows 10.
+                    Приложение не связано с WhatsApp и Meta.
+                </TextBlock>
+
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,16">
+                    Разработчик: Computershik
+                </TextBlock>
+
+                <!-- Ссылки разработчика — те же, что в «Ловите». -->
+                <TextBlock>
+                    <Hyperlink NavigateUri="https://t.me/cmplog">Telegram-канал разработчика</Hyperlink>
+                </TextBlock>
+                <TextBlock>
+                    <Hyperlink NavigateUri="https://4pda.to/forum/index.php?showuser=4458524">Профиль на 4PDA</Hyperlink>
+                </TextBlock>
+                <TextBlock Margin="0,0,0,16">
+                    <Hyperlink NavigateUri="https://pay.cloudtips.ru/p/83821e32">Поддержать финансово</Hyperlink>
+                </TextBlock>
+
+                <TextBlock Text="благодарности" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock TextWrapping="Wrap" Margin="0,0,0,4">
+                    Спасибо @iarchep за библиотеку BaileysCPP — порт Baileys на C++,
+                    на котором держится весь протокол WhatsApp в этом приложении.
+                </TextBlock>
+                <TextBlock>
+                    <Hyperlink NavigateUri="https://github.com/IarChep/BaileysCPP">github.com/IarChep/BaileysCPP</Hyperlink>
+                </TextBlock>
+                <TextBlock Margin="0,0,0,16">
+                    <Hyperlink NavigateUri="https://github.com/IarChep">@iarchep на GitHub</Hyperlink>
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HintStyle}">
+                    <Run Text="Шифрование соединения, разбор WebP, движущиеся стикеры и потоковое видео — из клиента «Ловит» для Windows Phone." />
                     <LineBreak /><LineBreak />
                     <Run Text="Сторонние библиотеки: BaileysCPP, protobuf, mbedTLS, IXWebSocket, yyjson, Monocypher, opus, SQLite, zlib, qrcodegen, stb, libwebp, rlottie, OpenSSL." />
                 </TextBlock>
