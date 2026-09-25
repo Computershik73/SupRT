@@ -147,13 +147,24 @@ CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 
 Store::Batch::Batch(Store& s) : s_(s) {
   s_.mtx_.lock();
-  s_.exec("BEGIN");
+  try {
+    s_.exec("BEGIN");
+  } catch (...) {
+    s_.mtx_.unlock();
+    throw;
+  }
 }
 
 Store::Batch::~Batch() {
+  // A failed COMMIT (disk full) must not leave the transaction open: every
+  // later BEGIN would fail, and the history would stop being stored.
   try {
     s_.exec("COMMIT");
   } catch (...) {
+    try {
+      s_.exec("ROLLBACK");
+    } catch (...) {
+    }
   }
   s_.mtx_.unlock();
 }
@@ -219,8 +230,11 @@ ON CONFLICT(chat,id) DO UPDATE SET
   }
   {
     Stmt last(db_, R"sql(
-UPDATE chats SET last_ts=?2, last_id=?3, last_from_me=?4, last_sender=?5, last_preview=?6, last_kind=?7,
-  last_status=?8 WHERE jid=?1 AND (last_ts < ?2 OR (last_ts = ?2 AND (last_id IS NULL OR last_id <= ?3)))
+UPDATE chats SET last_ts=MAX(last_ts, ?2), last_id=?3, last_from_me=?4, last_sender=?5, last_preview=?6,
+  last_kind=?7, last_status=?8
+WHERE jid=?1 AND (last_id IS NULL OR last_id = ?3 OR
+  NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat=?1 AND m.id=chats.last_id AND
+              (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3))))
 )sql");
     last.bind(1, r.chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, r.sender);
     last.bind(6, previewOf(r)).bind(7, r.kind).bind(8, r.status).run();
@@ -361,13 +375,18 @@ void Store::upsertChat(const ChatPatch& p) {
 UPDATE chats SET
   name=COALESCE(?2, name), unread=COALESCE(?3, unread), archived=COALESCE(?4, archived),
   pinned=COALESCE(?5, pinned), muted_until=COALESCE(?6, muted_until), ephemeral=COALESCE(?7, ephemeral),
-  last_ts=MAX(last_ts, COALESCE(?8, 0)), read_only=COALESCE(?9, read_only)
+  last_ts=CASE WHEN last_id IS NULL THEN MAX(last_ts, COALESCE(?8, 0)) ELSE last_ts END,
+  read_only=COALESCE(?9, read_only)
 WHERE jid=?1
 )sql");
   st.bind(1, p.jid).bindOpt(2, p.name).bindOpt(3, p.unread).bindOpt(4, p.archived).bindOpt(5, p.pinned);
   st.bindOpt(6, p.mutedUntil).bindOpt(7, p.ephemeral).bindOpt(8, p.ts).bindOpt(9, p.readOnly).run();
   if (p.unread && *p.unread == 0) {
     Stmt m(db_, "UPDATE messages SET unread=0 WHERE chat=? AND unread=1");
+    m.bind(1, p.jid).run();
+  }
+  if (p.markedUnread) {
+    Stmt m(db_, "UPDATE chats SET unread=MAX(unread, 1) WHERE jid=?");
     m.bind(1, p.jid).run();
   }
 }
@@ -402,6 +421,13 @@ std::vector<MessageRef> Store::takeUnread(const std::string& chat, int limit) {
   Stmt c(db_, "UPDATE chats SET unread=0 WHERE jid=?");
   c.bind(1, chat).run();
   return out;
+}
+
+int Store::unreadCount(const std::string& chat) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Stmt q(db_, "SELECT unread FROM chats WHERE jid=?");
+  q.bind(1, chat);
+  return q.step() ? static_cast<int>(q.num(0)) : 0;
 }
 
 // --------------------------------------------------------------- contacts

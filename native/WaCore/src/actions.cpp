@@ -212,9 +212,29 @@ void Client::forwardMessages(const JsonIn& req) {
 }
 
 void Client::markRead(const std::string& chat) {
+  const int count = store_->unreadCount(chat);
   const std::vector<MessageRef> unread = store_->takeUnread(chat, 200);
   emitChat(chat);
-  if (unread.empty()) return;
+  if (unread.empty()) {
+    if (count == 0) return;
+    // Unread by the count from history (or "marked unread" on the phone),
+    // without messages of ours to send receipts for: mark the chat read
+    // through app state, which the phone follows too.
+    auto s = socket();
+    wa::utils::ChatModification mod;
+    mod.markRead = true;
+    if (auto last = store_->lastMessage(chat)) {
+      wa::utils::LastMessage lm;
+      lm.key.remoteJid = chat;
+      lm.key.id = last->id;
+      lm.key.fromMe = last->fromMe;
+      if (!last->fromMe && chat.find("@g.us") != std::string::npos) lm.key.participant = last->sender;
+      lm.messageTimestamp = last->ts;
+      mod.lastMessages.push_back(lm);
+    }
+    s->chatModify(mod, chat);
+    return;
+  }
   auto s = socket();
   std::vector<wa::WAMessageKey> keys;
   const bool group = chat.find("@g.us") != std::string::npos;

@@ -36,7 +36,7 @@ namespace WhatsApp.Pages
         private ScrollViewer _scroller;
         private MessageItem _replyTo, _editing;
         private DateTime _lastComposing = DateTime.MinValue;
-        private DispatcherTimer _pauseTyping, _markRead;
+        private DispatcherTimer _pauseTyping, _markRead, _historyReload;
         private MessageItem _playing;
         private string _presence = "";
         private int _participants;
@@ -53,6 +53,16 @@ namespace WhatsApp.Pages
                 _pauseTyping.Stop();
                 await Try(() => WaClient.Current.SendPresenceAsync(_chat, "paused"));
                 _lastComposing = DateTime.MinValue;
+            };
+
+            // История с телефона приходит пачками и событий на каждое
+            // сообщение не даёт: после паузы перечитываем последнюю страницу,
+            // если человек внизу и ничего не листает.
+            _historyReload = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            _historyReload.Tick += async (s, e) =>
+            {
+                _historyReload.Stop();
+                if (NearEnd && !_loadingOlder) await LoadLatestAsync();
             };
 
             // Прочитанным отмечаем не на каждое пришедшее, а раз в секунду.
@@ -78,6 +88,7 @@ namespace WhatsApp.Pages
             c.PresenceChanged += OnPresence;
             c.ChatChanged += OnChatChanged;
             c.StateChanged += OnState;
+            c.HistorySynced += OnHistory;
 
             MessageBubble.MediaTapped += OnMediaTapped;
             MessageBubble.MenuRequested += OnMessageMenu;
@@ -102,6 +113,7 @@ namespace WhatsApp.Pages
             c.PresenceChanged -= OnPresence;
             c.ChatChanged -= OnChatChanged;
             c.StateChanged -= OnState;
+            c.HistorySynced -= OnHistory;
 
             MessageBubble.MediaTapped -= OnMediaTapped;
             MessageBubble.MenuRequested -= OnMessageMenu;
@@ -111,6 +123,7 @@ namespace WhatsApp.Pages
             Player.Stop();
             _pauseTyping.Stop();
             _markRead.Stop();
+            _historyReload.Stop();
             if (_lastComposing != DateTime.MinValue)
             {
                 var ignored = Try(() => c.SendPresenceAsync(_chat, "paused"));
@@ -217,6 +230,12 @@ namespace WhatsApp.Pages
         private void OnState(string state)
         {
             UpdateSubtitle();
+        }
+
+        private void OnHistory(JsonObject e)
+        {
+            _historyReload.Stop();
+            _historyReload.Start();
         }
 
         private void OnChatChanged(JsonObject o)

@@ -27,7 +27,6 @@ namespace WhatsApp.Pages
         private readonly Dictionary<string, ChatItem> _byJid = new Dictionary<string, ChatItem>();
         private readonly DispatcherTimer _reload;
         private string _search = "";
-        private bool _loaded;
 
         public MainPage()
         {
@@ -61,8 +60,9 @@ namespace WhatsApp.Pages
             c.PresenceChanged += OnPresence;
             c.AvatarChanged += OnAvatarChanged;
             OnState(c.State);
-            if (!_loaded || e.NavigationMode != NavigationMode.Back) await ReloadAsync();
-            _loaded = true;
+            // Всегда: пока открыт чат, подписки сняты, и за это время чаты
+            // менялись (прочитали, пришли сообщения).
+            await ReloadAsync();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)

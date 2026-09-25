@@ -21,6 +21,15 @@ namespace WhatsApp.Pages
             InitializeComponent();
         }
 
+        /// <summary>
+        /// Фокус — самой странице: иначе на столе его забирает поле номера, а
+        /// человеку в первую очередь нужен QR-код, не клавиатура.
+        /// </summary>
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Focus(FocusState.Programmatic);
+        }
+
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);

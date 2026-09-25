@@ -23,6 +23,7 @@ struct ChatPatch {
   std::string jid;
   std::optional<std::string> name;
   std::optional<int> unread;        // absolute
+  bool markedUnread = false;        // "mark as unread": at least one
   std::optional<bool> archived;
   std::optional<bool> pinned;
   std::optional<int64_t> mutedUntil;  // ms
@@ -80,6 +81,7 @@ class Store {
   bool chatExists(const std::string& jid);
   // Unread incoming messages of a chat (newest first), then clears the count.
   std::vector<MessageRef> takeUnread(const std::string& chat, int limit);
+  int unreadCount(const std::string& chat);
 
   void upsertContact(const ContactPatch& patch);
   std::string displayName(const std::string& jid);

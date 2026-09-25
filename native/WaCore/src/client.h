@@ -97,7 +97,7 @@ class Client {
   void onReaction(const wa::MessagesReaction& u);
   void onDelete(const wa::MessagesDelete& u);
   void onHistory(const wa::MessagingHistorySet& h);
-  void onChats(const std::vector<wa::Chat>& chats);
+  void onChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras = nullptr);
   void onContacts(const std::vector<wa::Contact>& contacts);
   void onGroups(const std::vector<wa::GroupMetadata>& groups);
   void onPresence(const wa::PresenceUpdate& p);
@@ -108,6 +108,9 @@ class Client {
   std::string normalize(const std::string& jid, const std::string& alt = {});
   void rememberLid(const std::string& lid, const std::string& pn);
   std::string chatOf(const wa::WAMessageKey& key);
+  bool isMe(const std::string& jid);
+  // Normalizes the parts of a row the store keeps as JIDs (quoted author).
+  void fixRow(MessageRow& row);
   std::string senderOf(const wa::WAMessageKey& key, const std::string& chat);
 
   std::optional<wa::WAMessage> loadMessage(const std::string& chat, const std::string& id);

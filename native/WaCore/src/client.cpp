@@ -5,6 +5,8 @@
 #include "IXNetConfig.h"
 #include <ixwebsocket/IXNetSystem.h>
 
+#include <cstdlib>
+
 namespace wacore {
 
 namespace fs = std::filesystem;
@@ -115,13 +117,20 @@ wa::auth::Config Client::makeConfig() {
 void Client::run() {
   // WhatsApp refuses stale clients (405): take the current WA Web version
   // before connecting, and keep it for when the fetch fails.
-  auto refreshVersion = [this] {
-    if (auto v = wa::socket::fetchLatestWaWebVersion("SYSTEM")) {
+  // At most twice a day: where WhatsApp is blocked the fetch only times out,
+  // and the first connection attempt should not wait for it.
+  auto refreshVersion = [this](bool force) {
+    const std::string at = store_->kvGet("waVersionAt");
+    const int64_t last = at.empty() ? 0 : std::atoll(at.c_str());
+    if (!force && nowSeconds() - last < 12 * 3600) return;
+    if (auto v = wa::socket::fetchLatestWaWebVersion("SYSTEM", 5)) {
       store_->kvSet("waVersion", std::to_string((*v)[0]) + "." + std::to_string((*v)[1]) + "." +
                                      std::to_string((*v)[2]));
+      store_->kvSet("waVersionAt", std::to_string(nowSeconds()));
     }
   };
-  refreshVersion();
+  state("connecting");
+  refreshVersion(false);
 
   int failures = 0;
   for (;;) {
@@ -190,9 +199,25 @@ void Client::run() {
       continue;
     }
 
+    if (next == wa::socket::NextAction::Exit && reason == wa::socket::kTimedOut && !registered()) {
+      // "QR refs attempts ended": nobody scanned the codes of this
+      // connection. The login screen is still showing — start over with
+      // fresh codes instead of leaving it on a dead one.
+      failures = 0;
+      continue;
+    }
+
     if (next == wa::socket::NextAction::Exit) {
+      if (reason == 405) {
+        // Stale client version: with a newer one from WA Web, try again.
+        const std::string before = store_->kvGet("waVersion");
+        refreshVersion(true);
+        if (store_->kvGet("waVersion") != before) {
+          state("waiting", reason, "client version updated");
+          continue;
+        }
+      }
       state("closed", reason, lastError);
-      if (reason == 405) refreshVersion();
       // Wait for the app to ask again (reconnectNow) or to stop.
       std::unique_lock<std::mutex> lk(runMtx_);
       runCv_.wait(lk, [this] { return stopping_ || wakeUp_; });
@@ -301,7 +326,7 @@ void Client::hook(Socket& s) {
   s.ev.on<MessagesDelete>([this](const MessagesDelete& u) { onDelete(u); });
   s.ev.on<MessagingHistorySet>([this](const MessagingHistorySet& h) { onHistory(h); });
   s.ev.on<ChatsUpsert>([this](const ChatsUpsert& c) { onChats(c.chats); });
-  s.ev.on<ChatsUpdate>([this](const ChatsUpdate& c) { onChats(c.updates); });
+  s.ev.on<ChatsUpdate>([this](const ChatsUpdate& c) { onChats(c.updates, &c.extras); });
   s.ev.on<ChatsDelete>([this](const ChatsDelete& c) {
     for (const auto& id : c.ids) {
       const std::string jid = normalize(id);
@@ -417,6 +442,26 @@ std::string Client::senderOf(const wa::WAMessageKey& key, const std::string& cha
   return chat;
 }
 
+bool Client::isMe(const std::string& jid) {
+  if (jid.empty()) return false;
+  // Only from the live socket: events arrive while it exists, and taking
+  // authMtx_ here (inside a store batch) would invert the lock order of run().
+  std::optional<wa::auth::Me> me;
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (sock_) me = sock_->user();
+  }
+  if (!me) return false;
+  const std::string j = wa::binary::jidNormalizedUser(jid);
+  return j == wa::binary::jidNormalizedUser(me->id) || (me->lid && j == wa::binary::jidNormalizedUser(*me->lid));
+}
+
+void Client::fixRow(MessageRow& row) {
+  if (row.quotedSender.empty()) return;
+  // Our own messages are quoted with our JID (or LID): the app shows "Вы".
+  row.quotedSender = isMe(row.quotedSender) ? std::string() : normalize(row.quotedSender);
+}
+
 // ----------------------------------------------------------------- events
 
 void Client::emitChat(const std::string& chat) {
@@ -439,6 +484,7 @@ void Client::onUpsert(const wa::MessagesUpsert& u) {
     if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
     const std::string sender = senderOf(m.key, chat);
     MessageRow row = makeRow(m, chat, sender);
+    fixRow(row);
     if (!m.key.fromMe && !row.pushName.empty() && !sender.empty()) {
       ContactPatch c;
       c.jid = sender;
@@ -479,6 +525,7 @@ void Client::onUpdate(const wa::MessagesUpdate& u) {
       if (auto old = loadMessage(chat, id)) {
         old->info.mutable_message()->CopyFrom(w.message());
         MessageRow row = makeRow(*old, chat, senderOf(old->key, chat));
+        fixRow(row);
         store_->upsertMessage(row, false);
       }
     }
@@ -521,8 +568,9 @@ void Client::onDelete(const wa::MessagesDelete& u) {
   }
 }
 
-void Client::onChats(const std::vector<wa::Chat>& chats) {
-  for (const wa::Chat& c : chats) {
+void Client::onChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras) {
+  for (size_t i = 0; i < chats.size(); i++) {
+    const wa::Chat& c = chats[i];
     std::string jid = c.id();
     if (wa::binary::isLidUser(jid) && !c.pnjid().empty()) rememberLid(jid, c.pnjid());
     jid = normalize(jid, c.pnjid());
@@ -530,8 +578,19 @@ void Client::onChats(const std::vector<wa::Chat>& chats) {
     ChatPatch p;
     p.jid = jid;
     if (c.has_name() && !c.name().empty()) p.name = c.name();
-    if (c.has_unreadcount()) p.unread = static_cast<int>(c.unreadcount());
-    if (c.has_markedasunread() && c.markedasunread() && (!p.unread || *p.unread == 0)) p.unread = 1;
+    // Live updates carry unreadCount as Baileys does: an increment (+1 per
+    // new message, summed by the event buffer), not a total. The store
+    // counts new messages itself (upsertMessage), so only the two absolute
+    // cases matter here: 0 = read (on the phone, too), -1 = marked unread.
+    const bool nulled = extras && i < extras->size() && (*extras)[i].unreadCountNull;
+    if (nulled) {
+      p.unread = 0;
+    } else if (c.has_unreadcount()) {
+      const int32_t n = static_cast<int32_t>(c.unreadcount());
+      if (n == 0) p.unread = 0;
+      else if (n < 0) p.markedUnread = true;
+    }
+    if (c.has_markedasunread() && c.markedasunread()) p.markedUnread = true;
     if (c.has_archived()) p.archived = c.archived();
     if (c.has_pinned()) p.pinned = c.pinned() != 0;
     if (c.has_muteendtime()) p.mutedUntil = static_cast<int64_t>(c.muteendtime());
@@ -628,6 +687,7 @@ void Client::onHistory(const wa::MessagingHistorySet& h) {
       const std::string chat = chatOf(m.key);
       if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
       MessageRow row = makeRow(m, chat, senderOf(m.key, chat));
+      fixRow(row);
       store_->upsertMessage(row, false);
       stored++;
     }
@@ -675,6 +735,7 @@ std::optional<wa::WAMessage> Client::loadMessage(const std::string& chat, const 
 void Client::storeOwn(const wa::WAMessage& msg) {
   const std::string chat = chatOf(msg.key);
   MessageRow row = makeRow(msg, chat, {});
+  fixRow(row);
   const bool isNew = store_->upsertMessage(row, false);
   emitMessage(chat, row.id, isNew, false);
   emitChat(chat);
