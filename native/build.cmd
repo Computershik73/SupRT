@@ -41,6 +41,13 @@ if not exist "%NINJA%" (
   exit /b 2
 )
 
+rem Windows fixes for BaileysCPP (native\patches): applied once. A patch that
+rem applies in reverse is already there and is skipped.
+set "BAILEYS=%HERE%\third_party\BaileysCPP"
+for %%p in ("%HERE%\patches\BaileysCPP-*.patch") do (
+  git -C "%BAILEYS%" apply --reverse --check "%%~p" > nul 2>&1 || git -C "%BAILEYS%" apply "%%~p" || goto :patchfailed
+)
+
 set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
 for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -version [17.0^,18.0^) -latest -property installationPath`) do set "VS=%%i"
 if not exist "%VS%\VC\Auxiliary\Build\vcvarsall.bat" (
@@ -103,6 +110,10 @@ exit /b 0
 
 :buildfailed
 echo build failed
+exit /b 1
+
+:patchfailed
+echo a patch in native\patches does not apply to third_party\BaileysCPP
 exit /b 1
 
 :nox64

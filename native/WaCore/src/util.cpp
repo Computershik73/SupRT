@@ -2,12 +2,52 @@
 
 #include <yyjson.h>
 
+#include <windows.h>
+
 #include <cmath>
 #include <cstdio>
 
 namespace wacore {
 
-void Json::quote(std::string_view s) {
+namespace {
+
+bool validUtf8(std::string_view s) {
+  size_t i = 0;
+  while (i < s.size()) {
+    const unsigned char c = static_cast<unsigned char>(s[i]);
+    const int extra = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xE ? 2 : (c >> 3) == 0x1E ? 3 : -1;
+    if (extra < 0) return false;                  // not a lead byte
+    if (i + extra >= s.size() && extra > 0) return false;  // cut short
+    for (int k = 1; k <= extra; k++)
+      if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
+    i += extra + 1;
+  }
+  return true;
+}
+
+// System error texts (Winsock, strerror) come in the ANSI code page, which
+// on a Russian Windows is CP1251: re-encode them rather than emit bytes the
+// app cannot decode.
+std::string fromAnsi(std::string_view s) {
+  const int wlen = MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+  if (wlen <= 0) return std::string(s);
+  std::wstring w(static_cast<size_t>(wlen), L'\0');
+  MultiByteToWideChar(CP_ACP, 0, s.data(), static_cast<int>(s.size()), w.data(), wlen);
+  const int len = WideCharToMultiByte(CP_UTF8, 0, w.data(), wlen, nullptr, 0, nullptr, nullptr);
+  std::string out(static_cast<size_t>(len), '\0');
+  WideCharToMultiByte(CP_UTF8, 0, w.data(), wlen, out.data(), len, nullptr, nullptr);
+  return out;
+}
+
+}  // namespace
+
+void Json::quote(std::string_view raw) {
+  std::string converted;
+  std::string_view s = raw;
+  if (!validUtf8(raw)) {
+    converted = fromAnsi(raw);
+    s = converted;
+  }
   out_ += '"';
   for (unsigned char c : s) {
     switch (c) {

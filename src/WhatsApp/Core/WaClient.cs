@@ -214,6 +214,7 @@ namespace WhatsApp.Core
                     Raise(StateChanged, State);
                     break;
                 case "qr":
+                    if (Qr == null) Log.Write("net", "получен QR-код для входа");
                     Qr = e.Str("code");
                     State = "qr";
                     Raise(QrReceived, Qr);
