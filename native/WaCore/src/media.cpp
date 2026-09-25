@@ -1,0 +1,222 @@
+// Media: downloads into the cache, profile pictures, and ranged reads for
+// video playback. Every request goes through IXWebSocket's HTTP client, and
+// so through LovitTls (or mbedTLS) and the proxy, like the WebSocket itself.
+#include "client.h"
+
+#include "utils/http.h"
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+
+namespace wacore {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+// Lottie stickers come wrapped (lottieStickerMessage{message{stickerMessage}}),
+// which BaileysCPP's media helpers do not unwrap: hand them the sticker.
+wa::WAMessage forDownload(const wa::WAMessage& msg) {
+  if (!msg.hasMessage()) return msg;
+  proto::Message storage;
+  const proto::Message* c = unwrapContent(&msg.message(), storage);
+  if (!c || c == &msg.message()) return msg;
+  if (!c->has_stickermessage() && !c->has_imagemessage() && !c->has_videomessage() && !c->has_audiomessage() &&
+      !c->has_documentmessage() && !c->has_ptvmessage())
+    return msg;
+  wa::WAMessage out = msg;
+  *out.info.mutable_message() = *c;
+  return out;
+}
+
+std::string extensionFor(const MessageRow& row, const wa::WAMessage& msg) {
+  if (row.kind == kind::Sticker) return row.lottie ? ".was" : ".webp";
+  if (row.kind == kind::Voice) return ".ogg";
+  try {
+    std::string ext = wa::utils::extensionForMediaMessage(msg.message());
+    if (!ext.empty()) return ext[0] == '.' ? ext : "." + ext;
+  } catch (...) {
+  }
+  if (!row.fileName.empty()) {
+    const auto dot = row.fileName.rfind('.');
+    if (dot != std::string::npos) return safeFileName(row.fileName.substr(dot));
+  }
+  return ".bin";
+}
+
+bool writeFile(const fs::path& path, const std::string& data) {
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  out.write(data.data(), static_cast<std::streamsize>(data.size()));
+  return static_cast<bool>(out);
+}
+
+}  // namespace
+
+std::string Client::downloadMedia(const std::string& chat, const std::string& id) {
+  {
+    const std::string cached = store_->mediaPath(chat, id);
+    std::error_code ec;
+    if (!cached.empty() && fs::exists(pathFromUtf8(cached), ec)) return cached;
+  }
+  // One download per message at a time: the chat page asks again while the
+  // first request is still running.
+  const std::string key = chat + "/" + id;
+  {
+    std::unique_lock<std::mutex> lk(downloadMtx_);
+    downloadCv_.wait(lk, [&] { return !downloading_.count(key); });
+    downloading_.insert(key);
+  }
+  struct Release {
+    Client* c;
+    std::string key;
+    ~Release() {
+      {
+        std::lock_guard<std::mutex> lk(c->downloadMtx_);
+        c->downloading_.erase(key);
+      }
+      c->downloadCv_.notify_all();
+    }
+  } release{this, key};
+
+  {
+    const std::string cached = store_->mediaPath(chat, id);
+    std::error_code ec;
+    if (!cached.empty() && fs::exists(pathFromUtf8(cached), ec)) return cached;
+  }
+
+  auto msg = loadMessage(chat, id);
+  if (!msg) throw std::runtime_error("no such message");
+  const MessageRow row = makeRow(*msg, chat, {});
+  const wa::WAMessage target = forDownload(*msg);
+
+  const fs::path dir = dataDir_ / "media" / safeFileName(chat);
+  fs::create_directories(dir);
+  const fs::path file = dir / (safeFileName(id) + extensionFor(row, target));
+  fs::path tmp = file;
+  tmp += ".part";
+
+  auto s = socket();
+  {
+    std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
+    if (!out) throw std::runtime_error("cannot write " + pathToUtf8(tmp));
+    s->downloadMediaMessage(target, [&](const uint8_t* d, size_t n) {
+      out.write(reinterpret_cast<const char*>(d), static_cast<std::streamsize>(n));
+    });
+    out.close();
+    if (!out) throw std::runtime_error("cannot write " + pathToUtf8(tmp));
+  }
+  std::error_code ec;
+  fs::rename(tmp, file, ec);
+  if (ec) {
+    fs::remove(tmp, ec);
+    throw std::runtime_error("cannot store the download");
+  }
+  const std::string path = pathToUtf8(file);
+  store_->setMediaPath(chat, id, path);
+  return path;
+}
+
+std::string Client::profilePicture(const std::string& jid, bool full) {
+  const fs::path dir = dataDir_ / "avatars";
+  fs::create_directories(dir);
+  const std::string base = safeFileName(jid) + (full ? "_full" : "");
+  const fs::path file = dir / (base + ".jpg");
+  const fs::path none = dir / (safeFileName(jid) + ".none");
+
+  auto ageHours = [](const fs::path& p) -> double {
+    std::error_code ec;
+    auto t = fs::last_write_time(p, ec);
+    if (ec) return 1e9;
+    return std::chrono::duration<double, std::ratio<3600>>(fs::file_time_type::clock::now() - t).count();
+  };
+  std::error_code ec;
+  if (fs::exists(file, ec) && ageHours(file) < 24) return pathToUtf8(file);
+  if (fs::exists(none, ec) && ageHours(none) < 6) return {};
+
+  std::shared_ptr<Socket> s;
+  try {
+    s = socket();
+  } catch (...) {
+    // Offline: an old picture is still the right face.
+    return fs::exists(file, ec) ? pathToUtf8(file) : std::string();
+  }
+  std::optional<std::string> url;
+  try {
+    url = s->profilePictureUrl(jid, full ? "image" : "preview");
+  } catch (const wa::WaError& e) {
+    // 401/404: hidden by privacy settings or no picture at all.
+    if (e.statusCode != 401 && e.statusCode != 404 && e.statusCode != 403) throw;
+  }
+  if (!url || url->empty()) {
+    writeFile(none, "");
+    fs::remove(file, ec);
+    return {};
+  }
+  wa::utils::HttpOptions opts;
+  opts.tlsCaFile = "SYSTEM";
+  opts.timeoutSecs = 30;
+  const wa::utils::HttpResult r = wa::utils::httpRequest("GET", *url, "", opts);
+  if (r.status != 200 || r.body.empty())
+    throw std::runtime_error("profile picture: HTTP " + std::to_string(r.status) + " " + r.error);
+  fs::path tmp = file;
+  tmp += ".part";
+  if (!writeFile(tmp, r.body)) throw std::runtime_error("cannot store the profile picture");
+  fs::rename(tmp, file, ec);
+  fs::remove(none, ec);
+  return pathToUtf8(file);
+}
+
+// ---------------------------------------------------------------- streams
+
+std::unique_ptr<Client::Stream> Client::openStream(const std::string& chat, const std::string& id) {
+  auto msg = loadMessage(chat, id);
+  if (!msg) throw std::runtime_error("no such message");
+  const MessageRow row = makeRow(*msg, chat, {});
+  if (row.size == 0) throw std::runtime_error("the media size is unknown");
+  auto s = std::make_unique<Stream>();
+  s->client = this;
+  s->chat = chat;
+  s->id = id;
+  s->message = forDownload(*msg);
+  s->size = row.size;
+  s->mime = row.mime.empty() ? "video/mp4" : row.mime;
+  return s;
+}
+
+int Client::readStream(Stream& st, uint64_t offset, uint8_t* buffer, int count) {
+  if (offset >= st.size || count <= 0) return 0;
+  const uint64_t end = std::min<uint64_t>(st.size, offset + static_cast<uint64_t>(count));
+  std::lock_guard<std::mutex> lk(st.mtx);
+
+  auto attempt = [&](const wa::WAMessage& msg) -> int {
+    const wa::utils::MediaContent media = wa::utils::assertMediaContent(msg.message());
+    wa::utils::MediaDownloadOptions o;
+    o.startByte = offset;
+    o.endByte = end;
+    o.tlsCaFile = "SYSTEM";
+    size_t got = 0;
+    const size_t want = static_cast<size_t>(end - offset);
+    wa::utils::downloadContentFromMessage(media.downloadable, media.mediaType,
+                                          [&](const uint8_t* d, size_t n) {
+                                            const size_t take = std::min(n, want - got);
+                                            std::memcpy(buffer + got, d, take);
+                                            got += take;
+                                          },
+                                          o);
+    return static_cast<int>(got);
+  };
+
+  try {
+    return attempt(st.message);
+  } catch (const wa::WaError& e) {
+    if (e.statusCode != 404 && e.statusCode != 410) throw;
+  }
+  // Expired on the CDN: the phone uploads it again (once per stream).
+  auto s = socket();
+  const wa::WAMessage fresh = s->updateMediaMessage(st.message);
+  st.message = forDownload(fresh);
+  return attempt(st.message);
+}
+
+}  // namespace wacore

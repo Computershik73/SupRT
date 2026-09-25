@@ -1,0 +1,15 @@
+# native build output and fetched tools
+native/build/
+native/out/
+native/.tools/
+
+# Visual Studio / MSBuild
+bin/
+obj/
+AppPackages/
+BundleArtifacts/
+*.user
+*.suo
+.vs/
+*.nupkg
+project.lock.json

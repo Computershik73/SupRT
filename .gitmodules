@@ -1,0 +1,15 @@
+[submodule "native/third_party/BaileysCPP"]
+	path = native/third_party/BaileysCPP
+	url = https://github.com/IarChep/BaileysCPP.git
+[submodule "native/third_party/zlib"]
+	path = native/third_party/zlib
+	url = https://github.com/madler/zlib.git
+[submodule "native/third_party/libwebp"]
+	path = native/third_party/libwebp
+	url = https://github.com/webmproject/libwebp.git
+[submodule "native/third_party/rlottie"]
+	path = native/third_party/rlottie
+	url = https://github.com/Samsung/rlottie.git
+[submodule "native/third_party/protobuf"]
+	path = native/third_party/protobuf
+	url = https://github.com/protocolbuffers/protobuf.git

@@ -1,0 +1,146 @@
+/*
+ * wa_core.h - the WhatsApp client core (BaileysCPP) behind a flat C API.
+ *
+ * The app (C#/XAML, Windows Phone 8.1 and UWP) talks to WhatsApp only through
+ * this header: WaCore.dll keeps the session (BaileysCPP socket, auth folder),
+ * the message store (SQLite) and the media cache, and reports what happened
+ * as JSON events.
+ *
+ * Conventions
+ *   - Strings in and out are UTF-8, NUL-terminated on input.
+ *   - Functions returning char* hand over a buffer from wa_alloc: free it with
+ *     wa_free. *len receives its length in bytes (without the NUL).
+ *   - NULL / a negative int means failure; wa_last_error() then describes it
+ *     (per thread, valid until the next call on that thread).
+ *   - Everything may block (network, disk): call from a worker thread, never
+ *     from the UI thread. Every function is thread-safe.
+ *   - JSON shapes are documented in docs/core-api.md.
+ */
+#ifndef WA_CORE_H
+#define WA_CORE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifdef WACORE_BUILD
+#define WA_API __declspec(dllexport)
+#else
+#define WA_API __declspec(dllimport)
+#endif
+#define WA_CALL __cdecl
+
+typedef struct wa_client wa_client;
+typedef struct wa_stream wa_stream;
+
+/* ------------------------------------------------------------------ memory */
+WA_API void WA_CALL wa_free(void *buffer);
+WA_API const char *WA_CALL wa_last_error(void);
+WA_API const char *WA_CALL wa_version(void);
+
+/* ------------------------------------------------------------- networking */
+/* HTTP proxy (CONNECT) for every connection; host NULL/"" = direct. */
+WA_API void WA_CALL wa_set_proxy(const char *host, int port, const char *user, const char *password);
+/* 0 = LovitTls.dll if present else mbedTLS, 1 = LovitTls only, 2 = mbedTLS only. */
+WA_API void WA_CALL wa_set_tls_backend(int backend);
+/* {"lovitTls":true,"lastSession":"LovitTls TLSv1.2 ECDHE-RSA-AES128-GCM-SHA256"} */
+WA_API char *WA_CALL wa_network_info(int *len);
+
+/* ----------------------------------------------------------------- client */
+/*
+ * data_dir: a folder of the app's own (LocalFolder\wa): auth\ (Baileys'
+ * multi-file auth state), store.db, media\, avatars\. options_json:
+ *   {"browser":["Windows Phone","Edge"], "logLevel":"info",
+ *    "syncFullHistory":false, "markOnline":true}
+ */
+WA_API wa_client *WA_CALL wa_client_create(const char *data_dir, const char *options_json);
+WA_API void WA_CALL wa_client_destroy(wa_client *client);
+
+/* Starts the connection loop (QR / pairing on first run, then reconnects). */
+WA_API int WA_CALL wa_client_start(wa_client *client);
+/* Ends the connection and stops reconnecting. */
+WA_API void WA_CALL wa_client_stop(wa_client *client);
+/* Skips the reconnect back-off (e.g. the network came back). */
+WA_API void WA_CALL wa_client_reconnect_now(wa_client *client);
+/* Logs this device out and wipes the auth state and the store. */
+WA_API int WA_CALL wa_client_logout(wa_client *client);
+/* Whether an auth state with a registered account exists. */
+WA_API int WA_CALL wa_client_is_registered(wa_client *client);
+
+/* Pairing code instead of the QR (digits with country code). */
+WA_API char *WA_CALL wa_request_pairing_code(wa_client *client, const char *phone, int *len);
+
+/*
+ * Next event, waiting up to timeout_ms; NULL on timeout (wa_last_error "").
+ * {"type":"qr"|"connection"|"chats"|"message"|"message_update"|"presence"|...}
+ */
+WA_API char *WA_CALL wa_next_event(wa_client *client, int timeout_ms, int *len);
+
+/* --------------------------------------------------------------- queries */
+/* {"archived":false,"offset":0,"limit":200,"search":""} -> [chat...] */
+WA_API char *WA_CALL wa_get_chats(wa_client *client, const char *query_json, int *len);
+WA_API char *WA_CALL wa_get_chat(wa_client *client, const char *jid, int *len);
+/* {"chat":jid,"beforeTs":0,"beforeId":"","limit":40} -> [message...], newest first */
+WA_API char *WA_CALL wa_get_messages(wa_client *client, const char *query_json, int *len);
+WA_API char *WA_CALL wa_get_message(wa_client *client, const char *chat, const char *id, int *len);
+/* Our account: {"jid","lid","name","phone"} */
+WA_API char *WA_CALL wa_get_me(wa_client *client, int *len);
+/* Contact card: {"jid","name","notify","phone","status","isBusiness"} */
+WA_API char *WA_CALL wa_get_contact(wa_client *client, const char *jid, int *len);
+/* Group metadata (fetched when stale): {"jid","subject","desc","participants":[...]} */
+WA_API char *WA_CALL wa_get_group(wa_client *client, const char *jid, int *len);
+/* Phone numbers -> [{"jid","exists"}] */
+WA_API char *WA_CALL wa_on_whatsapp(wa_client *client, const char *phones_json, int *len);
+
+/* ---------------------------------------------------------------- actions */
+/* {"chat","text","quotedId","mentions":[...]} -> the stored message */
+WA_API char *WA_CALL wa_send_text(wa_client *client, const char *request_json, int *len);
+/*
+ * {"chat","kind":"image|video|audio|ptt|document|sticker","path","caption",
+ *  "mime","fileName","thumbPath","width","height","seconds","gif","quotedId"}
+ */
+WA_API char *WA_CALL wa_send_media(wa_client *client, const char *request_json, int *len);
+/* {"chat","id","fromMe","sender","emoji"}; emoji "" removes ours. */
+WA_API int WA_CALL wa_send_reaction(wa_client *client, const char *request_json);
+/* {"chat","id","forEveryone":true} */
+WA_API int WA_CALL wa_delete_message(wa_client *client, const char *request_json);
+/* {"chat","id","text"} */
+WA_API int WA_CALL wa_edit_message(wa_client *client, const char *request_json);
+/* {"chat","ids":[...],"to":jid} */
+WA_API int WA_CALL wa_forward_messages(wa_client *client, const char *request_json);
+/* Sends read receipts for the unread messages of a chat. */
+WA_API int WA_CALL wa_mark_read(wa_client *client, const char *chat);
+/* "composing" | "recording" | "paused" | "available" | "unavailable" */
+WA_API int WA_CALL wa_send_presence(wa_client *client, const char *chat, const char *state);
+WA_API int WA_CALL wa_subscribe_presence(wa_client *client, const char *jid);
+/* {"chat","archive":true} | {"chat","pin":true} | {"chat","muteUntilMs":...} | {"chat","delete":true} */
+WA_API int WA_CALL wa_modify_chat(wa_client *client, const char *request_json);
+
+/* ------------------------------------------------------------------ media */
+/* Downloads + decrypts the media of a message into the cache; returns the
+ * file path (already cached = immediate). */
+WA_API char *WA_CALL wa_download_media(wa_client *client, const char *chat, const char *id, int *len);
+/* Cached profile picture path, fetching it when missing or stale; "" = none. */
+WA_API char *WA_CALL wa_profile_picture(wa_client *client, const char *jid, int full, int *len);
+
+/*
+ * Random access to a message's media without downloading all of it (video
+ * playback): each read fetches the byte range it needs and decrypts it.
+ * wa_stream_info: {"size":123456,"mime":"video/mp4"}.
+ */
+WA_API wa_stream *WA_CALL wa_stream_open(wa_client *client, const char *chat, const char *id);
+WA_API char *WA_CALL wa_stream_info(wa_stream *stream, int *len);
+/* Reads up to `count` bytes at `offset` into `buffer`; returns bytes read,
+ * 0 at the end, negative on failure. */
+WA_API int WA_CALL wa_stream_read(wa_stream *stream, long long offset, unsigned char *buffer, int count);
+WA_API void WA_CALL wa_stream_close(wa_stream *stream);
+
+/* ------------------------------------------------------------------ misc */
+/* QR code modules for `text`: returns size*size bytes (1 = dark). */
+WA_API unsigned char *WA_CALL wa_qr_encode(const char *text, int *size);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
