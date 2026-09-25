@@ -120,6 +120,9 @@ WA_API int WA_CALL wa_modify_chat(wa_client *client, const char *request_json);
 /* Downloads + decrypts the media of a message into the cache; returns the
  * file path (already cached = immediate). */
 WA_API char *WA_CALL wa_download_media(wa_client *client, const char *chat, const char *id, int *len);
+/* A voice note as a WAV file (Ogg/Opus decoded by the core): the system
+ * players of Windows Phone 8.1 and Windows 10 do not play Opus. */
+WA_API char *WA_CALL wa_voice_wav(wa_client *client, const char *chat, const char *id, int *len);
 /* Cached profile picture path, fetching it when missing or stale; "" = none. */
 WA_API char *WA_CALL wa_profile_picture(wa_client *client, const char *jid, int full, int *len);
 

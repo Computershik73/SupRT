@@ -1,0 +1,34 @@
+<Page
+    x:Class="WhatsApp.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+            <TextBlock Text="о приложении" Style="{StaticResource PageTitleStyle}" Margin="19,4,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="19,12,19,24">
+                <TextBlock x:Name="Problem" Foreground="Red" FontSize="18" TextWrapping="Wrap"
+                           Visibility="Collapsed" Margin="0,0,0,16" />
+                <TextBlock x:Name="VersionText" FontSize="20" />
+                <TextBlock x:Name="CoreText" Style="{StaticResource HintStyle}" Margin="0,4,0,0" />
+
+                <TextBlock Style="{StaticResource HintStyle}" Margin="0,16,0,0">
+                    <Run Text="Неофициальный клиент WhatsApp для Windows Phone 8.1 и Windows 10. С WhatsApp и Meta не связан." />
+                    <LineBreak /><LineBreak />
+                    <Run Text="Протокол — BaileysCPP (C++-порт Baileys). Шифрование соединения, разбор WebP, движущиеся стикеры и потоковое видео — из клиента «Ловит» для Windows Phone." />
+                    <LineBreak /><LineBreak />
+                    <Run Text="Сторонние библиотеки: BaileysCPP, protobuf, mbedTLS, IXWebSocket, yyjson, Monocypher, opus, SQLite, zlib, qrcodegen, stb, libwebp, rlottie, OpenSSL." />
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -1,0 +1,71 @@
+<Page
+    x:Class="WhatsApp.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+            <TextBlock Text="настройки" Style="{StaticResource PageTitleStyle}" Margin="19,4,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="19,0,19,32">
+                <TextBlock Text="учётная запись" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock x:Name="MeName" FontSize="22" />
+                <TextBlock x:Name="MePhone" FontSize="16" Opacity="0.6" />
+
+                <TextBlock Text="прокси" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock Style="{StaticResource HintStyle}"
+                           Text="HTTP-прокси с методом CONNECT. Нужен там, где WhatsApp закрыт на уровне сети. Через него идёт всё: соединение, фото, видео, аватарки." />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="100" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ProxyHost" PlaceholderText="адрес (пусто — напрямую)" InputScope="Url" />
+                    <TextBox x:Name="ProxyPort" Grid.Column="1" Margin="8,0,0,0" PlaceholderText="порт"
+                             InputScope="Number" />
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ProxyUser" PlaceholderText="логин (если нужен)" />
+                    <PasswordBox x:Name="ProxyPassword" Grid.Column="1" Margin="8,0,0,0" PlaceholderText="пароль" />
+                </Grid>
+
+                <TextBlock Text="шифрование соединения" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock Style="{StaticResource HintStyle}"
+                           Text="Системный TLS не используется. LovitTls — OpenSSL из клиента «Ловит» со своими корневыми сертификатами; mbedTLS — встроенный в ядро." />
+                <RadioButton x:Name="TlsAuto" GroupName="tls" Content="автоматически" Margin="0,4,0,0" />
+                <RadioButton x:Name="TlsLovit" GroupName="tls" Content="только LovitTls" />
+                <RadioButton x:Name="TlsMbed" GroupName="tls" Content="только mbedTLS" />
+                <TextBlock x:Name="NetworkInfo" Style="{StaticResource HintStyle}" Margin="0,8,0,0" />
+
+                <Button Content="сохранить и переподключиться" Margin="0,12,0,0" Click="OnSaveNetwork" />
+
+                <TextBlock Text="переписка" Style="{StaticResource SectionHeaderStyle}" />
+                <ToggleSwitch x:Name="AutoPhotos" Header="загружать фото сразу" />
+                <ToggleSwitch x:Name="AnimateStickers" Header="движущиеся стикеры" />
+                <ToggleSwitch x:Name="ShowOnline" Header="показывать «в сети»" />
+
+                <TextBlock Text="диагностика" Style="{StaticResource SectionHeaderStyle}" />
+                <ToggleSwitch x:Name="DetailedLog" Header="подробный журнал" />
+                <HyperlinkButton Content="журнал" Padding="0" Click="OnLog" />
+                <HyperlinkButton Content="о приложении" Padding="0" Margin="0,8,0,0" Click="OnAbout" />
+
+                <TextBlock Text="выход" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock Style="{StaticResource HintStyle}"
+                           Text="Отвязать это устройство от учётной записи. Переписка на этом устройстве будет стёрта; на телефоне она останется." />
+                <Button Content="выйти" Margin="0,8,0,0" Click="OnLogout" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

@@ -1,0 +1,110 @@
+<Page
+    x:Class="WhatsApp.Pages.ChatPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:WhatsApp.Ui"
+    SizeChanged="OnSizeChanged">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Шапка: кто это и что с ним сейчас («в сети», «печатает…»). -->
+        <Grid Grid.Row="0" Margin="19,12,19,8" Background="Transparent" Tapped="OnHeaderTapped">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="AvatarBox" Width="48" Height="48" VerticalAlignment="Center">
+                <TextBlock x:Name="AvatarInitials" FontSize="20" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Image x:Name="AvatarImage" Stretch="UniformToFill" />
+            </Grid>
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontSize="24"
+                           FontFamily="{ThemeResource PhoneFontFamilySemiLight}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SubtitleText" FontSize="14" Opacity="0.65"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <ListView x:Name="MessageList" SelectionMode="None" IsItemClickEnabled="False"
+                      ShowsScrollingPlaceholders="False">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <ui:MessageBubble Message="{Binding}" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="0" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.Footer>
+                    <Border Height="8" />
+                </ListView.Footer>
+            </ListView>
+            <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" VerticalAlignment="Top"
+                         Visibility="Collapsed" />
+            <TextBlock x:Name="EmptyText" Style="{StaticResource HintStyle}" Margin="19,12"
+                       Visibility="Collapsed"
+                       Text="Сообщений здесь пока нет. Старые сообщения приходят с телефона — если чат давний, они появятся после загрузки истории." />
+        </Grid>
+
+        <!-- Ответ на сообщение или его правка: над строкой ввода. -->
+        <Border x:Name="ReplyBar" Grid.Row="2" Visibility="Collapsed" Margin="12,4,12,0"
+                BorderBrush="{ThemeResource PhoneAccentBrush}" BorderThickness="3,0,0,0"
+                Background="{ThemeResource PhoneChromeBrush}">
+            <Grid Margin="8,4,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="ReplyTitle" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{ThemeResource PhoneAccentBrush}" />
+                    <TextBlock x:Name="ReplyText" FontSize="14" Opacity="0.75" MaxLines="2"
+                               TextWrapping="Wrap" TextTrimming="WordEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="&#x2715;" MinWidth="0" MinHeight="0" Padding="12,4"
+                        BorderThickness="0" Click="OnCancelReply" />
+            </Grid>
+        </Border>
+
+        <!-- Строка ввода. -->
+        <Grid x:Name="Composer" Grid.Row="3" Margin="8,4,8,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="AttachButton" MinWidth="0" Padding="10,6" BorderThickness="0"
+                    VerticalAlignment="Bottom" Click="OnAttach">
+                <SymbolIcon Symbol="Attach" />
+            </Button>
+            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="сообщение"
+                     AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150"
+                     InputScope="Chat" TextChanged="OnInputChanged" KeyDown="OnInputKeyDown" />
+            <Button x:Name="SendButton" Grid.Column="2" MinWidth="0" Padding="10,6" BorderThickness="0"
+                    VerticalAlignment="Bottom" Click="OnSend">
+                <SymbolIcon Symbol="Send" />
+            </Button>
+        </Grid>
+        <TextBlock x:Name="ReadOnlyText" Grid.Row="3" Visibility="Collapsed" Margin="19,8,19,12"
+                   Style="{StaticResource HintStyle}"
+                   Text="Писать сюда могут только администраторы." />
+
+        <!-- Голосовые и аудио: один проигрыватель на страницу. -->
+        <MediaElement x:Name="Player" Grid.Row="0" Width="0" Height="0" AutoPlay="True"
+                      MediaEnded="OnPlayerEnded" MediaFailed="OnPlayerFailed" />
+    </Grid>
+</Page>
