@@ -68,6 +68,9 @@ namespace WhatsApp.Models
         /// <summary>Цвет кружка без аватарки: выведен из JID, поэтому постоянен.</summary>
         public Brush Color { get { return Palette.For(Jid); } }
 
+        /// <summary>Силуэт на сером квадрате без аватарки: человек или группа (Segoe UI Symbol).</summary>
+        public string Placeholder { get { return IsGroup ? "\uE125" : "\uE13D"; } }
+
         public string Preview
         {
             get { return _typing ?? _preview; }
@@ -121,6 +124,8 @@ namespace WhatsApp.Models
                 {
                     Changed("UnreadVisibility");
                     Changed("UnreadText");
+                    Changed("PreviewBrush");
+                    Changed("PreviewOpacity");
                 }
             }
         }
@@ -128,6 +133,17 @@ namespace WhatsApp.Models
         public Visibility UnreadVisibility { get { return _unread != 0 ? Visibility.Visible : Visibility.Collapsed; } }
 
         public string UnreadText { get { return _unread > 0 ? _unread.ToString() : ""; } }
+
+        /// <summary>
+        /// Непрочитанный чат — превью цветом выделения, как в официальном
+        /// клиенте; прочитанный — приглушённым цветом текста.
+        /// </summary>
+        public Brush PreviewBrush
+        {
+            get { return (Brush)Application.Current.Resources[_unread != 0 ? "PhoneAccentBrush" : "PhoneForegroundBrush"]; }
+        }
+
+        public double PreviewOpacity { get { return _unread != 0 ? 1.0 : 0.6; } }
 
         public bool Pinned
         {
@@ -155,6 +171,7 @@ namespace WhatsApp.Models
                 {
                     Changed("IsMuted");
                     Changed("TitleOpacity");
+                    Changed("MutedVisibility");
                 }
             }
         }
@@ -163,6 +180,8 @@ namespace WhatsApp.Models
         {
             get { return _mutedUntil != 0 && (_mutedUntil < 0 || _mutedUntil > Clock.NowMs); }
         }
+
+        public Visibility MutedVisibility { get { return IsMuted ? Visibility.Visible : Visibility.Collapsed; } }
 
         /// <summary>Заглушённые чаты — приглушённым названием, как в Lovit.</summary>
         public double TitleOpacity { get { return IsMuted ? 0.6 : 1.0; } }

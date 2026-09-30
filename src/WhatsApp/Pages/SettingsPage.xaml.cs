@@ -31,11 +31,13 @@ namespace WhatsApp.Pages
             AutoPhotos.IsOn = Settings.AutoDownloadPhotos;
             AnimateStickers.IsOn = Settings.AnimateStickers;
             ShowOnline.IsOn = Settings.ShowOnline;
+            FullHistory.IsOn = Settings.FullHistory;
             DetailedLog.IsOn = Settings.DetailedLog;
 
             AutoPhotos.Toggled += (s, a) => Settings.AutoDownloadPhotos = AutoPhotos.IsOn;
             AnimateStickers.Toggled += (s, a) => Settings.AnimateStickers = AnimateStickers.IsOn;
             ShowOnline.Toggled += (s, a) => Settings.ShowOnline = ShowOnline.IsOn;
+            FullHistory.Toggled += (s, a) => Settings.FullHistory = FullHistory.IsOn;
             DetailedLog.Toggled += (s, a) =>
             {
                 Settings.DetailedLog = DetailedLog.IsOn;

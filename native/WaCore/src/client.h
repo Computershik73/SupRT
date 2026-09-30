@@ -25,6 +25,8 @@ using Socket = wa::socket::WASocketFull;
 struct ClientOptions {
   std::array<std::string, 2> browser{"Windows Phone", "Edge"};
   std::string logLevel = "info";
+  // Every history chunk, FULL ones too (Baileys skips them by default); sent
+  // at pairing as requireFullSync, so a change needs a new pairing.
   bool syncFullHistory = false;
   bool markOnline = true;
 };
@@ -63,6 +65,11 @@ class Client {
   void sendPresence(const std::string& chat, const std::string& state);
   void subscribePresence(const std::string& jid);
   void modifyChat(const JsonIn& req);
+  // {"subject","participants":[jid...]} -> the new group's chat JSON
+  std::string createGroup(const JsonIn& req);
+  // Asks the phone for messages older than the oldest stored one; they come
+  // back as a "history" event (an ON_DEMAND chunk). False: nothing to page from.
+  bool fetchHistory(const std::string& chat);
 
   // media
   std::string downloadMedia(const std::string& chat, const std::string& id);
@@ -138,6 +145,12 @@ class Client {
   bool stopping_ = false;
   bool wakeUp_ = false;
   std::atomic<bool> running_{false};
+
+  // The server's clock minus ours, from the login answer (<success t=…>): our
+  // own messages are stamped with it, or a phone whose clock is behind sorts
+  // them above the replies they got.
+  std::atomic<int64_t> serverOffsetMs_{0};
+  int64_t serverNow() const { return (nowMs() + serverOffsetMs_.load()) / 1000; }
 
   std::mutex lidMtx_;
   std::map<std::string, std::string> lidToPn_;  // user@lid -> user@s.whatsapp.net

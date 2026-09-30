@@ -90,6 +90,8 @@ wa::auth::Config Client::makeConfig() {
   cfg.browser = options_.browser;
   cfg.markOnlineOnConnect = options_.markOnline;
   cfg.syncFullHistory = options_.syncFullHistory;
+  if (options_.syncFullHistory)
+    cfg.shouldSyncHistoryMessage = [](const proto::Message_HistorySyncNotification&) { return true; };
   cfg.emitOwnEvents = true;
 
   const std::string cached = store_->kvGet("waVersion");
@@ -182,8 +184,10 @@ void Client::run() {
       if (stopping_) break;
     }
 
-    if (reason == wa::socket::kLoggedOut) {
-      // Removed from the phone's linked devices: start over with a new QR.
+    if (reason == wa::socket::kLoggedOut || reason == wa::socket::kForbidden || reason == 419 ||
+        reason == wa::socket::kMultideviceMismatch) {
+      // Removed from the phone's linked devices (401), or a session WhatsApp
+      // no longer takes (403, 411, 419): start over with a new QR.
       {
         std::lock_guard<std::mutex> lk(authMtx_);
         auth_.reset();
@@ -320,6 +324,14 @@ void Client::hook(Socket& s) {
     if (auth_) auth_->saveCreds();
   });
   s.ev.on<socket::ConnectionUpdate>([this, &s](const socket::ConnectionUpdate& u) { onConnection(s, u); });
+  s.onNode("CB:success", [this](const binary::BinaryNode& n) {
+    auto it = n.attrs.find("t");
+    if (it == n.attrs.end()) return;
+    const int64_t t = std::atoll(it->second.c_str());
+    if (t <= 0) return;
+    serverOffsetMs_ = t * 1000 - nowMs();
+    wa::log::info("server clock offset " + std::to_string(serverOffsetMs_.load()) + " ms");
+  });
   s.ev.on<MessagesUpsert>([this](const MessagesUpsert& u) { onUpsert(u); });
   s.ev.on<MessagesUpdate>([this](const MessagesUpdate& u) { onUpdate(u); });
   s.ev.on<MessagesReaction>([this](const MessagesReaction& u) { onReaction(u); });
@@ -736,6 +748,8 @@ void Client::storeOwn(const wa::WAMessage& msg) {
   const std::string chat = chatOf(msg.key);
   MessageRow row = makeRow(msg, chat, {});
   fixRow(row);
+  // BaileysCPP stamps a new message with this device's clock.
+  if (row.fromMe && std::llabs(row.ts - nowSeconds()) < 120) row.ts = serverNow();
   const bool isNew = store_->upsertMessage(row, false);
   emitMessage(chat, row.id, isNew, false);
   emitChat(chat);

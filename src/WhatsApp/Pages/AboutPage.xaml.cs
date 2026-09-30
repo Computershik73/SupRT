@@ -1,6 +1,8 @@
+using System;
 using Windows.ApplicationModel;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Navigation;
 using WhatsApp.Core;
 
@@ -21,6 +23,11 @@ namespace WhatsApp.Pages
             PackageVersion v = Package.Current.Id.Version;
             VersionText.Text = "версия " + v.Major + "." + v.Minor + "." + v.Build;
             CoreText.Text = WaClient.CoreVersion;
+#if WINDOWS_PHONE_APP
+            Logo.Source = new BitmapImage(new Uri("ms-appx:///Assets/Logo.png"));
+#else
+            Logo.Source = new BitmapImage(new Uri("ms-appx:///Assets/Square150x150Logo.png"));
+#endif
 
             if ((e.Parameter as string) == "core-failed")
             {

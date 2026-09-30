@@ -16,15 +16,18 @@ using WhatsApp.Ui;
 namespace WhatsApp.Pages
 {
     /// <summary>
-    /// Список чатов. Сам список держит ядро (SQLite), здесь — его отражение:
-    /// при открытии читается целиком, дальше правится по событиям «chat»,
-    /// не перечитываясь.
+    /// Главная, как у официального WhatsApp для Windows Phone: пивот «чаты —
+    /// контакты — архив», над ним «WHATSAPP» и число чатов, ждущих ответа.
+    /// Сам список держит ядро (SQLite), здесь — его отражение: при открытии
+    /// читается целиком, дальше правится по событиям «chat», не перечитываясь.
     /// </summary>
     public sealed partial class MainPage : Page, IHandlesBack
     {
         private readonly ObservableCollection<ChatItem> _chats = new ObservableCollection<ChatItem>();
         private readonly ObservableCollection<ChatItem> _archive = new ObservableCollection<ChatItem>();
         private readonly Dictionary<string, ChatItem> _byJid = new Dictionary<string, ChatItem>();
+        private readonly ObservableCollection<ContactItem> _contacts = new ObservableCollection<ContactItem>();
+        private bool _contactsLoaded;
         private readonly DispatcherTimer _reload;
         private string _search = "";
 
@@ -34,6 +37,7 @@ namespace WhatsApp.Pages
             NavigationCacheMode = NavigationCacheMode.Required;
             ChatList.ItemsSource = _chats;
             ArchiveList.ItemsSource = _archive;
+            ContactList.ItemsSource = _contacts;
             ChatList.Holding += OnRowHolding;
             ArchiveList.Holding += OnRowHolding;
             ChatList.RightTapped += OnRowRightTapped;
@@ -63,6 +67,7 @@ namespace WhatsApp.Pages
             // Всегда: пока открыт чат, подписки сняты, и за это время чаты
             // менялись (прочитали, пришли сообщения).
             await ReloadAsync();
+            if (Tabs.SelectedIndex == 1) await LoadContactsAsync();
         }
 
         protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -95,6 +100,7 @@ namespace WhatsApp.Pages
                 Fill(_chats, chats);
                 Fill(_archive, archived);
                 EmptyText.Visibility = _chats.Count == 0 && _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                UpdateUnreadMark();
             }
             catch (Exception error)
             {
@@ -164,6 +170,17 @@ namespace WhatsApp.Pages
             while (place < target.Count && Before(target[place], item)) place++;
             target.Insert(place, item);
             EmptyText.Visibility = _chats.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateUnreadMark();
+        }
+
+        /// <summary>«WHATSAPP ✉ 2» — сколько чатов ждут ответа (архив не в счёт).</summary>
+        private void UpdateUnreadMark()
+        {
+            int n = 0;
+            foreach (ChatItem c in _chats)
+                if (c.Unread != 0 && !c.IsMuted) n++;
+            UnreadCount.Text = n.ToString();
+            UnreadMark.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>Порядок как у ядра: закреплённые сверху, дальше свежие.</summary>
@@ -180,12 +197,16 @@ namespace WhatsApp.Pages
             _chats.Remove(item);
             _archive.Remove(item);
             _byJid.Remove(jid);
+            UpdateUnreadMark();
         }
 
         private void OnHistory(JsonObject e)
         {
             _reload.Stop();
             _reload.Start();
+            _contactsLoaded = false;  // с историей приходят и контакты
+            // На телефоне ход загрузки — в системной строке (SystemTray).
+            if (SystemTray.IsAvailable) return;
             if (e.Has("progress") && e.Num("progress") < 100)
             {
                 ShowStatus("загружается история с телефона… " + e.Num("progress") + "%");
@@ -213,7 +234,7 @@ namespace WhatsApp.Pages
         {
             ChatItem item;
             if (!_byJid.TryGetValue(jid, out item)) return;
-            item.Avatar = await Avatars.GetAsync(jid, 124);
+            item.Avatar = await Avatars.GetAsync(jid, 116);
         }
 
         private async void OnRowShown(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -221,12 +242,49 @@ namespace WhatsApp.Pages
             var item = args.Item as ChatItem;
             if (item == null || item.AvatarRequested || args.InRecycleQueue) return;
             item.AvatarRequested = true;
-            item.Avatar = await Avatars.GetAsync(item.Jid, 124);
+            item.Avatar = await Avatars.GetAsync(item.Jid, 116);
         }
 
         private void OnChatClick(object sender, ItemClickEventArgs e)
         {
             var item = e.ClickedItem as ChatItem;
+            if (item != null) Frame.Navigate(typeof(ChatPage), item.Jid);
+        }
+
+        // ----------------------------------------------------------- контакты
+
+        private async void OnTabChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (Tabs.SelectedIndex == 1 && !_contactsLoaded) await LoadContactsAsync();
+        }
+
+        private async Task LoadContactsAsync()
+        {
+            try
+            {
+                JsonArray list = await WaClient.Current.GetContactsAsync(_search);
+                _contacts.Clear();
+                foreach (IJsonValue v in list) _contacts.Add(new ContactItem(v.GetObject()));
+                _contactsLoaded = true;
+                NoContactsText.Visibility = _contacts.Count == 0 && _search.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            catch (Exception error)
+            {
+                Log.Fail("chat", "контакты", error);
+            }
+        }
+
+        private async void OnContactShown(ListViewBase sender, ContainerContentChangingEventArgs args)
+        {
+            var item = args.Item as ContactItem;
+            if (item == null || item.AvatarRequested || args.InRecycleQueue) return;
+            item.AvatarRequested = true;
+            item.Avatar = await Avatars.GetAsync(item.Jid, 116);
+        }
+
+        private void OnContactClick(object sender, ItemClickEventArgs e)
+        {
+            var item = e.ClickedItem as ContactItem;
             if (item != null) Frame.Navigate(typeof(ChatPage), item.Jid);
         }
 
@@ -240,7 +298,9 @@ namespace WhatsApp.Pages
                     StatusBar.Visibility = Visibility.Collapsed;
                     break;
                 case "connecting":
-                    ShowStatus("соединение…");
+                    // На телефоне — точки в системной строке, как у официального клиента.
+                    if (SystemTray.IsAvailable) StatusBar.Visibility = Visibility.Collapsed;
+                    else ShowStatus("соединение…");
                     break;
                 case "waiting":
                     ShowStatus("нет связи с WhatsApp, повтор… (нажмите, чтобы сейчас)");
@@ -348,6 +408,11 @@ namespace WhatsApp.Pages
             Frame.Navigate(typeof(NewChatPage));
         }
 
+        private void OnNewGroup(object sender, RoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(NewGroupPage));
+        }
+
         private void OnSearch(object sender, RoutedEventArgs e)
         {
             if (SearchBox.Visibility == Visibility.Visible)
@@ -365,12 +430,15 @@ namespace WhatsApp.Pages
             SearchBox.Visibility = Visibility.Collapsed;
             _search = "";
             await ReloadAsync();
+            if (_contactsLoaded || Tabs.SelectedIndex == 1) await LoadContactsAsync();
         }
 
+        /// <summary>Поиск — по тому списку, что открыт: чатам и архиву или контактам.</summary>
         private async void OnSearchChanged(object sender, TextChangedEventArgs e)
         {
             _search = SearchBox.Text.Trim();
-            await ReloadAsync();
+            if (Tabs.SelectedIndex == 1) await LoadContactsAsync();
+            else await ReloadAsync();
         }
 
         private async void OnRefresh(object sender, RoutedEventArgs e)

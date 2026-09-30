@@ -2,7 +2,8 @@
 // app does - for checking the core on a PC without a phone.
 //
 //   wa_cli [--data DIR] [--seconds N] [--pair PHONE] [--proxy HOST:PORT]
-//          [--tls auto|lovit|mbed] [--chats] [--send JID TEXT]
+//          [--tls auto|lovit|mbed] [--chats] [--send JID TEXT] [--full]
+//   wa_cli --encode IN.wav OUT.ogg     voice note encoder check
 //
 // The proxy defaults to HTTPS_PROXY. Events are printed as they come; a QR
 // code is drawn in the terminal.
@@ -54,7 +55,7 @@ int main(int argc, char** argv) {
   SetConsoleOutputCP(CP_UTF8);
   std::string data, pair, proxy, tls = "auto", sendTo, sendText;
   int seconds = 60;
-  bool chats = false;
+  bool chats = false, full = false;
   if (const char* p = std::getenv("HTTPS_PROXY")) proxy = p;
   for (int i = 1; i < argc; i++) {
     const std::string a = argv[i];
@@ -64,6 +65,18 @@ int main(int argc, char** argv) {
     else if (a == "--proxy" && i + 1 < argc) proxy = argv[++i];
     else if (a == "--tls" && i + 1 < argc) tls = argv[++i];
     else if (a == "--chats") chats = true;
+    else if (a == "--full") full = true;
+    else if (a == "--encode" && i + 2 < argc) {
+      int len = 0;
+      char* r = wa_voice_encode(argv[i + 1], argv[i + 2], &len);
+      if (!r) {
+        std::printf("encode failed: %s\n", wa_last_error());
+        return 1;
+      }
+      std::printf("%s\n", std::string(r, len).c_str());
+      wa_free(r);
+      return 0;
+    }
     else if (a == "--send" && i + 2 < argc) {
       sendTo = argv[++i];
       sendText = argv[++i];
@@ -89,7 +102,9 @@ int main(int argc, char** argv) {
   wa_set_tls_backend(tls == "lovit" ? 1 : tls == "mbed" ? 2 : 0);
   std::printf("core: %s, data: %s\n", wa_version(), data.c_str());
 
-  wa_client* c = wa_client_create(data.c_str(), R"({"browser":["Windows Phone","Edge"],"logLevel":"info"})");
+  const std::string options = std::string(R"({"browser":["Windows Phone","Edge"],"logLevel":"info","syncFullHistory":)") +
+                              (full ? "true}" : "false}");
+  wa_client* c = wa_client_create(data.c_str(), options.c_str());
   if (!c) {
     std::printf("create failed: %s\n", wa_last_error());
     return 1;

@@ -1,0 +1,34 @@
+diff --git a/src/socket/messages_send.cpp b/src/socket/messages_send.cpp
+index e347f0c..462fda5 100644
+--- a/src/socket/messages_send.cpp
++++ b/src/socket/messages_send.cpp
+@@ -874,7 +874,8 @@ void MessagesSendSocket::downloadMediaMessage(const WAMessage& message, const ut
+   try {
+     utils::downloadContentFromMessage(media.downloadable, media.mediaType, sink, opts);
+   } catch (const WaError& e) {
+-    if (e.statusCode != 404 && e.statusCode != 410) throw;
++    // 404/410 as Baileys; the media host also answers 403 for expired links.
++    if (e.statusCode != 403 && e.statusCode != 404 && e.statusCode != 410) throw;
+     log::info("sending reupload media request for " + message.key.id);
+     const WAMessage updated = updateMediaMessage(message);
+     const utils::MediaContent fresh = utils::assertMediaContent(updated.message());
+diff --git a/src/utils/media.cpp b/src/utils/media.cpp
+index 25c7bed..e357d93 100644
+--- a/src/utils/media.cpp
++++ b/src/utils/media.cpp
+@@ -214,8 +214,14 @@ std::string hostOfUrl(const std::string& url) {
+ 
+ void downloadContentFromMessage(const DownloadableMessage& media, const MediaType& type,
+                                 const MediaDecryptor::Sink& sink, const MediaDownloadOptions& opts) {
++  // A url already on the media host is used as it is (Baileys' isValidMediaUrl):
++  // newer "/o1/..." links carry a directPath without the "/o1" part.
++  const bool onMediaHost =
++      opts.host.empty() && media.url.rfind("https://" + std::string(DEF_MEDIA_HOST) + "/", 0) == 0;
+   const std::string host = !opts.host.empty() ? opts.host : hostOfUrl(media.url);
+-  const std::string url = !media.directPath.empty() ? getUrlFromDirectPath(media.directPath, host, opts.scheme) : media.url;
++  const std::string url = onMediaHost || media.directPath.empty()
++                              ? media.url
++                              : getUrlFromDirectPath(media.directPath, host, opts.scheme);
+   if (url.empty()) throw WaError("No valid media URL or directPath present in message", 400);
+ 
+   // IXWebSocket streams the body before the status is known, so an error

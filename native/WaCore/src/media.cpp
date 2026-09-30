@@ -210,7 +210,7 @@ int Client::readStream(Stream& st, uint64_t offset, uint8_t* buffer, int count) 
   try {
     return attempt(st.message);
   } catch (const wa::WaError& e) {
-    if (e.statusCode != 404 && e.statusCode != 410) throw;
+    if (e.statusCode != 403 && e.statusCode != 404 && e.statusCode != 410) throw;
   }
   // Expired on the CDN: the phone uploads it again (once per stream).
   auto s = socket();

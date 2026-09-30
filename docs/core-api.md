@@ -11,7 +11,7 @@
 
 | `type` | Поля | Когда |
 |---|---|---|
-| `state` | `state`: `connecting` \| `open` \| `waiting` \| `closed` \| `logged_out` \| `stopped`; `reason` (код отключения), `error` | каждая смена состояния соединения. `waiting` — пауза перед повтором, `closed` — повторять нет смысла (440 — сессию открыли в другом месте, 405 — старая версия клиента), ждёт `wa_client_reconnect_now` |
+| `state` | `state`: `connecting` \| `open` \| `waiting` \| `closed` \| `logged_out` \| `stopped`; `reason` (код отключения), `error` | каждая смена состояния соединения. `waiting` — пауза перед повтором, `closed` — повторять нет смысла (440 — сессию открыли в другом месте, 405 — старая версия клиента), ждёт `wa_client_reconnect_now`; `logged_out` — 401 (отвязали на телефоне), 403, 411, 419: сессия стёрта, дальше новый QR |
 | `qr` | `code` | новая строка QR-кода для входа (раз в ~20 с) |
 | `paired` | — | телефон связал устройство |
 | `me` | `me`: `{jid, lid, name, phone}` | соединение открыто |
@@ -23,7 +23,7 @@
 | `presence` | `chat`, `presences`: `[{jid, state, lastSeen}]` | `available` / `unavailable` / `composing` / `recording` / `paused` |
 | `call` | `id`, `chat`, `from`, `status`, `video`, `group`, `ts` | входящий звонок (ответить нельзя — только показать) |
 | `avatar` | `jid` | аватарка сменилась: кэш сброшен |
-| `history` | `messages`, `chats`, `progress`, `syncType` | пришла пачка истории с телефона |
+| `history` | `messages`, `chats`, `progress`, `syncType` | пришла пачка истории с телефона (и ответ на `wa_fetch_history`: `syncType` 6, ON_DEMAND) |
 | `log` | `level`, `text` | строка журнала BaileysCPP |
 
 ## Чат (`wa_get_chats`, `wa_get_chat`, событие `chat`)
@@ -71,19 +71,27 @@
 
 | Функция | JSON |
 |---|---|
-| `wa_client_create` | `{"browser":["Windows Phone","Edge"],"logLevel":"info","syncFullHistory":false,"markOnline":true}` |
+| `wa_client_create` | `{"browser":["Windows Phone","Edge"],"logLevel":"info","syncFullHistory":false,"markOnline":true}` — `syncFullHistory`: вся история при привязке, пачки FULL тоже (по умолчанию Baileys их пропускает) |
 | `wa_get_chats` | `{"archived":false,"offset":0,"limit":300,"search":""}` |
 | `wa_get_messages` | `{"chat":jid,"beforeTs":0,"beforeId":"","limit":40}` — от новых к старым |
 | `wa_send_text` | `{"chat","text","quotedId","mentions":[…]}` |
-| `wa_send_media` | `{"chat","kind":"image\|video\|ptv\|audio\|ptt\|document\|sticker","path","caption","mime","fileName","thumbPath","width","height","seconds","gif","quotedId"}` |
+| `wa_send_media` | `{"chat","kind":"image\|video\|ptv\|audio\|ptt\|document\|sticker","path","caption","mime","fileName","thumbPath","width","height","seconds","gif","quotedId","waveform"}` |
 | `wa_send_reaction` | `{"chat","id","fromMe","sender","emoji"}` — пустой `emoji` снимает свою |
 | `wa_delete_message` | `{"chat","id","fromMe","sender","ts","forEveryone"}` |
 | `wa_edit_message` | `{"chat","id","text"}` |
 | `wa_forward_messages` | `{"chat","ids":[…],"to"}` |
 | `wa_modify_chat` | `{"chat","archive":bool}` \| `{"chat","pin":bool}` \| `{"chat","muteUntilMs":n}` \| `{"chat","markUnread":bool}` \| `{"chat","clear":true}` \| `{"chat","delete":true}` |
 | `wa_on_whatsapp` | `["+79001234567", …]` → `[{"jid","exists"}]` |
+| `wa_get_contacts` | строка поиска → `[{"jid","title","phoneNumber","name","notify","verifiedName","status"}]`, названные в телефонной книге — первыми |
+| `wa_create_group` | `{"subject","participants":[jid,…]}` → чат новой группы |
+| `wa_fetch_history` | чат → 1: у телефона попросили 50 сообщений старше самого старого сохранённого (придут событием `history`), 0: сохранённых нет |
+| `wa_voice_encode` | WAV (16 бит или float) → Ogg/Opus для `ptt`: `{"seconds","waveform"}` (base64 из 64 столбиков 0…100) |
 
 Вложения: `wa_download_media` возвращает путь к расшифрованному файлу в
 `<data>\media\`, `wa_voice_wav` — голосовое, переложенное в WAV,
 `wa_profile_picture` — путь к аватарке в `<data>\avatars\` (или пусто),
 `wa_stream_*` — чтение вложения кусками для видео.
+
+Время своих сообщений ядро ставит по часам сервера (сдвиг берётся из ответа
+на вход, `<success t=…>`): у телефона с отставшими часами иначе свои
+сообщения встают выше ответов на них.

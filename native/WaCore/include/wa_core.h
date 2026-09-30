@@ -89,6 +89,9 @@ WA_API char *WA_CALL wa_get_me(wa_client *client, int *len);
 WA_API char *WA_CALL wa_get_contact(wa_client *client, const char *jid, int *len);
 /* Group metadata (fetched when stale): {"jid","subject","desc","participants":[...]} */
 WA_API char *WA_CALL wa_get_group(wa_client *client, const char *jid, int *len);
+/* Known people with a phone number, address-book names first:
+ * [{"jid","title","phoneNumber","name","notify","verifiedName","status"}] */
+WA_API char *WA_CALL wa_get_contacts(wa_client *client, const char *search, int *len);
 /* Phone numbers -> [{"jid","exists"}] */
 WA_API char *WA_CALL wa_on_whatsapp(wa_client *client, const char *phones_json, int *len);
 
@@ -97,7 +100,8 @@ WA_API char *WA_CALL wa_on_whatsapp(wa_client *client, const char *phones_json, 
 WA_API char *WA_CALL wa_send_text(wa_client *client, const char *request_json, int *len);
 /*
  * {"chat","kind":"image|video|audio|ptt|document|sticker","path","caption",
- *  "mime","fileName","thumbPath","width","height","seconds","gif","quotedId"}
+ *  "mime","fileName","thumbPath","width","height","seconds","gif","quotedId",
+ *  "waveform" (voice notes, base64 of 64 bars 0..100: see wa_voice_encode)}
  */
 WA_API char *WA_CALL wa_send_media(wa_client *client, const char *request_json, int *len);
 /* {"chat","id","fromMe","sender","emoji"}; emoji "" removes ours. */
@@ -115,6 +119,12 @@ WA_API int WA_CALL wa_send_presence(wa_client *client, const char *chat, const c
 WA_API int WA_CALL wa_subscribe_presence(wa_client *client, const char *jid);
 /* {"chat","archive":true} | {"chat","pin":true} | {"chat","muteUntilMs":...} | {"chat","delete":true} */
 WA_API int WA_CALL wa_modify_chat(wa_client *client, const char *request_json);
+/* {"subject","participants":[jid,...]} -> the new group's chat (as wa_get_chat) */
+WA_API char *WA_CALL wa_create_group(wa_client *client, const char *request_json, int *len);
+/* Asks the phone for up to 50 messages older than the oldest stored one; they
+ * arrive later as a "history" event. Returns 1 if asked, 0 if there is nothing
+ * to page back from, -1 on failure. */
+WA_API int WA_CALL wa_fetch_history(wa_client *client, const char *chat);
 
 /* ------------------------------------------------------------------ media */
 /* Downloads + decrypts the media of a message into the cache; returns the
@@ -123,6 +133,9 @@ WA_API char *WA_CALL wa_download_media(wa_client *client, const char *chat, cons
 /* A voice note as a WAV file (Ogg/Opus decoded by the core): the system
  * players of Windows Phone 8.1 and Windows 10 do not play Opus. */
 WA_API char *WA_CALL wa_voice_wav(wa_client *client, const char *chat, const char *id, int *len);
+/* A recorded WAV (16-bit or float PCM) -> an Ogg/Opus voice note at ogg_path,
+ * ready for wa_send_media kind "ptt": {"seconds":7,"waveform":"<base64>"}. */
+WA_API char *WA_CALL wa_voice_encode(const char *wav_path, const char *ogg_path, int *len);
 /* Cached profile picture path, fetching it when missing or stale; "" = none. */
 WA_API char *WA_CALL wa_profile_picture(wa_client *client, const char *jid, int full, int *len);
 

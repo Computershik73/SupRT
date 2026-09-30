@@ -46,6 +46,7 @@ namespace WhatsApp.Core.Native
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_get_message(IntPtr client, byte[] chat, byte[] id, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_get_me(IntPtr client, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_get_contact(IntPtr client, byte[] jid, out int len);
+        [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_get_contacts(IntPtr client, byte[] search, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_get_group(IntPtr client, byte[] jid, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_on_whatsapp(IntPtr client, byte[] phones, out int len);
 
@@ -59,9 +60,12 @@ namespace WhatsApp.Core.Native
         [DllImport(Dll, CallingConvention = Cc)] public static extern int wa_send_presence(IntPtr client, byte[] chat, byte[] state);
         [DllImport(Dll, CallingConvention = Cc)] public static extern int wa_subscribe_presence(IntPtr client, byte[] jid);
         [DllImport(Dll, CallingConvention = Cc)] public static extern int wa_modify_chat(IntPtr client, byte[] request);
+        [DllImport(Dll, CallingConvention = Cc)] public static extern int wa_fetch_history(IntPtr client, byte[] chat);
+        [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_create_group(IntPtr client, byte[] request, out int len);
 
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_download_media(IntPtr client, byte[] chat, byte[] id, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_voice_wav(IntPtr client, byte[] chat, byte[] id, out int len);
+        [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_voice_encode(byte[] wavPath, byte[] oggPath, out int len);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_profile_picture(IntPtr client, byte[] jid, int full, out int len);
 
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_stream_open(IntPtr client, byte[] chat, byte[] id);

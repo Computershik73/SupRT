@@ -41,6 +41,16 @@ namespace WhatsApp.Pages
         private string _presence = "";
         private int _participants;
 
+        // Старше сохранённого: попросили у телефона и ждём пачку истории.
+        private bool _askedPhone;
+        private DispatcherTimer _phoneTimeout;
+
+        // Голосовое: пишется, пока палец на микрофоне.
+        private VoiceRecorder _recorder;
+        private DispatcherTimer _recordTimer;
+        private double _pressX;
+        private bool _recordCancelled;
+
         public ChatPage()
         {
             InitializeComponent();
@@ -72,6 +82,25 @@ namespace WhatsApp.Pages
                 _markRead.Stop();
                 await Try(() => WaClient.Current.MarkReadAsync(_chat));
             };
+
+            // Телефон не ответил на просьбу о старых сообщениях (выключен, нет
+            // сети): перестаём ждать, следующая прокрутка вверх спросит снова.
+            _phoneTimeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
+            _phoneTimeout.Tick += (s, e) =>
+            {
+                _phoneTimeout.Stop();
+                _askedPhone = false;
+                OlderBar.Visibility = Visibility.Collapsed;
+                OlderText.Text = "телефон не ответил — прокрутите вверх, чтобы спросить снова";
+            };
+
+            _recordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _recordTimer.Tick += (s, e) =>
+            {
+                if (_recorder != null) RecordTime.Text = Formats.Duration((long)_recorder.Elapsed.TotalSeconds);
+            };
+
+            EmojiPanel.ItemsSource = Emoji.All;
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
@@ -124,6 +153,13 @@ namespace WhatsApp.Pages
             _pauseTyping.Stop();
             _markRead.Stop();
             _historyReload.Stop();
+            _phoneTimeout.Stop();
+            if (_recorder != null)
+            {
+                _recordTimer.Stop();
+                var dropped = _recorder.CancelAsync();
+                _recorder = null;
+            }
             if (_lastComposing != DateTime.MinValue)
             {
                 var ignored = Try(() => c.SendPresenceAsync(_chat, "paused"));
@@ -132,6 +168,11 @@ namespace WhatsApp.Pages
 
         public bool HandleBack()
         {
+            if (EmojiPanel.Visibility == Visibility.Visible)
+            {
+                EmojiPanel.Visibility = Visibility.Collapsed;
+                return true;
+            }
             if (ReplyBar.Visibility == Visibility.Visible)
             {
                 CloseReply();
@@ -161,9 +202,8 @@ namespace WhatsApp.Pages
                 Log.Fail("chat", "сведения о чате", error);
             }
             string title = chat != null ? chat.Str("title") : Formats.Phone(_chat);
-            TitleText.Text = title;
-            AvatarBox.Background = Palette.For(_chat);
-            AvatarInitials.Text = Formats.Initials(title);
+            SetTitle(title);
+            AvatarGlyph.Text = _group ? "\uE125" : "\uE13D";
             ShowReadOnly(chat != null && chat.Bool("readOnly"));
             UpdateSubtitle();
 
@@ -171,7 +211,7 @@ namespace WhatsApp.Pages
             if (avatar != null)
             {
                 AvatarImage.Source = avatar;
-                AvatarInitials.Visibility = Visibility.Collapsed;
+                AvatarGlyph.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -196,10 +236,19 @@ namespace WhatsApp.Pages
             }
         }
 
+        /// <summary>Имя в шапке — заглавными, как у официального клиента.</summary>
+        private void SetTitle(string title)
+        {
+            TitleText.Text = (title ?? "").ToUpper();
+        }
+
         private void ShowReadOnly(bool readOnly)
         {
             Composer.Visibility = readOnly ? Visibility.Collapsed : Visibility.Visible;
             ReadOnlyText.Visibility = readOnly ? Visibility.Visible : Visibility.Collapsed;
+            SendButton.Visibility = AttachButton.Visibility = EmojiButton.Visibility =
+                readOnly ? Visibility.Collapsed : Visibility.Visible;
+            if (readOnly) EmojiPanel.Visibility = Visibility.Collapsed;
         }
 
         private void UpdateSubtitle()
@@ -232,16 +281,54 @@ namespace WhatsApp.Pages
             UpdateSubtitle();
         }
 
-        private void OnHistory(JsonObject e)
+        private async void OnHistory(JsonObject e)
         {
+            if (_askedPhone)
+            {
+                // Телефон прислал то, что просили (или другую пачку — всё равно
+                // в хранилище могло появиться старшее): дочитываем вверх.
+                _askedPhone = false;
+                _phoneTimeout.Stop();
+                OlderPanel.Visibility = Visibility.Collapsed;
+                _noMoreOlder = false;
+                await LoadOlderAsync();
+                return;
+            }
             _historyReload.Stop();
             _historyReload.Start();
+        }
+
+        /// <summary>
+        /// Сохранённое кончилось: просим у телефона полсотни сообщений старше
+        /// самого старого — как WhatsApp Web. Они придут пачкой истории.
+        /// </summary>
+        private async Task AskPhoneForOlderAsync()
+        {
+            if (_askedPhone || !WaClient.Current.IsOpen || _items.Count == 0) return;
+            _askedPhone = true;
+            OlderText.Text = "загрузка более ранних сообщений с телефона…";
+            OlderBar.Visibility = Visibility.Visible;
+            OlderPanel.Visibility = Visibility.Visible;
+            try
+            {
+                if (await WaClient.Current.FetchHistoryAsync(_chat))
+                {
+                    _phoneTimeout.Start();
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                Log.Write("chat", "старые сообщения у телефона: " + error.Message);
+            }
+            _askedPhone = false;
+            OlderPanel.Visibility = Visibility.Collapsed;
         }
 
         private void OnChatChanged(JsonObject o)
         {
             if (o == null || o.Str("jid") != _chat) return;
-            TitleText.Text = o.Str("title");
+            SetTitle(o.Str("title"));
             ShowReadOnly(o.Bool("readOnly"));
         }
 
@@ -267,6 +354,11 @@ namespace WhatsApp.Pages
         }
 
         private void OnHeaderTapped(object sender, TappedRoutedEventArgs e)
+        {
+            Frame.Navigate(typeof(ChatInfoPage), _chat);
+        }
+
+        private void OnInfo(object sender, RoutedEventArgs e)
         {
             Frame.Navigate(typeof(ChatInfoPage), _chat);
         }
@@ -342,7 +434,9 @@ namespace WhatsApp.Pages
             if (_scroller == null) return;
             _scroller.ViewChanged += async (s, e) =>
             {
-                if (_scroller.VerticalOffset < 120) await LoadOlderAsync();
+                if (_scroller.VerticalOffset >= 120) return;
+                if (!_noMoreOlder) await LoadOlderAsync();
+                else if (!e.IsIntermediate) await AskPhoneForOlderAsync();
             };
         }
 
@@ -438,6 +532,7 @@ namespace WhatsApp.Pages
             InputBox.Text = "";
             CloseReply();
             SendButton.IsEnabled = false;
+            EmojiPanel.Visibility = Visibility.Collapsed;
             try
             {
                 if (editing != null)
@@ -458,7 +553,7 @@ namespace WhatsApp.Pages
             }
             finally
             {
-                SendButton.IsEnabled = true;
+                SendButton.IsEnabled = (InputBox.Text ?? "").Trim().Length > 0;
             }
         }
 
@@ -477,6 +572,7 @@ namespace WhatsApp.Pages
         /// <summary>«печатает…» у собеседника: не чаще раза в пять секунд, и «пауза» после.</summary>
         private async void OnInputChanged(object sender, TextChangedEventArgs e)
         {
+            SendButton.IsEnabled = (InputBox.Text ?? "").Trim().Length > 0;
             if (string.IsNullOrEmpty(InputBox.Text) || !WaClient.Current.IsOpen) return;
             _pauseTyping.Stop();
             _pauseTyping.Start();
@@ -567,6 +663,170 @@ namespace WhatsApp.Pages
             {
                 Log.Write("chat", "превью видео: " + error.Message);
                 return null;
+            }
+        }
+
+        // -------------------------------------------------------------- смайлы
+
+        private void OnEmojiToggle(object sender, RoutedEventArgs e)
+        {
+            if (EmojiPanel.Visibility == Visibility.Visible)
+            {
+                EmojiPanel.Visibility = Visibility.Collapsed;
+                InputBox.Focus(FocusState.Programmatic);
+                return;
+            }
+            // Клавиатуру убирает уход фокуса со строки ввода — на сами смайлы.
+            EmojiPanel.Visibility = Visibility.Visible;
+            EmojiPanel.Focus(FocusState.Programmatic);
+        }
+
+        private void OnInputFocus(object sender, RoutedEventArgs e)
+        {
+            EmojiPanel.Visibility = Visibility.Collapsed;
+        }
+
+        private void OnEmojiClick(object sender, ItemClickEventArgs e)
+        {
+            string emoji = e.ClickedItem as string;
+            if (string.IsNullOrEmpty(emoji)) return;
+            string text = InputBox.Text ?? "";
+            int at = Math.Max(0, Math.Min(InputBox.SelectionStart, text.Length));
+            InputBox.Text = text.Substring(0, at) + emoji + text.Substring(at);
+            InputBox.SelectionStart = at + emoji.Length;
+        }
+
+        // ---------------------------------------------------------- голосовые
+
+        private async void OnMicPressed(object sender, PointerRoutedEventArgs e)
+        {
+            if (_recorder != null) return;
+            MicButton.CapturePointer(e.Pointer);
+            _pressX = e.GetCurrentPoint(this).Position.X;
+            _recordCancelled = false;
+            StopPlaying();
+
+            var recorder = new VoiceRecorder();
+            _recorder = recorder;
+            RecordTime.Text = "0:00";
+            RecordHint.Text = "‹ проведите, чтобы отменить";
+            RecordPanel.Visibility = Visibility.Visible;
+            InputBox.Visibility = Visibility.Collapsed;
+            MicGlyph.Foreground = (Brush)Application.Current.Resources["PhoneAccentBrush"];
+            try
+            {
+                await recorder.StartAsync();
+            }
+            catch (Exception error)
+            {
+                _recorder = null;
+                EndRecordingUi();
+                Log.Fail("chat", "запись голосового", error);
+                await new MessageDialog(error is UnauthorizedAccessException
+                    ? "Приложению не дали микрофон. Разрешите его в настройках конфиденциальности."
+                    : error.Message, "Не записать голосовое").ShowAsync();
+                return;
+            }
+            // Палец могли отпустить, пока микрофон заводился.
+            if (_recorder != recorder)
+            {
+                await recorder.CancelAsync();
+                return;
+            }
+            _recordTimer.Start();
+            await Try(() => WaClient.Current.SendPresenceAsync(_chat, "recording"));
+        }
+
+        private void OnMicMoved(object sender, PointerRoutedEventArgs e)
+        {
+            if (_recorder == null || _recordCancelled) return;
+            if (_pressX - e.GetCurrentPoint(this).Position.X > 110)
+            {
+                _recordCancelled = true;
+                RecordHint.Text = "отменено";
+            }
+        }
+
+        private async void OnMicReleased(object sender, PointerRoutedEventArgs e)
+        {
+            VoiceRecorder recorder = _recorder;
+            if (recorder == null) return;
+            _recorder = null;
+            _recordTimer.Stop();
+            MicButton.ReleasePointerCaptures();
+            EndRecordingUi();
+            var paused = Try(() => WaClient.Current.SendPresenceAsync(_chat, "paused"));
+
+            if (!recorder.IsRecording)
+            {
+                // Ещё не завелась: OnMicPressed сам её выбросит.
+                return;
+            }
+            if (_recordCancelled || recorder.Elapsed.TotalSeconds < 1)
+            {
+                await recorder.CancelAsync();
+                if (!_recordCancelled) ShowRecordTip();
+                return;
+            }
+            await SendRecordingAsync(recorder);
+        }
+
+        private void EndRecordingUi()
+        {
+            RecordPanel.Visibility = Visibility.Collapsed;
+            InputBox.Visibility = Visibility.Visible;
+            MicGlyph.ClearValue(TextBlock.ForegroundProperty);
+        }
+
+        /// <summary>Короткое касание микрофона: подсказать, как записывать.</summary>
+        private async void ShowRecordTip()
+        {
+            RecordHint.Text = "держите, чтобы записать, отпустите — отправить";
+            RecordTime.Text = "";
+            RecordPanel.Visibility = Visibility.Visible;
+            InputBox.Visibility = Visibility.Collapsed;
+            await Task.Delay(1800);
+            if (_recorder == null) EndRecordingUi();
+        }
+
+        private async Task SendRecordingAsync(VoiceRecorder recorder)
+        {
+            MessageItem replyTo = _replyTo;
+            LoadingBar.Visibility = Visibility.Visible;
+            try
+            {
+                StorageFile file = await recorder.StopAsync();
+                var request = new Json.Builder()
+                    .Add("chat", _chat)
+                    .Add("kind", "ptt")
+                    .Add("quotedId", replyTo != null ? replyTo.Id : "");
+                if (recorder.IsWav)
+                {
+                    StorageFile ogg = await Outbox.CreateAsync(".ogg");
+                    JsonObject voice = await WaClient.EncodeVoiceAsync(file.Path, ogg.Path);
+                    request.Add("path", ogg.Path)
+                           .Add("mime", "audio/ogg; codecs=opus")
+                           .Add("seconds", voice.Num("seconds"))
+                           .Add("waveform", voice.Str("waveform"));
+                    var removed = file.DeleteAsync();
+                }
+                else
+                {
+                    request.Add("path", file.Path)
+                           .Add("mime", "audio/mp4")
+                           .Add("seconds", (long)Math.Round(recorder.Elapsed.TotalSeconds));
+                }
+                JsonObject sent = await WaClient.Current.SendMediaAsync(request.ToString());
+                CloseReply();
+                if (sent != null) OnMessage(new MessageEvent(_chat, sent, false));
+            }
+            catch (Exception error)
+            {
+                await Say("Голосовое не отправилось", error);
+            }
+            finally
+            {
+                LoadingBar.Visibility = Visibility.Collapsed;
             }
         }
 

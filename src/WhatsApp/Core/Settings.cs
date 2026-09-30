@@ -87,6 +87,16 @@ namespace WhatsApp.Core
         }
 
         /// <summary>Отправлять ли «в сети» при подключении.</summary>
+        /// <summary>
+        /// Вся история с телефона при привязке, а не последние месяцы. Действует
+        /// со следующей привязки: WhatsApp узнаёт об этом из QR-входа.
+        /// </summary>
+        public static bool FullHistory
+        {
+            get { return Get("fullHistory", true); }
+            set { Set("fullHistory", value); }
+        }
+
         public static bool ShowOnline
         {
             get { return Get("showOnline", true); }

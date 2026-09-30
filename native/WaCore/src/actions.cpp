@@ -103,6 +103,7 @@ std::string Client::sendMedia(const JsonIn& req) {
   if (req.num("height")) m.height = static_cast<uint32_t>(req.num("height"));
   if (req.num("seconds")) m.seconds = static_cast<uint32_t>(req.num("seconds"));
   m.gifPlayback = req.boolean("gif");
+  if (const std::string w = req.str("waveform"); !w.empty()) m.waveform = wa::base64Decode(w);
 
   wa::utils::AnyMessageContent content;
   if (kindName == "image") {
@@ -254,6 +255,34 @@ void Client::sendPresence(const std::string& chat, const std::string& state) {
 }
 
 void Client::subscribePresence(const std::string& jid) { socket()->presenceSubscribe(jid); }
+
+std::string Client::createGroup(const JsonIn& req) {
+  const std::string subject = req.str("subject");
+  if (subject.empty()) throw std::runtime_error("the group needs a name");
+  const std::vector<std::string> people = req.strings("participants");
+  if (people.empty()) throw std::runtime_error("the group needs someone besides you");
+  const wa::GroupMetadata g = socket()->groupCreate(subject, people);
+  // At the top of the list right away: a group without messages has no time.
+  ChatPatch p;
+  p.jid = g.id;
+  p.name = subject;
+  p.ts = serverNow();
+  store_->upsertChat(p);
+  onGroups({g});
+  return store_->chatJson(g.id);
+}
+
+bool Client::fetchHistory(const std::string& chat) {
+  // The phone needs the oldest message's key as WhatsApp addressed it (LID or
+  // phone number): the stored WebMessageInfo has it.
+  auto oldest = store_->oldestProto(chat);
+  if (!oldest) return false;
+  proto::WebMessageInfo info;
+  if (!info.ParseFromString(oldest->first)) return false;
+  const int64_t ts = info.messagetimestamp() ? static_cast<int64_t>(info.messagetimestamp()) : oldest->second;
+  socket()->fetchMessageHistory(50, wa::WAMessageKey::fromProto(info.key()), ts * 1000);
+  return true;
+}
 
 void Client::modifyChat(const JsonIn& req) {
   const std::string chat = req.str("chat");

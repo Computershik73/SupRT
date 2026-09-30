@@ -74,6 +74,8 @@ class Store {
   std::optional<std::string> messageProto(const std::string& chat, const std::string& id);
   // Looks the message up by id alone (retry receipts carry no chat we can trust).
   std::optional<std::string> messageProtoById(const std::string& id);
+  // The chat's oldest message that still has its WebMessageInfo, and its time.
+  std::optional<std::pair<std::string, int64_t>> oldestProto(const std::string& chat);
   std::optional<MessageRef> lastMessage(const std::string& chat);
 
   void upsertChat(const ChatPatch& patch);
@@ -98,6 +100,9 @@ class Store {
   std::string messagesJson(const std::string& chat, int64_t beforeTs, const std::string& beforeId, int limit);
   std::string messageJson(const std::string& chat, const std::string& id);
   std::string contactJson(const std::string& jid);
+  // People with a phone number: those the phone's address book names first,
+  // then everyone else we know a WhatsApp name of.
+  std::string contactsJson(const std::string& search);
 
   void wipe();
 

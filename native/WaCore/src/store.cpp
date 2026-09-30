@@ -355,6 +355,15 @@ std::optional<std::string> Store::messageProtoById(const std::string& id) {
   return std::string(b.begin(), b.end());
 }
 
+std::optional<std::pair<std::string, int64_t>> Store::oldestProto(const std::string& chat) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Stmt q(db_, "SELECT proto, ts FROM messages WHERE chat=? AND proto IS NOT NULL ORDER BY ts, id LIMIT 1");
+  q.bind(1, chat);
+  if (!q.step()) return std::nullopt;
+  wa::Bytes b = q.blob(0);
+  return std::make_pair(std::string(b.begin(), b.end()), q.num(1));
+}
+
 std::optional<MessageRef> Store::lastMessage(const std::string& chat) {
   std::lock_guard<std::recursive_mutex> lk(mtx_);
   Stmt q(db_, "SELECT id, sender, from_me, ts FROM messages WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
@@ -637,6 +646,27 @@ std::string Store::messageJson(const std::string& chat, const std::string& id) {
   Json j;
   if (q.step()) writeMessage(q, j);
   else j.null();
+  return j.take();
+}
+
+std::string Store::contactsJson(const std::string& search) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  std::string sql =
+      "SELECT jid, name, notify, verified, status FROM contacts WHERE jid LIKE '%@s.whatsapp.net'"
+      " AND (COALESCE(name,'') <> '' OR COALESCE(notify,'') <> '' OR COALESCE(verified,'') <> '')";
+  if (!search.empty()) sql += " AND (name LIKE ?1 OR notify LIKE ?1 OR verified LIKE ?1 OR jid LIKE ?1)";
+  sql += " ORDER BY COALESCE(name,'') = '', COALESCE(NULLIF(name,''), NULLIF(verified,''), notify) COLLATE NOCASE";
+  Stmt q(db_, sql.c_str());
+  if (!search.empty()) q.bind(1, "%" + search + "%");
+  Json j;
+  j.arr();
+  while (q.step()) {
+    const std::string jid = q.text(0);
+    j.obj().kv("jid", jid).kv("title", displayName(jid)).kv("phoneNumber", phoneOf(jid));
+    j.opt("name", q.text(1)).opt("notify", q.text(2)).opt("verifiedName", q.text(3)).opt("status", q.text(4));
+    j.end();
+  }
+  j.end();
   return j.take();
 }
 

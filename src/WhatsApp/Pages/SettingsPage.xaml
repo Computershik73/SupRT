@@ -55,6 +55,9 @@
                 <ToggleSwitch x:Name="AutoPhotos" Header="загружать фото сразу" />
                 <ToggleSwitch x:Name="AnimateStickers" Header="движущиеся стикеры" />
                 <ToggleSwitch x:Name="ShowOnline" Header="показывать «в сети»" />
+                <ToggleSwitch x:Name="FullHistory" Header="вся история при входе" />
+                <TextBlock Style="{StaticResource HintStyle}" Margin="0,-8,0,0"
+                           Text="Телефон пришлёт всю переписку, а не последние месяцы. Действует со следующего входа по QR-коду. Более старое в любом чате можно подгрузить и так — прокруткой вверх." />
 
                 <TextBlock Text="диагностика" Style="{StaticResource SectionHeaderStyle}" />
                 <ToggleSwitch x:Name="DetailedLog" Header="подробный журнал" />

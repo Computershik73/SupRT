@@ -11,31 +11,44 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Шапка: кто это и что с ним сейчас («в сети», «печатает…»). -->
-        <Grid Grid.Row="0" Margin="19,12,19,8" Background="Transparent" Tapped="OnHeaderTapped">
+        <!--
+            Шапка как у официального клиента: имя заглавными, под ним «в сети»,
+            «печатает…» или участники группы; аватарка справа. Нажатие —
+            сведения о чате.
+        -->
+        <Grid Grid.Row="0" Margin="19,10,12,6" Background="Transparent" Tapped="OnHeaderTapped">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Grid x:Name="AvatarBox" Width="48" Height="48" VerticalAlignment="Center">
-                <TextBlock x:Name="AvatarInitials" FontSize="20" Foreground="White"
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SubtitleText" FontSize="15" Opacity="0.6" Margin="0,2,0,0"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <Grid x:Name="AvatarBox" Grid.Column="1" Width="48" Height="48" Margin="12,0,0,0"
+                  Background="{StaticResource AvatarPlaceholderBrush}" VerticalAlignment="Center">
+                <TextBlock x:Name="AvatarGlyph" FontFamily="Segoe UI Symbol" FontSize="24" Foreground="White"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <Image x:Name="AvatarImage" Stretch="UniformToFill" />
             </Grid>
-            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="TitleText" FontSize="24"
-                           FontFamily="{ThemeResource PhoneFontFamilySemiLight}"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock x:Name="SubtitleText" FontSize="14" Opacity="0.65"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
         </Grid>
 
         <Grid Grid.Row="1">
             <ListView x:Name="MessageList" SelectionMode="None" IsItemClickEnabled="False"
                       ShowsScrollingPlaceholders="False">
+                <ListView.Header>
+                    <!-- Старше сохранённого — просим у телефона, как WhatsApp Web. -->
+                    <StackPanel x:Name="OlderPanel" Visibility="Collapsed" Margin="19,8,19,8">
+                        <TextBlock x:Name="OlderText" Style="{StaticResource HintStyle}" TextAlignment="Center"
+                                   Text="загрузка более ранних сообщений с телефона…" />
+                        <ProgressBar x:Name="OlderBar" IsIndeterminate="True" Margin="0,4,0,0" />
+                    </StackPanel>
+                </ListView.Header>
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <ui:MessageBubble Message="{Binding}" />
@@ -80,31 +93,78 @@
             </Grid>
         </Border>
 
-        <!-- Строка ввода. -->
-        <Grid x:Name="Composer" Grid.Row="3" Margin="8,4,8,8">
+        <!--
+            Строка ввода: слева микрофон — держать, чтобы записать голосовое,
+            отпустить — отправить, увести влево — отменить. Отправка, вложения
+            и смайлы — на нижней панели, как у официального клиента.
+        -->
+        <Grid x:Name="Composer" Grid.Row="3" Margin="8,4,12,6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="AttachButton" MinWidth="0" Padding="10,6" BorderThickness="0"
-                    VerticalAlignment="Bottom" Click="OnAttach">
-                <SymbolIcon Symbol="Attach" />
-            </Button>
+            <Border x:Name="MicButton" Width="48" MinHeight="48" Background="Transparent"
+                    VerticalAlignment="Bottom"
+                    PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
+                    PointerReleased="OnMicReleased" PointerCanceled="OnMicReleased"
+                    PointerCaptureLost="OnMicReleased">
+                <TextBlock x:Name="MicGlyph" Text="&#xE1D6;" FontFamily="Segoe UI Symbol" FontSize="22"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
             <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="сообщение"
                      AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150"
-                     InputScope="Chat" TextChanged="OnInputChanged" KeyDown="OnInputKeyDown" />
-            <Button x:Name="SendButton" Grid.Column="2" MinWidth="0" Padding="10,6" BorderThickness="0"
-                    VerticalAlignment="Bottom" Click="OnSend">
-                <SymbolIcon Symbol="Send" />
-            </Button>
+                     InputScope="Chat" TextChanged="OnInputChanged" KeyDown="OnInputKeyDown"
+                     GotFocus="OnInputFocus" />
+            <!-- Идёт запись: вместо строки ввода. -->
+            <Grid x:Name="RecordPanel" Grid.Column="1" Visibility="Collapsed" MinHeight="40">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="RecordHint" Text="‹ проведите, чтобы отменить" FontSize="15" Opacity="0.6"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="RecordTime" Grid.Column="1" Text="0:00" FontSize="24"
+                           FontFamily="{ThemeResource PhoneFontFamilySemiLight}" VerticalAlignment="Center"
+                           Margin="8,0,8,0" />
+                <Ellipse Grid.Column="2" Width="12" Height="12" Fill="#FFE51400" VerticalAlignment="Center" />
+            </Grid>
         </Grid>
         <TextBlock x:Name="ReadOnlyText" Grid.Row="3" Visibility="Collapsed" Margin="19,8,19,12"
                    Style="{StaticResource HintStyle}"
                    Text="Писать сюда могут только администраторы." />
 
+        <!-- Смайлы: вместо клавиатуры, по кнопке на нижней панели. -->
+        <GridView x:Name="EmojiPanel" Grid.Row="4" Height="236" Visibility="Collapsed"
+                  Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+                  ItemClick="OnEmojiClick">
+            <GridView.ItemTemplate>
+                <DataTemplate>
+                    <Border Width="52" Height="52">
+                        <TextBlock Text="{Binding}" FontSize="28" FontFamily="Segoe UI Emoji"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+
         <!-- Голосовые и аудио: один проигрыватель на страницу. -->
         <MediaElement x:Name="Player" Grid.Row="0" Width="0" Height="0" AutoPlay="True"
                       MediaEnded="OnPlayerEnded" MediaFailed="OnPlayerFailed" />
     </Grid>
+
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar">
+            <AppBarButton x:Name="SendButton" Icon="Send" Label="отправить" IsEnabled="False" Click="OnSend" />
+            <AppBarButton x:Name="AttachButton" Icon="Attach" Label="вложить" Click="OnAttach" />
+            <AppBarButton x:Name="EmojiButton" Label="смайлы" Click="OnEmojiToggle">
+                <AppBarButton.Icon>
+                    <FontIcon Glyph="&#x263A;" FontFamily="Segoe UI Symbol" />
+                </AppBarButton.Icon>
+            </AppBarButton>
+            <CommandBar.SecondaryCommands>
+                <AppBarButton Label="сведения" Click="OnInfo" />
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+    </Page.BottomAppBar>
 </Page>

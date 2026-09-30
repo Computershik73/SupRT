@@ -24,9 +24,10 @@ namespace WhatsApp.Ui
     /// переключением видимости вышло бы и длиннее, и медленнее — на телефоне
     /// каждый лишний невидимый элемент всё равно чего-то стоит.
     ///
-    /// Оформление — системное, как во всём приложении: свои пузыри цветом
-    /// выделения телефона, чужие — цветом плашек (PhoneChromeBrush); углы
-    /// прямые, как в «Сообщениях» Windows Phone.
+    /// Оформление — как в официальном WhatsApp для Windows Phone: пузыри
+    /// цветом выделения телефона (свои — чуть темнее), текст белый, углы
+    /// прямые, а «хвостик» как в «Сообщениях» Windows Phone — у чужих сверху
+    /// слева, у своих снизу справа.
     /// </summary>
     public sealed class MessageBubble : ContentControl
     {
@@ -115,8 +116,56 @@ namespace WhatsApp.Ui
         }
 
         private static Brush Accent { get { return Resource("PhoneAccentBrush", Color.FromArgb(255, 0x1B, 0xA1, 0xE2)); } }
-        private static Brush Chrome { get { return Resource("PhoneChromeBrush", Color.FromArgb(255, 0x1F, 0x1F, 0x1F)); } }
         private static Brush Fore { get { return Resource("PhoneForegroundBrush", Colors.White); } }
+
+        private static Brush _mine;
+        private static Color _mineFrom;
+
+        /// <summary>Свои пузыри: цвет выделения, притемнённый на пятую часть.</summary>
+        private static Brush Mine
+        {
+            get
+            {
+                var accent = Accent as SolidColorBrush;
+                Color c = accent != null ? accent.Color : Color.FromArgb(255, 0x1B, 0xA1, 0xE2);
+                if (_mine == null || c != _mineFrom)
+                {
+                    _mineFrom = c;
+                    _mine = new SolidColorBrush(Color.FromArgb(255, (byte)(c.R * 0.78), (byte)(c.G * 0.78), (byte)(c.B * 0.78)));
+                }
+                return _mine;
+            }
+        }
+
+        /// <summary>
+        /// «Хвостик» пузыря: прямоугольный треугольник той же краски. У чужих
+        /// торчит вверх над левым краем, у своих — вниз под правым.
+        /// </summary>
+        private static Polygon Tail(bool mine, Brush fill)
+        {
+            var tail = new Polygon
+            {
+                Fill = fill,
+                Width = 18,
+                Height = 12,
+                HorizontalAlignment = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                Margin = mine ? new Thickness(0, 0, 14, 0) : new Thickness(14, 0, 0, 0)
+            };
+            if (mine)
+            {
+                tail.Points.Add(new Point(0, 0));
+                tail.Points.Add(new Point(18, 0));
+                tail.Points.Add(new Point(18, 12));
+            }
+            else
+            {
+                tail.Points.Add(new Point(0, 0));
+                tail.Points.Add(new Point(0, 12));
+                tail.Points.Add(new Point(18, 12));
+            }
+            return tail;
+        }
+
         private static readonly Brush White = new SolidColorBrush(Colors.White);
         private static readonly Brush Shade = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0));
         private static readonly Brush ReadTicks = new SolidColorBrush(Color.FromArgb(255, 0x9A, 0xE6, 0xFF));
@@ -148,32 +197,45 @@ namespace WhatsApp.Ui
             }
 
             bool sticker = m.Kind == "sticker";
-            Brush text = m.FromMe ? White : Fore;
+            Brush text = sticker ? Fore : White;
+            Brush fill = m.FromMe ? Mine : Accent;
 
             var body = new StackPanel();
             var bubble = new Border
             {
                 Child = body,
-                Background = sticker ? null : (m.FromMe ? Accent : Chrome),
+                Background = sticker ? null : fill,
                 Padding = sticker ? new Thickness(0) : new Thickness(10, 6, 10, 6),
+                HorizontalAlignment = m.FromMe ? HorizontalAlignment.Right : HorizontalAlignment.Left
+            };
+            // Пузырь с хвостиком: одна стопка, её и прижимаем к краю.
+            var holder = new StackPanel
+            {
                 MaxWidth = MaxBubbleWidth,
                 HorizontalAlignment = m.FromMe ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-                Margin = m.FromMe ? new Thickness(48, 3, 12, 3) : new Thickness(12, 3, 48, 3)
+                Margin = m.FromMe ? new Thickness(48, 4, 12, 4) : new Thickness(12, 4, 48, 4),
+                Background = new SolidColorBrush(Colors.Transparent)
             };
-            bubble.Holding += (s, e) =>
+            if (!sticker && !m.FromMe) holder.Children.Add(Tail(false, fill));
+            holder.Children.Add(bubble);
+            if (!sticker && m.FromMe) holder.Children.Add(Tail(true, fill));
+            holder.Holding += (s, e) =>
             {
                 if (e.HoldingState == Windows.UI.Input.HoldingState.Started) Menu(m, bubble);
             };
-            bubble.RightTapped += (s, e) => Menu(m, bubble);
+            holder.RightTapped += (s, e) => Menu(m, bubble);
 
             if (m.ShowSender && !m.FromMe && !string.IsNullOrEmpty(m.Sender))
             {
+                // Имя в группе — мелко и белым, как в официальном клиенте:
+                // цветные имена на цветном пузыре не читаются.
                 body.Children.Add(new TextBlock
                 {
                     Text = string.IsNullOrEmpty(m.SenderName) ? Names.Get(m.Sender) : m.SenderName,
                     FontSize = 14,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = Palette.Sender(m.Sender),
+                    Foreground = sticker ? Palette.Sender(m.Sender) : White,
+                    Opacity = sticker ? 1.0 : 0.8,
                     Margin = new Thickness(0, 0, 0, 2),
                     TextTrimming = TextTrimming.CharacterEllipsis
                 });
@@ -197,7 +259,7 @@ namespace WhatsApp.Ui
             body.Children.Add(Footer(m, text, sticker));
             if (m.Reactions != null && m.Reactions.Count > 0) body.Children.Add(ReactionsRow(m));
 
-            root.Children.Add(bubble);
+            root.Children.Add(holder);
             Content = root;
         }
 
@@ -375,7 +437,7 @@ namespace WhatsApp.Ui
                 TextWrapping = TextWrapping.Wrap,
                 IsTextSelectionEnabled = false
             };
-            block.Blocks.Add(MessageText.Build(text, mine ? White : Accent));
+            block.Blocks.Add(MessageText.Build(text, White));
             return block;
         }
 
@@ -861,7 +923,7 @@ namespace WhatsApp.Ui
                     {
                         Text = r.Emoji + (r.Count > 1 ? " " + r.Count : ""),
                         FontSize = 14,
-                        Foreground = m.FromMe ? White : Fore
+                        Foreground = White
                     }
                 });
             }

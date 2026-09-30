@@ -86,6 +86,7 @@ namespace WhatsApp.Core
                 .Add("browser", new[] { DeviceName, "Edge" })
                 .Add("logLevel", Settings.DetailedLog ? "debug" : "info")
                 .Add("markOnline", Settings.ShowOnline)
+                .Add("syncFullHistory", Settings.FullHistory)
                 .ToString();
 
             _h = WaCore.wa_client_create(WaCore.U(dir), WaCore.U(options));
@@ -322,6 +323,12 @@ namespace WhatsApp.Core
             return Json.Parse(await Str((out int len) => WaCore.wa_get_contact(_h, U(jid), out len)));
         }
 
+        /// <summary>Люди с номерами: сначала названные в телефонной книге.</summary>
+        public async Task<JsonArray> GetContactsAsync(string search = "")
+        {
+            return Json.ParseArray(await Str((out int len) => WaCore.wa_get_contacts(_h, U(search ?? ""), out len)));
+        }
+
         public async Task<JsonObject> GetGroupAsync(string jid)
         {
             return Json.Parse(await Str((out int len) => WaCore.wa_get_group(_h, U(jid), out len)));
@@ -407,6 +414,33 @@ namespace WhatsApp.Core
         public Task ModifyChatAsync(string request)
         {
             return Int(() => WaCore.wa_modify_chat(_h, U(request)));
+        }
+
+        /// <summary>Новая группа: название и участники (JID); ответ — её чат.</summary>
+        public async Task<JsonObject> CreateGroupAsync(string subject, string[] participants)
+        {
+            string q = new Json.Builder().Add("subject", subject).Add("participants", participants).ToString();
+            return Json.Parse(await Str((out int len) => WaCore.wa_create_group(_h, U(q), out len)));
+        }
+
+        /// <summary>
+        /// Попросить у телефона сообщения старше самого старого из сохранённых —
+        /// придут событием «history». false: сохранённых нет, листать не от чего.
+        /// </summary>
+        public Task<bool> FetchHistoryAsync(string chat)
+        {
+            return Task.Run(() =>
+            {
+                int r = WaCore.wa_fetch_history(_h, U(chat));
+                if (r < 0) throw new WaException(WaCore.LastError());
+                return r > 0;
+            });
+        }
+
+        /// <summary>Запись с микрофона (WAV) → голосовое Ogg/Opus: {"seconds","waveform"}.</summary>
+        public static async Task<JsonObject> EncodeVoiceAsync(string wavPath, string oggPath)
+        {
+            return Json.Parse(await Str((out int len) => WaCore.wa_voice_encode(U(wavPath), U(oggPath), out len)));
         }
 
         public Task<string> DownloadMediaAsync(string chat, string id)

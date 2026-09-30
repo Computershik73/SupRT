@@ -11,6 +11,7 @@
 
 namespace wacore {
 bool voiceToWav(const std::string& oggPath, const std::string& wavPath);
+bool wavToVoice(const std::string& wavPath, const std::string& oggPath, uint32_t& seconds, std::string& waveform);
 }
 
 using wacore::Client;
@@ -221,6 +222,10 @@ char* WA_CALL wa_get_contact(wa_client* c, const char* jid, int* len) {
   return guardStr(len, [&] { return c->impl->contact(s(jid)); });
 }
 
+char* WA_CALL wa_get_contacts(wa_client* c, const char* search, int* len) {
+  return guardStr(len, [&] { return c->impl->store().contactsJson(s(search)); });
+}
+
 char* WA_CALL wa_get_group(wa_client* c, const char* jid, int* len) {
   return guardStr(len, [&] { return c->impl->group(s(jid)); });
 }
@@ -296,6 +301,26 @@ int WA_CALL wa_modify_chat(wa_client* c, const char* request_json) {
   });
 }
 
+char* WA_CALL wa_create_group(wa_client* c, const char* request_json, int* len) {
+  return guardStr(len, [&] {
+    JsonIn r(request_json);
+    return c->impl->createGroup(r);
+  });
+}
+
+int WA_CALL wa_fetch_history(wa_client* c, const char* chat) {
+  try {
+    const int r = c->impl->fetchHistory(s(chat)) ? 1 : 0;
+    tError.clear();
+    return r;
+  } catch (const std::exception& e) {
+    setError(e.what());
+  } catch (...) {
+    setError("unknown error");
+  }
+  return -1;
+}
+
 // ------------------------------------------------------------------ media
 
 char* WA_CALL wa_download_media(wa_client* c, const char* chat, const char* id, int* len) {
@@ -312,6 +337,19 @@ char* WA_CALL wa_voice_wav(wa_client* c, const char* chat, const char* id, int* 
     if (std::filesystem::exists(wacore::pathFromUtf8(wav), ec)) return wav;
     if (!wacore::voiceToWav(ogg, wav)) throw std::runtime_error("not an Ogg/Opus voice note");
     return wav;
+  });
+}
+
+char* WA_CALL wa_voice_encode(const char* wav_path, const char* ogg_path, int* len) {
+  return guardStr(len, [&] {
+    uint32_t seconds = 0;
+    std::string waveform;
+    if (!wacore::wavToVoice(s(wav_path), s(ogg_path), seconds, waveform))
+      throw std::runtime_error("the recording could not be encoded");
+    wacore::Json j;
+    j.obj().kv("seconds", static_cast<int64_t>(seconds));
+    j.kv("waveform", wa::base64Encode(wa::Bytes(waveform.begin(), waveform.end()))).end();
+    return j.take();
   });
 }
 

@@ -151,6 +151,7 @@ namespace WhatsApp
                 WaClient.Current.MessageReceived += OnMessageReceived;
                 WaClient.Current.StateChanged += OnStateChanged;
                 WaClient.Current.AvatarChanged += Avatars.Forget;
+                SystemTray.Attach(WaClient.Current);
                 return true;
             }
             catch (Exception error)
