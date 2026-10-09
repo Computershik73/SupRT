@@ -13,6 +13,8 @@
 
 namespace wacore {
 
+bool voiceToWav(const std::string& oggPath, const std::string& wavPath);  // audio.cpp
+
 namespace fs = std::filesystem;
 
 namespace {
@@ -32,19 +34,20 @@ wa::WAMessage forDownload(const wa::WAMessage& msg) {
   return out;
 }
 
-std::string extensionFor(const MessageRow& row, const wa::WAMessage& msg) {
-  if (row.kind == kind::Sticker) return row.lottie ? ".was" : ".webp";
-  if (row.kind == kind::Voice) return ".ogg";
-  try {
-    std::string ext = wa::utils::extensionForMediaMessage(msg.message());
-    if (!ext.empty()) return ext[0] == '.' ? ext : "." + ext;
-  } catch (...) {
-  }
-  if (!row.fileName.empty()) {
-    const auto dot = row.fileName.rfind('.');
-    if (dot != std::string::npos) return safeFileName(row.fileName.substr(dot));
-  }
-  return ".bin";
+// The mimetype and the file name are the sender's: mediaExtension keeps only
+// a strict [a-z0-9] extension of them (message_view.h).
+std::string extensionFor(const MessageRow& row) {
+  return mediaExtension(row.kind, row.lottie, row.mime, row.fileName);
+}
+
+// A cached path the store gave back, if it is still one to hand out: an
+// existing file, and no ".." in it (a path stored before names were checked
+// could point anywhere).
+bool usableCached(const std::string& cached) {
+  if (cached.empty()) return false;
+  const fs::path p = pathFromUtf8(cached);
+  std::error_code ec;
+  return !hasParentRef(p) && fs::is_regular_file(p, ec);
 }
 
 bool writeFile(const fs::path& path, const std::string& data) {
@@ -58,8 +61,7 @@ bool writeFile(const fs::path& path, const std::string& data) {
 std::string Client::downloadMedia(const std::string& chat, const std::string& id) {
   {
     const std::string cached = store_->mediaPath(chat, id);
-    std::error_code ec;
-    if (!cached.empty() && fs::exists(pathFromUtf8(cached), ec)) return cached;
+    if (usableCached(cached)) return cached;
   }
   // One download per message at a time: the chat page asks again while the
   // first request is still running.
@@ -83,8 +85,7 @@ std::string Client::downloadMedia(const std::string& chat, const std::string& id
 
   {
     const std::string cached = store_->mediaPath(chat, id);
-    std::error_code ec;
-    if (!cached.empty() && fs::exists(pathFromUtf8(cached), ec)) return cached;
+    if (usableCached(cached)) return cached;
   }
 
   auto msg = loadMessage(chat, id);
@@ -92,9 +93,12 @@ std::string Client::downloadMedia(const std::string& chat, const std::string& id
   const MessageRow row = makeRow(*msg, chat, {});
   const wa::WAMessage target = forDownload(*msg);
 
-  const fs::path dir = dataDir_ / "media" / safeFileName(chat);
+  // Every part of the name is remote data (chat JID, message id, the
+  // sender's mimetype): fileIn refuses anything that would land outside
+  // media\<chat>\.
+  const fs::path dir = fileIn(dataDir_ / "media", safeFileName(chat));
   fs::create_directories(dir);
-  const fs::path file = dir / (safeFileName(id) + extensionFor(row, target));
+  const fs::path file = fileIn(dir, safeFileName(id) + extensionFor(row));
   fs::path tmp = file;
   tmp += ".part";
 
@@ -119,12 +123,24 @@ std::string Client::downloadMedia(const std::string& chat, const std::string& id
   return path;
 }
 
+std::string Client::voiceWav(const std::string& chat, const std::string& id) {
+  const fs::path ogg = pathFromUtf8(downloadMedia(chat, id));
+  // Next to the note, under its name: "<id>.ogg" -> "<id>.wav" (our own notes
+  // are where the app put them). fileIn checks it stays in that folder.
+  const fs::path wav = fileIn(ogg.parent_path(), pathToUtf8(ogg.stem()) + ".wav");
+  const std::string out = pathToUtf8(wav);
+  std::error_code ec;
+  if (fs::is_regular_file(wav, ec)) return out;
+  if (!voiceToWav(pathToUtf8(ogg), out)) throw std::runtime_error("not an Ogg/Opus voice note");
+  return out;
+}
+
 std::string Client::profilePicture(const std::string& jid, bool full) {
   const fs::path dir = dataDir_ / "avatars";
   fs::create_directories(dir);
   const std::string base = safeFileName(jid) + (full ? "_full" : "");
-  const fs::path file = dir / (base + ".jpg");
-  const fs::path none = dir / (safeFileName(jid) + ".none");
+  const fs::path file = fileIn(dir, base + ".jpg");
+  const fs::path none = fileIn(dir, safeFileName(jid) + ".none");
 
   auto ageHours = [](const fs::path& p) -> double {
     std::error_code ec;

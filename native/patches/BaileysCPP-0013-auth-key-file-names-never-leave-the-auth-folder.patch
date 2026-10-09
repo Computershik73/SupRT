@@ -1,0 +1,150 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 20:01:44 +0400
+Subject: [PATCH 13/13] auth: key file names never leave the auth folder
+
+FileKeyStore names a key's file "<type>-<id>.json" through Baileys'
+fixFileName, which turns '/' into "__" and ':' into '-' and keeps
+everything else. On Windows a backslash separates as '/' does, and the id
+of a sender key carries the groupId of a sender key distribution message,
+which any sender fills in: "..\..\x" there put the file (and the read
+before it) outside the auth folder.
+
+- fixFileName: a backslash is "__" too; what Windows refuses in a name
+  (<>"|?* and control characters) is '_'. WhatsApp's own ids have none of
+  these, so existing files keep their names.
+- get/set go through fileFor(), which checks lexically that the file is
+  directly in the folder before anything is read or written.
+- test_auth_state: traversal ids (both separators, a drive, a long-path prefix)
+  stay in the folder, and are read back and deleted there.
+---
+ src/auth/keys.cpp         | 26 +++++++++++++++++++++++---
+ src/auth/keys.h           |  7 ++++++-
+ tests/test_auth_state.cpp | 29 +++++++++++++++++++++++++++++
+ 3 files changed, 58 insertions(+), 4 deletions(-)
+
+diff --git a/src/auth/keys.cpp b/src/auth/keys.cpp
+index 568ffed..d510ed2 100644
+--- a/src/auth/keys.cpp
++++ b/src/auth/keys.cpp
+@@ -236,21 +236,41 @@ FileKeyStore::FileKeyStore(std::filesystem::path folder, FileKeyStoreOptions opt
+     throw std::runtime_error("found something that is not a directory at " + folder_.string());
+ }
+ 
++// Baileys' fixFileName ('/' -> "__", ':' -> '-'), plus what keeps every key's
++// file inside the folder whatever its id. The ids are JIDs and, for sender
++// keys, the groupId of a sender key distribution message, which any sender
++// fills in as they like: "..\..\x" would leave the folder on Windows, where
++// '\' separates as '/' does. So '\' is "__" too, and what Windows refuses in a
++// name (<>"|?* and control characters) is '_'. WhatsApp's own ids have none
++// of these, so their files keep their names.
+ std::string FileKeyStore::fixFileName(const std::string& file) {
+   std::string out;
+   for (char c : file) {
+-    if (c == '/') out += "__";
++    const unsigned char u = static_cast<unsigned char>(c);
++    if (c == '/' || c == '\\') out += "__";
+     else if (c == ':') out += '-';
++    else if (u < 0x20 || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*') out += '_';
+     else out += c;
+   }
+   return out;
+ }
+ 
++std::filesystem::path FileKeyStore::fileFor(const std::string& type, const std::string& id) const {
++  const std::string name = fixFileName(type + "-" + id + ".json");
++  const std::filesystem::path path = folder_ / name;
++  // fixFileName leaves no separator in the name, so this always holds: a
++  // lexical check anyway, before anything is read or written under it.
++  const std::filesystem::path inFolder = (folder_ / "x").lexically_normal().parent_path();
++  if (path.lexically_normal().parent_path() != inFolder || path.filename() != std::filesystem::path(name))
++    throw std::runtime_error("a key file name that leaves the auth folder: " + name);
++  return path;
++}
++
+ KeyValues FileKeyStore::get(const std::string& type, const std::vector<std::string>& ids) {
+   std::lock_guard<std::mutex> lk(mtx_);
+   KeyValues out;
+   for (const auto& id : ids) {
+-    auto text = readFile(folder_ / fixFileName(type + "-" + id + ".json"));
++    auto text = readFile(fileFor(type, id));
+     // Baileys treats unreadable/corrupt files as missing (readData -> null).
+     if (text && !text->empty() && *text != "null") out[id] = std::move(*text);
+   }
+@@ -261,7 +281,7 @@ void FileKeyStore::set(const KeyDataSet& data) {
+   std::lock_guard<std::mutex> lk(mtx_);
+   for (const auto& [type, entries] : data)
+     for (const auto& [id, value] : entries) {
+-      const auto path = folder_ / fixFileName(type + "-" + id + ".json");
++      const auto path = fileFor(type, id);
+       if (value) writeFileAtomic(path, *value, 0600, opts_.fsync);
+       else std::filesystem::remove(path);
+     }
+diff --git a/src/auth/keys.h b/src/auth/keys.h
+index dfa5b4a..2d9abe3 100644
+--- a/src/auth/keys.h
++++ b/src/auth/keys.h
+@@ -72,7 +72,9 @@ struct FileKeyStoreOptions {
+ };
+ 
+ // useMultiFileAuthState's key half: one file per key, "<type>-<id>.json" with
+-// '/' -> "__" and ':' -> "-". Files are written atomically with mode 0600.
++// '/' -> "__" and ':' -> "-" (on top of Baileys: '\' -> "__" and what Windows
++// refuses in a name -> '_', see fixFileName). Files are written atomically
++// with mode 0600.
+ class FileKeyStore : public SignalKeyStore {
+  public:
+   explicit FileKeyStore(std::filesystem::path folder, FileKeyStoreOptions opts = {});
+@@ -81,6 +83,9 @@ class FileKeyStore : public SignalKeyStore {
+   static std::string fixFileName(const std::string& file);
+ 
+  private:
++  // folder_ / fixFileName("<type>-<id>.json"), checked to be directly in folder_.
++  std::filesystem::path fileFor(const std::string& type, const std::string& id) const;
++
+   std::filesystem::path folder_;
+   FileKeyStoreOptions opts_;
+   std::mutex mtx_;
+diff --git a/tests/test_auth_state.cpp b/tests/test_auth_state.cpp
+index fcae844..b1a3ae5 100644
+--- a/tests/test_auth_state.cpp
++++ b/tests/test_auth_state.cpp
+@@ -148,6 +148,35 @@ TEST(AuthState, FileKeyStoreNamesPermissionsAndDeletes) {
+   std::filesystem::remove_all(dir);
+ }
+ 
++TEST(AuthState, FileKeyStoreIdsStayInTheFolder) {
++  // A sender key's id carries the groupId of a sender key distribution
++  // message, which the sender writes: nothing in an id may leave the folder,
++  // a backslash (a separator on Windows) no more than '/'.
++  EXPECT_EQ(FileKeyStore::fixFileName("sender-key-..\\..\\x::1::0.json"), "sender-key-..__..__x--1--0.json");
++  EXPECT_EQ(FileKeyStore::fixFileName("a<b>c\"d|e?f*g\x01h\ni"), "a_b_c_d_e_f_g_h_i");
++  auto dir = freshDir("wa_file_keys_escape");
++  const auto inner = dir / "auth";
++  FileKeyStore store(inner);
++  const std::vector<std::string> ids = {"..\\..\\evil1::1::0", "../../evil2::1::0", "..", "..\\",
++                                        "x\\..\\..\\..\\evil3", "C:\\evil4", "\\\\?\\C:\\evil5"};
++  for (const auto& id : ids) {
++    store.setOne(KeyType::SenderKey, id, std::string("{}"));
++    EXPECT_EQ(store.getOne(KeyType::SenderKey, id), std::optional<std::string>("{}")) << id;
++  }
++  // Every file is in the folder itself: none next to it, above it or below it.
++  size_t files = 0;
++  for (const auto& e : std::filesystem::recursive_directory_iterator(dir)) {
++    if (e.path() == inner) continue;
++    EXPECT_TRUE(e.is_regular_file()) << e.path();
++    EXPECT_EQ(e.path().parent_path(), inner) << e.path();
++    files++;
++  }
++  EXPECT_EQ(files, ids.size());
++  for (const auto& id : ids) store.setOne(KeyType::SenderKey, id, std::nullopt);
++  EXPECT_TRUE(std::filesystem::is_empty(inner));
++  std::filesystem::remove_all(dir);
++}
++
+ TEST(AuthState, TransactionsBufferWritesUntilCommit) {
+   auto inner = std::make_shared<MemoryKeyStore>();
+   TransactionalKeyStore keys(inner);
+-- 
+2.53.0.windows.2
+

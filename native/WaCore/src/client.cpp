@@ -637,8 +637,13 @@ void Client::onContacts(const std::vector<wa::Contact>& contacts) {
     store_->upsertContact(p);
     if (c.imgUrl && (*c.imgUrl == "changed" || *c.imgUrl == "removed")) {
       std::error_code ec;
-      for (const char* suffix : {".jpg", "_full.jpg", ".none"})
-        fs::remove(dataDir_ / "avatars" / (safeFileName(jid) + suffix), ec);
+      for (const char* suffix : {".jpg", "_full.jpg", ".none"}) {
+        try {
+          fs::remove(fileIn(dataDir_ / "avatars", safeFileName(jid) + suffix), ec);
+        } catch (const std::exception&) {
+          // not a name of ours: nothing to remove
+        }
+      }
       Json j;
       j.obj().kv("type", "avatar").kv("jid", jid).end();
       events_.push(j.take());

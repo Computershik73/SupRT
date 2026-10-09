@@ -11,7 +11,6 @@
 #include "qrcodegen.hpp"
 
 namespace wacore {
-bool voiceToWav(const std::string& oggPath, const std::string& wavPath);
 bool wavToVoice(const std::string& wavPath, const std::string& oggPath, uint32_t& seconds, std::string& waveform);
 }
 
@@ -343,16 +342,7 @@ char* WA_CALL wa_download_media(wa_client* c, const char* chat, const char* id, 
 }
 
 char* WA_CALL wa_voice_wav(wa_client* c, const char* chat, const char* id, int* len) {
-  return guardStr(len, [&] {
-    const std::string ogg = c->impl->downloadMedia(s(chat), s(id));
-    std::string wav = ogg;
-    const size_t dot = wav.rfind('.');
-    wav = (dot == std::string::npos ? wav : wav.substr(0, dot)) + ".wav";
-    std::error_code ec;
-    if (std::filesystem::exists(wacore::pathFromUtf8(wav), ec)) return wav;
-    if (!wacore::voiceToWav(ogg, wav)) throw std::runtime_error("not an Ogg/Opus voice note");
-    return wav;
-  });
+  return guardStr(len, [&] { return c->impl->voiceWav(s(chat), s(id)); });
 }
 
 char* WA_CALL wa_voice_encode(const char* wav_path, const char* ogg_path, int* len) {

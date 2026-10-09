@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <stdexcept>
 
 namespace wacore {
 
@@ -161,6 +162,26 @@ std::string pathToUtf8(const std::filesystem::path& p) {
   return std::string(reinterpret_cast<const char*>(u.data()), u.size());
 }
 
+bool isDeviceName(std::string_view name) {
+  // Windows reads these as devices whatever follows the first dot.
+  const std::string_view base = name.substr(0, name.find('.'));
+  auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c; };
+  auto is = [&](std::string_view word) {
+    if (base.size() != word.size()) return false;
+    for (size_t i = 0; i < word.size(); i++)
+      if (lower(base[i]) != word[i]) return false;
+    return true;
+  };
+  if (is("con") || is("prn") || is("aux") || is("nul") || is("conin$") || is("conout$")) return true;
+  if (base.size() == 4 && base[3] >= '0' && base[3] <= '9') {
+    const std::string_view head = base.substr(0, 3);
+    std::string h;
+    for (char c : head) h += lower(c);
+    return h == "com" || h == "lpt";
+  }
+  return false;
+}
+
 std::string safeFileName(std::string_view s) {
   std::string out;
   out.reserve(s.size());
@@ -170,7 +191,56 @@ std::string safeFileName(std::string_view s) {
     out += ok ? c : '_';
   }
   if (out.empty()) out = "_";
+  if (out.size() > kMaxFileName) {
+    // FNV-1a over the whole input: two long ids that share their start still
+    // get two names.
+    uint64_t h = 14695981039346656037ull;
+    for (char c : s) {
+      h ^= static_cast<unsigned char>(c);
+      h *= 1099511628211ull;
+    }
+    char hex[17];
+    std::snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(h));
+    out.resize(kMaxFileName - 17);
+    out += '_';
+    out += hex;
+  }
+  // Trailing dots go (Windows drops them: "x." is "x", ".." the parent), and
+  // a name of dots alone with them.
+  for (size_t i = out.size(); i > 0 && out[i - 1] == '.'; i--) out[i - 1] = '_';
+  if (isDeviceName(out)) out.insert(out.begin(), '_');
   return out;
+}
+
+namespace {
+// The folder a lexically normalised path names, without a trailing separator.
+std::filesystem::path normalDir(const std::filesystem::path& dir) {
+  std::filesystem::path d = dir.lexically_normal();
+  if (!d.has_filename() && d.has_relative_path()) d = d.parent_path();
+  return d;
+}
+}  // namespace
+
+std::filesystem::path fileIn(const std::filesystem::path& dir, std::string_view name) {
+  const auto refuse = [&]() -> std::filesystem::path {
+    throw std::runtime_error("refusing a file name that leaves its folder: " + std::string(name));
+  };
+  if (name.empty() || name == "." || name == "..") return refuse();
+  if (name.find_first_of("/\\:<>\"|?*") != std::string_view::npos) return refuse();
+  for (char c : name)  // a NUL would end the name early for Win32
+    if (static_cast<unsigned char>(c) < 0x20) return refuse();
+  if (name.back() == '.' || name.back() == ' ' || isDeviceName(name)) return refuse();
+  const std::filesystem::path leaf = pathFromUtf8(name);
+  const std::filesystem::path file = dir / leaf;
+  const std::filesystem::path normal = file.lexically_normal();
+  if (normal.parent_path() != normalDir(dir) || normal.filename() != leaf) return refuse();
+  return file;
+}
+
+bool hasParentRef(const std::filesystem::path& p) {
+  for (const auto& part : p)
+    if (part == "..") return true;
+  return false;
 }
 
 int64_t nowSeconds() {

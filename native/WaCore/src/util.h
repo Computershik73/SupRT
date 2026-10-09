@@ -174,8 +174,25 @@ class EventQueue {
 
 std::filesystem::path pathFromUtf8(std::string_view s);
 std::string pathToUtf8(const std::filesystem::path& p);
-// A file name safe for any file system: letters, digits, '-', '_', '.'.
+// A file name safe for any file system, for names made of remote data (JIDs,
+// message ids): letters, digits, '-', '_', '.', everything else '_'. Never
+// empty, never "." / ".." or dots alone, never ending in '.' (Windows drops
+// trailing dots), never a Windows device name (CON, NUL, COM1... with any
+// extension: '_' goes in front), at most kMaxFileName bytes (a longer one is
+// cut and ends in a hash of the whole, so different names stay different).
+inline constexpr size_t kMaxFileName = 80;
 std::string safeFileName(std::string_view s);
+// CON, PRN, AUX, NUL, COM0-9, LPT0-9, CONIN$, CONOUT$, any case, with or
+// without an extension ("nul.txt" too).
+bool isDeviceName(std::string_view name);
+// `dir` / `name`, where `name` is a file name made from remote data: throws
+// unless that is one plain name directly inside `dir` once lexically
+// normalised - no separator, no "..", no drive or stream (':'), no control
+// character or other character Windows refuses, nothing Windows would trim
+// (a trailing '.' or ' ') or read as a device.
+std::filesystem::path fileIn(const std::filesystem::path& dir, std::string_view name);
+// True when the path has a ".." component (either separator).
+bool hasParentRef(const std::filesystem::path& p);
 int64_t nowSeconds();
 int64_t nowMs();
 

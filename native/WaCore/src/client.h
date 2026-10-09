@@ -73,6 +73,8 @@ class Client {
 
   // media
   std::string downloadMedia(const std::string& chat, const std::string& id);
+  // downloadMedia's Ogg/Opus note decoded to a WAV beside it (wa_voice_wav).
+  std::string voiceWav(const std::string& chat, const std::string& id);
   std::string profilePicture(const std::string& jid, bool full);
 
   // Random-access reads of a message's media (video playback).

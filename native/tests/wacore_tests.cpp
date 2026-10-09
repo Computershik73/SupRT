@@ -11,7 +11,10 @@
 //   Store        the SQLite message store on a temporary folder: chats,
 //                messages, unread counts, previews, paging, contacts, protos.
 //   Json         the JSON writer (escaping, invalid UTF-8 re-encoded from the
-//                ANSI code page), JsonIn, the path/file-name helpers.
+//                ANSI code page), JsonIn, the path/file-name helpers: names
+//                made of remote data (safeFileName, fileIn) and the
+//                extension of a downloaded file (mediaExtension), traversal
+//                strings included.
 //
 // The sources are WaCore.dll's, compiled into a static library with the DLL's
 // flags (native/tests/CMakeLists.txt).
@@ -1534,6 +1537,157 @@ TEST(Json, PathsAndFileNames) {
   EXPECT_EQ(wacore::safeFileName(""), "_");
   EXPECT_EQ(wacore::safeFileName("\xD0\x9F"), "__");  // bytes, not letters
   EXPECT_EQ(wacore::safeFileName("79001110001@s.whatsapp.net"), "79001110001_s.whatsapp.net");
+}
+
+// Names made of remote data (JIDs, message ids): nothing Windows would read
+// as another place, trim, or open as a device.
+TEST(Json, SafeFileNameRules) {
+  using wacore::safeFileName;
+  EXPECT_EQ(safeFileName("."), "_");
+  EXPECT_EQ(safeFileName(".."), "__");
+  EXPECT_EQ(safeFileName("..."), "___");
+  EXPECT_EQ(safeFileName("abc."), "abc_");
+  EXPECT_EQ(safeFileName("abc.."), "abc__");
+  EXPECT_EQ(safeFileName("abc. "), "abc._");  // the space is '_' first, so the dot stays inside
+  EXPECT_EQ(safeFileName(".hidden"), ".hidden");
+  EXPECT_EQ(safeFileName("a..b"), "a..b");
+  EXPECT_EQ(safeFileName("../../auth/creds.json"), ".._.._auth_creds.json");
+  EXPECT_EQ(safeFileName("..\\..\\settings.ini"), ".._.._settings.ini");
+  EXPECT_EQ(safeFileName("C:\\x"), "C__x");
+  EXPECT_EQ(safeFileName("x:stream"), "x_stream");
+  // Device names, any case, with or without an extension.
+  EXPECT_EQ(safeFileName("CON"), "_CON");
+  EXPECT_EQ(safeFileName("nul"), "_nul");
+  EXPECT_EQ(safeFileName("Nul.jpg"), "_Nul.jpg");
+  EXPECT_EQ(safeFileName("aux.tar.gz"), "_aux.tar.gz");
+  EXPECT_EQ(safeFileName("COM1"), "_COM1");
+  EXPECT_EQ(safeFileName("lpt9.txt"), "_lpt9.txt");
+  EXPECT_EQ(safeFileName("CONIN$"), "CONIN_");  // '$' is replaced: no longer the device
+  EXPECT_EQ(safeFileName("CONSOLE"), "CONSOLE");
+  EXPECT_EQ(safeFileName("COM10"), "COM10");
+  EXPECT_EQ(safeFileName("nul_"), "nul_");
+  EXPECT_TRUE(wacore::isDeviceName("conout$"));
+  EXPECT_TRUE(wacore::isDeviceName("PRN.x"));
+  EXPECT_FALSE(wacore::isDeviceName("prnx"));
+  // Long names are cut, and keep a hash of the whole.
+  const std::string longA(300, 'a'), longB = std::string(299, 'a') + "b";
+  const std::string a = safeFileName(longA), b = safeFileName(longB);
+  EXPECT_EQ(a.size(), wacore::kMaxFileName);
+  EXPECT_EQ(b.size(), wacore::kMaxFileName);
+  EXPECT_NE(a, b);
+  EXPECT_EQ(a, safeFileName(longA));
+  const std::string dots = safeFileName(std::string(300, '.'));
+  EXPECT_NE(dots.back(), '.');
+  EXPECT_NE(dots.find_first_not_of('.'), std::string::npos);
+  // Whatever goes in: one component, no trailing dot or space, no device.
+  for (const char* in : {"", ".", "..", "....", "a/..", "..\\", "/", "\\\\?\\C:\\", "x.", "x ", "nul", "COM3.jpg",
+                         "\x01\x02", "a\0b"}) {
+    const std::string out = safeFileName(in);
+    EXPECT_FALSE(out.empty()) << in;
+    EXPECT_EQ(out.find_first_of("/\\: "), std::string::npos) << in;
+    EXPECT_NE(out.back(), '.') << in;
+    EXPECT_FALSE(wacore::isDeviceName(out)) << in;
+    EXPECT_NO_THROW(wacore::fileIn(testDir(), out)) << in;
+  }
+}
+
+TEST(Json, FileInRefusesNamesThatLeaveTheFolder) {
+  const fs::path dir = testDir() / "media" / "chat";
+  EXPECT_EQ(wacore::fileIn(dir, "3EB0.jpg"), dir / "3EB0.jpg");
+  EXPECT_EQ(wacore::fileIn(dir / "", "3EB0.jpg").lexically_normal(), (dir / "3EB0.jpg").lexically_normal());
+  for (const char* bad : {"", ".", "..", "a/b", "a\\b", "../x", "..\\x", "id../../../../auth/creds.json",
+                          "id..\\..\\..\\..\\auth\\creds.json", "C:x", "x:stream", "x.", "x ", "nul", "CON.jpg",
+                          "/abs", "\\\\server\\share"}) {
+    EXPECT_THROW(wacore::fileIn(dir, bad), std::runtime_error) << bad;
+  }
+  EXPECT_THROW(wacore::fileIn(dir, std::string_view("id\0/../../x.jpg", 15)), std::runtime_error);
+  EXPECT_THROW(wacore::fileIn(dir, "a\x01.jpg"), std::runtime_error);
+  EXPECT_THROW(wacore::fileIn(dir, "a?.jpg"), std::runtime_error);
+  EXPECT_NO_THROW(wacore::fileIn(dir, "\xD0\x93\xD0\xBE\xD0\xBB\xD0\xBE\xD1\x81 1.wav"));  // our own notes' names
+  EXPECT_TRUE(wacore::hasParentRef(wacore::pathFromUtf8("C:\\wa\\media\\c\\id..\\..\\..\\..\\auth\\creds.json")));
+  EXPECT_TRUE(wacore::hasParentRef(wacore::pathFromUtf8("C:/wa/media/c/id../../x.jpg")));
+  EXPECT_FALSE(wacore::hasParentRef(wacore::pathFromUtf8("C:\\wa\\media\\c\\id...jpg")));
+  EXPECT_FALSE(wacore::hasParentRef(wacore::pathFromUtf8("C:\\wa\\media\\c\\..id.jpg")));
+}
+
+// The extension of a downloaded file: the sender's mimetype and file name,
+// [a-z0-9]{1,10} only.
+TEST(Json, MediaExtension) {
+  using wacore::mediaExtension;
+  namespace kind = wacore::kind;
+  // Fixed per kind.
+  EXPECT_EQ(mediaExtension(kind::Sticker, false, "image/webp", ""), ".webp");
+  EXPECT_EQ(mediaExtension(kind::Sticker, true, "application/was", ""), ".was");
+  EXPECT_EQ(mediaExtension(kind::Voice, false, "audio/ogg; codecs=opus", ""), ".ogg");
+  EXPECT_EQ(mediaExtension(kind::Voice, false, "audio/../../x", ""), ".ogg");
+  // The table.
+  EXPECT_EQ(mediaExtension(kind::Image, false, "image/jpeg", ""), ".jpg");
+  EXPECT_EQ(mediaExtension(kind::Image, false, "IMAGE/JPEG", ""), ".jpg");
+  EXPECT_EQ(mediaExtension(kind::Image, false, "image/png", ""), ".png");
+  EXPECT_EQ(mediaExtension(kind::Image, false, "image/webp", ""), ".webp");
+  EXPECT_EQ(mediaExtension(kind::Gif, false, "image/gif", ""), ".gif");
+  EXPECT_EQ(mediaExtension(kind::Video, false, "video/mp4", ""), ".mp4");
+  EXPECT_EQ(mediaExtension(kind::Video, false, "video/3gpp", ""), ".3gp");
+  EXPECT_EQ(mediaExtension(kind::Audio, false, "audio/ogg; codecs=opus", ""), ".ogg");
+  EXPECT_EQ(mediaExtension(kind::Audio, false, "audio/mpeg", ""), ".mp3");
+  EXPECT_EQ(mediaExtension(kind::Audio, false, "audio/mp4", ""), ".m4a");
+  EXPECT_EQ(mediaExtension(kind::Audio, false, "audio/aac", ""), ".aac");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "application/pdf", "x.exe"), ".pdf");
+  EXPECT_EQ(mediaExtension(kind::Document, false,
+                           "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ""),
+            ".docx");
+  // A plain subtype, cut at ';' and '+'.
+  EXPECT_EQ(mediaExtension(kind::Image, false, "image/svg+xml", ""), ".svg");
+  EXPECT_EQ(mediaExtension(kind::Image, false, "image/avif; q=1", ""), ".avif");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "application/json", "a.txt"), ".json");
+  // Traversal and other junk in the mimetype: never part of the name.
+  const char* hostile[] = {"image/../../../../auth/creds.json", "image/..\\..\\..\\settings.ini",
+                           "image/x/../../y", "image/.", "image/..", "image/a.b", "image/C:x", "image/x:y",
+                           "image/ jpg", "image/abcdefghijk", "image/", "image", "", "image/x y",
+                           "image/\xD0\x9F", "image/x\x01", "/../../a"};
+  for (const char* mime : hostile) {
+    const std::string ext = mediaExtension(kind::Image, false, mime, "");
+    EXPECT_EQ(ext, ".jpg") << mime;  // the kind's own
+  }
+  for (const char* mime : hostile) {
+    const std::string ext = mediaExtension(kind::Document, false, mime, "");
+    EXPECT_EQ(ext, ".bin") << mime;
+    EXPECT_EQ(mediaExtension(kind::Document, false, mime, "Report.PDF"), ".pdf") << mime;
+  }
+  // The file name's extension, then the kind's, then ".bin".
+  EXPECT_EQ(mediaExtension(kind::Document, false, "application/octet-stream", "notes.final.TXT"), ".txt");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "archive.tar.gz"), ".gz");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "noextension"), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "x.."), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "a.b/../../c"), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "a.b\\..\\c"), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "a.jpg:stream"), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "", "a.verylongextension"), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Video, false, "video/x-unknown", ""), ".mp4");
+  EXPECT_EQ(mediaExtension(kind::RoundVideo, false, "", ""), ".mp4");
+  EXPECT_EQ(mediaExtension(kind::Audio, false, "", ""), ".ogg");
+  EXPECT_EQ(mediaExtension(kind::Location, false, "", ""), ".bin");
+  // What Windows runs when it is opened: never from the sender's data.
+  for (const char* name : {"setup.exe", "a.BAT", "a.cmd", "a.scr", "a.lnk", "a.url", "a.js", "a.vbs", "a.ps1",
+                           "a.hta", "a.msi", "a.reg", "a.jar", "a.com", "a.pif", "a.cpl", "a.wsf"}) {
+    EXPECT_EQ(mediaExtension(kind::Document, false, "", name), ".bin") << name;
+    EXPECT_EQ(mediaExtension(kind::Document, false, "application/octet-stream", name), ".bin") << name;
+  }
+  EXPECT_EQ(mediaExtension(kind::Document, false, "application/exe", ""), ".bin");
+  EXPECT_EQ(mediaExtension(kind::Document, false, "application/hta", "a.pdf"), ".pdf");
+  // Every result is "." + [a-z0-9]{1,10}, a safe name with an id in front.
+  for (const char* mime : hostile) {
+    for (const char* k : {kind::Image, kind::Video, kind::Audio, kind::Document, kind::Gif}) {
+      const std::string ext = mediaExtension(k, false, mime, "..\\..\\x.y/z");
+      ASSERT_GE(ext.size(), 2u);
+      EXPECT_EQ(ext[0], '.');
+      EXPECT_LE(ext.size(), 11u);
+      for (size_t i = 1; i < ext.size(); i++)
+        EXPECT_TRUE((ext[i] >= 'a' && ext[i] <= 'z') || (ext[i] >= '0' && ext[i] <= '9')) << ext;
+      const fs::path dir = testDir() / "media" / "chat";
+      EXPECT_EQ(wacore::fileIn(dir, wacore::safeFileName("3EB0") + ext).parent_path(), dir) << ext;
+    }
+  }
 }
 
 TEST(Misc, QrEncode) {

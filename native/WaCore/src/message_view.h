@@ -97,4 +97,14 @@ void describeContent(const proto::Message* content, std::string& kindOut, std::s
 // The ContextInfo of a message's content, if any.
 const proto::ContextInfo* contextInfoOf(const proto::Message& content);
 
+// The extension (".jpg") a downloaded media file is stored under. Both the
+// mimetype and the file name are the sender's, so only [a-z0-9]{1,10} after
+// the dot ever comes out of them: the mimetype first (a table for the common
+// ones, else its subtype cut at ';' and '+'), then the file name's
+// extension, then one per kind, then ".bin". Extensions Windows runs or
+// follows when the file is opened (.exe, .bat, .lnk, .url, .js...) are
+// skipped like malformed ones.
+std::string mediaExtension(std::string_view kind, bool lottie, std::string_view mimetype,
+                           std::string_view fileName);
+
 }  // namespace wacore

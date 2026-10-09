@@ -3,6 +3,8 @@
 #include "utils/generics.h"
 
 #include <cstdio>
+#include <string_view>
+#include <utility>
 
 namespace wacore {
 
@@ -343,6 +345,128 @@ std::string previewOf(const MessageRow& r) {
   if (r.kind == kind::CallLog) return "\xF0\x9F\x93\x9E";
   if (r.kind == kind::GroupInvite) return with("\xF0\x9F\x91\xA5");
   return r.text;  // system / deleted / unsupported: the app renders these itself
+}
+
+// ------------------------------------------------------- media file names
+
+namespace {
+
+std::string asciiLower(std::string_view s) {
+  std::string out(s);
+  for (char& c : out)
+    if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+  return out;
+}
+
+std::string_view trimmed(std::string_view s) {
+  while (!s.empty() && (s.front() == ' ' || s.front() == '\t')) s.remove_prefix(1);
+  while (!s.empty() && (s.back() == ' ' || s.back() == '\t')) s.remove_suffix(1);
+  return s;
+}
+
+// What Windows runs, installs or follows when such a file is opened.
+bool runsWhenOpened(std::string_view ext) {
+  static constexpr std::string_view kRun[] = {
+      "exe", "com", "bat", "cmd", "scr", "pif", "cpl", "msi", "msp", "mst", "msc", "lnk", "url",
+      "scf", "ps1", "psm1", "psd1", "vb", "vbs", "vbe", "js", "jse", "ws", "wsf", "wsc", "wsh",
+      "hta", "reg", "inf", "jar", "dll", "sys", "ocx", "drv", "chm", "hlp", "gadget", "application",
+      "xbap", "shb", "shs", "xll", "website", "appref"};
+  for (std::string_view r : kRun)
+    if (ext == r) return true;
+  return false;
+}
+
+// [a-z0-9]{1,10} and nothing that runs: the only extensions that come from
+// the sender's data.
+bool usableExtension(std::string_view ext) {
+  if (ext.empty() || ext.size() > 10) return false;
+  for (char c : ext)
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) return false;
+  return !runsWhenOpened(ext);
+}
+
+const char* knownMimeExtension(std::string_view mime) {
+  static constexpr std::pair<std::string_view, const char*> kKnown[] = {
+      {"image/jpeg", ".jpg"},
+      {"image/jpg", ".jpg"},
+      {"image/pjpeg", ".jpg"},
+      {"image/png", ".png"},
+      {"image/webp", ".webp"},
+      {"image/gif", ".gif"},
+      {"image/bmp", ".bmp"},
+      {"image/heic", ".heic"},
+      {"image/heif", ".heif"},
+      {"video/mp4", ".mp4"},
+      {"video/3gpp", ".3gp"},
+      {"video/3gpp2", ".3g2"},
+      {"video/quicktime", ".mov"},
+      {"video/x-matroska", ".mkv"},
+      {"video/x-msvideo", ".avi"},
+      {"video/x-ms-wmv", ".wmv"},
+      {"video/webm", ".webm"},
+      {"audio/ogg", ".ogg"},
+      {"audio/opus", ".opus"},
+      {"audio/mpeg", ".mp3"},
+      {"audio/mp3", ".mp3"},
+      {"audio/mp4", ".m4a"},
+      {"audio/m4a", ".m4a"},
+      {"audio/x-m4a", ".m4a"},
+      {"audio/aac", ".aac"},
+      {"audio/amr", ".amr"},
+      {"audio/wav", ".wav"},
+      {"audio/wave", ".wav"},
+      {"audio/x-wav", ".wav"},
+      {"audio/flac", ".flac"},
+      {"audio/x-flac", ".flac"},
+      {"audio/x-ms-wma", ".wma"},
+      {"application/pdf", ".pdf"},
+      {"application/zip", ".zip"},
+      {"application/x-zip-compressed", ".zip"},
+      {"application/x-rar-compressed", ".rar"},
+      {"application/vnd.rar", ".rar"},
+      {"application/x-7z-compressed", ".7z"},
+      {"application/msword", ".doc"},
+      {"application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".docx"},
+      {"application/vnd.ms-excel", ".xls"},
+      {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".xlsx"},
+      {"application/vnd.ms-powerpoint", ".ppt"},
+      {"application/vnd.openxmlformats-officedocument.presentationml.presentation", ".pptx"},
+      {"application/vnd.android.package-archive", ".apk"},
+      {"application/rtf", ".rtf"},
+      {"text/plain", ".txt"},
+      {"text/csv", ".csv"},
+  };
+  for (const auto& [m, ext] : kKnown)
+    if (mime == m) return ext;
+  return nullptr;
+}
+
+}  // namespace
+
+std::string mediaExtension(std::string_view kindName, bool lottie, std::string_view mimetype,
+                           std::string_view fileName) {
+  if (kindName == kind::Sticker) return lottie ? ".was" : ".webp";
+  if (kindName == kind::Voice) return ".ogg";
+
+  // The mimetype: "type/subtype; parameters", subtype maybe "+suffix".
+  const std::string mime = asciiLower(trimmed(mimetype.substr(0, mimetype.find(';'))));
+  if (const char* known = knownMimeExtension(mime)) return known;
+  if (const size_t slash = mime.find('/'); slash != std::string::npos) {
+    std::string_view sub = std::string_view(mime).substr(slash + 1);
+    sub = sub.substr(0, sub.find('+'));
+    if (usableExtension(sub)) return "." + std::string(sub);
+  }
+
+  // The sender's file name: what follows its last dot.
+  if (const size_t dot = fileName.rfind('.'); dot != std::string_view::npos) {
+    const std::string ext = asciiLower(fileName.substr(dot + 1));
+    if (usableExtension(ext)) return "." + ext;
+  }
+
+  if (kindName == kind::Image) return ".jpg";
+  if (kindName == kind::Video || kindName == kind::Gif || kindName == kind::RoundVideo) return ".mp4";
+  if (kindName == kind::Audio) return ".ogg";
+  return ".bin";
 }
 
 }  // namespace wacore
