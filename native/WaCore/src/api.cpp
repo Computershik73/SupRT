@@ -2,11 +2,12 @@
 // buffer hand-over. Nothing below may let a C++ exception reach the caller.
 #include "wa_core.h"
 
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 
-#include "IXNetConfig.h"
 #include "client.h"
+#include "net_config.h"
 #include "qrcodegen.hpp"
 
 namespace wacore {
@@ -90,27 +91,41 @@ const char* WA_CALL wa_version(void) { return "WaCore 0.1.0 (BaileysCPP)"; }
 
 // ------------------------------------------------------------ networking
 
+// The old form: an HTTP CONNECT proxy, as http://user:password@host:port.
 void WA_CALL wa_set_proxy(const char* host, int port, const char* user, const char* password) {
-  ix::HttpProxy p;
-  p.host = s(host);
-  p.port = port;
-  p.user = s(user);
-  p.password = s(password);
-  ix::setHttpProxy(p);
+  wacore::net::setProxyUrl(wacore::net::makeProxyUrl("http", s(host), port, s(user), s(password)));
+  tError.clear();
+}
+
+void WA_CALL wa_set_proxy_url(const char* url) {
+  std::string u = s(url);
+  while (!u.empty() && std::isspace(static_cast<unsigned char>(u.back()))) u.pop_back();
+  while (!u.empty() && std::isspace(static_cast<unsigned char>(u.front()))) u.erase(0, 1);
+  try {
+    if (!u.empty()) wacore::net::checkProxyUrl(u);
+    tError.clear();
+  } catch (const std::exception& e) {
+    // Kept all the same: connections then fail with this error instead of
+    // quietly going around the proxy the user asked for.
+    setError(e.what());
+  }
+  wacore::net::setProxyUrl(std::move(u));
 }
 
 void WA_CALL wa_set_tls_backend(int backend) {
-  ix::setTlsBackend(backend == 1 ? ix::TlsBackend::Lovit
-                    : backend == 2 ? ix::TlsBackend::MbedTls
-                                   : ix::TlsBackend::Auto);
+  using wacore::net::TlsBackend;
+  wacore::net::setTlsBackend(backend == 1   ? TlsBackend::Lovit
+                             : backend == 2 ? TlsBackend::MbedTls
+                                            : TlsBackend::Auto);
 }
 
 char* WA_CALL wa_network_info(int* len) {
   return guardStr(len, [] {
     wacore::Json j;
-    const ix::HttpProxy p = ix::httpProxy();
-    j.obj().kvb("lovitTls", ix::lovitTlsAvailable()).kv("lastSession", ix::lastTlsSession());
-    j.opt("proxy", p.host.empty() ? std::string() : p.host + ":" + std::to_string(p.port)).end();
+    j.obj()
+        .kvb("lovitTls", wacore::net::lovitTlsAvailable())
+        .kv("lastSession", wacore::net::lastTlsSession());
+    j.opt("proxy", wacore::net::proxyDisplay()).end();  // scheme://host:port, no credentials
     return j.take();
   });
 }

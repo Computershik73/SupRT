@@ -112,6 +112,7 @@ class Store {
   void writeChat(Stmt& st, Json& j);
   void writeMessage(Stmt& st, Json& j);
   void refreshLast(const std::string& chat);
+  void repairLastMessages();
 
   std::recursive_mutex mtx_;
   sqlite3* db_ = nullptr;

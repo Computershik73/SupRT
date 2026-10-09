@@ -1,0 +1,694 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yarch <yarchepel@gmail.com>
+Date: Thu, 8 Oct 2026 18:37:53 +0400
+Subject: [PATCH 01/10] net: a portable socket layer; TCP and TLS on Windows
+ (select, Winsock errors)
+
+net/sockets.{h,cpp}: the socket calls whose spelling differs between POSIX
+and Winsock. POSIX behaviour is what net.cpp did inline. On Windows: select()
+rather than WSAPoll (NT 6.3's WSAPoll never reports a failed non-blocking
+connect), a loopback TCP pair as the wake pair, Winsock started on first use.
+MinGW predefines WIN32, which collides with a WAProto enum value: -UWIN32.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ CMakeLists.txt         |  12 +-
+ src/net/net.cpp        |  82 +++++------
+ src/net/sockets.cpp    | 313 +++++++++++++++++++++++++++++++++++++++++
+ src/net/sockets.h      |  72 ++++++++++
+ src/net/tls.cpp        |   2 +-
+ tests/CMakeLists.txt   |   4 +
+ tests/test_sockets.cpp |  58 ++++++++
+ 7 files changed, 491 insertions(+), 52 deletions(-)
+ create mode 100644 src/net/sockets.cpp
+ create mode 100644 src/net/sockets.h
+ create mode 100644 tests/test_sockets.cpp
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 089c678..09b4d1e 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -82,7 +82,7 @@ set(BAILEYS_SOURCES
+   # Noise XX handshake + transport framing
+   src/noise/noise_handler.cpp
+   # networking: TCP, proxies (agent/fetchAgent), TLS (mbedTLS)
+-  src/net/net.cpp src/net/tls.cpp
++  src/net/net.cpp src/net/sockets.cpp src/net/tls.cpp
+   # auth: creds, key store + auth folder, pre-keys, registration/login/pairing
+   src/auth/creds_init.cpp src/auth/creds_store.cpp src/auth/keys.cpp src/auth/auth_state.cpp
+   src/auth/prekeys.cpp src/auth/validate_connection.cpp
+@@ -126,6 +126,16 @@ if(WIN32)
+   target_sources(baileys-cpp PRIVATE src/utils/video_thumbnail_mf.cpp)
+   target_link_libraries(baileys-cpp PRIVATE mfplat mfreadwrite mfuuid shlwapi ole32)
+ endif()
++if(WIN32)
++  target_link_libraries(baileys-cpp PUBLIC ws2_32)
++endif()
++# MinGW compilers predefine the macro WIN32, and WAProto has an enum value of
++# that name (ClientPayload.WebInfo.WebSubPlatform.WIN32): every file that sees
++# WAProto.pb.h would fail. Nothing here tests WIN32 (only _WIN32).
++if(MINGW)
++  target_compile_options(wa_proto PUBLIC -UWIN32)
++  target_compile_options(baileys-cpp PUBLIC -UWIN32)
++endif()
+ if(BAILEYS_WITH_GSTREAMER)
+   find_package(PkgConfig REQUIRED)
+   pkg_check_modules(GST REQUIRED IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
+diff --git a/src/net/net.cpp b/src/net/net.cpp
+index 2d5ef8a..d0a7581 100644
+--- a/src/net/net.cpp
++++ b/src/net/net.cpp
+@@ -1,13 +1,6 @@
+ #include "net/net.h"
+ 
+-#include <arpa/inet.h>
+-#include <fcntl.h>
+-#include <netdb.h>
+-#include <netinet/in.h>
+-#include <netinet/tcp.h>
+-#include <poll.h>
+-#include <sys/socket.h>
+-#include <unistd.h>
++#include "net/sockets.h"
+ 
+ #include <algorithm>
+ #include <cctype>
+@@ -48,8 +41,6 @@ uint16_t defaultPort(const std::string& scheme) {
+   return 0;
+ }
+ 
+-std::string errnoText(int err) { return std::strerror(err); }
+-
+ }  // namespace
+ 
+ Url parseUrl(const std::string& url) {
+@@ -119,13 +110,14 @@ bool waitFd(int fd, bool forWrite, Deadline deadline) {
+   for (;;) {
+     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
+     if (left <= 0) return false;
+-    pollfd p[2] = {{fd, static_cast<short>(forWrite ? POLLOUT : POLLIN), 0}, {tCancelFd, POLLIN, 0}};
+-    const int rc = ::poll(p, tCancelFd >= 0 ? 2 : 1, static_cast<int>(std::min<long long>(left, 1 << 30)));
++    sock::PollFd p[2] = {{fd, forWrite ? sock::kWritable : sock::kReadable, 0}, {tCancelFd, sock::kReadable, 0}};
++    const int rc = sock::poll(p, tCancelFd >= 0 ? 2 : 1, static_cast<int>(std::min<long long>(left, 1 << 30)));
+     if (rc > 0) {
+       if (tCancelFd >= 0 && p[1].revents) throw NetError("cancelled");
+       return true;  // ready, or an error/hang-up the next call reports
+     }
+-    if (rc < 0 && errno != EINTR) throw NetError("poll failed: " + errnoText(errno));
++    if (rc < 0 && !sock::interrupted(sock::lastError()))
++      throw NetError("poll failed: " + sock::errorText(sock::lastError()));
+   }
+ }
+ 
+@@ -184,33 +176,30 @@ namespace {
+ class TcpStream final : public Stream {
+  public:
+   explicit TcpStream(int fd) : fd_(fd) {}
+-  ~TcpStream() override { ::close(fd_); }
++  ~TcpStream() override { sock::close(fd_); }
+   TcpStream(const TcpStream&) = delete;
+   TcpStream& operator=(const TcpStream&) = delete;
+ 
+   IoResult read(std::span<uint8_t> buf) override {
+     for (;;) {
+-      const ssize_t n = ::recv(fd_, buf.data(), buf.size(), 0);
++      const long n = sock::recv(fd_, buf.data(), buf.size());
+       if (n > 0) return {static_cast<size_t>(n), Io::Ok};
+       if (n == 0) return {0, Io::Eof};
+-      if (errno == EINTR) continue;
+-      if (errno == EAGAIN || errno == EWOULDBLOCK) return {0, Io::WantRead};
+-      throw NetError("recv failed: " + errnoText(errno));
++      const int err = sock::lastError();
++      if (sock::interrupted(err)) continue;
++      if (sock::wouldBlock(err)) return {0, Io::WantRead};
++      throw NetError("recv failed: " + sock::errorText(err));
+     }
+   }
+ 
+   IoResult write(std::span<const uint8_t> data) override {
+-#ifdef MSG_NOSIGNAL
+-    constexpr int kFlags = MSG_NOSIGNAL;  // a closed peer must not kill us with SIGPIPE
+-#else
+-    constexpr int kFlags = 0;  // SO_NOSIGPIPE is set on the socket instead
+-#endif
+     for (;;) {
+-      const ssize_t n = ::send(fd_, data.data(), data.size(), kFlags);
++      const long n = sock::send(fd_, data.data(), data.size());
+       if (n >= 0) return {static_cast<size_t>(n), Io::Ok};
+-      if (errno == EINTR) continue;
+-      if (errno == EAGAIN || errno == EWOULDBLOCK) return {0, Io::WantWrite};
+-      throw NetError("send failed: " + errnoText(errno));
++      const int err = sock::lastError();
++      if (sock::interrupted(err)) continue;
++      if (sock::wouldBlock(err)) return {0, Io::WantWrite};
++      throw NetError("send failed: " + sock::errorText(err));
+     }
+   }
+ 
+@@ -231,6 +220,7 @@ struct AddrInfo {
+ };
+ 
+ void resolve(const std::string& host, uint16_t port, int family, AddrInfo& out) {
++  sock::startup();
+   addrinfo hints{};
+   hints.ai_family = family;
+   hints.ai_socktype = SOCK_STREAM;
+@@ -243,36 +233,28 @@ std::unique_ptr<Stream> tcpConnect(const std::string& host, uint16_t port, Deadl
+   resolve(host, port, AF_UNSPEC, ai);
+   std::string lastError = "no address";
+   for (addrinfo* a = ai.list; a; a = a->ai_next) {
+-    const int fd = ::socket(a->ai_family, a->ai_socktype, a->ai_protocol);
++    const sock::Fd fd = sock::open(a->ai_family, a->ai_socktype, a->ai_protocol);
+     if (fd < 0) {
+-      lastError = errnoText(errno);
++      lastError = sock::errorText(sock::lastError());
+       continue;
+     }
+-    ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+-    ::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+-#ifdef SO_NOSIGPIPE
+-    const int on = 1;
+-    ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
+-#endif
+-    int rc = ::connect(fd, a->ai_addr, a->ai_addrlen);
+-    if (rc < 0 && errno == EINPROGRESS) {
+-      if (!waitFd(fd, true, deadline)) {
+-        ::close(fd);
+-        throw NetError("connecting to " + host + ":" + std::to_string(port) + " timed out");
++    int err = 0;
++    if (::connect(fd, a->ai_addr, static_cast<int>(a->ai_addrlen)) != 0) {
++      err = sock::lastError();
++      if (sock::connectPending(err)) {
++        if (!waitFd(fd, true, deadline)) {
++          sock::close(fd);
++          throw NetError("connecting to " + host + ":" + std::to_string(port) + " timed out");
++        }
++        err = sock::socketError(fd);
+       }
+-      int err = 0;
+-      socklen_t errLen = sizeof err;
+-      ::getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &errLen);
+-      rc = err ? -1 : 0;
+-      errno = err;
+     }
+-    if (rc == 0) {
+-      const int one = 1;
+-      ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
++    if (err == 0) {
++      sock::setNoDelay(fd);
+       return std::make_unique<TcpStream>(fd);
+     }
+-    lastError = errnoText(errno);
+-    ::close(fd);
++    lastError = sock::errorText(err);
++    sock::close(fd);
+   }
+   throw NetError("cannot connect to " + host + ":" + std::to_string(port) + ": " + lastError);
+ }
+diff --git a/src/net/sockets.cpp b/src/net/sockets.cpp
+new file mode 100644
+index 0000000..d3d4d10
+--- /dev/null
++++ b/src/net/sockets.cpp
+@@ -0,0 +1,313 @@
++#include "net/sockets.h"
++
++#include <cerrno>
++#include <cstring>
++#include <mutex>
++
++#ifdef _WIN32
++#include <windows.h>
++#else
++#include <fcntl.h>
++#include <netinet/tcp.h>
++#include <poll.h>
++#include <unistd.h>
++#endif
++
++namespace wa::net::sock {
++
++#ifdef _WIN32
++
++namespace {
++SOCKET raw(Fd fd) { return static_cast<SOCKET>(static_cast<unsigned int>(fd)); }
++Fd fdOf(SOCKET s) { return s == INVALID_SOCKET ? -1 : static_cast<Fd>(s); }
++void nonBlocking(SOCKET s) {
++  u_long on = 1;
++  ::ioctlsocket(s, FIONBIO, &on);
++}
++}  // namespace
++
++void startup() {
++  static std::once_flag once;
++  std::call_once(once, [] {
++    WSADATA d;
++    ::WSAStartup(MAKEWORD(2, 2), &d);
++  });
++}
++
++int lastError() noexcept { return ::WSAGetLastError(); }
++bool interrupted(int err) noexcept { return err == WSAEINTR; }
++bool wouldBlock(int err) noexcept { return err == WSAEWOULDBLOCK; }
++bool connectPending(int err) noexcept { return err == WSAEWOULDBLOCK || err == WSAEINPROGRESS; }
++
++std::string errorText(int err) {
++  char buf[256] = {};
++  const DWORD n = ::FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr,
++                                   static_cast<DWORD>(err), 0, buf, sizeof buf, nullptr);
++  std::string s(buf, n);
++  while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ' || s.back() == '.')) s.pop_back();
++  return (s.empty() ? std::string("socket error") : s) + " (" + std::to_string(err) + ")";
++}
++
++Fd open(int family, int type, int protocol) noexcept {
++  startup();
++  const SOCKET s = ::WSASocketW(family, type, protocol, nullptr, 0, WSA_FLAG_OVERLAPPED | WSA_FLAG_NO_HANDLE_INHERIT);
++  if (s == INVALID_SOCKET) return -1;
++  nonBlocking(s);
++  return fdOf(s);
++}
++
++void close(Fd fd) noexcept {
++  if (fd >= 0) ::closesocket(raw(fd));
++}
++
++long recv(Fd fd, void* buf, size_t len) noexcept {
++  return ::recv(raw(fd), static_cast<char*>(buf), static_cast<int>(len), 0);
++}
++
++long send(Fd fd, const void* buf, size_t len) noexcept {
++  return ::send(raw(fd), static_cast<const char*>(buf), static_cast<int>(len), 0);  // no SIGPIPE on Windows
++}
++
++int socketError(Fd fd) noexcept {
++  int err = 0;
++  int len = sizeof err;
++  ::getsockopt(raw(fd), SOL_SOCKET, SO_ERROR, reinterpret_cast<char*>(&err), &len);
++  return err;
++}
++
++void setNoDelay(Fd fd) noexcept {
++  const BOOL one = TRUE;
++  ::setsockopt(raw(fd), IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
++}
++
++int poll(PollFd* fds, int n, int timeoutMs) noexcept {
++  fd_set r, w, e;
++  FD_ZERO(&r);
++  FD_ZERO(&w);
++  FD_ZERO(&e);
++  int watched = 0;
++  for (int i = 0; i < n; ++i) {
++    fds[i].revents = 0;
++    if (fds[i].fd < 0) continue;
++    const SOCKET s = raw(fds[i].fd);
++    if (fds[i].events & kReadable) FD_SET(s, &r);
++    if (fds[i].events & kWritable) {
++      FD_SET(s, &w);
++      FD_SET(s, &e);  // a failed non-blocking connect is reported here only
++    }
++    ++watched;
++  }
++  if (watched == 0) {  // select() refuses empty sets; poll() just sleeps
++    if (timeoutMs > 0) ::Sleep(static_cast<DWORD>(timeoutMs));
++    return 0;
++  }
++  timeval tv{timeoutMs / 1000, (timeoutMs % 1000) * 1000};
++  const int rc = ::select(0, &r, &w, &e, timeoutMs < 0 ? nullptr : &tv);
++  if (rc <= 0) return rc;
++  int ready = 0;
++  for (int i = 0; i < n; ++i) {
++    if (fds[i].fd < 0) continue;
++    const SOCKET s = raw(fds[i].fd);
++    if (FD_ISSET(s, &r)) fds[i].revents |= kReadable;
++    if (FD_ISSET(s, &w)) fds[i].revents |= kWritable;
++    if (FD_ISSET(s, &e)) fds[i].revents |= kError;
++    if (fds[i].revents) ++ready;
++  }
++  return ready;
++}
++
++Fd listenLoopback(uint16_t& port) noexcept {
++  const Fd l = open(AF_INET, SOCK_STREAM, IPPROTO_TCP);
++  if (l < 0) return -1;
++  sockaddr_in a{};
++  a.sin_family = AF_INET;
++  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++  int len = sizeof a;
++  if (::bind(raw(l), reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(raw(l), 16) != 0 ||
++      ::getsockname(raw(l), reinterpret_cast<sockaddr*>(&a), &len) != 0) {
++    close(l);
++    return -1;
++  }
++  port = ntohs(a.sin_port);
++  return l;
++}
++
++Fd accept(Fd listener) noexcept {
++  const SOCKET s = ::accept(raw(listener), nullptr, nullptr);
++  if (s == INVALID_SOCKET) return -1;
++  nonBlocking(s);
++  return fdOf(s);
++}
++
++bool wakePair(Fd& readEnd, Fd& writeEnd) noexcept {
++  uint16_t port = 0;
++  const Fd l = listenLoopback(port);
++  if (l < 0) return false;
++  const Fd c = open(AF_INET, SOCK_STREAM, IPPROTO_TCP);
++  sockaddr_in a{};
++  a.sin_family = AF_INET;
++  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++  a.sin_port = htons(port);
++  if (c < 0 || (::connect(raw(c), reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 && !connectPending(lastError()))) {
++    close(c);
++    close(l);
++    return false;
++  }
++  // The listener is reachable by anyone on the machine until it closes: take
++  // only the connection that comes from our own end.
++  sockaddr_in mine{};
++  int len = sizeof mine;
++  ::getsockname(raw(c), reinterpret_cast<sockaddr*>(&mine), &len);
++  Fd s = -1;
++  for (int tries = 0; tries < 50 && s < 0; ++tries) {
++    PollFd p{l, kReadable, 0};
++    if (poll(&p, 1, 100) <= 0) continue;
++    const Fd got = accept(l);
++    sockaddr_in peer{};
++    int plen = sizeof peer;
++    if (got >= 0 && ::getpeername(raw(got), reinterpret_cast<sockaddr*>(&peer), &plen) == 0 &&
++        peer.sin_port == mine.sin_port)
++      s = got;
++    else
++      close(got);
++  }
++  close(l);
++  if (s < 0) {
++    close(c);
++    return false;
++  }
++  setNoDelay(c);
++  readEnd = s;
++  writeEnd = c;
++  return true;
++}
++
++void wakeSignal(Fd writeEnd) noexcept {
++  const char b = 1;
++  (void)send(writeEnd, &b, 1);  // a full buffer = already woken
++}
++
++void wakeDrain(Fd readEnd) noexcept {
++  char drain[64];
++  while (recv(readEnd, drain, sizeof drain) > 0) {
++  }
++}
++
++#else  // POSIX: what net.cpp, ws_client.cpp and http.cpp did inline before
++
++namespace {
++void nonBlocking(int fd) {
++  ::fcntl(fd, F_SETFD, FD_CLOEXEC);
++  ::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
++}
++}  // namespace
++
++void startup() {}
++int lastError() noexcept { return errno; }
++bool interrupted(int err) noexcept { return err == EINTR; }
++bool wouldBlock(int err) noexcept { return err == EAGAIN || err == EWOULDBLOCK; }
++bool connectPending(int err) noexcept { return err == EINPROGRESS; }
++std::string errorText(int err) { return std::strerror(err); }
++
++Fd open(int family, int type, int protocol) noexcept {
++  const int fd = ::socket(family, type, protocol);
++  if (fd < 0) return -1;
++  nonBlocking(fd);
++#ifdef SO_NOSIGPIPE
++  const int on = 1;
++  ::setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
++#endif
++  return fd;
++}
++
++void close(Fd fd) noexcept {
++  if (fd >= 0) ::close(fd);
++}
++
++long recv(Fd fd, void* buf, size_t len) noexcept { return ::recv(fd, buf, len, 0); }
++
++long send(Fd fd, const void* buf, size_t len) noexcept {
++#ifdef MSG_NOSIGNAL
++  return ::send(fd, buf, len, MSG_NOSIGNAL);  // a closed peer must not kill us with SIGPIPE
++#else
++  return ::send(fd, buf, len, 0);  // SO_NOSIGPIPE is set on the socket instead
++#endif
++}
++
++int socketError(Fd fd) noexcept {
++  int err = 0;
++  socklen_t len = sizeof err;
++  ::getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len);
++  return err;
++}
++
++void setNoDelay(Fd fd) noexcept {
++  const int one = 1;
++  ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
++}
++
++int poll(PollFd* fds, int n, int timeoutMs) noexcept {
++  pollfd p[8];
++  if (n > 8) return -1;
++  for (int i = 0; i < n; ++i) {
++    p[i].fd = fds[i].fd;
++    p[i].events = static_cast<short>(((fds[i].events & kReadable) ? POLLIN : 0) |
++                                     ((fds[i].events & kWritable) ? POLLOUT : 0));
++    p[i].revents = 0;
++  }
++  const int rc = ::poll(p, static_cast<nfds_t>(n), timeoutMs);
++  for (int i = 0; i < n; ++i) {
++    fds[i].revents = 0;
++    if (rc <= 0) continue;
++    if (p[i].revents & POLLIN) fds[i].revents |= kReadable;
++    if (p[i].revents & POLLOUT) fds[i].revents |= kWritable;
++    if (p[i].revents & (POLLERR | POLLHUP | POLLNVAL)) fds[i].revents |= kError;
++  }
++  return rc;
++}
++
++Fd listenLoopback(uint16_t& port) noexcept {
++  const int l = open(AF_INET, SOCK_STREAM, 0);
++  if (l < 0) return -1;
++  sockaddr_in a{};
++  a.sin_family = AF_INET;
++  a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++  socklen_t len = sizeof a;
++  if (::bind(l, reinterpret_cast<sockaddr*>(&a), sizeof a) != 0 || ::listen(l, 16) != 0 ||
++      ::getsockname(l, reinterpret_cast<sockaddr*>(&a), &len) != 0) {
++    close(l);
++    return -1;
++  }
++  port = ntohs(a.sin_port);
++  return l;
++}
++
++Fd accept(Fd listener) noexcept {
++  const int s = ::accept(listener, nullptr, nullptr);
++  if (s >= 0) nonBlocking(s);
++  return s;
++}
++
++bool wakePair(Fd& readEnd, Fd& writeEnd) noexcept {
++  int p[2];
++  if (::pipe(p) != 0) return false;
++  for (int fd : p) nonBlocking(fd);
++  readEnd = p[0];
++  writeEnd = p[1];
++  return true;
++}
++
++void wakeSignal(Fd writeEnd) noexcept {
++  const uint8_t b = 1;
++  [[maybe_unused]] const ssize_t n = ::write(writeEnd, &b, 1);  // full pipe = already woken
++}
++
++void wakeDrain(Fd readEnd) noexcept {
++  uint8_t drain[64];
++  while (::read(readEnd, drain, sizeof drain) > 0) {
++  }
++}
++
++#endif
++
++}  // namespace wa::net::sock
+diff --git a/src/net/sockets.h b/src/net/sockets.h
+new file mode 100644
+index 0000000..af88fa4
+--- /dev/null
++++ b/src/net/sockets.h
+@@ -0,0 +1,72 @@
++#pragma once
++// The handful of socket calls whose spelling differs between POSIX and
++// Winsock, in one place, so net.cpp / ws_client.cpp / http.cpp read the same
++// on both. POSIX behaviour is exactly what those files did before.
++//
++// Windows (the WP8.1 port, NT 6.3):
++//   - a socket stays an int, as the rest of the library holds it: Winsock's
++//     SOCKET is a UINT_PTR, but its values are small handles, and
++//     INVALID_SOCKET converts to -1;
++//   - poll() is select(), not WSAPoll: on NT 6.3 WSAPoll never reports a failed
++//     non-blocking connect (fixed in Windows 10 2004), so a refused connect
++//     would wait out its whole deadline. select() reports it in exceptfds,
++//     which poll() returns as kError;
++//   - the wake pair (ws_client: send() and close() waking the I/O thread) is a
++//     connected loopback TCP pair: select() only waits on sockets, so pipe()
++//     cannot be one;
++//   - Winsock is started once, on first use (startup()), never by the caller.
++#include <cstddef>
++#include <cstdint>
++#include <string>
++
++#ifdef _WIN32
++#include <winsock2.h>
++#include <ws2tcpip.h>
++#else
++#include <arpa/inet.h>
++#include <netdb.h>
++#include <netinet/in.h>
++#include <sys/socket.h>
++#endif
++
++namespace wa::net::sock {
++
++using Fd = int;
++
++constexpr short kReadable = 1, kWritable = 2, kError = 4;
++
++struct PollFd {
++  Fd fd;
++  short events;   // kReadable | kWritable
++  short revents;  // what is ready; kError: an error or a hang-up the next call reports
++};
++
++void startup();
++[[nodiscard]] int lastError() noexcept;
++[[nodiscard]] bool interrupted(int err) noexcept;
++[[nodiscard]] bool wouldBlock(int err) noexcept;
++[[nodiscard]] bool connectPending(int err) noexcept;
++[[nodiscard]] std::string errorText(int err);
++
++// Non-blocking, close-on-exec, never raising SIGPIPE. -1 on failure (lastError()).
++[[nodiscard]] Fd open(int family, int type, int protocol) noexcept;
++void close(Fd fd) noexcept;
++[[nodiscard]] long recv(Fd fd, void* buf, size_t len) noexcept;
++[[nodiscard]] long send(Fd fd, const void* buf, size_t len) noexcept;
++[[nodiscard]] int socketError(Fd fd) noexcept;  // SO_ERROR
++void setNoDelay(Fd fd) noexcept;
++
++// > 0: entries ready; 0: timed out; < 0: failed (lastError()). timeoutMs < 0: forever.
++[[nodiscard]] int poll(PollFd* fds, int n, int timeoutMs) noexcept;
++
++// A non-blocking listener on 127.0.0.1, any port (written to `port`).
++[[nodiscard]] Fd listenLoopback(uint16_t& port) noexcept;
++[[nodiscard]] Fd accept(Fd listener) noexcept;  // non-blocking; -1 when none is waiting
++
++// The wake pair: readEnd becomes readable after wakeSignal(writeEnd) until
++// wakeDrain(readEnd). Signalling an already signalled pair is harmless.
++[[nodiscard]] bool wakePair(Fd& readEnd, Fd& writeEnd) noexcept;
++void wakeSignal(Fd writeEnd) noexcept;
++void wakeDrain(Fd readEnd) noexcept;
++
++}  // namespace wa::net::sock
+diff --git a/src/net/tls.cpp b/src/net/tls.cpp
+index 2f01293..546aec5 100644
+--- a/src/net/tls.cpp
++++ b/src/net/tls.cpp
+@@ -1,6 +1,6 @@
+ // TLS client sessions (mbedTLS) over any net::Stream: a TCP socket, or
+ // another TLS stream when an https:// proxy tunnels to a TLS target.
+-#include <arpa/inet.h>
++#include "net/sockets.h"
+ #include <mbedtls/error.h>
+ #include <mbedtls/net_sockets.h>
+ #include <mbedtls/ssl.h>
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 0068e54..9d89a5c 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -1,5 +1,9 @@
+ # Built when BAILEYS_BUILD_TESTS=ON (default for a top-level build).
+ 
++add_executable(test_sockets test_sockets.cpp)
++target_link_libraries(test_sockets PRIVATE baileys-cpp GTest::gtest_main)
++add_test(NAME sockets COMMAND test_sockets)
++
+ add_executable(test_curve test_curve.cpp)
+ target_link_libraries(test_curve PRIVATE baileys-cpp GTest::gtest_main)
+ add_test(NAME curve COMMAND test_curve)
+diff --git a/tests/test_sockets.cpp b/tests/test_sockets.cpp
+new file mode 100644
+index 0000000..8c9ec9b
+--- /dev/null
++++ b/tests/test_sockets.cpp
+@@ -0,0 +1,58 @@
++// The portable socket layer (net/sockets.h): what the rest of the library
++// relies on from it, on every platform. The connect case runs first in a fresh
++// process, so it also proves Winsock is started without anyone asking.
++#include <gtest/gtest.h>
++
++#include <chrono>
++
++#include "net/net.h"
++#include "net/sockets.h"
++
++using namespace wa::net;
++
++TEST(Sockets, ConnectToClosedPortFailsFast) {
++  // Find a port nobody listens on: listen, note it, close.
++  uint16_t port = 0;
++  const sock::Fd l = sock::listenLoopback(port);
++  ASSERT_GE(l, 0);
++  sock::close(l);
++  const auto t0 = std::chrono::steady_clock::now();
++  EXPECT_THROW((void)connect("127.0.0.1", port, false, ConnectOptions{}, deadlineIn(5000)), NetError);
++  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(2));
++}
++
++TEST(Sockets, WakePairWakesPoll) {
++  sock::Fd r = -1, w = -1;
++  ASSERT_TRUE(sock::wakePair(r, w));
++  sock::PollFd p{r, sock::kReadable, 0};
++  EXPECT_EQ(sock::poll(&p, 1, 0), 0);
++  sock::wakeSignal(w);
++  sock::wakeSignal(w);
++  EXPECT_EQ(sock::poll(&p, 1, 1000), 1);
++  EXPECT_NE(p.revents & sock::kReadable, 0);
++  sock::wakeDrain(r);
++  p.revents = 0;
++  EXPECT_EQ(sock::poll(&p, 1, 0), 0);
++  sock::close(r);
++  sock::close(w);
++}
++
++TEST(Sockets, LoopbackRoundTrip) {
++  uint16_t port = 0;
++  const sock::Fd l = sock::listenLoopback(port);
++  ASSERT_GE(l, 0);
++  auto client = connect("127.0.0.1", port, false, ConnectOptions{}, deadlineIn(2000));
++  sock::PollFd pl{l, sock::kReadable, 0};
++  ASSERT_EQ(sock::poll(&pl, 1, 2000), 1);
++  const sock::Fd s = sock::accept(l);
++  ASSERT_GE(s, 0);
++  const uint8_t hello[] = {'h', 'i'};
++  writeAll(*client, hello, deadlineIn(2000));
++  sock::PollFd ps{s, sock::kReadable, 0};
++  ASSERT_EQ(sock::poll(&ps, 1, 2000), 1);
++  char buf[8] = {};
++  EXPECT_EQ(sock::recv(s, buf, sizeof buf), 2);
++  EXPECT_EQ(std::string(buf, 2), "hi");
++  sock::close(s);
++  sock::close(l);
++}

@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 00:41:11 +0400
+Subject: [PATCH 07/10] media: use a link on the media host as it is (/o1/
+ links)
+
+Newer media links on mmg.whatsapp.net are /o1/... while the directPath
+lacks the /o1 part, so rebuilding the url from the directPath fails.
+Baileys' isValidMediaUrl keeps such a url; so do we.
+---
+ src/utils/media.cpp | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/utils/media.cpp b/src/utils/media.cpp
+index 5ca35a7..01cc7db 100644
+--- a/src/utils/media.cpp
++++ b/src/utils/media.cpp
+@@ -233,9 +233,14 @@ std::string hostOfUrl(const std::string& url) {
+ 
+ void downloadContentFromMessage(const DownloadableMessage& media, const MediaType& type,
+                                 const MediaDecryptor::Sink& sink, const MediaDownloadOptions& opts) {
++  // A url already on the media host is used as it is (Baileys' isValidMediaUrl):
++  // newer "/o1/..." links carry a directPath without the "/o1" part.
++  const bool onMediaHost =
++      opts.host.empty() && media.url.rfind("https://" + std::string(kDefaultMediaHost) + "/", 0) == 0;
+   const std::string host = !opts.host.empty() ? opts.host : hostOfUrl(media.url);
+-  const std::string url =
+-      !media.directPath.empty() ? getUrlFromDirectPath(media.directPath, host, opts.scheme) : media.url;
++  const std::string url = onMediaHost || media.directPath.empty()
++                              ? media.url
++                              : getUrlFromDirectPath(media.directPath, host, opts.scheme);
+   if (url.empty()) throw WaError("No valid media URL or directPath present in message", 400);
+ 
+   // IXWebSocket streams the body before the status is known, so an error

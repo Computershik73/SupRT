@@ -72,6 +72,8 @@
 | Функция | JSON |
 |---|---|
 | `wa_client_create` | `{"browser":["Windows Phone","Edge"],"logLevel":"info","syncFullHistory":false,"markOnline":true}` — `syncFullHistory`: вся история при привязке, пачки FULL тоже (по умолчанию Baileys их пропускает) |
+| `wa_set_proxy_url` | `"socks5h://user:pass@host:1080"` — прокси для всех соединений: `http://`, `https://` (CONNECT), `socks5://`, `socks5h://`, `socks4://`, `socks4a://`; пусто — напрямую. `wa_set_proxy(host, port, user, pass)` — то же для HTTP |
+| `wa_network_info` | → `{"lovitTls":true,"lastSession":"LovitTls TLSv1.3 …","proxy":"socks5h://host:port"}` |
 | `wa_get_chats` | `{"archived":false,"offset":0,"limit":300,"search":""}` |
 | `wa_get_messages` | `{"chat":jid,"beforeTs":0,"beforeId":"","limit":40}` — от новых к старым |
 | `wa_send_text` | `{"chat","text","quotedId","mentions":[…]}` |

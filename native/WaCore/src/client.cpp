@@ -2,8 +2,7 @@
 // actions.cpp / media.cpp.
 #include "client.h"
 
-#include "IXNetConfig.h"
-#include <ixwebsocket/IXNetSystem.h>
+#include "net_config.h"
 
 #include <cstdlib>
 
@@ -12,7 +11,9 @@ namespace wacore {
 namespace fs = std::filesystem;
 
 Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dataDir)), options_(std::move(options)) {
-  ix::initNetSystem();  // WSAStartup: IXWebSocket leaves it to the application
+  // Embedded roots + LovitTls for BaileysCPP's net layer (once per process;
+  // WSAStartup is the net layer's own business now).
+  net::installNetworking();
   fs::create_directories(dataDir_);
   store_ = std::make_unique<Store>(dataDir_ / "store.db");
   auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
@@ -84,9 +85,11 @@ void Client::reconnectNow() {
 
 wa::auth::Config Client::makeConfig() {
   wa::auth::Config cfg;
-  // "SYSTEM" = the trust anchors compiled into LovitTls.dll (or their PEM
-  // copy for mbedTLS): see native/ix/IXSocketFactory.cpp.
-  cfg.tlsCaFile = "SYSTEM";
+  // tlsCaFile stays empty: the trust anchors compiled into LovitTls.dll (or
+  // their PEM copy for mbedTLS), see net_config.cpp installNetworking().
+  // The proxy as it is set now; a change applies from the next connection.
+  cfg.agent = net::proxyFor(cfg.waWebSocketUrl);  // the WebSocket
+  cfg.fetchAgent = net::proxyUrl();                // media, history and app-state blobs, link previews
   cfg.browser = options_.browser;
   cfg.markOnlineOnConnect = options_.markOnline;
   cfg.syncFullHistory = options_.syncFullHistory;
@@ -125,7 +128,7 @@ void Client::run() {
     const std::string at = store_->kvGet("waVersionAt");
     const int64_t last = at.empty() ? 0 : std::atoll(at.c_str());
     if (!force && nowSeconds() - last < 12 * 3600) return;
-    if (auto v = wa::socket::fetchLatestWaWebVersion("SYSTEM", 5)) {
+    if (auto v = wa::socket::fetchLatestWaWebVersion("", 5, net::proxyUrl())) {
       store_->kvSet("waVersion", std::to_string((*v)[0]) + "." + std::to_string((*v)[1]) + "." +
                                      std::to_string((*v)[2]));
       store_->kvSet("waVersionAt", std::to_string(nowSeconds()));

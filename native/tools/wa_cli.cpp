@@ -1,7 +1,7 @@
 // wa_cli: drives WaCore.dll through its C API from a console, the way the
 // app does - for checking the core on a PC without a phone.
 //
-//   wa_cli [--data DIR] [--seconds N] [--pair PHONE] [--proxy HOST:PORT]
+//   wa_cli [--data DIR] [--seconds N] [--pair PHONE] [--proxy URL|HOST:PORT]
 //          [--tls auto|lovit|mbed] [--chats] [--send JID TEXT] [--full]
 //   wa_cli --encode IN.wav OUT.ogg     voice note encoder check
 //
@@ -88,16 +88,13 @@ int main(int argc, char** argv) {
     data = std::string(tmp) + "wa_cli";
   }
 
-  // "http://127.0.0.1:2080" -> host, port
+  // "socks5h://127.0.0.1:1080", "http://127.0.0.1:2080/" or "127.0.0.1:2080" (= http://)
   if (!proxy.empty() && proxy != "none") {
     std::string p = proxy;
-    if (p.rfind("http://", 0) == 0) p = p.substr(7);
+    if (p.find("://") == std::string::npos) p = "http://" + p;
     if (!p.empty() && p.back() == '/') p.pop_back();
-    const size_t colon = p.rfind(':');
-    if (colon != std::string::npos) {
-      wa_set_proxy(p.substr(0, colon).c_str(), std::atoi(p.c_str() + colon + 1), nullptr, nullptr);
-      std::printf("proxy: %s\n", p.c_str());
-    }
+    wa_set_proxy_url(p.c_str());
+    std::printf("proxy: %s%s%s\n", p.c_str(), *wa_last_error() ? " - " : "", wa_last_error());
   }
   wa_set_tls_backend(tls == "lovit" ? 1 : tls == "mbed" ? 2 : 0);
   std::printf("core: %s, data: %s\n", wa_version(), data.c_str());

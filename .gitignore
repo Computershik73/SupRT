@@ -13,3 +13,4 @@ BundleArtifacts/
 .vs/
 *.nupkg
 project.lock.json
+__pycache__/

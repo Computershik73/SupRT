@@ -4,9 +4,11 @@
  * Подробности — в lovit_tls.h.
  *
  * Взято из Lovit-WP (native/LovitTls) для клиента WhatsApp. Отличия от
- * исходника: lovit_tls_attach (TLS поверх чужого сокета — им пользуется
- * IXWebSocket, см. native/ix/IXSocketLovitTls.cpp) и свой набор корней
- * (серверы WhatsApp выписаны от DigiCert, см. certs/).
+ * исходника: TLS поверх чужого сокета — lovit_tls_attach и вызовы без
+ * ожидания (lovit_tls_begin, _handshake, _read_some, _write_some, _pending),
+ * ими пользуется сетевой слой BaileysCPP, см.
+ * native/WaCore/src/lovit_tls_stream.cpp, — и свой набор корней (серверы
+ * WhatsApp выписаны от DigiCert, см. certs/).
  */
 
 #define _CRT_RAND_S
@@ -390,9 +392,9 @@ static int shake_hands(lovit_conn *conn, int timeout_ms)
     }
 }
 
-/* TLS поверх уже подключённого сокета. При отказе сокет остаётся открытым:
- * им по-прежнему владеет вызывающий. */
-static lovit_conn *start_tls(SOCKET sock, const char *host, int timeout_ms)
+/* Соединение поверх уже подключённого сокета, ещё без рукопожатия. При
+ * отказе сокет остаётся открытым: им по-прежнему владеет вызывающий. */
+static lovit_conn *new_conn(SOCKET sock, const char *host)
 {
     lovit_conn *conn;
     u_long nonblocking = 1;
@@ -419,6 +421,12 @@ static lovit_conn *start_tls(SOCKET sock, const char *host, int timeout_ms)
     }
 
     SSL_set_fd(conn->ssl, (int)sock);
+    SSL_set_connect_state(conn->ssl);
+
+    /* Повтор записи после «подожди» может прийти из другого места памяти:
+     * сетевой слой BaileysCPP копит исходящее в строке, которая растёт и
+     * переезжает. Байты при этом те же, и OpenSSL достаточно их. */
+    SSL_set_mode(conn->ssl, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
 
     /* Имя узла нужно дважды и для разного: в расширении SNI сервер по нему
      * выбирает, каким сертификатом отвечать, а в проверке — мы по нему
@@ -431,6 +439,17 @@ static lovit_conn *start_tls(SOCKET sock, const char *host, int timeout_ms)
         X509_VERIFY_PARAM_set_hostflags(param, X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
         X509_VERIFY_PARAM_set1_host(param, host, 0);
     }
+
+    return conn;
+}
+
+/* TLS поверх уже подключённого сокета. При отказе сокет остаётся открытым:
+ * им по-прежнему владеет вызывающий. */
+static lovit_conn *start_tls(SOCKET sock, const char *host, int timeout_ms)
+{
+    lovit_conn *conn = new_conn(sock, host);
+
+    if (conn == NULL) return NULL;
 
     if (!shake_hands(conn, timeout_ms)) {
         /* Текст ошибки нужен вызывающему, а соединения уже нет: переносим
@@ -468,6 +487,14 @@ void * __cdecl lovit_tls_attach(unsigned long long sock, const char *host, int t
     if ((SOCKET)sock == INVALID_SOCKET || host == NULL) return NULL;
 
     return start_tls((SOCKET)sock, host, timeout_ms);
+}
+
+void * __cdecl lovit_tls_begin(unsigned long long sock, const char *host)
+{
+    if (g_ctx == NULL && lovit_tls_prepare() < 0) return NULL;
+    if ((SOCKET)sock == INVALID_SOCKET || host == NULL) return NULL;
+
+    return new_conn((SOCKET)sock, host);
 }
 
 /* ------------------------------------------------------------------ */
@@ -616,6 +643,153 @@ int __cdecl lovit_tls_write(void *handle, const unsigned char *buffer, int lengt
 
     release(conn);
     return sent;
+}
+
+/* ------------------------------------------------------------------ */
+/* Обмен без ожидания                                                  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Для сетевого слоя BaileysCPP: ждёт там сам вызывающий (свой срок, своя
+ * отмена), а здесь каждый вызов — ровно один шаг OpenSSL. «Подожди» не
+ * прячется в LOVIT_TIMEOUT, а говорит, чего ждать: LOVIT_WANT_READ или
+ * LOVIT_WANT_WRITE.
+ */
+static int want_of(int reason)
+{
+    if (reason == SSL_ERROR_WANT_READ) return LOVIT_WANT_READ;
+    if (reason == SSL_ERROR_WANT_WRITE) return LOVIT_WANT_WRITE;
+    return 0;
+}
+
+int __cdecl lovit_tls_handshake(void *handle)
+{
+    lovit_conn *conn = (lovit_conn *)handle;
+    int outcome;
+    int reason;
+
+    if (conn == NULL) return LOVIT_ERROR;
+
+    InterlockedIncrement(&conn->refs);
+
+    if (conn->closing) {
+        release(conn);
+        return LOVIT_ERROR;
+    }
+
+    EnterCriticalSection(&conn->lock);
+    ERR_clear_error();
+    outcome = SSL_connect(conn->ssl);
+    reason = outcome == 1 ? SSL_ERROR_NONE : SSL_get_error(conn->ssl, outcome);
+
+    if (outcome != 1 && want_of(reason) == 0) {
+        long verdict = SSL_get_verify_result(conn->ssl);
+
+        if (verdict != X509_V_OK) {
+            _snprintf_s(conn->error, sizeof(conn->error), _TRUNCATE,
+                        "сертификат не принят: %s (%ld)",
+                        X509_verify_cert_error_string(verdict), verdict);
+        } else {
+            set_error(conn, "рукопожатие не состоялось");
+        }
+    }
+    LeaveCriticalSection(&conn->lock);
+
+    release(conn);
+
+    if (outcome == 1) return 1;
+    return want_of(reason) != 0 ? want_of(reason) : LOVIT_ERROR;
+}
+
+int __cdecl lovit_tls_read_some(void *handle, unsigned char *buffer, int length)
+{
+    lovit_conn *conn = (lovit_conn *)handle;
+    int outcome;
+    int reason;
+    int result;
+
+    if (conn == NULL || buffer == NULL || length <= 0) return LOVIT_ERROR;
+
+    InterlockedIncrement(&conn->refs);
+
+    if (conn->closing) {
+        release(conn);
+        return LOVIT_ERROR;
+    }
+
+    EnterCriticalSection(&conn->lock);
+    ERR_clear_error();
+    outcome = SSL_read(conn->ssl, buffer, length);
+    reason = outcome > 0 ? SSL_ERROR_NONE : SSL_get_error(conn->ssl, outcome);
+
+    if (outcome > 0) {
+        result = outcome;
+    } else if (want_of(reason) != 0) {
+        result = want_of(reason);
+    } else if (reason == SSL_ERROR_ZERO_RETURN || (reason == SSL_ERROR_SYSCALL && outcome == 0)) {
+        /* Уведомление TLS или невежливо оборванный сокет — как в lovit_tls_read. */
+        result = LOVIT_CLOSED;
+    } else {
+        set_error(conn, "чтение не удалось");
+        result = LOVIT_ERROR;
+    }
+    LeaveCriticalSection(&conn->lock);
+
+    release(conn);
+    return result;
+}
+
+int __cdecl lovit_tls_write_some(void *handle, const unsigned char *buffer, int length)
+{
+    lovit_conn *conn = (lovit_conn *)handle;
+    int outcome;
+    int reason;
+    int result;
+
+    if (conn == NULL || buffer == NULL || length <= 0) return LOVIT_ERROR;
+    if (length > LOVIT_WRITE_CHUNK) length = LOVIT_WRITE_CHUNK;
+
+    InterlockedIncrement(&conn->refs);
+
+    if (conn->closing) {
+        release(conn);
+        return LOVIT_ERROR;
+    }
+
+    EnterCriticalSection(&conn->lock);
+    ERR_clear_error();
+    /* После «подожди» запись уже зашифрована и лежит в OpenSSL: повтор обязан
+     * прийти с теми же байтами и той же длиной (адрес может быть другим —
+     * SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER). */
+    outcome = SSL_write(conn->ssl, buffer, length);
+    reason = outcome > 0 ? SSL_ERROR_NONE : SSL_get_error(conn->ssl, outcome);
+
+    if (outcome > 0) {
+        result = outcome;
+    } else if (want_of(reason) != 0) {
+        result = want_of(reason);
+    } else {
+        set_error(conn, "отправка не удалась");
+        result = LOVIT_ERROR;
+    }
+    LeaveCriticalSection(&conn->lock);
+
+    release(conn);
+    return result;
+}
+
+int __cdecl lovit_tls_pending(void *handle)
+{
+    lovit_conn *conn = (lovit_conn *)handle;
+    int pending;
+
+    if (conn == NULL) return 0;
+
+    EnterCriticalSection(&conn->lock);
+    pending = conn->ssl != NULL ? SSL_pending(conn->ssl) : 0;
+    LeaveCriticalSection(&conn->lock);
+
+    return pending > 0 ? pending : 0;
 }
 
 void __cdecl lovit_tls_close(void *handle)

@@ -7,7 +7,7 @@
 // class. Both consumers are pointed at it:
 //
 //   mbedtls_hardware_poll  mbedTLS's entropy source (MBEDTLS_ENTROPY_HARDWARE_ALT,
-//                          see wa_mbedtls_config.h); seeds BaileysCPP's CTR-DRBG
+//                          see native/mbedtls/wa_mbedtls_config.h); seeds BaileysCPP's CTR-DRBG
 //                          and the TLS fallback
 //   rand_s                 std::random_device (IXWebSocket's handshake keys);
 //                          replaces the static UCRT's, which would look for

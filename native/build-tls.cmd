@@ -63,6 +63,13 @@ link.exe /nologo /DLL /APPCONTAINER /MACHINE:ARM /SUBSYSTEM:WINDOWS /DYNAMICBASE
   lovit_tls.obj ssleay32.lib libeay32.lib ws2_32.lib WindowsPhoneCore.lib RuntimeObject.lib PhoneAppModelHost.lib
 if errorlevel 1 (popd & goto :failed)
 popd
+rem Every import checked against the phone's own exports (tools\check_imports.py).
+set "PY="
+where py > nul 2>&1 && set "PY=py -3"
+if not defined PY where python > nul 2>&1 && set "PY=python"
+if not defined PY goto :nopython
+%PY% -c "import sys; assert sys.version_info[0] == 3" > nul 2>&1 || goto :nopython
+%PY% "%HERE%\tools\check_imports.py" --arch arm "%OBJ%\LovitTls.dll" || goto :failed
 goto :staged
 
 rem --------------------------------------------------------- Windows 10 / PC
@@ -122,6 +129,10 @@ exit /b 1
 :failed
 echo build failed
 exit /b 1
+
+:nopython
+echo Python 3 is required for the import check (native\tools\check_imports.py)
+exit /b 2
 
 :usage
 echo usage: build-tls.cmd ^<wp81^|uwp^|desktop^> ^<arm^|x86^|x64^>

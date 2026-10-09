@@ -1,8 +1,10 @@
 // Media: downloads into the cache, profile pictures, and ranged reads for
-// video playback. Every request goes through IXWebSocket's HTTP client, and
-// so through LovitTls (or mbedTLS) and the proxy, like the WebSocket itself.
+// video playback. Every request goes through BaileysCPP's HTTP client
+// (wa::net::connect), and so through LovitTls (or mbedTLS) and the proxy,
+// like the WebSocket itself.
 #include "client.h"
 
+#include "net_config.h"
 #include "utils/http.h"
 
 #include <cstdio>
@@ -154,7 +156,7 @@ std::string Client::profilePicture(const std::string& jid, bool full) {
     return {};
   }
   wa::utils::HttpOptions opts;
-  opts.tlsCaFile = "SYSTEM";
+  opts.proxy = net::proxyFor(*url);  // tlsCaFile empty: the embedded roots
   opts.timeoutSecs = 30;
   const wa::utils::HttpResult r = wa::utils::httpRequest("GET", *url, "", opts);
   if (r.status != 200 || r.body.empty())
@@ -194,7 +196,7 @@ int Client::readStream(Stream& st, uint64_t offset, uint8_t* buffer, int count) 
     wa::utils::MediaDownloadOptions o;
     o.startByte = offset;
     o.endByte = end;
-    o.tlsCaFile = "SYSTEM";
+    o.proxy = net::proxyUrl();  // tlsCaFile empty: the embedded roots
     size_t got = 0;
     const size_t want = static_cast<size_t>(end - offset);
     wa::utils::downloadContentFromMessage(media.downloadable, media.mediaType,

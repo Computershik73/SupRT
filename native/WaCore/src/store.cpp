@@ -1,9 +1,12 @@
 #include "store.h"
 
+#include <mutex>
+
 #include <sqlite3.h>
 
 #include <map>
 #include <stdexcept>
+#include <vector>
 
 namespace wacore {
 
@@ -83,6 +86,13 @@ class Stmt {
 
 Store::Store(const std::filesystem::path& file) {
   std::filesystem::create_directories(file.parent_path());
+  // The Win32 VFS (SQLite 3.53 has no WinRT one) asks GetTempPathW for its
+  // temporary files, and an app container has no business writing there:
+  // they go next to the store. Process-wide, so set once.
+  static std::once_flag tempOnce;
+  std::call_once(tempOnce, [&] {
+    sqlite3_win32_set_directory8(SQLITE_WIN32_TEMP_DIRECTORY_TYPE, pathToUtf8(file.parent_path()).c_str());
+  });
   if (sqlite3_open_v2(pathToUtf8(file).c_str(), &db_,
                       SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nullptr) != SQLITE_OK) {
     std::string err = db_ ? sqlite3_errmsg(db_) : "out of memory";
@@ -90,13 +100,44 @@ Store::Store(const std::filesystem::path& file) {
     db_ = nullptr;
     throw std::runtime_error("cannot open the store: " + err);
   }
-  // Rollback journal: WAL needs shared memory, which the phone's app
-  // container does not offer.
-  exec("PRAGMA journal_mode=TRUNCATE");
-  exec("PRAGMA synchronous=NORMAL");
-  exec("PRAGMA temp_store=MEMORY");
-  exec("PRAGMA cache_size=-2000");  // 2 MB: the phone is short of memory
-  migrate();
+  try {
+    // Rollback journal. (WAL works on WP8.1 with the Win32 VFS - EchoHelper
+    // showed a service and an app sharing one WAL database on the device - but
+    // one process needs none of it, and TRUNCATE has been tried on phones.)
+    exec("PRAGMA journal_mode=TRUNCATE");
+    exec("PRAGMA synchronous=NORMAL");
+    exec("PRAGMA temp_store=MEMORY");
+    exec("PRAGMA cache_size=-2000");  // 2 MB: the phone is short of memory
+    migrate();
+  } catch (...) {
+    sqlite3_close(db_);
+    db_ = nullptr;
+    throw;
+  }
+  repairLastMessages();
+}
+
+// Stores from before the rule in refreshLast showed a service line as a
+// chat's last message where a real one exists: those chats get their last
+// real message. Once per store (kv), in one transaction, and best effort: a
+// full disk must not keep the store from opening over a preview.
+void Store::repairLastMessages() {
+  if (kvGet("lastRule") == "1") return;
+  try {
+    exec("BEGIN");
+    std::vector<std::string> stale;
+    {
+      Stmt q(db_,
+             "SELECT jid FROM chats c WHERE c.last_kind = 'system' AND EXISTS "
+             "(SELECT 1 FROM messages m WHERE m.chat = c.jid AND m.kind IS NOT 'system')");
+      while (q.step()) stale.push_back(q.text(0));
+    }
+    for (const std::string& jid : stale) refreshLast(jid);
+    kvSet("lastRule", "1");
+    exec("COMMIT");
+  } catch (const std::exception&) {
+    sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr);
+  }
 }
 
 Store::~Store() {
@@ -229,38 +270,73 @@ ON CONFLICT(chat,id) DO UPDATE SET
     u.bind(1, r.chat).run();
   }
   {
+    // The chat row follows the message as stored, not the incoming copy: a
+    // re-delivered message may be deleted, edited or further along already.
+    MessageRow stored = r;
+    {
+      Stmt q(db_, "SELECT kind, text, status, file_name, seconds FROM messages WHERE chat=? AND id=?");
+      q.bind(1, r.chat).bind(2, r.id);
+      if (q.step()) {
+        stored.kind = q.text(0);
+        stored.text = q.text(1);
+        stored.status = static_cast<int>(q.num(2));
+        stored.fileName = q.text(3);
+        stored.seconds = static_cast<uint32_t>(q.num(4));
+      }
+    }
+    // A real message displaces a service line as the chat's last one, and
+    // then its own time is the chat's time; a service line never displaces
+    // a real one (refreshLast says why).
     Stmt last(db_, R"sql(
-UPDATE chats SET last_ts=MAX(last_ts, ?2), last_id=?3, last_from_me=?4, last_sender=?5, last_preview=?6,
-  last_kind=?7, last_status=?8
+UPDATE chats SET
+  last_ts=CASE WHEN ?7 <> 'system' AND last_kind = 'system' AND last_id <> ?3 THEN ?2 ELSE MAX(last_ts, ?2) END,
+  last_id=?3, last_from_me=?4, last_sender=?5, last_preview=?6, last_kind=?7, last_status=?8
 WHERE jid=?1 AND (last_id IS NULL OR last_id = ?3 OR
-  NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat=?1 AND m.id=chats.last_id AND
-              (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3))))
+  (?7 <> 'system' AND last_kind = 'system') OR
+  (NOT (?7 = 'system' AND last_kind <> 'system') AND
+   NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat=?1 AND m.id=chats.last_id AND
+               (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)))))
 )sql");
     last.bind(1, r.chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, r.sender);
-    last.bind(6, previewOf(r)).bind(7, r.kind).bind(8, r.status).run();
+    last.bind(6, previewOf(stored)).bind(7, stored.kind).bind(8, stored.status).run();
   }
   return !existed;
 }
 
+// The chat list shows a chat's last real message, as WhatsApp does: a service
+// line ("messages are end-to-end encrypted", "security code changed") only
+// when there is nothing else. History brings such lines stamped as ours and
+// still "pending", which showed as an empty preview with a clock.
 void Store::refreshLast(const std::string& chat) {
+  // Two queries, each walking messages_by_ts from the newest message: an
+  // ORDER BY on kind first would sort the whole chat.
   Stmt q(db_, "SELECT id, ts, from_me, sender, kind, text, status, file_name, seconds FROM messages "
-              "WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
+              "WHERE chat=? AND kind IS NOT 'system' ORDER BY ts DESC, id DESC LIMIT 1");
   q.bind(1, chat);
-  if (!q.step()) {
+  bool found = q.step();
+  Stmt any(db_, "SELECT id, ts, from_me, sender, kind, text, status, file_name, seconds FROM messages "
+                "WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
+  Stmt* row = &q;
+  if (!found) {
+    any.bind(1, chat);
+    found = any.step();
+    row = &any;
+  }
+  if (!found) {
     Stmt u(db_, "UPDATE chats SET last_id=NULL, last_preview='', last_kind='' WHERE jid=?");
     u.bind(1, chat).run();
     return;
   }
   MessageRow r;
-  r.id = q.text(0);
-  r.ts = q.num(1);
-  r.fromMe = q.num(2) != 0;
-  r.sender = q.text(3);
-  r.kind = q.text(4);
-  r.text = q.text(5);
-  r.status = static_cast<int>(q.num(6));
-  r.fileName = q.text(7);
-  r.seconds = static_cast<uint32_t>(q.num(8));
+  r.id = row->text(0);
+  r.ts = row->num(1);
+  r.fromMe = row->num(2) != 0;
+  r.sender = row->text(3);
+  r.kind = row->text(4);
+  r.text = row->text(5);
+  r.status = static_cast<int>(row->num(6));
+  r.fileName = row->text(7);
+  r.seconds = static_cast<uint32_t>(row->num(8));
   Stmt u(db_, "UPDATE chats SET last_ts=?2, last_id=?3, last_from_me=?4, last_sender=?5, last_preview=?6, "
               "last_kind=?7, last_status=?8 WHERE jid=?1");
   u.bind(1, chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, r.sender).bind(6, previewOf(r));

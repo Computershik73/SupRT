@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 01:34:38 +0400
+Subject: [PATCH 10/10] ws: work without the loopback wake pair
+
+An app container may refuse the loopback TCP pair that wakes the
+WebSocket's I/O thread (network isolation). Instead of failing the
+connection, the I/O thread then looks at send() and close() every 100 ms.
+---
+ src/socket/ws_client.cpp | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/src/socket/ws_client.cpp b/src/socket/ws_client.cpp
+index 24ae987..cf3337b 100644
+--- a/src/socket/ws_client.cpp
++++ b/src/socket/ws_client.cpp
+@@ -21,6 +21,7 @@ namespace {
+ constexpr uint8_t kOpContinuation = 0x0, kOpText = 0x1, kOpBinary = 0x2, kOpClose = 0x8, kOpPing = 0x9, kOpPong = 0xA;
+ constexpr uint64_t kMaxMessage = 256ull << 20;
+ constexpr int kCloseWaitMs = 1500;  // how long close() waits for the server's close frame
++constexpr int kNoWakePollMs = 100;  // the I/O thread's wait without a wake pair
+ 
+ std::string lower(std::string s) {
+   for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+@@ -177,7 +178,12 @@ Bytes upgrade(net::Stream& s, const net::Url& u, const WsOptions& opts, net::Dea
+ std::string resolveTlsCaFile(const std::string& configured) { return net::resolveTlsCaFile(configured); }
+ 
+ WsClient::WsClient(std::string url, WsOptions opts) : url_(std::move(url)), opts_(std::move(opts)) {
+-  if (!net::sock::wakePair(wakeRead_, wakeWrite_)) throw std::runtime_error("cannot make the wake pair");
++  // An app container may refuse the loopback pair (network isolation): then
++  // the I/O thread looks at send() / close() every kNoWakePollMs instead.
++  if (!net::sock::wakePair(wakeRead_, wakeWrite_)) {
++    wakeRead_ = wakeWrite_ = -1;
++    log::warn("WebSocket: no loopback wake pair, polling every " + std::to_string(kNoWakePollMs) + " ms");
++  }
+ }
+ 
+ WsClient::~WsClient() {
+@@ -223,7 +229,9 @@ void WsClient::close() {
+   else thread_.join();
+ }
+ 
+-void WsClient::wake() { net::sock::wakeSignal(wakeWrite_); }
++void WsClient::wake() {
++  if (wakeWrite_ >= 0) net::sock::wakeSignal(wakeWrite_);
++}
+ 
+ void WsClient::run() {
+   log::ThreadSinkScope logScope(&opts_.logger);
+@@ -478,6 +486,7 @@ void WsClient::loop(net::Stream& s, Bytes rx) {
+     if (closeSent_)
+       timeout = static_cast<int>(std::max<long long>(
+           0, std::chrono::duration_cast<std::chrono::milliseconds>(closeDeadline - net::Clock::now()).count()));
++    if (wakeRead_ < 0 && (timeout < 0 || timeout > kNoWakePollMs)) timeout = kNoWakePollMs;
+     net::sock::PollFd fds[2] = {{s.fd(), events, 0}, {wakeRead_, net::sock::kReadable, 0}};
+     const int rc = net::sock::poll(fds, 2, timeout);
+     if (rc < 0 && !net::sock::interrupted(net::sock::lastError())) throw net::NetError("poll failed");

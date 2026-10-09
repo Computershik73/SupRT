@@ -41,12 +41,19 @@ if not exist "%NINJA%" (
   exit /b 2
 )
 
-rem Windows fixes for BaileysCPP (native\patches): applied once. A patch that
-rem applies in reverse is already there and is skipped.
+rem Python runs the patch series below and the wp81 import check.
+set "PY="
+where py > nul 2>&1 && set "PY=py -3"
+if not defined PY where python > nul 2>&1 && set "PY=python"
+if not defined PY goto :nopython
+rem The Store's python.exe stub is "found" but runs nothing.
+%PY% -c "import sys; assert sys.version_info[0] == 3" > nul 2>&1 || goto :nopython
+
+rem BaileysCPP = its submodule commit + native\patches, a series: EchoHelper's
+rem Windows commits (its fork's win32 branch), then ours. Applied as a whole
+rem and tracked by native\tools\apply_patches.py.
 set "BAILEYS=%HERE%\third_party\BaileysCPP"
-for %%p in ("%HERE%\patches\BaileysCPP-*.patch") do (
-  git -C "%BAILEYS%" apply --reverse --check "%%~p" > nul 2>&1 || git -C "%BAILEYS%" apply "%%~p" || goto :patchfailed
-)
+%PY% "%HERE%\tools\apply_patches.py" "%BAILEYS%" "%HERE%\patches" || goto :patchfailed
 
 set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
 for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -version [17.0^,18.0^) -latest -property installationPath`) do set "VS=%%i"
@@ -93,6 +100,16 @@ if errorlevel 1 (
 
 cmake --build "%BUILD%" || goto :buildfailed
 
+rem The phone's loader refuses a DLL with a single import the phone does not
+rem export, and does not say which: every wp81 DLL is checked against the
+rem phone's own export list before it is staged (native\tools\check_imports.py,
+rem after EchoHelper's tools/check_imports.py).
+if /i not "%PLAT%"=="wp81" goto :importsdone
+set "IMAGES="
+for %%f in (WaCore LovitWebP LovitLottie) do if exist "%BUILD%\%%f.dll" set IMAGES=!IMAGES! "%BUILD%\%%f.dll"
+%PY% "%HERE%\tools\check_imports.py" --arch %ARCH% !IMAGES! || goto :importsfailed
+:importsdone
+
 if not exist "%OUT%" mkdir "%OUT%"
 for %%f in (WaCore LovitWebP LovitLottie) do (
   if exist "%BUILD%\%%f.dll" copy /y "%BUILD%\%%f.dll" "%OUT%\" > nul
@@ -115,6 +132,14 @@ exit /b 1
 :patchfailed
 echo a patch in native\patches does not apply to third_party\BaileysCPP
 exit /b 1
+
+:importsfailed
+echo a wp81 DLL imports something the phone does not export (see above)
+exit /b 1
+
+:nopython
+echo Python 3 is required: native\tools\apply_patches.py and check_imports.py
+exit /b 2
 
 :nox64
 echo Windows Phone 8.1 has no x64

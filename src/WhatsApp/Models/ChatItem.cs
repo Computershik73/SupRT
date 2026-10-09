@@ -46,10 +46,42 @@ namespace WhatsApp.Models
             if (_lastKind == "deleted") preview = "Сообщение удалено";
             else if (_lastKind == "system") preview = "";
             else if (_lastKind == "unsupported") preview = "Сообщение";
-            Preview = preview;
+            Preview = OneLine(preview);
             Changed("Ticks");
             Changed("SenderPrefix");
             Changed("Timestamp");
+        }
+
+        /// <summary>
+        /// Превью — одной строкой: перевод строки в сообщении иначе растягивал
+        /// строку списка на несколько (TextWrapping=NoWrap их не убирает).
+        /// </summary>
+        private static string OneLine(string text)
+        {
+            // Любой пробельный знак, а не только \n: текст из iOS и офисных
+            // программ переносит строки знаками U+2028 / U+2029 / U+0085.
+            if (string.IsNullOrEmpty(text)) return text;
+            bool any = false;
+            foreach (char c in text)
+                if (c != ' ' && char.IsWhiteSpace(c)) { any = true; break; }
+            if (!any) return text;
+            var sb = new System.Text.StringBuilder(text.Length);
+            bool space = false;
+            foreach (char c in text)
+            {
+                bool ws = char.IsWhiteSpace(c);
+                if (ws)
+                {
+                    if (!space && sb.Length > 0) sb.Append(' ');
+                    space = true;
+                }
+                else
+                {
+                    sb.Append(c);
+                    space = false;
+                }
+            }
+            return sb.ToString().TrimEnd();
         }
 
         public long Timestamp { get { return _ts; } }
@@ -87,6 +119,7 @@ namespace WhatsApp.Models
                 {
                     Changed("Preview");
                     Changed("SenderPrefix");
+                    Changed("Ticks");
                 }
             }
         }
@@ -106,7 +139,13 @@ namespace WhatsApp.Models
         /// <summary>Галочки у своего последнего сообщения.</summary>
         public string Ticks
         {
-            get { return _lastFromMe && _typing == null ? MessageItem.TicksFor(_lastStatus) : ""; }
+            get
+            {
+                // Служебная строка («сообщения защищены шифрованием») — без галочек:
+                // её никто не отправлял.
+                if (!_lastFromMe || _typing != null || _lastKind == "system" || string.IsNullOrEmpty(_preview)) return "";
+                return MessageItem.TicksFor(_lastStatus);
+            }
         }
 
         public string Time

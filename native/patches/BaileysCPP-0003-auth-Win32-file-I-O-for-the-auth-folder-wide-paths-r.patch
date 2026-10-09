@@ -1,0 +1,230 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: yarch <yarchepel@gmail.com>
+Date: Thu, 8 Oct 2026 18:40:23 +0400
+Subject: [PATCH 03/10] auth: Win32 file I/O for the auth folder (wide paths,
+ replacing rename); no thread names on Windows
+
+writeFileAtomic / readFile on CreateFileW / MoveFileExW(REPLACE_EXISTING |
+WRITE_THROUGH): a narrow path goes through the ANSI code page and rename()
+does not replace on Windows. test_files pins both, and a missing file.
+test_sockets: a refused connect is checked as a refusal well inside the
+deadline - Windows itself retries a refused SYN for ~2 s.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/auth/keys.cpp      | 67 ++++++++++++++++++++++++++++++++++++++++++
+ src/common.cpp         |  4 +++
+ tests/CMakeLists.txt   |  4 +++
+ tests/test_files.cpp   | 43 +++++++++++++++++++++++++++
+ tests/test_sockets.cpp | 15 ++++++++--
+ 5 files changed, 131 insertions(+), 2 deletions(-)
+ create mode 100644 tests/test_files.cpp
+
+diff --git a/src/auth/keys.cpp b/src/auth/keys.cpp
+index 8c0bcc8..6fe739c 100644
+--- a/src/auth/keys.cpp
++++ b/src/auth/keys.cpp
+@@ -1,9 +1,14 @@
+ #include "auth/keys.h"
+ 
++#ifdef _WIN32
++#include <windows.h>
++#else
+ #include <fcntl.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
++#endif
+ 
++#include <algorithm>
+ #include <cerrno>
+ #include <chrono>
+ #include <fstream>
+@@ -99,6 +104,67 @@ void MemoryKeyStore::clear() {
+ 
+ // ------------------------------------------------------------- file helpers
+ 
++#ifdef _WIN32
++// Win32 file calls on the wide path: a narrow path would go through the ANSI
++// code page. MoveFileExW replaces the target (rename() does not on Windows) and,
++// with WRITE_THROUGH, returns once the rename is on disk. `mode` has no
++// equivalent: the file inherits the folder's ACL (the daemon's private folder).
++namespace {
++std::string shown(const std::filesystem::path& p) {
++  const std::u8string u = p.u8string();
++  return std::string(u.begin(), u.end());
++}
++}  // namespace
++
++void writeFileAtomic(const std::filesystem::path& path, std::string_view data, unsigned mode, bool sync) {
++  (void)mode;
++  std::filesystem::path tmp = path;
++  tmp += L".tmp";
++  const HANDLE h = ::CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++  if (h == INVALID_HANDLE_VALUE) throw std::runtime_error("failed to open " + shown(tmp));
++  size_t off = 0;
++  while (off < data.size()) {
++    DWORD n = 0;
++    const DWORD chunk = static_cast<DWORD>(std::min<size_t>(data.size() - off, 1u << 30));
++    if (!::WriteFile(h, data.data() + off, chunk, &n, nullptr)) {
++      ::CloseHandle(h);
++      ::DeleteFileW(tmp.c_str());
++      throw std::runtime_error("failed to write " + shown(tmp));
++    }
++    off += n;
++  }
++  const bool flushed = !sync || ::FlushFileBuffers(h);
++  if (!::CloseHandle(h) || !flushed) {
++    ::DeleteFileW(tmp.c_str());
++    throw std::runtime_error("failed to flush " + shown(tmp));
++  }
++  if (!::MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
++    ::DeleteFileW(tmp.c_str());
++    throw std::runtime_error("failed to replace " + shown(path));
++  }
++}
++
++std::optional<std::string> readFile(const std::filesystem::path& path) {
++  const HANDLE h = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                                 nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
++  if (h == INVALID_HANDLE_VALUE) return std::nullopt;
++  std::string out;
++  LARGE_INTEGER size{};
++  if (::GetFileSizeEx(h, &size) && size.QuadPart > 0) out.reserve(static_cast<size_t>(size.QuadPart));
++  char buf[16 * 1024];
++  for (;;) {
++    DWORD n = 0;
++    if (!::ReadFile(h, buf, sizeof buf, &n, nullptr)) {
++      ::CloseHandle(h);
++      return std::nullopt;
++    }
++    if (n == 0) break;
++    out.append(buf, n);
++  }
++  ::CloseHandle(h);
++  return out;
++}
++#else
+ void writeFileAtomic(const std::filesystem::path& path, std::string_view data, unsigned mode, bool sync) {
+   // Created with `mode` from the start (keys are secrets) and renamed into
+   // place, so a crash never leaves a truncated file behind.
+@@ -147,6 +213,7 @@ std::optional<std::string> readFile(const std::filesystem::path& path) {
+   ::close(fd);
+   return out;
+ }
++#endif
+ 
+ // ------------------------------------------------------------- FileKeyStore
+ 
+diff --git a/src/common.cpp b/src/common.cpp
+index a99c718..6c9a32e 100644
+--- a/src/common.cpp
++++ b/src/common.cpp
+@@ -167,6 +167,10 @@ void setThreadName(const char* name) noexcept {
+   ::prctl(PR_SET_NAME, buf, 0, 0, 0);
+ #elif defined(__APPLE__)
+   pthread_setname_np(name);
++#elif defined(_WIN32)
++  // SetThreadDescription is Windows 10 1607+; the phone is NT 6.3. Names are
++  // for debuggers only.
++  (void)name;
+ #else
+   (void)name;
+ #endif
+diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
+index 9d89a5c..f554d6e 100644
+--- a/tests/CMakeLists.txt
++++ b/tests/CMakeLists.txt
+@@ -4,6 +4,10 @@ add_executable(test_sockets test_sockets.cpp)
+ target_link_libraries(test_sockets PRIVATE baileys-cpp GTest::gtest_main)
+ add_test(NAME sockets COMMAND test_sockets)
+ 
++add_executable(test_files test_files.cpp)
++target_link_libraries(test_files PRIVATE baileys-cpp GTest::gtest_main)
++add_test(NAME files COMMAND test_files)
++
+ add_executable(test_curve test_curve.cpp)
+ target_link_libraries(test_curve PRIVATE baileys-cpp GTest::gtest_main)
+ add_test(NAME curve COMMAND test_curve)
+diff --git a/tests/test_files.cpp b/tests/test_files.cpp
+new file mode 100644
+index 0000000..98864cc
+--- /dev/null
++++ b/tests/test_files.cpp
+@@ -0,0 +1,43 @@
++// writeFileAtomic / readFile: the auth folder's only file I/O. What must hold
++// on every platform: a second write replaces the first (Windows' rename does
++// not), a folder name outside ASCII works (a narrow path on Windows goes
++// through the ANSI code page), and a missing file reads as nullopt.
++#include <gtest/gtest.h>
++
++#include <filesystem>
++
++#include "auth/keys.h"
++
++namespace fs = std::filesystem;
++using wa::auth::readFile;
++using wa::auth::writeFileAtomic;
++
++class Files : public ::testing::Test {
++ protected:
++  void SetUp() override {
++    dir_ = fs::temp_directory_path() / fs::path(u8"baileys-тест-files");
++    fs::remove_all(dir_);
++    fs::create_directories(dir_);
++  }
++  void TearDown() override { fs::remove_all(dir_); }
++  fs::path dir_;
++};
++
++TEST_F(Files, RoundTrip) {
++  writeFileAtomic(dir_ / "a.json", "{\"x\":1}");
++  EXPECT_EQ(readFile(dir_ / "a.json").value_or(""), "{\"x\":1}");
++}
++
++TEST_F(Files, SecondWriteReplacesFirst) {
++  writeFileAtomic(dir_ / "a.json", "first, and longer");
++  writeFileAtomic(dir_ / "a.json", "second");
++  EXPECT_EQ(readFile(dir_ / "a.json").value_or(""), "second");
++  EXPECT_FALSE(fs::exists(dir_ / "a.json.tmp"));
++}
++
++TEST_F(Files, MissingFileIsNullopt) { EXPECT_FALSE(readFile(dir_ / "none.json").has_value()); }
++
++TEST_F(Files, EmptyFile) {
++  writeFileAtomic(dir_ / "e", "", 0600, false);
++  EXPECT_EQ(readFile(dir_ / "e").value_or("x"), "");
++}
+diff --git a/tests/test_sockets.cpp b/tests/test_sockets.cpp
+index 8c9ec9b..8237b2b 100644
+--- a/tests/test_sockets.cpp
++++ b/tests/test_sockets.cpp
+@@ -4,6 +4,7 @@
+ #include <gtest/gtest.h>
+ 
+ #include <chrono>
++#include <string>
+ 
+ #include "net/net.h"
+ #include "net/sockets.h"
+@@ -16,9 +17,19 @@ TEST(Sockets, ConnectToClosedPortFailsFast) {
+   const sock::Fd l = sock::listenLoopback(port);
+   ASSERT_GE(l, 0);
+   sock::close(l);
++  // A refusal, not the deadline: Windows itself retries a refused SYN twice,
++  // ~0.5 s apart, so "fast" is well under the 10 s deadline, not instant. On
++  // NT 6.3 a WSAPoll-based wait would never see the refusal and time out.
+   const auto t0 = std::chrono::steady_clock::now();
+-  EXPECT_THROW((void)connect("127.0.0.1", port, false, ConnectOptions{}, deadlineIn(5000)), NetError);
+-  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(2));
++  std::string what;
++  try {
++    (void)connect("127.0.0.1", port, false, ConnectOptions{}, deadlineIn(10000));
++  } catch (const NetError& e) {
++    what = e.what();
++  }
++  EXPECT_FALSE(what.empty());
++  EXPECT_EQ(what.find("timed out"), std::string::npos) << what;
++  EXPECT_LT(std::chrono::steady_clock::now() - t0, std::chrono::seconds(5));
+ }
+ 
+ TEST(Sockets, WakePairWakesPoll) {

@@ -32,6 +32,8 @@
 
 /* ---------------------------------------------------------------- files */
 
+/* Also called by SQLite's Win32 VFS (3.53 has no WinRT one); with
+ * SQLITE_WIN32_NO_ANSI its file names are wide either way. */
 BOOL WINAPI AreFileApisANSI(void)
 {
     return TRUE;

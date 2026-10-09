@@ -39,11 +39,24 @@ WA_API const char *WA_CALL wa_last_error(void);
 WA_API const char *WA_CALL wa_version(void);
 
 /* ------------------------------------------------------------- networking */
-/* HTTP proxy (CONNECT) for every connection; host NULL/"" = direct. */
+/*
+ * Proxy for every connection (WebSocket, media, avatars, the WA Web version
+ * fetch), as a URL; NULL/"" = direct. Applies from the next connection.
+ *   http://host:port      HTTP CONNECT
+ *   https://host:port     HTTP CONNECT over TLS to the proxy
+ *   socks5://  socks5h:// SOCKS5 (h: the proxy resolves names)
+ *   socks4://  socks4a:// SOCKS4 (a: the proxy resolves names)
+ * user:password@ before the host when needed, percent-encoded. A URL that
+ * cannot be used is kept (connections fail with its error rather than go
+ * around the proxy) and reported through wa_last_error.
+ */
+WA_API void WA_CALL wa_set_proxy_url(const char *url);
+/* The same for an HTTP CONNECT proxy: http://user:password@host:port; host NULL/"" = direct. */
 WA_API void WA_CALL wa_set_proxy(const char *host, int port, const char *user, const char *password);
-/* 0 = LovitTls.dll if present else mbedTLS, 1 = LovitTls only, 2 = mbedTLS only. */
+/* 0 = LovitTls.dll if present else mbedTLS, 1 = LovitTls only, 2 = mbedTLS only.
+ * LovitTls also needs a plain socket: TLS inside an https:// proxy's TLS is mbedTLS's. */
 WA_API void WA_CALL wa_set_tls_backend(int backend);
-/* {"lovitTls":true,"lastSession":"LovitTls TLSv1.2 ECDHE-RSA-AES128-GCM-SHA256"} */
+/* {"lovitTls":true,"lastSession":"LovitTls TLSv1.2 ECDHE-RSA-AES128-GCM-SHA256","proxy":"socks5h://10.0.0.1:1080"} */
 WA_API char *WA_CALL wa_network_info(int *len);
 
 /* ----------------------------------------------------------------- client */

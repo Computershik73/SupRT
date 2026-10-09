@@ -22,7 +22,12 @@
 
                 <TextBlock Text="прокси" Style="{StaticResource SectionHeaderStyle}" />
                 <TextBlock Style="{StaticResource HintStyle}"
-                           Text="HTTP-прокси с методом CONNECT. Нужен там, где WhatsApp закрыт на уровне сети. Через него идёт всё: соединение, фото, видео, аватарки." />
+                           Text="Нужен там, где WhatsApp закрыт на уровне сети. Через него идёт всё: соединение, фото, видео, аватарки. HTTP и HTTPS — метод CONNECT (у HTTPS-прокси сертификат проверяется теми же корнями, что у WhatsApp: DigiCert и Let's Encrypt); SOCKS5 — имена серверов разрешает сам прокси." />
+                <ComboBox x:Name="ProxyType" Margin="0,8,0,0">
+                    <ComboBoxItem Content="HTTP" Tag="http" />
+                    <ComboBoxItem Content="HTTPS (TLS до прокси)" Tag="https" />
+                    <ComboBoxItem Content="SOCKS5" Tag="socks5" />
+                </ComboBox>
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

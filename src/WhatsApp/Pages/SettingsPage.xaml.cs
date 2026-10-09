@@ -20,6 +20,7 @@ namespace WhatsApp.Pages
         {
             base.OnNavigatedTo(e);
 
+            ProxyType.SelectedIndex = Settings.ProxyType == "socks5" ? 2 : Settings.ProxyType == "https" ? 1 : 0;
             ProxyHost.Text = Settings.ProxyHost;
             ProxyPort.Text = Settings.ProxyPort > 0 ? Settings.ProxyPort.ToString() : "";
             ProxyUser.Text = Settings.ProxyUser;
@@ -74,27 +75,109 @@ namespace WhatsApp.Pages
 
         private async void OnSaveNetwork(object sender, RoutedEventArgs e)
         {
+            string type = ProxyType.SelectedIndex == 2 ? "socks5" : ProxyType.SelectedIndex == 1 ? "https" : "http";
+            string user = ProxyUser.Text ?? "";
+            string password = ProxyPassword.Password ?? "";
             int port;
             int.TryParse((ProxyPort.Text ?? "").Trim(), out port);
-            string host = (ProxyHost.Text ?? "").Trim();
-            if (host.StartsWith("http://")) host = host.Substring(7);
-            if (host.Length > 0 && port <= 0)
+
+            // Вставили адрес целиком — «socks5://user:pass@1.2.3.4:1080»,
+            // «[2001:db8::1]:1080» — разберём его: схема, логин, узел, порт.
+            // Порт и логин из адреса важнее полей рядом.
+            ProxyAddress given = ProxyAddress.Parse(ProxyHost.Text);
+            if (given.Type != null) type = given.Type;
+            if (given.User != null)
             {
-                await new MessageDialog("Укажите порт прокси.").ShowAsync();
+                user = given.User;
+                password = given.Password ?? "";
+            }
+            if (given.Port != 0) port = given.Port;
+            string host = given.Host;
+
+            if (host.Length > 0 && (port <= 0 || port > 65535))
+            {
+                await new MessageDialog(port == 0 ? "Укажите порт прокси." : "Порт прокси — число от 1 до 65535.").ShowAsync();
                 return;
             }
 
+            // Поля — как сохранено, чтобы было видно, что разобралось.
+            ProxyType.SelectedIndex = type == "socks5" ? 2 : type == "https" ? 1 : 0;
+            ProxyHost.Text = host;
+            ProxyPort.Text = host.Length > 0 ? port.ToString() : "";
+            ProxyUser.Text = user;
+            ProxyPassword.Password = password;
+
+            Settings.ProxyType = type;
             Settings.ProxyHost = host;
-            Settings.ProxyPort = port;
-            Settings.ProxyUser = ProxyUser.Text ?? "";
-            Settings.ProxyPassword = ProxyPassword.Password ?? "";
+            Settings.ProxyPort = host.Length > 0 ? port : 0;
+            Settings.ProxyUser = user;
+            Settings.ProxyPassword = password;
             Settings.TlsBackend = TlsLovit.IsChecked == true ? 1 : TlsMbed.IsChecked == true ? 2 : 0;
 
             WaClient.ApplyNetworkSettings();
+            string problem = Core.Native.WaCore.LastError();
             WaClient.Current.ReconnectNow();
-            Log.Write("net", "настройки сети: прокси " + (host.Length > 0 ? host + ":" + port : "нет") +
-                             ", TLS " + Settings.TlsBackend);
+            // Логин и пароль в журнал не пишутся.
+            Log.Write("net", "настройки сети: прокси " + (host.Length > 0 ? type + " " + host + ":" + port : "нет") +
+                             (user.Length > 0 ? " (с логином)" : "") + ", TLS " + Settings.TlsBackend);
+            if (host.Length > 0 && !string.IsNullOrEmpty(problem))
+            {
+                await new MessageDialog(problem, "Адрес прокси не подходит").ShowAsync();
+            }
             await ShowNetworkInfoAsync();
+        }
+
+        /// <summary>Адрес прокси, как его вставили: что из него удалось достать.</summary>
+        private struct ProxyAddress
+        {
+            public string Type;      // null — схемы не было
+            public string User;      // null — логина не было
+            public string Password;
+            public string Host;      // без скобок у IPv6
+            public int Port;         // 0 — порта не было
+
+            public static ProxyAddress Parse(string text)
+            {
+                var a = new ProxyAddress { Host = "" };
+                string s = (text ?? "").Trim();
+                int scheme = s.IndexOf("://", StringComparison.Ordinal);
+                if (scheme > 0)
+                {
+                    string name = s.Substring(0, scheme).ToLowerInvariant();
+                    a.Type = name.StartsWith("socks") ? "socks5" : name == "https" ? "https" : "http";
+                    s = s.Substring(scheme + 3);
+                }
+                int slash = s.IndexOf('/');
+                if (slash >= 0) s = s.Substring(0, slash);
+                int at = s.LastIndexOf('@');
+                if (at >= 0)
+                {
+                    string info = s.Substring(0, at);
+                    s = s.Substring(at + 1);
+                    int colon = info.IndexOf(':');
+                    a.User = Uri.UnescapeDataString(colon >= 0 ? info.Substring(0, colon) : info);
+                    a.Password = colon >= 0 ? Uri.UnescapeDataString(info.Substring(colon + 1)) : "";
+                }
+                if (s.StartsWith("["))
+                {
+                    int close = s.IndexOf(']');
+                    if (close > 0)
+                    {
+                        a.Host = s.Substring(1, close - 1);
+                        string rest = s.Substring(close + 1);
+                        if (rest.StartsWith(":")) int.TryParse(rest.Substring(1), out a.Port);
+                        return a;
+                    }
+                }
+                int first = s.IndexOf(':'), last = s.LastIndexOf(':');
+                if (first > 0 && first == last)
+                {
+                    int.TryParse(s.Substring(last + 1), out a.Port);
+                    s = s.Substring(0, last);
+                }
+                a.Host = s;  // без двоеточия — имя или IPv4; с несколькими — голый IPv6
+                return a;
+            }
         }
 
         private void OnLog(object sender, RoutedEventArgs e)

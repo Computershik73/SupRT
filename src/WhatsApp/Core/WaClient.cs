@@ -120,17 +120,30 @@ namespace WhatsApp.Core
         /// <summary>Прокси и выбор TLS — до подключения и после смены настроек.</summary>
         public static void ApplyNetworkSettings()
         {
-            string host = Settings.ProxyHost;
-            if (string.IsNullOrWhiteSpace(host) || Settings.ProxyPort <= 0)
-            {
-                WaCore.wa_set_proxy(WaCore.U(""), 0, WaCore.U(""), WaCore.U(""));
-            }
-            else
-            {
-                WaCore.wa_set_proxy(WaCore.U(host.Trim()), Settings.ProxyPort,
-                                    WaCore.U(Settings.ProxyUser), WaCore.U(Settings.ProxyPassword));
-            }
+            WaCore.wa_set_proxy_url(WaCore.U(ProxyUrl()));
             WaCore.wa_set_tls_backend(Settings.TlsBackend);
+        }
+
+        /// <summary>
+        /// Прокси из настроек одной строкой, как её понимает сеть BaileysCPP:
+        /// http://, https:// (CONNECT) или socks5h:// (имена разрешает прокси —
+        /// там, где DNS WhatsApp не отвечает, иначе не дойти). Пусто — напрямую.
+        /// </summary>
+        public static string ProxyUrl()
+        {
+            string host = (Settings.ProxyHost ?? "").Trim();
+            if (host.Length == 0 || Settings.ProxyPort <= 0) return "";
+            string scheme = Settings.ProxyType == "socks5" ? "socks5h"
+                          : Settings.ProxyType == "https" ? "https" : "http";
+            string auth = "";
+            if (!string.IsNullOrEmpty(Settings.ProxyUser))
+            {
+                auth = Uri.EscapeDataString(Settings.ProxyUser);
+                if (!string.IsNullOrEmpty(Settings.ProxyPassword)) auth += ":" + Uri.EscapeDataString(Settings.ProxyPassword);
+                auth += "@";
+            }
+            if (host.Contains(":") && !host.StartsWith("[")) host = "[" + host + "]";  // IPv6
+            return scheme + "://" + auth + host + ":" + Settings.ProxyPort;
         }
 
         /// <summary>Не ждать паузы между попытками — сеть вернулась, настройки сменились.</summary>

@@ -1,0 +1,169 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 01:16:53 +0400
+Subject: [PATCH 08/10] net: a pluggable TLS provider, and a default CA bundle
+
+startTls offers the stream to a provider (another TLS stack, e.g. an
+OpenSSL DLL) before mbedTLS; a plain TCP stream can give its socket away
+for that (Stream::releaseFd). setDefaultTlsCaFile is what an empty
+tlsCaFile resolves to, for platforms whose trust store mbedTLS cannot
+read (an app carrying its own roots).
+---
+ src/net/net.cpp | 22 ++++++++++++++++++++++
+ src/net/net.h   | 37 ++++++++++++++++++++++++++++++++++---
+ src/net/tls.cpp | 17 +++++++++++++++++
+ 3 files changed, 73 insertions(+), 3 deletions(-)
+
+diff --git a/src/net/net.cpp b/src/net/net.cpp
+index d0a7581..d4d2a23 100644
+--- a/src/net/net.cpp
++++ b/src/net/net.cpp
+@@ -7,6 +7,7 @@
+ #include <cerrno>
+ #include <cstring>
+ #include <filesystem>
++#include <mutex>
+ #include <vector>
+ 
+ #include "common.h"
+@@ -154,8 +155,22 @@ void writeAll(Stream& s, std::span<const uint8_t> data, Deadline deadline) {
+   }
+ }
+ 
++namespace {
++std::mutex gDefaultCaMutex;
++std::string gDefaultCa;  // setDefaultTlsCaFile; empty = probe the system paths
++}  // namespace
++
++void setDefaultTlsCaFile(std::string caFile) {
++  std::lock_guard<std::mutex> lk(gDefaultCaMutex);
++  gDefaultCa = std::move(caFile);
++}
++
+ std::string resolveTlsCaFile(const std::string& configured) {
+   if (!configured.empty()) return configured;
++  {
++    std::lock_guard<std::mutex> lk(gDefaultCaMutex);
++    if (!gDefaultCa.empty()) return gDefaultCa;
++  }
+   static const char* kBundles[] = {
+       "/etc/ssl/certs/ca-certificates.crt",                 // Debian/Ubuntu/Alpine/Arch
+       "/etc/pki/tls/certs/ca-bundle.crt",                   // Fedora/RHEL
+@@ -205,6 +220,13 @@ class TcpStream final : public Stream {
+ 
+   int fd() const noexcept override { return fd_; }
+ 
++  // Nothing is ever buffered here, so the socket can always be handed over.
++  int releaseFd() noexcept override {
++    const int fd = fd_;
++    fd_ = -1;  // the destructor's sock::close(-1) does nothing
++    return fd;
++  }
++
+  private:
+   int fd_;
+ };
+diff --git a/src/net/net.h b/src/net/net.h
+index 046c04b..5b6784c 100644
+--- a/src/net/net.h
++++ b/src/net/net.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include <chrono>
+ #include <cstdint>
++#include <functional>
+ #include <memory>
+ #include <span>
+ #include <stdexcept>
+@@ -54,6 +55,11 @@ class Stream {
+   // poll() cannot see them.
+   [[nodiscard]] virtual bool hasPending() const noexcept { return false; }
+   [[nodiscard]] virtual int fd() const noexcept = 0;
++  // For a TLS provider (setTlsProvider) that drives the socket itself: a
++  // plain TCP stream gives its socket away (returns it, and from then on
++  // neither uses nor closes it; fd() is -1). Every other stream, TLS
++  // included, returns -1 and stays as it is.
++  [[nodiscard]] virtual int releaseFd() noexcept { return -1; }
+ };
+ 
+ // Waits until fd is readable (or writable). false on timeout; throws
+@@ -84,10 +90,16 @@ inline void writeAll(Stream& s, std::string_view data, Deadline deadline) {
+ 
+ // CA bundle for TLS peer verification: `configured` when non-empty (a PEM
+ // file path, PEM text, or "NONE" to disable verification), otherwise the
+-// first system bundle found. Throws when there is none: mbedTLS cannot read
+-// the OS trust store.
++// default set by setDefaultTlsCaFile, otherwise the first system bundle
++// found. Throws when there is none: mbedTLS cannot read the OS trust store.
+ [[nodiscard]] std::string resolveTlsCaFile(const std::string& configured);
+ 
++// What resolveTlsCaFile("") returns instead of probing the system bundle
++// paths (PEM text or a PEM file path): for platforms whose trust store
++// mbedTLS cannot read, e.g. an app that carries its own roots. Empty (the
++// default) = probe. Process-wide.
++void setDefaultTlsCaFile(std::string caFile);
++
+ struct ConnectOptions {
+   // Proxy URL, empty for a direct connection:
+   //   http://[user:pass@]host:port    HTTP CONNECT tunnel
+@@ -108,8 +120,27 @@ struct ConnectOptions {
+                                               const ConnectOptions& opts, Deadline deadline);
+ 
+ // Wraps `inner` in a TLS client session for `host` (handshake done before
+-// returning).
++// returning): through the TLS provider when one is set and takes it,
++// otherwise mbedTLS.
+ [[nodiscard]] std::unique_ptr<Stream> startTls(std::unique_ptr<Stream> inner, const std::string& host,
+                                                const std::string& caFile, Deadline deadline);
+ 
++// Another TLS implementation (an OS stack, an OpenSSL DLL), tried by
++// startTls before mbedTLS, for the target and for an https:// proxy alike.
++// It gets the stream startTls would wrap, the host (SNI and name check), the
++// resolved CA bundle (resolveTlsCaFile) and the deadline, and returns:
++//   - nullptr: declined, mbedTLS wraps `inner` as usual. A provider that
++//     declines leaves `inner` as it was.
++//   - a stream: the session, handshake done. One that drives the socket
++//     itself takes it with inner.releaseFd() (granted by a plain TCP stream
++//     only; -1 = decline) and closes it from then on, also when it fails.
++//     startTls then destroys `inner`, which owns nothing any more; the
++//     returned stream must not refer to it.
++//   - or throws NetError: the connection fails (the socket may be spent, so
++//     there is no fallback).
++// Process-wide; set it before connecting. An empty function removes it.
++using TlsProvider = std::function<std::unique_ptr<Stream>(Stream& inner, const std::string& host,
++                                                          const std::string& caFile, Deadline deadline)>;
++void setTlsProvider(TlsProvider provider);
++
+ }  // namespace wa::net
+diff --git a/src/net/tls.cpp b/src/net/tls.cpp
+index 546aec5..97976b1 100644
+--- a/src/net/tls.cpp
++++ b/src/net/tls.cpp
+@@ -238,10 +238,27 @@ class TlsStream final : public Stream {
+   bool verifyIp_ = false;  // IP host: name checked after the handshake
+ };
+ 
++std::mutex gProviderMutex;
++TlsProvider gProvider;  // setTlsProvider; empty = mbedTLS only
++
++TlsProvider currentProvider() {
++  std::lock_guard<std::mutex> lk(gProviderMutex);
++  return gProvider;
++}
++
+ }  // namespace
+ 
++void setTlsProvider(TlsProvider provider) {
++  std::lock_guard<std::mutex> lk(gProviderMutex);
++  gProvider = std::move(provider);
++}
++
+ std::unique_ptr<Stream> startTls(std::unique_ptr<Stream> inner, const std::string& host, const std::string& caFile,
+                                  Deadline deadline) {
++  if (const TlsProvider provider = currentProvider()) {
++    // Taken: `inner` gave its socket away (releaseFd) and goes with this scope.
++    if (std::unique_ptr<Stream> s = provider(*inner, host, caFile, deadline)) return s;
++  }
+   return std::make_unique<TlsStream>(std::move(inner), host, caFile, deadline);
+ }
+ 

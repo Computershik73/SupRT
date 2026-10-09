@@ -314,27 +314,34 @@ bool wavToVoice(const std::string& wavPath, const std::string& oggPath, uint32_t
     ogg.page({tags}, 0, 0);
   }
 
+  // RFC 7845 layout, as opusenc writes it: granule positions count the 48 kHz
+  // samples the packets so far decode to, from 0; the packets cover the
+  // pre-skip plus all of the input (the encoder's lookahead delays it, so
+  // there is a frame more at the end); and the last page's granule, pre-skip
+  // + input, trims what is past the input.
   const int frame = rate / 50;  // 20 ms
   std::vector<float> chunk(size_t(frame), 0.0f);
   std::vector<unsigned char> packet(1500);
   std::vector<std::string> pending;
-  uint64_t granule = preSkip;
-  const size_t frames = (pcm.size() + size_t(frame) - 1) / size_t(frame);
+  const uint64_t inputSamples = uint64_t(pcm.size());
+  const uint64_t needed = uint64_t(preSkip) / scale + inputSamples;  // at the input rate
+  const size_t frames = size_t((needed + uint64_t(frame) - 1) / uint64_t(frame));
   bool ok = true;
   for (size_t f = 0; f < frames; ++f) {
     const size_t at = f * size_t(frame);
-    const size_t n = std::min(size_t(frame), pcm.size() - at);
+    const size_t n = at < pcm.size() ? std::min(size_t(frame), pcm.size() - at) : 0;
     std::fill(chunk.begin(), chunk.end(), 0.0f);
-    std::memcpy(chunk.data(), pcm.data() + at, n * sizeof(float));
+    if (n) std::memcpy(chunk.data(), pcm.data() + at, n * sizeof(float));
     const int len = opus_encode_float(enc, chunk.data(), frame, packet.data(), int(packet.size()));
     if (len < 0) {
       ok = false;
       break;
     }
     pending.emplace_back(reinterpret_cast<const char*>(packet.data()), size_t(len));
-    granule += uint64_t(n) * scale;
     const bool last = f + 1 == frames;
     if (pending.size() == 50 || last) {
+      const uint64_t decoded = uint64_t(f + 1) * uint64_t(frame) * scale;
+      const uint64_t granule = last ? uint64_t(preSkip) + inputSamples * scale : decoded;
       ogg.page(pending, granule, last ? 0x04 : 0);
       pending.clear();
     }

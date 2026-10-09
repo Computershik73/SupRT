@@ -145,11 +145,13 @@ set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
 set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
 set(GEN_FILES OFF CACHE BOOL "" FORCE)
 set(DISABLE_PACKAGE_CONFIG_AND_INSTALL ON CACHE BOOL "" FORCE)
-if(WA_PLATFORM STREQUAL "wp81")
-  # Entropy from the Windows Runtime instead of BCryptGenRandom (wp81/).
-  set(MBEDTLS_USER_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/wp81/wa_mbedtls_config.h CACHE FILEPATH "" FORCE)
-endif()
+# Every platform: thread-safe mbedTLS on SRW locks; on wp81 also entropy from
+# the Windows Runtime instead of BCryptGenRandom (mbedtls/wa_mbedtls_config.h).
+set(MBEDTLS_USER_CONFIG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls/wa_mbedtls_config.h CACHE FILEPATH "" FORCE)
 add_subdirectory(${BTP}/mbedtls ${CMAKE_BINARY_DIR}/mbedtls EXCLUDE_FROM_ALL)
+# threading_alt.h for everything that includes mbedTLS; the locks themselves.
+target_include_directories(mbedcrypto PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls)
+target_sources(mbedcrypto PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls/wa_threading.c)
 if(WA_PLATFORM STREQUAL "wp81")
   # mbedTLS links bcrypt on every Windows; the phone has no bcrypt.
   foreach(tgt mbedcrypto mbedx509 mbedtls)
@@ -188,52 +190,49 @@ set(OPUS_DISABLE_INTRINSICS ON CACHE BOOL "" FORCE)
 set(HAVE_LIBM FALSE CACHE INTERNAL "")
 add_subdirectory(${BTP}/opus ${CMAKE_BINARY_DIR}/opus EXCLUDE_FROM_ALL)
 
-# IXWebSocket: its own sources, except the socket factory, which is ours
-# (ix/): TLS goes through LovitTls.dll when it is present, mbedTLS otherwise.
-set(IX ${BTP}/IXWebSocket/ixwebsocket)
-set(IX_SOURCES
-  IXBench IXCancellationRequest IXConnectionState IXDNSLookup IXExponentialBackoff IXGetFreePort
-  IXGzipCodec IXHttp IXHttpClient IXNetSystem IXSelectInterrupt IXSelectInterruptFactory
-  IXSelectInterruptPipe IXSelectInterruptEvent IXSetThreadName IXSocket
-  IXSocketTLSOptions IXStrCaseCompare IXUrlParser IXUuid IXUserAgent IXWebSocket
-  IXWebSocketCloseConstants IXWebSocketHandshake IXWebSocketHttpHeaders IXWebSocketPerMessageDeflate
-  IXWebSocketPerMessageDeflateCodec IXWebSocketPerMessageDeflateOptions IXWebSocketTransport
-  IXSocketMbedTLS)
-list(TRANSFORM IX_SOURCES PREPEND ${IX}/)
-list(TRANSFORM IX_SOURCES APPEND .cpp)
-add_library(ixwebsocket STATIC ${IX_SOURCES}
-  ix/IXSocketFactory.cpp ix/IXSocketConnect.cpp ix/IXSocketLovitTls.cpp)
-target_include_directories(ixwebsocket PUBLIC ${BTP}/IXWebSocket ${CMAKE_CURRENT_SOURCE_DIR}/ix PRIVATE ${IX})
-target_compile_definitions(ixwebsocket PUBLIC IXWEBSOCKET_USE_TLS IXWEBSOCKET_USE_MBED_TLS
-                           IXWEBSOCKET_USE_MBED_TLS_MIN_VERSION_3 IXWEBSOCKET_USE_ZLIB)
-target_link_libraries(ixwebsocket PUBLIC mbedtls mbedx509 mbedcrypto wa_zlib)
-
 # ------------------------------------------------------------- BaileysCPP
+# Its own net layer (src/net: TCP, proxies, TLS on mbedTLS) replaced
+# IXWebSocket; LovitTls.dll plugs in as its TLS provider from WaCore
+# (WaCore/src/lovit_tls_stream.cpp).
 file(GLOB_RECURSE BAILEYS_SOURCES CONFIGURE_DEPENDS ${BAILEYS}/src/*.cpp)
+# Video thumbnails come from the app (the system's thumbnail of the file):
+# no Media Foundation, no GStreamer, and no ffmpeg process - an app container
+# cannot start one.
+list(FILTER BAILEYS_SOURCES EXCLUDE REGEX "video_thumbnail_(mf|gstreamer)\.cpp$")
 add_library(baileys STATIC ${BAILEYS_SOURCES} ${WA_PROTO_OUT}/WAProto.pb.cc)
 target_include_directories(baileys PUBLIC ${BAILEYS}/src ${WA_PROTO_OUT})
 target_link_libraries(baileys
   PUBLIC libprotobuf yyjson
-  PRIVATE mbedcrypto monocypher ixwebsocket wa_zlib stb opus)
-target_compile_definitions(baileys PRIVATE BAILEYS_HAS_OPUS=1)
+  PRIVATE mbedtls mbedx509 mbedcrypto monocypher wa_zlib stb opus)
+target_compile_definitions(baileys PRIVATE BAILEYS_HAS_OPUS=1 BAILEYS_NO_MEDIA_FOUNDATION
+  $<$<NOT:$<STREQUAL:${WA_PLATFORM},desktop>>:BAILEYS_NO_PROCESSES>)
 # WAProto.pb.cc: thousands of generated classes, no warnings worth reading.
 set_source_files_properties(${WA_PROTO_OUT}/WAProto.pb.cc PROPERTIES COMPILE_OPTIONS "/W0")
 target_compile_options(baileys PRIVATE /wd4251 /wd4275 /wd4065)
 
 # ---------------------------------------------------------------- SQLite
-add_library(wa_sqlite STATIC ${TP}/sqlite/sqlite3.c)
+# 3.53: no WinRT VFS, every platform builds the Win32 one, in the desktop API
+# partition (sqlite/sqlite3_win32.c says why). SQLITE_WIN32_NO_ANSI and
+# SQLITE_OMIT_LOAD_EXTENSION are required on wp81: GetTempPathA,
+# CreateFileMappingA and LoadLibrary[AW] are not in WindowsPhoneCore.lib.
+add_library(wa_sqlite STATIC ${CMAKE_CURRENT_SOURCE_DIR}/sqlite/sqlite3_win32.c)
 target_include_directories(wa_sqlite PUBLIC ${TP}/sqlite)
 target_compile_definitions(wa_sqlite PRIVATE
-  SQLITE_THREADSAFE=2 SQLITE_DEFAULT_MEMSTATUS=0 SQLITE_OMIT_LOAD_EXTENSION
-  SQLITE_DEFAULT_WAL_SYNCHRONOUS=1 SQLITE_DQS=0 SQLITE_ENABLE_FTS5
-  $<$<NOT:$<STREQUAL:${WA_PLATFORM},desktop>>:SQLITE_OS_WINRT=1>)
+  SQLITE_OS_WIN=1 SQLITE_WIN32_NO_ANSI
+  SQLITE_THREADSAFE=2 SQLITE_DEFAULT_MEMSTATUS=0 SQLITE_DEFAULT_WAL_SYNCHRONOUS=1
+  SQLITE_DQS=0 SQLITE_OMIT_LOAD_EXTENSION SQLITE_OMIT_DEPRECATED SQLITE_OMIT_SHARED_CACHE
+  SQLITE_LIKE_DOESNT_MATCH_BLOBS SQLITE_USE_ALLOCA SQLITE_ENABLE_FTS5
+  SQLITE_MAX_WORKER_THREADS=0 SQLITE_TEMP_STORE=2)
+# /Gy: ARM link.exe stops on sqlite3.obj's one huge code section without it
+# (LNK1322, QSD8960 erratum). Release has it through /O2; Debug does not.
+target_compile_options(wa_sqlite PRIVATE /Gy)
 
 # ----------------------------------------------------------------- WaCore
 file(GLOB WACORE_SOURCES CONFIGURE_DEPENDS WaCore/src/*.cpp)
 if(WACORE_SOURCES)
   add_library(WaCore SHARED ${WACORE_SOURCES})
   target_include_directories(WaCore PUBLIC WaCore/include PRIVATE WaCore/src)
-  target_link_libraries(WaCore PRIVATE baileys ixwebsocket qrcodegen wa_sqlite wa_zlib opus)
+  target_link_libraries(WaCore PRIVATE baileys mbedcrypto qrcodegen wa_sqlite wa_zlib opus)
   target_compile_definitions(WaCore PRIVATE WACORE_BUILD)
   wa_platform_link(WaCore)
 endif()

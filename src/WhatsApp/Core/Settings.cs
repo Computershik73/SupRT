@@ -42,6 +42,13 @@ namespace WhatsApp.Core
             set { Set("proxyPort", value); }
         }
 
+        /// <summary>Вид прокси: "http" (CONNECT), "https" (CONNECT по TLS до прокси), "socks5".</summary>
+        public static string ProxyType
+        {
+            get { return Get("proxyType", "http"); }
+            set { Set("proxyType", value ?? "http"); }
+        }
+
         public static string ProxyUser
         {
             get { return Get("proxyUser", ""); }

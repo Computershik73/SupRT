@@ -19,7 +19,7 @@ set "VSWHERE=C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.ex
 for /f "usebackq tokens=*" %%i in (`"%VSWHERE%" -version [17.0^,18.0^) -latest -find MSBuild\Current\Bin\MSBuild.exe`) do set "MSB17=%%i"
 
 git -C "%HERE%." submodule update --init native/third_party/BaileysCPP native/third_party/protobuf native/third_party/zlib native/third_party/libwebp native/third_party/rlottie || goto :failed
-git -C "%HERE%native\third_party\BaileysCPP" submodule update --init --depth 1 third_party/mbedtls third_party/IXWebSocket third_party/yyjson third_party/monocypher third_party/qrcodegen third_party/stb third_party/opus || goto :failed
+git -C "%HERE%native\third_party\BaileysCPP" submodule update --init --depth 1 third_party/mbedtls third_party/yyjson third_party/monocypher third_party/qrcodegen third_party/stb third_party/opus || goto :failed
 git -C "%HERE%native\third_party\BaileysCPP\third_party\mbedtls" submodule update --init --depth 1 || goto :failed
 
 powershell -ExecutionPolicy Bypass -File "%HERE%native\tools\fetch-tools.ps1" || goto :failed

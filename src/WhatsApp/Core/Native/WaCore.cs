@@ -27,6 +27,7 @@ namespace WhatsApp.Core.Native
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_version();
 
         [DllImport(Dll, CallingConvention = Cc)] public static extern void wa_set_proxy(byte[] host, int port, byte[] user, byte[] password);
+        [DllImport(Dll, CallingConvention = Cc)] public static extern void wa_set_proxy_url(byte[] url);
         [DllImport(Dll, CallingConvention = Cc)] public static extern void wa_set_tls_backend(int backend);
         [DllImport(Dll, CallingConvention = Cc)] public static extern IntPtr wa_network_info(out int len);
 
