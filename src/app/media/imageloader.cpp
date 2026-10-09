@@ -1,11 +1,18 @@
 ﻿#include "pch.h"
 #include "media/imageloader.h"
 
+#include <robuffer.h>
+
 #include <deque>
 #include <list>
 #include <map>
 #include <string>
 #include <vector>
+
+#include "media/bitmap.h"
+
+#include "media/lovit.h"
+#include "media/webp.h"
 
 using namespace Platform;
 using namespace concurrency;
@@ -91,9 +98,53 @@ void remember(const std::wstring &key, String ^path, int side, ImageSource ^imag
 void next();
 void finish(const Request &r, ImageSource ^image);
 
+// BitmapImage из потока в начале (JPEG, PNG, GIF - всё, что знает система).
+void bitmapFrom(const Request &r, IRandomAccessStream ^stream)
+{
+    BitmapImage ^bitmap = ref new BitmapImage();
+    if (r.side > 0)
+        bitmap->DecodePixelWidth = r.side;
+    task<void> decoding;
+    try {
+        decoding = create_task(bitmap->SetSourceAsync(stream));
+    } catch (Exception ^) {
+        finish(r, nullptr);
+        return;
+    }
+    decoding.then([r, bitmap, stream](task<void> decoded) {
+        try {
+            decoded.get();
+            finish(r, bitmap);
+        } catch (Exception ^) {
+            finish(r, nullptr);  // не картинка
+        }
+    }, task_continuation_context::use_current());
+}
+
+// WebP: разбор - на рабочем потоке (LovitWebP, сразу в размер), картинка -
+// на потоке окна (WriteableBitmap). Библиотеки нет - пусто, как у C#.
+void decodeWebP(const Request &r, const QByteArray &data)
+{
+    const wa::media::WebPApi *api = wa::media::webpApi();
+    if (api == nullptr) {
+        finish(r, nullptr);
+        return;
+    }
+    const int side = r.side;
+    create_task([api, data, side]() {
+        return wa::media::decodeWebP(api, data, side);
+    }).then([r](wa::media::Pixels pixels) {
+        finish(r, Bitmaps::fromPixels(pixels));
+    }, task_continuation_context::use_current());
+}
+
 // Байты - в поток в памяти, оттуда - BitmapImage (как DecodeAsync в C#).
 void decodeBytes(const Request &r)
 {
+    if (wa::media::isWebP(r.bytes)) {
+        decodeWebP(r, r.bytes);
+        return;
+    }
     InMemoryRandomAccessStream ^stream = ref new InMemoryRandomAccessStream();
     DataWriter ^writer = ref new DataWriter(stream);
     task<unsigned int> stored;
@@ -114,17 +165,50 @@ void decodeBytes(const Request &r)
             finish(r, nullptr);
             return;
         }
-        BitmapImage ^bitmap = ref new BitmapImage();
-        if (r.side > 0)
-            bitmap->DecodePixelWidth = r.side;
-        create_task(bitmap->SetSourceAsync(stream)).then([r, bitmap, stream](task<void> decoded) {
-            try {
-                decoded.get();
-                finish(r, bitmap);
-            } catch (Exception ^) {
-                finish(r, nullptr);  // не JPEG/PNG (WebP-превью стикеров - третья очередь)
-            }
-        }, task_continuation_context::use_current());
+        bitmapFrom(r, stream);
+    }, task_continuation_context::use_current());
+}
+
+// Байты буфера - копией (буфер WinRT на рабочий поток не отдаём).
+QByteArray bufferBytes(IBuffer ^buffer, unsigned int limit)
+{
+    IBufferByteAccess *access = nullptr;
+    if (buffer == nullptr || FAILED(reinterpret_cast<IUnknown *>(buffer)->QueryInterface(
+                                 __uuidof(IBufferByteAccess), reinterpret_cast<void **>(&access))))
+        return QByteArray();
+    byte *bytes = nullptr;
+    QByteArray copy;
+    if (SUCCEEDED(access->Buffer(&bytes)) && bytes != nullptr)
+        copy = QByteArray(reinterpret_cast<const char *>(bytes), int(qMin(buffer->Length, limit)));
+    access->Release();
+    return copy;
+}
+
+// Файл прочитан целиком (как FromFileAsync в C#): WebP - своим разбором,
+// остальное - системным.
+void decodeFile(const Request &r, IBuffer ^buffer)
+{
+    if (wa::media::isWebP(bufferBytes(buffer, 12))) {
+        decodeWebP(r, bufferBytes(buffer, buffer->Length));
+        return;
+    }
+    InMemoryRandomAccessStream ^stream = ref new InMemoryRandomAccessStream();
+    task<unsigned int> written;
+    try {
+        written = create_task(stream->WriteAsync(buffer));
+    } catch (Exception ^) {
+        finish(r, nullptr);
+        return;
+    }
+    written.then([r, stream](task<unsigned int> done) {
+        try {
+            done.get();
+            stream->Seek(0);
+        } catch (Exception ^) {
+            finish(r, nullptr);
+            return;
+        }
+        bitmapFrom(r, stream);
     }, task_continuation_context::use_current());
 }
 
@@ -174,26 +258,16 @@ void next()
         return;
     }
     open.then([](StorageFile ^file) {
-        return file->OpenReadAsync();
-    }).then([r](task<IRandomAccessStreamWithContentType ^> opened) {
-        IRandomAccessStreamWithContentType ^stream = nullptr;
+        return FileIO::ReadBufferAsync(file);
+    }).then([r](task<IBuffer ^> read) {
+        IBuffer ^buffer = nullptr;
         try {
-            stream = opened.get();
+            buffer = read.get();
         } catch (Exception ^) {
             finish(r, nullptr);     // файла нет или не прочитать
             return;
         }
-        BitmapImage ^bitmap = ref new BitmapImage();
-        if (r.side > 0)
-            bitmap->DecodePixelWidth = r.side;
-        create_task(bitmap->SetSourceAsync(stream)).then([r, bitmap](task<void> decoded) {
-            try {
-                decoded.get();
-                finish(r, bitmap);
-            } catch (Exception ^) {
-                finish(r, nullptr);  // не картинка (или WebP - третья очередь)
-            }
-        }, task_continuation_context::use_current());
+        decodeFile(r, buffer);
     }, task_continuation_context::use_current());
 }
 

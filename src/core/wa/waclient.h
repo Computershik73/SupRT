@@ -36,6 +36,7 @@
 #include <QtCore/QVector>
 
 #include <functional>
+#include <memory>
 
 #include "wa_core.h"
 
@@ -45,6 +46,7 @@ class CallHome;
 class CallLane;
 class EventPump;
 class Settings;
+class StreamSource;
 
 // Ответ ядра на один вызов.
 struct Reply {
@@ -63,7 +65,8 @@ struct Reply {
 };
 
 typedef std::function<void (const Reply &)> ReplyHandler;
-typedef std::function<void (wa_stream *stream, const QString &error)> StreamHandler;
+// Открытый поток вложения (размер и тип уже спрошены) или ошибка.
+typedef std::function<void (const std::shared_ptr<StreamSource> &source, const QString &error)> StreamHandler;
 
 class WaClient : public QObject
 {
@@ -154,8 +157,10 @@ public:
     void profilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
     void networkInfo(QObject *ctx, const ReplyHandler &done);
     void logout(QObject *ctx, const ReplyHandler &done);
-    // Поток вложения - чтение кусками (видео). Закрывает получатель
-    // (core().wa_stream_close).
+    // Поток вложения - чтение кусками (видео, wa/mediastream.h): открыт и
+    // спрошен (wa_stream_info) на рабочем потоке. Закрывает получатель
+    // (StreamSource::close() в streamLane()); если получателя к ответу уже
+    // нет - закрывается сам.
     void openStream(const QString &chat, const QString &id, QObject *ctx, const StreamHandler &done);
 
 Q_SIGNALS:

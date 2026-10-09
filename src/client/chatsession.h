@@ -43,11 +43,17 @@
 // если дело в связи.
 //
 // Вложения: нажатие - openMedia(id). Документ скачивается и открывается
-// системой, место - в картах; фото, видео и голосовые - сигналы для
-// страницы, проигрыватель и страницы просмотра - следующая очередь
-// (app/media). Фото, когда разрешено (настройка autoPhotos), качается само,
-// как только пузырь его показал (wantPhoto), - пузырь тогда перестраивается
-// уже с фотографией вместо превью.
+// системой, место - в картах; фото и видео - сигналы для страницы (она
+// открывает PhotoPage / VideoPage, те качают сами), голосовое - сигнал
+// voiceRequested: какое играет и на паузе ли, знает проигрыватель страницы,
+// а файл для него готовит prepareVoice (WAV для opus - wa_voice_wav, музыка
+// как есть). Голосовое - одно за раз: ответ для уже не нужного (нажали
+// другое, остановили) не играется (voiceWanted). Фото, когда разрешено
+// (настройка autoPhotos), качается само, как только пузырь его показал
+// (wantMedia -> wantPhoto), - пузырь тогда перестраивается уже с
+// фотографией вместо превью; стикер - так же, но без настройки (wantSticker,
+// как в C#). И то и другое - раз за открытие, неудачное - до перезапуска
+// (WaSession::photoFailed).
 //
 // Тип свойства-модели записан без пространства имён (MessageModel *): мост
 // ищет тип по строке, которую moc записал как есть.
@@ -158,8 +164,21 @@ public:
 
     // Нажали на вложение.
     void openMedia(const QString &id);
-    // Пузырь показал фото без файла: скачать, если так настроено.
+    // Пузырь показал фото или стикер без файла (по виду - одно из двух ниже).
+    void wantMedia(const QString &id);
+    // Фото без файла: скачать, если так настроено.
     void wantPhoto(const QString &id);
+    // Стикер без файла: скачать, если есть связь.
+    void wantSticker(const QString &id);
+
+    // Голосовое для проигрывателя страницы: файл - сигналом voiceReady.
+    void prepareVoice(const QString &id);
+    // Голосовое, которое ждут (prepareVoice), или пусто.
+    QString voiceWanted() const { return voiceWanted_; }
+    // Проигрыватель остановлен: ждать больше нечего.
+    void voiceStopped();
+    // Opus (голосовое или ogg) - играется через WAV.
+    static bool isOpus(const MessageRow &m);
 
 Q_SIGNALS:
     void titleChanged();
@@ -176,11 +195,14 @@ Q_SIGNALS:
     // Для страницы.
     void scrollToEndRequested();
     void failed(const QString &title, const QString &text);
-    // Вложения, которые открывает страница. Фото, видео и голосовые -
-    // следующая очередь (страницы просмотра, проигрыватель).
+    // Вложения, которые открывает страница: просмотр фото и видео, нажатие
+    // на голосовое (играть / пауза - решает её проигрыватель).
     void photoRequested(const QString &id);
     void videoRequested(const QString &id);
     void voiceRequested(const QString &id);
+    // Файл голосового готов: mime - "audio/wav" для opus, иначе пусто
+    // (тип файла скажет система).
+    void voiceReady(const QString &id, const QString &path, const QString &mime);
     void documentReady(const QString &path);
     void mapRequested(double lat, double lon, const QString &name);
 
@@ -249,6 +271,8 @@ private:
     QString replyText_;
     qint64 lastComposingMs_;    // 0 - «печатает…» не отправляли
     QSet<QString> photosAsked_;
+    QSet<QString> stickersAsked_;
+    QString voiceWanted_;
 
     std::function<bool ()> nearEndProbe_;
     QTimer pauseTyping_;

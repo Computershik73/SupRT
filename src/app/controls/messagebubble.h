@@ -28,24 +28,29 @@
 //
 // Нажатия - статическими обработчиками страницы чата (setHandlers), как
 // статические события C#: меню (удержание, правая кнопка), вложение, цитата,
-// «фото показано без файла» (страница решает, качать ли). Все - по id
-// сообщения: номер строки к моменту ответа мог устареть. Ширина пузыря -
-// тоже общая (setMaxBubbleWidth): страница задаёт её по ширине окна.
+// «фото или стикер показаны без файла» (страница решает, качать ли). Все -
+// по id сообщения: номер строки к моменту ответа мог устареть. Ширина
+// пузыря - тоже общая (setMaxBubbleWidth): страница задаёт её по ширине окна.
 //
-// Картинки - превью из самого сообщения (JPEG в его JSON) через
+// Картинки - превью из самого сообщения (JPEG или WebP в его JSON) через
 // ImageLoader::fromBytes, фотография - через ImageLoader::load по скачанному
 // файлу. Поздний ответ ставится, только если пузырь показывает всё то же
 // сообщение той же версии (контейнеры переиспользуются).
 //
-// Следующая очередь (app/media) - здесь только места для неё: движение
-// стикеров (LovitWebP, LovitLottie, StickerPlayer) и разбор WebP; стикер
-// пока показывает своё превью.
+// Стикер (ShowStickerAsync в C#): превью, а когда файл скачан -
+// app/media/stickerplayer: движущийся (если движение включено в настройках)
+// - кадрами на своей поверхности под общим таймером, неподвижный WebP -
+// картинкой; Lottie без движения остаётся превью. Сторона - 160 точек.
+// Движение останавливается при перестройке пузыря (в том числе когда
+// контейнер списка достался другому сообщению) и на Unloaded; если тот же
+// пузырь снова в дереве (Loaded) - стикер открывается заново.
 //
 // Обработчики событий элементов не держат сам пузырь (ссылки в C++/CX
 // считаются, и кольцо пузырь → элемент → обработчик → пузырь не умерло бы
 // никогда): они знают только id, а пузырь - через WeakReference.
 
 #include <functional>
+#include <memory>
 
 namespace wa {
 class MessageModel;
@@ -54,6 +59,8 @@ struct MessageRow;
 
 namespace WhatsApp
 {
+    struct StickerClip;
+
     [Windows::Foundation::Metadata::WebHostHidden]
     public ref class MessageBubble sealed : Windows::UI::Xaml::Controls::ContentControl
     {
@@ -108,10 +115,10 @@ namespace WhatsApp
 
         // Страница чата: обработчики нажатий (снимает clearHandlers).
         // media - вложение (фото, видео, голосовое, документ, место); menu -
-        // удержание или правая кнопка; quote - цитата; photoShown - фото
-        // показано превью, файла ещё нет.
+        // удержание или правая кнопка; quote - цитата; mediaShown - фото или
+        // стикер показаны превью, файла ещё нет.
         static void setHandlers(const IdHandler &media, const MenuHandler &menu, const IdHandler &quote,
-                                const IdHandler &photoShown);
+                                const IdHandler &mediaShown);
         static void clearHandlers();
         // Наибольшая ширина пузыря: страница задаёт по ширине окна.
         static void setMaxBubbleWidth(double width);
@@ -129,6 +136,10 @@ namespace WhatsApp
 
         void refresh();
         void build(const wa::MessageRow &m);
+        // Движение стикера - стоп (перестройка, Unloaded).
+        void stopSticker();
+        void onLoaded();
+        void onUnloaded();
         void showBusy();
         void showPlaying();
         bool stillShows(const QString &id, int version) const;
@@ -157,7 +168,9 @@ namespace WhatsApp
         QPointer<wa::MessageModel> model_;  // чья строка (по Item)
         QString shownId_;                   // что показано сейчас
         int shownVersion_;
-        bool photoWanted_;                  // фото без файла: сказать странице после сборки
+        bool mediaWanted_;                  // фото или стикер без файла: сказать странице после сборки
+        bool restartOnLoad_;                // движение остановлено Unloaded - на Loaded открыть заново
+        std::shared_ptr<StickerClip> clip_; // движущийся стикер, пока показан
         Windows::UI::Xaml::Controls::TextBlock ^playGlyph_;
         Windows::UI::Xaml::Controls::ProgressRing ^busyRing_;
     };

@@ -1,0 +1,26 @@
+<Page
+    x:Class="WhatsApp.PhotoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Black">
+
+    <!--
+        Фотография на весь экран (Pages/PhotoPage.xaml C#): увеличение
+        щипком до пяти раз, двойное нажатие - 2,5 и обратно. DataContext -
+        MediaView (client/mediaview.h): подпись и «ждём» - его свойства;
+        картинку, разобранную не крупнее 1600 точек, ставит код страницы.
+        Сама картинка - размером с видимую часть (код страницы), иначе в
+        ScrollViewer она встала бы в свой полный размер, а не по экрану.
+    -->
+    <Grid>
+        <ScrollViewer x:Name="Zoomer" ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="5"
+                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                      DoubleTapped="OnDoubleTapped" SizeChanged="OnZoomerSizeChanged">
+            <Image x:Name="Picture" Stretch="Uniform" />
+        </ScrollViewer>
+        <ProgressRing IsActive="{Binding waiting}" Width="60" Height="60" Foreground="White"
+                      Visibility="{Binding waiting, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding caption}" VerticalAlignment="Bottom" Margin="19,12" Foreground="White"
+                   FontSize="16" TextWrapping="Wrap" />
+    </Grid>
+</Page>

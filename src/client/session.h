@@ -39,10 +39,10 @@
 // мост ищет тип по строке, которую moc записал как есть.
 //
 // Страницы со своим состоянием (настройки, сведения о чате, новый чат,
-// новая группа, журнал) получают свой объект из create*View(): он ребёнок
-// сессии (умрёт с ней, если страница не успела), страница ставит его
-// DataContext'ом (qx::wrap) в OnNavigatedTo и отпускает deleteLater в
-// OnNavigatedFrom.
+// новая группа, журнал, просмотр фото и видео) получают свой объект из
+// create*View(): он ребёнок сессии (умрёт с ней, если страница не успела),
+// страница ставит его DataContext'ом (qx::wrap) в OnNavigatedTo и отпускает
+// deleteLater в OnNavigatedFrom.
 //
 // Уведомления о сообщениях решаются здесь (App.OnMessageReceived C#):
 // notifyMessage - только для входящего с notify и только если приложение
@@ -63,6 +63,7 @@ class AvatarCache;
 class ChatInfoView;
 class ChatSession;
 class LogView;
+class MediaView;
 class NewChatView;
 class NewGroupView;
 class Settings;
@@ -183,6 +184,8 @@ public:
     NewChatView *createNewChatView();
     NewGroupView *createNewGroupView();
     LogView *createLogView();
+    // Фото или видео сообщения на весь экран (PhotoPage, VideoPage).
+    MediaView *createMediaView(const QString &chat, const QString &id);
 
     // ----- уведомления о сообщениях: что на экране (из app/) -----
     void setVisible(bool visible);

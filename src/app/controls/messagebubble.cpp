@@ -4,8 +4,11 @@
 #include <memory>
 
 #include "media/imageloader.h"
+#include "media/stickerplayer.h"
 
 #include "messagemodel.h"
+#include "session.h"
+#include "settings/settings.h"
 #include "text/formats.h"
 #include "text/markup.h"
 #include "text/names.h"
@@ -33,7 +36,7 @@ namespace
         MessageBubble::IdHandler media;
         MessageBubble::MenuHandler menu;
         MessageBubble::IdHandler quote;
-        MessageBubble::IdHandler photoShown;
+        MessageBubble::IdHandler mediaShown;
         double maxWidth;
 
         SolidColorBrush ^white;
@@ -492,7 +495,8 @@ void MessageBubble::Playing::set(Object ^value) { SetValue(PlayingProperty, valu
 
 MessageBubble::MessageBubble()
     : shownVersion_(0)
-    , photoWanted_(false)
+    , mediaWanted_(false)
+    , restartOnLoad_(false)
 {
     // Свойства - до первой привязки на этом элементе (регистрация ленивая,
     // как у app:Pic).
@@ -504,17 +508,26 @@ MessageBubble::MessageBubble()
 
     HorizontalContentAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
     HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
-    // TODO(медиа): на Unloaded - остановить движение стикера
-    // (app/media/stickerplayer, следующая очередь).
+    // Движение стикера - только пока пузырь в дереве. Обработчики не держат
+    // сам пузырь (кольцо пузырь -> событие -> обработчик -> пузырь).
+    WeakReference weak(this);
+    Loaded += ref new RoutedEventHandler([weak](Object ^, RoutedEventArgs ^) {
+        if (MessageBubble ^self = weak.Resolve<MessageBubble>())
+            self->onLoaded();
+    });
+    Unloaded += ref new RoutedEventHandler([weak](Object ^, RoutedEventArgs ^) {
+        if (MessageBubble ^self = weak.Resolve<MessageBubble>())
+            self->onUnloaded();
+    });
 }
 
 void MessageBubble::setHandlers(const IdHandler &media, const MenuHandler &menu, const IdHandler &quote,
-                                const IdHandler &photoShown)
+                                const IdHandler &mediaShown)
 {
     g_shared->media = media;
     g_shared->menu = menu;
     g_shared->quote = quote;
-    g_shared->photoShown = photoShown;
+    g_shared->mediaShown = mediaShown;
 }
 
 void MessageBubble::clearHandlers()
@@ -522,7 +535,7 @@ void MessageBubble::clearHandlers()
     g_shared->media = IdHandler();
     g_shared->menu = MenuHandler();
     g_shared->quote = IdHandler();
-    g_shared->photoShown = IdHandler();
+    g_shared->mediaShown = IdHandler();
 }
 
 void MessageBubble::setMaxBubbleWidth(double width)
@@ -580,6 +593,7 @@ void MessageBubble::refresh()
     const int row = qx::rowOf(Item);
     if (model == nullptr || row < 0 || row >= model->count()) {
         if (!shownId_.isEmpty()) {
+            stopSticker();
             shownId_.clear();
             shownVersion_ = 0;
             playGlyph_ = nullptr;
@@ -597,6 +611,34 @@ void MessageBubble::refresh()
 bool MessageBubble::stillShows(const QString &id, int version) const
 {
     return shownId_ == id && shownVersion_ == version;
+}
+
+void MessageBubble::stopSticker()
+{
+    restartOnLoad_ = false;
+    if (!clip_)
+        return;
+    StickerPlayer::stop(clip_);
+    clip_.reset();
+}
+
+void MessageBubble::onUnloaded()
+{
+    // Остался последний кадр; вернётся в дерево - откроем заново.
+    if (!clip_)
+        return;
+    StickerPlayer::stop(clip_);
+    clip_.reset();
+    restartOnLoad_ = true;
+}
+
+void MessageBubble::onLoaded()
+{
+    if (!restartOnLoad_)
+        return;
+    restartOnLoad_ = false;
+    shownVersion_ = 0;      // та же строка - собрать заново
+    refresh();
 }
 
 void MessageBubble::showBusy()
@@ -618,10 +660,10 @@ void MessageBubble::showPlaying()
 
 void MessageBubble::build(const wa::MessageRow &m)
 {
-    // TODO(медиа): остановить движение прежнего стикера (StickerPlayer).
+    stopSticker();
     playGlyph_ = nullptr;
     busyRing_ = nullptr;
-    photoWanted_ = false;
+    mediaWanted_ = false;
     shownId_ = m.id;
     shownVersion_ = m.version;
     Shared &s = shared();
@@ -707,10 +749,10 @@ void MessageBubble::build(const wa::MessageRow &m)
     root->Children->Append(holder);
     Content = root;
 
-    if (photoWanted_) {
-        photoWanted_ = false;
-        if (g_shared->photoShown)
-            g_shared->photoShown(id);
+    if (mediaWanted_) {
+        mediaWanted_ = false;
+        if (g_shared->mediaShown)
+            g_shared->mediaShown(id);
     }
 }
 
@@ -905,7 +947,7 @@ void MessageBubble::loadPreview(const wa::MessageRow &m, const std::function<voi
         // Качать ли - решает страница (настройка, связь); скачанное придёт
         // новой версией строки, и пузырь перестроится уже с фотографией.
         // Сказать - когда пузырь собран (build), не посреди сборки.
-        photoWanted_ = true;
+        mediaWanted_ = true;
         return;
     }
     const int side = int(shared().maxWidth * 1.5);
@@ -921,25 +963,53 @@ void MessageBubble::loadPreview(const wa::MessageRow &m, const std::function<voi
 FrameworkElement ^MessageBubble::sticker(const wa::MessageRow &m)
 {
     Image ^image = ref new Image();
-    image->Width = 160;
-    image->Height = 160;
+    image->Width = StickerPlayer::kSide;
+    image->Height = StickerPlayer::kSide;
     image->Stretch = Stretch::Uniform;
-    // Пока - превью из сообщения. TODO(медиа): скачать стикер
-    // (wa_download_media), разобрать WebP (LovitWebP) и, если включено в
-    // настройках, оживить (AnimatedWebP / Lottie через StickerPlayer) - как
-    // ShowStickerAsync в C#.
+    WeakReference weakSelf(this);
+    WeakReference weakImage(image);
+    const QString id = m.id;
+    const int version = m.version;
+    // Сам стикер (из файла) не уступает место превью, пришедшему позже.
+    std::shared_ptr<bool> full = std::make_shared<bool>(false);
     if (!m.thumb.isEmpty()) {
-        WeakReference weakSelf(this);
-        WeakReference weakImage(image);
-        const QString id = m.id;
-        const int version = m.version;
-        ImageLoader::fromBytes(m.thumb, 160, [weakSelf, weakImage, id, version](ImageSource ^source) {
+        ImageLoader::fromBytes(m.thumb, StickerPlayer::kSide, [weakSelf, weakImage, id, version, full](ImageSource ^source) {
             MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
             Image ^img = weakImage.Resolve<Image>();
-            if (self != nullptr && img != nullptr && source != nullptr && self->stillShows(id, version))
+            if (self != nullptr && img != nullptr && source != nullptr && !*full && self->stillShows(id, version))
                 img->Source = source;
         });
     }
+    if (m.mediaPath.isEmpty()) {
+        // Качать ли - решает страница (связь); скачанное придёт новой версией
+        // строки. Сказать - когда пузырь собран (build).
+        mediaWanted_ = true;
+        return image;
+    }
+    // Движение - только если включено в настройках: на слабом телефоне
+    // десяток кружащихся стикеров заметно греет его.
+    wa::WaSession *session = App::session();
+    const bool animate = session == nullptr || session->settings() == nullptr
+                         || session->settings()->animateStickers();
+    StickerPlayer::open(m.mediaPath, m.lottie, m.id, animate,
+                        [weakSelf, weakImage, id, version, full](ImageSource ^picture, const StickerHandle &clip) {
+        MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
+        Image ^img = weakImage.Resolve<Image>();
+        if (self == nullptr || img == nullptr || !self->stillShows(id, version)) {
+            if (clip)
+                StickerPlayer::stop(clip);
+            return;
+        }
+        if (picture == nullptr)
+            return;     // остаётся превью
+        *full = true;
+        img->Source = picture;
+        if (clip) {
+            self->stopSticker();
+            self->clip_ = clip;
+            StickerPlayer::play(clip);
+        }
+    });
     return image;
 }
 
@@ -989,8 +1059,8 @@ FrameworkElement ^MessageBubble::voice(const wa::MessageRow &m, Brush ^text)
     grid->Children->Append(right);
 
     grid->Children->Append(busyRing(m, 44, text, true));
-    // Нажатие - странице; проигрыватель (wa_voice_wav + MediaElement) -
-    // следующая очередь.
+    // Нажатие - странице: играть или пауза решает её проигрыватель
+    // (wa_voice_wav + MediaElement); значок - по роли playing.
     onTapMedia(grid, m.id);
     return grid;
 }

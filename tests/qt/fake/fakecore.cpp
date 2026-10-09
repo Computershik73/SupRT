@@ -192,6 +192,11 @@ void addRule(const char *fn, const char *match, const std::string &answer, const
 
 extern "C" {
 
+FAKE_API unsigned char fake_stream_byte(long long at)
+{
+    return static_cast<unsigned char>((at * 31 + at / 251) % 251);
+}
+
 FAKE_API void fake_reset(void)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -569,9 +574,17 @@ WA_API char *WA_CALL wa_stream_info(wa_stream *, int *len)
     return buffer("wa_stream_info", std::string(), len, "{}", nullptr);
 }
 
-WA_API int WA_CALL wa_stream_read(wa_stream *, long long offset, unsigned char *, int count)
+// Ответ правила - сколько байт «прочитано» (не больше count), сами байты -
+// узор fake_stream_byte(offset + i): тест узнаёт по нему каждое место файла.
+WA_API int WA_CALL wa_stream_read(wa_stream *, long long offset, unsigned char *buffer, int count)
 {
-    return integer("wa_stream_read", join(num(offset), num(count)), 0);
+    const int got = integer("wa_stream_read", join(num(offset), num(count)), 0);
+    if (got <= 0 || !buffer)
+        return got;
+    const int n = got < count ? got : count;
+    for (int i = 0; i < n; ++i)
+        buffer[i] = fake_stream_byte(offset + i);
+    return n;
 }
 
 WA_API void WA_CALL wa_stream_close(wa_stream *stream)

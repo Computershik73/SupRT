@@ -20,21 +20,25 @@ C#-проекты (`src/WhatsApp`, `src/WhatsApp.Uwp`) живут, пока Qt-�
 src/common/   без Qt: trace.h (WA_TRACE)
 src/core/     обычный Qt (QtCore), без WinRT — запрещено сборкой (CompileAsWinRT=false):
   wa/           coreapi (таблица функций WaCore), corecall (рабочие потоки вызовов),
-                eventpump (поток wa_next_event), waclient (состояние, события, вызовы)
+                eventpump (поток wa_next_event), waclient (состояние, события, вызовы),
+                mediastream (вложение кусками для видео: источник, запас 512 КБ,
+                свои потоки чтения)
   json/         терпимое чтение QJsonObject (как Core/Json.cs)
   text/         formats (время, даты, телефоны, служебные строки), markup (разметка
                 WhatsApp и ссылки), names
   log/          журнал (LocalState\whatsapp.log, формат как у C#)
   settings/     настройки (QSettings ini в LocalState) + разовый перенос из LocalSettings
   net/          proxyaddress (адрес прокси, вставленный целиком: схема, логин, [v6]:порт)
-  media/        webp, stickeranim (WebP-анимация, Lottie), unzip (zlib из Qt), qr
+  media/        lovit (таблицы LovitWebP / LovitLottie), webp, stickeranim (кадры
+                WebP-анимации и Lottie, время), unzip (zip и gzip на zlib из Qt), qrcode
 src/client/   то, к чему привязывается XAML: QObject-фасады и модели
   session       WaSession — контекст "wa" (q:Q.Context="wa")
   chatlistmodel, contactmodel, messagemodel, chatsession (DataContext ChatPage),
-  settingsview, chatinfoview, membermodel, newchatview, newgroupview, forwardview, logview
+  settingsview, chatinfoview, membermodel, newchatview, newgroupview, forwardview, logview,
+  mediaview (PhotoPage, VideoPage)
 src/bridge/   QtXAML из EchoHelper\src\bridge — дословно, не переформатировать
 src/app/      C++/CX (/ZW): App, pages/, controls/ (MessageBubble, Pic), converters,
-              media/ (imageloader, stickerplayer, remotestream, voicerecorder),
+              media/ (imageloader, bitmap, stickerplayer, remotestream, voicerecorder),
               platform/ (filepicking, toasts, systemtray, launcher, back, settings migration)
 src/pch_qt.h  PCH для core/ и client/
 build/        common.props, qt.props, qt.targets (moc), как в EchoHelper
@@ -105,7 +109,13 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   (непустая строка), `Not`, кисти по bool. Привязка к `Run.Text` — нет
   (собирать строку целиком или отдельные TextBlock).
 - Картинки: в моделях — пути (строки), в XAML — свойство `app:Pic.Path`
-  (загрузчик `app/media/imageloader`: кэш, WebP через LovitWebP). URI
+  (загрузчик `app/media/imageloader`: кэш, WebP через LovitWebP на рабочем
+  потоке). Движущиеся стикеры — `app/media/stickerplayer` (один таймер
+  33 мс, кадры — из `core/media/stickeranim`), видео потоком —
+  `app/media/remotestream` (IRandomAccessStream над `core/wa/mediastream`;
+  чтения — в своей очереди потоков, проигрыватель ждёт их не на потоке
+  окна). LovitWebP и LovitLottie грузятся при первой надобности
+  (`LoadPackagedLibrary`): нет библиотеки — стикеры остаются превью. URI
   `ms-appdata:///local/…` тоже работает для `Image.Source`.
 - Страница с собственным объектом (чат, сведения) получает
   `DataContext = qx::wrap(obj)` в `OnNavigatedTo` и отпускает его

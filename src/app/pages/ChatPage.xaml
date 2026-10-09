@@ -155,7 +155,13 @@
             </GridView.ItemTemplate>
         </GridView>
 
-        <!-- TODO(медиа): MediaElement для голосовых - вместе с проигрывателем. -->
+        <!--
+            ===== медиа: голосовые =====
+            Проигрыватель голосовых (и аудио): невидимый, одно за раз;
+            нажатие на пузырь - играть или пауза (код страницы).
+        -->
+        <MediaElement x:Name="Player" Grid.Row="0" Width="0" Height="0" AutoPlay="True"
+                      MediaEnded="OnPlayerEnded" MediaFailed="OnPlayerFailed" />
     </Grid>
 
     <!--
