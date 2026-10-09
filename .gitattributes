@@ -8,3 +8,4 @@
 *.jpg binary
 *.der binary
 *.lib binary
+*.patch -text
