@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <exception>
 #include <vector>
 
 #include "media/bitmap.h"
@@ -123,7 +124,13 @@ void shown(const Request &r, const std::shared_ptr<Loaded> &l)
         StickerHandle clip = std::make_shared<StickerClip>();
         const int w = l->frames->width();
         const int h = l->frames->height();
-        clip->bitmap = ref new WriteableBitmap(w, h);
+        try {
+            clip->bitmap = ref new WriteableBitmap(w, h);
+        } catch (Exception ^) {
+            // Поверхности не нашлось памяти - стикер остаётся превью.
+            finish(r, nullptr, StickerHandle());
+            return;
+        }
         if (!Bitmaps::fill(clip->bitmap, l->frames->pixels())) {
             finish(r, nullptr, StickerHandle());
             return;
@@ -133,7 +140,13 @@ void shown(const Request &r, const std::shared_ptr<Loaded> &l)
         return;
     }
     if (l && !l->still.isNull()) {
-        finish(r, Bitmaps::fromPixels(l->still), StickerHandle());
+        ImageSource ^still = nullptr;
+        try {
+            still = Bitmaps::fromPixels(l->still);
+        } catch (Exception ^) {
+            still = nullptr;
+        }
+        finish(r, still, StickerHandle());
         return;
     }
     if (l && !l->other.isEmpty()) {
@@ -186,9 +199,19 @@ void next()
         const bool isLottie = r.lottie;
         const bool animate = r.animate;
         const QString key = r.key;
+        // Продолжение - от задачи: и сорвавшийся разбор (нет памяти) отвечает,
+        // а очередь стикеров не встаёт.
         create_task([data, isLottie, key, animate, webp, lottie]() {
             return load(data, isLottie, key, animate, webp, lottie);
-        }).then([r](std::shared_ptr<Loaded> l) {
+        }).then([r](task<std::shared_ptr<Loaded> > loading) {
+            std::shared_ptr<Loaded> l;
+            try {
+                l = loading.get();
+            } catch (Exception ^) {
+                l.reset();
+            } catch (const std::exception &) {
+                l.reset();
+            }
             shown(r, l);
         }, task_continuation_context::use_current());
     }, task_continuation_context::use_current());

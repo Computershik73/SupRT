@@ -4,6 +4,7 @@
 #include <robuffer.h>
 
 #include <deque>
+#include <exception>
 #include <list>
 #include <map>
 #include <string>
@@ -11,6 +12,7 @@
 
 #include "media/bitmap.h"
 
+#include "media/imagesize.h"
 #include "media/lovit.h"
 #include "media/webp.h"
 #include "log/log.h"
@@ -38,8 +40,12 @@ struct Request {
     std::wstring key;           // пусто - картинка из байтов, без кэша
     String ^path;
     int side;
+    int pixelWidth;             // DecodePixelWidth BitmapImage (0 - не задавать)
+    int pixelHeight;            // DecodePixelHeight (0 - не задавать)
     QByteArray bytes;
     ImageLoader::Done done;     // у картинки из байтов - свой ответ
+
+    Request() : side(0), pixelWidth(0), pixelHeight(0) {}
 };
 
 struct State {
@@ -103,8 +109,10 @@ void finish(const Request &r, ImageSource ^image);
 void bitmapFrom(const Request &r, IRandomAccessStream ^stream)
 {
     BitmapImage ^bitmap = ref new BitmapImage();
-    if (r.side > 0)
-        bitmap->DecodePixelWidth = r.side;
+    if (r.pixelWidth > 0)
+        bitmap->DecodePixelWidth = r.pixelWidth;
+    if (r.pixelHeight > 0)
+        bitmap->DecodePixelHeight = r.pixelHeight;
     task<void> decoding;
     try {
         decoding = create_task(bitmap->SetSourceAsync(stream));
@@ -124,6 +132,9 @@ void bitmapFrom(const Request &r, IRandomAccessStream ^stream)
 
 // WebP: разбор - на рабочем потоке (LovitWebP, сразу в размер), картинка -
 // на потоке окна (WriteableBitmap). Библиотеки нет - пусто, как у C#.
+// Продолжение - от задачи, а не от значения: что бы ни сорвалось (нет памяти
+// на разбор или на WriteableBitmap), finish() вызывается, и очередь
+// картинок не встаёт навсегда.
 void decodeWebP(const Request &r, const QByteArray &data)
 {
     const wa::media::WebPApi *api = wa::media::webpApi();
@@ -132,10 +143,25 @@ void decodeWebP(const Request &r, const QByteArray &data)
         return;
     }
     const int side = r.side;
-    create_task([api, data, side]() {
-        return wa::media::decodeWebP(api, data, side);
-    }).then([r](wa::media::Pixels pixels) {
-        finish(r, Bitmaps::fromPixels(pixels));
+    task<wa::media::Pixels> decoding;
+    try {
+        decoding = create_task([api, data, side]() {
+            return wa::media::decodeWebP(api, data, side);
+        });
+    } catch (Exception ^) {
+        finish(r, nullptr);
+        return;
+    }
+    decoding.then([r](task<wa::media::Pixels> decoded) {
+        ImageSource ^image = nullptr;
+        try {
+            image = Bitmaps::fromPixels(decoded.get());
+        } catch (Exception ^e) {
+            wa::Log::write(QStringLiteral("mem"), QStringLiteral("WebP не показать: ") + qx::str(e->Message).simplified());
+        } catch (const std::exception &) {
+            wa::Log::write(QStringLiteral("mem"), QStringLiteral("WebP не показать: нет памяти"));
+        }
+        finish(r, image);
     }, task_continuation_context::use_current());
 }
 
@@ -304,6 +330,7 @@ void ImageLoader::load(String ^path, int side, const Done &done)
     r.key = key;
     r.path = path;
     r.side = side;
+    r.pixelWidth = side;
     st.queue.push_back(r);
     next();
 }
@@ -315,8 +342,21 @@ void ImageLoader::fromBytes(const QByteArray &data, int side, const Done &done)
             done(nullptr);
         return;
     }
+    // Размер, заявленный отправителем, - до разбора (core/media/imagesize):
+    // маленькое - как есть, большое - в side по большей стороне,
+    // невозможное - не разбираем.
+    const wa::media::DecodeBox box = wa::media::previewBox(data, side);
+    if (box.refused) {
+        wa::Log::write(QStringLiteral("mem"), QStringLiteral("превью не разобрано: заявлено %1×%2")
+                       .arg(box.width).arg(box.height));
+        if (done)
+            done(nullptr);
+        return;
+    }
     Request r;
     r.side = side;
+    r.pixelWidth = box.pixelWidth;
+    r.pixelHeight = box.pixelHeight;
     r.bytes = data;
     r.done = done;
     g_state->queue.push_back(r);

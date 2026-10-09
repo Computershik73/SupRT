@@ -934,8 +934,11 @@ void MessageBubble::loadPreview(const wa::MessageRow &m, const std::function<voi
     const QString id = m.id;
     const int version = m.version;
     std::shared_ptr<bool> full = std::make_shared<bool>(false);
+    // Предел разбора - тот же, что у самой фотографии: превью кладёт в
+    // сообщение отправитель, и без предела оно могло бы объявить любой размер.
+    const int side = int(shared().maxWidth * 1.5);
     if (!m.thumb.isEmpty()) {
-        ImageLoader::fromBytes(m.thumb, 0, [weakSelf, id, version, full, show](ImageSource ^source) {
+        ImageLoader::fromBytes(m.thumb, side, [weakSelf, id, version, full, show](ImageSource ^source) {
             MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
             if (self != nullptr && source != nullptr && !*full && self->stillShows(id, version))
                 show(source);
@@ -950,7 +953,6 @@ void MessageBubble::loadPreview(const wa::MessageRow &m, const std::function<voi
         mediaWanted_ = true;
         return;
     }
-    const int side = int(shared().maxWidth * 1.5);
     ImageLoader::load(str(m.mediaPath), side, [weakSelf, id, version, full, show](ImageSource ^source) {
         MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
         if (self == nullptr || source == nullptr || !self->stillShows(id, version))

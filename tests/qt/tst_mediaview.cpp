@@ -8,7 +8,9 @@
 // размера или без потока - целиком, GIF по кругу; голосовое opus - через
 // WAV ядра, музыка - файлом как есть. И то, чего в C# не было, но без чего
 // «одно за раз» не держится: ответ для голосового, которое уже не ждут,
-// не играет.
+// не играет. Фото и стикеры, которые качаются сами, - в своей очереди:
+// нажатое голосовое и видео их не ждут, а после закрытия чата ещё не
+// начатые в ядро не идут.
 
 #include <QtTest/QtTest>
 
@@ -83,6 +85,8 @@ private Q_SLOTS:
     void voiceFailure();
     void stickerDownloadsWhenOpen();
     void stickerFailureRemembered();
+    void autoDownloadsDoNotHoldUserMedia();
+    void closedChatSkipsQueuedDownloads();
 
 private:
     WaSession *startSession();
@@ -496,6 +500,79 @@ void TestMediaView::stickerFailureRemembered()
     again->wantMedia(QStringLiteral("S2"));
     QTest::qWait(30);
     QCOMPARE(fake::count("wa_download_media"), 1);
+}
+
+void TestMediaView::autoDownloadsDoNotHoldUserMedia()
+{
+    // Новый чат: пять стикеров и фото качаются сами (долго - CDN, просьба к
+    // телефону), а нажатое голосовое и открытое видео начинаются сразу.
+    QVERIFY(startSession());
+    QJsonArray page;
+    page.append(message(QStringLiteral("V"), QStringLiteral("ptt"), 200, QStringLiteral("audio/ogg; codecs=opus")));
+    for (int i = 0; i < 5; ++i)
+        page.append(message(QStringLiteral("S%1").arg(i), QStringLiteral("sticker"), 100 - i, QStringLiteral("image/webp")));
+    page.append(message(QStringLiteral("P"), QStringLiteral("image"), 50, QStringLiteral("image/jpeg")));
+    goOnline();
+    QScopedPointer<ChatSession> chat(openAnna(page));
+    QTRY_COMPARE(chat->messages()->count(), page.size());
+    fake::answer("wa_voice_wav", QString(), QByteArray("C:\\wa\\v.wav"));
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\x.webp"));
+    fake_hold("wa_download_media", 1);
+    for (int i = 0; i < 5; ++i)
+        chat->wantMedia(QStringLiteral("S%1").arg(i));
+    chat->wantMedia(QStringLiteral("P"));
+    QTRY_COMPARE(fake_held_calls("wa_download_media"), 2);
+
+    QSignalSpy ready(chat.data(), SIGNAL(voiceReady(QString,QString,QString)));
+    chat->prepareVoice(QStringLiteral("V"));
+    QTRY_COMPARE(ready.count(), 1);
+    QCOMPARE(ready.at(0).at(1).toString(), QStringLiteral("C:\\wa\\v.wav"));
+
+    fake::answer("wa_get_message", QString(), message(QStringLiteral("X"), QStringLiteral("video"), 300));
+    fake::answer("wa_stream_info", QString(), QByteArray("{\"size\":2000}"));
+    QScopedPointer<MediaView> view(session_->createMediaView(anna(), QStringLiteral("X")));
+    QSignalSpy video(view.data(), SIGNAL(videoReady()));
+    view->openVideo();
+    QTRY_COMPARE(video.count(), 1);
+    QVERIFY(view->stream());
+    QCOMPARE(fake_held_calls("wa_download_media"), 2);      // те всё ещё качаются
+
+    fake_hold("wa_download_media", 0);
+    QTRY_COMPARE(chat->messages()->find(QStringLiteral("P"))->mediaPath, QStringLiteral("C:\\wa\\media\\x.webp"));
+    QTRY_COMPARE(fake::count("wa_download_media"), 6);
+    view->close();
+}
+
+void TestMediaView::closedChatSkipsQueuedDownloads()
+{
+    // Ушли из чата, пока его стикеры ждали очереди: начатые доходят, не
+    // начатые в ядро не идут - следующий чат (или просмотр) их не ждёт.
+    QVERIFY(startSession());
+    QJsonArray page;
+    for (int i = 0; i < 6; ++i)
+        page.append(message(QStringLiteral("S%1").arg(i), QStringLiteral("sticker"), 100 - i, QStringLiteral("image/webp")));
+    goOnline();
+    QPointer<ChatSession> chat(openAnna(page));
+    QTRY_COMPARE(chat->messages()->count(), page.size());
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\s.webp"));
+    fake_hold("wa_download_media", 1);
+    for (int i = 0; i < 6; ++i)
+        chat->wantMedia(QStringLiteral("S%1").arg(i));
+    QTRY_COMPARE(fake_held_calls("wa_download_media"), 2);
+    chat->close();
+    chat->release();                    // ничего не отправляется - удалится
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!chat);
+    fake_hold("wa_download_media", 0);
+    QTest::qWait(150);
+    QCOMPARE(fake::count("wa_download_media"), 2);
+    // Неудачными они не записаны: при следующем открытии качаются снова.
+    QVERIFY(!session_->photoFailed(anna(), QStringLiteral("S5")));
+    QScopedPointer<ChatSession> again(openAnna(page));
+    QTRY_COMPARE(again->messages()->count(), page.size());
+    again->wantMedia(QStringLiteral("S5"));
+    QTRY_COMPARE(again->messages()->find(QStringLiteral("S5"))->mediaPath, QStringLiteral("C:\\wa\\media\\s.webp"));
+    QCOMPARE(fake::count("wa_download_media"), 3);
 }
 
 QTEST_GUILESS_MAIN(TestMediaView)

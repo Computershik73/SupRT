@@ -4,7 +4,6 @@
 #include "json/jsonread.h"
 #include "log/log.h"
 #include "text/markup.h"
-#include "wa/corecall.h"
 #include "wa/mediastream.h"
 #include "wa/waclient.h"
 
@@ -82,8 +81,7 @@ void MediaView::openVideo()
                        .arg(source->size()).arg(source->mime()));
             if (self->closed_ || source->size() == 0) {
                 // Размер неизвестен - кусками не прочитать.
-                std::shared_ptr<StreamSource> s = source;
-                streamLane()->post([s]() { s->close(); });
+                closeSource(source);
                 if (!self->closed_)
                     self->downloadVideo();
                 return;
@@ -141,9 +139,9 @@ void MediaView::close()
         return;
     closed_ = true;
     if (stream_) {
-        // Закрытие ждёт идущего чтения - не на потоке окна.
-        std::shared_ptr<StreamSource> s = stream_;
-        streamLane()->post([s]() { s->close(); });
+        // Не на потоке окна и не в очереди чтений: идущее чтение закроет поток
+        // в ядре само, вернувшись, а ждущие отпускаются сразу.
+        closeSource(stream_);
         stream_.reset();
     }
 }

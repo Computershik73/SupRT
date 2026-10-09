@@ -13,6 +13,7 @@ namespace {
 // переменные функций MSVC 2013 не потокобезопасны).
 QMutex g_laneMutex;
 CallLane *g_lane = nullptr;
+CallLane *g_closer = nullptr;
 
 const int kStreamThreads = 2;
 
@@ -21,7 +22,9 @@ const int kStreamThreads = 2;
 // ----- StreamSource -----
 
 StreamSource::StreamSource(wa_stream *stream, quint64 size, const QString &mime)
-    : closed_(stream == nullptr)
+    : reading_(false)
+    , closing_(false)
+    , closed_(stream == nullptr)
     , stream_(stream)
     , size_(size)
     , mime_(mime)
@@ -29,7 +32,9 @@ StreamSource::StreamSource(wa_stream *stream, quint64 size, const QString &mime)
 }
 
 StreamSource::StreamSource(quint64 size, const QString &mime)
-    : closed_(false)
+    : reading_(false)
+    , closing_(false)
+    , closed_(false)
     , stream_(nullptr)
     , size_(size)
     , mime_(mime)
@@ -38,29 +43,67 @@ StreamSource::StreamSource(quint64 size, const QString &mime)
 
 StreamSource::~StreamSource()
 {
-    // Чтений уже нет (каждое держит источник): закрытие мгновенно.
+    // Чтений уже нет (каждое держит источник): закрытие мгновенно. Здесь -
+    // ядро напрямую: подделка теста (closeStream) к этому мигу уже разобрана.
     if (!closed_ && stream_)
         core().wa_stream_close(stream_);
 }
 
 int StreamSource::read(quint64 at, char *buffer, int count, QString *error)
 {
-    QMutexLocker lock(&mutex_);
-    if (closed_ || !stream_)
-        return 0;
-    const int got = core().wa_stream_read(stream_, qint64(at), reinterpret_cast<unsigned char *>(buffer), count);
-    if (got < 0 && error)
-        *error = coreError();
+    {
+        QMutexLocker lock(&mutex_);
+        // Ядро читает поток по одному; закрытие отпускает ждущих сразу.
+        while (reading_ && !closing_)
+            idle_.wait(&mutex_);
+        if (closing_ || closed_)
+            return 0;
+        reading_ = true;
+    }
+    const int got = readStream(at, buffer, count, error);
+    bool closeNow = false;
+    {
+        QMutexLocker lock(&mutex_);
+        reading_ = false;
+        // Пока читали, поток закрыли: закрыть в ядре теперь - наше дело.
+        if (closing_ && !closed_) {
+            closed_ = true;
+            closeNow = true;
+        }
+        idle_.wakeOne();
+    }
+    if (closeNow)
+        closeStream();
     return got;
 }
 
 void StreamSource::close()
 {
-    QMutexLocker lock(&mutex_);
-    if (closed_)
-        return;
-    closed_ = true;
-    closeStream();
+    bool closeNow = false;
+    {
+        QMutexLocker lock(&mutex_);
+        if (closing_)
+            return;
+        closing_ = true;
+        // Чтение в ядре - закроет оно, вернувшись (см. read).
+        if (!reading_ && !closed_) {
+            closed_ = true;
+            closeNow = true;
+        }
+        idle_.wakeAll();
+    }
+    if (closeNow)
+        closeStream();
+}
+
+int StreamSource::readStream(quint64 at, char *buffer, int count, QString *error)
+{
+    if (!stream_)
+        return 0;
+    const int got = core().wa_stream_read(stream_, qint64(at), reinterpret_cast<unsigned char *>(buffer), count);
+    if (got < 0 && error)
+        *error = coreError();
+    return got;
 }
 
 void StreamSource::closeStream()
@@ -73,7 +116,7 @@ void StreamSource::closeStream()
 bool StreamSource::isClosed() const
 {
     QMutexLocker lock(&mutex_);
-    return closed_;
+    return closing_ || closed_;
 }
 
 // ----- StreamReader -----
@@ -188,6 +231,25 @@ CallLane *streamLane()
         g_lane->start();
     }
     return g_lane;
+}
+
+void closeSource(const std::shared_ptr<StreamSource> &source)
+{
+    if (!source)
+        return;
+    CallLane *closer = nullptr;
+    {
+        QMutexLocker lock(&g_laneMutex);
+        if (!g_closer) {
+            // Тоже до конца процесса. Один поток: close() не ждёт ни сети, ни
+            // чтений, так что закрытия друг друга не держат.
+            g_closer = new CallLane(QStringLiteral("wa-stream-close"), 1);
+            g_closer->start();
+        }
+        closer = g_closer;
+    }
+    std::shared_ptr<StreamSource> s = source;
+    closer->post([s]() { s->close(); });
 }
 
 } // namespace wa

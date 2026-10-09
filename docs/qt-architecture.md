@@ -22,7 +22,7 @@ src/core/     обычный Qt (QtCore), без WinRT — запрещено с
   wa/           coreapi (таблица функций WaCore), corecall (рабочие потоки вызовов),
                 eventpump (поток wa_next_event), waclient (состояние, события, вызовы),
                 mediastream (вложение кусками для видео: источник, запас 512 КБ,
-                свои потоки чтения)
+                свои потоки чтения и поток закрытий)
   json/         терпимое чтение QJsonObject (как Core/Json.cs)
   text/         formats (время, даты, телефоны, служебные строки), markup (разметка
                 WhatsApp и ссылки), names
@@ -31,13 +31,15 @@ src/core/     обычный Qt (QtCore), без WinRT — запрещено с
   net/          proxyaddress (адрес прокси, вставленный целиком: схема, логин, [v6]:порт)
   media/        lovit (таблицы LovitWebP / LovitLottie), webp, stickeranim (кадры
                 WebP-анимации и Lottie, время), unzip (zip и gzip на zlib из Qt), qrcode,
-                outbox (имена в папке исходящих LocalState\wa\outbox)
+                outbox (имена в папке исходящих LocalState\wa\outbox), imagesize
+                (размер по заголовку: в какой размер разбирать превью из сообщения)
 src/client/   то, к чему привязывается XAML: QObject-фасады и модели
   session       WaSession — контекст "wa" (q:Q.Context="wa")
   chatlistmodel, contactmodel, messagemodel, chatsession (DataContext ChatPage),
   settingsview, chatinfoview, membermodel, newchatview, newgroupview, forwardview, logview,
   mediaview (PhotoPage, VideoPage)
 src/bridge/   QtXAML из EchoHelper\src\bridge — дословно, не переформатировать
+              (отступления — в «Правилах моста» ниже)
 src/app/      C++/CX (/ZW): App, pages/, controls/ (MessageBubble, Pic), converters,
               media/ (imageloader, bitmap, stickerplayer, remotestream, voicerecorder),
               platform/ (filepicking, outboxfiles - копия выбранного в outbox и превью
@@ -92,7 +94,15 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   (`corecall`), результат — обратно на UI-поток (`QCoreApplication::postEvent`
   или queued-сигнал). `wa_next_event` — свой поток (`eventpump`), выход по
   `requestInterruption` (таймаут ожидания 1000 мс / 0 при пачке, пачки до 200 — как
-  в C#).
+  в C#). Исключения — `start()` (локальные файлы, до первой страницы) и
+  `wa_client_reconnect_now` (только будит цикл соединения ядра; как в C#).
+- Очереди FIFO разведены так, чтобы короткое не ждало долгого
+  (`core/wa/waclient.h`): хранилище (1 поток), действия — текст, «прочитано»,
+  присутствие, реакции, чаты (2), выгрузка вложений и новая группа (2),
+  вложения по нажатию — голосовое, документ, просмотр, поток видео,
+  кодирование (2), то, что качается само, — фото и стикеры ленты (2;
+  не начатое после закрытия чата в ядро не идёт), аватарки (2); у видео —
+  чтения (2) и закрытия (1). Закрытие потока видео не ждёт идущего чтения.
 - Разрешение имени в `{Binding x}`: `Q_PROPERTY` → слот/`Q_INVOKABLE` с 0–1
   аргументом (как ICommand) → динамическое свойство → роль модели → `row`.
 - `Command="{Binding fn}"` выключается булевым свойством **`canFn`** (ровно
@@ -122,7 +132,17 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
 - Страница с собственным объектом (чат, сведения) получает
   `DataContext = qx::wrap(obj)` в `OnNavigatedTo` и отпускает его
   (`deleteLater`) в `OnNavigatedFrom`; `registerType/registerFactory` для
-  этого не годятся.
+  этого не годятся. Чат отпускается `release()`: начатые отправки доходят и
+  без страницы, а их неудача после её ухода — диалогом приложения
+  (`WaSession::failed`), как статический `Say()` в C#.
+- Мост — копия `EchoHelper\src\bridge` дословно, с двумя отступлениями
+  (каждое помечено в коде): в `Proxies.cpp` таблица `TypeName` создаётся
+  value-initialised (`new TypeName[SlotCount]()`: `String^` внутри должен
+  начинаться с null), а в `Runtime.cpp` память последнего `qx::wrap()` отдаёт
+  прежний proxy, только если его цель всё ещё этот объект
+  (`qx::unwrap(s_lastProxy) == object`): иначе вид страницы, удалённый
+  `deleteLater`, и вид следующей такой же страницы по тому же адресу давали
+  мёртвый proxy — пустую страницу (настройки → назад → настройки).
 
 ## Код
 

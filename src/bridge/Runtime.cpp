@@ -656,7 +656,11 @@ Object ^qx::wrap(QObject *object)
     // strong reference, so the last object handed to XAML keeps its proxy alive
     // until the next wrap of a different object - which is what XAML itself is
     // doing with that proxy anyway.
-    if (s_lastWrapped == object && s_lastProxy != nullptr)
+    // WhatsAppUWP: the memo keys on a raw address, and a page's view deleted
+    // with deleteLater can be followed by the next page's view at the same
+    // address with no wrap() in between - the stale proxy (null target) would
+    // come back. The proxy's own QPointer says whether it still points here.
+    if (s_lastWrapped == object && s_lastProxy != nullptr && qx::unwrap(s_lastProxy) == object)
         return s_lastProxy;
 
     ProxyCache &cache = proxyCache();

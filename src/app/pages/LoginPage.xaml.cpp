@@ -1,12 +1,15 @@
 ﻿#include "pch.h"
 #include "pages/LoginPage.xaml.h"
 
+#include "pages/MainPage.xaml.h"
 #include "pages/SettingsPage.xaml.h"
+#include "platform/back.h"
 
 #include "session.h"
 
 using namespace WhatsApp;
 using namespace Platform;
+using namespace Windows::UI::Core;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Interop;
@@ -20,8 +23,35 @@ LoginPage::LoginPage()
 void LoginPage::OnNavigatedTo(NavigationEventArgs ^e)
 {
     Page::OnNavigatedTo(e);
-    if (wa::WaSession *s = App::session())
-        s->loginShown();
+    wa::WaSession *s = App::session();
+    if (s == nullptr)
+        return;
+    s->loginShown();
+    // Сигнал opened приходит один раз, и App переходит по нему, только если
+    // вход на экране. Связали, пока впереди были настройки сети, - вернувшись,
+    // уходим сами (C#: OnState(WaClient.Current.State) здесь же).
+    if (s->registered() && s->connected())
+        leaveIfSignedIn();
+}
+
+void LoginPage::leaveIfSignedIn()
+{
+    // После этого перехода, а не посреди него (сюда приходят и «назад»):
+    // переход изнутри OnNavigatedTo правил бы историю, которую кадр ещё
+    // меняет.
+    WeakReference weak(this);
+    Dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([weak]() {
+        LoginPage ^page = weak.Resolve<LoginPage>();
+        wa::WaSession *s = App::session();
+        if (page == nullptr || s == nullptr || !s->registered() || !s->connected())
+            return;
+        Windows::UI::Xaml::Controls::Frame ^frame = page->Frame;
+        if (frame == nullptr || frame->Content != static_cast<Object ^>(page))
+            return;     // за это время ушли сами
+        frame->Navigate(TypeName(MainPage::typeid));
+        frame->BackStack->Clear();
+        Back::update();
+    }));
 }
 
 // Фокус - самой странице: иначе на столе его забирает поле номера, а

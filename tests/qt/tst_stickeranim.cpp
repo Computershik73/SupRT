@@ -12,6 +12,10 @@
 //     CMake кладёт их рядом с тестом, если они собраны; иначе - пропуск):
 //     WebP 8×6 и движущийся 4×4 из PIL, сцена Lottie с красным квадратом -
 //     голым json, .was (zip) и .tgs (gzip).
+//
+// И размеры, объявленные отправителем: крошечный файл, заявивший
+// 16383×16383 (неподвижный) или холст 5000×5000 (движущийся), не доходит до
+// разбора вовсе - ни у подделки, ни у настоящей библиотеки.
 
 #include <QtTest/QtTest>
 
@@ -35,14 +39,16 @@ namespace {
 
 struct FakeWebP {
     bool animated;
-    int width;
+    int width;              // заявлено в заголовке
     int height;
+    int openedWidth;        // что отдал animOpen; -1 - то же, что заявлено
     bool openFails;
     std::vector<int> holds;     // длительность кадра i; -1 - отказ
     int next;                   // номер следующего кадра
     int resets;
     int opened;
     int closed;
+    int decoded;
     int maxSide;
     std::vector<int> shown;     // какие кадры отдавались
 
@@ -51,12 +57,14 @@ struct FakeWebP {
         animated = true;
         width = 4;
         height = 3;
+        openedWidth = -1;
         openFails = false;
         holds = h;
         next = 0;
         resets = 0;
         opened = 0;
         closed = 0;
+        decoded = 0;
         maxSide = -1;
         shown.clear();
     }
@@ -67,7 +75,7 @@ int g_handle = 0;
 
 int __cdecl webpIsWebP(const unsigned char *, int) { return 1; }
 int __cdecl webpSize(const unsigned char *, int, int *w, int *h) { *w = g_webp.width; *h = g_webp.height; return 1; }
-unsigned char *__cdecl webpDecode(const unsigned char *, int, int, int *, int *) { return nullptr; }
+unsigned char *__cdecl webpDecode(const unsigned char *, int, int, int *, int *) { ++g_webp.decoded; return nullptr; }
 void __cdecl webpFree(unsigned char *) {}
 int __cdecl webpIsAnimated(const unsigned char *, int) { return g_webp.animated ? 1 : 0; }
 
@@ -75,7 +83,7 @@ void *__cdecl webpOpen(const unsigned char *, int, int maxSide, int *w, int *h, 
 {
     ++g_webp.opened;
     g_webp.maxSide = maxSide;
-    *w = g_webp.width;
+    *w = g_webp.openedWidth >= 0 ? g_webp.openedWidth : g_webp.width;
     *h = g_webp.height;
     *frames = int(g_webp.holds.size());
     *loops = 0;
@@ -272,9 +280,13 @@ private Q_SLOTS:
     void lottieRenderFails();
     void lottieNoReentry();
 
+    void webpHugeRefused();
+    void lottieSideLimit();
+
     void realWebP();
     void realAnimatedWebP();
     void realLottie();
+    void realHugeWebPRefused();
 
 private:
     QTemporaryDir dir_;
@@ -350,11 +362,17 @@ void TestStickerAnim::webpOpenFails()
     g_webp.reset(std::vector<int>(3, 100));
     g_webp.openFails = true;
     QVERIFY(!AnimatedWebP::open(&kFakeWebP, QByteArray(64, 'x'), 160, 1000));
-    // Пустой холст - не стикер: открытое закрывается.
+    // Пустой холст после открытия - не стикер: открытое закрывается.
+    g_webp.reset(std::vector<int>(3, 100));
+    g_webp.openedWidth = 0;
+    QVERIFY(!AnimatedWebP::open(&kFakeWebP, QByteArray(64, 'x'), 160, 1000));
+    QCOMPARE(g_webp.opened, 1);
+    QCOMPARE(g_webp.closed, 1);
+    // Пустой холст уже в заголовке - и не открывается.
     g_webp.reset(std::vector<int>(3, 100));
     g_webp.width = 0;
     QVERIFY(!AnimatedWebP::open(&kFakeWebP, QByteArray(64, 'x'), 160, 1000));
-    QCOMPARE(g_webp.closed, 1);
+    QCOMPARE(g_webp.opened, 0);
     // Первый кадр не дался - тоже.
     std::vector<int> bad;
     bad.push_back(-1);
@@ -629,6 +647,128 @@ void TestStickerAnim::realLottie()
         QCOMPARE(l->advance(40), StickerFrames::Changed);
         QCOMPARE(l->advance(50), StickerFrames::Same);
     }
+}
+
+namespace {
+
+void putLe(QByteArray *out, quint32 value, int bytes)
+{
+    for (int i = 0; i < bytes; ++i)
+        out->append(char((value >> (8 * i)) & 0xFF));
+}
+
+// RIFF....WEBP вокруг одного куска.
+QByteArray riff(const char *tag, const QByteArray &chunk)
+{
+    QByteArray body("WEBP");
+    body.append(tag, 4);
+    putLe(&body, quint32(chunk.size()), 4);
+    body.append(chunk);
+    if (chunk.size() % 2)
+        body.append(char(0));
+    QByteArray file("RIFF");
+    putLe(&file, quint32(body.size()), 4);
+    file.append(body);
+    return file;
+}
+
+// Без сжатия (VP8L): заявлено width × height, данных - на пару байт.
+QByteArray losslessHeader(int width, int height)
+{
+    QByteArray chunk;
+    chunk.append(char(0x2f));
+    putLe(&chunk, quint32(width - 1) | (quint32(height - 1) << 14), 4);
+    chunk.append(QByteArray(8, char(0)));
+    return riff("VP8L", chunk);
+}
+
+// Движущийся (VP8X с отметкой анимации): холст width × height.
+QByteArray animatedHeader(int width, int height)
+{
+    QByteArray chunk;
+    chunk.append(char(0x02));
+    chunk.append(QByteArray(3, char(0)));
+    putLe(&chunk, quint32(width - 1), 3);
+    putLe(&chunk, quint32(height - 1), 3);
+    return riff("VP8X", chunk);
+}
+
+} // namespace
+
+void TestStickerAnim::webpHugeRefused()
+{
+    const QByteArray file = losslessHeader(16383, 16383);
+    // Заявлено слишком много - в библиотеку не идём вовсе.
+    g_webp.reset(std::vector<int>(3, 100));
+    g_webp.animated = false;
+    g_webp.width = 16383;
+    g_webp.height = 16383;
+    QVERIFY(!webpSizeSane(&kFakeWebP, file, kMaxWebPPixels));
+    QVERIFY(decodeWebP(&kFakeWebP, file, 0).isNull());
+    QVERIFY(decodeWebP(&kFakeWebP, file, 160).isNull());
+    QCOMPARE(g_webp.decoded, 0);
+    // Движущийся с огромным холстом - не открывается.
+    g_webp.animated = true;
+    g_webp.width = 5000;
+    g_webp.height = 5000;
+    QVERIFY(!AnimatedWebP::open(&kFakeWebP, QByteArray(64, 'x'), 160, 1000));
+    QVERIFY(decodeWebP(&kFakeWebP, file, 160).isNull());
+    QCOMPARE(g_webp.opened, 0);
+    QVERIFY(wa::Log::recent().contains(QStringLiteral("[chat] стикер: холст движущегося WebP не годится")));
+    // На самой границе - можно; пустой размер - нельзя.
+    g_webp.width = 2048;
+    g_webp.height = 2048;
+    QVERIFY(webpSizeSane(&kFakeWebP, file, kMaxAnimatedWebPPixels));
+    QVERIFY(!webpSizeSane(&kFakeWebP, file, kMaxAnimatedWebPPixels - 1));
+    g_webp.width = 0;
+    QVERIFY(!webpSizeSane(&kFakeWebP, file, kMaxWebPPixels));
+    QVERIFY(!webpSizeSane(nullptr, file, kMaxWebPPixels));
+    QVERIFY(!webpSizeSane(&kFakeWebP, QByteArray(), kMaxWebPPixels));
+    // Обычный стикер по-прежнему открывается.
+    g_webp.reset(std::vector<int>(3, 100));
+    std::unique_ptr<AnimatedWebP> ok(AnimatedWebP::open(&kFakeWebP, QByteArray(64, 'x'), 160, 1000));
+    QVERIFY(ok);
+}
+
+void TestStickerAnim::lottieSideLimit()
+{
+    const QByteArray scene(kSceneJson);
+    QVERIFY(!LottieFrames::open(&kFakeLottie, scene, QStringLiteral("big"), LottieFrames::kMaxSide + 1, 0));
+    QVERIFY(g_lottie.json.empty());                     // до библиотеки не дошло
+    std::unique_ptr<LottieFrames> l(LottieFrames::open(&kFakeLottie, scene, QStringLiteral("ok"),
+                                                       LottieFrames::kMaxSide, 0));
+    QVERIFY(l);
+    QCOMPARE(l->pixels().size(), LottieFrames::kMaxSide * LottieFrames::kMaxSide * 4);
+}
+
+void TestStickerAnim::realHugeWebPRefused()
+{
+    const WebPApi *api = webpApi();
+    if (!api)
+        QSKIP("LovitWebP.dll is not next to the test (native\\out\\desktop-x64 not built)");
+    // Сама библиотека видит заявленное - и только поэтому файл и опасен.
+    const QByteArray still = losslessHeader(16383, 16383);
+    int width = 0;
+    int height = 0;
+    QCOMPARE(api->size(reinterpret_cast<const unsigned char *>(still.constData()), still.size(), &width, &height), 1);
+    QCOMPARE(width, 16383);
+    QCOMPARE(height, 16383);
+    QVERIFY(!webpSizeSane(api, still, kMaxWebPPixels));
+    QVERIFY(decodeWebP(api, still, 0).isNull());
+    QVERIFY(decodeWebP(api, still, 160).isNull());
+
+    const QByteArray anim = animatedHeader(5000, 5000);
+    QCOMPARE(api->isAnimated(reinterpret_cast<const unsigned char *>(anim.constData()), anim.size()), 1);
+    QCOMPARE(api->size(reinterpret_cast<const unsigned char *>(anim.constData()), anim.size(), &width, &height), 1);
+    QCOMPARE(width, 5000);
+    QVERIFY(!AnimatedWebP::open(api, anim, 160, 0));
+    QVERIFY(decodeWebP(api, anim, 160).isNull());
+
+    // Настоящие маленькие - как прежде.
+    QVERIFY(webpSizeSane(api, QByteArray::fromBase64(kStaticWebP), kMaxWebPPixels));
+    QVERIFY(!decodeWebP(api, QByteArray::fromBase64(kStaticWebP), 0).isNull());
+    std::unique_ptr<AnimatedWebP> a(AnimatedWebP::open(api, QByteArray::fromBase64(kAnimWebP), 160, 0));
+    QVERIFY(a);
 }
 
 QTEST_GUILESS_MAIN(TestStickerAnim)

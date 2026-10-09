@@ -3,6 +3,9 @@
 
 #include "log/log.h"
 #include "media/lovit.h"
+#include "media/webp.h"
+
+#include <new>
 
 namespace wa { namespace media {
 namespace {
@@ -137,6 +140,12 @@ AnimatedWebP *AnimatedWebP::open(const WebPApi *api, const QByteArray &data, int
     const unsigned char *bytes = reinterpret_cast<const unsigned char *>(data.constData());
     if (api->isAnimated(bytes, data.size()) == 0)
         return nullptr;
+    // Холст из заголовка - до открытия: разборщик libwebp сразу берёт под
+    // него два буфера, а размер объявляет отправитель (media/webp.h).
+    if (!webpSizeSane(api, data, kMaxAnimatedWebPPixels)) {
+        note(QStringLiteral("стикер: холст движущегося WebP не годится"));
+        return nullptr;
+    }
     int width = 0;
     int height = 0;
     int frames = 0;
@@ -148,7 +157,14 @@ AnimatedWebP *AnimatedWebP::open(const WebPApi *api, const QByteArray &data, int
         api->animClose(handle);
         return nullptr;
     }
-    AnimatedWebP *made = new AnimatedWebP(api, handle, width, height, frames);
+    AnimatedWebP *made = nullptr;
+    try {
+        made = new AnimatedWebP(api, handle, width, height, frames);
+    } catch (const std::bad_alloc &) {
+        // Буфер кадра не нашёл памяти: разборщик - не забыть.
+        api->animClose(handle);
+        return nullptr;
+    }
     // Первый кадр сразу: пока нет движения, есть картинка.
     if (made->advance(nowMs) != Changed) {
         delete made;
@@ -202,7 +218,9 @@ LottieFrames::~LottieFrames()
 LottieFrames *LottieFrames::open(const LottieApi *api, const QByteArray &file, const QString &key, int side,
                                  qint64 nowMs)
 {
-    if (!api || file.isEmpty() || side <= 0)
+    // Размер кадра задаёт приложение, а не файл: сцена любого объявленного
+    // размера рисуется в side × side. Предел - на случай ошибки звавшего.
+    if (!api || file.isEmpty() || side <= 0 || side > kMaxSide)
         return nullptr;
     QString error;
     const QByteArray json = lottieJson(file, &error);
@@ -218,13 +236,20 @@ LottieFrames *LottieFrames::open(const LottieApi *api, const QByteArray &file, c
         note(QStringLiteral("стикер: описание не разобралось"));
         return nullptr;
     }
-    LottieFrames *made = new LottieFrames(api, handle, side);
+    LottieFrames *made = nullptr;
+    try {
+        made = new LottieFrames(api, handle, side);
+    } catch (const std::bad_alloc &) {
+        // Буфер кадра не нашёл памяти: сцену - не забыть.
+        api->close(handle);
+        return nullptr;
+    }
     note(QStringLiteral("стикер: кадров %1, по %2 мс").arg(made->frames_).arg(made->frameMs_));
 
     // Пробный кадр: если сцена почему-то не рисуется, лучше выяснить это
     // сразу и оставить стикер картинкой.
-    QByteArray probe(kProbeSide * kProbeSide * 4, '\0');
-    if (api->render(handle, 0, reinterpret_cast<unsigned char *>(probe.data()), kProbeSide, kProbeSide) == 0) {
+    unsigned char probe[kProbeSide * kProbeSide * 4] = {};
+    if (api->render(handle, 0, probe, kProbeSide, kProbeSide) == 0) {
         note(QStringLiteral("стикер: отрисовка сорвалась, код сбоя 0x") + hex8(api->fault()));
         delete made;
         return nullptr;
