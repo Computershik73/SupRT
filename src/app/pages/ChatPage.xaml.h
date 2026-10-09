@@ -1,9 +1,41 @@
 ﻿#pragma once
 
-// Заготовка страницы чата (вторая очередь заменит её целиком): параметр
-// перехода - jid, показывается название чата.
+// Переписка (Pages/ChatPage.xaml.cs C#-приложения): параметр перехода - jid.
+//
+// Свой объект на каждое открытие: OnNavigatedTo берёт его у сессии
+// (WaSession::openChat) и ставит DataContext = qx::wrap(чат), OnNavigatedFrom
+// закрывает и отпускает (deleteLater). Мост сам не умеет объект «на одну
+// страницу» (registerType/registerFactory создают новый на каждое обращение
+// и не удаляют до выхода).
+//
+// Всё, что можно сказать словами, - у чата (client/chatsession.h), здесь -
+// только то, что требует XAML:
+//   * прокрутка: найти ScrollViewer списка, у самого верха (120 точек) -
+//     подгрузка старых, «близко к концу» (200 точек) - когда чат спросит;
+//     в конец - дважды с паузой 120 мс: первый раз список ещё меряет строки,
+//     и конец «уезжает» (как в C#);
+//   * меню сообщения (MenuFlyout) и выбор реакции (Flyout с шестью смайлами),
+//     копирование (на 8.1 буфера обмена у приложений нет - выделяемый текст
+//     в диалоге), переход к выбору чата для пересылки;
+//   * панель смайлов вместо клавиатуры, вставка смайла в место каретки;
+//   * Enter отправляет на столе (Shift+Enter - перенос строки). Не через
+//     KeyDown строки ввода: TextBox с AcceptsReturn забирает Enter себе
+//     раньше, и KeyDown до страницы не доходит (проверено на Windows 10), -
+//     а через AcceleratorKeyActivated окна, который приходит до TextBox;
+//   * открытие документа системой и места в картах.
+//
+// Нажатия на пузыри приходят статическими обработчиками MessageBubble (как
+// статические события в C#): страница ставит их, пока она открыта. Все - по
+// id сообщения.
+//
+// Фото, видео, голосовые, вложения и запись голосовых - следующая очередь
+// (app/media, platform/filepicking): здесь отмечены места для них (TODO).
 
 #include "pages/ChatPage.g.h"
+
+namespace wa {
+class ChatSession;
+}
 
 namespace WhatsApp
 {
@@ -14,5 +46,45 @@ namespace WhatsApp
 
     protected:
         virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs ^e) override;
+        virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs ^e) override;
+
+    private:
+        void OnSizeChanged(Platform::Object ^sender, Windows::UI::Xaml::SizeChangedEventArgs ^e);
+        void OnListLoaded(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnHeaderTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
+        void OnInfo(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnSendClick(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnAttach(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnEmojiToggle(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnEmojiClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
+        void OnInputFocus(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnInputLostFocus(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnMicTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
+
+        void hookEnter();
+        void unhookEnter();
+        void hookScroller();
+        bool nearEnd();
+        void scrollToEnd();
+        void scrollToEndNow();
+        void scrollToMessage(const QString &id);
+        bool handleBack();
+        void hideEmoji();
+        void send();
+        void openInfo();
+
+        void showMessageMenu(const QString &id, Windows::UI::Xaml::FrameworkElement ^anchor);
+        void showReactions(const QString &id, Windows::UI::Xaml::FrameworkElement ^anchor);
+        void copyText(const QString &text);
+        void openDocument(const QString &path);
+        void openMap(double lat, double lon, const QString &name);
+        void showError(const QString &title, const QString &text);
+
+        QPointer<wa::ChatSession> chat_;
+        Windows::UI::Xaml::Controls::ScrollViewer ^scroller_;
+        Windows::UI::Xaml::DispatcherTimer ^secondScroll_;
+        Windows::Foundation::EventRegistrationToken enterToken_;
+        bool enterHooked_;
+        bool inputFocused_;
     };
 }

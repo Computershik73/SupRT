@@ -1,15 +1,87 @@
 ﻿#include "pch.h"
 #include "pages/ChatPage.xaml.h"
 
+#include <QtCore/QTimer>
+#include <QtCore/QUrl>
+
+#include "pages/ChatPickerPage.xaml.h"
+#include "pages/StubPage.xaml.h"
+#include "platform/back.h"
+
+#include "chatsession.h"
+#include "log/log.h"
+#include "messagemodel.h"
 #include "session.h"
 
 using namespace WhatsApp;
 using namespace Platform;
+using namespace concurrency;
+using namespace Windows::Foundation;
+using namespace Windows::Storage;
+using namespace Windows::System;
+using namespace Windows::UI::Popups;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Input;
+using namespace Windows::UI::Xaml::Interop;
+using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Navigation;
 
+namespace
+{
+    const double kNearTop = 120;    // ближе к верху - подгрузить старшие
+    const double kNearEnd = 200;    // ближе к концу - новое прокручивает в конец
+    const long long kSecondScrollTicks = 120 * 10000;   // 120 мс в единицах TimeSpan
+
+    MenuFlyoutItem ^menuItem(const QString &text, const std::function<void ()> &action)
+    {
+        MenuFlyoutItem ^item = ref new MenuFlyoutItem();
+        item->Text = qx::str(text);
+        item->Click += ref new RoutedEventHandler([action](Object ^, RoutedEventArgs ^) { action(); });
+        return item;
+    }
+
+    ScrollViewer ^findScroller(DependencyObject ^root)
+    {
+        if (ScrollViewer ^found = dynamic_cast<ScrollViewer ^>(root))
+            return found;
+        const int n = VisualTreeHelper::GetChildrenCount(root);
+        for (int i = 0; i < n; ++i) {
+            if (ScrollViewer ^found = findScroller(VisualTreeHelper::GetChild(root, i)))
+                return found;
+        }
+        return nullptr;
+    }
+
+    void say(String ^text, String ^title)
+    {
+        try {
+            MessageDialog ^dialog = title == nullptr || title->IsEmpty() ? ref new MessageDialog(text)
+                                                                         : ref new MessageDialog(text, title);
+            dialog->ShowAsync();
+        } catch (Exception ^) {
+            // Другой диалог уже открыт - второй не покажется (AccessDenied).
+        }
+    }
+}
+
 ChatPage::ChatPage()
+    : enterHooked_(false)
+    , inputFocused_(false)
 {
     InitializeComponent();
+    // Второй прыжок в конец - через 120 мс после первого.
+    secondScroll_ = ref new DispatcherTimer();
+    TimeSpan interval;
+    interval.Duration = kSecondScrollTicks;
+    secondScroll_->Interval = interval;
+    WeakReference weak(this);
+    secondScroll_->Tick += ref new EventHandler<Object ^>([weak](Object ^timer, Object ^) {
+        if (DispatcherTimer ^t = dynamic_cast<DispatcherTimer ^>(timer))
+            t->Stop();
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->scrollToEndNow();
+    });
 }
 
 void ChatPage::OnNavigatedTo(NavigationEventArgs ^e)
@@ -17,6 +89,513 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs ^e)
     Page::OnNavigatedTo(e);
     const QString jid = qx::str(dynamic_cast<String ^>(e->Parameter));
     wa::WaSession *s = App::session();
-    // Заголовок чата - прописными, как у официального клиента.
-    TitleText->Text = qx::str((s ? s->chatTitle(jid) : jid).toUpper());
+    if (s == nullptr || jid.isEmpty())
+        return;
+
+    wa::ChatSession *chat = s->openChat(jid);
+    chat_ = chat;
+    DataContext = qx::wrap(chat);
+    Bar->DataContext = DataContext;
+
+    WeakReference weak(this);
+    chat->setNearEndProbe([weak]() {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        return page == nullptr || page->nearEnd();
+    });
+    QObject::connect(chat, &wa::ChatSession::scrollToEndRequested, chat, [weak]() {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->scrollToEnd();
+    });
+    QObject::connect(chat, &wa::ChatSession::failed, chat, [weak](const QString &title, const QString &text) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->showError(title, text);
+    });
+    QObject::connect(chat, &wa::ChatSession::readOnlyChanged, chat, [weak]() {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        if (page != nullptr && page->chat_ && page->chat_->readOnly())
+            page->hideEmoji();
+    });
+    QObject::connect(chat, &wa::ChatSession::documentReady, chat, [weak](const QString &path) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->openDocument(path);
+    });
+    QObject::connect(chat, &wa::ChatSession::mapRequested, chat, [weak](double lat, double lon, const QString &name) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->openMap(lat, lon, name);
+    });
+    // TODO(медиа): фото - PhotoPage (параметр «чат\nid»), видео - VideoPage,
+    // голосовые - проигрыватель на странице (wa_voice_wav + MediaElement,
+    // роль playing). Пока нажатие только отмечается в журнале.
+    QObject::connect(chat, &wa::ChatSession::photoRequested, chat, [](const QString &) {
+        wa::Log::write(QStringLiteral("chat"), QStringLiteral("просмотр фото - в следующей версии"));
+    });
+    QObject::connect(chat, &wa::ChatSession::videoRequested, chat, [](const QString &) {
+        wa::Log::write(QStringLiteral("chat"), QStringLiteral("просмотр видео - в следующей версии"));
+    });
+    QObject::connect(chat, &wa::ChatSession::voiceRequested, chat, [](const QString &) {
+        wa::Log::write(QStringLiteral("chat"), QStringLiteral("голосовые - в следующей версии"));
+    });
+
+    MessageBubble::setHandlers(
+        [weak](const QString &id) {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page != nullptr && page->chat_)
+                page->chat_->openMedia(id);
+        },
+        [weak](const QString &id, FrameworkElement ^anchor) {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->showMessageMenu(id, anchor);
+        },
+        [weak](const QString &id) {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->scrollToMessage(id);
+        },
+        [weak](const QString &id) {
+            // Пузырь говорит это из своей сборки, а та бывает посреди
+            // привязки XAML: скачивание (и смена busy) - после неё.
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page == nullptr || !page->chat_)
+                return;
+            QPointer<wa::ChatSession> chat = page->chat_;
+            QTimer::singleShot(0, chat.data(), [chat, id]() {
+                if (chat)
+                    chat->wantPhoto(id);
+            });
+        });
+
+    Back::setPageHandler([weak]() {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        return page != nullptr && page->handleBack();
+    });
+    hookEnter();
+
+    chat->open();
+}
+
+void ChatPage::OnNavigatedFrom(NavigationEventArgs ^e)
+{
+    Back::clearPageHandler();
+    MessageBubble::clearHandlers();
+    unhookEnter();
+    secondScroll_->Stop();
+    if (wa::ChatSession *chat = chat_.data()) {
+        chat->setNearEndProbe(std::function<bool ()>());
+        chat->close();
+        chat->deleteLater();
+    }
+    chat_ = nullptr;
+    Page::OnNavigatedFrom(e);
+}
+
+void ChatPage::OnSizeChanged(Object ^, SizeChangedEventArgs ^e)
+{
+    // Пузырь не шире четырёх пятых окна: на телефоне это ~300 точек, на
+    // широком окне стола - не больше 520, иначе строки не читаются.
+    MessageBubble::setMaxBubbleWidth(qMax(240.0, qMin(e->NewSize.Width * 0.8, 520.0)));
+}
+
+// ----------------------------------------------------------- прокрутка
+
+void ChatPage::OnListLoaded(Object ^, RoutedEventArgs ^)
+{
+    hookScroller();
+}
+
+void ChatPage::hookScroller()
+{
+    if (scroller_ != nullptr)
+        return;
+    scroller_ = findScroller(MessageList);
+    if (scroller_ == nullptr)
+        return;
+    WeakReference weak(this);
+    scroller_->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs ^>(
+        [weak](Object ^, ScrollViewerViewChangedEventArgs ^e) {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page == nullptr || !page->chat_ || page->scroller_ == nullptr)
+                return;
+            if (page->scroller_->VerticalOffset >= kNearTop)
+                return;
+            page->chat_->scrolledNearTop(e->IsIntermediate);
+        });
+}
+
+bool ChatPage::nearEnd()
+{
+    return scroller_ == nullptr || scroller_->VerticalOffset >= scroller_->ScrollableHeight - kNearEnd;
+}
+
+void ChatPage::scrollToEnd()
+{
+    // Дважды: первый раз список ещё меряет строки, и конец «уезжает».
+    scrollToEndNow();
+    secondScroll_->Stop();
+    secondScroll_->Start();
+}
+
+void ChatPage::scrollToEndNow()
+{
+    IBindableVector ^items = dynamic_cast<IBindableVector ^>(MessageList->ItemsSource);
+    if (items == nullptr || items->Size == 0)
+        return;
+    MessageList->ScrollIntoView(items->GetAt(items->Size - 1));
+}
+
+void ChatPage::scrollToMessage(const QString &id)
+{
+    // Нажали на цитату: к исходному сообщению, если оно уже в списке.
+    if (!chat_)
+        return;
+    wa::MessageModel *model = chat_->messages();
+    const wa::MessageRow *m = model->find(id);
+    const int row = m ? model->indexOf(m->quotedId) : -1;
+    IBindableVector ^items = dynamic_cast<IBindableVector ^>(MessageList->ItemsSource);
+    if (row < 0 || items == nullptr || unsigned(row) >= items->Size)
+        return;
+    MessageList->ScrollIntoView(items->GetAt(unsigned(row)), ScrollIntoViewAlignment::Leading);
+}
+
+// ------------------------------------------------------- шапка, назад
+
+void ChatPage::OnHeaderTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    openInfo();
+}
+
+void ChatPage::OnInfo(Object ^, RoutedEventArgs ^)
+{
+    openInfo();
+}
+
+void ChatPage::openInfo()
+{
+    // TODO(сведения): ChatInfoPage (параметр - jid), когда она появится.
+    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"сведения"));
+}
+
+bool ChatPage::handleBack()
+{
+    if (EmojiPanel->Visibility == Windows::UI::Xaml::Visibility::Visible) {
+        hideEmoji();
+        return true;
+    }
+    if (chat_ && chat_->replying()) {
+        chat_->cancelReply();
+        return true;
+    }
+    return false;
+}
+
+// ------------------------------------------------------------ отправка
+
+void ChatPage::OnSendClick(Object ^, RoutedEventArgs ^)
+{
+    // Отправляет команда (send, включена canSend); нажатие - убрать смайлы.
+    hideEmoji();
+}
+
+void ChatPage::send()
+{
+    if (!chat_ || !chat_->canSend())
+        return;
+    hideEmoji();
+    chat_->send();
+}
+
+void ChatPage::hookEnter()
+{
+#if WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
+    // На столе Enter отправляет, Shift+Enter - перенос строки. Клавиша
+    // приходит сюда раньше, чем в TextBox: отмеченная Handled, до строки
+    // ввода она уже не дойдёт (и перевода строки не будет).
+    using namespace Windows::UI::Core;
+    if (enterHooked_)
+        return;
+    WeakReference weak(this);
+    try {
+        enterToken_ = Window::Current->CoreWindow->Dispatcher->AcceleratorKeyActivated +=
+            ref new TypedEventHandler<CoreDispatcher ^, AcceleratorKeyEventArgs ^>(
+                [weak](CoreDispatcher ^, AcceleratorKeyEventArgs ^e) {
+                    if (e->EventType != CoreAcceleratorKeyEventType::KeyDown || e->VirtualKey != VirtualKey::Enter)
+                        return;
+                    ChatPage ^page = weak.Resolve<ChatPage>();
+                    // Фокус - по событиям самой строки ввода: сравнивать
+                    // FocusManager::GetFocusedElement() с InputBox ненадёжно
+                    // (разные интерфейсы одного объекта - разные указатели).
+                    if (page == nullptr || !page->inputFocused_)
+                        return;
+                    const CoreVirtualKeyStates shift = CoreWindow::GetForCurrentThread()->GetKeyState(VirtualKey::Shift);
+                    if ((static_cast<unsigned>(shift) & static_cast<unsigned>(CoreVirtualKeyStates::Down)) != 0)
+                        return;
+                    e->Handled = true;
+                    page->send();
+                });
+        enterHooked_ = true;
+    } catch (Exception ^) {
+    }
+#endif
+}
+
+void ChatPage::unhookEnter()
+{
+#if WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
+    if (!enterHooked_)
+        return;
+    enterHooked_ = false;
+    try {
+        Window::Current->CoreWindow->Dispatcher->AcceleratorKeyActivated -= enterToken_;
+    } catch (Exception ^) {
+    }
+#endif
+}
+
+void ChatPage::OnAttach(Object ^, RoutedEventArgs ^)
+{
+    // TODO(вложения): выбор файла (platform/filepicking, на 8.1 - AndContinue)
+    // и wa_send_media - следующая очередь; пункты меню уже те же, что в C#.
+    MenuFlyout ^menu = ref new MenuFlyout();
+    menu->Items->Append(menuItem(QStringLiteral("фото или видео"), []() {
+        wa::Log::write(QStringLiteral("chat"), QStringLiteral("вложения - в следующей версии"));
+    }));
+    menu->Items->Append(menuItem(QStringLiteral("файл"), []() {
+        wa::Log::write(QStringLiteral("chat"), QStringLiteral("вложения - в следующей версии"));
+    }));
+    menu->ShowAt(AttachButton);
+}
+
+void ChatPage::OnMicTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    // TODO(голосовые): держать - запись (app/media/voicerecorder), увести
+    // влево на 110 точек - отмена, отпустить - wa_voice_encode и отправка;
+    // не короче секунды. Следующая очередь.
+}
+
+// -------------------------------------------------------------- смайлы
+
+void ChatPage::hideEmoji()
+{
+    EmojiPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void ChatPage::OnEmojiToggle(Object ^, RoutedEventArgs ^)
+{
+    if (EmojiPanel->Visibility == Windows::UI::Xaml::Visibility::Visible) {
+        hideEmoji();
+        InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+        return;
+    }
+    // Клавиатуру убирает уход фокуса со строки ввода - на сами смайлы.
+    EmojiPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
+    EmojiPanel->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+}
+
+void ChatPage::OnInputFocus(Object ^, RoutedEventArgs ^)
+{
+    inputFocused_ = true;
+    hideEmoji();
+}
+
+void ChatPage::OnInputLostFocus(Object ^, RoutedEventArgs ^)
+{
+    inputFocused_ = false;
+}
+
+void ChatPage::OnEmojiClick(Object ^, ItemClickEventArgs ^e)
+{
+    String ^emoji = dynamic_cast<String ^>(e->ClickedItem);
+    if (emoji == nullptr || emoji->IsEmpty())
+        return;
+    // В место каретки; строка ввода сама отдаст текст чату (TwoWay).
+    const QString text = qx::str(InputBox->Text);
+    const int at = qMax(0, qMin(InputBox->SelectionStart, text.size()));
+    const QString inserted = qx::str(emoji);
+    InputBox->Text = qx::str(text.left(at) + inserted + text.mid(at));
+    InputBox->SelectionStart = at + inserted.size();
+}
+
+// ------------------------------------------------------- меню сообщения
+
+void ChatPage::showMessageMenu(const QString &id, FrameworkElement ^anchor)
+{
+    if (!chat_ || anchor == nullptr)
+        return;
+    const wa::MessageRow *m = chat_->messages()->find(id);
+    if (m == nullptr || m->isSystem())
+        return;
+    WeakReference weak(this);
+    MenuFlyout ^menu = ref new MenuFlyout();
+    if (m->canReply()) {
+        menu->Items->Append(menuItem(QStringLiteral("ответить"), [weak, id]() {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page == nullptr || !page->chat_)
+                return;
+            page->chat_->startReply(id);
+            page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+        }));
+        WeakReference weakAnchor(anchor);
+        menu->Items->Append(menuItem(QStringLiteral("реакция"), [weak, weakAnchor, id]() {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            FrameworkElement ^at = weakAnchor.Resolve<FrameworkElement>();
+            if (page != nullptr && at != nullptr)
+                page->showReactions(id, at);
+        }));
+    }
+    if (!m->text.isEmpty()) {
+        const QString text = m->text;
+        menu->Items->Append(menuItem(QStringLiteral("копировать"), [weak, text]() {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->copyText(text);
+        }));
+    }
+    if (m->canReply()) {
+        const QString target = (m->chat.isEmpty() ? chat_->jid() : m->chat) + QLatin1Char('\n') + id;
+        menu->Items->Append(menuItem(QStringLiteral("переслать"), [weak, target]() {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->Frame->Navigate(TypeName(ChatPickerPage::typeid), qx::str(target));
+        }));
+    }
+    if (m->canEdit()) {
+        menu->Items->Append(menuItem(QStringLiteral("изменить"), [weak, id]() {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page == nullptr || !page->chat_)
+                return;
+            page->chat_->startEdit(id);
+            // Текст уже в строке ввода (привязка): каретка - в конец.
+            page->InputBox->SelectionStart = int(page->InputBox->Text->Length());
+            page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+        }));
+    }
+    menu->Items->Append(menuItem(QStringLiteral("удалить у меня"), [weak, id]() {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        if (page != nullptr && page->chat_)
+            page->chat_->deleteMessage(id, false);
+    }));
+    if (m->canDeleteForEveryone()) {
+        menu->Items->Append(menuItem(QStringLiteral("удалить у всех"), [weak, id]() {
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page != nullptr && page->chat_)
+                page->chat_->deleteMessage(id, true);
+        }));
+    }
+    menu->ShowAt(anchor);
+}
+
+void ChatPage::showReactions(const QString &id, FrameworkElement ^anchor)
+{
+    if (!chat_)
+        return;
+    const wa::MessageRow *m = chat_->messages()->find(id);
+    if (m == nullptr)
+        return;
+    const QString mine = m->myReaction();
+    StackPanel ^row = ref new StackPanel();
+    row->Orientation = Orientation::Horizontal;
+    Flyout ^flyout = ref new Flyout();
+    flyout->Content = row;
+    // Кнопки не держат ни выбор, ни страницу: кольцо выбор → кнопка →
+    // обработчик → выбор не освободилось бы никогда.
+    WeakReference weakFlyout(flyout);
+    WeakReference weak(this);
+    const QStringList quick = wa::ChatSession::quickReactions();
+    for (int i = 0; i < quick.size(); ++i) {
+        const QString emoji = quick.at(i);
+        TextBlock ^label = ref new TextBlock();
+        label->Text = qx::str(emoji);
+        label->FontSize = 26;
+        Button ^button = ref new Button();
+        button->Content = label;
+        button->MinWidth = 0;
+        button->Padding = Thickness(8, 4, 8, 4);
+        // Своя - в рамке; её же второй раз - снять.
+        button->BorderThickness = Thickness(emoji == mine ? 2 : 0);
+        button->Click += ref new RoutedEventHandler([weak, weakFlyout, id, emoji](Object ^, RoutedEventArgs ^) {
+            if (Flyout ^f = weakFlyout.Resolve<Flyout>())
+                f->Hide();
+            ChatPage ^page = weak.Resolve<ChatPage>();
+            if (page != nullptr && page->chat_)
+                page->chat_->react(id, emoji);
+        });
+        row->Children->Append(button);
+    }
+    flyout->ShowAt(anchor);
+}
+
+void ChatPage::copyText(const QString &text)
+{
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+    // Буфера обмена приложениям Windows Phone 8.1 не дано: текст
+    // показывается выделяемым - копирует его уже сама система.
+    TextBox ^box = ref new TextBox();
+    box->Text = qx::str(text);
+    box->IsReadOnly = true;
+    box->TextWrapping = TextWrapping::Wrap;
+    WeakReference weakBox(box);
+    box->Loaded += ref new RoutedEventHandler([weakBox](Object ^, RoutedEventArgs ^) {
+        if (TextBox ^b = weakBox.Resolve<TextBox>())
+            b->SelectAll();
+    });
+    ContentDialog ^dialog = ref new ContentDialog();
+    dialog->Title = ref new String(L"Текст сообщения");
+    dialog->Content = box;
+    dialog->PrimaryButtonText = L"готово";
+    try {
+        dialog->ShowAsync();
+    } catch (Exception ^) {
+    }
+#else
+    Windows::ApplicationModel::DataTransfer::DataPackage ^package =
+        ref new Windows::ApplicationModel::DataTransfer::DataPackage();
+    package->SetText(qx::str(text));
+    try {
+        Windows::ApplicationModel::DataTransfer::Clipboard::SetContent(package);
+    } catch (Exception ^) {
+    }
+#endif
+}
+
+// ------------------------------------------------------------ вложения
+
+void ChatPage::openDocument(const QString &path)
+{
+    // Открывает система: своего просмотрщика документов нет и быть не может.
+    task<StorageFile ^> open;
+    try {
+        open = create_task(StorageFile::GetFileFromPathAsync(qx::str(path)));
+    } catch (Exception ^e) {
+        showError(QStringLiteral("Документ не открыть"), qx::str(e->Message));
+        return;
+    }
+    WeakReference weak(this);
+    open.then([](StorageFile ^file) {
+        LauncherOptions ^options = ref new LauncherOptions();
+        options->DisplayApplicationPicker = false;
+        return Launcher::LaunchFileAsync(file, options);
+    }).then([weak](task<bool> launched) {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        try {
+            if (!launched.get())
+                say(L"Нет приложения, которое открывает такие файлы.", nullptr);
+        } catch (Exception ^e) {
+            if (page != nullptr)
+                page->showError(QStringLiteral("Документ не открыть"), qx::str(e->Message));
+        }
+    }, task_continuation_context::use_current());
+}
+
+void ChatPage::openMap(double lat, double lon, const QString &name)
+{
+    // Карты системы: bingmaps:?collection=point.широта_долгота_название.
+    const QString uri = QStringLiteral("bingmaps:?collection=point.") + QString::number(lat, 'g', 10)
+                      + QLatin1Char('_') + QString::number(lon, 'g', 10) + QLatin1Char('_')
+                      + QString::fromLatin1(QUrl::toPercentEncoding(name)) + QStringLiteral("&lvl=16");
+    try {
+        Launcher::LaunchUriAsync(ref new Uri(qx::str(uri)));
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("chat"), QStringLiteral("карта"), qx::str(e->Message));
+    }
+}
+
+void ChatPage::showError(const QString &title, const QString &text)
+{
+    say(qx::str(text), qx::str(title));
 }

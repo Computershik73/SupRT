@@ -1,0 +1,46 @@
+<Page
+    x:Class="WhatsApp.ChatPickerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Куда переслать сообщение (Pages/ChatPickerPage.xaml C#-приложения):
+        отбор по названию и чаты, куда писать можно. DataContext - свой объект
+        на одно открытие (client/forwardview.h), его ставит код страницы.
+    -->
+
+    <Page.Resources>
+        <Style x:Key="RowContainer" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+            <TextBlock Text="переслать" Style="{StaticResource PageTitleStyle}" Margin="19,4,0,0" />
+        </StackPanel>
+
+        <TextBox x:Name="Filter" Grid.Row="1" Margin="19,8,19,8" PlaceholderText="поиск"
+                 Text="{Binding filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+        <ListView x:Name="Chats" Grid.Row="2" Margin="19,0,0,0" ItemsSource="{Binding chats}"
+                  ItemContainerStyle="{StaticResource RowContainer}"
+                  IsItemClickEnabled="True" SelectionMode="None" ItemClick="OnPicked">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,0,12">
+                        <TextBlock Text="{Binding title}" Style="{StaticResource ListTitleStyle}" />
+                        <TextBlock Text="{Binding detail}" Style="{StaticResource ListSubtitleStyle}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</Page>
