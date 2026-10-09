@@ -41,6 +41,36 @@ QVector<int> changedRoles(const ChatRow &a, const ChatRow &b)
     return roles;
 }
 
+// Наибольшая строго возрастающая подпоследовательность seq (терпеливая
+// раскладка, n log n): inChain[k] - входит ли в неё seq[k]; ответ - её длина.
+int longestRising(const QVector<int> &seq, QVector<bool> *inChain)
+{
+    const int n = seq.size();
+    QVector<int> tails;             // tails[len - 1] - конец (индекс в seq) цепочки длины len
+    QVector<int> prev(n, -1);
+    for (int k = 0; k < n; ++k) {
+        int lo = 0;
+        int hi = tails.size();
+        while (lo < hi) {
+            const int mid = (lo + hi) / 2;
+            if (seq.at(tails.at(mid)) < seq.at(k))
+                lo = mid + 1;
+            else
+                hi = mid;
+        }
+        if (lo > 0)
+            prev[k] = tails.at(lo - 1);
+        if (lo == tails.size())
+            tails.append(k);
+        else
+            tails[lo] = k;
+    }
+    inChain->fill(false, n);
+    for (int k = tails.isEmpty() ? -1 : tails.last(); k >= 0; k = prev.at(k))
+        (*inChain)[k] = true;
+    return tails.size();
+}
+
 } // namespace
 
 // ----- ChatRow -----
@@ -222,31 +252,38 @@ void ChatListModel::merge(const QVector<ChatRow> &incoming)
             fresh[i].typing = old->typing;
     }
 
-    // Сколько правок понадобится - сначала на одних jid.
-    QSet<QString> keep;
+    // На месте остаются строки, чей порядок между собой не изменился, - самая
+    // длинная такая цепочка (наибольшая возрастающая подпоследовательность
+    // новых мест в старом порядке). Остальные выжившие вынимаются и
+    // вставляются заново: чат, ушедший на 15 мест вниз, - одна пара правок, а
+    // не 15 пар соседей, поднятых каждый на место выше (их мигание, а с 24
+    // правок - сброс списка).
+    QHash<QString, int> place;
     for (int i = 0; i < fresh.size(); ++i)
-        keep.insert(fresh.at(i).jid);
-    QStringList order;
-    for (int i = 0; i < rows_.size(); ++i)
-        order.append(rows_.at(i).jid);
-    int edits = 0;
-    for (int i = order.size() - 1; i >= 0; --i) {
-        if (!keep.contains(order.at(i))) {
-            order.removeAt(i);
-            ++edits;
+        place.insert(fresh.at(i).jid, i);
+    QVector<int> seq;           // новые места выживших строк, в старом порядке
+    QVector<int> seqRow;        // их строки сейчас
+    int gone = 0;
+    for (int i = 0; i < rows_.size(); ++i) {
+        const QHash<QString, int>::const_iterator it = place.constFind(rows_.at(i).jid);
+        if (it == place.constEnd()) {
+            ++gone;
+        } else {
+            seq.append(it.value());
+            seqRow.append(i);
         }
     }
-    for (int i = 0; i < fresh.size(); ++i) {
-        const int at = order.indexOf(fresh.at(i).jid, i);
-        if (at == i)
-            continue;
-        if (at > i) {
-            order.removeAt(at);
-            ++edits;
+    QVector<bool> inChain;
+    const int kept = longestRising(seq, &inChain);
+    QVector<bool> keepRow(rows_.size(), false);
+    QVector<bool> stays(fresh.size(), false);
+    for (int k = 0; k < seq.size(); ++k) {
+        if (inChain.at(k)) {
+            keepRow[seqRow.at(k)] = true;
+            stays[seq.at(k)] = true;
         }
-        order.insert(i, fresh.at(i).jid);
-        ++edits;
     }
+    const int edits = gone + (seq.size() - kept) + (fresh.size() - kept);
 
     if (rows_.isEmpty() || edits >= int(kBulkChangeThreshold)) {
         const int oldCount = rows_.size();
@@ -258,25 +295,17 @@ void ChatListModel::merge(const QVector<ChatRow> &incoming)
         return;
     }
 
+    // Сначала вынуть ушедшие и сдвинувшиеся (снизу вверх), потом вставить их
+    // по порядку: оставшиеся уже стоят друг за другом как надо.
     for (int i = rows_.size() - 1; i >= 0; --i) {
-        if (!keep.contains(rows_.at(i).jid))
+        if (!keepRow.at(i))
             removeAt(i);
     }
     for (int i = 0; i < fresh.size(); ++i) {
-        int at = -1;
-        for (int j = i; j < rows_.size(); ++j) {
-            if (rows_.at(j).jid == fresh.at(i).jid) {
-                at = j;
-                break;
-            }
-        }
-        if (at == i) {
+        if (stays.at(i))
             updateAt(i, fresh.at(i));
-            continue;
-        }
-        if (at > i)
-            removeAt(at);
-        insertAt(i, fresh.at(i));
+        else
+            insertAt(i, fresh.at(i));
     }
 }
 
