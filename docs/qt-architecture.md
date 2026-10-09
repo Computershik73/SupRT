@@ -30,7 +30,8 @@ src/core/     обычный Qt (QtCore), без WinRT — запрещено с
   settings/     настройки (QSettings ini в LocalState) + разовый перенос из LocalSettings
   net/          proxyaddress (адрес прокси, вставленный целиком: схема, логин, [v6]:порт)
   media/        lovit (таблицы LovitWebP / LovitLottie), webp, stickeranim (кадры
-                WebP-анимации и Lottie, время), unzip (zip и gzip на zlib из Qt), qrcode
+                WebP-анимации и Lottie, время), unzip (zip и gzip на zlib из Qt), qrcode,
+                outbox (имена в папке исходящих LocalState\wa\outbox)
 src/client/   то, к чему привязывается XAML: QObject-фасады и модели
   session       WaSession — контекст "wa" (q:Q.Context="wa")
   chatlistmodel, contactmodel, messagemodel, chatsession (DataContext ChatPage),
@@ -39,7 +40,8 @@ src/client/   то, к чему привязывается XAML: QObject-фас�
 src/bridge/   QtXAML из EchoHelper\src\bridge — дословно, не переформатировать
 src/app/      C++/CX (/ZW): App, pages/, controls/ (MessageBubble, Pic), converters,
               media/ (imageloader, bitmap, stickerplayer, remotestream, voicerecorder),
-              platform/ (filepicking, toasts, systemtray, launcher, back, settings migration)
+              platform/ (filepicking, outboxfiles - копия выбранного в outbox и превью
+              видео, toasts, systemtray, launcher, back, settings migration)
 src/pch_qt.h  PCH для core/ и client/
 build/        common.props, qt.props, qt.targets (moc), как в EchoHelper
 tools/check_bindings.py   из EchoHelper: каждый {Binding} разрешается

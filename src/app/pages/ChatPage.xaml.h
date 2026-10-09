@@ -4,7 +4,8 @@
 //
 // Свой объект на каждое открытие: OnNavigatedTo берёт его у сессии
 // (WaSession::openChat) и ставит DataContext = qx::wrap(чат), OnNavigatedFrom
-// закрывает и отпускает (deleteLater). Мост сам не умеет объект «на одну
+// закрывает и отпускает (release: объект удалится, когда доотправит начатое
+// вложение). Мост сам не умеет объект «на одну
 // страницу» (registerType/registerFactory создают новый на каждое обращение
 // и не удаляют до выхода).
 //
@@ -37,8 +38,17 @@
 // (StickerPlayer). stopVoice() - и для записи голосового (C# останавливал
 // проигрывание, начиная запись).
 //
-// Вложения и запись голосовых - следующая очередь (platform/filepicking):
-// здесь отмечены места для них (TODO).
+// Отправка вложений и голосовых (ChatPage.SendPickedAsync и микрофон в C#)
+// - здесь только то, что требует WinRT и касаний, остальное - у чата
+// (ChatSession: вид, подпись, запрос ядру, панель записи и её тексты):
+//   * «вложить» - меню «фото или видео» / «файл», выбор
+//     (platform/filepicking; на 8.1 ответ приходит новой активацией, App ->
+//     FilePicking::complete), копия в папку исходящих, у видео - длина,
+//     размеры и превью (platform/outboxfiles), затем ChatSession::sendMedia;
+//   * микрофон - касание с захватом указателя: лёг палец - запись
+//     (app/media/voicerecorder), сдвиг влево считается от места нажатия,
+//     отпустили - чат решает, отправлять ли (recordReleased). Отпустили,
+//     пока микрофон заводился, - запись выбросится, как только заведётся.
 
 #include "pages/ChatPage.g.h"
 
@@ -48,6 +58,8 @@ class ChatSession;
 
 namespace WhatsApp
 {
+    ref class VoiceRecorder;
+
     public ref class ChatPage sealed
     {
     public:
@@ -68,7 +80,6 @@ namespace WhatsApp
         void OnEmojiClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
         void OnInputFocus(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnInputLostFocus(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
-        void OnMicTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
 
         // ===== медиа: просмотр и голосовые =====
         void OnPlayerEnded(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
@@ -107,5 +118,20 @@ namespace WhatsApp
         bool enterHooked_;
         bool inputFocused_;
         QString playingVoice_;          // медиа: какое голосовое в проигрывателе
+
+        // ===== отправка вложений и голосовых =====
+        void OnMicPressed(Platform::Object ^sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs ^e);
+        void OnMicMoved(Platform::Object ^sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs ^e);
+        void OnMicReleased(Platform::Object ^sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs ^e);
+        void sendPicked(Windows::Storage::StorageFile ^file, bool asDocument);
+        // Касание микрофона: x - где палец (точки страницы).
+        void pressRecording(double x);
+        void moveRecording(double x);
+        void releaseRecording();
+        void dropRecording();
+
+        VoiceRecorder ^recorder_;   // палец на микрофоне (запись заводится или идёт)
+        double pressX_;             // где палец лёг - отмена считается отсюда
+        // ===== конец: отправка =====
     };
 }

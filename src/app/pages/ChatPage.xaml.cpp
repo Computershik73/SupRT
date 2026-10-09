@@ -9,7 +9,10 @@
 #include "pages/PhotoPage.xaml.h"
 #include "pages/VideoPage.xaml.h"
 #include "media/stickerplayer.h"
+#include "media/voicerecorder.h"
 #include "platform/back.h"
+#include "platform/filepicking.h"
+#include "platform/outboxfiles.h"
 
 #include "chatsession.h"
 #include "log/log.h"
@@ -71,6 +74,7 @@ namespace
 ChatPage::ChatPage()
     : enterHooked_(false)
     , inputFocused_(false)
+    , pressX_(0)
 {
     InitializeComponent();
     // Второй прыжок в конец - через 120 мс после первого.
@@ -176,10 +180,13 @@ void ChatPage::OnNavigatedFrom(NavigationEventArgs ^e)
     stopVoice();
     Player->Source = nullptr;
     StickerPlayer::stopAll();
+    // Голосовое не дописано - выбросить (палец ещё на микрофоне).
+    dropRecording();
     if (wa::ChatSession *chat = chat_.data()) {
         chat->setNearEndProbe(std::function<bool ()>());
         chat->close();
-        chat->deleteLater();
+        // Не deleteLater: начатое вложение доотправится и без страницы.
+        chat->release();
     }
     chat_ = nullptr;
     Page::OnNavigatedFrom(e);
@@ -347,25 +354,178 @@ void ChatPage::unhookEnter()
 #endif
 }
 
+// ===================================== отправка вложений и голосовых
+
 void ChatPage::OnAttach(Object ^, RoutedEventArgs ^)
 {
-    // TODO(вложения): выбор файла (platform/filepicking, на 8.1 - AndContinue)
-    // и wa_send_media - следующая очередь; пункты меню уже те же, что в C#.
+    WeakReference weak(this);
     MenuFlyout ^menu = ref new MenuFlyout();
-    menu->Items->Append(menuItem(QStringLiteral("фото или видео"), []() {
-        wa::Log::write(QStringLiteral("chat"), QStringLiteral("вложения - в следующей версии"));
+    menu->Items->Append(menuItem(QStringLiteral("фото или видео"), [weak]() {
+        FilePicking::pickMedia([weak](StorageFile ^file) {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->sendPicked(file, false);
+        });
     }));
-    menu->Items->Append(menuItem(QStringLiteral("файл"), []() {
-        wa::Log::write(QStringLiteral("chat"), QStringLiteral("вложения - в следующей версии"));
+    menu->Items->Append(menuItem(QStringLiteral("файл"), [weak]() {
+        FilePicking::pickFile([weak](StorageFile ^file) {
+            if (ChatPage ^page = weak.Resolve<ChatPage>())
+                page->sendPicked(file, true);
+        });
     }));
     menu->ShowAt(AttachButton);
 }
 
-void ChatPage::OnMicTapped(Object ^, TappedRoutedEventArgs ^)
+void ChatPage::sendPicked(StorageFile ^file, bool asDocument)
 {
-    // TODO(голосовые): держать - запись (app/media/voicerecorder), увести
-    // влево на 110 точек - отмена, отпустить - wa_voice_encode и отправка;
-    // не короче секунды. Следующая очередь.
+    // Фото и видео - как фото и видео (с подписью из строки ввода),
+    // остальное - документом. Чат держится указателем Qt: страница может
+    // уйти, пока файл копируется, а начатое доотправится (ChatSession::release).
+    if (file == nullptr || !chat_)
+        return;
+    wa::OutgoingMedia m = chat_->beginAttachment(qx::str(file->Name), asDocument);
+    m.mime = qx::str(file->ContentType);
+    QPointer<wa::ChatSession> chat = chat_;
+    Outbox::copy(file, [chat, file, m](const QString &path, const QString &error) {
+        if (!chat)
+            return;
+        if (path.isEmpty()) {
+            chat->mediaFailed(m, error);
+            return;
+        }
+        wa::OutgoingMedia copied = m;
+        copied.path = path;
+        if (copied.kind != QLatin1String("video")) {
+            chat->sendMedia(copied);
+            return;
+        }
+        // Превью видео ядро само сделать не может (нужен разбор видео) - его,
+        // длину и размеры даёт система.
+        Outbox::videoInfo(file, [chat, copied](const Outbox::VideoInfo &v) {
+            if (!chat)
+                return;
+            if (!v.error.isEmpty()) {
+                chat->mediaFailed(copied, v.error);
+                return;
+            }
+            wa::OutgoingMedia video = copied;
+            video.seconds = v.seconds;
+            video.width = v.width;
+            video.height = v.height;
+            video.thumbPath = v.thumbPath;
+            chat->sendMedia(video);
+        });
+    });
+}
+
+void ChatPage::OnMicPressed(Object ^, PointerRoutedEventArgs ^e)
+{
+    if (recorder_ != nullptr || !chat_)
+        return;
+    // Захват: палец, ушедший с микрофона влево, - всё ещё его касание.
+    MicButton->CapturePointer(e->Pointer);
+    pressRecording(e->GetCurrentPoint(this)->Position.X);
+}
+
+void ChatPage::OnMicMoved(Object ^, PointerRoutedEventArgs ^e)
+{
+    moveRecording(e->GetCurrentPoint(this)->Position.X);
+}
+
+void ChatPage::OnMicReleased(Object ^, PointerRoutedEventArgs ^)
+{
+    // Сюда приходят и отпускание, и отмена касания, и потеря захвата - что
+    // первое, то и считается.
+    if (recorder_ == nullptr)
+        return;
+    releaseRecording();
+}
+
+void ChatPage::pressRecording(double x)
+{
+    if (recorder_ != nullptr || !chat_)
+        return;
+    pressX_ = x;
+    // Голосовое, которое играет, - стоп (StopPlaying() в C#): запись и
+    // проигрывание вместе не идут.
+    stopVoice();
+    VoiceRecorder ^recorder = ref new VoiceRecorder();
+    recorder_ = recorder;
+    chat_->recordPressed();
+    WeakReference weak(this);
+    recorder->start([weak, recorder](const QString &error, bool denied) {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        if (!error.isEmpty()) {
+            // Не завёлся. Новую запись, если палец уже лёг снова, не трогаем.
+            if (page != nullptr && (page->recorder_ == recorder || page->recorder_ == nullptr)) {
+                page->recorder_ = nullptr;
+                if (page->chat_)
+                    page->chat_->recordFailed(error, denied);
+            }
+            return;
+        }
+        if (page == nullptr || page->recorder_ != recorder || !page->chat_) {
+            // Палец отпустили, пока микрофон заводился.
+            recorder->cancel();
+            return;
+        }
+        page->chat_->recordStarted();
+    });
+}
+
+void ChatPage::moveRecording(double x)
+{
+    // Увели влево от места нажатия - отмена (решает чат: 110 точек).
+    if (recorder_ != nullptr && chat_)
+        chat_->recordMoved(pressX_ - x);
+}
+
+void ChatPage::releaseRecording()
+{
+    VoiceRecorder ^recorder = recorder_;
+    if (recorder == nullptr)
+        return;
+    recorder_ = nullptr;
+    // Снять захват - своё же событие «захват потерян» придёт сюда, но
+    // записи уже нет.
+    MicButton->ReleasePointerCaptures();
+    if (!chat_) {
+        recorder->cancel();
+        return;
+    }
+    qint64 recorded = 0;
+    switch (chat_->recordReleased(&recorded)) {
+    case wa::ChatSession::RecordNotStarted:
+        return;     // ещё заводится: выбросит сам ответ start()
+    case wa::ChatSession::RecordCancelled:
+    case wa::ChatSession::RecordTooShort:
+        recorder->cancel();
+        return;
+    case wa::ChatSession::RecordSend:
+        break;
+    }
+    wa::OutgoingMedia m = chat_->beginVoice(recorded);
+    const bool wav = recorder->isWav();
+    QPointer<wa::ChatSession> chat = chat_;
+    recorder->stop([chat, m, wav](StorageFile ^file, const QString &error) {
+        if (!chat)
+            return;
+        if (file == nullptr) {
+            chat->mediaFailed(m, error);
+            return;
+        }
+        wa::OutgoingMedia voice = m;
+        voice.path = qx::str(file->Path);
+        voice.wav = wav;
+        chat->sendMedia(voice);
+    });
+}
+
+void ChatPage::dropRecording()
+{
+    if (recorder_ == nullptr)
+        return;
+    recorder_->cancel();
+    recorder_ = nullptr;
 }
 
 // -------------------------------------------------------------- смайлы

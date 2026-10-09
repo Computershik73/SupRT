@@ -2,10 +2,12 @@
 #include "chatsession.h"
 
 #include <QtCore/QDateTime>
+#include <QtCore/QFile>
 
 #include "avatarcache.h"
 #include "json/jsonread.h"
 #include "log/log.h"
+#include "media/outbox.h"
 #include "session.h"
 #include "settings/settings.h"
 #include "text/formats.h"
@@ -72,6 +74,20 @@ QStringList fromCodes(const uint (*codes)[2], int count)
     return out;
 }
 
+// Расширения, которые уходят фото и видео (ChatPage.SendPickedAsync) - те же,
+// что предлагает выбор «фото или видео» (platform/filepicking).
+const char *const kImageExtensions[] = { ".jpg", ".jpeg", ".png", ".gif" };
+const char *const kVideoExtensions[] = { ".mp4", ".mov", ".3gp", ".avi", ".wmv" };
+
+bool oneOf(const QString &extension, const char *const *list, int count)
+{
+    for (int i = 0; i < count; ++i) {
+        if (extension == QLatin1String(list[i]))
+            return true;
+    }
+    return false;
+}
+
 // «1 участник», «3 участника», «12 участников».
 QString participantsText(int n)
 {
@@ -108,8 +124,29 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , replying_(false)
     , lastComposingMs_(0)
     , closed_(false)
+    , mediaPending_(0)
+    , captionsPending_(0)
+    , released_(false)
+    , recordShown_(false)
+    , recordActive_(false)
+    , recordCancelled_(false)
+    , recordTime_(QStringLiteral("0:00"))
 {
     messages_->setGroup(group_);
+
+    // Часы записи голосового - четыре раза в секунду.
+    recordClock_.setInterval(kRecordClockMs);
+    connect(&recordClock_, &QTimer::timeout, this, [this]() {
+        if (recordClockStart_.isValid())
+            setRecord(recordShown_, recordActive_, text::duration(recordClockStart_.elapsed() / 1000), recordHint_);
+    });
+    // Подсказка после случайного касания микрофона - и прочь, если снова не держат.
+    recordTip_.setSingleShot(true);
+    recordTip_.setInterval(kRecordTipMs);
+    connect(&recordTip_, &QTimer::timeout, this, [this]() {
+        if (!recordActive_)
+            endRecordingUi();
+    });
 
     // «печатает…» гаснет у собеседника сам, но «пауза» гасит сразу.
     pauseTyping_.setSingleShot(true);
@@ -192,10 +229,20 @@ void ChatSession::close()
     if (closed_)
         return;
     closed_ = true;
+    // События ядра закрытому чату не нужны: он может ещё пожить, доотправляя
+    // вложение (release), и не должен ни отмечать прочитанным пришедшее, ни
+    // перечитывать переписку. Ответы на начатые вызовы - не сигналы, они придут.
+    disconnect(client_, nullptr, this, nullptr);
+    disconnect(avatars_, nullptr, this, nullptr);
     pauseTyping_.stop();
     markRead_.stop();
     historyReload_.stop();
     phoneTimeout_.stop();
+    // Запись, если шла, страница выбрасывает сама (микрофон - её).
+    recordClock_.stop();
+    recordTip_.stop();
+    recordClockStart_.invalidate();
+    recordActive_ = false;
     // Ушли, не дописав: «печатает…» у собеседника гасим сразу. Ответ не
     // нужен - вызов уйдёт и без живого получателя.
     if (lastComposingMs_ != 0) {
@@ -244,7 +291,8 @@ void ChatSession::setDraft(const QString &value)
 
 bool ChatSession::canSend() const
 {
-    return !sending_ && !readOnly_ && !draft_.trimmed().isEmpty();
+    // Пока подпись вложения в пути, текст в строке ввода - она и есть.
+    return !sending_ && !readOnly_ && captionsPending_ == 0 && !draft_.trimmed().isEmpty();
 }
 
 void ChatSession::updateCanSend()
@@ -876,6 +924,266 @@ void ChatSession::prepareVoice(const QString &id)
 void ChatSession::voiceStopped()
 {
     voiceWanted_.clear();
+}
+
+// ===================================================== отправка вложений
+
+void ChatSession::release()
+{
+    // Начатое вложение доотправляется и без страницы (в C# страница жила,
+    // пока ждала ответа ядра), объект удаляется после последнего.
+    released_ = true;
+    if (mediaPending_ == 0)
+        deleteLater();
+}
+
+QString ChatSession::attachmentKind(const QString &fileName, bool asDocument)
+{
+    if (asDocument)
+        return QStringLiteral("document");
+    const int dot = fileName.lastIndexOf(QLatin1Char('.'));
+    const QString extension = dot >= 0 ? fileName.mid(dot).toLower() : QString();
+    if (oneOf(extension, kImageExtensions, int(sizeof(kImageExtensions) / sizeof(kImageExtensions[0]))))
+        return QStringLiteral("image");
+    if (oneOf(extension, kVideoExtensions, int(sizeof(kVideoExtensions) / sizeof(kVideoExtensions[0]))))
+        return QStringLiteral("video");
+    return QStringLiteral("document");
+}
+
+OutgoingMedia ChatSession::beginOutgoing(const QString &kind, const QString &caption, const QString &failure)
+{
+    OutgoingMedia m;
+    m.kind = kind;
+    m.caption = caption;
+    m.quotedId = replyToId_;
+    m.failure = failure;
+    ++mediaPending_;
+    if (!caption.isEmpty()) {
+        ++captionsPending_;
+        updateCanSend();
+    }
+    // Полоса загрузки - с выбора файла до ответа ядра (LoadingBar в C#).
+    beginLoading();
+    return m;
+}
+
+OutgoingMedia ChatSession::beginAttachment(const QString &fileName, bool asDocument)
+{
+    // Фото и видео - как фото и видео, с подписью из строки ввода;
+    // остальное - документом, без подписи.
+    const QString kind = attachmentKind(fileName, asDocument);
+    const bool visual = kind == QLatin1String("image") || kind == QLatin1String("video");
+    OutgoingMedia m = beginOutgoing(kind, visual ? draft_.trimmed() : QString(),
+                                    QStringLiteral("Вложение не отправилось"));
+    m.fileName = fileName;
+    return m;
+}
+
+OutgoingMedia ChatSession::beginVoice(qint64 recordedMs)
+{
+    OutgoingMedia m = beginOutgoing(QStringLiteral("ptt"), QString(), QStringLiteral("Голосовое не отправилось"));
+    m.recordedMs = recordedMs;
+    return m;
+}
+
+void ChatSession::sendMedia(const OutgoingMedia &m)
+{
+    if (m.kind != QLatin1String("ptt")) {
+        deliverMedia(m);
+        return;
+    }
+    if (!m.wav) {
+        // M4A (WAV записать не дали): телефоны его играют, хоть голосовое и
+        // не «родное». Длина - записанное (в C# сюда попадал 0: запись к
+        // этому мигу уже остановлена, и её Elapsed обнулялся).
+        OutgoingMedia voice = m;
+        voice.mime = QStringLiteral("audio/mp4");
+        voice.seconds = qRound64(m.recordedMs / 1000.0);
+        deliverMedia(voice);
+        return;
+    }
+    // Голосовые WhatsApp - только Ogg/Opus, а кодировать Opus система не
+    // умеет: WAV перекладывает ядро (wa_voice_encode, рабочий поток), рядом.
+    const QString ogg = media::outboxSibling(m.path, QStringLiteral(".ogg"));
+    ChatSession *self = this;
+    client_->encodeVoice(m.path, ogg, this, [self, m, ogg](const Reply &r) {
+        if (!r.ok) {
+            self->finishOutgoing(m);
+            self->say(m.failure, r);
+            return;
+        }
+        const QJsonObject encoded = r.object();
+        // Запись больше не нужна - уходит Ogg (как file.DeleteAsync() в C#).
+        if (!QFile::remove(m.path))
+            Log::write(QStringLiteral("chat"), QStringLiteral("запись голосового не удалилась"));
+        OutgoingMedia voice = m;
+        voice.path = ogg;
+        voice.wav = false;
+        voice.mime = QStringLiteral("audio/ogg; codecs=opus");
+        voice.seconds = json::num(encoded, "seconds");
+        voice.waveform = json::str(encoded, "waveform");
+        self->deliverMedia(voice);
+    });
+}
+
+QJsonObject ChatSession::mediaRequest(const OutgoingMedia &m) const
+{
+    // docs/core-api.md, wa_send_media; пустое - как в C# (Json.Builder клал
+    // и пустые строки).
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), jid_);
+    q.insert(QStringLiteral("kind"), m.kind);
+    q.insert(QStringLiteral("path"), m.path);
+    q.insert(QStringLiteral("quotedId"), m.quotedId);
+    q.insert(QStringLiteral("mime"), m.mime);
+    if (m.kind == QLatin1String("ptt")) {
+        q.insert(QStringLiteral("seconds"), double(m.seconds));
+        if (!m.waveform.isEmpty())
+            q.insert(QStringLiteral("waveform"), m.waveform);
+        return q;
+    }
+    q.insert(QStringLiteral("caption"), m.caption);
+    q.insert(QStringLiteral("fileName"), m.fileName);
+    if (m.kind == QLatin1String("video")) {
+        // Превью видео ядро само сделать не может (нужен разбор видео) - его
+        // и размеры даёт система (страница).
+        q.insert(QStringLiteral("seconds"), double(m.seconds));
+        q.insert(QStringLiteral("width"), m.width);
+        q.insert(QStringLiteral("height"), m.height);
+        if (!m.thumbPath.isEmpty())
+            q.insert(QStringLiteral("thumbPath"), m.thumbPath);
+    }
+    return q;
+}
+
+void ChatSession::deliverMedia(const OutgoingMedia &m)
+{
+    // В журнал - вид и размеры, без имён файлов и подписи.
+    QString note = QStringLiteral("отправка вложения: ") + m.kind;
+    if (m.kind == QLatin1String("video"))
+        note += QLatin1Char(' ') + QString::number(m.width) + QLatin1Char('x') + QString::number(m.height)
+              + QStringLiteral(", ") + QString::number(m.seconds) + QStringLiteral(" с")
+              + (m.thumbPath.isEmpty() ? QStringLiteral(", без превью") : QStringLiteral(", с превью"));
+    else if (m.kind == QLatin1String("ptt"))
+        note += QLatin1Char(' ') + m.mime + QStringLiteral(", ") + QString::number(m.seconds) + QStringLiteral(" с");
+    Log::write(QStringLiteral("chat"), note);
+    ChatSession *self = this;
+    client_->sendMedia(mediaRequest(m), this, [self, m](const Reply &r) {
+        self->finishOutgoing(m);
+        if (!r.ok) {
+            self->say(m.failure, r);
+            return;
+        }
+        if (self->closed_)
+            return;     // страница ушла: сообщение покажет следующее открытие
+        if (!m.caption.isEmpty())
+            self->setDraft(QString());
+        self->closeReply();
+        const QJsonObject sent = r.object();
+        if (!sent.isEmpty())
+            self->onMessage(self->jid_, sent);
+    });
+}
+
+void ChatSession::finishOutgoing(const OutgoingMedia &m)
+{
+    endLoading();
+    if (!m.caption.isEmpty() && captionsPending_ > 0) {
+        --captionsPending_;
+        updateCanSend();
+    }
+    if (mediaPending_ > 0)
+        --mediaPending_;
+    if (released_ && mediaPending_ == 0)
+        deleteLater();
+}
+
+void ChatSession::mediaFailed(const OutgoingMedia &m, const QString &error)
+{
+    finishOutgoing(m);
+    Log::fail(QStringLiteral("chat"), m.failure, error);
+    Q_EMIT failed(m.failure, error);
+}
+
+// ===================================================== запись голосового
+
+void ChatSession::setRecord(bool shown, bool active, const QString &time, const QString &hint)
+{
+    if (shown == recordShown_ && active == recordActive_ && time == recordTime_ && hint == recordHint_)
+        return;
+    recordShown_ = shown;
+    recordActive_ = active;
+    recordTime_ = time;
+    recordHint_ = hint;
+    Q_EMIT recordChanged();
+}
+
+void ChatSession::endRecordingUi()
+{
+    // Панель - прочь, строка ввода - обратно, значок - обычным цветом.
+    setRecord(false, false, recordTime_, recordHint_);
+}
+
+void ChatSession::recordPressed()
+{
+    recordCancelled_ = false;
+    recordTip_.stop();
+    recordClock_.stop();
+    recordClockStart_.invalidate();
+    setRecord(true, true, QStringLiteral("0:00"), QStringLiteral("‹ проведите, чтобы отменить"));
+}
+
+void ChatSession::recordStarted()
+{
+    if (!recordActive_ || closed_)
+        return;
+    recordClockStart_.start();
+    recordClock_.start();
+    presence(QStringLiteral("recording"));
+}
+
+void ChatSession::recordFailed(const QString &error, bool denied)
+{
+    recordClock_.stop();
+    recordClockStart_.invalidate();
+    endRecordingUi();
+    Log::fail(QStringLiteral("chat"), QStringLiteral("запись голосового"), error);
+    Q_EMIT failed(QStringLiteral("Не записать голосовое"),
+                  denied ? QStringLiteral("Приложению не дали микрофон. Разрешите его в настройках конфиденциальности.")
+                         : error);
+}
+
+void ChatSession::recordMoved(double dx)
+{
+    if (!recordActive_ || recordCancelled_)
+        return;
+    if (dx > kRecordCancelPx) {
+        recordCancelled_ = true;
+        setRecord(recordShown_, recordActive_, recordTime_, QStringLiteral("отменено"));
+    }
+}
+
+ChatSession::RecordEnd ChatSession::recordReleased(qint64 *recorded)
+{
+    const bool started = recordClockStart_.isValid();
+    const qint64 ms = started ? recordClockStart_.elapsed() : 0;
+    if (recorded)
+        *recorded = ms;
+    recordClock_.stop();
+    recordClockStart_.invalidate();
+    endRecordingUi();
+    presence(QStringLiteral("paused"));
+    if (!started)
+        return RecordNotStarted;
+    if (recordCancelled_)
+        return RecordCancelled;
+    if (ms < kRecordMinMs) {
+        // Короткое касание: подсказать, как записывать.
+        setRecord(true, false, QString(), QStringLiteral("держите, чтобы записать, отпустите — отправить"));
+        recordTip_.start();
+        return RecordTooShort;
+    }
+    return RecordSend;
 }
 
 } // namespace wa

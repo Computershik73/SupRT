@@ -13,6 +13,17 @@
 // только WinRT (LocalState, версия пакета, телефон ли это, LocalSettings
 // C#-приложения), подаётся отсюда, и отсюда же объект регистрируется для
 // q:Q.Context="wa".
+//
+// Памяти в обрез (MemoryManager.AppMemoryUsageIncreased, ступень High - и на
+// 8.1, и на Windows 10): строка в журнал и половина кэша картинок прочь, как
+// в C#. Событие приходит не обязательно на поток окна, а кэш картинок живёт
+// только на нём - поэтому через диспетчер окна.
+//
+// Падение (UnhandledException) - строка «crash» и запись на диск сразу:
+// «потом» не наступит. Незамеченного срыва задачи, как в C#
+// (TaskScheduler.UnobservedTaskException), у C++/CX нет: брошенная задача
+// PPL с исключением роняет процесс сама, поэтому каждая цепочка задач здесь
+// заканчивается продолжением, которое исключение забирает.
 
 #include "App.g.h"
 
@@ -40,5 +51,6 @@ namespace WhatsApp
         void OnSuspending(Platform::Object ^sender, Windows::ApplicationModel::SuspendingEventArgs ^e);
         void OnResuming(Platform::Object ^sender, Platform::Object ^e);
         void OnUnhandledException(Platform::Object ^sender, Windows::UI::Xaml::UnhandledExceptionEventArgs ^e);
+        void watchMemory();
     };
 }
