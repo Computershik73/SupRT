@@ -19,7 +19,9 @@
 // Поток не открылся или размер ролика неизвестен (у старых сообщений
 // бывает) - остаётся скачать целиком: «Загрузка видео…». GIF (kind "gif")
 // крутится по кругу (looping). Поток закрывает close() - на своём потоке
-// закрытий (wa::closeSource), не дожидаясь идущего чтения.
+// закрытий (wa::closeSource), не дожидаясь идущего чтения. Скачивание, ещё
+// ждущее очереди, close() снимает (флаг alive): брошенный ролик не держит
+// очередь вложений, в которой ждёт нажатое голосовое.
 //
 // Кольцо ожидания (waiting) гаснет, когда страница показала картинку или
 // проигрыватель открыл ролик, и при любой ошибке.
@@ -29,10 +31,11 @@
 
 #include <memory>
 
+#include "wa/waclient.h"
+
 namespace wa {
 
 class StreamSource;
-class WaClient;
 
 class MediaView : public QObject
 {
@@ -95,6 +98,7 @@ private:
     bool waiting_;
     bool looping_;
     bool closed_;
+    AliveFlag alive_;       // гаснет в close(): ждущие скачивания - не нужны
     QString path_;
     std::shared_ptr<StreamSource> stream_;
 };

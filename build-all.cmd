@@ -6,9 +6,11 @@ rem     build-all.cmd              Release
 rem     build-all.cmd Debug
 rem
 rem Needs: VS2022 (C++ with ARM32 tools, UWP), VS2015 with the Windows Phone
-rem 8.1 tools, VS2013 (the phone's C runtime, for LovitTls), Windows SDK
-rem 10.0.22621, Windows Phone Kits 8.1, and vcpkg OpenSSL for UWP (see
-rem native\build-tls.cmd). Packages end up in src\*\AppPackages.
+rem 8.1 tools, VS2013 (the phone's compiler and C runtime: the WP8.1 app and
+rem LovitTls), Windows SDK 10.0.22621, Windows Phone Kits 8.1, Qt 5.6.3
+rem winphone_arm and Qt 5.9.9 winrt_{armv7,x86,x64}_msvc2017 (build\qt.props),
+rem and vcpkg OpenSSL for UWP (see native\build-tls.cmd). Packages end up in
+rem src\app\bin\<wp81|uwp>\<platform>\<config>\*\AppPackages.
 
 setlocal
 set "CONFIG=%~1"
@@ -39,19 +41,18 @@ call "%HERE%native\build-tls.cmd" uwp arm || echo WARNING: no LovitTls for uwp a
 call "%HERE%native\build-tls.cmd" uwp x86 || echo WARNING: no LovitTls for uwp x86
 call "%HERE%native\build-tls.cmd" uwp x64 || echo WARNING: no LovitTls for uwp x64
 
-echo === Windows Phone 8.1
-"%MSB14%" "%HERE%src\WhatsApp\WhatsApp.csproj" /p:Configuration=%CONFIG% /p:Platform=ARM /v:minimal /nologo || goto :failed
-"%MSB14%" "%HERE%src\WhatsApp\WhatsApp.csproj" /p:Configuration=%CONFIG% /p:Platform=x86 /v:minimal /nologo || goto :failed
+rem The app is Qt (C++11) + QtXAML: src\app, docs\qt-architecture.md. The
+rem phone has a Qt kit for ARM only (no x86 emulator build).
+echo === Windows Phone 8.1 (Qt 5.6.3 winphone_arm, v120_wp81)
+"%MSB14%" "%HERE%src\app\WhatsApp.Qt.vcxproj" /p:Configuration=%CONFIG% /p:Platform=ARM /m /v:minimal /nologo || goto :failed
 
-echo === Windows 10
-for %%p in (ARM x86 x64) do (
-  "%MSB17%" "%HERE%src\WhatsApp.Uwp\WhatsApp.Uwp.csproj" /t:Restore /p:Configuration=%CONFIG% /p:Platform=%%p /v:minimal /nologo || goto :failed
-  "%MSB17%" "%HERE%src\WhatsApp.Uwp\WhatsApp.Uwp.csproj" /p:Configuration=%CONFIG% /p:Platform=%%p /v:minimal /nologo || goto :failed
+echo === Windows 10 (Qt 5.9.9 winrt, v143)
+for %%p in (ARM Win32 x64) do (
+  "%MSB17%" "%HERE%src\app\WhatsApp.Qt.Uwp.vcxproj" /p:Configuration=%CONFIG% /p:Platform=%%p /m /v:minimal /nologo || goto :failed
 )
 
 echo.
-echo done:
-dir /b "%HERE%src\WhatsApp\AppPackages" "%HERE%src\WhatsApp.Uwp\AppPackages"
+echo done: src\app\bin\^<wp81^|uwp^>\^<platform^>\%CONFIG%\*\AppPackages
 exit /b 0
 
 :failed

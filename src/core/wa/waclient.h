@@ -177,6 +177,10 @@ public:
     void encodeVoice(const QString &wavPath, const QString &oggPath, QObject *ctx, const ReplyHandler &done);
     // Вложение, о котором попросил человек (очередь вложений).
     void downloadMedia(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
+    // То же для просмотра на весь экран: ушли со страницы (alive погашен), а
+    // задание ещё ждёт - в ядро не идёт и не держит очередь нажатого.
+    void downloadMedia(const QString &chat, const QString &id, const AliveFlag &alive,
+                       QObject *ctx, const ReplyHandler &done);
     // Вложение, которое качается само (фото, стикер в ленте): своя очередь.
     // Если к началу задания alive погашен - в ядро не идёт, ответа нет.
     void prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,

@@ -87,6 +87,7 @@ private Q_SLOTS:
     void stickerFailureRemembered();
     void autoDownloadsDoNotHoldUserMedia();
     void closedChatSkipsQueuedDownloads();
+    void closedViewerSkipsQueuedDownload();
 
 private:
     WaSession *startSession();
@@ -573,6 +574,35 @@ void TestMediaView::closedChatSkipsQueuedDownloads()
     again->wantMedia(QStringLiteral("S5"));
     QTRY_COMPARE(again->messages()->find(QStringLiteral("S5"))->mediaPath, QStringLiteral("C:\\wa\\media\\s.webp"));
     QCOMPARE(fake::count("wa_download_media"), 3);
+}
+
+void TestMediaView::closedViewerSkipsQueuedDownload()
+{
+    // Два ролика без потока качаются целиком и заняли очередь вложений;
+    // третье открытое ушли смотреть, пока его скачивание ждало, - в ядро оно
+    // не идёт (и нажатое после него не ждёт).
+    QVERIFY(startSession());
+    fake::answer("wa_get_message", QString(), message(QStringLiteral("V"), QStringLiteral("video"), 100));
+    fake::fail("wa_stream_open", QString(), QStringLiteral("the media size is unknown"));
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\v.mp4"));
+    fake_hold("wa_download_media", 1);
+    QScopedPointer<MediaView> a(session_->createMediaView(anna(), QStringLiteral("A")));
+    QScopedPointer<MediaView> b(session_->createMediaView(anna(), QStringLiteral("B")));
+    a->openVideo();
+    b->openVideo();
+    QTRY_COMPARE(fake_held_calls("wa_download_media"), 2);
+    QScopedPointer<MediaView> c(session_->createMediaView(anna(), QStringLiteral("C")));
+    QSignalSpy ready(c.data(), SIGNAL(photoReady()));
+    c->openPhoto();
+    QTRY_COMPARE(fake::count("wa_get_message"), 3);
+    QTest::qWait(50);                   // ответ дошёл, скачивание - в очереди
+    c->close();
+    fake_hold("wa_download_media", 0);
+    QTest::qWait(150);
+    QCOMPARE(fake::count("wa_download_media"), 2);
+    QCOMPARE(ready.count(), 0);
+    a->close();
+    b->close();
 }
 
 QTEST_GUILESS_MAIN(TestMediaView)

@@ -29,8 +29,11 @@ void LoginPage::OnNavigatedTo(NavigationEventArgs ^e)
     s->loginShown();
     // Сигнал opened приходит один раз, и App переходит по нему, только если
     // вход на экране. Связали, пока впереди были настройки сети, - вернувшись,
-    // уходим сами (C#: OnState(WaClient.Current.State) здесь же).
-    if (s->registered() && s->connected())
+    // уходим сами (C#: OnState(WaClient.Current.State) здесь же). Только при
+    // возврате «назад»: после «выйти» в настройках сюда приходят новым
+    // переходом, а ядро ещё до события logged_out числит вход и связь - без
+    // этой проверки страница отправила бы обратно к старому списку чатов.
+    if (e->NavigationMode == NavigationMode::Back && s->registered() && s->connected())
         leaveIfSignedIn();
 }
 

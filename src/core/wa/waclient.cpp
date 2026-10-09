@@ -558,6 +558,16 @@ void WaClient::downloadMedia(const QString &chat, const QString &id, QObject *ct
     });
 }
 
+void WaClient::downloadMedia(const QString &chat, const QString &id, const AliveFlag &alive,
+                             QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    post(MediaLane, ctx, done, alive, bufferJob([ch, i](wa_client *c, int *len) {
+        return core().wa_download_media(c, ch.constData(), i.constData(), len);
+    }));
+}
+
 void WaClient::prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
                              QObject *ctx, const ReplyHandler &done)
 {

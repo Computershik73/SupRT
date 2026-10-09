@@ -38,7 +38,11 @@ bool jpegSize(const QByteArray &d, int *width, int *height)
 {
     int at = 2;
     while (at + 4 <= d.size()) {
-        if (uchar(d.at(at)) != 0xFF)
+        // Мусор между сегментами libjpeg (а с ним и WIC) пропускает до
+        // следующего FF - и мы, иначе такой JPEG прошёл бы мимо проверки.
+        while (at < d.size() && uchar(d.at(at)) != 0xFF)
+            ++at;
+        if (at + 4 > d.size())
             return false;
         // Подряд идущие FF - заполнение.
         while (at < d.size() && uchar(d.at(at)) == 0xFF)
@@ -119,8 +123,15 @@ DecodeBox previewBox(const QByteArray &data, int maxSide)
     int w = 0;
     int h = 0;
     if (!imageSize(data, &w, &h)) {
-        // Не узнали - как раньше: ширина разбора - предел.
-        box.pixelWidth = maxSide > 0 ? maxSide : 0;
+        // WebP проверяет заявленное сам (media/webp) - ему ширина разбора.
+        if (data.size() >= 12 && data.startsWith("RIFF") && data.mid(8, 4) == "WEBP") {
+            box.pixelWidth = maxSide > 0 ? maxSide : 0;
+            return box;
+        }
+        // Остальное незнакомое не разбираем: превью WhatsApp - JPEG, а TIFF,
+        // JPEG XR или ICO система разобрала бы, не спросив, сколько в них
+        // заявлено.
+        box.refused = true;
         return box;
     }
     box.width = w;

@@ -198,9 +198,20 @@ void TestImageSize::previewBox_data()
     QTest::newRow("huge png") << png(5000, 4000) << 450 << true << 0 << 0;
     QTest::newRow("huge without limit") << jpeg(20000, 20000) << 0 << true << 0 << 0;
     QTest::newRow("at the pixel limit") << png(4096, 4096) << 450 << false << 450 << 0;
-    // Незнакомое - как раньше: ширина разбора - предел.
-    QTest::newRow("unknown") << QByteArray("????????????") << 450 << false << 450 << 0;
-    QTest::newRow("unknown no limit") << QByteArray("????????????") << 0 << false << 0 << 0;
+    // Незнакомое не разбираем (TIFF, JPEG XR, испорченный JPEG)...
+    QTest::newRow("unknown") << QByteArray("????????????") << 450 << true << 0 << 0;
+    QTest::newRow("unknown no limit") << QByteArray("????????????") << 0 << true << 0 << 0;
+    QTest::newRow("tiff") << QByteArray("II*\0\x08\0\0\0\0\0\0\0", 12) << 450 << true << 0 << 0;
+    // Мусор перед сегментом libjpeg пропускает - и проверка тоже, иначе
+    // огромный кадр прошёл бы мимо неё.
+    QByteArray stray = jpeg(65535, 65535);
+    stray.insert(2, char(0x00));
+    QTest::newRow("huge jpeg with a stray byte") << stray << 450 << true << 0 << 0;
+    QByteArray straySmall = jpeg(96, 72);
+    straySmall.insert(2, char(0x00));
+    QTest::newRow("small jpeg with a stray byte") << straySmall << 450 << false << 0 << 0;
+    // ...кроме WebP: его разбор проверяет заявленное сам, ему - предел.
+    QTest::newRow("webp") << QByteArray("RIFF\x10\0\0\0WEBPVP8 ", 16) << 450 << false << 450 << 0;
     QTest::newRow("no limit") << jpeg(1600, 900) << 0 << false << 0 << 0;
 }
 

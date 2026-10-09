@@ -4,6 +4,8 @@
 настольной Windows 10/11. Протокол — [BaileysCPP](https://github.com/IarChep/BaileysCPP)
 (C++-порт Baileys); шифрование соединения, разбор WebP, движущиеся стикеры и
 потоковое видео взяты из клиента «Ловит» для Windows Phone (Lovit-WP).
+Приложение написано на Qt (C++11) с интерфейсом XAML через мост QtXAML — как
+EchoHelper.
 
 Приложение подключается к учётной записи **связанным устройством** — так же,
 как WhatsApp Web: основной телефон с WhatsApp сканирует QR-код (или вводит
@@ -24,10 +26,11 @@
 медиа, историю и группы. Без этой библиотеки клиента для Windows Phone
 не было бы.
 
-Из EchoHelper — переноса Sup на Windows Phone 8.1 — взяты: Windows-правки
-BaileysCPP (его форк, ветка `win32`) вместе с новой сетью библиотеки, SQLite
-3.53 без WinRT-порта и проверка импортов по списку экспортов настоящего
-телефона.
+Из EchoHelper — переноса Sup на Windows Phone 8.1 — взяты: мост QtXAML (Qt
+на потоке окна XAML, привязки XAML к свойствам, слотам и моделям Qt), его
+устройство приложения по слоям, Windows-правки BaileysCPP (его форк, ветка
+`win32`) вместе с новой сетью библиотеки, SQLite 3.53 без WinRT-порта и
+проверка импортов по списку экспортов настоящего телефона.
 
 Из клиента Sup для Nokia N9 (MeeGo), тоже на BaileysCPP, перенесены найденные
 там решения: вся история при привязке и подгрузка более старых сообщений с
@@ -98,11 +101,14 @@ BaileysCPP (его форк, ветка `win32`) вместе с новой се
 ## Как устроено
 
 ```
- ┌──────────── приложение (C#/XAML) ─────────────┐
- │ src/WhatsApp        Windows Phone 8.1, VS2015 │
- │ src/WhatsApp.Uwp    Windows 10, VS2022        │  ← те же исходники ссылками
- └───────────────┬───────────────────────────────┘
-                 │ P/Invoke, JSON (docs/core-api.md)
+ ┌──────────── приложение: Qt (C++11) + XAML через QtXAML ─────────────┐
+ │ src/app      страницы XAML, пузыри, медиа, платформа (C++/CX)       │
+ │ src/client   то, к чему привязан XAML: сессия, модели, страницы     │
+ │ src/core     обычный Qt: вызовы ядра на своих потоках, тексты, медиа│
+ │ src/bridge   QtXAML (из EchoHelper)                                 │
+ │ WhatsApp.Qt.vcxproj — WP8.1 (VS2013, Qt 5.6.3) │ .Uwp — Windows 10  │
+ └───────────────┬─────────────────────────────────────────────────────┘
+                 │ C API, JSON (docs/core-api.md)
  ┌───────────────▼─────────── WaCore.dll (C++20) ───────────────────────┐
  │ BaileysCPP: Noise, Signal, протокол, медиа, история, app state       │
  │ хранилище SQLite: чаты, сообщения, реакции, контакты, группы         │
@@ -115,9 +121,18 @@ BaileysCPP (его форк, ветка `win32`) вместе с новой се
 
 Вся логика WhatsApp — в ядре: соединение с переподключением, шифрование,
 разбор сообщений, запись в своё хранилище, скачивание. Приложение только
-показывает и просит. Поэтому интерфейс общий для двух платформ, а в проекте
-Windows 10 своего — три файла (как у Lovit.Desktop): кисти в `App.xaml`,
-выбор файла и подставка для аппаратной кнопки «назад».
+показывает и просит. Оба проекта собирают одни и те же исходники; что
+отличается у телефона 8.1 и Windows 10 (кнопка «назад», системная строка,
+выбор файла с AndContinue), — за проверками платформы в `src/app/platform`.
+
+Qt живёт на потоке окна XAML, а каждый вызов ядра, который может ждать сети,
+идёт на свои рабочие потоки: короткие действия, отправка вложений, вложения
+по нажатию и то, что качается само, — разными очередями, чтобы нажатое
+голосовое не ждало двадцати фото из ленты. Устройство, правила моста и
+привязок — `docs/qt-architecture.md`.
+
+Прежнее приложение на C# (`src/WhatsApp`, `src/WhatsApp.Uwp`) пока в
+репозитории — как образец поведения, по которому переносилось.
 
 ### C++20 на Windows Phone 8.1
 
@@ -199,8 +214,9 @@ AES-CBC, поэтому кусок берёт ядро (`wa_stream_read`): за�
 анимированный WebP: в LovitWebP добавлен разбор анимации (демультиплексор
 libwebp), кадры выдаются по одному и сразу в размер пузыря. Стикеры Lottie
 приходят файлом `.was` (zip с `animation.json`); их рисует LovitLottie.dll
-(rlottie) через `LottieAnimation` из Lovit. Двигает всё один таймер
-(`Ui/StickerPlayer.cs`), и только то, что на экране.
+(rlottie), как `LottieAnimation` из Lovit; zip и gzip разбирает zlib, который
+уже есть внутри Qt. Двигает всё один таймер (`src/app/media/stickerplayer`),
+и только то, что на экране.
 
 ### Голосовые
 
@@ -209,7 +225,7 @@ libwebp), кадры выдаются по одному и сразу в раз�
 волны), поэтому ядро перекладывает голосовое в WAV 16 кГц
 (`WaCore/src/audio.cpp`), и его играет обычный `MediaElement`.
 
-Обратно так же: микрофон пишет WAV (`Core/Media/VoiceRecorder.cs`), а ядро
+Обратно так же: микрофон пишет WAV (`src/app/media/voicerecorder`), а ядро
 кодирует его в Ogg/Opus, считает длину и форму волны из 64 столбиков
 (`wa_voice_encode`) — голосовое уходит таким же, как с телефона. Если WAV
 системе не записать, пишется M4A.
@@ -241,9 +257,12 @@ BaileysCPP, как и Baileys, переписку не хранит — отда
 * Visual Studio 2022 с C++ (включая инструменты ARM32) и разработкой UWP;
 * Windows SDK 10.0.22621 — последний с библиотеками ARM32;
 * Visual Studio 2015 с инструментами Windows Phone 8.1 и Windows Phone
-  Kits 8.1 — проект для телефона;
-* Visual Studio 2013 — только ради LovitTls для телефона (среда `msvcr120_app`,
-  как в Lovit-WP);
+  Kits 8.1 — проект для телефона (MSBuild 14 с XAML-целями);
+* Visual Studio 2013 — компилятор приложения для телефона (`v120_wp81`,
+  C++11) и LovitTls для телефона (среда `msvcr120_app`, как в Lovit-WP);
+* Qt 5.6.3 `winphone_arm` (`C:\Qt\Qt5.6.3\5.6.3\winphone_arm`) и Qt 5.9.9
+  `winrt_armv7_msvc2017`, `winrt_x86_msvc2017`, `winrt_x64_msvc2017`
+  (`C:\Qt\Qt5.9.9\5.9.9\…`; пути — `build\qt.props`), нужен только QtCore;
 * Python 3 — наложение патчей BaileysCPP и проверка импортов;
 * vcpkg с OpenSSL для UWP (для LovitTls на Windows 10; без него пакеты
   собираются с одним mbedTLS):
@@ -264,12 +283,20 @@ build-all.cmd
 powershell -ExecutionPolicy Bypass -File native\tools\fetch-tools.ps1
 native\build.cmd wp81 arm
 native\build-tls.cmd wp81 arm
-"C:\Program Files (x86)\MSBuild\14.0\Bin\MSBuild.exe" src\WhatsApp\WhatsApp.csproj /p:Configuration=Release /p:Platform=ARM
+"C:\Program Files (x86)\MSBuild\14.0\Bin\MSBuild.exe" src\app\WhatsApp.Qt.vcxproj /p:Configuration=Release /p:Platform=ARM
+```
+
+```bash
+"C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe" src\app\WhatsApp.Qt.Uwp.vcxproj /p:Configuration=Release /p:Platform=x64
 ```
 
 `native\build.cmd <wp81|uwp|desktop> <arm|x86|x64>` собирает WaCore.dll,
 LovitWebP.dll и LovitLottie.dll в `native\out\<цель>\`; проекты приложений
-берут их оттуда.
+берут их оттуда. Пакеты — в `src\app\bin\<wp81|uwp>\<платформа>\<сборка>\…\AppPackages`;
+номер сборки (четвёртое число версии) растёт при каждой упаковке,
+`/p:WaBumpRevision=false` — собрать, не трогая его. После правки привязок —
+`python tools\check_bindings.py` (каждый `{Binding}` XAML находит своё
+свойство или слот).
 
 BaileysCPP — подмодуль на upstream-коммите `48dffda` и серия патчей в
 `native\patches\`: шесть Windows-коммитов из форка EchoHelper (ветка
@@ -296,13 +323,15 @@ Lovit-WP (`native/vendor/openssl-wp81-arm`).
 **Windows Phone 8.1** (телефон разблокирован для разработчика):
 
 ```bash
-"C:\Program Files (x86)\Microsoft SDKs\Windows Phone\v8.1\Tools\AppDeploy\AppDeployCmd.exe" /installlaunch src\WhatsApp\AppPackages\WhatsApp_0.1.0.X_ARM_Test\WhatsApp_0.1.0.X_ARM.appx /targetdevice:de
+"C:\Program Files (x86)\Microsoft SDKs\Windows Phone\v8.1\Tools\AppDeploy\AppDeployCmd.exe" /installlaunch src\app\bin\wp81\ARM\Release\WhatsApp.Qt\AppPackages\WhatsApp.Qt_0.2.0.X_ARM_Test\WhatsApp.Qt_0.2.0.X_ARM.appx /targetdevice:de
 ```
 
 Пакету нужен `Microsoft.VCLibs.ARM.12.00.Phone` (он в папке `Dependencies`
-рядом) — на нём живёт LovitTls.dll.
+рядом) — на нём живут приложение и LovitTls.dll. Идентичность пакета та же,
+что у прежнего приложения на C#, а версия выше: он ставится поверх и
+сохраняет вход и переписку.
 
-**Windows 10 Mobile** — пакет `src\WhatsApp.Uwp\AppPackages\…_ARM_Test`
+**Windows 10 Mobile** — пакет `src\app\bin\uwp\ARM\Release\…_ARM_Test`
 через Device Portal или `WinAppDeployCmd`. На Windows 10 Mobile работает и
 пакет для 8.1.
 
@@ -337,8 +366,20 @@ native\build-tests.cmd
 сквозной тест с поддельным сервером WhatsApp и сетевой слой) тем же MSVC и с
 теми же зависимостями и настройками mbedTLS, что WaCore.dll, плюс тесты
 самого ядра: кодирование голосовых (CRC страниц Ogg, позиции, декодирование
-обратно), прокси-адреса, хранилище, JSON. Подробности и результаты —
-`native\tests\README.md`.
+обратно), прокси-адреса, хранилище, JSON, имена файлов из чужих данных.
+Подробности и результаты — `native\tests\README.md`.
+
+Слои приложения без WinRT (`src/core`, `src/client`) проверяются на
+настольном Qt с поддельным `WaCore.dll`:
+
+```bash
+tests\qt\build-tests.cmd all
+```
+
+Три набора: VS2022, компилятор VS2013 (тот же, что у сборки для телефона) и
+clang в строгом C++11. Модели проверяются против копии списка, которая
+меняется только по сигналам модели, — так ловятся сбросы списка и
+несказанные изменения. Подробности — `tests\qt\README.md`.
 
 ## Журнал
 
@@ -364,15 +405,26 @@ native/
   tools/         wa_cli, корни, загрузка инструментов, наложение патчей,
                  проверка импортов (phone/ — экспорты телефона)
 src/
-  WhatsApp/      приложение: Core (мост к ядру, медиа), Models, Ui, Pages
-  WhatsApp.Uwp/  проект Windows 10 поверх тех же исходников
-docs/core-api.md события и JSON ядра
+  app/           приложение Qt: проекты WP8.1 и Windows 10, App, страницы
+                 XAML, пузыри, медиа (картинки, стикеры, поток видео, запись),
+                 платформа (выбор файлов, уведомления, «назад», строка)
+  client/        сессия и модели для XAML, объекты страниц
+  core/          вызовы ядра на рабочих потоках, тексты и даты, журнал,
+                 настройки, разбор медиа (WebP, Lottie, zip)
+  bridge/        мост QtXAML из EchoHelper
+  WhatsApp/      прежнее приложение на C# (образец поведения)
+  WhatsApp.Uwp/  его проект Windows 10
+build/           общие свойства MSBuild, Qt, moc, номер сборки
+tests/qt/        тесты core и client на настольном Qt
+tools/           check_bindings.py — проверка привязок XAML
+docs/            core-api.md (события и JSON ядра), qt-architecture.md
 ```
 
 ## Сторонний код
 
 BaileysCPP (её зависимости: mbedTLS, yyjson, Monocypher,
-qrcodegen, stb, opus), protobuf, zlib, SQLite, libwebp, rlottie, OpenSSL; из
-Lovit-WP — LovitTls, LovitWebP, LovitLottie, журнал, выбор файлов,
+qrcodegen, stb, opus), protobuf, zlib, SQLite, libwebp, rlottie, OpenSSL, Qt
+(QtCore, LGPL — динамической библиотекой в пакете); из EchoHelper — мост
+QtXAML; из Lovit-WP — LovitTls, LovitWebP, LovitLottie, журнал, выбор файлов,
 `RemoteStream`, подставка кнопки «назад». Лицензии — в соответствующих
 подмодулях и папках.

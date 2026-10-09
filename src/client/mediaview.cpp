@@ -17,6 +17,7 @@ MediaView::MediaView(WaClient *client, const QString &chat, const QString &id, Q
     , waiting_(true)
     , looping_(false)
     , closed_(false)
+    , alive_(makeAliveFlag())
 {
 }
 
@@ -40,7 +41,7 @@ void MediaView::openPhoto()
         const QJsonObject m = r.object();
         if (!m.isEmpty())
             self->setCaption(text::plain(json::str(m, "text")));
-        self->client_->downloadMedia(self->chat_, self->id_, self, [self](const Reply &d) {
+        self->client_->downloadMedia(self->chat_, self->id_, self->alive_, self, [self](const Reply &d) {
             if (!d.ok || d.text().isEmpty()) {
                 self->setCaption(QStringLiteral("Фотографию не получить: ") + d.error);
                 self->setWaiting(false);
@@ -98,7 +99,7 @@ void MediaView::downloadVideo()
         return;
     setStatus(QStringLiteral("Загрузка видео…"));
     MediaView *self = this;
-    client_->downloadMedia(chat_, id_, this, [self](const Reply &d) {
+    client_->downloadMedia(chat_, id_, alive_, this, [self](const Reply &d) {
         if (!d.ok || d.text().isEmpty()) {
             self->setStatus(QStringLiteral("Видео не открыть: ") + d.error);
             self->setWaiting(false);
@@ -138,6 +139,7 @@ void MediaView::close()
     if (closed_)
         return;
     closed_ = true;
+    alive_->storeRelease(0);
     if (stream_) {
         // Не на потоке окна и не в очереди чтений: идущее чтение закроет поток
         // в ядре само, вернувшись, а ждущие отпускаются сразу.
