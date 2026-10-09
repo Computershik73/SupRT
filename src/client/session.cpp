@@ -300,6 +300,11 @@ void WaSession::notePhotoFailed(const QString &chat, const QString &id)
     photosFailed_.insert(chat + QLatin1Char('\n') + id);
 }
 
+void WaSession::showFailure(const QString &title, const QString &text)
+{
+    Q_EMIT failed(title, text);
+}
+
 void WaSession::reloadChats()
 {
     if (!client_->isCreated())

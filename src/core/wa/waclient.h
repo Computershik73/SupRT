@@ -11,14 +11,32 @@
 //   * каждый вызов ядра уходит в очередь рабочих потоков (wa/corecall.h), а
 //     ответ - замыканием обратно на поток окна. Поток окна не ждёт никогда.
 //
-// Исключение - start(): создание клиента ядра, проверка привязки и запуск
+// Исключения - start(): создание клиента ядра, проверка привязки и запуск
 // соединения - на потоке окна, как и в C#. Это работа с локальными файлами
-// без сети, а от её результата зависит, какую страницу показать первой.
+// без сети, а от её результата зависит, какую страницу показать первой. И
+// reconnectNow(): ядро только ставит отметку и будит свой цикл соединения
+// (как в C#, где он тоже звался прямо с потока окна), - в очереди он ждал бы
+// чужих вызовов, а ждать ему нечего.
 //
-// Очереди: запросы к хранилищу - одна по порядку; действия (отправка,
-// чаты, привязка) - два потока; загрузки вложений - два; аватарки - свои два
-// (не больше двух запросов разом, как семафор Avatars в C#: иначе список из
-// сотни чатов открыл бы сотню соединений).
+// Очереди - FIFO, и каждая своя, чтобы короткое не ждало долгого (в C#
+// каждый вызов был своим Task.Run и не ждал никого):
+//   * хранилище - один поток, по порядку;
+//   * действия - два: текст, правка, «прочитано», «печатает…», реакции,
+//     удаление, чаты, пересылка, состав группы, привязка - короткие запросы
+//     к серверу;
+//   * отправка вложений (wa_send_media) и новая группа - свои два: файл
+//     уходит на сервер внутри вызова (минуты на плохой связи), и текст,
+//     набранный следом, не должен ждать выгрузки;
+//   * вложения, о которых попросил человек (голосовое, документ, фото и
+//     видео на весь экран, поток видео, кодирование голосового), - два;
+//   * фото и стикеры, которые качаются сами (prefetchMedia), - свои два:
+//     двадцать таких в новом чате не задерживают нажатое голосовое. Задание,
+//     чей поставивший ушёл (флаг alive погашен - чат закрыт), пока ждало
+//     очереди, в ядро уже не идёт;
+//   * аватарки - свои два (не больше двух запросов разом, как семафор
+//     Avatars в C#: иначе список из сотни чатов открыл бы сотню соединений).
+// Потоков всего - по одному-два на очередь: на телефоне с 512 МБ каждый
+// поток - это и его стек.
 //
 // Ответ Reply доставляется, только если жив ctx (QPointer): ушедшая страница
 // или удалённая модель результата не получат. ctx null - получатель сам
@@ -27,6 +45,7 @@
 // Строки - UTF-8 в обе стороны (QString::fromUtf8 / toUtf8), запросы -
 // QJsonObject в компактном JSON (docs/core-api.md).
 
+#include <QtCore/QAtomicInt>
 #include <QtCore/QByteArray>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
@@ -65,6 +84,10 @@ struct Reply {
 };
 
 typedef std::function<void (const Reply &)> ReplyHandler;
+// Жив ли тот, кто поставил задание: владелец гасит флаг (storeRelease(0)),
+// и задание, ещё не начатое, в ядро не идёт. С любого потока.
+typedef std::shared_ptr<QAtomicInt> AliveFlag;
+inline AliveFlag makeAliveFlag() { return std::make_shared<QAtomicInt>(1); }
 // Открытый поток вложения (размер и тип уже спрошены) или ошибка.
 typedef std::function<void (const std::shared_ptr<StreamSource> &source, const QString &error)> StreamHandler;
 
@@ -109,6 +132,7 @@ public:
     // ----- вызовы (ответ - на потоке окна) -----
 
     // Не ждать паузы между попытками: сеть вернулась, настройки сменились.
+    // Сразу, на этом потоке (ядро только будит свой цикл соединения).
     void reconnectNow();
 
     void getChats(bool archived, const QString &search, QObject *ctx, const ReplyHandler &done);
@@ -151,7 +175,12 @@ public:
     void fetchHistory(const QString &chat, QObject *ctx, const ReplyHandler &done);
     // Запись с микрофона (WAV) -> голосовое Ogg/Opus: {"seconds","waveform"}.
     void encodeVoice(const QString &wavPath, const QString &oggPath, QObject *ctx, const ReplyHandler &done);
+    // Вложение, о котором попросил человек (очередь вложений).
     void downloadMedia(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
+    // Вложение, которое качается само (фото, стикер в ленте): своя очередь.
+    // Если к началу задания alive погашен - в ядро не идёт, ответа нет.
+    void prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
+                       QObject *ctx, const ReplyHandler &done);
     void voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Путь к аватарке или "" - если её нет или она скрыта. Очередь аватарок.
     void profilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
@@ -159,8 +188,7 @@ public:
     void logout(QObject *ctx, const ReplyHandler &done);
     // Поток вложения - чтение кусками (видео, wa/mediastream.h): открыт и
     // спрошен (wa_stream_info) на рабочем потоке. Закрывает получатель
-    // (StreamSource::close() в streamLane()); если получателя к ответу уже
-    // нет - закрывается сам.
+    // (closeSource()); если получателя к ответу уже нет - закрывается сам.
     void openStream(const QString &chat, const QString &id, QObject *ctx, const StreamHandler &done);
 
 Q_SIGNALS:
@@ -184,14 +212,16 @@ Q_SIGNALS:
     void batchDone();
 
 private:
-    enum LaneId { QueryLane, ActionLane, MediaLane, AvatarLane, LaneCount };
+    enum LaneId { QueryLane, ActionLane, UploadLane, MediaLane, PrefetchLane, AvatarLane, LaneCount };
     typedef std::function<char *(wa_client *, int *)> BufferCall;
     typedef std::function<int (wa_client *)> IntCall;
+    typedef std::function<Reply (wa_client *)> Job;
 
+    static Job bufferJob(const BufferCall &call);
     void callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, const BufferCall &call);
     void callInt(LaneId lane, QObject *ctx, const ReplyHandler &done, const IntCall &call);
-    void post(LaneId lane, QObject *ctx, const ReplyHandler &done,
-              const std::function<Reply (wa_client *)> &job);
+    // alive пуст - задание выполняется всегда.
+    void post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job);
     void deliverBatch(const QVector<QJsonObject> &events);
     void deliver(const QJsonObject &e);
 

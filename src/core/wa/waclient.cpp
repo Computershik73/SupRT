@@ -60,9 +60,12 @@ WaClient::WaClient(QObject *parent)
     , state_(QStringLiteral("stopped"))
     , reason_(0)
 {
+    // Какой вызов в какой очереди и почему - в waclient.h.
     lanes_[QueryLane] = new CallLane(QStringLiteral("wa-query"), 1);
     lanes_[ActionLane] = new CallLane(QStringLiteral("wa-action"), 2);
+    lanes_[UploadLane] = new CallLane(QStringLiteral("wa-upload"), 2);
     lanes_[MediaLane] = new CallLane(QStringLiteral("wa-media"), 2);
+    lanes_[PrefetchLane] = new CallLane(QStringLiteral("wa-prefetch"), 2);
     lanes_[AvatarLane] = new CallLane(QStringLiteral("wa-avatar"), 2);
 }
 
@@ -247,8 +250,7 @@ void WaClient::deliver(const QJsonObject &e)
 
 // ----- вызовы: общая часть -----
 
-void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done,
-                    const std::function<Reply (wa_client *)> &job)
+void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job)
 {
     const QPointer<QObject> guard(ctx ? ctx : this);
     CallHome *home = home_;
@@ -260,16 +262,20 @@ void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done,
         return;
     }
     wa_client *client = client_;
-    lanes_[lane]->post([client, home, guard, done, job]() {
+    lanes_[lane]->post([client, home, guard, done, alive, job]() {
+        // Поставивший ушёл, пока задание ждало очереди: в ядро не идём, и
+        // отвечать некому.
+        if (alive && alive->loadAcquire() == 0)
+            return;
         const Reply r = job(client);
         if (done)
             home->post(guard, [done, r]() { done(r); });
     });
 }
 
-void WaClient::callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, const BufferCall &call)
+WaClient::Job WaClient::bufferJob(const BufferCall &call)
 {
-    post(lane, ctx, done, [call](wa_client *c) {
+    return [call](wa_client *c) {
         Reply r;
         int len = 0;
         char *buffer = call(c, &len);
@@ -280,12 +286,17 @@ void WaClient::callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, c
             r.error = coreError();
         }
         return r;
-    });
+    };
+}
+
+void WaClient::callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, const BufferCall &call)
+{
+    post(lane, ctx, done, AliveFlag(), bufferJob(call));
 }
 
 void WaClient::callInt(LaneId lane, QObject *ctx, const ReplyHandler &done, const IntCall &call)
 {
-    post(lane, ctx, done, [call](wa_client *c) {
+    post(lane, ctx, done, AliveFlag(), [call](wa_client *c) {
         Reply r;
         r.value = call(c);
         r.ok = r.value >= 0;
@@ -299,12 +310,11 @@ void WaClient::callInt(LaneId lane, QObject *ctx, const ReplyHandler &done, cons
 
 void WaClient::reconnectNow()
 {
-    post(ActionLane, this, ReplyHandler(), [](wa_client *c) {
-        core().wa_client_reconnect_now(c);
-        Reply r;
-        r.ok = true;
-        return r;
-    });
+    // Не в очередь: ядро только ставит отметку под своим коротким замком и
+    // будит цикл соединения (Client::reconnectNow), - а в очереди действий
+    // это ждало бы, пока выгрузятся вложения. Так же звал его и C#.
+    if (client_)
+        core().wa_client_reconnect_now(client_);
 }
 
 void WaClient::getChats(bool archived, const QString &search, QObject *ctx, const ReplyHandler &done)
@@ -387,7 +397,7 @@ void WaClient::findOnWhatsApp(const QString &phone, QObject *ctx, const ReplyHan
     QJsonArray phones;
     phones.append(phone);
     const QByteArray q = json::compact(phones);
-    post(ActionLane, ctx, done, [q](wa_client *c) {
+    post(ActionLane, ctx, done, AliveFlag(), [q](wa_client *c) {
         Reply r;
         int len = 0;
         char *buffer = core().wa_on_whatsapp(c, q.constData(), &len);
@@ -431,8 +441,9 @@ void WaClient::sendText(const QString &chat, const QString &text, const QString 
 
 void WaClient::sendMedia(const QJsonObject &request, QObject *ctx, const ReplyHandler &done)
 {
+    // Файл уходит на сервер внутри вызова: своя очередь, текст её не ждёт.
     const QByteArray r = json::compact(request);
-    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_media(c, r.constData(), len); });
+    callBuffer(UploadLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_media(c, r.constData(), len); });
 }
 
 void WaClient::react(const QString &chat, const QString &id, bool fromMe, const QString &sender,
@@ -517,8 +528,10 @@ void WaClient::createGroup(const QString &subject, const QStringList &participan
     QJsonObject q;
     q.insert(QStringLiteral("subject"), subject);
     q.insert(QStringLiteral("participants"), QJsonArray::fromStringList(participants));
+    // Создание группы - несколько запросов к серверу подряд: в очередь
+    // выгрузок, а не к коротким действиям.
     const QByteArray r = json::compact(q);
-    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_create_group(c, r.constData(), len); });
+    callBuffer(UploadLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_create_group(c, r.constData(), len); });
 }
 
 void WaClient::fetchHistory(const QString &chat, QObject *ctx, const ReplyHandler &done)
@@ -543,6 +556,16 @@ void WaClient::downloadMedia(const QString &chat, const QString &id, QObject *ct
     callBuffer(MediaLane, ctx, done, [ch, i](wa_client *c, int *len) {
         return core().wa_download_media(c, ch.constData(), i.constData(), len);
     });
+}
+
+void WaClient::prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
+                             QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    post(PrefetchLane, ctx, done, alive, bufferJob([ch, i](wa_client *c, int *len) {
+        return core().wa_download_media(c, ch.constData(), i.constData(), len);
+    }));
 }
 
 void WaClient::voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
@@ -588,8 +611,7 @@ void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, 
     wa_client *client = client_;
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
-    CallLane *closer = streamLane();
-    lanes_[MediaLane]->post([client, home, guard, done, ch, i, closer]() {
+    lanes_[MediaLane]->post([client, home, guard, done, ch, i]() {
         std::shared_ptr<StreamSource> source;
         QString error;
         wa_stream *stream = core().wa_stream_open(client, ch.constData(), i.constData());
@@ -602,13 +624,11 @@ void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, 
         }
         // Всегда на поток окна: если получателя уже нет, поток надо закрыть
         // (и не на потоке окна).
-        home->postAlways([guard, done, source, error, closer]() {
-            if (guard) {
+        home->postAlways([guard, done, source, error]() {
+            if (guard)
                 done(source, error);
-            } else if (source) {
-                std::shared_ptr<StreamSource> s = source;
-                closer->post([s]() { s->close(); });
-            }
+            else
+                closeSource(source);
         });
     });
 }

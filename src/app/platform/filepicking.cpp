@@ -84,6 +84,8 @@ void writeText(StorageFile ^file, String ^text, const Saved &done)
 Picked *g_picked = new Picked();
 Saved *g_saved = new Saved();
 std::wstring *g_savingText = new std::wstring();
+// Сохранение начато в этом процессе (saveText) и ещё не кончилось.
+bool g_savePending = false;
 // Работает ли PickSingleFileAsync: 1 - да (Windows 10 Mobile), 0 - нет
 // (8.1), -1 - ещё не знаем.
 int g_modern = -1;
@@ -98,6 +100,16 @@ void finishOpen(StorageFile ^file)
 
 void finishSave(StorageFile ^file)
 {
+    // Система убила приложение, пока был открыт выбор, и выбранное пришло в
+    // новый процесс: текста в нём нет. Писать нечего - иначе выбранный файл
+    // стал бы пустым (Complete(FileSavePickerContinuationEventArgs) C#
+    // так же выходит без ожидающего сохранения).
+    if (!g_savePending) {
+        if (file != nullptr)
+            wa::Log::write(QStringLiteral("app"), QStringLiteral("сохранение: выбор пришёл без начатого сохранения, файл не тронут"));
+        return;
+    }
+    g_savePending = false;
     Saved done = *g_saved;
     *g_saved = Saved();
     String ^text = ref new String(g_savingText->c_str(), unsigned(g_savingText->size()));
@@ -217,6 +229,7 @@ void saveText(String ^suggestedName, String ^text, const Saved &done)
     finishSave(nullptr);
     *g_saved = done;
     *g_savingText = text != nullptr ? std::wstring(text->Data(), text->Length()) : std::wstring();
+    g_savePending = true;
     try {
         savePicker(suggestedName)->PickSaveFileAndContinue();
     } catch (Exception ^e) {

@@ -124,8 +124,10 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , replying_(false)
     , lastComposingMs_(0)
     , closed_(false)
+    , alive_(makeAliveFlag())
     , mediaPending_(0)
     , captionsPending_(0)
+    , callsPending_(0)
     , released_(false)
     , recordShown_(false)
     , recordActive_(false)
@@ -208,6 +210,7 @@ ChatSession::~ChatSession()
     // Без вызовов ядра: при выходе из приложения WaSession удаляет клиента
     // ядра раньше своих детей. Страница зовёт close() сама, до deleteLater.
     closed_ = true;
+    alive_->storeRelease(0);
 }
 
 void ChatSession::open()
@@ -229,6 +232,8 @@ void ChatSession::close()
     if (closed_)
         return;
     closed_ = true;
+    // Фото и стикеры, ещё ждущие очереди загрузок, этому чату больше не нужны.
+    alive_->storeRelease(0);
     // События ядра закрытому чату не нужны: он может ещё пожить, доотправляя
     // вложение (release), и не должен ни отмечать прочитанным пришедшее, ни
     // перечитывать переписку. Ответы на начатые вызовы - не сигналы, они придут.
@@ -635,6 +640,9 @@ void ChatSession::send()
     setDraft(QString());
     closeReply();
     setSending(true);
+    // Страница может уйти раньше ответа: чат дождётся его (release), и
+    // неудача не пропадёт молча.
+    beginCall();
 
     ChatSession *self = this;
     if (!editing.isEmpty()) {
@@ -645,6 +653,7 @@ void ChatSession::send()
                 self->setDraft(text);
                 self->say(QStringLiteral("Не отправилось"), r);
             }
+            self->endCall();
         });
         return;
     }
@@ -653,12 +662,31 @@ void ChatSession::send()
         if (!r.ok) {
             self->setDraft(text);
             self->say(QStringLiteral("Не отправилось"), r);
-            return;
+        } else if (!self->closed_) {
+            const QJsonObject sent = r.object();
+            if (!sent.isEmpty())
+                self->onMessage(self->jid_, sent);
         }
-        const QJsonObject sent = r.object();
-        if (!sent.isEmpty())
-            self->onMessage(self->jid_, sent);
+        self->endCall();
     });
+}
+
+void ChatSession::beginCall()
+{
+    ++callsPending_;
+}
+
+void ChatSession::endCall()
+{
+    if (callsPending_ > 0)
+        --callsPending_;
+    deleteWhenIdle();
+}
+
+void ChatSession::deleteWhenIdle()
+{
+    if (released_ && mediaPending_ == 0 && callsPending_ == 0)
+        deleteLater();
 }
 
 void ChatSession::setSending(bool value)
@@ -680,7 +708,18 @@ void ChatSession::presence(const QString &state)
 void ChatSession::say(const QString &what, const Reply &reply)
 {
     Log::fail(QStringLiteral("chat"), what, reply.error);
-    Q_EMIT failed(what, reply.notConnected() ? QStringLiteral("Нет соединения с WhatsApp.") : reply.error);
+    report(what, reply.notConnected() ? QStringLiteral("Нет соединения с WhatsApp.") : reply.error);
+}
+
+void ChatSession::report(const QString &title, const QString &text)
+{
+    if (closed_) {
+        // Страницы уже нет (ушли, пока шло): всё равно сказать - диалогом
+        // приложения, как статический Say() C#.
+        session_->showFailure(title, text);
+        return;
+    }
+    Q_EMIT failed(title, text);
 }
 
 // ----- ответ и правка -----
@@ -757,10 +796,12 @@ void ChatSession::deleteMessage(const QString &id, bool forEveryone)
     if (!m)
         return;
     ChatSession *self = this;
+    beginCall();
     client_->deleteMessage(m->chat.isEmpty() ? jid_ : m->chat, m->id, m->fromMe, m->sender, m->ts, forEveryone,
                            this, [self](const Reply &r) {
         if (!r.ok)
             self->say(QStringLiteral("Не удалилось"), r);
+        self->endCall();
     });
 }
 
@@ -773,7 +814,7 @@ QString ChatSession::textOf(const QString &id) const
 // ----- вложения -----
 
 void ChatSession::downloadMedia(const QString &id, const std::function<void (const QString &)> &done,
-                                const QString &failure)
+                                const QString &failure, bool automatic)
 {
     const MessageRow *m = messages_->find(id);
     if (!m || m->busy)
@@ -784,7 +825,7 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     const bool sticker = m->kind == QLatin1String("sticker");
     // Фото и стикеры качаются сами: их неудача запоминается (photoFailed).
     const bool shown = sticker || m->kind == QLatin1String("image");
-    client_->downloadMedia(chat, id, this, [self, chat, id, shown, sticker, done, failure](const Reply &r) {
+    const ReplyHandler handler = [self, chat, id, shown, sticker, done, failure](const Reply &r) {
         self->messages_->setBusy(id, false);
         if (!r.ok || r.text().isEmpty()) {
             // Обрыв связи - не приговор: после переподключения пусть качается.
@@ -801,7 +842,13 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
         self->messages_->setMediaPath(id, path);
         if (done)
             done(path);
-    });
+    };
+    // Само - в своей очереди и только пока чат открыт; нажатое - в очереди
+    // того, о чём попросил человек.
+    if (automatic)
+        client_->prefetchMedia(chat, id, alive_, this, handler);
+    else
+        client_->downloadMedia(chat, id, this, handler);
 }
 
 void ChatSession::openMedia(const QString &id)
@@ -822,7 +869,7 @@ void ChatSession::openMedia(const QString &id)
         // может (так же в Lovit).
         ChatSession *self = this;
         downloadMedia(id, [self](const QString &path) { Q_EMIT self->documentReady(path); },
-                      QStringLiteral("Документ не открыть"));
+                      QStringLiteral("Документ не открыть"), false);
     } else if (kind == QLatin1String("location") || kind == QLatin1String("live_location")) {
         const QJsonObject e = m->extraObject();
         if (e.isEmpty())
@@ -848,7 +895,7 @@ void ChatSession::wantPhoto(const QString &id)
     if (photosAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
         return;
     photosAsked_.insert(id);
-    downloadMedia(id, std::function<void (const QString &)>(), QString());
+    downloadMedia(id, std::function<void (const QString &)>(), QString(), true);
 }
 
 // ===== медиа: стикеры и голосовые =====
@@ -878,7 +925,7 @@ void ChatSession::wantSticker(const QString &id)
     if (stickersAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
         return;
     stickersAsked_.insert(id);
-    downloadMedia(id, std::function<void (const QString &)>(), QString());
+    downloadMedia(id, std::function<void (const QString &)>(), QString(), true);
 }
 
 bool ChatSession::isOpus(const MessageRow &m)
@@ -930,11 +977,11 @@ void ChatSession::voiceStopped()
 
 void ChatSession::release()
 {
-    // Начатое вложение доотправляется и без страницы (в C# страница жила,
-    // пока ждала ответа ядра), объект удаляется после последнего.
+    // Начатое - вложение, текст, правка, удаление - доходит до ядра и без
+    // страницы (в C# страница жила, пока ждала ответа ядра), неудача
+    // говорится приложением (report), объект удаляется после последнего.
     released_ = true;
-    if (mediaPending_ == 0)
-        deleteLater();
+    deleteWhenIdle();
 }
 
 QString ChatSession::attachmentKind(const QString &fileName, bool asDocument)
@@ -1094,15 +1141,14 @@ void ChatSession::finishOutgoing(const OutgoingMedia &m)
     }
     if (mediaPending_ > 0)
         --mediaPending_;
-    if (released_ && mediaPending_ == 0)
-        deleteLater();
+    deleteWhenIdle();
 }
 
 void ChatSession::mediaFailed(const OutgoingMedia &m, const QString &error)
 {
     finishOutgoing(m);
     Log::fail(QStringLiteral("chat"), m.failure, error);
-    Q_EMIT failed(m.failure, error);
+    report(m.failure, error);
 }
 
 // ===================================================== запись голосового
@@ -1148,9 +1194,9 @@ void ChatSession::recordFailed(const QString &error, bool denied)
     recordClockStart_.invalidate();
     endRecordingUi();
     Log::fail(QStringLiteral("chat"), QStringLiteral("запись голосового"), error);
-    Q_EMIT failed(QStringLiteral("Не записать голосовое"),
-                  denied ? QStringLiteral("Приложению не дали микрофон. Разрешите его в настройках конфиденциальности.")
-                         : error);
+    report(QStringLiteral("Не записать голосовое"),
+           denied ? QStringLiteral("Приложению не дали микрофон. Разрешите его в настройках конфиденциальности.")
+                  : error);
 }
 
 void ChatSession::recordMoved(double dx)

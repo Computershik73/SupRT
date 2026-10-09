@@ -5,7 +5,9 @@
 // - . _ ~; ожидания - вывод .NET). Остальное - мост к ядру: события по
 // типам в сигналы, пачки по 200 (как Pump в C#), журнал ядра мимо окна,
 // запросы - тем JSON, что ждёт ядро (docs/core-api.md), ответы - на поток
-// окна и только живому получателю.
+// окна и только живому получателю. Очереди: выгрузка вложений не держит
+// короткие действия, переподключение не ждёт никого, а то, что качается
+// само, - ни нажатое человеком, ни (после ухода чата) самого ядра.
 
 #include <QtTest/QtTest>
 
@@ -15,6 +17,7 @@
 #include "support/fake.h"
 #include "support/testutil.h"
 #include "wa/coreapi.h"
+#include "wa/mediastream.h"
 #include "wa/waclient.h"
 
 using namespace wa;
@@ -42,6 +45,10 @@ private Q_SLOTS:
     void deadReceiver();
     void refreshMe();
     void findOnWhatsApp();
+    void uploadsDoNotHoldActions();
+    void reconnectIsImmediate();
+    void userMediaDoesNotWaitForPrefetch();
+    void prefetchSkippedWhenOwnerGone();
 
 private:
     QTemporaryDir dir_;
@@ -472,6 +479,144 @@ void TestWaClient::findOnWhatsApp()
     found = QStringLiteral("?");
     c->findOnWhatsApp(QStringLiteral("79009999999"), c.data(), [&found](const Reply &r) { found = r.text(); });
     QTRY_COMPARE(found, QString());
+}
+
+void TestWaClient::uploadsDoNotHoldActions()
+{
+    // Два вложения выгружаются (оба потока выгрузок заняты надолго), а текст,
+    // «прочитано», «печатает…», реакция, удаление, правка, чат, пересылка и
+    // состав группы отвечают, не дожидаясь их.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    ::fake_hold("wa_send_media", 1);
+    int uploads = 0;
+    c->sendMedia(QJsonObject(), c.data(), [&uploads](const Reply &) { ++uploads; });
+    c->sendMedia(QJsonObject(), c.data(), [&uploads](const Reply &) { ++uploads; });
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 2);
+
+    int answered = 0;
+    const ReplyHandler count = [&answered](const Reply &) { ++answered; };
+    const QString chat = QStringLiteral("a@s.whatsapp.net");
+    c->sendText(chat, QStringLiteral("ещё текст"), QString(), c.data(), count);
+    c->editMessage(chat, QStringLiteral("M1"), QStringLiteral("правка"), c.data(), count);
+    c->markRead(chat, c.data(), count);
+    c->sendPresence(chat, QStringLiteral("composing"), c.data(), count);
+    c->react(chat, QStringLiteral("M1"), false, chat, QString(QChar(0x2764)), c.data(), count);
+    c->deleteMessage(chat, QStringLiteral("M1"), true, QString(), 1727280000LL, false, c.data(), count);
+    QJsonObject pin;
+    pin.insert(QStringLiteral("chat"), chat);
+    pin.insert(QStringLiteral("pin"), true);
+    c->modifyChat(pin, c.data(), count);
+    c->forward(chat, QStringList() << QStringLiteral("M1"), QStringLiteral("c@g.us"), c.data(), count);
+    c->getGroup(QStringLiteral("c@g.us"), c.data(), count);
+    QTRY_COMPARE(answered, 9);
+    QCOMPARE(uploads, 0);
+    QCOMPARE(::fake_held_calls("wa_send_media"), 2);
+
+    // Новая группа - в очереди выгрузок: ждёт их.
+    bool grouped = false;
+    c->createGroup(QStringLiteral("Группа"), QStringList() << chat, c.data(),
+                   [&grouped](const Reply &) { grouped = true; });
+    QTest::qWait(100);
+    QCOMPARE(fake::count("wa_create_group"), 0);
+    QVERIFY(!grouped);
+
+    ::fake_hold("wa_send_media", 0);
+    QTRY_COMPARE(uploads, 2);
+    QTRY_VERIFY(grouped);
+    QCOMPARE(fake::count("wa_create_group"), 1);
+}
+
+void TestWaClient::reconnectIsImmediate()
+{
+    // Переподключение не в очереди: ядро только будит цикл соединения, и
+    // ждать выгрузки ему незачем.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    ::fake_hold("wa_send_media", 1);
+    c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
+    c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
+    c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 2);
+    c->reconnectNow();
+    QCOMPARE(fake::count("wa_client_reconnect_now"), 1);      // сразу, этим вызовом
+    ::fake_hold("wa_send_media", 0);
+    QTRY_COMPARE(fake::count("wa_send_media"), 3);
+
+    // Без клиента ядра - ничего (и не падает).
+    WaClient none;
+    none.reconnectNow();
+    QCOMPARE(fake::count("wa_client_reconnect_now"), 1);
+}
+
+void TestWaClient::userMediaDoesNotWaitForPrefetch()
+{
+    // Фото и стикеры, которые качаются сами, заняли свою очередь; нажатое
+    // голосовое, кодирование записи и поток видео - в другой и не ждут.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    fake::answer("wa_voice_wav", QString(), QByteArray("C:\\a.wav"));
+    fake::answer("wa_voice_encode", QString(), QByteArray("{\"seconds\":3}"));
+    fake::answer("wa_stream_info", QString(), QByteArray("{\"size\":1000}"));
+    ::fake_hold("wa_download_media", 1);
+    const AliveFlag alive = makeAliveFlag();
+    int prefetched = 0;
+    for (int i = 0; i < 4; ++i) {
+        c->prefetchMedia(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("P%1").arg(i), alive, c.data(),
+                         [&prefetched](const Reply &) { ++prefetched; });
+    }
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 2);
+
+    QString wav;
+    bool encoded = false;
+    bool streamed = false;
+    c->voiceWav(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("V1"), c.data(),
+                [&wav](const Reply &r) { wav = r.text(); });
+    c->encodeVoice(QStringLiteral("C:\\r.wav"), QStringLiteral("C:\\r.ogg"), c.data(),
+                   [&encoded](const Reply &r) { encoded = r.ok; });
+    c->openStream(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("V2"), c.data(),
+                  [&streamed](const std::shared_ptr<StreamSource> &source, const QString &) {
+        streamed = source != nullptr;
+        closeSource(source);
+    });
+    QTRY_COMPARE(wav, QStringLiteral("C:\\a.wav"));
+    QTRY_VERIFY(encoded);
+    QTRY_VERIFY(streamed);
+    QCOMPARE(prefetched, 0);
+
+    ::fake_hold("wa_download_media", 0);
+    QTRY_COMPARE(prefetched, 4);
+    QCOMPARE(fake::count("wa_download_media"), 4);
+    QTRY_COMPARE(fake::count("wa_stream_close"), 1);
+}
+
+void TestWaClient::prefetchSkippedWhenOwnerGone()
+{
+    // Чат закрыли (флаг погашен), пока его загрузки ждали очереди: уже
+    // начатые доходят и отвечают, не начатые в ядро не идут вовсе.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    ::fake_hold("wa_download_media", 1);
+    const AliveFlag alive = makeAliveFlag();
+    int answered = 0;
+    for (int i = 0; i < 5; ++i) {
+        c->prefetchMedia(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("S%1").arg(i), alive, c.data(),
+                         [&answered](const Reply &) { ++answered; });
+    }
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 2);
+    alive->storeRelease(0);
+    ::fake_hold("wa_download_media", 0);
+    QTRY_COMPARE(answered, 2);
+    QTest::qWait(100);
+    QCOMPARE(answered, 2);
+    QCOMPARE(fake::count("wa_download_media"), 2);
+
+    // Нажатое человеком (без флага) идёт всегда.
+    bool user = false;
+    c->downloadMedia(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("S9"), c.data(),
+                     [&user](const Reply &) { user = true; });
+    QTRY_VERIFY(user);
+    QCOMPARE(fake::count("wa_download_media"), 3);
 }
 
 QTEST_GUILESS_MAIN(TestWaClient)

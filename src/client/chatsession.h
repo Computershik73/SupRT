@@ -40,7 +40,9 @@
 // Действия над сообщениями принимают id сообщения, а не номер строки: номер
 // устаревает при вставке строк выше. Неудача - сигнал failed (страница
 // показывает диалог), текст - как в C# Say(): «Нет соединения с WhatsApp.»,
-// если дело в связи.
+// если дело в связи. Если страницы уже нет (чат закрыт, а ответ пришёл
+// позже), неудача всё равно говорится - диалогом приложения
+// (WaSession::failed), как статический Say() в C# показывал его без страницы.
 //
 // Вложения: нажатие - openMedia(id). Документ скачивается и открывается
 // системой, место - в картах; фото и видео - сигналы для страницы (она
@@ -53,7 +55,10 @@
 // (wantMedia -> wantPhoto), - пузырь тогда перестраивается уже с
 // фотографией вместо превью; стикер - так же, но без настройки (wantSticker,
 // как в C#). И то и другое - раз за открытие, неудачное - до перезапуска
-// (WaSession::photoFailed).
+// (WaSession::photoFailed). Эти загрузки - в своей очереди
+// (WaClient::prefetchMedia): нажатое голосовое, документ и просмотр фото и
+// видео их не ждут; а ещё не начатые после закрытия чата не идут в ядро
+// вовсе (флаг alive_ гаснет в close()).
 //
 // Тип свойства-модели записан без пространства имён (MessageModel *): мост
 // ищет тип по строке, которую moc записал как есть.
@@ -77,8 +82,9 @@
 // эта подпись, второй раз текстом его слать незачем (в C# так можно было).
 //
 // Страница, уходя, отдаёт чат release(), а не deleteLater: начатое
-// вложение доотправляется и без неё (как в C#, где страница жила, пока
-// ждала), и только потом объект удаляется.
+// вложение, текст, правка или удаление доходят до ядра и без неё (как в C#,
+// где страница жила, пока ждала), их неудача говорится (см. выше), и только
+// потом объект удаляется.
 //
 // Запись голосового: держать микрофон - пишется, отпустить - отправить,
 // увести палец влево на 110 точек - отмена, короче секунды - не отправляется
@@ -87,6 +93,7 @@
 // recordHint), «записывает голосовое…» собеседнику и решение, что делать с
 // записью, когда палец отпущен (recordReleased).
 
+#include <QtCore/QAtomicInt>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
@@ -97,6 +104,7 @@
 #include <QtCore/QTimer>
 
 #include <functional>
+#include <memory>
 
 #include "messagemodel.h"
 
@@ -334,10 +342,19 @@ private:
     void setSending(bool value);
     void closeReply();
     void updateCanSend();
+    // automatic - качается само (фото, стикер): своя очередь, после закрытия
+    // чата не начинается.
     void downloadMedia(const QString &id, const std::function<void (const QString &path)> &done,
-                       const QString &failure);
+                       const QString &failure, bool automatic);
     void presence(const QString &state);
     void say(const QString &what, const Reply &reply);
+    // Неудача - странице, а если её уже нет - приложению.
+    void report(const QString &title, const QString &text);
+    // Вызов, чью неудачу надо сказать, ушёл в ядро / вернулся.
+    void beginCall();
+    void endCall();
+    // Страница ушла и ничего не в пути - удалиться.
+    void deleteWhenIdle();
     bool nearEnd() const;
 
     OutgoingMedia beginOutgoing(const QString &kind, const QString &caption, const QString &failure);
@@ -389,10 +406,13 @@ private:
     QTimer markRead_;
     QTimer phoneTimeout_;
     bool closed_;
+    // Гаснет в close(): не начатые ещё загрузки, которые шли сами, не нужны.
+    std::shared_ptr<QAtomicInt> alive_;
 
     // отправка вложений и голосовых
     int mediaPending_;          // начато и ещё не кончилось
     int captionsPending_;       // из них - с подписью из строки ввода
+    int callsPending_;          // текст, правка, удаление - в ядре
     bool released_;             // страница ушла: удалиться, когда pending - 0
 
     // запись голосового

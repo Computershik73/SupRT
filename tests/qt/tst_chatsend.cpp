@@ -11,11 +11,15 @@
 //   * 110 точек влево - отмена, короче секунды - подсказка на 1,8 с.
 // Отличия от C# (записаны в chatsession.h): длина M4A - записанная, а не 0;
 // пока подпись в пути, «отправить» выключено; страница, уходя, отдаёт чат
-// release(), и начатое доотправляется.
+// release(), и начатое доотправляется - вложение, текст, правка, удаление.
+// Как в C# (статический Say()), неудача после ухода страницы всё равно
+// говорится: сигналом приложения WaSession::failed, а не чата.
 
 #include <QtTest/QtTest>
 
+#include <QtCore/QDateTime>
 #include <QtCore/QDir>
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
@@ -58,6 +62,11 @@ private Q_SLOTS:
     void releaseWaitsForPending();
     void releaseIdleDeletes();
     void closedIgnoresEvents();
+    void textFailsOnOpenPage();
+    void textSendOutlivesPage();
+    void editOutlivesPage();
+    void deleteOutlivesPage();
+    void mediaFailureAfterLeaving();
     void recordPanel();
     void recordReleasedBeforeStart();
     void recordCancelledBySwipe();
@@ -67,6 +76,8 @@ private Q_SLOTS:
 
 private:
     ChatSession *openChat();
+    // Своё текстовое сообщение id в ленте открытого чата (событием ядра).
+    bool addOwnText(ChatSession *c, const QString &id, const QString &text);
     QJsonObject sentMessage(const QString &id, const QString &kind, const QString &text) const;
     QString outbox() const;
     QString touch(const QString &name) const;
@@ -125,6 +136,22 @@ ChatSession *TestChatSend::openChat()
 {
     chat_ = session_->openChat(chatJid());
     return chat_.data();
+}
+
+bool TestChatSend::addOwnText(ChatSession *c, const QString &id, const QString &text)
+{
+    QJsonObject m = sentMessage(id, QStringLiteral("text"), text);
+    m.insert(QStringLiteral("ts"), double(QDateTime::currentMSecsSinceEpoch() / 1000));
+    QJsonObject e = testutil::event(QStringLiteral("message"));
+    e.insert(QStringLiteral("chat"), chatJid());
+    e.insert(QStringLiteral("message"), m);
+    const int before = c->messages()->count();
+    fake::push(e);
+    QElapsedTimer clock;
+    clock.start();
+    while (c->messages()->count() == before && clock.elapsed() < 5000)
+        QTest::qWait(10);
+    return c->messages()->find(id) != nullptr;
 }
 
 QJsonObject TestChatSend::sentMessage(const QString &id, const QString &kind, const QString &text) const
@@ -537,6 +564,141 @@ void TestChatSend::closedIgnoresEvents()
     QCOMPARE(fake::count("wa_mark_read"), 1);
     ::fake_hold("wa_send_media", 0);
     QTRY_VERIFY(!chat_);
+}
+
+void TestChatSend::textFailsOnOpenPage()
+{
+    // Страница на месте: неудача - ей (сигнал чата), текст - обратно в строку.
+    ChatSession *c = openChat();
+    QSignalSpy pageFailed(c, SIGNAL(failed(QString, QString)));
+    QSignalSpy appFailed(session_.data(), SIGNAL(failed(QString, QString)));
+    fake::fail("wa_send_text", QString(), QStringLiteral("not connected"));
+    c->setDraft(QStringLiteral("Привет"));
+    c->send();
+    QCOMPARE(c->draft(), QString());
+    QTRY_COMPARE(pageFailed.count(), 1);
+    QCOMPARE(pageFailed.at(0).at(0).toString(), QStringLiteral("Не отправилось"));
+    QCOMPARE(pageFailed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+    QCOMPARE(appFailed.count(), 0);
+    QCOMPARE(c->draft(), QStringLiteral("Привет"));
+    QVERIFY(c->canSend());
+}
+
+void TestChatSend::textSendOutlivesPage()
+{
+    // Нажали «отправить» и сразу «назад»: чат ждёт ответа ядра, а неудача
+    // приходит диалогом приложения - страницы уже нет.
+    ChatSession *c = openChat();
+    QSignalSpy pageFailed(c, SIGNAL(failed(QString, QString)));
+    QSignalSpy appFailed(session_.data(), SIGNAL(failed(QString, QString)));
+    fake::fail("wa_send_text", QString(), QStringLiteral("not connected"));
+    ::fake_hold("wa_send_text", 1);
+    c->setDraft(QStringLiteral("Привет"));
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_send_text"), 1);
+    c->close();
+    c->release();
+    QTest::qWait(50);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(chat_);                                 // ждёт ответа ядра
+    ::fake_hold("wa_send_text", 0);
+    QTRY_VERIFY(!chat_);                            // ответ пришёл - удалился сам
+    QCOMPARE(pageFailed.count(), 0);
+    QCOMPARE(appFailed.count(), 1);
+    QCOMPARE(appFailed.at(0).at(0).toString(), QStringLiteral("Не отправилось"));
+    QCOMPARE(appFailed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+    QVERIFY(Log::recent().contains(QStringLiteral("[chat] ОШИБКА Не отправилось — not connected")));
+
+    // Удача после ухода - ни диалога, ни ленты закрытого чата.
+    c = openChat();
+    fake::answer("wa_send_text", QString(), sentMessage(QStringLiteral("T2"), QStringLiteral("text"),
+                                                        QStringLiteral("второе")));
+    ::fake_hold("wa_send_text", 1);
+    c->setDraft(QStringLiteral("второе"));
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_send_text"), 1);
+    c->close();
+    c->release();
+    ::fake_hold("wa_send_text", 0);
+    QTRY_VERIFY(!chat_);
+    QCOMPARE(appFailed.count(), 1);
+}
+
+void TestChatSend::editOutlivesPage()
+{
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("E1"), QStringLiteral("опечатка")));
+    QSignalSpy appFailed(session_.data(), SIGNAL(failed(QString, QString)));
+    c->startEdit(QStringLiteral("E1"));
+    QCOMPARE(c->draft(), QStringLiteral("опечатка"));
+    c->setDraft(QStringLiteral("без опечатки"));
+    fake::fail("wa_edit_message", QString(), QStringLiteral("message too old"));
+    ::fake_hold("wa_edit_message", 1);
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_edit_message"), 1);
+    QCOMPARE(fake::lastRequest("wa_edit_message").value(QStringLiteral("text")).toString(),
+             QStringLiteral("без опечатки"));
+    c->close();
+    c->release();
+    QTest::qWait(50);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(chat_);
+    ::fake_hold("wa_edit_message", 0);
+    QTRY_VERIFY(!chat_);
+    QCOMPARE(appFailed.count(), 1);
+    QCOMPARE(appFailed.at(0).at(0).toString(), QStringLiteral("Не отправилось"));
+    QCOMPARE(appFailed.at(0).at(1).toString(), QStringLiteral("message too old"));
+}
+
+void TestChatSend::deleteOutlivesPage()
+{
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("D1"), QStringLiteral("лишнее")));
+    QSignalSpy appFailed(session_.data(), SIGNAL(failed(QString, QString)));
+    fake::fail("wa_delete_message", QString(), QStringLiteral("not connected"));
+    ::fake_hold("wa_delete_message", 1);
+    c->deleteMessage(QStringLiteral("D1"), true);
+    QTRY_COMPARE(::fake_held_calls("wa_delete_message"), 1);
+    c->close();
+    c->release();
+    QTest::qWait(50);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(chat_);
+    ::fake_hold("wa_delete_message", 0);
+    QTRY_VERIFY(!chat_);
+    QCOMPARE(appFailed.count(), 1);
+    QCOMPARE(appFailed.at(0).at(0).toString(), QStringLiteral("Не удалилось"));
+    QCOMPARE(appFailed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+}
+
+void TestChatSend::mediaFailureAfterLeaving()
+{
+    // Видео выгружалось, человек ушёл из чата, выгрузка сорвалась: диалог
+    // приложения, а не тишина. Так же - сбой до ядра (копия файла).
+    ChatSession *c = openChat();
+    QSignalSpy pageFailed(c, SIGNAL(failed(QString, QString)));
+    QSignalSpy appFailed(session_.data(), SIGNAL(failed(QString, QString)));
+    fake::fail("wa_send_media", QString(), QStringLiteral("media upload failed: 500"));
+    ::fake_hold("wa_send_media", 1);
+    OutgoingMedia video = c->beginAttachment(QStringLiteral("clip.mp4"), false);
+    video.path = outbox() + QStringLiteral("\\444444444444.mp4");
+    c->sendMedia(video);
+    OutgoingMedia doc = c->beginAttachment(QStringLiteral("report.pdf"), false);
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    c->close();
+    c->release();
+    c->mediaFailed(doc, QStringLiteral("Access is denied."));
+    QCOMPARE(appFailed.count(), 1);
+    QCOMPARE(appFailed.at(0).at(0).toString(), QStringLiteral("Вложение не отправилось"));
+    QCOMPARE(appFailed.at(0).at(1).toString(), QStringLiteral("Access is denied."));
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(chat_);                                 // видео ещё в пути
+    ::fake_hold("wa_send_media", 0);
+    QTRY_VERIFY(!chat_);
+    QCOMPARE(appFailed.count(), 2);
+    QCOMPARE(appFailed.at(1).at(0).toString(), QStringLiteral("Вложение не отправилось"));
+    QCOMPARE(appFailed.at(1).at(1).toString(), QStringLiteral("media upload failed: 500"));
+    QCOMPARE(pageFailed.count(), 0);
 }
 
 // ----- запись голосового -----

@@ -177,6 +177,10 @@ public:
     // вход в чат снова просит телефон о каждом. Нажатие на фото - пробует.
     bool photoFailed(const QString &chat, const QString &id) const;
     void notePhotoFailed(const QString &chat, const QString &id);
+    // Неудача, которую некому показать: страница, начавшая дело, уже ушла
+    // (закрытый чат доотправлял текст или вложение). Сигнал failed - app/
+    // покажет диалог, как статический Say() C#. В журнал пишет звавший.
+    void showFailure(const QString &title, const QString &text);
 
     // ----- объекты страниц (DataContext; страница отпускает deleteLater) -----
     SettingsView *createSettingsView();
