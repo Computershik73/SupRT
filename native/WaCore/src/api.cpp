@@ -219,6 +219,13 @@ char* WA_CALL wa_get_chat(wa_client* c, const char* jid, int* len) {
 char* WA_CALL wa_get_messages(wa_client* c, const char* query_json, int* len) {
   return guardStr(len, [&] {
     JsonIn q(query_json ? query_json : "{}");
+    // ---- store: a window around a message (a search hit), newer pages
+    if (q.has("aroundId"))
+      return c->impl->store().messagesAroundJson(q.str("chat"), q.str("aroundId"), static_cast<int>(q.num("before", 20)),
+                                                 static_cast<int>(q.num("after", 20)));
+    if (q.has("afterTs"))
+      return c->impl->store().messagesAfterJson(q.str("chat"), q.num("afterTs"), q.str("afterId"),
+                                                static_cast<int>(q.num("limit", 40)));
     return c->impl->store().messagesJson(q.str("chat"), q.num("beforeTs"), q.str("beforeId"),
                                          static_cast<int>(q.num("limit", 40)));
   });
@@ -250,6 +257,28 @@ char* WA_CALL wa_on_whatsapp(wa_client* c, const char* phones_json, int* len) {
     JsonIn in(wrapped.c_str());
     return c->impl->onWhatsApp(in.strings("p"));
   });
+}
+
+// ------------------------------------------- store: search, chat media, receipts
+
+char* WA_CALL wa_search_messages(wa_client* c, const char* query_json, int* len) {
+  return guardStr(len, [&] {
+    JsonIn q(query_json ? query_json : "{}");
+    return c->impl->store().searchMessagesJson(q.str("query"), q.str("chat"), static_cast<int>(q.num("limit", 50)),
+                                               q.num("beforeTs"), q.str("beforeId"));
+  });
+}
+
+char* WA_CALL wa_get_chat_media(wa_client* c, const char* query_json, int* len) {
+  return guardStr(len, [&] {
+    JsonIn q(query_json ? query_json : "{}");
+    return c->impl->store().chatMediaJson(q.str("chat"), q.str("kind"), q.num("beforeTs"), q.str("beforeId"),
+                                          static_cast<int>(q.num("limit", 60)));
+  });
+}
+
+char* WA_CALL wa_get_receipts(wa_client* c, const char* chat, const char* id, int* len) {
+  return guardStr(len, [&] { return c->impl->store().receiptsJson(s(chat), s(id)); });
 }
 
 // ---------------------------------------------------------------- actions

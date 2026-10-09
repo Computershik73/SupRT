@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -15,6 +16,7 @@
 #include <vector>
 
 #include "baileys.h"
+#include "ingest.h"
 #include "store.h"
 #include "util.h"
 
@@ -107,7 +109,8 @@ class Client {
   void onDelete(const wa::MessagesDelete& u);
   void onHistory(const wa::MessagingHistorySet& h);
   void onChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras = nullptr);
-  void onContacts(const std::vector<wa::Contact>& contacts);
+  // `live`: a contact whose name changed re-lists its chat (history reloads the list instead).
+  void onContacts(const std::vector<wa::Contact>& contacts, bool live = true);
   void onGroups(const std::vector<wa::GroupMetadata>& groups);
   void onPresence(const wa::PresenceUpdate& p);
   void onCalls(const wa::CallUpdate& c);
@@ -163,6 +166,48 @@ class Client {
   std::mutex downloadMtx_;
   std::set<std::string> downloading_;
   std::condition_variable downloadCv_;
+
+  // ------------------------------------------- event ingest (the store's side)
+  //
+  // Every handler writes one event in one transaction and emits its app
+  // events after the commit; its store writes run inside guard_, so no store
+  // error reaches BaileysCPP's listeners (ingest.h WriteGuard).
+  void ingestUpsert(const wa::MessagesUpsert& u);
+  void ingestUpdate(const wa::MessagesUpdate& u);
+  void ingestReaction(const wa::MessagesReaction& u);
+  void ingestDelete(const wa::MessagesDelete& u);
+  void ingestHistory(const wa::MessagingHistorySet& h);
+  void ingestChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras);
+  // Chats whose title changed go to `retitled`.
+  void ingestContacts(const std::vector<wa::Contact>& contacts, std::vector<std::string>* retitled);
+  void ingestReceipts(const wa::MessageReceiptUpdate& u);
+  // Per-participant receipts (groups): BaileysCPP reports them only so.
+  void onReceipts(const wa::MessageReceiptUpdate& u);
+  // The server's ack of a message we sent: "on the server" (one tick).
+  void onAck(const wa::binary::BinaryNode& n);
+  void onLidMapping(const wa::LidMappingUpdate& m);
+  ingest::Resolve canon();
+  // Reactions and receipts embedded in a message (history), stored; the
+  // messages that changed go to `changed`.
+  void storeEmbedded(const wa::WAMessage& m, const std::string& chat,
+                     std::vector<std::pair<std::string, std::string>>* changed);
+  // LID chats/contacts merged into the phone-number ones (queued by
+  // rememberLid when a mapping is new, done here in one transaction).
+  void queueMerge(const std::string& lid, const std::string& pn);
+  void flushMerges();
+  // At every open: what the store still keys by a LID whose number
+  // BaileysCPP's LID store knows now.
+  void resolveLids(Socket& s);
+  // An ack (or a nack) that came before its message was stored.
+  void rememberAck(const std::string& id, const std::string& error);
+  void applyEarlyAck(const std::string& chat, const std::string& id);
+  void storageEvent(const std::string& error);
+
+  ingest::WriteGuard guard_{[this](const std::string& error) { storageEvent(error); }};
+  std::mutex mergeMtx_;
+  std::vector<std::pair<std::string, std::string>> pendingMerges_;
+  std::mutex ackMtx_;
+  std::deque<std::pair<std::string, std::string>> earlyAcks_;  // id, error ("" = acked)
 };
 
 }  // namespace wacore

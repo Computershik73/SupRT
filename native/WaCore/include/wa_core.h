@@ -108,6 +108,28 @@ WA_API char *WA_CALL wa_get_contacts(wa_client *client, const char *search, int 
 /* Phone numbers -> [{"jid","exists"}] */
 WA_API char *WA_CALL wa_on_whatsapp(wa_client *client, const char *phones_json, int *len);
 
+/* ------------------------------------------- store: search, chat media, receipts */
+/*
+ * wa_get_messages also takes
+ *   {"chat","aroundId":id,"before":20,"after":20}  a window around a message
+ *        (a search hit): `after` newer ones, the message, `before` older ones;
+ *        [] when it is not stored
+ *   {"chat","afterTs","afterId","limit":40}       messages newer than that one
+ * newest first, as every page.
+ */
+/* Full-text search over message text: each word a prefix, any case (Cyrillic
+ * too), U+0451 read as U+0435.
+ * {"query":"...","chat":"" (every chat) or jid,"limit":50,"beforeTs":0,"beforeId":""}
+ * -> [{"chat","title","group","id","ts","fromMe","sender","senderName","kind","text"}], newest first */
+WA_API char *WA_CALL wa_search_messages(wa_client *client, const char *query_json, int *len);
+/* A chat's media, newest first, revoked ones left out:
+ * {"chat","kind":"media"|"photos"|"videos"|"files"|"audio"|"links","beforeTs":0,"beforeId":"","limit":60}
+ * ("media": photos and videos together) -> [message...] as wa_get_messages */
+WA_API char *WA_CALL wa_get_chat_media(wa_client *client, const char *query_json, int *len);
+/* Who got / read a message (ours in a group): [{"jid","name","status","ts"}],
+ * status 3 delivered, 4 read, 5 played; ts in ms */
+WA_API char *WA_CALL wa_get_receipts(wa_client *client, const char *chat, const char *id, int *len);
+
 /* ---------------------------------------------------------------- actions */
 /* {"chat","text","quotedId","mentions":[...]} -> the stored message */
 WA_API char *WA_CALL wa_send_text(wa_client *client, const char *request_json, int *len);

@@ -4,9 +4,19 @@
 
 #include <sqlite3.h>
 
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cstdlib>
+#include <exception>
 #include <map>
+#include <set>
 #include <stdexcept>
+#include <tuple>
 #include <vector>
+
+#include "binary/jid.h"
+#include "logger.h"
 
 namespace wacore {
 
@@ -15,8 +25,13 @@ namespace wacore {
 class Stmt {
  public:
   Stmt(sqlite3* db, const char* sql) : db_(db) {
-    if (sqlite3_prepare_v2(db, sql, -1, &st_, nullptr) != SQLITE_OK)
-      throw std::runtime_error(std::string("sqlite prepare: ") + sqlite3_errmsg(db) + " in " + sql);
+    const int rc = sqlite3_prepare_v2(db, sql, -1, &st_, nullptr);
+    if (rc != SQLITE_OK) {
+      std::string err = std::string("sqlite prepare: ") + sqlite3_errmsg(db) + " in " + sql;
+      sqlite3_finalize(st_);
+      st_ = nullptr;
+      throw StoreError(rc, err);
+    }
   }
   ~Stmt() { sqlite3_finalize(st_); }
   Stmt(const Stmt&) = delete;
@@ -45,6 +60,8 @@ class Stmt {
     sqlite3_bind_null(st_, i);
     return *this;
   }
+  // "" as NULL
+  Stmt& bindText(int i, const std::string& v) { return v.empty() ? bindNull(i) : bind(i, v); }
   template <class T>
   Stmt& bindOpt(int i, const std::optional<T>& v) {
     if (!v) return bindNull(i);
@@ -55,7 +72,7 @@ class Stmt {
     const int rc = sqlite3_step(st_);
     if (rc == SQLITE_ROW) return true;
     if (rc == SQLITE_DONE) return false;
-    throw std::runtime_error(std::string("sqlite step: ") + sqlite3_errmsg(db_));
+    throw StoreError(rc, std::string("sqlite step: ") + sqlite3_errmsg(db_));
   }
   void run() {
     while (step()) {
@@ -82,79 +99,177 @@ class Stmt {
   sqlite3_stmt* st_ = nullptr;
 };
 
+// The connection a read runs on: the read-only one (WAL), unless this thread
+// is inside a write transaction, whose uncommitted rows it must see.
+class Store::Read {
+ public:
+  explicit Read(Store& s) {
+    if (s.rdb_ && s.txnOwner_.load() != std::this_thread::get_id()) {
+      r_ = std::unique_lock<std::mutex>(s.rmtx_);
+      db_ = s.rdb_;
+    } else {
+      w_ = std::unique_lock<std::recursive_mutex>(s.mtx_);
+      db_ = s.db_;
+    }
+  }
+  sqlite3* db() const { return db_; }
+
+ private:
+  std::unique_lock<std::recursive_mutex> w_;
+  std::unique_lock<std::mutex> r_;
+  sqlite3* db_ = nullptr;
+};
+
+namespace {
+
+void execOn(sqlite3* db, const char* sql) {
+  char* err = nullptr;
+  const int rc = sqlite3_exec(db, sql, nullptr, nullptr, &err);
+  if (rc != SQLITE_OK) {
+    std::string m = err ? err : sqlite3_errmsg(db);
+    sqlite3_free(err);
+    throw StoreError(rc, "sqlite: " + m);
+  }
+}
+
+// ---------------------------------------------------------------- folding
+
+void putUtf8(std::string& out, uint32_t cp) {
+  if (cp < 0x80) {
+    out += static_cast<char>(cp);
+  } else if (cp < 0x800) {
+    out += static_cast<char>(0xC0 | (cp >> 6));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  } else if (cp < 0x10000) {
+    out += static_cast<char>(0xE0 | (cp >> 12));
+    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  } else {
+    out += static_cast<char>(0xF0 | (cp >> 18));
+    out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
+    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+  }
+}
+
+// Not towlower: the core never calls setlocale, and in the "C" locale the
+// CRT lowers nothing past U+00FF.
+uint32_t foldCodePoint(uint32_t cp) {
+  if (cp >= 'A' && cp <= 'Z') return cp + 0x20;
+  if (cp >= 0xC0 && cp <= 0xDE && cp != 0xD7) return cp + 0x20;  // Latin-1, not ×
+  if (cp >= 0x410 && cp <= 0x42F) return cp + 0x20;              // А-Я
+  if (cp >= 0x400 && cp <= 0x40F) cp += 0x50;                    // Ѐ-Џ (Ё, Є, І, Ї, Ў...)
+  if (cp == 0x451) return 0x435;                                 // ё -> е
+  return cp;
+}
+
+void foldFunction(sqlite3_context* ctx, int, sqlite3_value** argv) {
+  if (sqlite3_value_type(argv[0]) == SQLITE_NULL) {
+    sqlite3_result_null(ctx);
+    return;
+  }
+  const auto* p = reinterpret_cast<const char*>(sqlite3_value_text(argv[0]));
+  const int n = sqlite3_value_bytes(argv[0]);
+  const std::string out = foldText(std::string_view(p ? p : "", p ? static_cast<size_t>(n) : 0));
+  sqlite3_result_text(ctx, out.data(), static_cast<int>(out.size()), SQLITE_TRANSIENT);
+}
+
+void registerFunctions(sqlite3* db) {
+  sqlite3_create_function_v2(db, "wa_fold", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, foldFunction, nullptr,
+                             nullptr, nullptr);
+}
+
+// %, _ and \ taken literally in a LIKE ... ESCAPE '\' pattern.
+std::string likeEscaped(const std::string& s) {
+  std::string out;
+  for (char c : s) {
+    if (c == '%' || c == '_' || c == '\\') out += '\\';
+    out += c;
+  }
+  return out;
+}
+
+std::string containsPattern(const std::string& search) { return "%" + likeEscaped(foldText(search)) + "%"; }
+
+static std::string phoneOf(const std::string& jid) {
+  const size_t at = jid.find('@');
+  const std::string user = jid.substr(0, at);
+  if (jid.find("@s.whatsapp.net") == std::string::npos) return user;
+  return "+" + user.substr(0, user.find(':'));
+}
+
+std::string displayNameOn(sqlite3* db, const std::string& jid) {
+  Stmt q(db, R"sql(
+SELECT COALESCE(NULLIF(c.name,''), NULLIF(ct.name,''), NULLIF(ct.notify,''), NULLIF(ct.verified,''))
+FROM (SELECT ?1 AS jid) k LEFT JOIN chats c ON c.jid=k.jid LEFT JOIN contacts ct ON ct.jid=k.jid
+)sql");
+  q.bind(1, jid);
+  if (q.step() && !q.isNull(0)) return q.text(0);
+  return phoneOf(jid);
+}
+
+bool isGroupJid(const std::string& jid) { return jid.find("@g.us") != std::string::npos; }
+
+// ё / Ё read as е / Е by the full-text index (unicode61 folds case, not this).
+#define WA_FOLD_YO(x) "replace(replace(" x ", '\xD1\x91', '\xD0\xB5'), '\xD0\x81', '\xD0\x95')"
+
+// A row the full-text index follows: everything but what backfillIndex has
+// still to index (rowids in (cursor, upto]). No markers: everything.
+#define WA_FTS_FOLLOWS(r)                                                                         \
+  "(" r " <= COALESCE((SELECT CAST(v AS INTEGER) FROM kv WHERE k='store.fts.cursor'), 9223372036854775807)" \
+  " OR " r " > COALESCE((SELECT CAST(v AS INTEGER) FROM kv WHERE k='store.fts.upto'), -1))"
+
+}  // namespace
+
+std::string foldText(std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  size_t i = 0;
+  while (i < s.size()) {
+    const auto c = static_cast<unsigned char>(s[i]);
+    uint32_t cp = 0;
+    int n = 0;
+    if (c < 0x80) {
+      cp = c, n = 0;
+    } else if (c >= 0xC2 && c <= 0xDF) {
+      cp = c & 0x1F, n = 1;
+    } else if (c >= 0xE0 && c <= 0xEF) {
+      cp = c & 0x0F, n = 2;
+    } else if (c >= 0xF0 && c <= 0xF4) {
+      cp = c & 0x07, n = 3;
+    } else {
+      out += static_cast<char>(c);  // not UTF-8: as it is
+      ++i;
+      continue;
+    }
+    if (n > 0 && i + static_cast<size_t>(n) >= s.size()) {
+      out.append(s.substr(i));  // cut short
+      break;
+    }
+    bool ok = true;
+    for (int k = 1; k <= n; ++k) {
+      const auto d = static_cast<unsigned char>(s[i + static_cast<size_t>(k)]);
+      if ((d & 0xC0) != 0x80) {
+        ok = false;
+        break;
+      }
+      cp = (cp << 6) | (d & 0x3F);
+    }
+    if (!ok) {
+      out += static_cast<char>(c);
+      ++i;
+      continue;
+    }
+    putUtf8(out, foldCodePoint(cp));
+    i += static_cast<size_t>(n) + 1;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ setup
 
-Store::Store(const std::filesystem::path& file) {
-  std::filesystem::create_directories(file.parent_path());
-  // The Win32 VFS (SQLite 3.53 has no WinRT one) asks GetTempPathW for its
-  // temporary files, and an app container has no business writing there:
-  // they go next to the store. Process-wide, so set once.
-  static std::once_flag tempOnce;
-  std::call_once(tempOnce, [&] {
-    sqlite3_win32_set_directory8(SQLITE_WIN32_TEMP_DIRECTORY_TYPE, pathToUtf8(file.parent_path()).c_str());
-  });
-  if (sqlite3_open_v2(pathToUtf8(file).c_str(), &db_,
-                      SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX, nullptr) != SQLITE_OK) {
-    std::string err = db_ ? sqlite3_errmsg(db_) : "out of memory";
-    sqlite3_close(db_);
-    db_ = nullptr;
-    throw std::runtime_error("cannot open the store: " + err);
-  }
-  try {
-    // Rollback journal. (WAL works on WP8.1 with the Win32 VFS - EchoHelper
-    // showed a service and an app sharing one WAL database on the device - but
-    // one process needs none of it, and TRUNCATE has been tried on phones.)
-    exec("PRAGMA journal_mode=TRUNCATE");
-    exec("PRAGMA synchronous=NORMAL");
-    exec("PRAGMA temp_store=MEMORY");
-    exec("PRAGMA cache_size=-2000");  // 2 MB: the phone is short of memory
-    migrate();
-  } catch (...) {
-    sqlite3_close(db_);
-    db_ = nullptr;
-    throw;
-  }
-  repairLastMessages();
-}
-
-// Stores from before the rule in refreshLast showed a service line as a
-// chat's last message where a real one exists: those chats get their last
-// real message. Once per store (kv), in one transaction, and best effort: a
-// full disk must not keep the store from opening over a preview.
-void Store::repairLastMessages() {
-  if (kvGet("lastRule") == "1") return;
-  try {
-    exec("BEGIN");
-    std::vector<std::string> stale;
-    {
-      Stmt q(db_,
-             "SELECT jid FROM chats c WHERE c.last_kind = 'system' AND EXISTS "
-             "(SELECT 1 FROM messages m WHERE m.chat = c.jid AND m.kind IS NOT 'system')");
-      while (q.step()) stale.push_back(q.text(0));
-    }
-    for (const std::string& jid : stale) refreshLast(jid);
-    kvSet("lastRule", "1");
-    exec("COMMIT");
-  } catch (const std::exception&) {
-    sqlite3_exec(db_, "ROLLBACK", nullptr, nullptr, nullptr);
-  }
-}
-
-Store::~Store() {
-  if (db_) sqlite3_close(db_);
-}
-
-void Store::exec(const char* sql) {
-  char* err = nullptr;
-  if (sqlite3_exec(db_, sql, nullptr, nullptr, &err) != SQLITE_OK) {
-    std::string m = err ? err : "?";
-    sqlite3_free(err);
-    throw std::runtime_error("sqlite: " + m);
-  }
-}
-
-void Store::migrate() {
-  exec(R"sql(
+// v1: the schema of the releases before the store kept a version.
+static const char* kSchemaV1 = R"sql(
 CREATE TABLE IF NOT EXISTS chats(
   jid TEXT PRIMARY KEY, name TEXT, is_group INTEGER NOT NULL DEFAULT 0,
   unread INTEGER NOT NULL DEFAULT 0, last_ts INTEGER NOT NULL DEFAULT 0, last_id TEXT,
@@ -183,43 +298,393 @@ CREATE TABLE IF NOT EXISTS reactions(
   PRIMARY KEY(chat, id, sender));
 CREATE TABLE IF NOT EXISTS groups_meta(jid TEXT PRIMARY KEY, subject TEXT, json TEXT, fetched INTEGER);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+)sql";
+
+Store::Store(const std::filesystem::path& file) {
+  std::filesystem::create_directories(file.parent_path());
+  // The Win32 VFS (SQLite 3.53 has no WinRT one) asks GetTempPathW for its
+  // temporary files, and an app container has no business writing there:
+  // they go next to the store. Process-wide, so set once.
+  static std::once_flag tempOnce;
+  std::call_once(tempOnce, [&] {
+    sqlite3_win32_set_directory8(SQLITE_WIN32_TEMP_DIRECTORY_TYPE, pathToUtf8(file.parent_path()).c_str());
+  });
+  try {
+    try {
+      open(file, true);
+    } catch (const StoreError& e) {
+      if (e.corrupt()) throw;
+      // WAL could not be had here (its shared-memory file, say): the
+      // rollback journal the store always had, one connection.
+      wa::log::warn(std::string("store.db with WAL: ") + e.what() + "; without it");
+      close();
+      open(file, false);
+    }
+  } catch (const StoreError& e) {
+    if (!e.corrupt()) throw;
+    // Not a database any more (a torn write, a bad flash block): the app
+    // could never start again. The file is kept aside, not deleted, and a
+    // new store begins; the session (auth\) is not touched.
+    close();
+    const std::string stamp = std::to_string(nowSeconds());
+    wa::log::warn(std::string("store.db cannot be read (") + e.what() + "): moved aside as store.db.corrupt-" + stamp);
+    for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
+      std::filesystem::path from = file;
+      from += suffix;
+      std::filesystem::path to = file;
+      to += std::string(".corrupt-") + stamp + suffix;
+      std::error_code ec;
+      if (std::filesystem::exists(from, ec)) std::filesystem::rename(from, to, ec);
+    }
+    open(file, true);
+  }
+}
+
+void Store::open(const std::filesystem::path& file, bool walWanted) {
+  if (sqlite3_open_v2(pathToUtf8(file).c_str(), &db_, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX,
+                      nullptr) != SQLITE_OK) {
+    std::string err = db_ ? sqlite3_errmsg(db_) : "out of memory";
+    sqlite3_close(db_);
+    db_ = nullptr;
+    throw std::runtime_error("cannot open the store: " + err);
+  }
+  try {
+    sqlite3_busy_timeout(db_, 5000);
+    registerFunctions(db_);
+    // WAL: the app's reads (a connection of their own) do not wait for a
+    // history chunk being written. It works on WP8.1 with the Win32 VFS
+    // (EchoHelper shares one WAL database between a service and the app on
+    // the device). Where it cannot be had, the old rollback journal and one
+    // connection for everything.
+    bool wal = false;
+    if (walWanted) {
+      Stmt m(db_, "PRAGMA journal_mode=WAL");
+      if (m.step()) wal = foldText(m.text(0)) == "wal";
+    }
+    if (!wal) exec("PRAGMA journal_mode=TRUNCATE");
+    exec("PRAGMA synchronous=NORMAL");
+    exec("PRAGMA temp_store=MEMORY");
+    exec("PRAGMA cache_size=-2000");  // 2 MB: the phone is short of memory
+    migrate();
+    if (wal) {
+      if (sqlite3_open_v2(pathToUtf8(file).c_str(), &rdb_, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX, nullptr) !=
+          SQLITE_OK) {
+        sqlite3_close(rdb_);
+        rdb_ = nullptr;  // reads share the writer's connection
+      } else {
+        sqlite3_busy_timeout(rdb_, 5000);
+        registerFunctions(rdb_);
+        sqlite3_exec(rdb_, "PRAGMA cache_size=-1000", nullptr, nullptr, nullptr);
+      }
+    }
+  } catch (...) {
+    close();
+    throw;
+  }
+  repairLastMessages();
+}
+
+void Store::close() {
+  if (rdb_) sqlite3_close(rdb_);
+  rdb_ = nullptr;
+  if (db_) sqlite3_close(db_);
+  db_ = nullptr;
+}
+
+// Stores from before the rule in refreshLast showed a service line as a
+// chat's last message where a real one exists: those chats get their last
+// real message. Once per store (kv), in one transaction, and best effort: a
+// full disk must not keep the store from opening over a preview.
+void Store::repairLastMessages() {
+  if (kvGet("lastRule") == "1") return;
+  try {
+    Batch tx(*this);
+    std::vector<std::string> stale;
+    {
+      Stmt q(db_,
+             "SELECT jid FROM chats c WHERE c.last_kind = 'system' AND EXISTS "
+             "(SELECT 1 FROM messages m WHERE m.chat = c.jid AND m.kind IS NOT 'system')");
+      while (q.step()) stale.push_back(q.text(0));
+    }
+    for (const std::string& jid : stale) refreshLast(jid);
+    kvSet("lastRule", "1");
+    tx.commit();
+  } catch (const std::exception&) {
+  }
+}
+
+Store::~Store() {
+  stopBackfill();
+  close();
+}
+
+void Store::exec(const char* sql) { execOn(db_, sql); }
+
+int Store::schemaVersion() {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Stmt q(db_, "PRAGMA user_version");
+  return q.step() ? static_cast<int>(q.num(0)) : 0;
+}
+
+void Store::limitPages(int64_t pages) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Stmt q(db_, ("PRAGMA max_page_count=" + std::to_string(pages)).c_str());
+  q.run();
+}
+
+void Store::addColumn(const char* table, const char* column, const char* decl) {
+  {
+    Stmt q(db_, (std::string("PRAGMA table_info(") + table + ")").c_str());
+    while (q.step())
+      if (q.text(1) == column) return;  // added already (a store written by a later build)
+  }
+  exec((std::string("ALTER TABLE ") + table + " ADD COLUMN " + column + " " + decl).c_str());
+}
+
+// Append-only steps from the version a store has to kSchemaVersion, each in
+// one transaction with its PRAGMA user_version: a step that fails leaves the
+// store as it was. Every step is idempotent (IF NOT EXISTS, columns looked up
+// first), so a store that has some of it already is not harmed either.
+void Store::migrate() {
+  exec(kSchemaV1);  // a new store gets the tables; an existing one is left as it is
+  int v = 0;
+  {
+    Stmt q(db_, "PRAGMA user_version");
+    if (q.step()) v = static_cast<int>(q.num(0));
+  }
+  if (v > kSchemaVersion) {
+    // A later build wrote it (and the app was then downgraded): the steps
+    // only ever add, so this build reads it as it is.
+    wa::log::warn("store.db schema v" + std::to_string(v) + " is newer than this build's v" +
+                  std::to_string(kSchemaVersion) + ": used as it is");
+    return;
+  }
+  struct Step {
+    int to;
+    void (Store::*run)();
+  };
+  static const Step kSteps[] = {{2, &Store::toV2}, {3, &Store::toV3}, {4, &Store::toV4}};
+  for (const Step& s : kSteps) {
+    if (v >= s.to) continue;
+    Batch tx(*this);
+    (this->*s.run)();
+    exec(("PRAGMA user_version=" + std::to_string(s.to)).c_str());
+    tx.commit();
+    v = s.to;
+  }
+}
+
+// v2: per-participant receipts, reactions with their time, albums, "deleted
+// for me" tombstones, refused sends, group sizes, LID lookups.
+void Store::toV2() {
+  addColumn("messages", "album", "TEXT");
+  addColumn("messages", "send_error", "TEXT");
+  addColumn("reactions", "ts", "INTEGER NOT NULL DEFAULT 0");
+  addColumn("groups_meta", "members", "INTEGER NOT NULL DEFAULT 0");
+  exec(R"sql(
+UPDATE groups_meta SET members = CASE WHEN json_valid(json)
+  THEN COALESCE(json_array_length(json, '$.participants'), 0) ELSE 0 END;
+CREATE TABLE IF NOT EXISTS receipts(
+  chat TEXT NOT NULL, id TEXT NOT NULL, participant TEXT NOT NULL, status INTEGER NOT NULL,
+  ts INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(chat, id, participant)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS gone(chat TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY(chat, id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS messages_lid_sender ON messages(sender) WHERE sender LIKE '%@lid';
+CREATE INDEX IF NOT EXISTS messages_lid_quoted ON messages(quoted_sender) WHERE quoted_sender LIKE '%@lid';
+CREATE INDEX IF NOT EXISTS reactions_lid ON reactions(sender) WHERE sender LIKE '%@lid';
+CREATE INDEX IF NOT EXISTS receipts_lid ON receipts(participant) WHERE participant LIKE '%@lid';
 )sql");
 }
 
-Store::Batch::Batch(Store& s) : s_(s) {
+// v3: full-text search over message text (Sup schema.cpp: contentless FTS5,
+// unicode61 without diacritics, ё indexed as е), kept by triggers. Rows
+// stored before are indexed by backfillIndex, a chunk at a time.
+void Store::toV3() {
+  exec("CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(text, content='', contentless_delete=1,"
+       " tokenize='unicode61 remove_diacritics 2')");
+  int64_t upto = 0;
+  {
+    Stmt q(db_, "SELECT COALESCE(MAX(rowid), 0) FROM messages");
+    if (q.step()) upto = q.num(0);
+  }
+  kvSet("store.fts.upto", std::to_string(upto));
+  kvSet("store.fts.cursor", "0");
+  exec("DROP TRIGGER IF EXISTS messages_fts_ai; DROP TRIGGER IF EXISTS messages_fts_ad;"
+       " DROP TRIGGER IF EXISTS messages_fts_au;");
+  exec("CREATE TRIGGER messages_fts_ai AFTER INSERT ON messages WHEN new.text <> '' AND " WA_FTS_FOLLOWS(
+      "new.rowid") " BEGIN INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, " WA_FOLD_YO("new.text") "); END");
+  exec("CREATE TRIGGER messages_fts_ad AFTER DELETE ON messages WHEN old.text <> '' AND " WA_FTS_FOLLOWS(
+      "old.rowid") " BEGIN DELETE FROM messages_fts WHERE rowid = old.rowid; END");
+  exec("CREATE TRIGGER messages_fts_au AFTER UPDATE OF text ON messages WHEN old.text IS NOT new.text AND "
+       WA_FTS_FOLLOWS("old.rowid") " BEGIN"
+       " DELETE FROM messages_fts WHERE rowid = old.rowid AND old.text <> '';"
+       " INSERT INTO messages_fts(rowid, text) SELECT new.rowid, " WA_FOLD_YO("new.text") " WHERE new.text <> '';"
+       " END");
+}
+
+// v4: messages of other people's broadcast lists, stored under the list, go
+// to the sender's chat (as WhatsApp shows them); the stored WebMessageInfo of
+// earlier messages is read again (backfillMessages).
+void Store::toV4() {
+  std::vector<std::tuple<std::string, std::string, std::string>> rows;  // list, id, sender
+  {
+    Stmt q(db_,
+           "SELECT chat, id, sender FROM messages WHERE chat LIKE '%@broadcast' AND chat <> 'status@broadcast'"
+           " AND from_me = 0 AND COALESCE(sender, '') <> '' AND sender NOT LIKE '%@broadcast'");
+    while (q.step()) rows.emplace_back(q.text(0), q.text(1), q.text(2));
+  }
+  std::set<std::string> touched;
+  for (const auto& [list, id, sender] : rows) {
+    {
+      Stmt c(db_, "INSERT OR IGNORE INTO chats(jid,is_group) VALUES(?,0)");
+      c.bind(1, sender).run();
+    }
+    Stmt mv(db_, "UPDATE OR IGNORE messages SET chat=?3 WHERE chat=?1 AND id=?2");
+    mv.bind(1, list).bind(2, id).bind(3, sender).run();
+    if (sqlite3_changes(db_) > 0) {
+      for (const char* sql : {"UPDATE OR IGNORE reactions SET chat=?3 WHERE chat=?1 AND id=?2",
+                              "UPDATE OR IGNORE receipts SET chat=?3 WHERE chat=?1 AND id=?2"}) {
+        Stmt u(db_, sql);
+        u.bind(1, list).bind(2, id).bind(3, sender).run();
+      }
+    }
+    for (const char* sql : {"DELETE FROM messages WHERE chat=?1 AND id=?2", "DELETE FROM reactions WHERE chat=?1 AND id=?2",
+                            "DELETE FROM receipts WHERE chat=?1 AND id=?2"}) {
+      Stmt d(db_, sql);  // what is left: the sender's chat had it already
+      d.bind(1, list).bind(2, id).run();
+    }
+    touched.insert(list);
+    touched.insert(sender);
+  }
+  for (const std::string& jid : touched) refreshLast(jid);
+  exec("DELETE FROM chats WHERE jid LIKE '%@broadcast' AND jid <> 'status@broadcast' AND"
+       " NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat = chats.jid)");
+  int64_t upto = 0;
+  {
+    Stmt q(db_, "SELECT COALESCE(MAX(rowid), 0) FROM messages");
+    if (q.step()) upto = q.num(0);
+  }
+  kvSet("store.reparse.upto", std::to_string(upto));
+  kvSet("store.reparse.cursor", "0");
+}
+
+// ----------------------------------------------------------- transactions
+
+Store::Batch::Batch(Store& s) : s_(s), uncaught_(std::uncaught_exceptions()) {
   s_.mtx_.lock();
+  depth_ = s_.depth_;
   try {
-    s_.exec("BEGIN");
+    if (depth_ == 0) {
+      s_.exec("BEGIN IMMEDIATE");
+      s_.txnOwner_ = std::this_thread::get_id();
+    } else if (!sqlite3_get_autocommit(s_.db_)) {
+      s_.exec(("SAVEPOINT b" + std::to_string(depth_)).c_str());
+    }
   } catch (...) {
     s_.mtx_.unlock();
     throw;
   }
+  s_.depth_++;
+}
+
+void Store::Batch::finish(bool ok) {
+  done_ = true;
+  s_.depth_--;
+  // A statement that failed with SQLITE_FULL (or IOERR, NOMEM) may have
+  // rolled the whole transaction back already.
+  const bool open = !sqlite3_get_autocommit(s_.db_);
+  if (depth_ > 0) {
+    if (!open) return;
+    const std::string sp = "b" + std::to_string(depth_);
+    if (ok) {
+      s_.exec(("RELEASE " + sp).c_str());
+    } else {
+      sqlite3_exec(s_.db_, ("ROLLBACK TO " + sp + "; RELEASE " + sp).c_str(), nullptr, nullptr, nullptr);
+    }
+    return;
+  }
+  s_.txnOwner_ = std::thread::id();
+  if (!open) {
+    if (ok) throw StoreError(SQLITE_ABORT, "the transaction was rolled back");
+    return;
+  }
+  if (!ok) {
+    sqlite3_exec(s_.db_, "ROLLBACK", nullptr, nullptr, nullptr);
+    return;
+  }
+  // A failed COMMIT (disk full) must not leave the transaction open: every
+  // later BEGIN would fail, and nothing would be stored any more.
+  char* err = nullptr;
+  const int rc = sqlite3_exec(s_.db_, "COMMIT", nullptr, nullptr, &err);
+  if (rc != SQLITE_OK) {
+    std::string m = err ? err : sqlite3_errmsg(s_.db_);
+    sqlite3_free(err);
+    sqlite3_exec(s_.db_, "ROLLBACK", nullptr, nullptr, nullptr);
+    throw StoreError(rc, "sqlite commit: " + m);
+  }
+}
+
+void Store::Batch::commit() {
+  if (done_) return;
+  struct Unlock {
+    Store& s;
+    ~Unlock() { s.mtx_.unlock(); }
+  } unlock{s_};
+  finish(true);
 }
 
 Store::Batch::~Batch() {
-  // A failed COMMIT (disk full) must not leave the transaction open: every
-  // later BEGIN would fail, and the history would stop being stored.
+  if (done_) return;
   try {
-    s_.exec("COMMIT");
-  } catch (...) {
-    try {
-      s_.exec("ROLLBACK");
-    } catch (...) {
-    }
+    finish(std::uncaught_exceptions() <= uncaught_);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("store: ") + e.what());
   }
   s_.mtx_.unlock();
 }
 
 void Store::wipe() {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
+  int64_t top = 0;
+  {
+    Stmt q(db_, "SELECT COALESCE(MAX(rowid), 0) FROM messages");
+    if (q.step()) top = q.num(0);
+  }
+  // The index is emptied at once, not a row at a time by its trigger: for
+  // the length of this transaction no row counts as indexed.
+  kvSet("store.fts.upto", std::to_string(top));
+  kvSet("store.fts.cursor", "-1");
   exec("DELETE FROM chats; DELETE FROM contacts; DELETE FROM messages; DELETE FROM reactions;"
-       "DELETE FROM groups_meta; DELETE FROM kv;");
+       "DELETE FROM receipts; DELETE FROM gone; DELETE FROM groups_meta;"
+       "INSERT INTO messages_fts(messages_fts) VALUES('delete-all');"
+       // The account's things go; the WA Web version and the store's own
+       // markers (repairs, schema steps) are not the account's.
+       "DELETE FROM kv WHERE k NOT IN ('waVersion', 'waVersionAt', 'lastRule') AND k NOT LIKE 'store.%';");
+  // Nothing is left to backfill; new rows are indexed as they come.
+  kvSet("store.fts.cursor", std::to_string(top));
+  kvSet("store.reparse.cursor", kvGet("store.reparse.upto"));
+  tx.commit();
 }
 
 // --------------------------------------------------------------- messages
 
-bool Store::upsertMessage(const MessageRow& r, bool unread) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+bool Store::upsertMessage(const MessageRow& r, bool unread) { return putMessage(r, unread).isNew; }
+
+Store::Put Store::putMessage(const MessageRow& r, bool unread) {
+  Batch tx(*this);
+  Put out;
+  bool gone = false;
+  {
+    // Deleted "for me": a copy WhatsApp delivers again (history, a resend)
+    // stays gone (Sup: the Hidden flag only accumulates).
+    Stmt g(db_, "SELECT 1 FROM gone WHERE chat=? AND id=?");
+    g.bind(1, r.chat).bind(2, r.id);
+    gone = g.step();
+  }
+  if (gone) {
+    tx.commit();
+    return out;
+  }
+  out.stored = true;
   bool existed = false;
   {
     Stmt q(db_, "SELECT 1 FROM messages WHERE chat=? AND id=?");
@@ -229,22 +694,40 @@ bool Store::upsertMessage(const MessageRow& r, bool unread) {
   {
     // A message seen again (history after a live copy, our own echo, a
     // resend) keeps what we learned since: status only goes up, the cached
-    // media file and the unread mark stay.
+    // media file and the unread mark stay, a group author known stays (a
+    // copy may name only the group), an edit stays, and a revoked message
+    // gets nothing of its original back.
     Stmt st(db_, R"sql(
 INSERT INTO messages(chat,id,from_me,sender,push_name,ts,kind,text,status,forwarded,edited,starred,view_once,
   quoted_id,quoted_sender,quoted_text,quoted_kind,mime,width,height,seconds,size,file_name,animated,lottie,
-  thumb,waveform,extra,mentions,unread,proto)
-VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+  thumb,waveform,extra,mentions,unread,proto,album)
+VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 ON CONFLICT(chat,id) DO UPDATE SET
-  sender=excluded.sender, push_name=COALESCE(NULLIF(excluded.push_name,''),push_name),
+  sender=CASE WHEN from_me=0 AND COALESCE(excluded.sender,'') IN ('', excluded.chat)
+              AND COALESCE(sender,'') NOT IN ('', chat) THEN sender ELSE excluded.sender END,
+  push_name=COALESCE(NULLIF(excluded.push_name,''),push_name),
   kind=CASE WHEN kind IN ('deleted') THEN kind ELSE excluded.kind END,
   text=CASE WHEN edited=1 OR kind='deleted' THEN text ELSE excluded.text END,
-  status=MAX(status, excluded.status), forwarded=excluded.forwarded, starred=excluded.starred,
-  quoted_id=excluded.quoted_id, quoted_sender=excluded.quoted_sender, quoted_text=excluded.quoted_text,
-  quoted_kind=excluded.quoted_kind, mime=excluded.mime, width=excluded.width, height=excluded.height,
-  seconds=excluded.seconds, size=excluded.size, file_name=excluded.file_name, animated=excluded.animated,
-  lottie=excluded.lottie, thumb=COALESCE(excluded.thumb, thumb), waveform=COALESCE(excluded.waveform, waveform),
-  extra=excluded.extra, mentions=excluded.mentions, proto=excluded.proto
+  status=MAX(status, excluded.status), starred=excluded.starred,
+  forwarded=CASE WHEN kind='deleted' THEN forwarded ELSE excluded.forwarded END,
+  quoted_id=CASE WHEN kind='deleted' THEN quoted_id ELSE excluded.quoted_id END,
+  quoted_sender=CASE WHEN kind='deleted' THEN quoted_sender ELSE excluded.quoted_sender END,
+  quoted_text=CASE WHEN kind='deleted' THEN quoted_text ELSE excluded.quoted_text END,
+  quoted_kind=CASE WHEN kind='deleted' THEN quoted_kind ELSE excluded.quoted_kind END,
+  mime=CASE WHEN kind='deleted' THEN mime ELSE excluded.mime END,
+  width=CASE WHEN kind='deleted' THEN width ELSE excluded.width END,
+  height=CASE WHEN kind='deleted' THEN height ELSE excluded.height END,
+  seconds=CASE WHEN kind='deleted' THEN seconds ELSE excluded.seconds END,
+  size=CASE WHEN kind='deleted' THEN size ELSE excluded.size END,
+  file_name=CASE WHEN kind='deleted' THEN file_name ELSE excluded.file_name END,
+  animated=CASE WHEN kind='deleted' THEN animated ELSE excluded.animated END,
+  lottie=CASE WHEN kind='deleted' THEN lottie ELSE excluded.lottie END,
+  thumb=CASE WHEN kind='deleted' THEN thumb ELSE COALESCE(excluded.thumb, thumb) END,
+  waveform=CASE WHEN kind='deleted' THEN waveform ELSE COALESCE(excluded.waveform, waveform) END,
+  extra=CASE WHEN kind='deleted' THEN extra ELSE excluded.extra END,
+  mentions=CASE WHEN kind='deleted' THEN mentions ELSE excluded.mentions END,
+  proto=CASE WHEN kind='deleted' THEN proto ELSE excluded.proto END,
+  album=CASE WHEN kind='deleted' THEN album ELSE COALESCE(excluded.album, album) END
 )sql");
     int i = 1;
     st.bind(i++, r.chat).bind(i++, r.id).bind(i++, r.fromMe).bind(i++, r.sender).bind(i++, r.pushName);
@@ -257,16 +740,18 @@ ON CONFLICT(chat,id) DO UPDATE SET
     st.bindBlob(i++, r.thumb.data(), r.thumb.size()).bindBlob(i++, r.waveform.data(), r.waveform.size());
     st.bind(i++, r.extraJson).bind(i++, r.mentionsJson).bind(i++, unread && !existed);
     st.bindBlob(i++, r.proto.data(), r.proto.size());
+    st.bindText(i++, r.album);
     st.run();
   }
 
   {
     Stmt c(db_, "INSERT OR IGNORE INTO chats(jid,is_group) VALUES(?,?)");
-    c.bind(1, r.chat).bind(2, r.chat.find("@g.us") != std::string::npos);
+    c.bind(1, r.chat).bind(2, isGroupJid(r.chat));
     c.run();
   }
   if (unread && !existed) {
-    Stmt u(db_, "UPDATE chats SET unread=unread+1 WHERE jid=?");
+    // "Marked unread" (-1) and then a message: a real count of one.
+    Stmt u(db_, "UPDATE chats SET unread=MAX(unread,0)+1 WHERE jid=?");
     u.bind(1, r.chat).run();
   }
   {
@@ -274,7 +759,7 @@ ON CONFLICT(chat,id) DO UPDATE SET
     // re-delivered message may be deleted, edited or further along already.
     MessageRow stored = r;
     {
-      Stmt q(db_, "SELECT kind, text, status, file_name, seconds FROM messages WHERE chat=? AND id=?");
+      Stmt q(db_, "SELECT kind, text, status, file_name, seconds, sender FROM messages WHERE chat=? AND id=?");
       q.bind(1, r.chat).bind(2, r.id);
       if (q.step()) {
         stored.kind = q.text(0);
@@ -282,6 +767,7 @@ ON CONFLICT(chat,id) DO UPDATE SET
         stored.status = static_cast<int>(q.num(2));
         stored.fileName = q.text(3);
         stored.seconds = static_cast<uint32_t>(q.num(4));
+        stored.sender = q.text(5);
       }
     }
     // A real message displaces a service line as the chat's last one, and
@@ -297,10 +783,12 @@ WHERE jid=?1 AND (last_id IS NULL OR last_id = ?3 OR
    NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat=?1 AND m.id=chats.last_id AND
                (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)))))
 )sql");
-    last.bind(1, r.chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, r.sender);
+    last.bind(1, r.chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, stored.sender);
     last.bind(6, previewOf(stored)).bind(7, stored.kind).bind(8, stored.status).run();
   }
-  return !existed;
+  tx.commit();
+  out.isNew = !existed;
+  return out;
 }
 
 // The chat list shows a chat's last real message, as WhatsApp does: a service
@@ -343,79 +831,228 @@ void Store::refreshLast(const std::string& chat) {
   u.bind(7, r.kind).bind(8, r.status).run();
 }
 
-void Store::updateStatus(const std::string& chat, const std::string& id, int status) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt st(db_, "UPDATE messages SET status=MAX(status,?3) WHERE chat=?1 AND id=?2");
+bool Store::raiseStatus(const std::string& chat, const std::string& id, int status) {
+  Stmt st(db_, "UPDATE messages SET status=?3 WHERE chat=?1 AND id=?2 AND status < ?3");
   st.bind(1, chat).bind(2, id).bind(3, status).run();
+  const bool changed = sqlite3_changes(db_) > 0;
   Stmt c(db_, "UPDATE chats SET last_status=MAX(last_status,?3) WHERE jid=?1 AND last_id=?2");
   c.bind(1, chat).bind(2, id).bind(3, status).run();
+  return changed;
+}
+
+bool Store::updateStatus(const std::string& chat, const std::string& id, int status) {
+  Batch tx(*this);
+  const bool changed = raiseStatus(chat, id, status);
+  tx.commit();
+  return changed;
+}
+
+std::optional<std::string> Store::ownChat(const std::string& chat, const std::string& id) {
+  {
+    Stmt q(db_, "SELECT 1 FROM messages WHERE chat=? AND id=? AND from_me=1");
+    q.bind(1, chat).bind(2, id);
+    if (q.step()) return chat;
+  }
+  Stmt byId(db_, "SELECT chat FROM messages WHERE id=? AND from_me=1 LIMIT 1");
+  byId.bind(1, id);
+  if (byId.step()) return byId.text(0);
+  return std::nullopt;
+}
+
+std::optional<std::string> Store::ackOwn(const std::string& chat, const std::string& id) {
+  Batch tx(*this);
+  const std::optional<std::string> where = ownChat(chat, id);
+  const bool changed = where && raiseStatus(*where, id, proto::WebMessageInfo_Status_SERVER_ACK);
+  tx.commit();
+  if (!changed) return std::nullopt;
+  return where;
+}
+
+std::optional<std::string> Store::failOwn(const std::string& chat, const std::string& id, const std::string& error) {
+  Batch tx(*this);
+  const std::optional<std::string> where = ownChat(chat, id);
+  bool changed = false;
+  if (where) {
+    // Only a message nobody got yet fails: a late nack for something
+    // delivered changes nothing (Sup: status only rises, except an explicit
+    // send failure).
+    Stmt st(db_, "UPDATE messages SET status=0, send_error=?3 WHERE chat=?1 AND id=?2 AND from_me=1 AND status<=2");
+    st.bind(1, *where).bind(2, id).bindText(3, error.empty() ? std::string("error") : error).run();
+    changed = sqlite3_changes(db_) > 0;
+    if (changed) {
+      Stmt c(db_, "UPDATE chats SET last_status=0 WHERE jid=?1 AND last_id=?2");
+      c.bind(1, *where).bind(2, id).run();
+    }
+  }
+  tx.commit();
+  if (!changed) return std::nullopt;
+  return where;
 }
 
 void Store::markDeleted(const std::string& chat, const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt st(db_, "UPDATE messages SET kind='deleted', text='', thumb=NULL, quoted_id=NULL, extra=NULL "
+  Batch tx(*this);
+  // Revoked: nothing of the original stays to be shown (quote, forward
+  // mark, media, mentions, album).
+  Stmt st(db_, "UPDATE messages SET kind='deleted', text='', thumb=NULL, quoted_id=NULL, quoted_sender=NULL, "
+               "quoted_text=NULL, quoted_kind=NULL, forwarded=0, mentions=NULL, extra=NULL, mime=NULL, width=NULL, "
+               "height=NULL, seconds=NULL, size=NULL, file_name=NULL, animated=0, lottie=0, waveform=NULL, album=NULL "
                "WHERE chat=? AND id=?");
   st.bind(1, chat).bind(2, id).run();
   Stmt c(db_, "UPDATE chats SET last_kind='deleted', last_preview='' WHERE jid=? AND last_id=?");
   c.bind(1, chat).bind(2, id).run();
+  tx.commit();
 }
 
-void Store::editMessage(const std::string& chat, const std::string& id, const std::string& kind,
-                        const std::string& text) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+bool Store::editMessage(const std::string& chat, const std::string& id, const std::string& kind,
+                        const std::string& text, std::vector<std::string>* replies) {
+  Batch tx(*this);
   Stmt st(db_, "UPDATE messages SET text=?3, edited=1, kind=CASE WHEN ?4='' THEN kind ELSE kind END "
                "WHERE chat=?1 AND id=?2 AND kind<>'deleted'");
   st.bind(1, chat).bind(2, id).bind(3, text).bind(4, kind).run();
-  Stmt c(db_, "UPDATE chats SET last_preview=?3 WHERE jid=?1 AND last_id=?2 AND last_kind='text'");
-  c.bind(1, chat).bind(2, id).bind(3, text).run();
+  const bool changed = sqlite3_changes(db_) > 0;
+  if (changed) {
+    // Replies quoting it show the new text (Sup records.cpp requote).
+    {
+      Stmt q(db_, "SELECT id FROM messages WHERE chat=?1 AND quoted_id=?2 AND kind<>'deleted'");
+      q.bind(1, chat).bind(2, id);
+      while (q.step())
+        if (replies) replies->push_back(q.text(0));
+    }
+    Stmt rq(db_, "UPDATE messages SET quoted_text=?3 WHERE chat=?1 AND quoted_id=?2 AND kind<>'deleted'");
+    rq.bind(1, chat).bind(2, id).bind(3, text).run();
+    // The chat list's line, for a caption as for a text.
+    Stmt m(db_, "SELECT kind, text, file_name, seconds FROM messages WHERE chat=? AND id=?");
+    m.bind(1, chat).bind(2, id);
+    if (m.step()) {
+      MessageRow r;
+      r.kind = m.text(0);
+      r.text = m.text(1);
+      r.fileName = m.text(2);
+      r.seconds = static_cast<uint32_t>(m.num(3));
+      Stmt c(db_, "UPDATE chats SET last_preview=?3 WHERE jid=?1 AND last_id=?2");
+      c.bind(1, chat).bind(2, id).bind(3, previewOf(r)).run();
+    }
+  }
+  tx.commit();
+  return changed;
 }
 
-void Store::setReaction(const std::string& chat, const std::string& id, const std::string& sender,
-                        const std::string& emoji) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  if (emoji.empty()) {
-    Stmt st(db_, "DELETE FROM reactions WHERE chat=? AND id=? AND sender=?");
-    st.bind(1, chat).bind(2, id).bind(3, sender).run();
-  } else {
-    Stmt st(db_, "INSERT OR REPLACE INTO reactions(chat,id,sender,emoji) VALUES(?,?,?,?)");
-    st.bind(1, chat).bind(2, id).bind(3, sender).bind(4, emoji).run();
+bool Store::setReaction(const std::string& chat, const std::string& id, const std::string& sender,
+                        const std::string& emoji, int64_t tsMs) {
+  Batch tx(*this);
+  bool have = false;
+  {
+    // Only for messages we have: one we do not comes again with its history.
+    Stmt q(db_, "SELECT 1 FROM messages WHERE chat=? AND id=?");
+    q.bind(1, chat).bind(2, id);
+    have = q.step();
   }
+  if (!have) {
+    tx.commit();
+    return false;
+  }
+  if (emoji.empty()) {
+    // Taken back, unless what is stored is newer than the removal.
+    Stmt st(db_, "DELETE FROM reactions WHERE chat=? AND id=? AND sender=? AND ts<=?");
+    st.bind(1, chat).bind(2, id).bind(3, sender).bind(4, tsMs).run();
+  } else {
+    // A late or replayed reaction never replaces a newer one (Sup records.cpp).
+    Stmt st(db_, "INSERT INTO reactions(chat,id,sender,emoji,ts) VALUES(?,?,?,?,?) ON CONFLICT(chat,id,sender) "
+                 "DO UPDATE SET emoji=excluded.emoji, ts=excluded.ts WHERE excluded.ts >= reactions.ts");
+    st.bind(1, chat).bind(2, id).bind(3, sender).bind(4, emoji).bind(5, tsMs).run();
+  }
+  const bool changed = sqlite3_changes(db_) > 0;
+  tx.commit();
+  return changed;
+}
+
+bool Store::setReceipt(const std::string& chat, const std::string& id, const std::string& participant, int status,
+                       int64_t tsMs) {
+  if (participant.empty() || status < proto::WebMessageInfo_Status_DELIVERY_ACK) return false;
+  Batch tx(*this);
+  bool have = false, fromMe = false;
+  {
+    Stmt q(db_, "SELECT from_me FROM messages WHERE chat=? AND id=?");
+    q.bind(1, chat).bind(2, id);
+    if (q.step()) {
+      have = true;
+      fromMe = q.num(0) != 0;
+    }
+  }
+  if (!have) {
+    tx.commit();
+    return false;
+  }
+  // Raised only: a late delivery receipt after the read one changes nothing.
+  Stmt st(db_, "INSERT INTO receipts(chat,id,participant,status,ts) VALUES(?,?,?,?,?) "
+               "ON CONFLICT(chat,id,participant) DO UPDATE SET status=excluded.status, ts=excluded.ts "
+               "WHERE excluded.status > receipts.status");
+  st.bind(1, chat).bind(2, id).bind(3, participant).bind(4, status).bind(5, tsMs).run();
+  bool changed = sqlite3_changes(db_) > 0;
+  if (fromMe) {
+    // Any receipt: the server has the message. In a group, the state every
+    // other member reached (the members as last fetched); with one person,
+    // theirs.
+    int target = proto::WebMessageInfo_Status_SERVER_ACK;
+    if (isGroupJid(chat)) {
+      int64_t others = 0;
+      {
+        Stmt g(db_, "SELECT members FROM groups_meta WHERE jid=?");
+        g.bind(1, chat);
+        if (g.step()) others = g.num(0) - 1;
+      }
+      Stmt r(db_, "SELECT COUNT(*), MIN(status) FROM receipts WHERE chat=? AND id=?");
+      r.bind(1, chat).bind(2, id);
+      if (others > 0 && r.step() && r.num(0) >= others) target = std::max(target, static_cast<int>(r.num(1)));
+    } else {
+      target = std::max(target, status);
+    }
+    if (raiseStatus(chat, id, target)) changed = true;
+  }
+  tx.commit();
+  return changed;
 }
 
 void Store::deleteMessage(const std::string& chat, const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt st(db_, "DELETE FROM messages WHERE chat=? AND id=?");
-  st.bind(1, chat).bind(2, id).run();
-  Stmt r(db_, "DELETE FROM reactions WHERE chat=? AND id=?");
-  r.bind(1, chat).bind(2, id).run();
+  Batch tx(*this);
+  for (const char* sql : {"DELETE FROM messages WHERE chat=? AND id=?", "DELETE FROM reactions WHERE chat=? AND id=?",
+                          "DELETE FROM receipts WHERE chat=? AND id=?",
+                          "INSERT OR IGNORE INTO gone(chat,id) VALUES(?,?)"}) {
+    Stmt st(db_, sql);
+    st.bind(1, chat).bind(2, id).run();
+  }
   refreshLast(chat);
+  tx.commit();
 }
 
 void Store::clearChat(const std::string& chat) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt st(db_, "DELETE FROM messages WHERE chat=?");
-  st.bind(1, chat).run();
-  Stmt r(db_, "DELETE FROM reactions WHERE chat=?");
-  r.bind(1, chat).run();
+  Batch tx(*this);
+  for (const char* sql : {"DELETE FROM messages WHERE chat=?", "DELETE FROM reactions WHERE chat=?",
+                          "DELETE FROM receipts WHERE chat=?"}) {
+    Stmt st(db_, sql);
+    st.bind(1, chat).run();
+  }
   refreshLast(chat);
+  tx.commit();
 }
 
 void Store::setMediaPath(const std::string& chat, const std::string& id, const std::string& path) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
   Stmt st(db_, "UPDATE messages SET media_path=? WHERE chat=? AND id=?");
   st.bind(1, path).bind(2, chat).bind(3, id).run();
+  tx.commit();
 }
 
 std::string Store::mediaPath(const std::string& chat, const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT media_path FROM messages WHERE chat=? AND id=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT media_path FROM messages WHERE chat=? AND id=?");
   q.bind(1, chat).bind(2, id);
   return q.step() ? q.text(0) : std::string();
 }
 
 std::optional<std::string> Store::messageProto(const std::string& chat, const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT proto FROM messages WHERE chat=? AND id=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT proto FROM messages WHERE chat=? AND id=?");
   q.bind(1, chat).bind(2, id);
   if (!q.step() || q.isNull(0)) return std::nullopt;
   wa::Bytes b = q.blob(0);
@@ -423,8 +1060,8 @@ std::optional<std::string> Store::messageProto(const std::string& chat, const st
 }
 
 std::optional<std::string> Store::messageProtoById(const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT proto FROM messages WHERE id=? LIMIT 1");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT proto FROM messages WHERE id=? LIMIT 1");
   q.bind(1, id);
   if (!q.step() || q.isNull(0)) return std::nullopt;
   wa::Bytes b = q.blob(0);
@@ -432,8 +1069,8 @@ std::optional<std::string> Store::messageProtoById(const std::string& id) {
 }
 
 std::optional<std::pair<std::string, int64_t>> Store::oldestProto(const std::string& chat) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT proto, ts FROM messages WHERE chat=? AND proto IS NOT NULL ORDER BY ts, id LIMIT 1");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT proto, ts FROM messages WHERE chat=? AND proto IS NOT NULL ORDER BY ts, id LIMIT 1");
   q.bind(1, chat);
   if (!q.step()) return std::nullopt;
   wa::Bytes b = q.blob(0);
@@ -441,8 +1078,8 @@ std::optional<std::pair<std::string, int64_t>> Store::oldestProto(const std::str
 }
 
 std::optional<MessageRef> Store::lastMessage(const std::string& chat) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT id, sender, from_me, ts FROM messages WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT id, sender, from_me, ts FROM messages WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
   q.bind(1, chat);
   if (!q.step()) return std::nullopt;
   return MessageRef{q.text(0), q.text(1), q.num(2) != 0, q.num(3)};
@@ -451,10 +1088,10 @@ std::optional<MessageRef> Store::lastMessage(const std::string& chat) {
 // ------------------------------------------------------------------ chats
 
 void Store::upsertChat(const ChatPatch& p) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
   {
     Stmt c(db_, "INSERT OR IGNORE INTO chats(jid,is_group) VALUES(?,?)");
-    c.bind(1, p.jid).bind(2, p.jid.find("@g.us") != std::string::npos).run();
+    c.bind(1, p.jid).bind(2, isGroupJid(p.jid)).run();
   }
   Stmt st(db_, R"sql(
 UPDATE chats SET
@@ -471,29 +1108,34 @@ WHERE jid=?1
     m.bind(1, p.jid).run();
   }
   if (p.markedUnread) {
-    Stmt m(db_, "UPDATE chats SET unread=MAX(unread, 1) WHERE jid=?");
+    // -1 = "marked unread" (no number): the next message makes it a real
+    // count of one, not two (Sup: >0 count, 0 read, -1 marked).
+    Stmt m(db_, "UPDATE chats SET unread=CASE WHEN unread > 0 THEN unread ELSE -1 END WHERE jid=?");
     m.bind(1, p.jid).run();
   }
+  tx.commit();
 }
 
 void Store::deleteChat(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
   for (const char* sql : {"DELETE FROM chats WHERE jid=?", "DELETE FROM messages WHERE chat=?",
-                          "DELETE FROM reactions WHERE chat=?"}) {
+                          "DELETE FROM reactions WHERE chat=?", "DELETE FROM receipts WHERE chat=?",
+                          "DELETE FROM gone WHERE chat=?"}) {
     Stmt st(db_, sql);
     st.bind(1, jid).run();
   }
+  tx.commit();
 }
 
 bool Store::chatExists(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT 1 FROM chats WHERE jid=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT 1 FROM chats WHERE jid=?");
   q.bind(1, jid);
   return q.step();
 }
 
 std::vector<MessageRef> Store::takeUnread(const std::string& chat, int limit) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
   std::vector<MessageRef> out;
   {
     Stmt q(db_, "SELECT id, sender, ts FROM messages WHERE chat=? AND unread=1 AND from_me=0 "
@@ -505,55 +1147,197 @@ std::vector<MessageRef> Store::takeUnread(const std::string& chat, int limit) {
   m.bind(1, chat).run();
   Stmt c(db_, "UPDATE chats SET unread=0 WHERE jid=?");
   c.bind(1, chat).run();
+  tx.commit();
   return out;
 }
 
 int Store::unreadCount(const std::string& chat) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT unread FROM chats WHERE jid=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT unread FROM chats WHERE jid=?");
   q.bind(1, chat);
   return q.step() ? static_cast<int>(q.num(0)) : 0;
 }
 
 // --------------------------------------------------------------- contacts
 
-void Store::upsertContact(const ContactPatch& p) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+bool Store::upsertContact(const ContactPatch& p) {
+  Batch tx(*this);
+  std::string name, notify, verified;
+  bool existed = false;
   {
+    Stmt q(db_, "SELECT name, notify, verified FROM contacts WHERE jid=?");
+    q.bind(1, p.jid);
+    if (q.step()) {
+      existed = true;
+      name = q.text(0);
+      notify = q.text(1);
+      verified = q.text(2);
+    }
+  }
+  if (!existed) {
     Stmt c(db_, "INSERT OR IGNORE INTO contacts(jid) VALUES(?)");
     c.bind(1, p.jid).run();
   }
+  // Unchanged values are not written again (a push name comes with every message).
   Stmt st(db_, R"sql(
 UPDATE contacts SET lid=COALESCE(?2,lid), phone=COALESCE(?3,phone), name=COALESCE(?4,name),
-  notify=COALESCE(?5,notify), verified=COALESCE(?6,verified), status=COALESCE(?7,status) WHERE jid=?1
+  notify=COALESCE(?5,notify), verified=COALESCE(?6,verified), status=COALESCE(?7,status) WHERE jid=?1 AND
+  (lid IS NOT COALESCE(?2,lid) OR phone IS NOT COALESCE(?3,phone) OR name IS NOT COALESCE(?4,name) OR
+   notify IS NOT COALESCE(?5,notify) OR verified IS NOT COALESCE(?6,verified) OR status IS NOT COALESCE(?7,status))
 )sql");
   st.bind(1, p.jid).bindOpt(2, p.lid).bindOpt(3, p.phone).bindOpt(4, p.name).bindOpt(5, p.notify);
   st.bindOpt(6, p.verified).bindOpt(7, p.status).run();
+  tx.commit();
+  return (p.name && *p.name != name) || (p.notify && *p.notify != notify) || (p.verified && *p.verified != verified);
 }
 
-static std::string phoneOf(const std::string& jid) {
-  const size_t at = jid.find('@');
-  const std::string user = jid.substr(0, at);
-  if (jid.find("@s.whatsapp.net") == std::string::npos) return user;
-  return "+" + user.substr(0, user.find(':'));
+bool Store::fillNotify(const std::string& jid, const std::string& notify) {
+  if (jid.empty() || notify.empty()) return false;
+  Batch tx(*this);
+  {
+    Stmt c(db_, "INSERT OR IGNORE INTO contacts(jid) VALUES(?)");
+    c.bind(1, jid).run();
+  }
+  Stmt st(db_, "UPDATE contacts SET notify=?2 WHERE jid=?1 AND COALESCE(notify,'') = ''");
+  st.bind(1, jid).bind(2, notify).run();
+  const bool changed = sqlite3_changes(db_) > 0;
+  tx.commit();
+  return changed;
 }
 
 std::string Store::displayName(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, R"sql(
-SELECT COALESCE(NULLIF(c.name,''), NULLIF(ct.name,''), NULLIF(ct.notify,''), NULLIF(ct.verified,''))
-FROM (SELECT ?1 AS jid) k LEFT JOIN chats c ON c.jid=k.jid LEFT JOIN contacts ct ON ct.jid=k.jid
+  Read rd(*this);
+  return displayNameOn(rd.db(), jid);
+}
+
+// ------------------------------------------------------------- LID merges
+
+std::vector<std::string> Store::lidJids() {
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT jid FROM contacts WHERE jid LIKE '%@lid' UNION SELECT jid FROM chats WHERE jid LIKE '%@lid'"
+                  " UNION SELECT sender FROM messages WHERE sender LIKE '%@lid'"
+                  " UNION SELECT quoted_sender FROM messages WHERE quoted_sender LIKE '%@lid'");
+  std::vector<std::string> out;
+  while (q.step()) out.push_back(q.text(0));
+  return out;
+}
+
+Store::Merge Store::mergeLid(const std::string& lid, const std::string& pn) {
+  Merge out;
+  if (lid.empty() || pn.empty() || lid == pn) return out;
+  Batch tx(*this);
+  {
+    // The number's contact learns its LID (the backfills map authors by it).
+    Stmt l(db_, "UPDATE contacts SET lid=?2 WHERE jid=?1 AND COALESCE(lid,'') = ''");
+    l.bind(1, pn).bind(2, lid).run();
+  }
+  // Most mappings name nobody stored under the LID: nothing more to do. Each
+  // look-up is an index one (the partial indexes of schema v2).
+  bool named = false;
+  {
+    Stmt any(db_, R"sql(
+SELECT 1 FROM chats WHERE jid=?1 UNION ALL SELECT 1 FROM contacts WHERE jid=?1
+UNION ALL SELECT 1 FROM messages WHERE sender=?1 AND sender LIKE '%@lid'
+UNION ALL SELECT 1 FROM messages WHERE quoted_sender=?1 AND quoted_sender LIKE '%@lid'
+UNION ALL SELECT 1 FROM reactions WHERE sender=?1 AND sender LIKE '%@lid'
+UNION ALL SELECT 1 FROM receipts WHERE participant=?1 AND participant LIKE '%@lid' LIMIT 1
 )sql");
-  q.bind(1, jid);
-  if (q.step() && !q.isNull(0)) return q.text(0);
-  return phoneOf(jid);
+    any.bind(1, lid);
+    named = any.step();
+  }
+  if (!named) {
+    tx.commit();
+    return out;
+  }
+  {
+    Stmt q(db_, "SELECT chat FROM messages WHERE sender=?1 AND sender LIKE '%@lid' UNION "
+                "SELECT chat FROM messages WHERE quoted_sender=?1 AND quoted_sender LIKE '%@lid'");
+    q.bind(1, lid);
+    while (q.step()) out.touched.push_back(q.text(0));
+  }
+
+  // The contact: the number keeps the names it has (Sup mergeLidContact).
+  {
+    Stmt c(db_, "SELECT name, notify, verified, status, phone FROM contacts WHERE jid=?");
+    c.bind(1, lid);
+    if (c.step()) {
+      const std::string name = c.text(0), notify = c.text(1), verified = c.text(2), status = c.text(3),
+                        phone = c.text(4);
+      {
+        Stmt ins(db_, "INSERT OR IGNORE INTO contacts(jid) VALUES(?)");
+        ins.bind(1, pn).run();
+      }
+      Stmt up(db_, "UPDATE contacts SET name=COALESCE(NULLIF(name,''), NULLIF(?2,'')), "
+                   "notify=COALESCE(NULLIF(notify,''), NULLIF(?3,'')), verified=COALESCE(NULLIF(verified,''), NULLIF(?4,'')), "
+                   "status=COALESCE(NULLIF(status,''), NULLIF(?5,'')), phone=COALESCE(NULLIF(phone,''), NULLIF(?6,'')), "
+                   "lid=COALESCE(NULLIF(lid,''), ?7) WHERE jid=?1");
+      up.bind(1, pn).bind(2, name).bind(3, notify).bind(4, verified).bind(5, status).bind(6, phone).bind(7, lid).run();
+      Stmt del(db_, "DELETE FROM contacts WHERE jid=?");
+      del.bind(1, lid).run();
+    }
+  }
+  // Group authors, quotes of theirs, reactions and receipts.
+  for (const char* sql : {"UPDATE messages SET sender=?2 WHERE sender=?1 AND sender LIKE '%@lid'",
+                          "UPDATE messages SET quoted_sender=?2 WHERE quoted_sender=?1 AND quoted_sender LIKE '%@lid'",
+                          "UPDATE OR IGNORE reactions SET sender=?2 WHERE sender=?1 AND sender LIKE '%@lid'",
+                          "DELETE FROM reactions WHERE sender=?1 AND sender LIKE '%@lid'",
+                          "UPDATE OR IGNORE receipts SET participant=?2 WHERE participant=?1 AND participant LIKE '%@lid'",
+                          "DELETE FROM receipts WHERE participant=?1 AND participant LIKE '%@lid'",
+                          "UPDATE chats SET last_sender=?2 WHERE last_sender=?1"}) {
+    Stmt st(db_, sql);
+    st.bind(1, lid).bind(2, pn).run();
+  }
+
+  // The chat (Sup records.cpp mergeLid): its messages move over, a message
+  // the number's chat has already (same id) stays once; the unread counts
+  // add up; the last message is found again.
+  std::optional<int64_t> lidUnread;
+  {
+    Stmt c(db_, "SELECT unread FROM chats WHERE jid=?");
+    c.bind(1, lid);
+    if (c.step()) lidUnread = c.num(0);
+  }
+  if (!lidUnread) {
+    tx.commit();
+    return out;
+  }
+  bool pnExisted = false;
+  {
+    Stmt q(db_, "SELECT 1 FROM chats WHERE jid=?");
+    q.bind(1, pn);
+    pnExisted = q.step();
+  }
+  if (!pnExisted) {
+    // The LID's chat becomes the number's as it is (archive, pin, mute, name).
+    Stmt mv(db_, "UPDATE chats SET jid=?2, is_group=0 WHERE jid=?1");
+    mv.bind(1, lid).bind(2, pn).run();
+  } else {
+    Stmt up(db_, "UPDATE chats SET unread=CASE WHEN ?2 > 0 THEN MAX(unread,0)+?2 "
+                 "WHEN ?2 < 0 AND unread = 0 THEN -1 ELSE unread END, "
+                 "name=COALESCE(name, (SELECT name FROM chats WHERE jid=?3)) WHERE jid=?1");
+    up.bind(1, pn).bind(2, *lidUnread).bind(3, lid).run();
+  }
+  for (const char* sql : {"UPDATE OR IGNORE messages SET chat=?2 WHERE chat=?1", "DELETE FROM messages WHERE chat=?1",
+                          "UPDATE OR IGNORE reactions SET chat=?2 WHERE chat=?1", "DELETE FROM reactions WHERE chat=?1",
+                          "UPDATE OR IGNORE receipts SET chat=?2 WHERE chat=?1", "DELETE FROM receipts WHERE chat=?1",
+                          "UPDATE OR IGNORE gone SET chat=?2 WHERE chat=?1", "DELETE FROM gone WHERE chat=?1",
+                          "DELETE FROM chats WHERE jid=?1"}) {
+    Stmt st(db_, sql);
+    st.bind(1, lid).bind(2, pn).run();
+  }
+  refreshLast(pn);
+  out.chatMerged = true;
+  out.touched.push_back(pn);
+  tx.commit();
+  return out;
 }
 
 // ----------------------------------------------------------------- groups
 
 void Store::setGroup(const std::string& jid, const std::string& subject, const std::string& json) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt st(db_, "INSERT OR REPLACE INTO groups_meta(jid,subject,json,fetched) VALUES(?,?,?,?)");
+  Batch tx(*this);
+  Stmt st(db_, "INSERT OR REPLACE INTO groups_meta(jid,subject,json,fetched,members) VALUES(?1,?2,?3,?4,"
+               "CASE WHEN json_valid(?3) THEN COALESCE(json_array_length(?3, '$.participants'), 0) ELSE 0 END)");
   st.bind(1, jid).bind(2, subject).bind(3, json).bind(4, nowSeconds()).run();
   if (!subject.empty()) {
     ChatPatch p;
@@ -561,11 +1345,12 @@ void Store::setGroup(const std::string& jid, const std::string& subject, const s
     p.name = subject;
     upsertChat(p);
   }
+  tx.commit();
 }
 
 std::optional<std::pair<std::string, int64_t>> Store::groupJson(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT json, fetched FROM groups_meta WHERE jid=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT json, fetched FROM groups_meta WHERE jid=?");
   q.bind(1, jid);
   if (!q.step()) return std::nullopt;
   return std::make_pair(q.text(0), q.num(1));
@@ -574,27 +1359,36 @@ std::optional<std::pair<std::string, int64_t>> Store::groupJson(const std::strin
 // --------------------------------------------------------------------- kv
 
 std::string Store::kvGet(const std::string& key) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT v FROM kv WHERE k=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT v FROM kv WHERE k=?");
   q.bind(1, key);
   return q.step() ? q.text(0) : std::string();
 }
 
 void Store::kvSet(const std::string& key, const std::string& value) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Batch tx(*this);
   Stmt st(db_, "INSERT OR REPLACE INTO kv(k,v) VALUES(?,?)");
   st.bind(1, key).bind(2, value).run();
+  tx.commit();
 }
 
 // ------------------------------------------------------------------- JSON
+
+// A group's "read" (the server's, from history) means someone read it: shown
+// as read only when every other member did (Sup queries.cpp). The members as
+// last fetched; unknown (0) = no such check.
+#define WA_GROUP_STATUS(fromMe, status, chat, id)                                                       \
+  "CASE WHEN " fromMe "=1 AND " status ">=4 AND gm.members>1 AND (SELECT COUNT(*) FROM receipts r WHERE " \
+  "r.chat=" chat " AND r.id=" id " AND r.status>=4) < gm.members-1 THEN 3 ELSE " status " END"
 
 static const char* kChatSelect = R"sql(
 SELECT c.jid,
   COALESCE(NULLIF(c.name,''), NULLIF(ct.name,''), NULLIF(ct.notify,''), NULLIF(ct.verified,'')) AS title,
   c.is_group, c.unread, c.last_ts, c.last_id, c.last_from_me, c.last_sender, c.last_preview, c.last_kind,
   c.last_status, c.archived, c.pinned, c.muted_until, c.ephemeral, c.read_only,
-  (SELECT COALESCE(NULLIF(s.name,''), NULLIF(s.notify,'')) FROM contacts s WHERE s.jid=c.last_sender)
-FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid
+  (SELECT COALESCE(NULLIF(s.name,''), NULLIF(s.notify,'')) FROM contacts s WHERE s.jid=c.last_sender),
+)sql" WA_GROUP_STATUS("c.last_from_me", "c.last_status", "c.jid", "c.last_id") R"sql(
+FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid LEFT JOIN groups_meta gm ON gm.jid = c.jid
 )sql";
 
 void Store::writeChat(Stmt& q, Json& j) {
@@ -605,20 +1399,21 @@ void Store::writeChat(Stmt& q, Json& j) {
   j.opt("lastId", q.text(5)).kvb("lastFromMe", q.num(6) != 0);
   const std::string sender = q.text(7);
   if (!sender.empty()) j.kv("lastSender", q.isNull(16) ? phoneOf(sender) : q.text(16));
-  j.kv("preview", q.text(8)).opt("lastKind", q.text(9)).kv("lastStatus", q.num(10));
+  j.kv("preview", q.text(8)).opt("lastKind", q.text(9)).kv("lastStatus", q.num(17));
   j.kvb("archived", q.num(11) != 0).kvb("pinned", q.num(12) != 0).opt("mutedUntil", q.num(13));
   j.opt("ephemeral", q.num(14)).optb("readOnly", q.num(15) != 0);
   j.end();
 }
 
 std::string Store::chatsJson(bool archived, int offset, int limit, const std::string& search) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Read rd(*this);
   std::string sql = std::string(kChatSelect) + " WHERE c.archived=?1 AND (c.last_ts > 0 OR c.is_group=1)";
-  if (!search.empty()) sql += " AND (title LIKE ?4 OR c.jid LIKE ?4)";
+  // Any case, Cyrillic too, ё = е; what is typed is taken literally (% _).
+  if (!search.empty()) sql += " AND (wa_fold(title) LIKE ?4 ESCAPE '\\' OR c.jid LIKE ?4 ESCAPE '\\')";
   sql += " ORDER BY c.pinned DESC, c.last_ts DESC LIMIT ?2 OFFSET ?3";
-  Stmt q(db_, sql.c_str());
+  Stmt q(rd.db(), sql.c_str());
   q.bind(1, archived).bind(2, limit > 0 ? limit : 500).bind(3, offset);
-  if (!search.empty()) q.bind(4, "%" + search + "%");
+  if (!search.empty()) q.bind(4, containsPattern(search));
   Json j;
   j.arr();
   while (q.step()) writeChat(q, j);
@@ -627,12 +1422,12 @@ std::string Store::chatsJson(bool archived, int offset, int limit, const std::st
 }
 
 std::string Store::chatJson(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, (std::string(kChatSelect) + " WHERE c.jid=?").c_str());
+  Read rd(*this);
+  Stmt q(rd.db(), (std::string(kChatSelect) + " WHERE c.jid=?").c_str());
   q.bind(1, jid);
   Json j;
   if (q.step()) writeChat(q, j);
-  else j.obj().kv("jid", jid).kv("title", displayName(jid)).kvb("group", jid.find("@g.us") != std::string::npos).end();
+  else j.obj().kv("jid", jid).kv("title", displayNameOn(rd.db(), jid)).kvb("group", isGroupJid(jid)).end();
   return j.take();
 }
 
@@ -642,11 +1437,18 @@ SELECT m.chat, m.id, m.from_me, m.sender, m.push_name, m.ts, m.kind, m.text, m.s
   m.height, m.seconds, m.size, m.file_name, m.animated, m.lottie, m.thumb, m.waveform, m.extra, m.mentions,
   m.media_path,
   (SELECT COALESCE(NULLIF(s.name,''), NULLIF(s.notify,''), NULLIF(s.verified,'')) FROM contacts s WHERE s.jid=m.sender),
-  (SELECT COALESCE(NULLIF(q.name,''), NULLIF(q.notify,'')) FROM contacts q WHERE q.jid=m.quoted_sender)
+  (SELECT COALESCE(NULLIF(q.name,''), NULLIF(q.notify,'')) FROM contacts q WHERE q.jid=m.quoted_sender),
+  qm.from_me, qm.sender, qm.text, qm.kind,
+  (SELECT COALESCE(NULLIF(s.name,''), NULLIF(s.notify,''), NULLIF(s.verified,'')) FROM contacts s WHERE s.jid=qm.sender),
+  qm.push_name, m.album, m.send_error,
+)sql" WA_GROUP_STATUS("m.from_me", "m.status", "m.chat", "m.id") R"sql(,
+  qm.edited
 FROM messages m
+LEFT JOIN messages qm ON qm.chat = m.chat AND qm.id = m.quoted_id
+LEFT JOIN groups_meta gm ON gm.jid = m.chat
 )sql";
 
-void Store::writeMessage(Stmt& q, Json& j) {
+void Store::writeMessage(sqlite3* db, Stmt& q, Json& j) {
   const std::string chat = q.text(0), id = q.text(1);
   j.obj().kv("chat", chat).kv("id", id).kvb("fromMe", q.num(2) != 0);
   const std::string sender = q.text(3);
@@ -657,15 +1459,35 @@ void Store::writeMessage(Stmt& q, Json& j) {
     if (name.empty()) name = phoneOf(sender);
     j.kv("senderName", name);
   }
-  j.kv("ts", q.num(5)).kv("kind", q.text(6)).opt("text", q.text(7)).kv("status", q.num(8));
+  j.kv("ts", q.num(5)).kv("kind", q.text(6)).opt("text", q.text(7)).kv("status", q.num(40));
   j.optb("forwarded", q.num(9) != 0).optb("edited", q.num(10) != 0).optb("starred", q.num(11) != 0);
   j.optb("viewOnce", q.num(12) != 0);
   const std::string quotedId = q.text(13);
   if (!quotedId.empty()) {
-    const std::string qs = q.text(14);
-    j.key("quoted").obj().kv("id", quotedId).opt("sender", qs);
-    if (!qs.empty()) j.kv("senderName", q.isNull(31) ? phoneOf(qs) : q.text(31));
-    j.opt("text", q.text(15)).opt("kind", q.text(16)).end();
+    // The quoted message as stored when we have it (its author, its edits),
+    // else what the reply carried (Sup queries.cpp).
+    const bool stored = !q.isNull(32);
+    bool fromMe = false;
+    std::string qs, name;
+    if (stored) {
+      fromMe = q.num(32) != 0;
+      if (!fromMe) {
+        qs = q.text(33);
+        name = q.text(36);
+        if (name.empty()) name = q.text(37);
+      }
+    } else {
+      qs = q.text(14);
+      fromMe = qs.empty();  // ours is kept as "" (Client::fixRow)
+      name = q.text(31);
+    }
+    if (!qs.empty() && name.empty()) name = phoneOf(qs);
+    std::string text = q.text(15), kindName = q.text(16);
+    if (stored && (text.empty() || q.num(41) != 0)) text = q.text(34);
+    if (stored && kindName.empty()) kindName = q.text(35);
+    j.key("quoted").obj().kv("id", quotedId).optb("fromMe", fromMe).opt("sender", qs);
+    if (!qs.empty()) j.kv("senderName", name);
+    j.opt("text", text).opt("kind", kindName).end();
   }
   const std::string mime = q.text(17);
   const wa::Bytes thumb = q.blob(25);
@@ -687,10 +1509,11 @@ void Store::writeMessage(Stmt& q, Json& j) {
   if (!extra.empty()) j.key("extra").raw(extra);
   const std::string mentions = q.text(28);
   if (!mentions.empty()) j.key("mentions").raw(mentions);
+  j.opt("album", q.text(38)).opt("sendError", q.text(39));
 
   // reactions: emoji -> count, and ours
-  Stmt r(db_, "SELECT emoji, COUNT(*), MAX(sender='') FROM reactions WHERE chat=? AND id=? GROUP BY emoji "
-              "ORDER BY COUNT(*) DESC");
+  Stmt r(db, "SELECT emoji, COUNT(*), MAX(sender='') FROM reactions WHERE chat=? AND id=? GROUP BY emoji "
+             "ORDER BY COUNT(*) DESC");
   r.bind(1, chat).bind(2, id);
   bool any = false;
   while (r.step()) {
@@ -705,44 +1528,110 @@ void Store::writeMessage(Stmt& q, Json& j) {
 }
 
 std::string Store::messagesJson(const std::string& chat, int64_t beforeTs, const std::string& beforeId, int limit) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Read rd(*this);
   std::string sql = std::string(kMessageSelect) + " WHERE m.chat=?1";
   if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.id < ?3))";
   sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?4";
-  Stmt q(db_, sql.c_str());
+  Stmt q(rd.db(), sql.c_str());
   q.bind(1, chat).bind(4, limit > 0 ? limit : 40);
   if (beforeTs > 0) q.bind(2, beforeTs).bind(3, beforeId);
   Json j;
   j.arr();
-  while (q.step()) writeMessage(q, j);
+  while (q.step()) writeMessage(rd.db(), q, j);
   j.end();
   return j.take();
 }
 
+namespace {
+
+// Rows written one by one, joined in the order wanted.
+std::string joinedArray(const std::vector<std::string>& parts) {
+  Json j;
+  j.arr();
+  for (const std::string& p : parts) j.raw(p);
+  j.end();
+  return j.take();
+}
+
+}  // namespace
+
+std::string Store::messagesAfterJson(const std::string& chat, int64_t afterTs, const std::string& afterId, int limit) {
+  Read rd(*this);
+  Stmt q(rd.db(), (std::string(kMessageSelect) +
+                   " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)) ORDER BY m.ts, m.id LIMIT ?4")
+                      .c_str());
+  q.bind(1, chat).bind(2, afterTs).bind(3, afterId).bind(4, limit > 0 ? limit : 40);
+  std::vector<std::string> rows;
+  while (q.step()) {
+    Json one;
+    writeMessage(rd.db(), q, one);
+    rows.push_back(one.take());
+  }
+  std::reverse(rows.begin(), rows.end());
+  return joinedArray(rows);
+}
+
+std::string Store::messagesAroundJson(const std::string& chat, const std::string& id, int before, int after) {
+  Read rd(*this);
+  int64_t ts = 0;
+  {
+    Stmt at(rd.db(), "SELECT ts FROM messages WHERE chat=? AND id=?");
+    at.bind(1, chat).bind(2, id);
+    if (!at.step()) return "[]";
+    ts = at.num(0);
+  }
+  std::vector<std::string> rows;
+  {
+    Stmt newer(rd.db(), (std::string(kMessageSelect) +
+                         " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)) ORDER BY m.ts, m.id LIMIT ?4")
+                            .c_str());
+    newer.bind(1, chat).bind(2, ts).bind(3, id).bind(4, std::max(after, 0));
+    while (newer.step()) {
+      Json one;
+      writeMessage(rd.db(), newer, one);
+      rows.push_back(one.take());
+    }
+    std::reverse(rows.begin(), rows.end());
+  }
+  Stmt older(rd.db(), (std::string(kMessageSelect) +
+                       " WHERE m.chat=?1 AND (m.ts < ?2 OR (m.ts = ?2 AND m.id <= ?3)) ORDER BY m.ts DESC, m.id DESC"
+                       " LIMIT ?4")
+                          .c_str());
+  older.bind(1, chat).bind(2, ts).bind(3, id).bind(4, std::max(before, 0) + 1);
+  while (older.step()) {
+    Json one;
+    writeMessage(rd.db(), older, one);
+    rows.push_back(one.take());
+  }
+  return joinedArray(rows);
+}
+
 std::string Store::messageJson(const std::string& chat, const std::string& id) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, (std::string(kMessageSelect) + " WHERE m.chat=? AND m.id=?").c_str());
+  Read rd(*this);
+  Stmt q(rd.db(), (std::string(kMessageSelect) + " WHERE m.chat=? AND m.id=?").c_str());
   q.bind(1, chat).bind(2, id);
   Json j;
-  if (q.step()) writeMessage(q, j);
+  if (q.step()) writeMessage(rd.db(), q, j);
   else j.null();
   return j.take();
 }
 
 std::string Store::contactsJson(const std::string& search) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  Read rd(*this);
   std::string sql =
       "SELECT jid, name, notify, verified, status FROM contacts WHERE jid LIKE '%@s.whatsapp.net'"
       " AND (COALESCE(name,'') <> '' OR COALESCE(notify,'') <> '' OR COALESCE(verified,'') <> '')";
-  if (!search.empty()) sql += " AND (name LIKE ?1 OR notify LIKE ?1 OR verified LIKE ?1 OR jid LIKE ?1)";
+  if (!search.empty())
+    sql += " AND (wa_fold(name) LIKE ?1 ESCAPE '\\' OR wa_fold(notify) LIKE ?1 ESCAPE '\\' OR"
+           " wa_fold(verified) LIKE ?1 ESCAPE '\\' OR jid LIKE ?1 ESCAPE '\\')";
   sql += " ORDER BY COALESCE(name,'') = '', COALESCE(NULLIF(name,''), NULLIF(verified,''), notify) COLLATE NOCASE";
-  Stmt q(db_, sql.c_str());
-  if (!search.empty()) q.bind(1, "%" + search + "%");
+  Stmt q(rd.db(), sql.c_str());
+  if (!search.empty()) q.bind(1, containsPattern(search));
   Json j;
   j.arr();
   while (q.step()) {
     const std::string jid = q.text(0);
-    j.obj().kv("jid", jid).kv("title", displayName(jid)).kv("phoneNumber", phoneOf(jid));
+    j.obj().kv("jid", jid).kv("title", displayNameOn(rd.db(), jid)).kv("phoneNumber", phoneOf(jid));
     j.opt("name", q.text(1)).opt("notify", q.text(2)).opt("verifiedName", q.text(3)).opt("status", q.text(4));
     j.end();
   }
@@ -751,11 +1640,11 @@ std::string Store::contactsJson(const std::string& search) {
 }
 
 std::string Store::contactJson(const std::string& jid) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  Stmt q(db_, "SELECT lid, phone, name, notify, verified, status FROM contacts WHERE jid=?");
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT lid, phone, name, notify, verified, status FROM contacts WHERE jid=?");
   q.bind(1, jid);
   Json j;
-  j.obj().kv("jid", jid).kv("title", displayName(jid));
+  j.obj().kv("jid", jid).kv("title", displayNameOn(rd.db(), jid));
   if (q.step()) {
     j.opt("lid", q.text(0)).opt("phone", q.text(1)).opt("name", q.text(2)).opt("notify", q.text(3));
     j.opt("verifiedName", q.text(4)).opt("status", q.text(5));
@@ -763,6 +1652,306 @@ std::string Store::contactJson(const std::string& jid) {
   if (jid.find("@s.whatsapp.net") != std::string::npos) j.kv("phoneNumber", phoneOf(jid));
   j.end();
   return j.take();
+}
+
+// --------------------------------------------------------------- searches
+
+namespace {
+
+// Each word a quoted prefix ("word"*): what was typed is never FTS syntax
+// (Sup queries.cpp search); ё as е, as the index has it. "" = nothing to look for.
+std::string ftsQuery(const std::string& query) {
+  std::string out, word;
+  auto flush = [&] {
+    std::string w;
+    bool letters = false;
+    for (char c : word) {
+      if (c == '"') continue;
+      if (static_cast<unsigned char>(c) >= 0x80 || std::isalnum(static_cast<unsigned char>(c))) letters = true;
+      w += c;
+    }
+    word.clear();
+    if (!letters) return;
+    // ё/Ё -> е/Е
+    std::string folded;
+    for (size_t i = 0; i < w.size(); ++i) {
+      if (i + 1 < w.size() && w[i] == '\xD1' && w[i + 1] == '\x91') folded += "\xD0\xB5", ++i;
+      else if (i + 1 < w.size() && w[i] == '\xD0' && w[i + 1] == '\x81') folded += "\xD0\x95", ++i;
+      else folded += w[i];
+    }
+    if (!out.empty()) out += ' ';
+    out += '"' + folded + "\"*";
+  };
+  for (char c : query) {
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r') flush();
+    else word += c;
+  }
+  flush();
+  return out;
+}
+
+}  // namespace
+
+std::string Store::searchMessagesJson(const std::string& query, const std::string& chat, int limit, int64_t beforeTs,
+                                      const std::string& beforeId) {
+  const std::string fts = ftsQuery(query);
+  if (fts.empty()) return "[]";
+  Read rd(*this);
+  std::string sql = R"sql(
+SELECT m.chat, m.id, m.ts, m.from_me, m.sender, m.kind, m.text, m.push_name,
+  COALESCE(NULLIF(c.name,''), NULLIF(ct.name,''), NULLIF(ct.notify,''), NULLIF(ct.verified,'')),
+  (SELECT COALESCE(NULLIF(s.name,''), NULLIF(s.notify,''), NULLIF(s.verified,'')) FROM contacts s WHERE s.jid=m.sender)
+FROM messages_fts f JOIN messages m ON m.rowid = f.rowid
+LEFT JOIN chats c ON c.jid = m.chat LEFT JOIN contacts ct ON ct.jid = m.chat
+WHERE messages_fts MATCH ?1 AND m.kind <> 'deleted'
+)sql";
+  if (!chat.empty()) sql += " AND m.chat = ?3";
+  if (beforeTs > 0) sql += " AND (m.ts < ?4 OR (m.ts = ?4 AND m.id < ?5))";
+  sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?2";
+  Stmt q(rd.db(), sql.c_str());
+  q.bind(1, fts).bind(2, limit > 0 ? limit : 50);
+  if (!chat.empty()) q.bind(3, chat);
+  if (beforeTs > 0) q.bind(4, beforeTs).bind(5, beforeId);
+  Json j;
+  j.arr();
+  while (q.step()) {
+    const std::string jid = q.text(0), sender = q.text(4);
+    j.obj().kv("chat", jid).kv("title", q.isNull(8) ? phoneOf(jid) : q.text(8)).kvb("group", isGroupJid(jid));
+    j.kv("id", q.text(1)).kv("ts", q.num(2)).kvb("fromMe", q.num(3) != 0);
+    if (!sender.empty()) {
+      std::string name = q.text(9);
+      if (name.empty()) name = q.text(7);
+      if (name.empty()) name = phoneOf(sender);
+      j.kv("sender", sender).kv("senderName", name);
+    }
+    j.kv("kind", q.text(5)).kv("text", q.text(6)).end();
+  }
+  j.end();
+  return j.take();
+}
+
+std::string Store::chatMediaJson(const std::string& chat, const std::string& kind, int64_t beforeTs,
+                                 const std::string& beforeId, int limit) {
+  // Sup queries.cpp chatMedia: photos, videos, files, audio, links; photos
+  // and videos together for the viewer's arrows.
+  std::string where;
+  if (kind == "photos") where = "m.kind = 'image'";
+  else if (kind == "videos") where = "m.kind IN ('video', 'gif', 'ptv')";
+  else if (kind == "files") where = "m.kind = 'document'";
+  else if (kind == "audio") where = "m.kind IN ('audio', 'ptt')";
+  else if (kind == "links")
+    where = "m.kind = 'text' AND (m.text LIKE '%http://%' OR m.text LIKE '%https://%' OR m.text LIKE '%www.%')";
+  else where = "m.kind IN ('image', 'video', 'gif')";
+  Read rd(*this);
+  std::string sql = std::string(kMessageSelect) + " WHERE m.chat=?1 AND " + where;
+  if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.id < ?3))";
+  sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?4";
+  Stmt q(rd.db(), sql.c_str());
+  q.bind(1, chat).bind(4, limit > 0 ? limit : 60);
+  if (beforeTs > 0) q.bind(2, beforeTs).bind(3, beforeId);
+  Json j;
+  j.arr();
+  while (q.step()) writeMessage(rd.db(), q, j);
+  j.end();
+  return j.take();
+}
+
+std::string Store::receiptsJson(const std::string& chat, const std::string& id) {
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT participant, status, ts FROM receipts WHERE chat=? AND id=? ORDER BY status DESC, ts");
+  q.bind(1, chat).bind(2, id);
+  Json j;
+  j.arr();
+  while (q.step()) {
+    const std::string jid = q.text(0);
+    j.obj().kv("jid", jid).kv("name", displayNameOn(rd.db(), jid)).kv("status", q.num(1)).kv("ts", q.num(2)).end();
+  }
+  j.end();
+  return j.take();
+}
+
+// -------------------------------------------------------------- backfills
+
+namespace {
+
+int64_t kvNum(sqlite3* db, const char* key, int64_t fallback) {
+  Stmt q(db, "SELECT v FROM kv WHERE k=?");
+  q.bind(1, key);
+  if (!q.step() || q.isNull(0)) return fallback;
+  return std::atoll(q.text(0).c_str());
+}
+
+}  // namespace
+
+// The full-text index of rows stored before schema v3: 2000 rowids a chunk
+// (Sup roadmap Task 4.4), the triggers following the rest meanwhile.
+bool Store::backfillIndex() {
+  Batch tx(*this);
+  const int64_t upto = kvNum(db_, "store.fts.upto", 0);
+  const int64_t cursor = kvNum(db_, "store.fts.cursor", upto);
+  if (cursor >= upto) {
+    tx.commit();
+    return false;
+  }
+  const int64_t to = std::min(upto, cursor + 2000);
+  Stmt st(db_, "INSERT INTO messages_fts(rowid, text) SELECT rowid, " WA_FOLD_YO("text")
+               " FROM messages WHERE rowid > ?1 AND rowid <= ?2 AND text <> ''");
+  st.bind(1, cursor).bind(2, to).run();
+  Stmt k(db_, "UPDATE kv SET v=? WHERE k='store.fts.cursor'");
+  k.bind(1, std::to_string(to)).run();
+  tx.commit();
+  return to < upto;
+}
+
+// Messages stored by earlier cores, read again from their WebMessageInfo
+// (Sup schema.cpp toV5..toV7): album messages are dropped and album members
+// get their album; templates, interactive messages and placeholders stored
+// as unsupported get their content; group messages from history that have
+// the group as their author get the participant (a LID mapped through the
+// contacts' lid) and its push name. 500 rows a chunk.
+bool Store::backfillMessages(std::vector<std::string>& changed) {
+  Batch tx(*this);
+  const int64_t upto = kvNum(db_, "store.reparse.upto", 0);
+  const int64_t cursor = kvNum(db_, "store.reparse.cursor", upto);
+  if (cursor >= upto) {
+    tx.commit();
+    return false;
+  }
+  const int64_t to = std::min(upto, cursor + 500);
+  struct Row {
+    std::string chat, id, kind, sender;
+    bool fromMe = false;
+    wa::Bytes proto;
+  };
+  std::vector<Row> rows;
+  {
+    Stmt q(db_, "SELECT chat, id, kind, COALESCE(sender,''), from_me, proto FROM messages WHERE rowid > ?1 AND"
+                " rowid <= ?2 AND proto IS NOT NULL AND (kind IN ('unsupported', 'image', 'video', 'gif', 'ptv') OR"
+                " (chat LIKE '%@g.us' AND from_me = 0 AND COALESCE(sender,'') IN ('', chat)))");
+    q.bind(1, cursor).bind(2, to);
+    while (q.step()) rows.push_back(Row{q.text(0), q.text(1), q.text(2), q.text(3), q.num(4) != 0, q.blob(5)});
+  }
+  std::set<std::string> touched;
+  for (const Row& r : rows) {
+    proto::WebMessageInfo info;
+    if (!info.ParseFromArray(r.proto.data(), static_cast<int>(r.proto.size()))) continue;
+    if (info.has_message() && isAlbumParent(info.message())) {
+      for (const char* sql : {"DELETE FROM messages WHERE chat=? AND id=?", "DELETE FROM reactions WHERE chat=? AND id=?",
+                              "DELETE FROM receipts WHERE chat=? AND id=?"}) {
+        Stmt d(db_, sql);
+        d.bind(1, r.chat).bind(2, r.id).run();
+      }
+      touched.insert(r.chat);
+      continue;
+    }
+    if (info.has_message()) {
+      const std::string album = albumOf(info.message());
+      if (!album.empty()) {
+        Stmt a(db_, "UPDATE messages SET album=?3 WHERE chat=?1 AND id=?2 AND album IS NULL");
+        a.bind(1, r.chat).bind(2, r.id).bind(3, album).run();
+      }
+    }
+    std::string sender = r.sender;
+    if (isGroupJid(r.chat) && !r.fromMe && (sender.empty() || sender == r.chat)) {
+      // Live messages carry the author in the key; history ones in
+      // WebMessageInfo.participant.
+      std::string who = !info.key().participant().empty() ? info.key().participant() : info.participant();
+      if (!who.empty()) {
+        who = wa::binary::jidNormalizedUser(who);
+        if (wa::binary::isLidUser(who)) {
+          Stmt c(db_, "SELECT jid FROM contacts WHERE lid=? LIMIT 1");
+          c.bind(1, who);
+          if (c.step()) who = c.text(0);
+        }
+        sender = who;
+        Stmt s(db_, "UPDATE messages SET sender=?3, push_name=COALESCE(NULLIF(push_name,''), NULLIF(?4,'')) "
+                    "WHERE chat=?1 AND id=?2");
+        s.bind(1, r.chat).bind(2, r.id).bind(3, who).bind(4, info.pushname()).run();
+        if (!info.pushname().empty()) {
+          Stmt ins(db_, "INSERT OR IGNORE INTO contacts(jid) VALUES(?)");
+          ins.bind(1, who).run();
+          Stmt n(db_, "UPDATE contacts SET notify=?2 WHERE jid=?1 AND COALESCE(notify,'') = ''");
+          n.bind(1, who).bind(2, info.pushname()).run();
+        }
+        Stmt l(db_, "UPDATE chats SET last_sender=?3 WHERE jid=?1 AND last_id=?2");
+        l.bind(1, r.chat).bind(2, r.id).bind(3, who).run();
+        touched.insert(r.chat);
+      }
+    }
+    if (r.kind == kind::Unsupported) {
+      const MessageRow n = makeRow(wa::WAMessage::fromProto(info), r.chat, sender);
+      if (n.kind != kind::Unsupported) {
+        Stmt u(db_, "UPDATE messages SET kind=?3, text=?4, mime=?5, width=?6, height=?7, seconds=?8, size=?9, "
+                    "file_name=?10, animated=?11, lottie=?12, thumb=COALESCE(?13, thumb), waveform=COALESCE(?14, waveform), "
+                    "extra=?15, mentions=?16, quoted_id=?17, quoted_sender=?18, quoted_text=?19, quoted_kind=?20, "
+                    "album=COALESCE(?21, album) WHERE chat=?1 AND id=?2 AND kind='unsupported'");
+        u.bind(1, r.chat).bind(2, r.id).bind(3, n.kind).bind(4, n.text).bind(5, n.mime);
+        u.bind(6, static_cast<int64_t>(n.width)).bind(7, static_cast<int64_t>(n.height));
+        u.bind(8, static_cast<int64_t>(n.seconds)).bind(9, static_cast<int64_t>(n.size)).bind(10, n.fileName);
+        u.bind(11, n.animated).bind(12, n.lottie).bindBlob(13, n.thumb.data(), n.thumb.size());
+        u.bindBlob(14, n.waveform.data(), n.waveform.size()).bind(15, n.extraJson).bind(16, n.mentionsJson);
+        u.bind(17, n.quotedId).bind(18, n.quotedSender).bind(19, n.quotedText).bind(20, n.quotedKind);
+        u.bindText(21, n.album).run();
+        touched.insert(r.chat);
+      }
+    }
+  }
+  for (const std::string& chat : touched) refreshLast(chat);
+  Stmt k(db_, "UPDATE kv SET v=? WHERE k='store.reparse.cursor'");
+  k.bind(1, std::to_string(to)).run();
+  tx.commit();
+  changed.insert(changed.end(), touched.begin(), touched.end());
+  return to < upto;
+}
+
+bool Store::backfillChunk(std::vector<std::string>* changedChats) {
+  std::vector<std::string> changed;
+  bool more = backfillMessages(changed);
+  if (!more) more = backfillIndex();
+  if (changedChats) changedChats->insert(changedChats->end(), changed.begin(), changed.end());
+  return more;
+}
+
+void Store::startBackfill(std::function<void(const std::vector<std::string>&)> onChats) {
+  stopBackfill();
+  {
+    std::lock_guard<std::mutex> lk(backfillMtx_);
+    backfillStop_ = false;
+  }
+  backfill_ = std::thread([this, onChats = std::move(onChats)] {
+    try {
+      for (;;) {
+        {
+          // Between chunks the app's own work goes first.
+          std::unique_lock<std::mutex> lk(backfillMtx_);
+          if (backfillCv_.wait_for(lk, std::chrono::milliseconds(30), [this] { return backfillStop_; })) return;
+        }
+        std::vector<std::string> chats;
+        const bool more = backfillChunk(&chats);
+        if (!chats.empty() && onChats) {
+          std::sort(chats.begin(), chats.end());
+          chats.erase(std::unique(chats.begin(), chats.end()), chats.end());
+          std::vector<std::string> json;
+          for (const std::string& c : chats)
+            if (chatExists(c)) json.push_back(chatJson(c));
+          onChats(json);
+        }
+        if (!more) return;
+      }
+    } catch (const std::exception& e) {
+      // A full disk, a corrupt row: tried again at the next start.
+      wa::log::warn(std::string("store backfill stopped: ") + e.what());
+    }
+  });
+}
+
+void Store::stopBackfill() {
+  {
+    std::lock_guard<std::mutex> lk(backfillMtx_);
+    backfillStop_ = true;
+  }
+  backfillCv_.notify_all();
+  if (backfill_.joinable()) backfill_.join();
 }
 
 }  // namespace wacore
