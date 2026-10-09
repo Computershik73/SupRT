@@ -107,7 +107,9 @@
            кодовую страницу ANSI машины сборки, и всё, чего в ней нет («─», а на
            не-русской Windows и кириллица), становится «?». /utf-8 - напрямую.
            У VS2013 (WP8.1) QStringLiteral - L"текст", файл с BOM, и это верно и так. -->
-      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <!-- /bigobj: сгенерированный XamlTypeInfo.g.cpp со всеми страницами в отладочной
+           сборке x64 перерастает 65 279 секций объектного файла (C1128). -->
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(WaNativeDir)out\$(WaNativeArch);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>

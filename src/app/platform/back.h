@@ -26,4 +26,9 @@ void attach(Windows::UI::Xaml::Controls::Frame ^frame);
 void setPageHandler(const std::function<bool ()> &handler);
 void clearPageHandler();
 
+// Стрелка Windows 10 - заново по Frame.CanGoBack. После правки BackStack
+// (переход на вход или в список с очисткой истории): Navigated уже прошёл,
+// когда назад ещё было куда.
+void update();
+
 }} // namespace WhatsApp::Back

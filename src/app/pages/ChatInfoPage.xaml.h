@@ -1,0 +1,30 @@
+﻿#pragma once
+
+// Сведения о собеседнике или группе (Pages/ChatInfoPage.xaml.cs C#).
+// Параметр перехода - jid. Состояние, загрузка и действия - в ChatInfoView
+// (client/chatinfoview.h); здесь - объект на время показа, цвет квадрата
+// под буквами, подтверждения очистки и удаления и уход в список после
+// удаления.
+//
+// Открывается со страницы чата (заголовок и пункт «сведения» её меню):
+// Frame->Navigate(TypeName(ChatInfoPage::typeid), jid).
+
+#include "pages/ChatInfoPage.g.h"
+
+namespace WhatsApp
+{
+    public ref class ChatInfoPage sealed
+    {
+    public:
+        ChatInfoPage();
+
+    protected:
+        virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs ^e) override;
+        virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs ^e) override;
+
+    private:
+        void OnClear(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnDelete(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void toChats();
+    };
+}

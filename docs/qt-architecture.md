@@ -26,6 +26,7 @@ src/core/     обычный Qt (QtCore), без WinRT — запрещено с
                 WhatsApp и ссылки), names
   log/          журнал (LocalState\whatsapp.log, формат как у C#)
   settings/     настройки (QSettings ini в LocalState) + разовый перенос из LocalSettings
+  net/          proxyaddress (адрес прокси, вставленный целиком: схема, логин, [v6]:порт)
   media/        webp, stickeranim (WebP-анимация, Lottie), unzip (zlib из Qt), qr
 src/client/   то, к чему привязывается XAML: QObject-фасады и модели
   session       WaSession — контекст "wa" (q:Q.Context="wa")

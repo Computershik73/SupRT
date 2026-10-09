@@ -732,9 +732,14 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
         return;
     messages_->setBusy(id, true);
     ChatSession *self = this;
-    client_->downloadMedia(m->chat.isEmpty() ? jid_ : m->chat, id, this, [self, id, done, failure](const Reply &r) {
+    const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
+    const bool photo = m->kind == QLatin1String("image");
+    client_->downloadMedia(chat, id, this, [self, chat, id, photo, done, failure](const Reply &r) {
         self->messages_->setBusy(id, false);
         if (!r.ok || r.text().isEmpty()) {
+            // Обрыв связи - не приговор фото: после переподключения пусть качается.
+            if (photo && self->client_->isOpen())
+                self->session_->notePhotoFailed(chat, id);
             if (failure.isEmpty())
                 Log::write(QStringLiteral("chat"), QStringLiteral("фото не скачалось: ") + r.error);
             else
@@ -785,13 +790,14 @@ void ChatSession::wantPhoto(const QString &id)
     // Превью в сообщении крошечное (JPEG на пару килобайт), и на нём одном
     // фотография выглядит мылом - качаем саму, если разрешено и есть связь.
     // Каждую - один раз за открытие: неудача не повторяется на каждой
-    // перестройке пузыря.
+    // перестройке пузыря, а сама - и при следующих открытиях
+    // (WaSession::photoFailed).
     const MessageRow *m = messages_->find(id);
     if (!m || m->kind != QLatin1String("image") || !m->mediaPath.isEmpty() || m->busy)
         return;
     if (!session_->settings() || !session_->settings()->autoPhotos() || !client_->isOpen())
         return;
-    if (photosAsked_.contains(id))
+    if (photosAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
         return;
     photosAsked_.insert(id);
     downloadMedia(id, std::function<void (const QString &)>(), QString());

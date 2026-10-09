@@ -130,13 +130,16 @@ QByteArray WaClient::options(const QString &device, bool detailedLog, bool markO
     return json::compact(o);
 }
 
-void WaClient::applyNetwork(const QString &proxyUrl, int tlsBackend)
+QString WaClient::applyNetwork(const QString &proxyUrl, int tlsBackend)
 {
     if (!coreLoaded())
-        return;
+        return QString();
     const QByteArray url = proxyUrl.toUtf8();
     core().wa_set_proxy_url(url.constData());
+    // Сразу после вызова и на том же потоке: так устроен wa_last_error.
+    const QString problem = coreError();
     core().wa_set_tls_backend(tlsBackend);
+    return problem;
 }
 
 bool WaClient::start(const QString &dataDir, const QByteArray &opts)
@@ -192,8 +195,14 @@ void WaClient::deliver(const QJsonObject &e)
             registered_ = true;
         } else if (state_ == QLatin1String("logged_out")) {
             // Ядро уже стёрло сессию; старый код недействителен - ждём новый.
+            // Своей учётной записи больше нет: настройки не должны показывать
+            // отвязанную как текущую.
             registered_ = false;
             qr_.clear();
+            if (!me_.isEmpty()) {
+                me_ = QJsonObject();
+                Q_EMIT meChanged();
+            }
         }
         Q_EMIT stateChanged(state_);
     } else if (type == QLatin1String("qr")) {

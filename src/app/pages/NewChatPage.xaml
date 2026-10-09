@@ -1,0 +1,24 @@
+<Page
+    x:Class="WhatsApp.NewChatPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Переписка с номером, которого нет в списке (Pages/NewChatPage.xaml
+        C#). DataContext - NewChatView (client/newchatview.h): сначала
+        сервер говорит, есть ли у номера WhatsApp, потом открывается чат.
+    -->
+    <StackPanel>
+        <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+        <TextBlock Text="новый чат" Style="{StaticResource PageTitleStyle}" Margin="19,4,0,0" />
+
+        <StackPanel Margin="19,20,19,0">
+            <TextBlock Style="{StaticResource HintStyle}"
+                       Text="Номер с кодом страны. Если у номера есть WhatsApp, откроется переписка." />
+            <TextBox Margin="0,8,0,0" PlaceholderText="+7 900 123-45-67" InputScope="TelephoneNumber"
+                     Text="{Binding phone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <Button Content="открыть" Margin="0,8,0,0" Command="{Binding open}" />
+            <TextBlock Text="{Binding result}" Style="{StaticResource HintStyle}" Margin="0,12,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Page>

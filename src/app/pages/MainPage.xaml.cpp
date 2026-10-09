@@ -3,7 +3,10 @@
 
 #include "pages/AboutPage.xaml.h"
 #include "pages/ChatPage.xaml.h"
-#include "pages/StubPage.xaml.h"
+#include "pages/LogPage.xaml.h"
+#include "pages/NewChatPage.xaml.h"
+#include "pages/NewGroupPage.xaml.h"
+#include "pages/SettingsPage.xaml.h"
 #include "platform/back.h"
 
 #include "chatlistmodel.h"
@@ -171,17 +174,17 @@ void MainPage::OnSearch(Object ^, RoutedEventArgs ^)
 
 void MainPage::OnNewChat(Object ^, RoutedEventArgs ^)
 {
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"новый чат"));
+    this->Frame->Navigate(TypeName(NewChatPage::typeid));
 }
 
 void MainPage::OnNewGroup(Object ^, RoutedEventArgs ^)
 {
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"новая группа"));
+    this->Frame->Navigate(TypeName(NewGroupPage::typeid));
 }
 
 void MainPage::OnSettings(Object ^, RoutedEventArgs ^)
 {
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"настройки"));
+    this->Frame->Navigate(TypeName(SettingsPage::typeid));
 }
 
 void MainPage::OnRefresh(Object ^, RoutedEventArgs ^)
@@ -192,7 +195,7 @@ void MainPage::OnRefresh(Object ^, RoutedEventArgs ^)
 
 void MainPage::OnLog(Object ^, RoutedEventArgs ^)
 {
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"журнал"));
+    this->Frame->Navigate(TypeName(LogPage::typeid));
 }
 
 void MainPage::OnAbout(Object ^, RoutedEventArgs ^)

@@ -29,6 +29,8 @@ QString chatTime(qint64 seconds);
 QString messageTime(qint64 seconds);
 // Разделитель дней в переписке: «сегодня», «вчера», «5 мая», «5 мая 2025».
 QString dayHeader(const QDate &day);
+// Дата полностью, всегда с годом: «5 мая 2025» (C# "d MMMM yyyy").
+QString longDate(const QDate &day);
 // «был(а) в 12:30», «был(а) вчера в 12:30», «был(а) 5 мая».
 QString lastSeen(qint64 seconds);
 // «1:05».

@@ -5,11 +5,17 @@
 #include <QtCore/QUrl>
 
 #include "avatarcache.h"
+#include "chatinfoview.h"
 #include "chatsession.h"
+#include "logview.h"
+#include "newchatview.h"
+#include "newgroupview.h"
+#include "settingsview.h"
 #include "json/jsonread.h"
 #include "log/log.h"
 #include "settings/settings.h"
 #include "text/formats.h"
+#include "text/markup.h"
 #include "text/names.h"
 #include "wa/coreapi.h"
 #include "wa/waclient.h"
@@ -60,6 +66,7 @@ WaSession::WaSession(QObject *parent)
     , contactsStale_(false)
     , lastChatsHint_(false)
     , lastContactsHint_(false)
+    , visible_(true)
 {
     // История приходит пачками по многу чатов - перечитываем список один раз
     // после паузы, а не на каждую пачку.
@@ -85,6 +92,7 @@ WaSession::WaSession(QObject *parent)
     connect(client_, &WaClient::historySynced, this, &WaSession::onHistory);
     connect(client_, &WaClient::avatarChanged, this, &WaSession::onAvatar);
     connect(client_, &WaClient::batchDone, this, &WaSession::onBatch);
+    connect(client_, &WaClient::messageReceived, this, &WaSession::onMessage);
 }
 
 WaSession::~WaSession()
@@ -278,14 +286,17 @@ ChatSession *WaSession::openChat(const QString &jid)
 {
     // Ребёнок сессии - чтобы не пережить выход, если страница не успела
     // отпустить; обычно его удаляет страница (deleteLater).
-    ChatSession *chat = new ChatSession(this, jid, this);
-    activeChat_ = chat;
-    return chat;
+    return new ChatSession(this, jid, this);
 }
 
-QString WaSession::activeChat() const
+bool WaSession::photoFailed(const QString &chat, const QString &id) const
 {
-    return activeChat_ ? activeChat_->jid() : QString();
+    return photosFailed_.contains(chat + QLatin1Char('\n') + id);
+}
+
+void WaSession::notePhotoFailed(const QString &chat, const QString &id)
+{
+    photosFailed_.insert(chat + QLatin1Char('\n') + id);
 }
 
 void WaSession::reloadChats()
@@ -325,6 +336,63 @@ void WaSession::reloadChats()
             self->archived_->merge(archivedRows);
         });
     });
+}
+
+// ----- объекты страниц -----
+
+SettingsView *WaSession::createSettingsView()
+{
+    return new SettingsView(this, this);
+}
+
+ChatInfoView *WaSession::createChatInfoView(const QString &jid)
+{
+    return new ChatInfoView(this, jid, this);
+}
+
+NewChatView *WaSession::createNewChatView()
+{
+    return new NewChatView(this, this);
+}
+
+NewGroupView *WaSession::createNewGroupView()
+{
+    return new NewGroupView(this, this);
+}
+
+LogView *WaSession::createLogView()
+{
+    return new LogView(this);
+}
+
+// ----- уведомления о сообщениях -----
+
+void WaSession::setVisible(bool visible)
+{
+    visible_ = visible;
+}
+
+void WaSession::setActiveChat(const QString &jid)
+{
+    activeChat_ = jid;
+}
+
+void WaSession::onMessage(const QString &chat, const QJsonObject &message, bool notify)
+{
+    // Пока приложение не выгружено, соединение живо, и уведомление -
+    // единственный способ узнать о сообщении, не глядя в список. Но не о
+    // том чате, что открыт перед глазами.
+    if (!notify || message.isEmpty() || chat.isEmpty())
+        return;
+    if (visible_ && chat == activeChat_)
+        return;
+    QString body = text::plain(json::str(message, "text"));
+    if (body.isEmpty())
+        body = text::kindLabel(json::str(message, "kind"));
+    const QString sender = json::str(message, "senderName");
+    if (chat.endsWith(QLatin1String("@g.us")) && !sender.isEmpty())
+        body = sender + QStringLiteral(": ") + body;
+    Q_EMIT notifyMessage(chat, chatTitle(chat), body);
 }
 
 // ----- команды -----

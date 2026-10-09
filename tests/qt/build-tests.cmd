@@ -105,11 +105,12 @@ if errorlevel 1 (
 cmake --build "%BUILD%" || goto :buildfailed
 
 ctest --test-dir "%BUILD%" --output-on-failure %CTESTARGS%
-set "RC=%ERRORLEVEL%"
-endlocal & exit /b %RC%
+set "STATUS=%ERRORLEVEL%"
+endlocal & exit /b %STATUS%
 
 :all
-set "RC=0"
+rem Not RC: CMake takes an RC variable for the resource compiler.
+set "STATUS=0"
 for %%t in (msvc vs2013 clang) do (
   cmd /c ""%SELF%" %%t %CONFIG% %CTESTARGS%"
   set "ONE=!ERRORLEVEL!"
@@ -117,12 +118,12 @@ for %%t in (msvc vs2013 clang) do (
     echo === %%t: toolset not installed, skipped
   ) else if not "!ONE!"=="0" (
     echo === %%t: FAILED ^(!ONE!^)
-    set "RC=1"
+    set "STATUS=1"
   ) else (
     echo === %%t: passed
   )
 )
-endlocal & exit /b %RC%
+endlocal & exit /b %STATUS%
 
 :buildfailed
 echo build failed

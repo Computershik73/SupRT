@@ -1,7 +1,7 @@
 ﻿#include "pch.h"
 #include "pages/LoginPage.xaml.h"
 
-#include "pages/StubPage.xaml.h"
+#include "pages/SettingsPage.xaml.h"
 
 #include "session.h"
 
@@ -33,5 +33,5 @@ void LoginPage::OnLoaded(Object ^, RoutedEventArgs ^)
 
 void LoginPage::OnNetworkSettings(Object ^, RoutedEventArgs ^)
 {
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"настройки"));
+    this->Frame->Navigate(TypeName(SettingsPage::typeid));
 }

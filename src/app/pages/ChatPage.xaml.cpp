@@ -4,8 +4,8 @@
 #include <QtCore/QTimer>
 #include <QtCore/QUrl>
 
+#include "pages/ChatInfoPage.xaml.h"
 #include "pages/ChatPickerPage.xaml.h"
-#include "pages/StubPage.xaml.h"
 #include "platform/back.h"
 
 #include "chatsession.h"
@@ -269,8 +269,8 @@ void ChatPage::OnInfo(Object ^, RoutedEventArgs ^)
 
 void ChatPage::openInfo()
 {
-    // TODO(сведения): ChatInfoPage (параметр - jid), когда она появится.
-    this->Frame->Navigate(TypeName(StubPage::typeid), ref new String(L"сведения"));
+    if (chat_)
+        this->Frame->Navigate(TypeName(ChatInfoPage::typeid), qx::str(chat_->jid()));
 }
 
 bool ChatPage::handleBack()
