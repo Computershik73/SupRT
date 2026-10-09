@@ -133,6 +133,8 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , recordActive_(false)
     , recordCancelled_(false)
     , recordTime_(QStringLiteral("0:00"))
+    , wasOpen_(false)
+    , readPending_(false)
 {
     messages_->setGroup(group_);
 
@@ -168,14 +170,29 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
             loadLatest(true);
     });
 
-    // Прочитанным отмечаем не на каждое пришедшее, а раз в секунду.
+    // Прочитанным отмечаем не на каждое пришедшее, а раз в секунду - и только
+    // пока чат перед глазами (Sup: страница активна и окно активно).
     markRead_.setSingleShot(true);
     markRead_.setInterval(kMarkReadMs);
-    connect(&markRead_, &QTimer::timeout, this, [this]() {
-        client_->markRead(jid_, this, [](const Reply &r) {
-            if (!r.ok)
-                Log::write(QStringLiteral("chat"), QStringLiteral("прочитано: ") + r.error);
-        });
+    connect(&markRead_, &QTimer::timeout, this, &ChatSession::markReadIfShown);
+    connect(session_, &WaSession::foregroundChanged, this, [this](bool foreground) {
+        // Вернули окно: пришедшее без нас - прочитано теперь.
+        if (foreground && readPending_ && !closed_)
+            markRead_.start();
+    });
+
+    // «печатает…» без «паузы»: столько же, сколько ждёт WhatsApp.
+    typingTimeout_.setSingleShot(true);
+    typingTimeout_.setInterval(kTypingTimeoutMs);
+    connect(&typingTimeout_, &QTimer::timeout, this, [this]() {
+        typingBy_.clear();
+        typingOrder_.clear();
+        // Sup: у собеседника - снова «в сети» (печатал же только что).
+        if (group_)
+            presence_ = QString();
+        else if (presence_ == QStringLiteral("печатает…") || presence_ == QStringLiteral("записывает голосовое…"))
+            presence_ = QStringLiteral("в сети");
+        updateSubtitle();
     });
 
     // Телефон не ответил на просьбу о старых сообщениях (выключен, нет
@@ -217,14 +234,64 @@ void ChatSession::open()
 {
     loadHeader();
     loadLatest(false);
-    if (group_) {
+    if (group_)
         loadGroup();
-    } else {
-        client_->subscribePresence(jid_, this, [](const Reply &r) {
-            if (!r.ok)
-                Log::write(QStringLiteral("chat"), QStringLiteral("присутствие: ") + r.error);
-        });
+    // Без связи подписываться не на чем: подпишемся, когда соединение откроется.
+    wasOpen_ = client_->isOpen();
+    if (wasOpen_)
+        subscribePresence();
+}
+
+void ChatSession::subscribePresence()
+{
+    // И для группы: сервер отвечает текущим состоянием (Sup: watchPresence -
+    // для любого чата).
+    client_->subscribePresence(jid_, this, [](const Reply &r) {
+        if (!r.ok)
+            Log::write(QStringLiteral("chat"), QStringLiteral("присутствие: ") + r.error);
+    });
+}
+
+void ChatSession::clearPresence()
+{
+    presence_.clear();
+    typingBy_.clear();
+    typingOrder_.clear();
+    typingTimeout_.stop();
+}
+
+QString ChatSession::groupTyping() const
+{
+    if (typingOrder_.isEmpty())
+        return QString();
+    if (typingOrder_.size() == 1)
+        return typingBy_.value(typingOrder_.first());
+    return QString::number(typingOrder_.size()) + QStringLiteral(" печатают…");
+}
+
+void ChatSession::markReadIfShown()
+{
+    // Окно спрятано или позади других - собеседник увидел бы синие галочки
+    // за то, что никто не читал. Отметим, когда приложение вернут.
+    if (!session_->foreground()) {
+        readPending_ = true;
+        return;
     }
+    readPending_ = false;
+    ChatSession *self = this;
+    client_->markRead(jid_, this, [self](const Reply &r) {
+        if (!r.ok) {
+            Log::write(QStringLiteral("chat"), QStringLiteral("прочитано: ") + r.error);
+            return;
+        }
+        // Прочитано здесь - уведомление этого чата больше не нужно.
+        self->session_->chatRead(self->jid_);
+    });
+}
+
+void ChatSession::setTypingTimeout(int ms)
+{
+    typingTimeout_.setInterval(ms);
 }
 
 void ChatSession::close()
@@ -239,8 +306,11 @@ void ChatSession::close()
     // перечитывать переписку. Ответы на начатые вызовы - не сигналы, они придут.
     disconnect(client_, nullptr, this, nullptr);
     disconnect(avatars_, nullptr, this, nullptr);
+    disconnect(session_, nullptr, this, nullptr);
     pauseTyping_.stop();
     markRead_.stop();
+    typingTimeout_.stop();
+    readPending_ = false;
     historyReload_.stop();
     phoneTimeout_.stop();
     // Запись, если шла, страница выбрасывает сама (микрофон - её).
@@ -547,8 +617,18 @@ void ChatSession::onMessage(const QString &chat, const QJsonObject &message)
     setEmptyHint(false);
     const bool fromMe = json::flag(message, "fromMe");
     if (!fromMe) {
-        // Написал - значит, уже не печатает.
-        presence_.clear();
+        // Написал - значит, уже не печатает (в группе - только он), а в сети
+        // он только что был.
+        if (group_) {
+            const QString who = json::str(message, "sender");
+            if (typingBy_.remove(who) > 0) {
+                typingOrder_.removeAll(who);
+                presence_ = groupTyping();
+            }
+        } else if (presence_ == QStringLiteral("печатает…") || presence_ == QStringLiteral("записывает голосовое…")) {
+            presence_ = QStringLiteral("в сети");
+            typingTimeout_.stop();
+        }
         updateSubtitle();
         markRead_.start();
     }
@@ -575,26 +655,49 @@ void ChatSession::onPresence(const QString &chat, const QJsonArray &presences)
 {
     if (chat != jid_)
         return;
-    QString text;
+    bool typed = false;     // в этом событии кто-то печатает - срок заново
     for (int i = 0; i < presences.size(); ++i) {
         const QJsonObject p = presences.at(i).toObject();
         const QString state = json::str(p, "state");
-        const QString who = group_ ? text::Names::get(json::str(p, "jid")) + QLatin1Char(' ') : QString();
-        if (state == QLatin1String("composing")) {
-            text = who + QStringLiteral("печатает…");
-        } else if (state == QLatin1String("recording")) {
-            text = who + QStringLiteral("записывает голосовое…");
-        } else if (state == QLatin1String("available")) {
-            if (!group_)
-                text = QStringLiteral("в сети");
-        } else if (state == QLatin1String("unavailable")) {
-            if (!group_) {
-                const qint64 lastSeen = json::num(p, "lastSeen");
-                text = lastSeen > 0 ? text::lastSeen(lastSeen) : QString();
+        const bool typing = state == QLatin1String("composing") || state == QLatin1String("recording");
+        typed = typed || typing;
+        if (group_) {
+            // По участнику (Sup, ConversationPage): «пауза» или «в сети»
+            // другого не гасит того, кто печатает.
+            const QString who = json::str(p, "jid");
+            typingOrder_.removeAll(who);
+            if (typing) {
+                typingBy_.insert(who, text::Names::get(who) + (state == QLatin1String("composing")
+                                                                   ? QStringLiteral(" печатает…")
+                                                                   : QStringLiteral(" записывает голосовое…")));
+                typingOrder_.append(who);
+            } else {
+                typingBy_.remove(who);
             }
+            continue;
+        }
+        if (state == QLatin1String("composing")) {
+            presence_ = QStringLiteral("печатает…");
+        } else if (state == QLatin1String("recording")) {
+            presence_ = QStringLiteral("записывает голосовое…");
+        } else if (state == QLatin1String("available") || state == QLatin1String("paused")) {
+            presence_ = QStringLiteral("в сети");
+        } else if (state == QLatin1String("unavailable")) {
+            const qint64 lastSeen = json::num(p, "lastSeen");
+            presence_ = lastSeen > 0 ? text::lastSeen(lastSeen) : QString();
         }
     }
-    presence_ = text;
+    if (group_)
+        presence_ = groupTyping();
+    // Каждое «печатает…» заводит срок заново (Sup: typingTimeout.restart());
+    // «пауза» может и не прийти. Никто не печатает - срок не нужен.
+    bool anyTyping = !typingOrder_.isEmpty();
+    if (!group_)
+        anyTyping = presence_ == QStringLiteral("печатает…") || presence_ == QStringLiteral("записывает голосовое…");
+    if (typed && anyTyping)
+        typingTimeout_.start();
+    else if (!anyTyping)
+        typingTimeout_.stop();
     updateSubtitle();
 }
 
@@ -610,6 +713,19 @@ void ChatSession::onChat(const QJsonObject &chat)
 
 void ChatSession::onState()
 {
+    const bool open = client_->isOpen();
+    if (open && !wasOpen_ && !closed_) {
+        // Подписка жила одно соединение (и не вышла, если чат открыли без
+        // связи): после каждого (пере)подключения - снова. Состав группы -
+        // заодно (ядро отдаст из своего запаса, если он свежий).
+        subscribePresence();
+        if (group_)
+            loadGroup();
+    } else if (!open && wasOpen_) {
+        // Без связи присутствия нет: старое «в сети» после разрыва не вернётся.
+        clearPresence();
+    }
+    wasOpen_ = open;
     updateSubtitle();
 }
 

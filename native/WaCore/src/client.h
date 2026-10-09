@@ -4,8 +4,10 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -28,7 +30,16 @@ struct ClientOptions {
   // Every history chunk, FULL ones too (Baileys skips them by default); sent
   // at pairing as requireFullSync, so a change needs a new pairing.
   bool syncFullHistory = false;
+  // Contacts may see us "online" (the app's setting); the account is online
+  // only while the app is in front as well (Client::setForeground).
   bool markOnline = true;
+
+  // ---- tests only (not reachable through the C API) ----
+  // Applied to every connection's config after WaCore's own settings: the
+  // fake server's URL and certificate root, short QR rotations.
+  std::function<void(wa::auth::Config&)> configure;
+  bool fetchVersion = true;       // ask web.whatsapp.com for the WA Web version
+  int logoutConnectMs = 20'000;   // how long a logout tries to reach WhatsApp
 };
 
 class Client {
@@ -40,8 +51,22 @@ class Client {
 
   void start();
   void stop();
+  // The person asked to connect (banner tap, refresh, settings): the backoff
+  // starts over and any wait ends, a 'closed' one included. Made while
+  // connecting or connected it changes nothing later.
   void reconnectNow();
-  void logout();
+  // The network is back or the app resumed: only a pending retry is cut
+  // short; a 'closed' session (440: opened elsewhere) stays closed.
+  void networkUp();
+  // The app is in front (window visible and active) / contacts may see us
+  // online: 'available' only while both hold, sent at once on an open
+  // connection and by every new one. In front also lets QR codes rotate.
+  void setForeground(bool foreground, bool showOnline);
+  // 0: WhatsApp was told (the phone drops this device), 1: wiped here only
+  // (WhatsApp not reached within logoutConnectMs). Not connected, it connects
+  // first. Throws if the logout could not finish.
+  int logout();
+  // Paired with a phone (policy::isPaired), not merely creds.me.
   bool registered();
   std::string requestPairingCode(const std::string& phone);
 
@@ -145,8 +170,50 @@ class Client {
   std::mutex runMtx_;
   std::condition_variable runCv_;
   bool stopping_ = false;
-  bool wakeUp_ = false;
   std::atomic<bool> running_{false};
+
+  // ---- connection policy (run(), policy.h) ----
+  // Which wait run() is in, so that each request ends only the waits it may
+  // end: none of them leaves a flag behind for a later wait.
+  enum class Wait { None, Backoff, Closed, ClosedQr };
+  // What onConnection saw of the current connection (sockMtx_).
+  struct Conn {
+    bool qrSeen = false;
+    bool opened = false;
+    bool presence = false;  // our presence on it: sent by BaileysCPP on open, then by us
+    std::string closeError;
+  };
+  void refreshVersion(bool force);
+  void runOnce();
+  void closed(int reason, bool exit, const Conn& seen);
+  void dropSocket(std::shared_ptr<Socket>& s);
+  void waitFor(Wait kind, int delayMs);
+  void wipeAll();
+  void resetAuth();
+  void resetAuthLocked();  // authMtx_ held
+  bool logoutExpired();
+  void finishLogout(bool told, int reason);
+  bool wantOnline() const { return foreground_ && showOnline_; }
+  void schedulePresence();
+  void sendOwnPresence(Socket& s);
+
+  Conn conn_;                     // sockMtx_
+  std::condition_variable qrCv_;  // sockMtx_: a QR came, the socket changed or opened
+  Wait wait_ = Wait::None;        // runMtx_
+  bool wake_ = false;             // runMtx_: the current wait is to end
+  bool started_ = false;          // runMtx_
+  // runMtx_: closes in a row without reaching WhatsApp, expired QR rounds,
+  // refused registrations, failed Noise handshakes.
+  int failures_ = 0, qrRounds_ = 0, refusals_ = 0, handshakes_ = 0;
+  bool versionStale_ = false;     // run() only: fetch the WA Web version first
+  std::atomic<bool> foreground_{true};
+  std::atomic<bool> showOnline_{true};
+  struct Logout {
+    bool pending = false;
+    std::chrono::steady_clock::time_point deadline;
+    uint64_t id = 0, done = 0;
+    int result = 0;
+  } logout_;                      // runMtx_
 
   // The server's clock minus ours, from the login answer (<success t=…>): our
   // own messages are stamped with it, or a phone whose clock is behind sorts

@@ -36,7 +36,8 @@
                     <Run Text="3. Наведите камеру на код." />
                 </TextBlock>
 
-                <Grid Margin="0,20,0,0" HorizontalAlignment="Center">
+                <!-- Нажатие - новый код, когда старые кончились, пока никто не смотрел. -->
+                <Grid Margin="0,20,0,0" HorizontalAlignment="Center" Tapped="OnQrTapped">
                     <Border Background="White" Width="280" Height="280">
                         <Image app:QrPicture.Text="{Binding qr}" Stretch="Uniform" />
                     </Border>

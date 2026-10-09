@@ -35,7 +35,17 @@
 //
 // «печатает…» собеседнику - не чаще раза в пять секунд, и «пауза» через пять
 // секунд тишины; «прочитано» - раз в секунду после последнего входящего, а
-// не на каждое.
+// не на каждое, и только пока чат действительно перед глазами: приложение
+// впереди (WaSession::foreground - окно видно и активно, Sup:
+// platformWindow.active). Пришло, пока окно спрятано или позади других, -
+// отметится, когда его вернут (foregroundChanged).
+//
+// Присутствие собеседника (и группы - сервер говорит и о ней) приходит только
+// по подписке, а подписка живёт одно соединение: она обновляется при каждом
+// открытии соединения (Sup: watchPresence в onOpen), а при разрыве «в сети» и
+// «печатает…» из шапки уходят. «печатает…» без «паузы» гаснет через
+// kTypingTimeoutMs (у собеседника - снова «в сети»); в группе - по участнику:
+// «пауза» одного не гасит другого.
 //
 // Действия над сообщениями принимают id сообщения, а не номер строки: номер
 // устаревает при вставке строк выше. Неудача - сигнал failed (страница
@@ -95,6 +105,7 @@
 
 #include <QtCore/QAtomicInt>
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QHash>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
@@ -178,7 +189,8 @@ public:
         kRecordClockMs = 250,       // часы записи голосового
         kRecordMinMs = 1000,        // короче - не голосовое, а случайное касание
         kRecordCancelPx = 110,      // увели палец влево дальше - отмена
-        kRecordTipMs = 1800         // подсказка «держите, чтобы записать…»
+        kRecordTipMs = 1800,        // подсказка «держите, чтобы записать…»
+        kTypingTimeoutMs = 25000    // «печатает…» без «паузы» - столько (как у WhatsApp)
     };
     // Палец отпущен - что делать с записью.
     enum RecordEnd {
@@ -289,6 +301,9 @@ public:
     // Палец отпущен (или касание потеряно); recorded - сколько записано.
     RecordEnd recordReleased(qint64 *recorded);
 
+    // Для тестов: сколько ждать «паузы» после «печатает…».
+    void setTypingTimeout(int ms);
+
 Q_SIGNALS:
     void titleChanged();
     void subtitleChanged();
@@ -333,6 +348,12 @@ private:
     void onAvatar(const QString &jid);
 
     void updateSubtitle();
+    // Подписка на присутствие - на этом соединении; без связи - присутствия нет.
+    void subscribePresence();
+    void clearPresence();
+    // «Иван печатает…», «2 печатают…» или пусто.
+    QString groupTyping() const;
+    void markReadIfShown();
     void setTitle(const QString &title);
     void setReadOnly(bool value);
     void setEmptyHint(bool value);
@@ -424,6 +445,13 @@ private:
     QElapsedTimer recordClockStart_;    // не действителен - микрофон не завёлся
     QTimer recordClock_;
     QTimer recordTip_;
+
+    // присутствие и «прочитано»
+    bool wasOpen_;              // соединение было открыто при прошлом stateChanged
+    bool readPending_;          // «прочитано» ждёт, пока приложение снова впереди
+    QTimer typingTimeout_;
+    QHash<QString, QString> typingBy_;  // группа: участник -> «Иван печатает…»
+    QStringList typingOrder_;           // в каком порядке начинали
 };
 
 } // namespace wa

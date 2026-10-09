@@ -20,6 +20,9 @@ wa::Bytes readFileBytes(const std::string& path) {
 // ---------------------------------------------------------------- queries
 
 std::string Client::me() {
+  // Not paired, there is no account of ours: creds.me alone is what a
+  // pairing-code request leaves (the number with the name "~").
+  if (!registered()) return "null";
   std::optional<wa::auth::Me> me;
   {
     std::lock_guard<std::mutex> lk(sockMtx_);

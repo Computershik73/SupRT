@@ -3,6 +3,7 @@
 #include "client.h"
 
 #include "net_config.h"
+#include "policy.h"
 
 #include <cstdlib>
 
@@ -11,6 +12,7 @@ namespace wacore {
 namespace fs = std::filesystem;
 
 Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dataDir)), options_(std::move(options)) {
+  showOnline_ = options_.markOnline;
   // Embedded roots + LovitTls for BaileysCPP's net layer (once per process;
   // WSAStartup is the net layer's own business now).
   net::installNetworking();
@@ -52,10 +54,12 @@ void Client::start() {
   if (runner_.joinable()) runner_.join();
   stopping_ = false;
   running_ = true;
+  started_ = true;
   runner_ = std::thread([this] {
     try {
       run();
     } catch (const std::exception& e) {
+      // run() catches every attempt; this is only the last barrier.
       state("closed", 0, e.what());
     }
     running_ = false;
@@ -72,15 +76,79 @@ void Client::stop() {
     std::lock_guard<std::mutex> lk(sockMtx_);
     if (sock_) sock_->end(wa::socket::kConnectionClosed, "stopped", wa::socket::NextAction::Exit);
   }
+  qrCv_.notify_all();
   if (runner_.joinable() && runner_.get_id() != std::this_thread::get_id()) runner_.join();
 }
 
 void Client::reconnectNow() {
+  bool restart = false;
   {
     std::lock_guard<std::mutex> lk(runMtx_);
-    wakeUp_ = true;
+    // The person asked: the backoff starts over (Sup's login()) and the
+    // current wait ends, whatever it is. Asked while connecting or
+    // connected, nothing is left set for a later wait: such a flag used to
+    // end the next 'closed' wait at once, and after a 440 that took the
+    // session back from the other device.
+    failures_ = qrRounds_ = refusals_ = handshakes_ = 0;
+    if (wait_ != Wait::None) wake_ = true;
+    restart = started_ && !running_ && !stopping_;  // the loop ended (it should not)
   }
   runCv_.notify_all();
+  if (restart) start();
+}
+
+void Client::networkUp() {
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    // Only a pending retry ("only ever a shortcut", Sup's networkUp()): the
+    // network reports can be wrong, a 'closed' session stays closed (440 -
+    // opened elsewhere), and a connection being made is left alone.
+    if (wait_ != Wait::Backoff) return;
+    failures_ = handshakes_ = 0;
+    wake_ = true;
+  }
+  runCv_.notify_all();
+}
+
+void Client::setForeground(bool foreground, bool showOnline) {
+  const bool was = foreground_.exchange(foreground);
+  showOnline_ = showOnline;
+  if (foreground && !was) {
+    {
+      std::lock_guard<std::mutex> lk(runMtx_);
+      // QR codes stopped rotating while nobody looked: someone does now.
+      if (wait_ == Wait::ClosedQr) {
+        qrRounds_ = 0;
+        wake_ = true;
+      }
+    }
+    runCv_.notify_all();
+  }
+  schedulePresence();
+}
+
+void Client::schedulePresence() {
+  std::lock_guard<std::mutex> lk(sockMtx_);
+  if (!sock_ || !open_) return;  // the next connection's config carries it
+  Socket* s = sock_.get();
+  // On the socket's worker, behind what it has queued - BaileysCPP's own
+  // presence on open included, so ours comes last. Pending tasks are dropped
+  // with the socket: the raw pointer never outlives it.
+  s->schedule(std::chrono::milliseconds(0), [this, s] { sendOwnPresence(*s); });
+}
+
+void Client::sendOwnPresence(Socket& s) {
+  const bool want = wantOnline();
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (sock_.get() != &s || conn_.presence == want) return;
+    conn_.presence = want;
+  }
+  try {
+    s.sendPresenceUpdate(want ? "available" : "unavailable");
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("presence: ") + e.what());
+  }
 }
 
 wa::auth::Config Client::makeConfig() {
@@ -91,7 +159,11 @@ wa::auth::Config Client::makeConfig() {
   cfg.agent = net::proxyFor(cfg.waWebSocketUrl);  // the WebSocket
   cfg.fetchAgent = net::proxyUrl();                // media, history and app-state blobs, link previews
   cfg.browser = options_.browser;
-  cfg.markOnlineOnConnect = options_.markOnline;
+  // Online only while the app is in front and the person allows it (Sup:
+  // a companion that is always "available" mutes the phone's own push
+  // notifications). BaileysCPP sends this itself after every open, after its
+  // init queries; a change while connected is sent by setForeground.
+  cfg.markOnlineOnConnect = wantOnline();
   cfg.syncFullHistory = options_.syncFullHistory;
   if (options_.syncFullHistory)
     cfg.shouldSyncHistoryMessage = [](const proto::Message_HistorySyncNotification&) { return true; };
@@ -116,131 +188,327 @@ wa::auth::Config Client::makeConfig() {
     if (it == groups_.end()) return std::nullopt;
     return it->second;
   };
+  if (options_.configure) options_.configure(cfg);  // tests: the fake server
   return cfg;
 }
 
-void Client::run() {
-  // WhatsApp refuses stale clients (405): take the current WA Web version
-  // before connecting, and keep it for when the fetch fails.
-  // At most twice a day: where WhatsApp is blocked the fetch only times out,
-  // and the first connection attempt should not wait for it.
-  auto refreshVersion = [this](bool force) {
-    const std::string at = store_->kvGet("waVersionAt");
-    const int64_t last = at.empty() ? 0 : std::atoll(at.c_str());
-    if (!force && nowSeconds() - last < 12 * 3600) return;
-    if (auto v = wa::socket::fetchLatestWaWebVersion("", 5, net::proxyUrl())) {
-      store_->kvSet("waVersion", std::to_string((*v)[0]) + "." + std::to_string((*v)[1]) + "." +
-                                     std::to_string((*v)[2]));
-      store_->kvSet("waVersionAt", std::to_string(nowSeconds()));
-    }
-  };
-  state("connecting");
-  refreshVersion(false);
+// WhatsApp refuses stale clients (405): take the current WA Web version
+// before connecting, and keep it for when the fetch fails.
+// At most twice a day: where WhatsApp is blocked the fetch only times out,
+// and the first connection attempt should not wait for it.
+void Client::refreshVersion(bool force) {
+  if (!options_.fetchVersion) return;
+  const std::string at = store_->kvGet("waVersionAt");
+  const int64_t last = at.empty() ? 0 : std::atoll(at.c_str());
+  if (!force && nowSeconds() - last < 12 * 3600) return;
+  if (auto v = wa::socket::fetchLatestWaWebVersion("", 5, net::proxyUrl())) {
+    store_->kvSet("waVersion", std::to_string((*v)[0]) + "." + std::to_string((*v)[1]) + "." +
+                                   std::to_string((*v)[2]));
+    store_->kvSet("waVersionAt", std::to_string(nowSeconds()));
+  }
+}
 
-  int failures = 0;
+// The connection loop: one attempt after another, each close judged by
+// policy::decide() (policy.h). Nothing that goes wrong inside an attempt ends
+// the loop: it is one failed attempt, retried after the backoff.
+void Client::run() {
+  state("connecting");
+  try {
+    refreshVersion(false);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("WA Web version: ") + e.what());
+  }
+
   for (;;) {
     {
       std::lock_guard<std::mutex> lk(runMtx_);
       if (stopping_) break;
-      wakeUp_ = false;
     }
-    std::shared_ptr<Socket> s;
-    {
-      std::lock_guard<std::mutex> lk(authMtx_);
-      s = std::shared_ptr<Socket>(wa::socket::makeWASocket(makeConfig(), auth_->state()).release());
+    try {
+      runOnce();
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("connection attempt failed: ") + e.what());
+      int failures = 0;
+      {
+        std::lock_guard<std::mutex> lk(runMtx_);
+        if (stopping_) break;
+        failures = ++failures_;
+      }
+      state("waiting", 0, e.what());
+      waitFor(Wait::Backoff, policy::backoffMs(failures));
     }
-    hook(*s);
-    {
-      std::lock_guard<std::mutex> lk(sockMtx_);
-      sock_ = s;
-      open_ = false;
+  }
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    if (logout_.pending) {  // stopped in the middle of a logout
+      logout_.pending = false;
+      logout_.result = -1;
+      logout_.done = logout_.id;
     }
-    state("connecting");
-    bool reached = false;
-    const auto reachedId = s->ev.on<wa::socket::ConnectionUpdate>([&reached](const wa::socket::ConnectionUpdate& u) {
-      if (u.qr || u.connection == "open") reached = true;
-    });
-    std::string lastError;
-    const auto errorId = s->ev.on<wa::socket::ConnectionUpdate>([&lastError](const wa::socket::ConnectionUpdate& u) {
-      if (u.connection == "close" && u.error) lastError = *u.error;
-    });
+  }
+  runCv_.notify_all();
+  state("stopped");
+}
 
-    {
-      std::lock_guard<std::mutex> lk(runMtx_);
-      if (stopping_) s->end(wa::socket::kConnectionClosed, "stopped", wa::socket::NextAction::Exit);
+void Client::runOnce() {
+  if (logoutExpired()) {
+    // A logout that could not reach WhatsApp in time: only here.
+    wipeAll();
+    finishLogout(false, 0);
+    return;
+  }
+  if (versionStale_) {
+    versionStale_ = false;
+    refreshVersion(true);
+  }
+  {
+    // An unfinished pairing-code attempt left creds.me behind (BaileysCPP
+    // writes it before anything is paired). BaileysCPP sends a login node
+    // whenever creds.me is set, so the next connection would log in an
+    // account that was never linked: register anew instead (Sup resets
+    // auth.db after a pairing that did not complete). The store is kept.
+    std::lock_guard<std::mutex> lk(authMtx_);
+    if (auth_ && policy::isPairingLeftover(auth_->state().creds)) {
+      wa::log::info("pairing did not complete: new registration");
+      resetAuthLocked();
     }
-    s->connect();
-    const wa::socket::NextAction next = s->waitForClose();
-    s->ev.off(reachedId);
-    s->ev.off(errorId);
-    {
-      std::lock_guard<std::mutex> lk(sockMtx_);
+  }
+
+  std::shared_ptr<Socket> s;
+  bool presence = false;
+  {
+    std::lock_guard<std::mutex> lk(authMtx_);
+    wa::auth::Config cfg = makeConfig();
+    presence = cfg.markOnlineOnConnect;
+    s = std::shared_ptr<Socket>(wa::socket::makeWASocket(std::move(cfg), auth_->state()).release());
+  }
+  // However this attempt ends (an exception included), the socket is ended
+  // and destroyed before the next one.
+  struct Drop {
+    Client& c;
+    std::shared_ptr<Socket>& s;
+    ~Drop() { c.dropSocket(s); }
+  } drop{*this, s};
+
+  hook(*s);
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    sock_ = s;
+    open_ = false;
+    conn_ = Conn{};
+    conn_.presence = presence;
+  }
+  qrCv_.notify_all();
+  state("connecting");
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    if (stopping_) s->end(wa::socket::kConnectionClosed, "stopped", wa::socket::NextAction::Exit);
+  }
+  s->connect();
+  const wa::socket::NextAction next = s->waitForClose();
+  Conn seen;
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    seen = conn_;
+  }
+  const int reason = s->lastDisconnectReason().value_or(0);
+  dropSocket(s);  // joins the socket's threads
+
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    if (stopping_) return;
+  }
+  closed(reason, next == wa::socket::NextAction::Exit, seen);
+}
+
+void Client::dropSocket(std::shared_ptr<Socket>& s) {
+  if (!s) return;
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (sock_ == s) {
       sock_.reset();
       open_ = false;
     }
+  }
+  qrCv_.notify_all();
+  try {
     joinBackground();
-    const int reason = s->lastDisconnectReason().value_or(0);
-    s.reset();  // joins the socket's threads
+    // A no-op for a closed socket; after an exception it ends the
+    // connection, and the destructor joins the socket's threads.
+    s->end(wa::socket::kConnectionClosed, "Connection Closed", wa::socket::NextAction::Exit);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("socket cleanup: ") + e.what());
+  }
+  s.reset();
+}
 
-    {
-      std::lock_guard<std::mutex> lk(runMtx_);
-      if (stopping_) break;
-    }
+namespace {
 
-    if (reason == wa::socket::kLoggedOut || reason == wa::socket::kForbidden || reason == 419 ||
-        reason == wa::socket::kMultideviceMismatch) {
-      // Removed from the phone's linked devices (401), or a session WhatsApp
-      // no longer takes (403, 411, 419): start over with a new QR.
-      {
-        std::lock_guard<std::mutex> lk(authMtx_);
-        auth_.reset();
-        std::error_code ec;
-        fs::remove_all(dataDir_ / "auth", ec);
-        fs::remove_all(dataDir_ / "media", ec);
-        fs::remove_all(dataDir_ / "avatars", ec);
-        store_->wipe();
-        auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
-      }
-      state("logged_out", reason);
-      failures = 0;
-      continue;
-    }
+const char* kindName(policy::Decision::Kind k) {
+  switch (k) {
+    case policy::Decision::Wipe: return "wipe";
+    case policy::Decision::Stop: return "stop";
+    default: return "reconnect";
+  }
+}
 
-    if (next == wa::socket::NextAction::Exit && reason == wa::socket::kTimedOut && !registered()) {
-      // "QR refs attempts ended": nobody scanned the codes of this
-      // connection. The login screen is still showing — start over with
-      // fresh codes instead of leaving it on a dead one.
-      failures = 0;
-      continue;
-    }
+}  // namespace
 
-    if (next == wa::socket::NextAction::Exit) {
-      if (reason == 405) {
-        // Stale client version: with a newer one from WA Web, try again.
-        const std::string before = store_->kvGet("waVersion");
-        refreshVersion(true);
-        if (store_->kvGet("waVersion") != before) {
-          state("waiting", reason, "client version updated");
-          continue;
-        }
-      }
-      state("closed", reason, lastError);
-      // Wait for the app to ask again (reconnectNow) or to stop.
-      std::unique_lock<std::mutex> lk(runMtx_);
-      runCv_.wait(lk, [this] { return stopping_ || wakeUp_; });
-      continue;
-    }
-
-    // 515 right after pairing is expected; back off on repeated failures.
-    failures = (reached || reason == wa::socket::kRestartRequired) ? 0 : failures + 1;
-    const int delayMs = failures == 0 ? 0 : std::min(30'000, 1'000 << std::min(failures, 5));
-    if (delayMs > 0) {
-      state("waiting", reason, lastError);
-      std::unique_lock<std::mutex> lk(runMtx_);
-      runCv_.wait_for(lk, std::chrono::milliseconds(delayMs), [this] { return stopping_ || wakeUp_; });
+// One connection ended: what decide() says, and the state the app sees.
+void Client::closed(int reason, bool exit, const Conn& seen) {
+  policy::Input in;
+  in.reason = reason;
+  in.exit = exit;
+  in.error = seen.closeError;
+  in.paired = registered();
+  in.foreground = foreground_;
+  bool logout = false;
+  std::chrono::steady_clock::time_point logoutBy;
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    // Reaching WhatsApp ends a run of failures (the backoff starts at 1 s
+    // after the next drop); an open connection ends every run.
+    if (seen.opened) failures_ = qrRounds_ = refusals_ = handshakes_ = 0;
+    else if (seen.qrSeen) failures_ = refusals_ = handshakes_ = 0;
+    in.failures = failures_;
+    in.qrRounds = qrRounds_;
+    in.refusals = refusals_;
+    in.handshakeFailures = handshakes_;
+    logout = logout_.pending;
+    logoutBy = logout_.deadline;
+  }
+  const policy::Decision d = policy::decide(in);
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    switch (d.counter) {
+      case policy::Decision::Failure: ++failures_; break;
+      case policy::Decision::QrRound: ++qrRounds_; break;
+      case policy::Decision::Refusal: ++refusals_; break;
+      case policy::Decision::Handshake:
+        ++handshakes_;
+        ++failures_;
+        break;
+      default: break;
     }
   }
-  state("stopped");
+  const std::string error = d.error.empty() ? seen.closeError : d.error;
+  wa::log::info("closed " + std::to_string(reason) + (error.empty() ? std::string() : " (" + error + ")") + " -> " +
+                kindName(d.kind) + (d.delayMs > 0 ? " in " + std::to_string(d.delayMs) + " ms" : std::string()));
+
+  if (logout) {
+    // Connected only to tell WhatsApp. 401 answers our remove-companion-
+    // device (or the phone dropped us already): told. Whatever else ends the
+    // session or the attempts, or the deadline, leaves the local wipe only.
+    if (reason == wa::socket::kLoggedOut) {
+      wipeAll();
+      finishLogout(true, reason);
+      return;
+    }
+    if (d.kind != policy::Decision::Reconnect || std::chrono::steady_clock::now() >= logoutBy) {
+      wipeAll();
+      finishLogout(false, reason);
+      return;
+    }
+    if (d.refetchVersion) versionStale_ = true;
+    const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(logoutBy - std::chrono::steady_clock::now());
+    const int delay = std::min<int>(d.delayMs, static_cast<int>(std::max<int64_t>(0, left.count())));
+    if (delay > 0) {
+      state("waiting", reason, error);
+      waitFor(Wait::Backoff, delay);
+    }
+    return;
+  }
+
+  if (d.resetAuth) resetAuth();
+  if (d.refetchVersion) versionStale_ = true;
+  switch (d.kind) {
+    case policy::Decision::Wipe:
+      // Removed from the phone's linked devices (401), or a session WhatsApp
+      // no longer takes (403, 411, 419): start over with a new QR.
+      wipeAll();
+      state("logged_out", reason, d.error);
+      return;
+    case policy::Decision::Stop:
+      state("closed", reason, error);
+      waitFor(d.softStop ? Wait::ClosedQr : Wait::Closed, 0);
+      return;
+    case policy::Decision::Reconnect:
+      if (d.delayMs > 0) {
+        state("waiting", reason, error);
+        waitFor(Wait::Backoff, d.delayMs);
+      }
+      return;
+  }
+}
+
+// Waits until the wait is ended (wake_: only by a request this kind of wait
+// takes), the loop stops, a pending logout's deadline passes or - Backoff -
+// the delay is over.
+void Client::waitFor(Wait kind, int delayMs) {
+  using Clock = std::chrono::steady_clock;
+  std::unique_lock<std::mutex> lk(runMtx_);
+  if (stopping_) return;
+  wait_ = kind;
+  wake_ = false;
+  const Clock::time_point until =
+      kind == Wait::Backoff ? Clock::now() + std::chrono::milliseconds(delayMs) : Clock::time_point::max();
+  for (;;) {
+    if (stopping_ || wake_) break;
+    const Clock::time_point now = Clock::now();
+    if (kind == Wait::Backoff && now >= until) break;
+    Clock::time_point next = until;
+    if (logout_.pending) {
+      // A logout wants a connection now: a 'closed' wait ends at once (one
+      // asked while this close was being judged, too); a backoff between
+      // logout attempts lasts until the deadline at most.
+      if (kind != Wait::Backoff || now >= logout_.deadline) break;
+      next = std::min(next, logout_.deadline);
+    }
+    if (next == Clock::time_point::max()) runCv_.wait(lk);
+    else runCv_.wait_until(lk, next);
+  }
+  wait_ = Wait::None;
+  wake_ = false;
+}
+
+void Client::resetAuthLocked() {
+  auth_.reset();
+  std::error_code ec;
+  fs::remove_all(dataDir_ / "auth", ec);
+  auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+}
+
+void Client::resetAuth() {
+  std::lock_guard<std::mutex> lk(authMtx_);
+  resetAuthLocked();
+}
+
+void Client::wipeAll() {
+  std::lock_guard<std::mutex> lk(authMtx_);
+  // The session first: whatever fails after it, the device is unlinked here.
+  resetAuthLocked();
+  std::error_code ec;
+  fs::remove_all(dataDir_ / "media", ec);
+  fs::remove_all(dataDir_ / "avatars", ec);
+  store_->wipe();
+}
+
+bool Client::logoutExpired() {
+  std::lock_guard<std::mutex> lk(runMtx_);
+  return logout_.pending && std::chrono::steady_clock::now() >= logout_.deadline;
+}
+
+void Client::finishLogout(bool told, int reason) {
+  wa::log::info(told ? "logged out: WhatsApp was told"
+                     : "logout: WhatsApp not reached; logged out here only (the phone still lists this device)");
+  state("logged_out", reason, told ? "logout" : "logout-local");
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    logout_.pending = false;
+    logout_.result = told ? 0 : 1;
+    logout_.done = logout_.id;
+  }
+  runCv_.notify_all();
 }
 
 std::shared_ptr<Socket> Client::socket() {
@@ -272,50 +540,102 @@ void Client::joinBackground() {
 bool Client::registered() {
   {
     std::lock_guard<std::mutex> lk(sockMtx_);
-    if (sock_) return sock_->user().has_value();
+    if (sock_) return policy::isPaired(*sock_->credsView());
   }
   std::lock_guard<std::mutex> lk(authMtx_);
-  return auth_ && auth_->state().creds.me.has_value();
+  return auth_ && policy::isPaired(auth_->state().creds);
 }
 
 std::string Client::requestPairingCode(const std::string& phone) {
-  std::shared_ptr<Socket> s;
-  {
-    std::lock_guard<std::mutex> lk(sockMtx_);
-    s = sock_;
-  }
-  if (!s) throw std::runtime_error("not connected");
   std::string digits;
   for (char c : phone)
     if (c >= '0' && c <= '9') digits += c;
+  if (digits.size() < 7) throw std::runtime_error("enter the phone number with the country code");
+  // BaileysCPP writes creds.me = {phone, "~"} before it asks: on a paired
+  // socket that would replace our own "phone:device@" id, and the next login
+  // would be built from it.
+  if (registered()) throw std::runtime_error("already logged in");
+  std::shared_ptr<Socket> s;
+  {
+    std::unique_lock<std::mutex> lk(sockMtx_);
+    if (open_) throw std::runtime_error("already logged in");
+    if (!(sock_ && conn_.qrSeen)) {
+      // Asked before the code screen (connecting, waiting, closed): connect
+      // now and ask on this connection's first QR (Sup asks on the next QR).
+      lk.unlock();
+      reconnectNow();
+      lk.lock();
+    }
+    const bool ready = qrCv_.wait_for(lk, std::chrono::seconds(20), [this] {
+      return open_ || (sock_ && conn_.qrSeen) || !running_;
+    });
+    if (open_) throw std::runtime_error("already logged in");
+    if (!ready || !sock_ || !conn_.qrSeen) throw std::runtime_error("not connected: no QR code from WhatsApp yet");
+    s = sock_;
+  }
   return s->requestPairingCode(digits);
 }
 
-void Client::logout() {
-  std::shared_ptr<Socket> s;
+int Client::logout() {
+  std::shared_ptr<Socket> open;
   {
     std::lock_guard<std::mutex> lk(sockMtx_);
-    if (open_) s = sock_;
+    if (open_) open = sock_;
   }
-  if (s) {
-    // The server answers with 401, and run() wipes everything and shows a
-    // new QR code.
-    s->logout();
-    return;
+  if (!open && !registered()) {
+    // Never paired: nothing to tell WhatsApp.
+    stop();
+    wipeAll();
+    state("logged_out", 0, "logout");
+    start();
+    return 0;
   }
-  stop();
+
+  using Clock = std::chrono::steady_clock;
+  uint64_t id = 0;
+  Clock::time_point deadline;
   {
-    std::lock_guard<std::mutex> lk(authMtx_);
-    auth_.reset();
-    std::error_code ec;
-    fs::remove_all(dataDir_ / "auth", ec);
-    fs::remove_all(dataDir_ / "media", ec);
-    fs::remove_all(dataDir_ / "avatars", ec);
-    store_->wipe();
-    auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+    std::lock_guard<std::mutex> lk(runMtx_);
+    if (!logout_.pending) {  // asked twice: one logout
+      logout_.pending = true;
+      logout_.deadline = Clock::now() + std::chrono::milliseconds(options_.logoutConnectMs);
+      ++logout_.id;
+      // Paired but not connected: connect now to tell the phone (Sup's
+      // logoutBy_), from whatever wait the loop is in.
+      if (wait_ != Wait::None) wake_ = true;
+      if (!open) wa::log::info("logout: connecting to tell WhatsApp");
+    }
+    id = logout_.id;
+    deadline = logout_.deadline;
   }
-  state("logged_out");
-  start();
+  runCv_.notify_all();
+  if (open) {
+    // The server answers with 401; run() then wipes everything and shows a
+    // new QR code.
+    try {
+      open->logout();
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("logout: ") + e.what());  // the loop connects again and tells it then
+    }
+  }
+
+  std::unique_lock<std::mutex> lk(runMtx_);
+  auto finished = [this, id] { return logout_.done >= id || stopping_; };
+  if (!runCv_.wait_until(lk, deadline, finished)) {
+    // WhatsApp not reached in time. A connection still being made is given
+    // up (an open one is finishing the logout itself); run() then wipes here.
+    lk.unlock();
+    {
+      std::lock_guard<std::mutex> sl(sockMtx_);
+      if (sock_ && !open_)
+        sock_->end(wa::socket::kConnectionClosed, "logout: WhatsApp not reached", wa::socket::NextAction::Exit);
+    }
+    runCv_.notify_all();
+    lk.lock();
+    runCv_.wait_for(lk, std::chrono::seconds(15), finished);
+  }
+  if (logout_.done < id) throw std::runtime_error("the logout did not finish");
+  return logout_.result;
 }
 
 // ------------------------------------------------------------------ hooks
@@ -380,6 +700,11 @@ void Client::hook(Socket& s) {
 
 void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
   if (u.qr) {
+    {
+      std::lock_guard<std::mutex> lk(sockMtx_);
+      if (sock_.get() == &s) conn_.qrSeen = true;
+    }
+    qrCv_.notify_all();  // a pairing-code request waits for the code screen
     Json j;
     j.obj().kv("type", "qr").kv("code", *u.qr).end();
     events_.push(j.take());
@@ -387,16 +712,39 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
   if (u.isNewLogin) events_.push(R"({"type":"paired"})");
   if (!u.connection) return;
   if (*u.connection == "open") {
+    bool forLogout = false;
+    {
+      std::lock_guard<std::mutex> lk(runMtx_);
+      forLogout = logout_.pending;
+    }
+    if (forLogout) {
+      // Connected only to log out (Sup: never onOpen): no "open" for the
+      // app, no group sync, no presence; the 401 that follows ends it.
+      {
+        std::lock_guard<std::mutex> lk(sockMtx_);
+        if (sock_.get() == &s) conn_.opened = true;
+      }
+      wa::log::info("logout: connected, telling WhatsApp");
+      background([&s] { s.logout(); });
+      return;
+    }
+    bool presence = false;
     {
       std::lock_guard<std::mutex> lk(sockMtx_);
       open_ = true;
+      if (sock_.get() == &s) conn_.opened = true;
+      presence = conn_.presence != wantOnline();
     }
+    qrCv_.notify_all();
     state("open");
     events_.push(std::string(R"({"type":"me","me":)") + me() + "}");
     background([this, &s] { afterOpen(s); });
+    // The app came to front (or left) since this connection's config was made.
+    if (presence) schedulePresence();
   } else if (*u.connection == "close") {
     std::lock_guard<std::mutex> lk(sockMtx_);
     open_ = false;
+    if (sock_.get() == &s && u.error) conn_.closeError = *u.error;
   }
 }
 

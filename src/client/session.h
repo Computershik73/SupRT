@@ -44,14 +44,41 @@
 // страница ставит его DataContext'ом (qx::wrap) в OnNavigatedTo и отпускает
 // deleteLater в OnNavigatedFrom.
 //
-// Уведомления о сообщениях решаются здесь (App.OnMessageReceived C#):
-// notifyMessage - только для входящего с notify и только если приложение
-// не на экране или открыт другой чат (setVisible / setActiveChat задаёт
-// app/); заголовок и текст готовы, показ - app/platform/toasts.
+// Уведомления о сообщениях решаются здесь (App.OnMessageReceived C#, правила -
+// как у Sup, notify/alerts.cpp): notifyMessage - только для живого входящего
+// (notify от ядра: не своё, не история), не для чата без звука или в архиве,
+// не для служебной строки (кроме пропущенного звонка) и не для чата, что
+// открыт перед глазами, пока приложение впереди (foreground: окно видно И
+// активно - setVisible / setActive / setActiveChat задаёт app/). Решение - не
+// сразу, а через kNotifyDelayMs: ядро шлёт событие сообщения раньше события
+// его чата, а разархивирование новым сообщением приходит ещё следом - к этому
+// времени строка чата уже свежая (архив, без звука, число непрочитанных,
+// название с именем из WhatsApp для нового собеседника). Сообщения одного чата
+// за это время - одно уведомление, с числом непрочитанных в заголовке.
+// Уведомление чата убирается (notificationCleared), когда его прочитали здесь
+// или на телефоне (непрочитанных стало 0), все - при выходе и отвязке
+// (notificationsCleared). Показ и уборка - app/platform/toasts.
+//
+// Впереди ли приложение (foreground), знают и другие: ядро - «в сети» только
+// тогда (WaClient::setForeground, вместе с настройкой «показывать в сети»; Sup:
+// вечно «в сети» связанное устройство глушит уведомления на самом телефоне),
+// чат - «прочитано» только тогда (foregroundChanged).
+//
+// «печатает…» в списке гаснет само через kTypingTimeoutMs, если «пауза» не
+// пришла (WhatsApp так и делает: собеседник ушёл из сети), и сразу - с его
+// сообщением; в группе - по каждому участнику отдельно: «пауза» одного не
+// гасит другого.
+//
+// Отвязали (logged_out): тексты входа - по причине (401 - на телефоне, 403 -
+// WhatsApp отказал, 411/419 - сессия недействительна, свой выход), списки и
+// отметки старой учётной записи уходят из памяти сразу, а не с новым входом.
 
+#include <QtCore/QHash>
+#include <QtCore/QJsonObject>
 #include <QtCore/QObject>
 #include <QtCore/QSet>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QTimer>
 
 #include "chatlistmodel.h"
@@ -107,7 +134,10 @@ public:
     enum {
         kHistoryReloadMs = 1500,    // пачки истории - перечитать раз после паузы
         kSlowHintMs = 30000,        // без QR полминуты - почти всегда закрытая сеть
-        kMuteHours = 8
+        kMuteHours = 8,
+        kTypingTimeoutMs = 25000,   // «печатает…» без «паузы» - столько (как у WhatsApp)
+        kTypingSweepMs = 5000,      // как часто снимать устаревшие «печатает…»
+        kNotifyDelayMs = 400        // уведомление - когда строка чата уже свежая
     };
     enum Tab { ChatsTab = 0, ContactsTab = 1, ArchiveTab = 2 };
 
@@ -136,7 +166,8 @@ public:
     QString trayText() const { return trayText_; }
     double trayProgress() const { return trayProgress_; }
     QString qr() const;
-    bool qrWaiting() const { return qr().isEmpty(); }
+    // Кода нет, но он будет (крутится кольцо); «закрыто» - не будет, пока не нажмут.
+    bool qrWaiting() const;
     QString loginStatus() const { return loginStatus_; }
     bool networkHint() const { return networkHint_; }
     QString pairingPhone() const { return pairingPhone_; }
@@ -191,10 +222,26 @@ public:
     // Фото или видео сообщения на весь экран (PhotoPage, VideoPage).
     MediaView *createMediaView(const QString &chat, const QString &id);
 
-    // ----- уведомления о сообщениях: что на экране (из app/) -----
+    // ----- что на экране (из app/): уведомления, «в сети», «прочитано» -----
+    // Окно видно (VisibilityChanged) и активно (Activated: на столе окно
+    // может быть видно, но позади других).
     void setVisible(bool visible);
+    void setActive(bool active);
+    // Приложение впереди: видно и активно.
+    bool foreground() const { return visible_ && active_; }
     void setActiveChat(const QString &jid);
     QString activeChat() const { return activeChat_; }
+    // Ядру - впереди ли приложение и можно ли показывать «в сети» (после
+    // смены настройки - сразу).
+    void applyPresence();
+    // Сеть вернулась, приложение проснулось: ждущий повтора - сейчас
+    // (а «закрыто» - нет: 440 так и ждёт нажатия).
+    void networkUp();
+    // Чат прочитан здесь (ядро ответило на «прочитано»): его уведомление - прочь.
+    void chatRead(const QString &jid);
+    // Для тестов: сроки «печатает…» и отсрочки уведомления.
+    void setTypingTimeout(int ms);
+    void setNotifyDelay(int ms);
 
     Q_INVOKABLE void reconnectNow();
     Q_INVOKABLE void refresh();
@@ -228,9 +275,15 @@ Q_SIGNALS:
     void opened();                  // соединение открыто (вход завершён)
     void loggedOut();               // устройство отвязали: снова вход
     void failed(const QString &title, const QString &text);
-    // Входящее, о котором сказать уведомлением: заголовок - чат, текст -
-    // «Иван: текст» в группах.
+    // Входящее, о котором сказать уведомлением: заголовок - чат (и «(3)»,
+    // если непрочитанных больше одного), текст - «Иван: текст» в группах.
     void notifyMessage(const QString &chat, const QString &title, const QString &text);
+    // Уведомление чата больше не нужно (прочитан здесь или на телефоне) /
+    // все (выход, отвязка).
+    void notificationCleared(const QString &chat);
+    void notificationsCleared();
+    // Впереди ли приложение - сменилось (окно спрятали, увели фокус, вернули).
+    void foregroundChanged(bool foreground);
 
 private:
     void onState(const QString &state);
@@ -243,6 +296,20 @@ private:
     void onAvatar(const QString &jid);
     void onBatch();
     void onMessage(const QString &chat, const QJsonObject &message, bool notify);
+
+    void onLoggedOut();
+    void setForegroundParts(bool visible, bool active);
+    // «печатает…» списка: участник chat/who начал или перестал; строки - заново.
+    void setTyping(const QString &chat, const QString &who, const QString &text);
+    void updateTyping(const QString &chat);
+    void sweepTyping();
+    void clearTyping();
+    // Уведомления: отложенные до свежей строки чата, их показ и уборка.
+    void flushNotifications();
+    void clearNotification(const QString &chat);
+    QString notificationBody(const QString &chat, const QJsonObject &message) const;
+    // Непрочитанных у чата стало 0 (из >0): его уведомление - прочь.
+    void noteUnread(const QString &jid, int before, int now);
 
     void updateTray();
     void setBanner(const QString &text);
@@ -292,6 +359,29 @@ private:
     bool visible_;
     QString activeChat_;
     QSet<QString> photosFailed_;    // chat + '\n' + id
+
+    // впереди ли приложение
+    bool active_;
+    bool lastForeground_;
+    // «печатает…» списка: чат -> участник -> текст и когда пришло
+    struct Typing {
+        QString text;
+        qint64 since;
+        Typing() : since(0) {}
+    };
+    QHash<QString, QHash<QString, Typing> > typing_;
+    QTimer typingSweep_;
+    int typingTimeoutMs_;
+    // уведомления: чат -> последнее входящее с notify и сколько их пришло
+    struct PendingNotify {
+        QJsonObject message;
+        int count;
+        PendingNotify() : count(0) {}
+    };
+    QHash<QString, PendingNotify> pendingNotify_;
+    QStringList pendingOrder_;
+    QTimer notifyTimer_;
+    QSet<QString> notified_;        // чаты, у которых может висеть уведомление
 };
 
 } // namespace wa

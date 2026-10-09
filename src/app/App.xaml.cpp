@@ -56,7 +56,52 @@ namespace
         wa::WaSession *s = App::session();
         if (frame == nullptr || chat.isEmpty() || s == nullptr || !s->registered())
             return;
+        // Этот чат и так на экране - второй его копии не нужно.
+        if (dynamic_cast<ChatPage ^>(frame->Content) != nullptr && s->activeChat() == chat)
+            return;
         frame->Navigate(TypeName(ChatPage::typeid), qx::str(chat));
+        // «Назад» из чата уведомления - к списку чатов (Sup: showChat), а не
+        // через всё, что было открыто до нажатия (чаты, их сведения).
+        auto stack = frame->BackStack;
+        String ^main = TypeName(MainPage::typeid).Name;
+        int keep = -1;
+        for (unsigned i = 0; i < stack->Size; ++i) {
+            if (stack->GetAt(i)->SourcePageType.Name == main) {
+                keep = int(i);
+                break;
+            }
+        }
+        if (keep >= 0) {
+            while (stack->Size > unsigned(keep + 1))
+                stack->RemoveAt(stack->Size - 1);
+        }
+        Back::update();
+    }
+
+    // Сеть сменилась (NetworkInformation.NetworkStatusChanged, есть и на 8.1):
+    // появился выход в интернет - ждущий повтора пробует сейчас, а не через
+    // свою паузу (Sup: networkUp). «Закрыто» (440) это не будит.
+    int g_online = -1;  // -1 - ещё не знаем
+
+    void onNetworkChanged()
+    {
+        using namespace Windows::Networking::Connectivity;
+        bool online = false;
+        try {
+            ConnectionProfile ^profile = NetworkInformation::GetInternetConnectionProfile();
+            online = profile != nullptr
+                  && profile->GetNetworkConnectivityLevel() == NetworkConnectivityLevel::InternetAccess;
+        } catch (Exception ^) {
+            // нет ответа - как нет сети
+        }
+        if ((online ? 1 : 0) != g_online) {
+            g_online = online ? 1 : 0;
+            wa::Log::write(QStringLiteral("net"), online ? QStringLiteral("сеть: есть") : QStringLiteral("сеть: нет"));
+        }
+        if (!online)
+            return;
+        if (wa::WaSession *s = App::session())
+            s->networkUp();
     }
 
     QString describe(Exception ^e)
@@ -101,6 +146,7 @@ namespace
     // ----- память -----
 
     bool g_memoryWatched = false;
+    bool g_networkWatched = false;
 
     QString megabytes(unsigned long long bytes)
     {
@@ -259,6 +305,15 @@ Frame ^App::ensureFrame()
             if (wa::WaSession *s = session())
                 s->setVisible(e->Visible);
         });
+    // Впереди - это ещё и активно (Sup: platformWindow.active): на столе окно
+    // видно и за другими окнами, на 8.1 его закрывает, например, шторка
+    // уведомлений. От этого - «в сети», «прочитано» и тишина открытого чата.
+    Window::Current->Activated += ref new WindowActivatedEventHandler(
+        [](Object ^, Windows::UI::Core::WindowActivatedEventArgs ^e) {
+            if (wa::WaSession *s = session())
+                s->setActive(e->WindowActivationState != Windows::UI::Core::CoreWindowActivationState::Deactivated);
+        });
+    watchNetwork();
     return frame;
 }
 
@@ -313,16 +368,47 @@ void App::OnSuspending(Object ^, SuspendingEventArgs ^e)
 {
     SuspendingDeferral ^deferral = e->SuspendingOperation->GetDeferral();
     wa::Log::write(QStringLiteral("app"), QStringLiteral("уход в сон"));
+    // Спящее приложение не впереди: «не в сети» - ещё до сна (ядро ставит это
+    // в очередь своего соединения, не ждёт).
+    if (wa::WaSession *s = session())
+        s->setVisible(false);
     wa::Log::flush();
     deferral->Complete();
 }
 
 void App::OnResuming(Object ^, Object ^)
 {
-    // За время сна соединение умирает: не ждём паузы между попытками.
+    // За время сна соединение умирает: ждущий повтора - сейчас. Но не
+    // «закрыто»: после 440 (сессию открыли в другом месте) пробуждение
+    // забрало бы её обратно и выбило того - только по нажатию.
     wa::Log::write(QStringLiteral("app"), QStringLiteral("пробуждение"));
-    if (wa::WaSession *s = session())
-        s->reconnectNow();
+    wa::WaSession *s = session();
+    if (s == nullptr)
+        return;
+    if (Window::Current != nullptr)
+        s->setVisible(Window::Current->Visible);
+    s->networkUp();
+}
+
+void App::watchNetwork()
+{
+    // Раз на процесс, когда у окна уже есть диспетчер. Событие - не на потоке
+    // окна, а сессия живёт только на нём.
+    if (g_networkWatched)
+        return;
+    g_networkWatched = true;
+    using namespace Windows::Networking::Connectivity;
+    using namespace Windows::UI::Core;
+    try {
+        CoreDispatcher ^dispatcher = Window::Current->Dispatcher;
+        NetworkInformation::NetworkStatusChanged += ref new NetworkStatusChangedEventHandler([dispatcher](Object ^) {
+            dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([]() {
+                onNetworkChanged();
+            }));
+        });
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("слежение за сетью"), describe(e));
+    }
 }
 
 void App::watchMemory()

@@ -68,3 +68,10 @@ void LoginPage::OnNetworkSettings(Object ^, RoutedEventArgs ^)
 {
     this->Frame->Navigate(TypeName(SettingsPage::typeid));
 }
+
+void LoginPage::OnQrTapped(Object ^, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^)
+{
+    // Пока код на экране, ядру это ничего не меняет.
+    if (wa::WaSession *s = App::session())
+        s->reconnectNow();
+}
