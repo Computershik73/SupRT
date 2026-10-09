@@ -81,14 +81,14 @@ MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 19/19 ctest entries pass:
 | noise     | test_noise               |     2 | 2 passed                     |
 | creds     | test_creds               |     3 | 3 passed                     |
 | validate  | test_validate_connection |     4 | 4 passed                     |
-| e2e       | test_e2e                 |    21 | 21 passed (~29 s)            |
+| e2e       | test_e2e                 |    24 | 24 passed (~42 s)            |
 | signal    | test_signal              |    13 | 13 passed                    |
 | auth_state| test_auth_state          |     8 | 7 passed, 1 skipped          |
 | repository| test_repository          |    10 | 10 passed                    |
 | messages  | test_messages            |    26 | 26 passed                    |
-| media     | test_media               |    18 | 17 passed, 1 skipped         |
-| appstate  | test_appstate            |     8 | 8 passed                     |
-| net       | test_net                 |    13 | 13 passed (~200 s)           |
+| media     | test_media               |    19 | 18 passed, 1 skipped         |
+| appstate  | test_appstate            |     9 | 9 passed                     |
+| net       | test_net                 |    25 | 25 passed (~206 s)           |
 
 BaileysCPP has 19 test programs; `test_signal_interop` is not built on
 Windows by BaileysCPP itself (`if(NOT WIN32)`: it needs `fork()` and node), so
@@ -128,6 +128,35 @@ series (0001-0011) applies to a clean 48dffda and reverses cleanly.
   an open file: "being used by another process"); the Media Foundation
   thumbnailer is expected on Windows only without `BAILEYS_NO_MEDIA_FOUNDATION`
   (patch 0009's switch, which WaCore builds with).
+
+## Patches 0014-0021 (from Sup for MeeGo's BaileysCPP)
+
+Sup (the Nokia N9 client on BaileysCPP) changed its BaileysCPP in its working
+tree; these patches port that, adapted to this net layer (select() on
+Windows, the TLS provider) and to WP8.1, and test it. The whole series
+(0001-0021) applies to a clean 48dffda.
+
+| patch | what | tests |
+|-------|------|-------|
+| 0014 | a media body cut short (timeout, dropped connection: still 2xx) fails with its network error, WaError 500 - not the decryptor's 404 "no data" (which asked the phone for a re-upload), a MAC mismatch, or a short ranged read; readMediaInput too | `Net.MediaDownloadCutShortFailsWithTheNetworkError`, `E2E.SendsDownloadsAndReuploadsMedia` (no media-retry receipt) |
+| 0015 | the request body in 64 KiB pieces, each with its own deadline (one deadline over the whole body failed slow uploads); `HttpOptions::onSent`, `SendMessageOptions::onUploadProgress`; a throwing callback stops the upload: WaError 499, no other host, no media_conn query | `Net.HttpUploadsInPiecesEachWithItsOwnDeadline`, `E2E.SendsDownloadsAndReuploadsMedia` |
+| 0016 | `MediaDownloadOptions::onReceived` (encrypted bytes as they arrive, before the 64 KiB hold-back); a throwing callback stops the download with its own exception; `utils::mediaDownloadUrl` | `Net.MediaDownloadProgressCountsTheNetworkAndCanStopIt`, `Media.DownloadUrlPrefersAMediaHostUrl`, `E2E.SendsDownloadsAndReuploadsMedia` |
+| 0017 | `HttpOptions::keepAlive` (a process-wide pool, never freed; 25 s idle; reuse only for GET/HEAD/`idempotent`, sent again on a new connection when the kept one is gone; a body only on one idle < 10 s; 10 s first-line wait on a kept one), `HttpOptions::idempotent`, `utils::closeIdleConnections()`; on for media downloads and `WASocket::httpOptions()` | `Net.HttpKeepAlive*` (Sup's five + TLS, POST x20, plain POST, silent connection), `Net.HttpCloseIdleConnections`, `E2E.SendsDownloadsAndReuploadsMedia` (uploads and downloads in turn) |
+| 0018 | `WASocket::logout` waits up to 10 s for the answer to remove-companion-device | `E2E.LogoutWaitsForTheRemoveCompanionDeviceAnswer` |
+| 0019 | `Config::keepAliveIntervalMs = 0` (the app pings), `sendKeepAlive()`, `sinceLastReceived()`; ours: `probeConnection(timeout)` | `E2E.KeepAliveDrivenFromOutside`, `E2E.ProbeEndsASilentConnection` |
+| 0020 | a media 403 judged by the server's clock (`WASocket::serverNowSeconds()`), and on a link without `oe` taken as gone (`utils::mediaGoneFromCdn`) | `Media.ReuploadNeededForGoneOrExpiredLinks`, `E2E.SendsDownloadsAndReuploadsMedia` (the server's clock a week ahead) |
+| 0021 | app state StickerAction -> `StickerActionUpdate` (with `removed` for a REMOVE mutation; `ChatMutation::operation`) | `AppState.StickerActionsEmitStickerActionUpdate`, `E2E.SyncsAppStateHistoryPresenceAndSettings` |
+
+Windows notes from these tests:
+
+- Winsock takes a whole multi-megabyte body in one non-blocking `send()`; with
+  one deadline the upload test then failed reading the answer ("read timed
+  out") while the body drained, not writing it.
+- Winsock's `shutdown()` does not wake a thread blocked in `recv()`: a test
+  server thread waiting for the next request on a kept connection waited
+  out FIN_WAIT_2 (120 s) when the server was destroyed. test_net's
+  `HttpServer` closes the client's kept connections first
+  (`closeIdleConnections()` in its destructor).
 
 ## test_net: 200 s
 
