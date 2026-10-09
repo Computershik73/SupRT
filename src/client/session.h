@@ -30,10 +30,16 @@
 // app/ задаёт до start() то, что знает только WinRT (LocalState, версию
 // пакета, телефон это или нет) и регистрирует объект для XAML.
 //
+// Открытый чат - свой объект на каждое открытие (ChatSession, DataContext
+// страницы чата): openChat() создаёт его, страница отпускает. Сессия помнит
+// последний открытый, пока он жив, - activeChat() (уведомление о сообщении
+// в чат, который и так на экране, не нужно).
+//
 // Типы свойств-моделей записаны без пространства имён (ChatListModel *):
 // мост ищет тип по строке, которую moc записал как есть.
 
 #include <QtCore/QObject>
+#include <QtCore/QPointer>
 #include <QtCore/QString>
 #include <QtCore/QTimer>
 
@@ -43,6 +49,7 @@
 namespace wa {
 
 class AvatarCache;
+class ChatSession;
 class Settings;
 class WaClient;
 
@@ -146,6 +153,10 @@ public:
     // Страница входа показана: через 30 с без QR - подсказка про прокси.
     void loginShown();
     void reloadChats();
+    // Чат для страницы чата; отпускает её код (close() и deleteLater()).
+    ChatSession *openChat(const QString &jid);
+    // jid открытого чата или пусто.
+    QString activeChat() const;
 
     Q_INVOKABLE void reconnectNow();
     Q_INVOKABLE void refresh();
@@ -236,6 +247,7 @@ private:
     bool lastContactsHint_;
     QString meName_;
     QString mePhone_;
+    QPointer<ChatSession> activeChat_;
 };
 
 } // namespace wa

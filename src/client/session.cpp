@@ -5,6 +5,7 @@
 #include <QtCore/QUrl>
 
 #include "avatarcache.h"
+#include "chatsession.h"
 #include "json/jsonread.h"
 #include "log/log.h"
 #include "settings/settings.h"
@@ -271,6 +272,20 @@ bool WaSession::chatMuted(const QString &jid) const
 void WaSession::loginShown()
 {
     slowHint_.start();
+}
+
+ChatSession *WaSession::openChat(const QString &jid)
+{
+    // Ребёнок сессии - чтобы не пережить выход, если страница не успела
+    // отпустить; обычно его удаляет страница (deleteLater).
+    ChatSession *chat = new ChatSession(this, jid, this);
+    activeChat_ = chat;
+    return chat;
+}
+
+QString WaSession::activeChat() const
+{
+    return activeChat_ ? activeChat_->jid() : QString();
 }
 
 void WaSession::reloadChats()

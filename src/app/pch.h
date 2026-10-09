@@ -7,7 +7,7 @@
 // Сгенерированный XamlTypeInfo.g.cpp включает только этот заголовок и .xaml.h
 // страниц, поэтому здесь должен быть виден каждый тип, который называет
 // XAML: q:Q (мост), преобразователи, присоединённые свойства app:Pic и
-// app:QrPicture.
+// app:QrPicture, пузырь сообщения app:MessageBubble.
 
 #include <collection.h>
 #include <ppltasks.h>
@@ -25,6 +25,7 @@
 #include "Q.h"
 
 #include "converters.h"
+#include "controls/messagebubble.h"
 #include "controls/pic.h"
 #include "controls/qrpicture.h"
 

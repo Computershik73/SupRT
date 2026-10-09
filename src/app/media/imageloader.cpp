@@ -27,9 +27,11 @@ struct Entry {
 };
 
 struct Request {
-    std::wstring key;
+    std::wstring key;           // пусто - картинка из байтов, без кэша
     String ^path;
     int side;
+    QByteArray bytes;
+    ImageLoader::Done done;     // у картинки из байтов - свой ответ
 };
 
 struct State {
@@ -87,10 +89,55 @@ void remember(const std::wstring &key, String ^path, int side, ImageSource ^imag
 }
 
 void next();
+void finish(const Request &r, ImageSource ^image);
+
+// Байты - в поток в памяти, оттуда - BitmapImage (как DecodeAsync в C#).
+void decodeBytes(const Request &r)
+{
+    InMemoryRandomAccessStream ^stream = ref new InMemoryRandomAccessStream();
+    DataWriter ^writer = ref new DataWriter(stream);
+    task<unsigned int> stored;
+    try {
+        writer->WriteBytes(ArrayReference<unsigned char>(
+            reinterpret_cast<unsigned char *>(const_cast<char *>(r.bytes.constData())), unsigned(r.bytes.size())));
+        stored = create_task(writer->StoreAsync());
+    } catch (Exception ^) {
+        finish(r, nullptr);
+        return;
+    }
+    stored.then([r, writer, stream](task<unsigned int> done) {
+        try {
+            done.get();
+            writer->DetachStream();
+            stream->Seek(0);
+        } catch (Exception ^) {
+            finish(r, nullptr);
+            return;
+        }
+        BitmapImage ^bitmap = ref new BitmapImage();
+        if (r.side > 0)
+            bitmap->DecodePixelWidth = r.side;
+        create_task(bitmap->SetSourceAsync(stream)).then([r, bitmap, stream](task<void> decoded) {
+            try {
+                decoded.get();
+                finish(r, bitmap);
+            } catch (Exception ^) {
+                finish(r, nullptr);  // не JPEG/PNG (WebP-превью стикеров - третья очередь)
+            }
+        }, task_continuation_context::use_current());
+    }, task_continuation_context::use_current());
+}
 
 void finish(const Request &r, ImageSource ^image)
 {
     State &st = *g_state;
+    if (r.key.empty()) {
+        st.busy = false;
+        if (r.done)
+            r.done(image);
+        next();
+        return;
+    }
     if (image != nullptr)
         remember(r.key, r.path, r.side, image);
     std::vector<ImageLoader::Done> callbacks;
@@ -113,6 +160,11 @@ void next()
     const Request r = st.queue.front();
     st.queue.pop_front();
     st.busy = true;
+
+    if (r.key.empty()) {
+        decodeBytes(r);
+        return;
+    }
 
     task<StorageFile ^> open;
     try {
@@ -178,6 +230,21 @@ void ImageLoader::load(String ^path, int side, const Done &done)
     r.path = path;
     r.side = side;
     st.queue.push_back(r);
+    next();
+}
+
+void ImageLoader::fromBytes(const QByteArray &data, int side, const Done &done)
+{
+    if (data.isEmpty()) {
+        if (done)
+            done(nullptr);
+        return;
+    }
+    Request r;
+    r.side = side;
+    r.bytes = data;
+    r.done = done;
+    g_state->queue.push_back(r);
     next();
 }
 

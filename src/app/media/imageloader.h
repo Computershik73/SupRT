@@ -18,7 +18,13 @@
 // скачок памяти, а не скорость. Одинаковые запросы, пока первый не готов,
 // ждут его ответа, а не разбирают второй раз.
 //
+// Превью прямо из сообщения (JPEG в пару килобайт в его JSON) разбираются
+// здесь же и в той же очереди «по одной» (fromBytes), но не кэшируются: они
+// крошечные и живут в самом сообщении (ImageLoader.FromBytesAsync в C#).
+//
 // Только поток окна: и BitmapImage, и продолжения задач - на нём.
+
+#include <QtCore/QByteArray>
 
 #include <functional>
 
@@ -32,6 +38,8 @@ public:
     // done - на потоке окна, сразу (из кэша) или позже; nullptr - не вышло.
     // side - ширина разбора в точках, 0 - как есть.
     static void load(Platform::String ^path, int side, const Done &done);
+    // Картинка из байтов (превью из сообщения), без кэша.
+    static void fromBytes(const QByteArray &data, int side, const Done &done);
     // Файл по этому пути сменился.
     static void forget(Platform::String ^path);
     // Памяти в обрез: отпустить половину кэша.
