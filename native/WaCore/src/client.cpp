@@ -18,7 +18,7 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
   // WSAStartup is the net layer's own business now).
   net::installNetworking();
   fs::create_directories(dataDir_);
-  store_ = std::make_unique<Store>(dataDir_ / "store.db");
+  store_ = std::make_unique<Store>(dataDir_ / "store.db", options_.storeMaxPages);
   makeAuthLocked();  // nothing runs yet: no lock to take
 
   const std::string& lvl = options_.logLevel;
@@ -40,8 +40,14 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
     std::lock_guard<std::mutex> lk(authMtx_);
     rememberSelf(auth_->state().creds.me);
   }
+  // ---- store: the write guard's timer (events kept on a full disk) and how
+  // it sees that there is room again with nothing kept: one small write,
+  // the schema steps that wait for room first (Store::Batch).
+  guard_.setKept([this] { scheduleKeptRetry(); });
+  guard_.setProbe([this] { store_->kvSet("store.writable", std::to_string(nowSeconds())); });
   // A schema step that could not run at open (a full disk, a damaged page):
-  // the store is used at the version it has; the app is told.
+  // the store is used at the version it has; the app is told (and the
+  // guard's timer tries again from the first open on).
   const std::string problem = store_->openProblem();
   if (!problem.empty()) {
     storageEvent(problem);
@@ -51,17 +57,8 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
   // indexes, broadcast lists, the full-text index of old messages, group
   // authors, albums, templates, the receipts and reactions kept inside old
   // messages), a chunk at a time in the background; chats that change are
-  // re-listed. The embedded receipts and reactions are written as live ones
-  // are (ingest::storeEmbedded), with what this thread may ask: the LIDs
-  // known here and who we are - never BaileysCPP's key store, while the
-  // store's write lock is held on this thread.
-  store_->setEmbeddedHandler([this](const std::string& chat, const std::string& id, const proto::WebMessageInfo& info) {
-    wa::WAMessage m = wa::WAMessage::fromProto(info);
-    m.key.id = id;
-    return ingest::storeEmbedded(
-        *store_, m, chat, [this](const std::string& jid, const std::string&) { return normalizeKnown(jid); },
-        [this](const std::string& jid) { return isSelf(jid); });
-  });
+  // re-listed. The replay of the receipts and reactions waits for the first
+  // LID resolution (enableEmbeddedReplay).
   store_->startBackfill([this](const std::vector<std::string>& chats, const std::vector<std::string>& gone) {
     for (const std::string& c : gone) {
       Json j;
@@ -294,10 +291,24 @@ void Client::run() {
 }
 
 void Client::runOnce() {
+  Wipe owed;
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    owed = wipe_;
+  }
+  if (owed.owed) {
+    // A wipe that began and did not finish (store.db on a full disk): done
+    // again, after the backoff, before anything connects - the old
+    // account's data never stays under the next one.
+    wa::log::info("wiping the account again: the last wipe did not finish");
+    wipeAndSay(owed);
+    return;
+  }
   if (logoutExpired()) {
     // A logout that could not reach WhatsApp in time: only here.
-    wipeAll();
-    finishLogout(false, 0);
+    Wipe w;
+    w.logout = true;
+    wipeAndSay(w);
     return;
   }
   if (versionStale_) {
@@ -338,6 +349,7 @@ void Client::runOnce() {
     std::lock_guard<std::mutex> lk(sockMtx_);
     sock_ = s;
     open_ = false;
+    keptRetryOn_ = nullptr;  // a timer of the last connection went with it
     conn_ = Conn{};
     conn_.presence = presence;
   }
@@ -371,6 +383,7 @@ void Client::dropSocket(std::shared_ptr<Socket>& s) {
     if (sock_ == s) {
       sock_.reset();
       open_ = false;
+      keptRetryOn_ = nullptr;
     }
   }
   qrCv_.notify_all();
@@ -442,14 +455,13 @@ void Client::closed(int reason, bool exit, const Conn& seen) {
     // Connected only to tell WhatsApp. 401 answers our remove-companion-
     // device (or the phone dropped us already): told. Whatever else ends the
     // session or the attempts, or the deadline, leaves the local wipe only.
-    if (reason == wa::socket::kLoggedOut) {
-      wipeAll();
-      finishLogout(true, reason);
-      return;
-    }
-    if (d.kind != policy::Decision::Reconnect || std::chrono::steady_clock::now() >= logoutBy) {
-      wipeAll();
-      finishLogout(false, reason);
+    if (reason == wa::socket::kLoggedOut || d.kind != policy::Decision::Reconnect ||
+        std::chrono::steady_clock::now() >= logoutBy) {
+      Wipe w;
+      w.logout = true;
+      w.told = reason == wa::socket::kLoggedOut;
+      w.reason = reason;
+      wipeAndSay(w);
       return;
     }
     if (d.refetchVersion) versionStale_ = true;
@@ -465,12 +477,15 @@ void Client::closed(int reason, bool exit, const Conn& seen) {
   if (d.resetAuth) resetAuth();
   if (d.refetchVersion) versionStale_ = true;
   switch (d.kind) {
-    case policy::Decision::Wipe:
+    case policy::Decision::Wipe: {
       // Removed from the phone's linked devices (401), or a session WhatsApp
       // no longer takes (403, 411, 419): start over with a new QR.
-      wipeAll();
-      state("logged_out", reason, d.error);
+      Wipe w;
+      w.reason = reason;
+      w.error = d.error;
+      wipeAndSay(w);
       return;
+    }
     case policy::Decision::Stop:
       state("closed", reason, error);
       waitFor(d.softStop ? Wait::ClosedQr : d.networkStop ? Wait::ClosedNet : Wait::Closed, 0);
@@ -500,10 +515,11 @@ void Client::waitFor(Wait kind, int delayMs) {
     const Clock::time_point now = Clock::now();
     if (kind == Wait::Backoff && now >= until) break;
     Clock::time_point next = until;
-    if (logout_.pending) {
+    if (logout_.pending && !wipe_.owed) {
       // A logout wants a connection now: a 'closed' wait ends at once (one
       // asked while this close was being judged, too); a backoff between
-      // logout attempts lasts until the deadline at most.
+      // logout attempts lasts until the deadline at most. (Its wipe begun
+      // and failed: no connection is wanted, the backoff holds.)
       if (kind != Wait::Backoff || now >= logout_.deadline) break;
       next = std::min(next, logout_.deadline);
     }
@@ -542,6 +558,21 @@ void Client::resetAuth() {
   resetAuthLocked();
 }
 
+void Client::wipeAndSay(Wipe w) {
+  w.owed = true;
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    wipe_ = w;
+  }
+  wipeAll();  // throws when store.db could not be emptied: still owed
+  {
+    std::lock_guard<std::mutex> lk(runMtx_);
+    wipe_ = Wipe{};
+  }
+  if (w.logout) finishLogout(w.told, w.reason);
+  else state("logged_out", w.reason, w.error);
+}
+
 void Client::wipeAll() {
   {
     std::lock_guard<std::mutex> lk(authMtx_);
@@ -566,6 +597,7 @@ void Client::wipeAll() {
       fs::remove_all(p, rm);
       if (rm) wa::log::warn("store: a moved-aside copy not removed: " + rm.message());
     }
+    if (options_.beforeStoreWipe) options_.beforeStoreWipe();  // tests
     store_->wipe();
   }
   // What was held for the store in memory is the old account's too: events
@@ -674,8 +706,17 @@ int Client::logout() {
   if (!open && !registered()) {
     // Never paired: nothing to tell WhatsApp.
     stop();
-    wipeAll();
-    state("logged_out", 0, "logout");
+    Wipe w;
+    w.error = "logout";
+    try {
+      wipeAndSay(w);
+    } catch (const std::exception& e) {
+      // store.db could not be emptied: the loop wipes again (wipe_) and says
+      // logged_out once it is done. The loop runs in any case.
+      wa::log::warn(std::string("logout: the wipe did not finish (") + e.what() + "); tried again until it does");
+      start();
+      throw std::runtime_error("the logout did not finish");
+    }
     start();
     return 0;
   }
@@ -734,14 +775,22 @@ int Client::logout() {
     runCv_.wait_for(lk, std::chrono::milliseconds(options_.logoutGraceMs), finished);
   }
   if (logout_.done < id && logout_.pending && logout_.id == id) {
-    // Given up: the request goes with it. Left pending, it would wipe the
-    // account whenever this connection drops later - long after the person
-    // was told the logout did not work.
-    logout_.pending = false;
-    logout_.result = kLogoutGaveUp;
-    logout_.done = id;
-    runCv_.notify_all();
-    wa::log::warn("logout: did not finish; the session stays");
+    if (wipe_.owed) {
+      // Its wipe began (auth\ is gone, the device unlinked here) and could
+      // not finish (store.db on a full disk): nothing to give up any more.
+      // The loop wipes again, after its backoff, until it is done, and then
+      // says logged_out (wipe_); the request stays until then.
+      wa::log::warn("logout: the wipe did not finish yet; tried again until it does, then logged out");
+    } else {
+      // Given up: the request goes with it. Left pending, it would wipe the
+      // account whenever this connection drops later - long after the
+      // person was told the logout did not work.
+      logout_.pending = false;
+      logout_.result = kLogoutGaveUp;
+      logout_.done = id;
+      runCv_.notify_all();
+      wa::log::warn("logout: did not finish; the session stays");
+    }
   }
   if (logout_.done < id || logout_.result == kLogoutGaveUp) throw std::runtime_error("the logout did not finish");
   return logout_.result;
@@ -888,8 +937,9 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
     background([this, &s] { afterOpen(s); });
     // The app came to front (or left) since this connection's config was made.
     if (presence) schedulePresence();
-    // Events kept from a full disk: tried again on this connection's worker.
-    if (guard_.pending() > 0) scheduleKeptRetry();
+    // Events kept from a full disk, or a full disk (a schema step at open):
+    // tried again on this connection's worker.
+    if (guard_.waiting()) scheduleKeptRetry();
   } else if (*u.connection == "close") {
     std::lock_guard<std::mutex> lk(sockMtx_);
     open_ = false;
@@ -917,6 +967,8 @@ void Client::afterOpen(Socket& s) {
   } catch (const std::exception& e) {
     wa::log::warn(std::string("resolving LIDs: ") + e.what());
   }
+  // What old messages kept inside, with the LIDs known now.
+  enableEmbeddedReplay();
 }
 
 // ------------------------------------------------------------------- JIDs
@@ -1577,6 +1629,73 @@ void Client::resolveLids(Socket& s) {
   flushMerges();
 }
 
+void Client::lookUpLids(Socket& s, const std::vector<std::string>& lids) {
+  std::vector<std::string> ask;
+  {
+    std::lock_guard<std::mutex> lk(lidMtx_);
+    for (const std::string& lid : lidMisses_.toAsk(lids))
+      if (!lidToPn_.count(lid)) ask.push_back(lid);
+  }
+  if (ask.empty()) return;
+  const std::vector<wa::signal::LIDMapping> found = s.signalRepository().lidMapping().getPNsForLIDs(ask);
+  std::set<std::string> mapped;
+  for (const wa::signal::LIDMapping& f : found) {
+    const auto pair = ingest::lidPair(f.lid, f.pn);
+    if (!pair) continue;
+    mapped.insert(pair->first);
+    rememberLid(pair->first, pair->second);
+  }
+  std::lock_guard<std::mutex> lk(lidMtx_);
+  for (const std::string& lid : ask)
+    if (!mapped.count(lid)) lidMisses_.missed(lid);
+}
+
+void Client::enableEmbeddedReplay() {
+  if (embeddedReplay_.exchange(true)) return;
+  // On the store's backfill thread. The handler runs inside the store's
+  // transaction: it resolves only by what is known here (normalizeKnown)
+  // and who we are - BaileysCPP's key store is asked before, by
+  // learnEmbeddedLids, outside the store's locks.
+  store_->setEmbeddedHandler(
+      [this](const std::string& chat, const std::string& id, const proto::WebMessageInfo& info) {
+        wa::WAMessage m = wa::WAMessage::fromProto(info);
+        m.key.id = id;
+        return ingest::storeEmbedded(
+            *store_, m, chat, [this](const std::string& jid, const std::string&) { return normalizeKnown(jid); },
+            [this](const std::string& jid) { return isSelf(jid); }, /*replay=*/true);
+      },
+      [this](const std::vector<const proto::WebMessageInfo*>& infos) { learnEmbeddedLids(infos); });
+}
+
+void Client::learnEmbeddedLids(const std::vector<const proto::WebMessageInfo*>& infos) {
+  std::set<std::string> lids;
+  for (const proto::WebMessageInfo* info : infos)
+    for (const std::string& lid : ingest::embeddedLids(*info)) lids.insert(lid);
+  std::vector<std::string> unknown;
+  {
+    std::lock_guard<std::mutex> lk(lidMtx_);
+    for (const std::string& lid : lids)
+      if (!lidToPn_.count(lid)) unknown.push_back(lid);
+  }
+  if (unknown.empty()) return;
+  // What earlier sessions learned (the contacts' lid), then BaileysCPP's
+  // LID store, while a connection is there.
+  for (const auto& [lid, pn] : store_->lidNumbers(unknown)) rememberLid(lid, pn);
+  std::shared_ptr<Socket> s;
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    s = sock_;
+  }
+  if (s) {
+    try {
+      lookUpLids(*s, unknown);
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("resolving LIDs: ") + e.what());
+    }
+  }
+  flushMerges();  // what the store had under them already
+}
+
 void Client::rememberAck(const std::string& id, const std::string& error) {
   std::lock_guard<std::mutex> lk(ackMtx_);
   if (earlyAcks_.size() >= 64) earlyAcks_.pop_front();
@@ -1608,18 +1727,31 @@ void Client::storageEvent(const std::string& error) {
 
 void Client::scheduleKeptRetry() {
   std::lock_guard<std::mutex> lk(sockMtx_);
-  if (!sock_) return;  // the next connection's open tries again
+  // No connection: the next one's open arms it. Armed on this one already:
+  // one timer.
+  if (!sock_ || keptRetryOn_ == sock_.get()) return;
   Socket* s = sock_.get();
+  keptRetryOn_ = s;
   // On the socket's worker, in order with the events; dropped with the
   // socket, so the raw pointer never outlives it.
   s->schedule(guard_.retryEvery(), [this, s] { retryKept(*s); });
 }
 
 void Client::retryKept(Socket& s) {
-  if (guard_.retry(true)) return;  // written (or nothing waits)
-  std::lock_guard<std::mutex> lk(sockMtx_);
-  if (sock_.get() != &s) return;
-  s.schedule(guard_.retryEvery(), [this, &s] { retryKept(s); });
+  guard_.retry(true);  // what is kept, oldest first; nothing kept but full: the probe
+  const bool again = guard_.waiting();
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (sock_.get() != &s) return;  // another connection's open arms its own
+    if (again) {
+      s.schedule(guard_.retryEvery(), [this, &s] { retryKept(s); });
+      return;
+    }
+    keptRetryOn_ = nullptr;
+  }
+  // An event kept between the look and here found the timer still armed:
+  // armed again for it.
+  if (guard_.waiting()) scheduleKeptRetry();
 }
 
 void Client::clearIngestState() {

@@ -144,7 +144,7 @@ Windows, the TLS provider) and to WP8.1, and test it. The whole series
 | 0015 | the request body in 64 KiB pieces, each with its own deadline (one deadline over the whole body failed slow uploads); `HttpOptions::onSent`, `SendMessageOptions::onUploadProgress`; a throwing callback stops the upload: WaError 499, no other host, no media_conn query | `Net.HttpUploadsInPiecesEachWithItsOwnDeadline`, `E2E.SendsDownloadsAndReuploadsMedia` |
 | 0016 | `MediaDownloadOptions::onReceived` (encrypted bytes as they arrive, before the 64 KiB hold-back); a throwing callback stops the download with its own exception; `utils::mediaDownloadUrl` | `Net.MediaDownloadProgressCountsTheNetworkAndCanStopIt`, `Media.DownloadUrlPrefersAMediaHostUrl`, `E2E.SendsDownloadsAndReuploadsMedia` |
 | 0017 | `HttpOptions::keepAlive` (a process-wide pool, never freed; 25 s idle; reuse only for GET/HEAD/`idempotent`, sent again on a new connection when the kept one is gone; a body only on one idle < 10 s; 10 s first-line wait on a kept one), `HttpOptions::idempotent`, `utils::closeIdleConnections()`; on for media downloads and `WASocket::httpOptions()` | `Net.HttpKeepAlive*` (Sup's five + TLS, POST x20, plain POST, silent connection), `Net.HttpCloseIdleConnections`, `E2E.SendsDownloadsAndReuploadsMedia` (uploads and downloads in turn) |
-| 0018 | `WASocket::logout` waits up to 10 s for the answer to remove-companion-device; once the request is out the close is 401 / Exit whatever ends the connection meanwhile (`loggingOut_`, honoured by `end()`); a request that could not be sent throws 428 and keeps the close as it was | `E2E.LogoutWaitsForTheRemoveCompanionDeviceAnswer`, `E2E.LogoutStandsWhateverClosesTheConnection` (the server drops the WebSocket on it: `FakeWaServer::closeHook`; ended as lost meanwhile; closed before) |
+| 0018 | `WASocket::logout` waits up to 10 s for the answer to remove-companion-device; once the request is out the close is 401 / Exit whatever ends the connection meanwhile (`loggingOut_`, set by the hook after the send and honoured by `end()`); a request that could not be sent throws 428 and keeps the close as it was, as does an end before the send | `E2E.LogoutWaitsForTheRemoveCompanionDeviceAnswer`, `E2E.LogoutStandsWhateverClosesTheConnection` (the server drops the WebSocket on it: `FakeWaServer::closeHook`; ended as lost meanwhile; closed before; ended as lost just before the send: `WASocket::beforeLogoutSend` - 408 / Reconnect, nothing sent) |
 | 0019 | `Config::keepAliveIntervalMs = 0` (the app pings), `sendKeepAlive()`, `sinceLastReceived()`; ours: `probeConnection(timeout)` - any frame received after the probe started counts as alive (a pong queued behind a backlog) | `E2E.KeepAliveDrivenFromOutside`, `E2E.ProbeEndsASilentConnection` (other stanzas and a pong after the timeout: alive; silence: 408) |
 | 0020 | a media 403 judged by the server's clock (`WASocket::serverNowSeconds()`), and on a link without `oe` taken as gone (`utils::mediaGoneFromCdn`) | `Media.ReuploadNeededForGoneOrExpiredLinks`, `E2E.SendsDownloadsAndReuploadsMedia` (the server's clock a week ahead) |
 | 0021 | app state StickerAction -> `StickerActionUpdate` (with `removed` for a REMOVE mutation, whose `action` still holds the removed sticker; `action` empty only without a value; `ChatMutation::operation`) | `AppState.StickerActionsEmitStickerActionUpdate`, `E2E.SyncsAppStateHistoryPresenceAndSettings` |
@@ -242,8 +242,8 @@ WaCore's sources compiled into a static library with WaCore.dll's flags
 
 Linked into `wacore_tests` (one program, `ctest -R wacore`): the cases of
 Sup's `tst_ingest`, `tst_records` and `tst_store` on WaCore's code. With
-them `wacore_tests` has 81 tests (50 here: 5 MessageView, 14 Ingest, 31
-StoreV2); all 20 ctest entries pass (MSVC 19.44, Release, 10 October 2026). The
+them `wacore_tests` has 87 tests (56 here: 5 MessageView, 16 Ingest, 35
+StoreV2); all 21 ctest entries pass (MSVC 19.44, Release, 10 October 2026). The
 rules of Client's event handlers are pure functions in
 `WaCore/src/ingest.{h,cpp}` (Sup's `ingest.cpp` is pure for the same
 reason), so they are tested without a socket.
@@ -321,11 +321,30 @@ reason), so they are tested without a socket.
   the same id (after an edit) keeping nothing, the media path included;
   `quoted.fromMe` only when the stored message is ours or the reply was
   marked so.
+- **The second review's fixes** - the replay of the reaction and receipt
+  snapshots inside stored messages covers only the released core's
+  messages (a v4 store as stage 1 left it, opened by this build: up to
+  `store.reparse.upto`), waits for the client's handler (the other jobs and,
+  after it, the quote marks of every message before v5 go on), looks up the
+  LIDs the snapshots name first (`ingest::embeddedLids`, `Store::lidNumbers`:
+  no copy of a person's reaction under the LID) and only adds reactions (a
+  live one stored with time 0 stays, one taken back since stays gone); our
+  group messages stored before v5 get no group size from the group of now
+  (a receipt after someone joined keeps the read, the status rises by the
+  group as it is, a stored-again copy sets nothing; a new message still
+  gets it); a broadcast-list chat emptied in an early chunk goes - and is
+  reported - in that chunk, an untouched empty one with the last, ours
+  stays; a new or moved-aside store whose tables cannot be made (a page
+  limit of one) does not open, leaves no table behind, and opens with room.
+  Ingest: the write guard arms the owner's timer at every kept event, goes
+  on while the disk is full with nothing kept (the probe write: room again
+  says ""; not after a "full" from a schema step either; another failure of
+  the probe is no recovery); the LIDs of a snapshot.
 
 ## WaCore session tests (wacore_session_tests.cpp)
 
 A program of its own (`wacore_session_tests`, ctest `wacore_session`, about
-25 s): WaCore's connection loop, built on the same `wacore_static` as
+65 s): WaCore's connection loop, built on the same `wacore_static` as
 `wacore_tests`, plus IXWebSocket for BaileysCPP's fake WhatsApp server
 (`third_party/BaileysCPP/tests/fake_wa_server.h`, the one `test_e2e` uses).
 Every connection goes to 127.0.0.1; the client gets the server's URL and
@@ -386,6 +405,15 @@ API), `fetchVersion = false`, and the server answers the pre-key count with
   401 and a local logout remove `store.db.corrupt-*` (and only those);
   `WriteGuard::clear()` drops the kept events and still reports the
   recovery.
+- **Review, round 2** (hooks `beforeStoreWipe`, `storeMaxPages`,
+  `storageRetryMs`): a told logout whose store wipe fails (a full disk)
+  throws when it gives up but keeps its request: the loop wipes again after
+  its backoff, connects nowhere meanwhile, and says `logged_out` (`logout`,
+  401) once the wipe is done, the store empty; a store behind its schema on
+  a full disk says "full" at creation, and the guard's timer (armed at the
+  open, 300 ms here) runs the steps once there is room and says "" with no
+  event; a new store that cannot get its tables makes no client (a
+  `StoreError` "full"), with room it does.
 
 ## WaCore media tests (wacore_media_tests.cpp)
 

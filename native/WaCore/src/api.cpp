@@ -141,10 +141,12 @@ wa_client* WA_CALL wa_client_create(const char* data_dir, const char* options_js
     if (in.has("logLevel")) o.logLevel = in.str("logLevel");
     o.syncFullHistory = in.boolean("syncFullHistory", false);
     o.markOnline = in.boolean("markOnline", true);
-    auto c = new wa_client;
+    // A client that cannot be made (a new store.db on a full disk, say)
+    // leaves nothing behind.
+    auto c = std::make_unique<wa_client>();
     c->impl = std::make_unique<Client>(wacore::pathFromUtf8(data_dir), std::move(o));
     tError.clear();
-    return c;
+    return c.release();
   } catch (const std::exception& e) {
     setError(e.what());
   } catch (...) {

@@ -87,12 +87,19 @@ std::optional<Receipt> receiptOf(const std::string& chat, const std::string& id,
 void embedded(const wa::WAMessage& m, const std::string& chat, const Resolve& canon, std::vector<Reaction>& reactions,
               std::vector<Receipt>& receipts);
 // ... written to the store (Client::storeEmbedded, and the store's backfill
-// of messages stored before schema v5). Our own receipts are not a reader's.
-// For a group message of ours, the people its receipts list (and we) are the
-// group it went to, unless that is known already (Store::setRecipients).
-// True when the message changed.
+// of messages stored before cores did so: `replay`). Our own receipts are not
+// a reader's. For a group message of ours, the people its receipts list (and
+// we) are the group it went to, unless that is known already
+// (Store::setRecipients). A replayed snapshot only adds reactions where the
+// message has none from that sender (Store::addReaction: one changed or
+// taken back since stays so); receipts only ever rise. True when the message
+// changed.
 bool storeEmbedded(Store& store, const wa::WAMessage& m, const std::string& chat, const Resolve& canon,
-                   const std::function<bool(const std::string& jid)>& isMe);
+                   const std::function<bool(const std::string& jid)>& isMe, bool replay = false);
+// The LIDs (without a device) a stored message's snapshot names: who reacted,
+// whose receipts it lists - what the backfill's replay has to know the
+// numbers of first.
+std::vector<std::string> embeddedLids(const proto::WebMessageInfo& info);
 
 // chats.update / chats.upsert: changed fields only. A count above zero is
 // Baileys' increment (+1 per message): the store counts new messages
@@ -147,7 +154,10 @@ class LidMisses {
 // in the log and dropped. While the disk is full (events wait, or one was
 // dropped), it is tried again only when `Limits::retry` has passed since the
 // last failure (or by retry(), on the client's timer): a new event meanwhile
-// goes behind the others untried.
+// goes behind the others untried. The timer runs while waiting() says so:
+// whenever an event is kept (setKept's callback arms it), and while the disk
+// is full with nothing kept, when retry() tries the probe (setProbe: a small
+// write) to see whether there is room again.
 class WriteGuard {
  public:
   using Task = std::function<void()>;
@@ -171,8 +181,16 @@ class WriteGuard {
   // retry (only made when it is needed). Without `later` the event is not kept.
   void run(const char* what, const Task& task, const std::function<Copy()>& later);
   // Writes what is kept, oldest first, when the retry time has come (or
-  // `force`). False while events still wait.
+  // `force`); with nothing kept while the disk is full, tries the probe.
+  // False while events still wait or the disk is still full.
   bool retry(bool force = false);
+  // Something to retry: events kept, or a full disk not seen to recover.
+  bool waiting();
+  // Called (inside the guard) whenever an event is kept: the owner's timer.
+  void setKept(std::function<void()> kept);
+  // A small write that throws as a store write does: whether there is room
+  // again, while the disk is full and no event is kept to try.
+  void setProbe(Task probe);
   size_t pending();
   size_t pendingBytes();
   // Logout / wipe: what was kept belongs to the store that is gone.
@@ -190,8 +208,9 @@ class WriteGuard {
     size_t bytes = 0;
   };
   bool attempt(const char* what, const Task& task, bool& full);
-  void keep(const char* what, const std::function<Copy()>& later);
+  bool keep(const char* what, const std::function<Copy()>& later);  // true: kept
   bool drain();  // false: the disk is still full
+  bool probe();  // false: no room yet (or no probe)
   void recovered();
   Clock::time_point now() const { return now_ ? now_() : Clock::now(); }
 
@@ -199,6 +218,8 @@ class WriteGuard {
   Report report_;
   Limits limits_;
   std::function<Clock::time_point()> now_;
+  std::function<void()> kept_;
+  Task probe_;
   std::deque<Kept> pending_;
   size_t bytes_ = 0;
   Clock::time_point failedAt_{};

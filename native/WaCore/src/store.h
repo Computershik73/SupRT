@@ -32,6 +32,7 @@
 #include <condition_variable>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -154,11 +155,20 @@ class Store {
   // True when the message's reactions changed.
   bool setReaction(const std::string& chat, const std::string& id, const std::string& sender,
                    const std::string& emoji, int64_t tsMs = 0);
+  // A reaction from a snapshot (what WhatsApp kept inside a stored message,
+  // replayed by the backfill): added only when the message has none from
+  // that sender - an existing one is never replaced nor taken back, and a
+  // removal of it is not known here. True when it was added.
+  bool addReaction(const std::string& chat, const std::string& id, const std::string& sender,
+                   const std::string& emoji, int64_t tsMs = 0);
   // A participant's receipt (3 delivered, 4 read, 5 played), raised only.
   // Our message's status follows: any receipt means the server has it; in a
   // group the lowest state every member it went to reached (the members as
   // of its sending or its first receipt: people who join later never get
-  // it, and do not take a "read" back). True when something changed.
+  // it, and do not take a "read" back). A message stored before schema v5
+  // is not given members so (who was in the group then is not known): its
+  // status rises by the group as it is now, and nothing caps what is shown.
+  // True when something changed.
   bool setReceipt(const std::string& chat, const std::string& id, const std::string& participant, int status,
                   int64_t tsMs);
   // The size of the group (us included) a message of ours went to, when it
@@ -203,6 +213,9 @@ class Store {
   // LIDs the store still keys something by (contacts, chats, authors,
   // quotes, reactions, receipts).
   std::vector<std::string> lidJids();
+  // The phone numbers the contacts give for these LIDs (contacts.lid, what
+  // earlier sessions learned): lid -> number, for those it knows.
+  std::map<std::string, std::string> lidNumbers(const std::vector<std::string>& lids);
 
   void setGroup(const std::string& jid, const std::string& subject, const std::string& json);
   std::optional<std::pair<std::string, int64_t>> groupJson(const std::string& jid);  // json, fetched at
@@ -248,14 +261,21 @@ class Store {
   void startBackfill(
       std::function<void(const std::vector<std::string>& chatJson, const std::vector<std::string>& gone)> onChats);
   void stopBackfill();
-  // The reactions and receipts WhatsApp kept inside messages stored before
-  // schema v5 are written by the client, which knows who we are and the
-  // LIDs (ingest::storeEmbedded): called by the backfill for each stored
-  // message that has them, inside the store's transaction. True when the
-  // message changed. Set before startBackfill; without it they are skipped.
+  // The reactions and receipts WhatsApp kept inside the messages stored
+  // before they were written as a message was stored (cores before schema
+  // v4: rowids up to store.reparse.upto) are written by the client, which
+  // knows who we are and the LIDs (ingest::storeEmbedded, as a replay:
+  // reactions only added, receipts only raised): `fn` is called by the
+  // backfill for each such message that has them, inside the store's
+  // transaction; true when the message changed. `prepare` gets each chunk's
+  // messages first, outside the store's locks (the client learns the
+  // numbers of the LIDs they name there). Until a handler is set, that part
+  // of the backfill waits (the others go on), and so does the thread: the
+  // client sets it once the LIDs it can know are known.
   using EmbeddedFn =
       std::function<bool(const std::string& chat, const std::string& id, const proto::WebMessageInfo& info)>;
-  void setEmbeddedHandler(EmbeddedFn fn);
+  using EmbeddedPrepareFn = std::function<void(const std::vector<const proto::WebMessageInfo*>& infos)>;
+  void setEmbeddedHandler(EmbeddedFn fn, EmbeddedPrepareFn prepare = {});
 
   int schemaVersion();
   // The store's size limit in pages (PRAGMA max_page_count): what a full
@@ -316,12 +336,18 @@ class Store {
   std::mutex rmtx_;
   sqlite3* rdb_ = nullptr;
 
+  // A new store whose v1 tables could not all be made (kSchemaV1).
+  bool hasV1Tables();
+
   std::thread backfill_;
   std::mutex backfillMtx_;
   std::condition_variable backfillCv_;
   bool backfillStop_ = false;
-  EmbeddedFn embedded_;          // under mtx_
-  std::set<int> skippedJobs_;    // under mtx_: failed this session (not a full disk)
+  bool embeddedSet_ = false;            // under backfillMtx_: a handler came (setEmbeddedHandler)
+  std::atomic<bool> embeddedWaits_{false};  // backfillEmbedded has rows to replay and no handler
+  EmbeddedFn embedded_;                 // under mtx_
+  EmbeddedPrepareFn embeddedPrepare_;   // under mtx_
+  std::set<int> skippedJobs_;           // under mtx_: failed this session (not a full disk)
 };
 
 }  // namespace wacore

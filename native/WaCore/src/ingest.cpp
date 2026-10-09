@@ -104,13 +104,16 @@ void embedded(const wa::WAMessage& m, const std::string& chat, const Resolve& ca
 }
 
 bool storeEmbedded(Store& store, const wa::WAMessage& m, const std::string& chat, const Resolve& canon,
-                   const std::function<bool(const std::string&)>& isMe) {
+                   const std::function<bool(const std::string&)>& isMe, bool replay) {
   std::vector<Reaction> reactions;
   std::vector<Receipt> receipts;
   embedded(m, chat, canon, reactions, receipts);
   bool any = false;
-  for (const Reaction& r : reactions)
-    if (store.setReaction(r.chat, r.id, r.sender, r.emoji, r.ts)) any = true;
+  for (const Reaction& r : reactions) {
+    const bool changed = replay ? store.addReaction(r.chat, r.id, r.sender, r.emoji, r.ts)
+                                : store.setReaction(r.chat, r.id, r.sender, r.emoji, r.ts);
+    if (changed) any = true;
+  }
   if (m.key.fromMe && wa::binary::isJidGroup(chat) && m.info.userreceipt_size() > 0) {
     // WhatsApp lists the people a group message went to: that many others
     // read it -> read (people who joined later never got it).
@@ -127,6 +130,19 @@ bool storeEmbedded(Store& store, const wa::WAMessage& m, const std::string& chat
     if (store.setReceipt(r.chat, r.id, r.participant, r.status, r.ts)) any = true;
   }
   return any;
+}
+
+std::vector<std::string> embeddedLids(const proto::WebMessageInfo& info) {
+  std::set<std::string> out;
+  auto add = [&](const std::string& jid) {
+    if (jid.empty()) return;
+    const std::string j = jidNormalizedUser(jid);
+    if (isLidUser(j)) out.insert(j);
+  };
+  for (const proto::Reaction& x : info.reactions())
+    if (!x.key().fromme()) add(!x.key().participant().empty() ? x.key().participant() : x.key().remotejid());
+  for (const proto::UserReceipt& u : info.userreceipt()) add(u.userjid());
+  return std::vector<std::string>(out.begin(), out.end());
 }
 
 ChatPatch liveChatPatch(const wa::Chat& c, bool unreadNulled, const Resolve& canon) {
@@ -297,18 +313,18 @@ bool WriteGuard::attempt(const char* what, const Task& task, bool& full) {
   return true;  // dropped: BaileysCPP goes on with the next event
 }
 
-void WriteGuard::keep(const char* what, const std::function<Copy()>& later) {
+bool WriteGuard::keep(const char* what, const std::function<Copy()>& later) {
   Copy c;
   if (later) c = later();
   if (!c.task) {
     // A history chunk (thousands of messages): never held in memory.
     wa::log::warn(std::string("store: the disk is full, ") + what + " not stored");
-    return;
+    return false;
   }
   if (c.bytes > limits_.eventBytes) {
     wa::log::warn(std::string("store: the disk is full, ") + what + " (" + std::to_string(c.bytes >> 10) +
                   " KB) too large to keep: not stored");
-    return;
+    return false;
   }
   while (!pending_.empty() && (pending_.size() >= limits_.events || bytes_ + c.bytes > limits_.bytes)) {
     wa::log::warn("store: the disk is still full, an event dropped: " + pending_.front().what);
@@ -317,6 +333,10 @@ void WriteGuard::keep(const char* what, const std::function<Copy()>& later) {
   }
   bytes_ += c.bytes;
   pending_.push_back(Kept{what, std::move(c.task), c.bytes});
+  // Tried again by the owner's timer, not only by the next event (which may
+  // not come before the app is suspended).
+  if (kept_) kept_();
+  return true;
 }
 
 bool WriteGuard::drain() {
@@ -327,6 +347,20 @@ bool WriteGuard::drain() {
     pending_.pop_front();
   }
   return true;
+}
+
+bool WriteGuard::probe() {
+  if (!probe_) return false;
+  try {
+    probe_();
+    return true;
+  } catch (const StoreError& e) {
+    if (e.full()) failedAt_ = now();
+    else wa::log::debug(std::string("store: probe: ") + e.what());
+  } catch (const std::exception& e) {
+    wa::log::debug(std::string("store: probe: ") + e.what());
+  }
+  return false;
 }
 
 void WriteGuard::recovered() {
@@ -357,11 +391,32 @@ void WriteGuard::run(const char* what, const Task& task, const std::function<Cop
 
 bool WriteGuard::retry(bool force) {
   std::lock_guard<std::recursive_mutex> lk(mtx_);
-  if (pending_.empty()) return true;
+  if (pending_.empty() && !full_) return true;
   if (!force && now() - failedAt_ < limits_.retry) return false;
-  if (!drain()) return false;
+  if (!pending_.empty()) {
+    if (!drain()) return false;
+  } else if (!probe()) {
+    // The disk was full (a history chunk dropped, a schema step at open)
+    // and nothing is kept: no room yet, or nothing to try it with.
+    return false;
+  }
   recovered();
   return true;
+}
+
+bool WriteGuard::waiting() {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  return !pending_.empty() || full_;
+}
+
+void WriteGuard::setKept(std::function<void()> kept) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  kept_ = std::move(kept);
+}
+
+void WriteGuard::setProbe(Task probe) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  probe_ = std::move(probe);
 }
 
 size_t WriteGuard::pending() {

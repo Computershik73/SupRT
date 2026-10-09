@@ -48,6 +48,8 @@
 #include "util.h"
 #include "wa_core.h"
 
+#include <sqlite3.h>
+
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 using wacore::policy::Decision;
@@ -1144,12 +1146,131 @@ TEST(Review, WriteGuardForgetsWhatItKept) {
     };
   };
   for (int n = 1; n <= 3; ++n)
-    guard.run("event", event(n), [&, n] { return wacore::ingest::WriteGuard::Task(event(n)); });
+    guard.run("event", event(n), [&, n] { return wacore::ingest::WriteGuard::Copy{event(n), 64}; });
   EXPECT_EQ(guard.pending(), 3u);
   guard.clear();
   EXPECT_EQ(guard.pending(), 0u);
   full = false;
-  guard.run("event", event(4), [&] { return wacore::ingest::WriteGuard::Task(event(4)); });
+  guard.run("event", event(4), [&] { return wacore::ingest::WriteGuard::Copy{event(4), 64}; });
   EXPECT_EQ(written, (std::vector<int>{4}));  // only the new account's
   EXPECT_EQ(reports, (std::vector<std::string>{"full", ""}));  // the recovery is still said
+}
+
+// ========================================================== Review, round 2
+
+TEST(Review, AWipeThatFailedIsDoneBeforeAnythingElse) {
+  // WhatsApp was told (401), but store.db could not be emptied (a full
+  // phone): auth\ is gone already. logout() gives up waiting and says so -
+  // but the request is not dropped with a wipe half done: the loop wipes
+  // again after its backoff, connects nowhere meanwhile (no new pairing on
+  // top of the old account's store), and once the wipe is done says
+  // logged_out, as told.
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  o.logoutConnectMs = 2'000;
+  o.logoutGraceMs = 1'000;
+  auto wipes = std::make_shared<std::atomic<int>>(0);
+  o.beforeStoreWipe = [wipes] {
+    if (++*wipes <= 3) throw wacore::StoreError(13, "database or disk is full");
+  };
+  wacore::Client c(dir, o);
+  wacore::MessageRow r;
+  r.chat = "79001111111@s.whatsapp.net";
+  r.id = "OLD";
+  r.ts = 1700000000;
+  r.kind = "text";
+  r.text = "the old account's";
+  r.sender = r.chat;
+  c.store().upsertMessage(r, false);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  const size_t m = w.mark();
+  EXPECT_THROW(c.logout(), std::runtime_error);  // the wipe failed twice by then (backoff 1 s, 2 s)
+  EXPECT_FALSE(c.registered());                  // auth\ went first
+  EXPECT_GE(w.log("the wipe did not finish yet", m, 5s), 0);
+  const int out = w.state("logged_out", m, 20s);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).error, "logout");  // told: the 401 came
+  EXPECT_EQ(w.at(out).reason, 401);
+  EXPECT_EQ(wipes->load(), 4);
+  EXPECT_EQ(c.store().chatsJson(false, 0, 0, ""), "[]");
+  const int qr = w.find([](const Event& e) { return e.type == "qr"; }, m, 0ms);
+  EXPECT_TRUE(qr < 0 || qr > out) << "a connection before the wipe was done";
+  c.stop();
+}
+
+TEST(Review, AFullDiskAtOpenIsTriedAgainByTheTimer) {
+  // A store.db behind its schema on a full disk: the steps cannot run at
+  // open ("full" at once). Nothing else writes: the guard's timer, armed at
+  // the open, tries again - and once there is room, the steps run and ""
+  // is said, with no event needed to find out.
+  const fs::path dir = testDir();
+  writePaired(dir);
+  const fs::path db = dir / "store.db";
+  { wacore::Store s(db); }
+  {
+    // Back to v1 (the released core's), the space of v2's tables given back.
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(raw, "DROP TABLE receipts; DROP TABLE gone; PRAGMA user_version=1; VACUUM;", nullptr,
+                           nullptr, nullptr),
+              SQLITE_OK);
+    sqlite3_close(raw);
+  }
+  int64_t pages = 0;
+  {
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
+    sqlite3_stmt* st = nullptr;
+    ASSERT_EQ(sqlite3_prepare_v2(raw, "PRAGMA page_count", -1, &st, nullptr), SQLITE_OK);
+    ASSERT_EQ(sqlite3_step(st), SQLITE_ROW);
+    pages = sqlite3_column_int64(st, 0);
+    sqlite3_finalize(st);
+    sqlite3_close(raw);
+  }
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  o.storeMaxPages = pages;
+  o.storageRetryMs = 300;
+  wacore::Client c(dir, o);
+  Watcher w(c);
+  auto storage = [](const std::string& error) {
+    return [error](const Event& e) { return e.type == "storage" && e.error == error; };
+  };
+  ASSERT_GE(w.find(storage("full")), 0);  // said by the constructor
+  EXPECT_LT(c.store().schemaVersion(), wacore::Store::kSchemaVersion);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  std::this_thread::sleep_for(1s);  // the timer's probes: still no room
+  const size_t m = w.mark();
+  EXPECT_LT(w.find(storage(""), 0, 0ms), 0);
+  c.store().limitPages(1 << 30);  // room again; no event comes
+  const int back = w.find(storage(""), m, 15s);
+  EXPECT_GE(back, 0);
+  EXPECT_EQ(c.store().schemaVersion(), wacore::Store::kSchemaVersion);
+  c.stop();
+}
+
+TEST(Review, ANewStoreOnAFullDiskMakesNoClient) {
+  // The first start on a full phone: store.db cannot get even its tables. No
+  // client (wa_client_create fails and says why), not one that fails every
+  // read and every connection attempt for the rest of the session.
+  const fs::path dir = testDir();
+  wacore::ClientOptions o;
+  o.fetchVersion = false;
+  o.storeMaxPages = 1;
+  try {
+    wacore::Client c(dir, o);
+    ADD_FAILURE() << "a client on a store without tables";
+  } catch (const wacore::StoreError& e) {
+    EXPECT_TRUE(e.full()) << e.what();
+  }
+  o.storeMaxPages = 0;
+  wacore::Client c(dir, o);  // with room: made
+  EXPECT_EQ(c.store().schemaVersion(), wacore::Store::kSchemaVersion);
 }

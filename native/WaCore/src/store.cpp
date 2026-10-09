@@ -450,6 +450,12 @@ bool Store::hasTable(const char* name) {
   return q.step();
 }
 
+bool Store::hasV1Tables() {
+  for (const char* t : {"chats", "contacts", "messages", "reactions", "groups_meta", "kv"})
+    if (!hasTable(t)) return false;
+  return true;
+}
+
 std::string Store::openProblem() {
   if (version_ >= kSchemaVersion || problem_ == 0) return std::string();
   return (problem_ & 0xff) == SQLITE_FULL ? "full" : "corrupt";
@@ -533,7 +539,13 @@ void Store::migrate() {
   int failedAt = 0;
   try {
     failedAt = 1;
-    exec(kSchemaV1);  // a new store gets the tables; an existing one is left as it is
+    {
+      // A new store gets the tables, all of them or none (one transaction);
+      // an existing one is left as it is.
+      Batch tx(*this);
+      exec(kSchemaV1);
+      tx.commit();
+    }
     for (const Step& s : kSteps) {
       if (v >= s.to) continue;
       failedAt = s.to;
@@ -547,13 +559,23 @@ void Store::migrate() {
     problem_ = 0;
     return;
   } catch (const StoreError& e) {
-    problem_ = e.code != 0 ? e.code : SQLITE_ERROR;
-    wa::log::warn("store.db schema step v" + std::to_string(failedAt) + ": " + e.what() + "; used at v" +
-                  std::to_string(v) + " until it can be done");
+    // A new (or moved-aside) store whose tables could not be made - a full
+    // disk at the first start: there is nothing to use, not even to read. As
+    // before the steps could wait: the store does not open (wa_client_create
+    // fails and says why), rather than a client that fails every read.
+    if (failedAt == 1 && !hasV1Tables()) throw;
+    const int code = e.code != 0 ? e.code : SQLITE_ERROR;
+    const std::string text = "store.db schema step v" + std::to_string(failedAt) + ": " + e.what() + "; used at v" +
+                             std::to_string(v) + " until it can be done";
+    // Tried again every few seconds while the disk is full: said once.
+    if (problem_.exchange(code) == code) wa::log::debug(text);
+    else wa::log::warn(text);
   } catch (const std::exception& e) {
-    problem_ = SQLITE_ERROR;
-    wa::log::warn("store.db schema step v" + std::to_string(failedAt) + ": " + e.what() + "; used at v" +
-                  std::to_string(v) + " until it can be done");
+    if (failedAt == 1 && !hasV1Tables()) throw;
+    const std::string text = "store.db schema step v" + std::to_string(failedAt) + ": " + e.what() + "; used at v" +
+                             std::to_string(v) + " until it can be done";
+    if (problem_.exchange(SQLITE_ERROR) == SQLITE_ERROR) wa::log::debug(text);
+    else wa::log::warn(text);
   }
   version_ = v;
   nextMigrate_ = std::chrono::steady_clock::now() + std::chrono::seconds(5);  // ensureSchema: not at once again
@@ -631,8 +653,12 @@ void Store::toV4() {
 
 // v5: the size of the group each message of ours went to (its read ticks do
 // not depend on who joined later), and whether a quote is of our message
-// (said, not guessed from an empty author). The reactions and receipts
-// WhatsApp kept inside earlier messages are stored by backfillEmbedded.
+// (said, not guessed from an empty author). store.embed.upto is the last
+// message stored before: those get no group size from the group as it is
+// now (setReceipt), the quote marks of all of them are read again by
+// backfillEmbedded, and so are the reactions and receipts WhatsApp kept
+// inside the ones stored before cores wrote those as a message came (up to
+// store.reparse.upto, the schema v4 step's mark).
 void Store::toV5() {
   addColumn("messages", "members", "INTEGER");
   addColumn("messages", "quoted_from_me", "INTEGER");
@@ -787,8 +813,10 @@ Store::Put Store::putMessage(const MessageRow& r, bool unread) {
   }
   // Our message to a group, being sent: the group it goes to is the one now
   // (people who join later never get it, and do not take its read back).
+  // Only a new row: a copy of one stored long ago (a re-upload's, history's)
+  // says nothing of who was in the group when it was sent.
   std::optional<int64_t> members;
-  if (r.fromMe && isGroupJid(r.chat) && r.status <= proto::WebMessageInfo_Status_SERVER_ACK) {
+  if (!existed && r.fromMe && isGroupJid(r.chat) && r.status <= proto::WebMessageInfo_Status_SERVER_ACK) {
     Stmt g(db_, "SELECT members FROM groups_meta WHERE jid=? AND members > 1");
     g.bind(1, r.chat);
     if (g.step()) members = g.num(0);
@@ -1089,6 +1117,18 @@ bool Store::setReaction(const std::string& chat, const std::string& id, const st
   return changed;
 }
 
+bool Store::addReaction(const std::string& chat, const std::string& id, const std::string& sender,
+                        const std::string& emoji, int64_t tsMs) {
+  if (emoji.empty()) return false;  // a snapshot lists reactions, not removals
+  Batch tx(*this);
+  Stmt st(db_, "INSERT OR IGNORE INTO reactions(chat,id,sender,emoji,ts) SELECT ?1,?2,?3,?4,?5"
+               " WHERE EXISTS (SELECT 1 FROM messages WHERE chat=?1 AND id=?2)");
+  st.bind(1, chat).bind(2, id).bind(3, sender).bind(4, emoji).bind(5, tsMs).run();
+  const bool added = sqlite3_changes(db_) > 0;
+  tx.commit();
+  return added;
+}
+
 bool Store::setReceipt(const std::string& chat, const std::string& id, const std::string& participant, int status,
                        int64_t tsMs) {
   if (participant.empty() || status < proto::WebMessageInfo_Status_DELIVERY_ACK) return false;
@@ -1097,13 +1137,19 @@ bool Store::setReceipt(const std::string& chat, const std::string& id, const std
   int64_t members = 0;
   if (isGroupJid(chat)) {
     // The group the message went to: as when it was sent, else as now, at
-    // its first receipt - fixed from then on.
+    // its first receipt - fixed from then on. Not for a message stored
+    // before schema v5 (rowid up to store.embed.upto): its first receipt
+    // now may come long after people joined (or left), so it gets none and
+    // is never capped; its status rises by the group as it is now, as it
+    // did before (WaCore before v5).
     Stmt f(db_, "UPDATE messages SET members=(SELECT members FROM groups_meta WHERE jid=?1 AND members > 1)"
-                " WHERE chat=?1 AND id=?2 AND from_me=1 AND members IS NULL");
+                " WHERE chat=?1 AND id=?2 AND from_me=1 AND members IS NULL AND rowid >"
+                " COALESCE((SELECT CAST(v AS INTEGER) FROM kv WHERE k='store.embed.upto'), -1)");
     f.bind(1, chat).bind(2, id).run();
   }
   {
-    Stmt q(db_, "SELECT from_me, COALESCE(members, 0) FROM messages WHERE chat=? AND id=?");
+    Stmt q(db_, "SELECT from_me, COALESCE(members, (SELECT members FROM groups_meta WHERE jid=?1), 0)"
+                " FROM messages WHERE chat=?1 AND id=?2");
     q.bind(1, chat).bind(2, id);
     if (q.step()) {
       have = true;
@@ -1356,6 +1402,19 @@ std::vector<std::string> Store::lidJids() {
   Stmt q(rd.db(), sql.c_str());
   std::vector<std::string> out;
   while (q.step()) out.push_back(q.text(0));
+  return out;
+}
+
+std::map<std::string, std::string> Store::lidNumbers(const std::vector<std::string>& lids) {
+  Read rd(*this);
+  std::map<std::string, std::string> out;
+  Stmt q(rd.db(), "SELECT jid FROM contacts WHERE lid=?1 AND jid LIKE '%@s.whatsapp.net' LIMIT 1");
+  for (const std::string& lid : lids) {
+    if (lid.empty() || out.count(lid)) continue;
+    q.reset();
+    q.bind(1, lid);
+    if (q.step()) out[lid] = q.text(0);
+  }
   return out;
 }
 
@@ -2003,8 +2062,10 @@ bool Store::backfillGroupSizes(std::vector<std::string>&) {
 }
 
 // Messages of other people's broadcast lists stored under the list before
-// schema v4 go to the sender's chat; a list chat left empty goes. 2000 rowids
-// a chunk.
+// schema v4 go to the sender's chat; a list chat left empty goes, in the
+// chunk that empties it (any other empty list chat with the last chunk), and
+// is reported among `changed` (startBackfill sends a chat_delete for a chat
+// that no longer exists). 2000 rowids a chunk.
 bool Store::backfillBroadcasts(std::vector<std::string>& changed) {
   Batch tx(*this);
   const int64_t upto = kvNum(db_, "store.bcast.upto", 0);
@@ -2046,60 +2107,101 @@ bool Store::backfillBroadcasts(std::vector<std::string>& changed) {
     touched.insert(list);
     touched.insert(sender);
   }
-  for (const std::string& jid : touched) refreshLast(jid);
-  if (to >= upto)
-    exec("DELETE FROM chats WHERE jid LIKE '%@broadcast' AND jid <> 'status@broadcast' AND"
-         " NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat = chats.jid)");
+  std::set<std::string> emptied;
+  {
+    // A list this chunk took the last message of, or (the last chunk) any
+    // list chat with none.
+    Stmt q(db_, "SELECT jid FROM chats WHERE jid LIKE '%@broadcast' AND jid <> 'status@broadcast' AND"
+                " NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat = chats.jid)");
+    while (q.step()) {
+      const std::string jid = q.text(0);
+      if (to >= upto || touched.count(jid)) emptied.insert(jid);
+    }
+  }
+  for (const std::string& jid : touched)
+    if (!emptied.count(jid)) refreshLast(jid);
+  for (const std::string& jid : emptied) {
+    Stmt d(db_, "DELETE FROM chats WHERE jid=?");
+    d.bind(1, jid).run();
+  }
   Stmt k(db_, "UPDATE kv SET v=? WHERE k='store.bcast.cursor'");
   k.bind(1, std::to_string(to)).run();
   tx.commit();
   changed.insert(changed.end(), touched.begin(), touched.end());
+  changed.insert(changed.end(), emptied.begin(), emptied.end());
   return to < upto;
 }
 
-// What WhatsApp kept inside messages stored before schema v5: their
-// reactions and receipts (history before the receipts table, Client's
-// ingest::storeEmbedded through embedded_), and whether a quote whose
-// author was kept as "" is of our message. Read and parsed outside the write
-// lock, 200 rows a chunk.
+// What WhatsApp kept inside messages stored before schema v5: whether a
+// quote whose author was kept as "" is of our message (every message up to
+// store.embed.upto), and the reactions and receipts kept inside the ones
+// stored before cores wrote those as a message came (up to
+// store.reparse.upto: the released core's; later ones had theirs written
+// already, and a snapshot read again would bring back what was taken back
+// since). Those are replayed by the client (ingest::storeEmbedded through
+// embedded_): reactions only added where the message has none from that
+// sender, receipts only raised. Without the client's handler that part
+// waits, and with it the pass. Read and parsed outside the write lock, the
+// LIDs the snapshots name learned there too (embeddedPrepare_), 200 rows a
+// chunk.
 bool Store::backfillEmbedded(std::vector<std::string>& changed) {
   struct Row {
+    int64_t rowid = 0;
     std::string chat, id;
     bool quote = false;
     wa::Bytes proto;
   };
-  int64_t upto = 0, cursor = 0, to = 0;
+  EmbeddedFn fn;
+  EmbeddedPrepareFn prepare;
+  {
+    std::lock_guard<std::recursive_mutex> lk(mtx_);
+    fn = embedded_;
+    prepare = embeddedPrepare_;
+  }
+  int64_t upto = 0, replayUpto = 0, cursor = 0, to = 0;
   std::vector<Row> rows;
   {
     Read rd(*this);
     upto = kvNum(rd.db(), "store.embed.upto", 0);
     cursor = kvNum(rd.db(), "store.embed.cursor", upto);
     if (cursor >= upto) return false;
+    replayUpto = std::min(upto, kvNum(rd.db(), "store.reparse.upto", upto));
+    if (cursor < replayUpto && !fn) {
+      embeddedWaits_ = true;  // startBackfill's thread waits for setEmbeddedHandler
+      return false;
+    }
     to = std::min(upto, cursor + 200);
-    Stmt q(rd.db(), "SELECT chat, id, COALESCE(quoted_id,'') <> '' AND COALESCE(quoted_sender,'') = '' AND"
+    Stmt q(rd.db(), "SELECT rowid, chat, id, COALESCE(quoted_id,'') <> '' AND COALESCE(quoted_sender,'') = '' AND"
                     " quoted_from_me IS NULL, proto FROM messages WHERE rowid > ?1 AND rowid <= ?2 AND"
                     " proto IS NOT NULL");
     q.bind(1, cursor).bind(2, to);
-    while (q.step()) rows.push_back(Row{q.text(0), q.text(1), q.num(2) != 0, q.blob(3)});
+    while (q.step()) rows.push_back(Row{q.num(0), q.text(1), q.text(2), q.num(3) != 0, q.blob(4)});
   }
   struct Work {
     const Row* row;
     proto::WebMessageInfo info;
     std::optional<bool> ours;
-    bool carried = false;
+    bool replay = false;
   };
   std::vector<Work> work;
   for (const Row& r : rows) {
     Work w{&r, {}, std::nullopt, false};
     if (!w.info.ParseFromArray(r.proto.data(), static_cast<int>(r.proto.size()))) continue;
     if (r.quote) w.ours = quotesNamedAuthor(w.info);
-    w.carried = w.info.reactions_size() > 0 || w.info.userreceipt_size() > 0;
-    if (w.ours || w.carried) work.push_back(std::move(w));
+    w.replay = r.rowid <= replayUpto && (w.info.reactions_size() > 0 || w.info.userreceipt_size() > 0);
+    if (w.ours || w.replay) work.push_back(std::move(w));
   }
-  EmbeddedFn fn;
-  {
-    std::lock_guard<std::recursive_mutex> lk(mtx_);
-    fn = embedded_;
+  if (prepare) {
+    std::vector<const proto::WebMessageInfo*> infos;
+    for (const Work& w : work)
+      if (w.replay) infos.push_back(&w.info);
+    if (!infos.empty()) {
+      try {
+        prepare(infos);
+      } catch (const std::exception& e) {
+        wa::log::warn(std::string("store backfill: LIDs not looked up: ") + e.what());
+      }
+    }
   }
   Batch tx(*this);
   if (kvNum(db_, "store.embed.cursor", upto) != cursor) {  // wiped meanwhile
@@ -2112,7 +2214,7 @@ bool Store::backfillEmbedded(std::vector<std::string>& changed) {
       Stmt q(db_, "UPDATE messages SET quoted_from_me=?3 WHERE chat=?1 AND id=?2 AND quoted_from_me IS NULL");
       q.bind(1, w.row->chat).bind(2, w.row->id).bind(3, *w.ours).run();
     }
-    if (!w.carried || !fn) continue;
+    if (!w.replay || !fn) continue;
     try {
       if (fn(w.row->chat, w.row->id, w.info)) touched.insert(w.row->chat);
     } catch (const StoreError&) {
@@ -2128,9 +2230,18 @@ bool Store::backfillEmbedded(std::vector<std::string>& changed) {
   return to < upto;
 }
 
-void Store::setEmbeddedHandler(EmbeddedFn fn) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  embedded_ = std::move(fn);
+void Store::setEmbeddedHandler(EmbeddedFn fn, EmbeddedPrepareFn prepare) {
+  const bool set = static_cast<bool>(fn);
+  {
+    std::lock_guard<std::recursive_mutex> lk(mtx_);
+    embedded_ = std::move(fn);
+    embeddedPrepare_ = std::move(prepare);
+  }
+  {
+    std::lock_guard<std::mutex> lk(backfillMtx_);
+    embeddedSet_ = set;
+  }
+  backfillCv_.notify_all();  // a backfill that waits for it goes on
 }
 
 // The full-text index of rows stored before schema v3: 2000 rowids a chunk
@@ -2263,6 +2374,7 @@ bool Store::backfillChunk(std::vector<std::string>* changedChats) {
   // Behind its schema (openProblem) nothing is done: the jobs' tables and
   // markers come with the steps.
   if (version_ < kSchemaVersion) return false;
+  embeddedWaits_ = false;  // said again by backfillEmbedded while it waits (not by a job skipped)
   std::vector<std::string> changed;
   bool more = false;
   for (int i = 0; i < static_cast<int>(std::size(kJobs)) && !more; ++i) {
@@ -2316,7 +2428,15 @@ void Store::startBackfill(
           }
           onChats(json, gone);
         }
-        if (!more) return;
+        if (!more) {
+          // Done - unless the replay of old messages' reactions and receipts
+          // waits for the client's handler: until it comes (or the store
+          // stops), then on with it.
+          std::unique_lock<std::mutex> lk(backfillMtx_);
+          if (!embeddedWaits_) return;
+          backfillCv_.wait(lk, [this] { return backfillStop_ || embeddedSet_; });
+          if (backfillStop_) return;
+        }
       }
     } catch (const std::exception& e) {
       // A full disk: tried again at the next start.

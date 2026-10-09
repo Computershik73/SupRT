@@ -49,6 +49,14 @@ struct ClientOptions {
   // Runs inside logout() after its look at the connection and before the
   // request is made: the moment a connection may open unseen.
   std::function<void()> beforeLogoutRequest;
+  // Runs in every wipe of the account just before store.db is emptied; a
+  // throw is a store that could not be (a StoreError SQLITE_FULL: a full disk).
+  std::function<void()> beforeStoreWipe;
+  // store.db may not grow past this many pages (0: no limit), as on a full
+  // disk (Store's maxPages).
+  int64_t storeMaxPages = 0;
+  // How often events kept on a full disk (or the disk itself) are tried again.
+  int storageRetryMs = 10'000;
 };
 
 class Client {
@@ -183,6 +191,7 @@ class Client {
   std::mutex sockMtx_;
   std::shared_ptr<Socket> sock_;
   bool open_ = false;
+  Socket* keptRetryOn_ = nullptr;  // sockMtx_: sock_, when its worker has the kept-event retry timer
   std::vector<std::thread> tasks_;  // background work of the current connection
 
   std::thread runner_;
@@ -210,6 +219,19 @@ class Client {
   void closed(int reason, bool exit, const Conn& seen);
   void dropSocket(std::shared_ptr<Socket>& s);
   void waitFor(Wait kind, int delayMs);
+  // A wipe of the account and what the app is told once it is done
+  // (logged_out with its reason). A wipe that began is owed until it is done
+  // (wipe_): auth\ goes first, so a store.db that could not be emptied (a
+  // full disk) is wiped again by the loop, after its backoff, until it is -
+  // never left half done because a logout was given up.
+  struct Wipe {
+    bool owed = false;
+    bool logout = false;  // finishLogout(told, reason); else state("logged_out", reason, error)
+    bool told = false;
+    int reason = 0;
+    std::string error;
+  };
+  void wipeAndSay(Wipe w);
   void wipeAll();
   void resetAuth();
   void resetAuthLocked();  // authMtx_ held
@@ -243,6 +265,7 @@ class Client {
     int result = 0;
   } logout_;                      // runMtx_
   static constexpr int kLogoutGaveUp = -2;  // logout_.result: logout() gave up, nothing wiped
+  Wipe wipe_;                     // runMtx_: a wipe begun and not done
 
   // The server's clock minus ours, from the login answer (<success t=…>): our
   // own messages are stamped with it, or a phone whose clock is behind sorts
@@ -297,12 +320,28 @@ class Client {
   // it had no number for is not asked again until a mapping for it comes
   // (lidMisses_).
   void resolveLids(Socket& s);
+  // `lids` not known here (lidToPn_) nor asked in vain (lidMisses_), asked of
+  // BaileysCPP's LID store in one batch: the mappings found are remembered
+  // (and merged). Never under the store's write lock.
+  void lookUpLids(Socket& s, const std::vector<std::string>& lids);
+  // The store's replay of what old messages kept inside (reactions,
+  // receipts: Store::setEmbeddedHandler) starts after the first LID
+  // resolution of the session, so that it keys nobody by a LID whose number
+  // can be known; each chunk's LIDs are looked up first (embeddedLids):
+  // the contacts' (earlier sessions), then BaileysCPP's LID store.
+  void enableEmbeddedReplay();
+  void learnEmbeddedLids(const std::vector<const proto::WebMessageInfo*>& infos);
+  std::atomic<bool> embeddedReplay_{false};
   // An ack (or a nack) that came before its message was stored.
   void rememberAck(const std::string& id, const std::string& error);
   void applyEarlyAck(const std::string& chat, const std::string& id);
   void storageEvent(const std::string& error);
-  // While events are kept (a full disk), the oldest is tried again on the
-  // socket's worker every guard_.retryEvery(), in order with the events.
+  // While the guard waits (events kept, or the disk full and not seen to
+  // recover: guard_.waiting()), it is tried again on the socket's worker
+  // every guard_.retryEvery(), in order with the events: armed whenever an
+  // event is kept (guard_.setKept), by "full", and at every open (a "full"
+  // from a schema step at open, events kept while no connection was there).
+  // One timer per connection (keptRetryOn_).
   void scheduleKeptRetry();
   void retryKept(Socket& s);
   // For the wipe paths (logout, 401/403): what the event handlers keep
@@ -310,7 +349,12 @@ class Client {
   // kept on a full disk, early acks, queued LID merges, LIDs asked, mappings.
   void clearIngestState();
 
-  ingest::WriteGuard guard_{[this](const std::string& error) { storageEvent(error); }};
+  static ingest::WriteGuard::Limits guardLimits(const ClientOptions& o) {
+    ingest::WriteGuard::Limits l;
+    l.retry = std::chrono::milliseconds(o.storageRetryMs);
+    return l;
+  }
+  ingest::WriteGuard guard_{[this](const std::string& error) { storageEvent(error); }, guardLimits(options_)};
   std::mutex mergeMtx_;
   std::vector<std::pair<std::string, std::string>> pendingMerges_;
   std::mutex ackMtx_;

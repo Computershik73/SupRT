@@ -17,35 +17,45 @@ The wait must not change the outcome: end() keeps the first reason it
 gets, so a drop, a server close, a stream:error, the keep-alive timer
 or the owner ending the socket during those 10 s would have closed it
 as 428/408/515 (Reconnect: the session kept) instead of 401. Once the
-iq is out (queryWithSent: query() with a hook after the send), the
-socket is "logging out" (loggingOut_, under stateMtx_): end() then
-closes as 401 / Exit whatever it is given, the cause kept in the text
-("Intentional Logout (Connection was lost)"). Sup's session wipes
-after a logout whatever the socket says; this gives an owner that
-wipes on 401 the same certainty. An iq that could not be sent at all
-(the connection closed or closing) leaves the connection's own close
-reason and throws WaError 428, as the sendNode before did: nothing was
-told, the owner reconnects and asks again.
+iq is out, the socket is "logging out" (loggingOut_, under stateMtx_):
+end() then closes as 401 / Exit whatever it is given, the cause kept in
+the text ("Intentional Logout (Connection was lost)"). Sup's session
+wipes after a logout whatever the socket says; this gives an owner that
+wipes on 401 the same certainty.
+
+The flag is set only once the iq is out: in the hook queryWithSent
+(query() with a hook after the send) runs once sendNode has returned,
+under stateMtx_, and only while the connection is not closed yet. An end()
+before that - the keep-alive timer, a drop, the owner - keeps its own
+reason, as nothing was told: the iq then cannot be sent (queryWithSent
+finds the connection closed, or the WebSocket is gone), and logout()
+throws WaError 428, as the sendNode before did; the owner reconnects
+and asks again. An end() between the send and the hook keeps its own
+reason too - the safe side: the owner reconnects, and the server either
+refuses the removed device with 401 or gets the request again.
 
 Tests: test_e2e logs out twice against the fake server - with an answer
 that takes 300 ms (logout returns after it), and with none (FakeWaServer
 gets ignoreHook: a stanza it swallows; logout returns after ~10 s) - and
 checks the iq (id, jid, reason user_initiated) and the 401. Then the
-server drops the WebSocket on the iq (FakeWaServer::closeHook), and
-another thread ends the socket as lost (408) during the wait: both
-close 401 / Exit within 5 s; a logout on a connection the server ended
-before throws 428, sends nothing and the close stays 428.
+server drops the WebSocket on the iq (FakeWaServer::closeHook, a moment
+after it), and another thread ends the socket as lost (408) during the
+wait: both close 401 / Exit within 5 s; a logout on a connection the
+server ended before throws 428, sends nothing and the close stays 428;
+and one whose connection the keep-alive timer ends just before the send
+(WASocket::beforeLogoutSend, a hook for tests) throws 428, sends nothing
+and closes as it was ended (408, Reconnect), not as a logout.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/socket/socket.cpp  |  53 ++++++++++++--
- src/socket/socket.h    |  14 ++++
- tests/fake_wa_server.h |  11 +++
- tests/test_e2e.cpp     | 158 +++++++++++++++++++++++++++++++++++++++++
- 4 files changed, 231 insertions(+), 5 deletions(-)
+ src/socket/socket.cpp  |  52 ++++++++++--
+ src/socket/socket.h    |  17 ++++
+ tests/fake_wa_server.h |  14 ++++
+ tests/test_e2e.cpp     | 181 +++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 259 insertions(+), 5 deletions(-)
 
 diff --git a/src/socket/socket.cpp b/src/socket/socket.cpp
-index b927cd9..50202da 100644
+index b927cd9..7c757d7 100644
 --- a/src/socket/socket.cpp
 +++ b/src/socket/socket.cpp
 @@ -192,9 +192,18 @@ std::optional<int> WASocket::lastDisconnectReason() const {
@@ -96,7 +106,7 @@ index b927cd9..50202da 100644
    const auto limit = timeout.value_or(std::chrono::milliseconds(cfg_.defaultQueryTimeoutMs));
    if (result.wait_for(limit) != std::future_status::ready) {
      forget();
-@@ -816,12 +831,40 @@ void WASocket::sendUnifiedSession() {
+@@ -816,12 +831,39 @@ void WASocket::sendUnifiedSession() {
  }
  
  void WASocket::logout(const std::string& msg) {
@@ -110,29 +120,28 @@ index b927cd9..50202da 100644
 +    // and the phone drops this device. No answer in 10 s: closed anyway.
 +    // Once the request is out the logout stands: whatever ends the connection
 +    // during the wait (a drop, the server, a timer), end() makes it a 401.
-+    {
-+      std::lock_guard<std::mutex> lk(stateMtx_);
-+      if (!closed_ && isOpen()) {
-+        loggingOut_ = true;
-+        logoutText_ = text;
-+      }
-+    }
++    // Only from then on (the flag is set by the hook after the send): an end
++    // that comes first (the keep-alive timer, a drop) keeps its own reason, as
++    // nothing was told - and so does one between the send and the hook, the
++    // safe side (the owner reconnects and asks again).
++    if (beforeLogoutSend) beforeLogoutSend();  // tests
 +    bool sent = false;
 +    try {
 +      queryWithSent(node("iq", {{"to", kSWhatsAppNet}, {"type", "set"}, {"xmlns", "md"}},
 +                         std::vector<BinaryNode>{
 +                             node("remove-companion-device", {{"jid", me->id}, {"reason", "user_initiated"}})}),
-+                    std::chrono::milliseconds(10000), [&sent] { sent = true; });
++                    std::chrono::milliseconds(10000), [this, &sent, &text] {
++                      sent = true;
++                      std::lock_guard<std::mutex> lk(stateMtx_);
++                      if (!closed_) {
++                        loggingOut_ = true;
++                        logoutText_ = text;
++                      }
++                    });
 +    } catch (const std::exception& e) {
-+      if (!sent) {
-+        // Never went out (the connection was closed or closing): nothing was
-+        // told, so the connection keeps its own end, and the caller hears it.
-+        {
-+          std::lock_guard<std::mutex> lk(stateMtx_);
-+          loggingOut_ = false;
-+        }
-+        throw;
-+      }
++      // Never went out (the connection was closed or closing): nothing was
++      // told, so the connection keeps its own end, and the caller hears it.
++      if (!sent) throw;
 +      logError("logout: remove-companion-device not answered", e);
 +    }
    }
@@ -142,10 +151,10 @@ index b927cd9..50202da 100644
  
  // ============================================================== usync
 diff --git a/src/socket/socket.h b/src/socket/socket.h
-index 8afa2ba..61ab871 100644
+index 8afa2ba..9bcbc55 100644
 --- a/src/socket/socket.h
 +++ b/src/socket/socket.h
-@@ -109,6 +109,13 @@ class WASocket {
+@@ -109,7 +109,17 @@ class WASocket {
    // <error/> child in the reply.
    binary::BinaryNode query(binary::BinaryNode node, std::optional<std::chrono::milliseconds> timeout = std::nullopt);
    void end(int statusCode, const std::string& error, std::optional<NextAction> action = std::nullopt);
@@ -155,11 +164,15 @@ index 8afa2ba..61ab871 100644
 +  // request is out the close is 401 whatever ends the connection during the
 +  // wait (a drop, the server, a timer, end()); one that could not be sent
 +  // (the connection closed or closing) throws WaError 428 and leaves the
-+  // connection's own close reason.
++  // connection's own close reason, as does an end() before the send.
    void logout(const std::string& msg = "");
++  // Tests only: runs inside logout() just before its request is sent - where
++  // the keep-alive timer or a drop may end the connection first.
++  std::function<void()> beforeLogoutSend;
  
    int getAvailablePreKeysOnServer();
-@@ -237,6 +244,9 @@ class WASocket {
+   void uploadPreKeys(uint32_t count = kMinPreKeyCount);
+@@ -237,6 +247,9 @@ class WASocket {
    void createOwnLidSession(const std::string& myPN, const std::string& myLID);
  
    void timerLoop();
@@ -169,7 +182,7 @@ index 8afa2ba..61ab871 100644
    void failPendingQueries(int statusCode, const std::string& message);
    void stopThreads();
  
-@@ -262,6 +272,10 @@ class WASocket {
+@@ -262,6 +275,10 @@ class WASocket {
    bool finished_ = false;  // close event emitted, worker done
    NextAction nextAction_ = NextAction::None;
    std::optional<int> lastDisconnectReason_;
@@ -181,7 +194,7 @@ index 8afa2ba..61ab871 100644
    int64_t serverTimeOffsetMs_ = 0;
    std::vector<SocketEndHandler> endHandlers_;  // guarded by stateMtx_
 diff --git a/tests/fake_wa_server.h b/tests/fake_wa_server.h
-index 0e42fa8..d14b35a 100644
+index 0e42fa8..7458a3a 100644
 --- a/tests/fake_wa_server.h
 +++ b/tests/fake_wa_server.h
 @@ -238,6 +238,12 @@ class FakeWaServer {
@@ -197,12 +210,15 @@ index 0e42fa8..d14b35a 100644
  
    // Sends a stanza to the logged-in client.
    void deliver(const BinaryNode& n) {
-@@ -358,6 +364,11 @@ class FakeWaServer {
+@@ -358,6 +364,14 @@ class FakeWaServer {
      BinaryNode node = binary::decodeBinaryNode(c.noise.decrypt(frame));
      received.push_back(node);
      receivedCv.notify_all();
 +    if (ignoreHook && ignoreHook(node)) return;
 +    if (closeHook && closeHook(node)) {
++      // A moment after the stanza, as a real drop comes: what the client
++      // does right after its send (logout's hook) is done by then.
++      std::this_thread::sleep_for(std::chrono::milliseconds(50));
 +      ws.close();
 +      return;
 +    }
@@ -210,10 +226,10 @@ index 0e42fa8..d14b35a 100644
        if (auto out = stanzaHook(node)) sendNode(ws, *out);
      }
 diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
-index 0af9597..f7fbcb2 100644
+index 0af9597..d0c658c 100644
 --- a/tests/test_e2e.cpp
 +++ b/tests/test_e2e.cpp
-@@ -2702,3 +2702,161 @@ TEST(E2E, UsesConfiguredCachesRepositoryAndLogger) {
+@@ -2702,3 +2702,184 @@ TEST(E2E, UsesConfiguredCachesRepositoryAndLogger) {
    }
    std::filesystem::remove_all(folder);
  }
@@ -302,7 +318,8 @@ index 0af9597..f7fbcb2 100644
 +// owner). The close is 401 / Exit either way - what an owner wipes the
 +// session on; before, the first end won (428, 408: a reconnect with the
 +// session kept). A request that could not go out (the connection closed
-+// already) throws 428 and leaves the close as it was: nothing was told.
++// already, or ended by the keep-alive timer just before the send) throws 428
++// and leaves the close as it was: nothing was told.
 +TEST(E2E, LogoutStandsWhateverClosesTheConnection) {
 +  FakeWaServer server(Scenario::Normal);
 +  const auth::AuthCreds creds = pairedCreds(server, "wa_e2e_logout_closed");
@@ -311,11 +328,12 @@ index 0af9597..f7fbcb2 100644
 +    return n.tag == "iq" && binary::attrOr(n, "xmlns") == "md" && binary::attrOr(n, "type") == "set" &&
 +           binary::getChild(n, "remove-companion-device");
 +  };
-+  enum class Case { ServerDrops, EndedMeanwhile, ClosedBefore };
-+  for (const Case c : {Case::ServerDrops, Case::EndedMeanwhile, Case::ClosedBefore}) {
++  enum class Case { ServerDrops, EndedMeanwhile, ClosedBefore, EndedBeforeTheSend };
++  for (const Case c : {Case::ServerDrops, Case::EndedMeanwhile, Case::ClosedBefore, Case::EndedBeforeTheSend}) {
 +    SCOPED_TRACE(c == Case::ServerDrops      ? "the server drops it"
 +                 : c == Case::EndedMeanwhile ? "ended meanwhile"
-+                                             : "closed before");
++                 : c == Case::ClosedBefore   ? "closed before"
++                                             : "ended before the send");
 +    auth::AuthState state{creds, std::make_shared<auth::MemoryKeyStore>()};
 +    auto sock = socket::makeWASocket(noHistoryConfig(server), state);
 +    Updates up;
@@ -348,11 +366,32 @@ index 0af9597..f7fbcb2 100644
 +      std::this_thread::sleep_for(200ms);
 +      std::lock_guard<std::mutex> lk(server.mtx_);
 +      EXPECT_EQ(std::count_if(server.received.begin(), server.received.end(), isRemove), 0);
++    } else if (c == Case::EndedBeforeTheSend) {
++      // The keep-alive timer ends the connection after logout() began but
++      // before its request is out: the close stays a lost connection (408,
++      // Reconnect), not a logout nobody was told of.
++      sock->beforeLogoutSend = [&] { sock->end(socket::kConnectionLost, "Connection was lost"); };
++      try {
++        sock->logout();
++        ADD_FAILURE() << "a logout whose request never went out succeeded";
++      } catch (const WaError& e) {
++        EXPECT_EQ(e.statusCode, socket::kConnectionClosed) << e.what();
++      }
++      EXPECT_EQ(sock->waitForClose(), socket::NextAction::Reconnect);
++      EXPECT_EQ(sock->lastDisconnectReason(), socket::kConnectionLost);
++      std::this_thread::sleep_for(200ms);
++      {
++        std::lock_guard<std::mutex> lk(m);
++        EXPECT_EQ(closeError, "Connection was lost");
++      }
++      std::lock_guard<std::mutex> lk(server.mtx_);
++      EXPECT_EQ(std::count_if(server.received.begin(), server.received.end(), isRemove), 0);
 +    } else {
 +      std::thread other;
 +      if (c == Case::EndedMeanwhile)
 +        other = std::thread([&] {
 +          EXPECT_TRUE(server.waitForNode(isRemove, 5s));
++          std::this_thread::sleep_for(50ms);  // logout's hook after the send has run by then
 +          sock->end(socket::kConnectionLost, "Connection was lost");  // as timerLoop / probeConnection
 +        });
 +      const auto t0 = std::chrono::steady_clock::now();
