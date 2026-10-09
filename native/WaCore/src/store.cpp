@@ -676,7 +676,11 @@ void Store::writeMessage(Stmt& q, Json& j) {
     if (!thumb.empty()) j.kv("thumb", wa::base64Encode(thumb));
     const wa::Bytes wave = q.blob(26);
     if (!wave.empty()) j.kv("waveform", wa::base64Encode(wave));
-    j.opt("path", q.text(29));
+    // A path with a ".." part was written by an older core from a hostile
+    // mimetype: never hand it out, so the app asks again and downloadMedia
+    // stores the file under a checked name.
+    const std::string path = q.text(29);
+    if (!path.empty() && !hasParentRef(pathFromUtf8(path))) j.kv("path", path);
     j.end();
   }
   const std::string extra = q.text(27);

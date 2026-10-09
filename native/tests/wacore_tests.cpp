@@ -1218,6 +1218,29 @@ TEST(Store, EditsDeletionsMediaAndReactions) {
     EXPECT_EQ(str(m, "path"), "C:\\media\\I1.jpg");
     EXPECT_FALSE(has(m, "waveform"));
   }
+  // A path an older core wrote from a hostile mimetype is not handed out:
+  // the app asks for the file again and gets it under a checked name.
+  MessageRow stale = message(kAlice, "I2", 21, "");
+  stale.kind = "image";
+  stale.mime = "image/jpeg";
+  s.upsertMessage(stale, false);
+  s.setMediaPath(kAlice, "I2", "C:\\wa\\media\\chat\\I2..\\..\\..\\..\\settings.ini");
+  {
+    Doc d(s.messageJson(kAlice, "I2"));
+    yyjson_val* m = get(d.root(), "media");
+    ASSERT_NE(m, nullptr);
+    EXPECT_FALSE(has(m, "path"));
+    Doc page(s.messagesJson(kAlice, 0, "", 0));
+    bool listed = false;
+    for (size_t i = 0; i < count(page.root()); ++i) {
+      yyjson_val* row = at(page.root(), i);
+      if (str(row, "id") != "I2") continue;
+      listed = true;
+      EXPECT_FALSE(has(get(row, "media"), "path"));
+    }
+    EXPECT_TRUE(listed);
+  }
+  s.deleteMessage(kAlice, "I2");
   MessageRow voice = message(kAlice, "V1", 30, "");
   voice.kind = "ptt";
   voice.mime = "audio/ogg; codecs=opus";

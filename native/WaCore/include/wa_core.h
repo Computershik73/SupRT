@@ -141,9 +141,11 @@ WA_API int WA_CALL wa_fetch_history(wa_client *client, const char *chat);
 
 /* ------------------------------------------------------------------ media */
 /* Downloads + decrypts the media of a message into the cache; returns the
- * file path (already cached = immediate). The name is the core's own: the
- * message id and an extension of [a-z0-9] only (docs/core-api.md), always
- * directly in <data_dir>\media\<chat>\. */
+ * file path (already cached = immediate). Received media gets the core's
+ * own name: the message id and an extension of [a-z0-9] only
+ * (docs/core-api.md), directly in <data_dir>\media\<chat>\. Our own sent
+ * media returns the path the app gave to wa_send_media while that file
+ * exists. */
 WA_API char *WA_CALL wa_download_media(wa_client *client, const char *chat, const char *id, int *len);
 /* A voice note as a WAV file (Ogg/Opus decoded by the core): the system
  * players of Windows Phone 8.1 and Windows 10 do not play Opus. */
