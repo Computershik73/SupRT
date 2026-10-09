@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "log/log.h"
+
 using namespace Platform;
 using namespace concurrency;
 using namespace Windows::Storage;
@@ -267,7 +269,18 @@ void ImageLoader::forget(String ^path)
 
 void ImageLoader::trim()
 {
-    evictTo(g_state->bytes / 2);
+    // Система сказала, что памяти в обрез: половину записей - сразу, самые
+    // давние (TrimForMemoryPressure в C#).
+    State &st = *g_state;
+    const size_t keep = st.lru.size() / 2;
+    while (st.lru.size() > keep) {
+        const Entry &last = st.lru.back();
+        st.bytes -= last.bytes;
+        st.index.erase(last.key);
+        st.lru.pop_back();
+    }
+    wa::Log::write(QStringLiteral("mem"), QStringLiteral("кэш картинок урезан до ") + QString::number(st.lru.size())
+                   + QStringLiteral(", ") + QString::number(st.bytes / 1024) + QStringLiteral(" КБ"));
 }
 
 } // namespace WhatsApp

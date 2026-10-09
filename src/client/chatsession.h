@@ -51,7 +51,37 @@
 //
 // Тип свойства-модели записан без пространства имён (MessageModel *): мост
 // ищет тип по строке, которую moc записал как есть.
+//
+// Отправка вложений и голосовых (ChatPage.SendPickedAsync и
+// SendRecordingAsync C#). Файл выбирает, копирует в папку исходящих и
+// записывает с микрофона страница (это WinRT: app/platform/filepicking,
+// outboxfiles, app/media/voicerecorder), а здесь - всё остальное, в два шага:
+//   * начало (beginAttachment / beginVoice) - сразу после выбора файла или
+//     отпускания микрофона: вид по расширению, подпись из строки ввода
+//     (только у фото и видео), на что ответ, полоса загрузки - тогда же, как
+//     в C#, а не когда файл скопирован;
+//   * сам файл (sendMedia), когда он лежит в outbox: ядру на рабочем потоке;
+//     WAV с микрофона сперва перекладывается ядром в Ogg/Opus (голосовые
+//     WhatsApp только такие) и удаляется. Не вышло до ядра (копия, запись) -
+//     mediaFailed.
+// Неудача - диалог, как в C#: «Вложение не отправилось» / «Голосовое не
+// отправилось» и «Нет соединения с WhatsApp.», если дело в связи. Удача -
+// подпись уходит из строки ввода, ответ закрывается, сообщение - в ленту.
+// Пока подпись в пути, «отправить» выключено: текст в строке ввода и есть
+// эта подпись, второй раз текстом его слать незачем (в C# так можно было).
+//
+// Страница, уходя, отдаёт чат release(), а не deleteLater: начатое
+// вложение доотправляется и без неё (как в C#, где страница жила, пока
+// ждала), и только потом объект удаляется.
+//
+// Запись голосового: держать микрофон - пишется, отпустить - отправить,
+// увести палец влево на 110 точек - отмена, короче секунды - не отправляется
+// и показывается подсказка (1,8 с). Касания и микрофон - на странице; здесь -
+// панель записи (recordShown, часы recordTime раз в 250 мс, подсказка
+// recordHint), «записывает голосовое…» собеседнику и решение, что делать с
+// записью, когда палец отпущен (recordReleased).
 
+#include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QObject>
@@ -70,6 +100,28 @@ class AvatarCache;
 class WaClient;
 class WaSession;
 struct Reply;
+
+// Вложение или голосовое на пути к ядру (запрос wa_send_media). Начало
+// заполняет ChatSession, файл - страница, когда он готов.
+struct OutgoingMedia {
+    QString kind;           // image | video | document | ptt
+    QString caption;        // подпись: только у фото и видео, из строки ввода
+    QString quotedId;       // ответ на это сообщение
+    QString failure;        // заголовок диалога, если не выйдет
+    qint64 recordedMs;      // голосовое: сколько записано
+
+    QString path;           // файл в папке исходящих
+    QString fileName;       // как файл назывался у человека
+    QString mime;
+    bool wav;               // голосовое записано WAV (иначе M4A)
+    qint64 seconds;         // видео: длина; голосовое - заполняет ChatSession
+    int width;
+    int height;
+    QString thumbPath;      // видео: превью рядом (может не быть)
+    QString waveform;       // голосовое Ogg/Opus: 64 столбика (base64, от ядра)
+
+    OutgoingMedia() : recordedMs(0), wav(false), seconds(0), width(0), height(0) {}
+};
 
 class ChatSession : public QObject
 {
@@ -95,6 +147,12 @@ class ChatSession : public QObject
     Q_PROPERTY(QString replyTitle READ replyTitle NOTIFY replyChanged)
     Q_PROPERTY(QString replyText READ replyText NOTIFY replyChanged)
     Q_PROPERTY(QStringList emoji READ emoji CONSTANT)
+    // запись голосового: панель вместо строки ввода, часы, подсказка;
+    // recordActive - палец на микрофоне (значок цветом выделения)
+    Q_PROPERTY(bool recordShown READ recordShown NOTIFY recordChanged)
+    Q_PROPERTY(bool recordActive READ recordActive NOTIFY recordChanged)
+    Q_PROPERTY(QString recordTime READ recordTime NOTIFY recordChanged)
+    Q_PROPERTY(QString recordHint READ recordHint NOTIFY recordChanged)
 
 public:
     enum {
@@ -102,7 +160,18 @@ public:
         kPauseTypingMs = 5000,      // «печатает…» не чаще и «пауза» после
         kHistoryReloadMs = 1500,    // пачки истории - перечитать после паузы
         kMarkReadMs = 1000,         // «прочитано» - раз в секунду
-        kPhoneTimeoutMs = 20000     // телефон не ответил на просьбу о старых
+        kPhoneTimeoutMs = 20000,    // телефон не ответил на просьбу о старых
+        kRecordClockMs = 250,       // часы записи голосового
+        kRecordMinMs = 1000,        // короче - не голосовое, а случайное касание
+        kRecordCancelPx = 110,      // увели палец влево дальше - отмена
+        kRecordTipMs = 1800         // подсказка «держите, чтобы записать…»
+    };
+    // Палец отпущен - что делать с записью.
+    enum RecordEnd {
+        RecordNotStarted,   // микрофон ещё заводится: запись выбросит страница, когда заведётся
+        RecordCancelled,    // увели влево - выбросить
+        RecordTooShort,     // короче секунды - выбросить (и подсказка)
+        RecordSend          // остановить и отправить
     };
 
     ChatSession(WaSession *session, const QString &jid, QObject *parent = nullptr);
@@ -161,6 +230,38 @@ public:
     // Пузырь показал фото без файла: скачать, если так настроено.
     void wantPhoto(const QString &id);
 
+    // ----- отправка вложений и голосовых (для кода страницы) -----
+
+    // Страница ушла: удалить объект, как только доотправится начатое.
+    void release();
+    // Вид вложения по расширению имени, как в C#: .jpg .jpeg .png .gif -
+    // фото, .mp4 .mov .3gp .avi .wmv - видео (если не выбрано «файлом»),
+    // остальное - документ.
+    static QString attachmentKind(const QString &fileName, bool asDocument);
+    // Шаг 1: выбран файл. Подпись и «ответ на» - сейчас, полоса загрузки - до конца.
+    OutgoingMedia beginAttachment(const QString &fileName, bool asDocument);
+    // Шаг 1 голосового: палец отпущен, записано recordedMs.
+    OutgoingMedia beginVoice(qint64 recordedMs);
+    // Шаг 2: файл в папке исходящих (path и остальное заполнены) - ядру.
+    void sendMedia(const OutgoingMedia &m);
+    // Не вышло до ядра (копия, свойства видео, остановка записи).
+    void mediaFailed(const OutgoingMedia &m, const QString &error);
+
+    bool recordShown() const { return recordShown_; }
+    bool recordActive() const { return recordActive_; }
+    QString recordTime() const { return recordTime_; }
+    QString recordHint() const { return recordHint_; }
+    // Палец лёг на микрофон: панель записи (микрофон ещё заводится).
+    void recordPressed();
+    // Микрофон завёлся: часы и «записывает голосовое…» собеседнику.
+    void recordStarted();
+    // Микрофон не завёлся: панель - прочь, диалог (denied - не дали доступа).
+    void recordFailed(const QString &error, bool denied);
+    // Палец увели влево на dx точек от места нажатия.
+    void recordMoved(double dx);
+    // Палец отпущен (или касание потеряно); recorded - сколько записано.
+    RecordEnd recordReleased(qint64 *recorded);
+
 Q_SIGNALS:
     void titleChanged();
     void subtitleChanged();
@@ -172,6 +273,7 @@ Q_SIGNALS:
     void draftChanged();
     void canSendChanged();
     void replyChanged();
+    void recordChanged();
 
     // Для страницы.
     void scrollToEndRequested();
@@ -216,6 +318,13 @@ private:
     void say(const QString &what, const Reply &reply);
     bool nearEnd() const;
 
+    OutgoingMedia beginOutgoing(const QString &kind, const QString &caption, const QString &failure);
+    QJsonObject mediaRequest(const OutgoingMedia &m) const;
+    void deliverMedia(const OutgoingMedia &m);
+    void finishOutgoing(const OutgoingMedia &m);
+    void setRecord(bool shown, bool active, const QString &time, const QString &hint);
+    void endRecordingUi();
+
     WaSession *session_;
     WaClient *client_;
     AvatarCache *avatars_;
@@ -256,6 +365,21 @@ private:
     QTimer markRead_;
     QTimer phoneTimeout_;
     bool closed_;
+
+    // отправка вложений и голосовых
+    int mediaPending_;          // начато и ещё не кончилось
+    int captionsPending_;       // из них - с подписью из строки ввода
+    bool released_;             // страница ушла: удалиться, когда pending - 0
+
+    // запись голосового
+    bool recordShown_;
+    bool recordActive_;
+    bool recordCancelled_;
+    QString recordTime_;
+    QString recordHint_;
+    QElapsedTimer recordClockStart_;    // не действителен - микрофон не завёлся
+    QTimer recordClock_;
+    QTimer recordTip_;
 };
 
 } // namespace wa

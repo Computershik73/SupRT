@@ -1,0 +1,668 @@
+﻿// Отправка вложений и голосовых из чата (client/chatsession: beginAttachment,
+// beginVoice, sendMedia, mediaFailed, release, запись голосового) и имена
+// папки исходящих (core/media/outbox) - против поддельного ядра.
+//
+// Сверяется с C#-приложением (ChatPage.SendPickedAsync, SendRecordingAsync,
+// OnMicPressed/Moved/Released, ShowRecordTip; Core/Media/Outbox.cs):
+//   * вид по расширению, подпись - только у фото и видео, из строки ввода;
+//   * запрос wa_send_media - те же ключи, что клал Json.Builder (и пустые);
+//   * WAV - через wa_voice_encode в Ogg рядом, WAV удаляется; M4A - как есть;
+//   * тексты ошибок, панели записи и подсказки - дословно;
+//   * 110 точек влево - отмена, короче секунды - подсказка на 1,8 с.
+// Отличия от C# (записаны в chatsession.h): длина M4A - записанная, а не 0;
+// пока подпись в пути, «отправить» выключено; страница, уходя, отдаёт чат
+// release(), и начатое доотправляется.
+
+#include <QtTest/QtTest>
+
+#include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QRegularExpression>
+#include <QtCore/QSet>
+#include <QtCore/QTemporaryDir>
+
+#include "chatsession.h"
+#include "json/jsonread.h"
+#include "log/log.h"
+#include "media/outbox.h"
+#include "messagemodel.h"
+#include "session.h"
+#include "support/fake.h"
+#include "support/testutil.h"
+#include "wa/coreapi.h"
+#include "wa/waclient.h"
+
+using namespace wa;
+
+class TestChatSend : public QObject
+{
+    Q_OBJECT
+
+private Q_SLOTS:
+    void initTestCase();
+    void init();
+    void cleanup();
+
+    void outboxNames();
+    void attachmentKind_data();
+    void attachmentKind();
+    void photoWithCaption();
+    void videoRequest();
+    void documentWithoutCaption();
+    void replyQuoted();
+    void sendFails();
+    void copyFails();
+    void voiceWav();
+    void voiceEncodeFails();
+    void voiceM4a();
+    void releaseWaitsForPending();
+    void releaseIdleDeletes();
+    void closedIgnoresEvents();
+    void recordPanel();
+    void recordReleasedBeforeStart();
+    void recordCancelledBySwipe();
+    void recordTooShortShowsTip();
+    void recordSend();
+    void recordDenied();
+
+private:
+    ChatSession *openChat();
+    QJsonObject sentMessage(const QString &id, const QString &kind, const QString &text) const;
+    QString outbox() const;
+    QString touch(const QString &name) const;
+
+    QScopedPointer<QTemporaryDir> dir_;
+    QScopedPointer<WaSession> session_;
+    QPointer<ChatSession> chat_;
+};
+
+namespace {
+
+const char *const kChat = "79001234567@s.whatsapp.net";
+
+QString chatJid()
+{
+    return QLatin1String(kChat);
+}
+
+QStringList presences()
+{
+    return fake::calls("wa_send_presence");
+}
+
+} // namespace
+
+void TestChatSend::initTestCase()
+{
+    qRegisterMetaType<QVector<int> >("QVector<int>");
+    QString error;
+    QVERIFY2(loadCore(&error), qPrintable(error));
+}
+
+void TestChatSend::init()
+{
+    fake::reset();
+    dir_.reset(new QTemporaryDir);
+    QVERIFY(dir_->isValid());
+    Log::open(dir_->path(), QStringLiteral("0.2.0.7"));
+    Log::setDetailed(true);
+    ::fake_set_registered(1);
+    session_.reset(new WaSession);
+    session_->setLocalFolder(QDir::toNativeSeparators(dir_->path()));
+    session_->setAppVersion(QStringLiteral("0.2.0.7"));
+    QVERIFY(session_->start());
+    QVERIFY(QDir().mkpath(outbox()));
+}
+
+void TestChatSend::cleanup()
+{
+    delete chat_.data();
+    session_.reset();
+    Log::flush();
+}
+
+ChatSession *TestChatSend::openChat()
+{
+    chat_ = session_->openChat(chatJid());
+    return chat_.data();
+}
+
+QJsonObject TestChatSend::sentMessage(const QString &id, const QString &kind, const QString &text) const
+{
+    QJsonObject m;
+    m.insert(QStringLiteral("chat"), chatJid());
+    m.insert(QStringLiteral("id"), id);
+    m.insert(QStringLiteral("fromMe"), true);
+    m.insert(QStringLiteral("ts"), 1727280000.0);
+    m.insert(QStringLiteral("kind"), kind);
+    if (!text.isEmpty())
+        m.insert(QStringLiteral("text"), text);
+    m.insert(QStringLiteral("status"), 1);
+    return m;
+}
+
+QString TestChatSend::outbox() const
+{
+    return media::outboxFolder(QDir::toNativeSeparators(dir_->path()));
+}
+
+// Файл в папке исходящих (будто его туда скопировала страница).
+QString TestChatSend::touch(const QString &name) const
+{
+    const QString path = QDir::toNativeSeparators(outbox() + QLatin1Char('/') + name);
+    QFile f(path);
+    if (!f.open(QIODevice::WriteOnly))
+        return QString();
+    f.write("RIFF....WAVE");
+    return path;
+}
+
+// ----- имена папки исходящих -----
+
+void TestChatSend::outboxNames()
+{
+    QCOMPARE(media::outboxFolder(QStringLiteral("C:\\Data\\LocalState")),
+             QStringLiteral("C:\\Data\\LocalState\\wa\\outbox"));
+
+    const QRegularExpression shape(QStringLiteral("^[0-9a-f]{12}\\.jpg$"));
+    QSet<QString> seen;
+    for (int i = 0; i < 200; ++i) {
+        const QString name = media::outboxName(QStringLiteral(".JPG"));
+        QVERIFY2(shape.match(name).hasMatch(), qPrintable(name));
+        seen.insert(name);
+    }
+    QCOMPARE(seen.size(), 200);
+    QVERIFY(QRegularExpression(QStringLiteral("^[0-9a-f]{12}$")).match(media::outboxName(QString())).hasMatch());
+
+    const QString sibling = media::outboxSibling(QStringLiteral("C:\\x\\wa\\outbox\\0123456789ab.wav"),
+                                                 QStringLiteral(".ogg"));
+    QVERIFY2(QRegularExpression(QStringLiteral("^C:\\\\x\\\\wa\\\\outbox\\\\[0-9a-f]{12}\\.ogg$")).match(sibling).hasMatch(),
+             qPrintable(sibling));
+    QVERIFY(!sibling.endsWith(QStringLiteral("0123456789ab.ogg")));
+}
+
+// ----- вид вложения -----
+
+void TestChatSend::attachmentKind_data()
+{
+    QTest::addColumn<QString>("name");
+    QTest::addColumn<bool>("asDocument");
+    QTest::addColumn<QString>("kind");
+
+    QTest::newRow("jpg") << "IMG_0001.jpg" << false << "image";
+    QTest::newRow("JPEG") << "IMG_0001.JPEG" << false << "image";
+    QTest::newRow("png") << "a.png" << false << "image";
+    QTest::newRow("gif") << "a.gif" << false << "image";
+    QTest::newRow("mp4") << "WP_20150101.mp4" << false << "video";
+    QTest::newRow("MOV") << "clip.MOV" << false << "video";
+    QTest::newRow("3gp") << "clip.3gp" << false << "video";
+    QTest::newRow("avi") << "clip.avi" << false << "video";
+    QTest::newRow("wmv") << "clip.wmv" << false << "video";
+    QTest::newRow("webp") << "sticker.webp" << false << "document";
+    QTest::newRow("pdf") << "report.pdf" << false << "document";
+    QTest::newRow("no extension") << "README" << false << "document";
+    QTest::newRow("two dots") << "photo.jpg.zip" << false << "document";
+    QTest::newRow("jpg as file") << "IMG_0001.jpg" << true << "document";
+    QTest::newRow("mp4 as file") << "clip.mp4" << true << "document";
+}
+
+void TestChatSend::attachmentKind()
+{
+    QFETCH(QString, name);
+    QFETCH(bool, asDocument);
+    QFETCH(QString, kind);
+    QCOMPARE(ChatSession::attachmentKind(name, asDocument), kind);
+}
+
+// ----- вложения -----
+
+void TestChatSend::photoWithCaption()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("  Смотри, что нашёл  "));
+    QVERIFY(c->canSend());
+    QSignalSpy loading(c, SIGNAL(loadingChanged()));
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("IMG_0001.JPG"), false);
+    QCOMPARE(m.kind, QStringLiteral("image"));
+    QCOMPARE(m.caption, QStringLiteral("Смотри, что нашёл"));
+    QCOMPARE(m.fileName, QStringLiteral("IMG_0001.JPG"));
+    QCOMPARE(m.failure, QStringLiteral("Вложение не отправилось"));
+    QVERIFY(c->loading());                          // полоса - уже с выбора
+    QVERIFY(!c->canSend());                         // подпись в пути - «отправить» выключено
+    QCOMPARE(fake::count("wa_send_media"), 0);
+
+    fake::answer("wa_send_media", QString(), sentMessage(QStringLiteral("OUT1"), QStringLiteral("image"),
+                                                         QStringLiteral("Смотри, что нашёл")));
+    m.path = outbox() + QStringLiteral("\\0123456789ab.jpg");
+    m.mime = QStringLiteral("image/jpeg");
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+
+    const QJsonObject q = fake::lastRequest("wa_send_media");
+    QCOMPARE(q.keys(), QStringList() << "caption" << "chat" << "fileName" << "kind" << "mime" << "path" << "quotedId");
+    QCOMPARE(q.value(QStringLiteral("chat")).toString(), chatJid());
+    QCOMPARE(q.value(QStringLiteral("kind")).toString(), QStringLiteral("image"));
+    QCOMPARE(q.value(QStringLiteral("path")).toString(), m.path);
+    QCOMPARE(q.value(QStringLiteral("caption")).toString(), QStringLiteral("Смотри, что нашёл"));
+    QCOMPARE(q.value(QStringLiteral("fileName")).toString(), QStringLiteral("IMG_0001.JPG"));
+    QCOMPARE(q.value(QStringLiteral("mime")).toString(), QStringLiteral("image/jpeg"));
+    QCOMPARE(q.value(QStringLiteral("quotedId")).toString(), QString());
+
+    // Удача: подпись ушла из строки ввода, сообщение - в ленте.
+    QCOMPARE(c->draft(), QString());
+    QVERIFY(!c->canSend());
+    QCOMPARE(c->messages()->count(), 1);
+    QCOMPARE(c->messages()->at(0).id, QStringLiteral("OUT1"));
+    QCOMPARE(failed.count(), 0);
+    QCOMPARE(loading.count(), 2);                   // включилась и выключилась - один раз
+    c->setDraft(QStringLiteral("дальше"));
+    QVERIFY(c->canSend());
+}
+
+void TestChatSend::videoRequest()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("видео"));
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("clip.mp4"), false);
+    QCOMPARE(m.kind, QStringLiteral("video"));
+    QCOMPARE(m.caption, QStringLiteral("видео"));
+    m.path = outbox() + QStringLiteral("\\aaaaaaaaaaaa.mp4");
+    m.mime = QStringLiteral("video/mp4");
+    m.seconds = 42;
+    m.width = 640;
+    m.height = 360;
+    m.thumbPath = outbox() + QStringLiteral("\\bbbbbbbbbbbb.jpg");
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+
+    const QJsonObject q = fake::lastRequest("wa_send_media");
+    QCOMPARE(q.value(QStringLiteral("kind")).toString(), QStringLiteral("video"));
+    QCOMPARE(q.value(QStringLiteral("seconds")).toInt(), 42);
+    QCOMPARE(q.value(QStringLiteral("width")).toInt(), 640);
+    QCOMPARE(q.value(QStringLiteral("height")).toInt(), 360);
+    QCOMPARE(q.value(QStringLiteral("thumbPath")).toString(), m.thumbPath);
+    // Числа - цифрами, не 4.2e+1: ядро читает их как целые.
+    QVERIFY(fake::lastCall("wa_send_media").contains(QStringLiteral("\"seconds\":42")));
+    // Ответ ядра пуст ("{}"): ленту не трогаем, а подпись всё равно ушла.
+    QCOMPARE(c->messages()->count(), 0);
+    QCOMPARE(c->draft(), QString());
+
+    // Превью не вышло - без thumbPath, остальное то же.
+    OutgoingMedia bare = c->beginAttachment(QStringLiteral("clip.wmv"), false);
+    bare.path = outbox() + QStringLiteral("\\cccccccccccc.wmv");
+    c->sendMedia(bare);
+    QTRY_VERIFY(!c->loading());
+    QVERIFY(!fake::lastRequest("wa_send_media").contains(QStringLiteral("thumbPath")));
+}
+
+void TestChatSend::documentWithoutCaption()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("это не подпись"));
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("отчёт.pdf"), true);
+    QCOMPARE(m.kind, QStringLiteral("document"));
+    QCOMPARE(m.caption, QString());
+    QVERIFY(c->canSend());                          // текст в строке ввода - не подпись
+    m.path = outbox() + QStringLiteral("\\dddddddddddd.pdf");
+    m.mime = QStringLiteral("application/pdf");
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+    const QJsonObject q = fake::lastRequest("wa_send_media");
+    QCOMPARE(q.value(QStringLiteral("kind")).toString(), QStringLiteral("document"));
+    QCOMPARE(q.value(QStringLiteral("caption")).toString(), QString());
+    QCOMPARE(q.value(QStringLiteral("fileName")).toString(), QStringLiteral("отчёт.pdf"));
+    QVERIFY(!q.contains(QStringLiteral("seconds")));
+    QCOMPARE(c->draft(), QStringLiteral("это не подпись"));      // без подписи строку не трогаем
+
+    // Фото «файлом» - документ без подписи.
+    OutgoingMedia photo = c->beginAttachment(QStringLiteral("IMG.jpg"), true);
+    QCOMPARE(photo.kind, QStringLiteral("document"));
+    QCOMPARE(photo.caption, QString());
+    c->mediaFailed(photo, QStringLiteral("x"));
+}
+
+void TestChatSend::replyQuoted()
+{
+    ChatSession *c = openChat();
+    QJsonArray page;
+    QJsonObject incoming = sentMessage(QStringLiteral("IN1"), QStringLiteral("text"), QStringLiteral("Пришли фото"));
+    incoming.insert(QStringLiteral("fromMe"), false);
+    incoming.insert(QStringLiteral("sender"), chatJid());
+    incoming.insert(QStringLiteral("senderName"), QStringLiteral("Иван"));
+    page.append(incoming);
+    c->messages()->reset(page);
+    c->startReply(QStringLiteral("IN1"));
+    QVERIFY(c->replying());
+
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("IMG.png"), false);
+    QCOMPARE(m.quotedId, QStringLiteral("IN1"));
+    QCOMPARE(m.caption, QString());                 // строка ввода пуста
+    QVERIFY(c->replying());                         // ответ закрывается удачей, не началом
+    m.path = outbox() + QStringLiteral("\\eeeeeeeeeeee.png");
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+    QCOMPARE(fake::lastRequest("wa_send_media").value(QStringLiteral("quotedId")).toString(), QStringLiteral("IN1"));
+    QVERIFY(!c->replying());
+}
+
+void TestChatSend::sendFails()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("подпись"));
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    fake::fail("wa_send_media", QString(), QStringLiteral("not connected"));
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("a.jpg"), false);
+    m.path = outbox() + QStringLiteral("\\ffffffffffff.jpg");
+    c->sendMedia(m);
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Вложение не отправилось"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+    QVERIFY(!c->loading());
+    QCOMPARE(c->draft(), QStringLiteral("подпись"));       // подпись остаётся
+    QVERIFY(c->canSend());
+    QVERIFY(Log::recent().contains(QStringLiteral("[chat] ОШИБКА Вложение не отправилось — not connected")));
+
+    // Другая ошибка ядра - её текст как есть.
+    fake::fail("wa_send_media", QString(), QStringLiteral("media upload failed: 413"));
+    OutgoingMedia big = c->beginAttachment(QStringLiteral("big.mp4"), false);
+    big.path = outbox() + QStringLiteral("\\111111111111.mp4");
+    c->sendMedia(big);
+    QTRY_COMPARE(failed.count(), 2);
+    QCOMPARE(failed.at(1).at(1).toString(), QStringLiteral("media upload failed: 413"));
+}
+
+void TestChatSend::copyFails()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("подпись"));
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("a.mp4"), false);
+    QVERIFY(!c->canSend());
+    c->mediaFailed(m, QStringLiteral("Access is denied."));
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Вложение не отправилось"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Access is denied."));
+    QVERIFY(!c->loading());
+    QVERIFY(c->canSend());
+    QCOMPARE(fake::count("wa_send_media"), 0);
+}
+
+// ----- голосовые -----
+
+void TestChatSend::voiceWav()
+{
+    ChatSession *c = openChat();
+    c->setDraft(QStringLiteral("недописанное"));
+    const QString wav = touch(QStringLiteral("0123456789ab.wav"));
+    QVERIFY(QFile::exists(wav));
+    QJsonObject encoded;
+    encoded.insert(QStringLiteral("seconds"), 7);
+    encoded.insert(QStringLiteral("waveform"), QStringLiteral("AAECAwQ="));
+    fake::answer("wa_voice_encode", QString(), encoded);
+    fake::answer("wa_send_media", QString(), sentMessage(QStringLiteral("PTT1"), QStringLiteral("ptt"), QString()));
+
+    OutgoingMedia m = c->beginVoice(7300);
+    QCOMPARE(m.kind, QStringLiteral("ptt"));
+    QCOMPARE(m.caption, QString());
+    QCOMPARE(m.failure, QStringLiteral("Голосовое не отправилось"));
+    QVERIFY(c->loading());
+    QVERIFY(c->canSend());                          // у голосового подписи нет
+    m.path = wav;
+    m.wav = true;
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+
+    // WAV -> Ogg рядом, в той же папке, новым именем.
+    const QStringList encode = fake::lastCall("wa_voice_encode").split(QLatin1Char('\t'));
+    QCOMPARE(encode.size(), 2);
+    QCOMPARE(encode.at(0), wav);
+    QVERIFY2(QRegularExpression(QStringLiteral("^") + QRegularExpression::escape(outbox())
+                                + QStringLiteral("\\\\[0-9a-f]{12}\\.ogg$")).match(encode.at(1)).hasMatch(),
+             qPrintable(encode.at(1)));
+    QVERIFY(!QFile::exists(wav));                   // запись больше не нужна
+
+    const QJsonObject q = fake::lastRequest("wa_send_media");
+    QCOMPARE(q.keys(), QStringList() << "chat" << "kind" << "mime" << "path" << "quotedId" << "seconds" << "waveform");
+    QCOMPARE(q.value(QStringLiteral("kind")).toString(), QStringLiteral("ptt"));
+    QCOMPARE(q.value(QStringLiteral("path")).toString(), encode.at(1));
+    QCOMPARE(q.value(QStringLiteral("mime")).toString(), QStringLiteral("audio/ogg; codecs=opus"));
+    QCOMPARE(q.value(QStringLiteral("seconds")).toInt(), 7);
+    QCOMPARE(q.value(QStringLiteral("waveform")).toString(), QStringLiteral("AAECAwQ="));
+    QCOMPARE(c->messages()->count(), 1);
+    QCOMPARE(c->draft(), QStringLiteral("недописанное"));    // голосовое строку ввода не трогает
+}
+
+void TestChatSend::voiceEncodeFails()
+{
+    ChatSession *c = openChat();
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    const QString wav = touch(QStringLiteral("aaaaaaaaaaaa.wav"));
+    // Без правила подделка отвечает «fake: no encoder».
+    OutgoingMedia m = c->beginVoice(2000);
+    m.path = wav;
+    m.wav = true;
+    c->sendMedia(m);
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Голосовое не отправилось"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("fake: no encoder"));
+    QVERIFY(!c->loading());
+    QCOMPARE(fake::count("wa_send_media"), 0);
+    QVERIFY(QFile::exists(wav));                    // как в C#: не перекодировалось - не удаляем
+}
+
+void TestChatSend::voiceM4a()
+{
+    ChatSession *c = openChat();
+    const QString m4a = touch(QStringLiteral("bbbbbbbbbbbb.m4a"));
+    OutgoingMedia m = c->beginVoice(2600);
+    m.path = m4a;
+    m.wav = false;
+    c->sendMedia(m);
+    QTRY_VERIFY(!c->loading());
+    QCOMPARE(fake::count("wa_voice_encode"), 0);
+    const QJsonObject q = fake::lastRequest("wa_send_media");
+    QCOMPARE(q.value(QStringLiteral("kind")).toString(), QStringLiteral("ptt"));
+    QCOMPARE(q.value(QStringLiteral("path")).toString(), m4a);
+    QCOMPARE(q.value(QStringLiteral("mime")).toString(), QStringLiteral("audio/mp4"));
+    QCOMPARE(q.value(QStringLiteral("seconds")).toInt(), 3);     // 2,6 с - округлённо
+    QVERIFY(!q.contains(QStringLiteral("waveform")));
+    QVERIFY(QFile::exists(m4a));                    // это и есть отправленный файл
+}
+
+// ----- страница ушла -----
+
+void TestChatSend::releaseWaitsForPending()
+{
+    ChatSession *c = openChat();
+    ::fake_hold("wa_send_media", 1);
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("a.jpg"), false);
+    m.path = outbox() + QStringLiteral("\\222222222222.jpg");
+    c->sendMedia(m);
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    c->close();
+    c->release();
+    QTest::qWait(50);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(chat_);                                 // ждёт ответа ядра
+    ::fake_hold("wa_send_media", 0);
+    QTRY_VERIFY(!chat_);                            // ответ пришёл - удалился сам
+}
+
+void TestChatSend::releaseIdleDeletes()
+{
+    ChatSession *c = openChat();
+    c->close();
+    c->release();
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    QVERIFY(!chat_);
+}
+
+void TestChatSend::closedIgnoresEvents()
+{
+    // Закрытый чат, который ещё доотправляет вложение, не отмечает прочитанным
+    // и не правит ленту по событиям ядра.
+    ChatSession *c = openChat();
+    QJsonObject incoming = sentMessage(QStringLiteral("IN9"), QStringLiteral("text"), QStringLiteral("Ты тут?"));
+    incoming.insert(QStringLiteral("fromMe"), false);
+    incoming.insert(QStringLiteral("sender"), chatJid());
+    QJsonObject e = testutil::event(QStringLiteral("message"));
+    e.insert(QStringLiteral("chat"), chatJid());
+    e.insert(QStringLiteral("message"), incoming);
+    e.insert(QStringLiteral("notify"), true);
+
+    QSignalSpy batch(session_->client(), SIGNAL(batchDone()));
+    fake::push(e);
+    QTRY_VERIFY(batch.count() >= 1);
+    QCOMPARE(c->messages()->count(), 1);            // открытый - принимает
+    QTRY_COMPARE_WITH_TIMEOUT(fake::count("wa_mark_read"), 1, 3000);
+
+    ::fake_hold("wa_send_media", 1);
+    OutgoingMedia m = c->beginAttachment(QStringLiteral("a.jpg"), false);
+    m.path = outbox() + QStringLiteral("\\333333333333.jpg");
+    c->sendMedia(m);
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    c->close();
+    c->release();
+
+    incoming.insert(QStringLiteral("id"), QStringLiteral("IN10"));
+    e.insert(QStringLiteral("message"), incoming);
+    batch.clear();
+    fake::push(e);
+    QTRY_VERIFY(batch.count() >= 1);
+    QTest::qWait(1500);                             // дольше таймера «прочитано»
+    QVERIFY(chat_);
+    QCOMPARE(c->messages()->count(), 1);
+    QCOMPARE(fake::count("wa_mark_read"), 1);
+    ::fake_hold("wa_send_media", 0);
+    QTRY_VERIFY(!chat_);
+}
+
+// ----- запись голосового -----
+
+void TestChatSend::recordPanel()
+{
+    ChatSession *c = openChat();
+    QVERIFY(!c->recordShown());
+    QVERIFY(!c->recordActive());
+    QSignalSpy changed(c, SIGNAL(recordChanged()));
+    c->recordPressed();
+    QVERIFY(c->recordShown());
+    QVERIFY(c->recordActive());
+    QCOMPARE(c->recordTime(), QStringLiteral("0:00"));
+    QCOMPARE(c->recordHint(), QStringLiteral("‹ проведите, чтобы отменить"));
+    QVERIFY(changed.count() >= 1);
+    QCOMPARE(fake::count("wa_send_presence"), 0);   // «записывает» - когда микрофон завёлся
+
+    c->recordStarted();
+    QTRY_VERIFY(presences().contains(chatJid() + QStringLiteral("\trecording")));
+    QTRY_COMPARE_WITH_TIMEOUT(c->recordTime(), QStringLiteral("0:01"), 3000);
+}
+
+void TestChatSend::recordReleasedBeforeStart()
+{
+    ChatSession *c = openChat();
+    c->recordPressed();
+    qint64 recorded = -1;
+    QCOMPARE(c->recordReleased(&recorded), ChatSession::RecordNotStarted);
+    QCOMPARE(recorded, qint64(0));
+    QVERIFY(!c->recordShown());
+    QVERIFY(!c->recordActive());
+    QTRY_VERIFY(presences().contains(chatJid() + QStringLiteral("\tpaused")));
+    // Завёлся уже после - чат его не принимает.
+    c->recordStarted();
+    QVERIFY(!c->recordShown());
+    QTest::qWait(50);
+    QVERIFY(!presences().contains(chatJid() + QStringLiteral("\trecording")));
+}
+
+void TestChatSend::recordCancelledBySwipe()
+{
+    ChatSession *c = openChat();
+    c->recordPressed();
+    c->recordStarted();
+    c->recordMoved(60);
+    QCOMPARE(c->recordHint(), QStringLiteral("‹ проведите, чтобы отменить"));
+    c->recordMoved(-200);                           // вправо - не в счёт
+    c->recordMoved(110);                            // ровно 110 - ещё нет
+    QCOMPARE(c->recordHint(), QStringLiteral("‹ проведите, чтобы отменить"));
+    c->recordMoved(111);
+    QCOMPARE(c->recordHint(), QStringLiteral("отменено"));
+    c->recordMoved(0);                              // вернули палец - отмена остаётся
+    QCOMPARE(c->recordHint(), QStringLiteral("отменено"));
+    QTest::qWait(1100);
+    qint64 recorded = 0;
+    QCOMPARE(c->recordReleased(&recorded), ChatSession::RecordCancelled);
+    QVERIFY(recorded >= 1000);
+    QVERIFY(!c->recordShown());
+
+    // Новое нажатие - без старой отмены.
+    c->recordPressed();
+    QCOMPARE(c->recordHint(), QStringLiteral("‹ проведите, чтобы отменить"));
+}
+
+void TestChatSend::recordTooShortShowsTip()
+{
+    ChatSession *c = openChat();
+    c->recordPressed();
+    c->recordStarted();
+    qint64 recorded = 0;
+    QCOMPARE(c->recordReleased(&recorded), ChatSession::RecordTooShort);
+    QVERIFY(recorded < 1000);
+    QVERIFY(c->recordShown());                      // подсказка - на месте строки ввода
+    QVERIFY(!c->recordActive());
+    QCOMPARE(c->recordTime(), QString());
+    QCOMPARE(c->recordHint(), QStringLiteral("держите, чтобы записать, отпустите — отправить"));
+    QTest::qWait(1500);
+    QVERIFY(c->recordShown());
+    QTRY_VERIFY_WITH_TIMEOUT(!c->recordShown(), 1500);  // 1,8 с - и прочь
+
+    // Снова держат во время подсказки - подсказка панель не закроет.
+    c->recordPressed();
+    c->recordStarted();
+    QCOMPARE(c->recordReleased(&recorded), ChatSession::RecordTooShort);
+    QTest::qWait(1000);
+    c->recordPressed();
+    QTest::qWait(1200);                             // старая подсказка истекла бы здесь
+    QVERIFY(c->recordShown());
+    QVERIFY(c->recordActive());
+    QCOMPARE(c->recordHint(), QStringLiteral("‹ проведите, чтобы отменить"));
+}
+
+void TestChatSend::recordSend()
+{
+    ChatSession *c = openChat();
+    c->recordPressed();
+    c->recordStarted();
+    QTest::qWait(1050);
+    qint64 recorded = 0;
+    QCOMPARE(c->recordReleased(&recorded), ChatSession::RecordSend);
+    QVERIFY(recorded >= 1000);
+    QVERIFY(recorded < 5000);
+    QVERIFY(!c->recordShown());
+    QVERIFY(!c->recordActive());
+    QTRY_VERIFY(presences().contains(chatJid() + QStringLiteral("\tpaused")));
+}
+
+void TestChatSend::recordDenied()
+{
+    ChatSession *c = openChat();
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    c->recordPressed();
+    c->recordFailed(QStringLiteral("Access is denied."), true);
+    QVERIFY(!c->recordShown());
+    QVERIFY(!c->recordActive());
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Не записать голосовое"));
+    QCOMPARE(failed.at(0).at(1).toString(),
+             QStringLiteral("Приложению не дали микрофон. Разрешите его в настройках конфиденциальности."));
+    QVERIFY(Log::recent().contains(QStringLiteral("[chat] ОШИБКА запись голосового — Access is denied.")));
+
+    c->recordPressed();
+    c->recordFailed(QStringLiteral("No capture devices are available."), false);
+    QCOMPARE(failed.at(1).at(1).toString(), QStringLiteral("No capture devices are available."));
+}
+
+QTEST_GUILESS_MAIN(TestChatSend)
+#include "tst_chatsend.moc"

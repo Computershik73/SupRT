@@ -97,6 +97,36 @@ namespace
             // Другой диалог уже открыт - второй не покажется (AccessDenied).
         }
     }
+
+    // ----- память -----
+
+    bool g_memoryWatched = false;
+
+    QString megabytes(unsigned long long bytes)
+    {
+        return QString::number(bytes / (1024 * 1024));
+    }
+
+    // Как ToString() перечисления в C#; OverLimit бывает только на Windows 10.
+    QString levelName(Windows::System::AppMemoryUsageLevel level)
+    {
+        switch (int(level)) {
+        case 0: return QStringLiteral("Low");
+        case 1: return QStringLiteral("Medium");
+        case 2: return QStringLiteral("High");
+        case 3: return QStringLiteral("OverLimit");
+        default: return QString::number(int(level));
+        }
+    }
+
+    // Log.Memory в C#: «<что>: занято N МБ из M МБ, ступень High».
+    void logMemory(const QString &note)
+    {
+        using Windows::System::MemoryManager;
+        wa::Log::write(QStringLiteral("mem"), note + QStringLiteral(": занято ") + megabytes(MemoryManager::AppMemoryUsage)
+                       + QStringLiteral(" МБ из ") + megabytes(MemoryManager::AppMemoryUsageLimit)
+                       + QStringLiteral(" МБ, ступень ") + levelName(MemoryManager::AppMemoryUsageLevel));
+    }
 }
 
 App::App()
@@ -212,6 +242,7 @@ Frame ^App::ensureFrame()
     Back::attach(frame);
     if (wa::WaSession *s = session())
         SystemTray::attach(s);
+    watchMemory();
 
     // Что на экране - для решения об уведомлениях (App.ActiveChat и _visible
     // в C#): открытый чат по переходам кадра (уход со страницы чата, в том
@@ -253,6 +284,7 @@ void App::OnLaunched(LaunchActivatedEventArgs ^e)
 
     openChatFromToast(frame, e->Arguments);
 
+
     Window::Current->Activate();
 }
 
@@ -291,6 +323,30 @@ void App::OnResuming(Object ^, Object ^)
     wa::Log::write(QStringLiteral("app"), QStringLiteral("пробуждение"));
     if (wa::WaSession *s = session())
         s->reconnectNow();
+}
+
+void App::watchMemory()
+{
+    // Раз на процесс, когда у окна уже есть диспетчер.
+    if (g_memoryWatched)
+        return;
+    g_memoryWatched = true;
+    using namespace Windows::System;
+    using namespace Windows::UI::Core;
+    try {
+        CoreDispatcher ^dispatcher = Window::Current->Dispatcher;
+        MemoryManager::AppMemoryUsageIncreased += ref new EventHandler<Object ^>([dispatcher](Object ^, Object ^) {
+            if (MemoryManager::AppMemoryUsageLevel != AppMemoryUsageLevel::High)
+                return;
+            // Кэш картинок - только поток окна; событие - откуда угодно.
+            dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([]() {
+                logMemory(QStringLiteral("памяти в обрез"));
+                ImageLoader::trim();
+            }));
+        });
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("слежение за памятью"), describe(e));
+    }
 }
 
 void App::OnUnhandledException(Object ^, UnhandledExceptionEventArgs ^e)

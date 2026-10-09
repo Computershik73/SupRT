@@ -117,9 +117,9 @@
         </Border>
 
         <!--
-            Строка ввода: слева микрофон (голосовые - следующая очередь).
-            Отправка, вложения и смайлы - на нижней панели, как у официального
-            клиента.
+            Строка ввода: слева микрофон - держать, чтобы записать голосовое,
+            отпустить - отправить, увести влево - отменить. Отправка, вложения
+            и смайлы - на нижней панели, как у официального клиента.
         -->
         <Grid Grid.Row="3" Margin="8,4,12,6"
               Visibility="{Binding readOnly, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
@@ -127,15 +127,36 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+            <!-- ===== голосовые: микрофон и панель записи ===== -->
             <Border x:Name="MicButton" Width="48" MinHeight="48" Background="Transparent" VerticalAlignment="Bottom"
-                    Tapped="OnMicTapped">
+                    PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
+                    PointerReleased="OnMicReleased" PointerCanceled="OnMicReleased"
+                    PointerCaptureLost="OnMicReleased">
                 <TextBlock Text="&#xE1D6;" FontFamily="Segoe UI Symbol" FontSize="22"
+                           Foreground="{Binding recordActive, Converter={StaticResource AccentWhenTrue}}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="сообщение"
                      AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" InputScope="Chat"
                      Text="{Binding draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Visibility="{Binding recordShown, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"
                      GotFocus="OnInputFocus" LostFocus="OnInputLostFocus" />
+            <!-- Идёт запись: вместо строки ввода. -->
+            <Grid x:Name="RecordPanel" Grid.Column="1" MinHeight="40"
+                  Visibility="{Binding recordShown, Converter={StaticResource BoolToVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding recordHint}" FontSize="15" Opacity="0.6"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding recordTime}" FontSize="24"
+                           FontFamily="{ThemeResource PhoneFontFamilySemiLight}" VerticalAlignment="Center"
+                           Margin="8,0,8,0" />
+                <Ellipse Grid.Column="2" Width="12" Height="12" Fill="#FFE51400" VerticalAlignment="Center" />
+            </Grid>
+            <!-- ===== конец: голосовые ===== -->
         </Grid>
         <TextBlock Grid.Row="3" Margin="19,8,19,12" Style="{StaticResource HintStyle}"
                    Visibility="{Binding readOnly, Converter={StaticResource BoolToVisibility}}"
