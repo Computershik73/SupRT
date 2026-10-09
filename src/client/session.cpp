@@ -8,6 +8,7 @@
 #include "chatinfoview.h"
 #include "chatsession.h"
 #include "logview.h"
+#include "mediaview.h"
 #include "newchatview.h"
 #include "newgroupview.h"
 #include "settingsview.h"
@@ -363,6 +364,11 @@ NewGroupView *WaSession::createNewGroupView()
 LogView *WaSession::createLogView()
 {
     return new LogView(this);
+}
+
+MediaView *WaSession::createMediaView(const QString &chat, const QString &id)
+{
+    return new MediaView(client_, chat, id, this);
 }
 
 // ----- уведомления о сообщениях -----

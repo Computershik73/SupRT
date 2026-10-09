@@ -28,8 +28,17 @@
 // статические события в C#): страница ставит их, пока она открыта. Все - по
 // id сообщения.
 //
-// Фото, видео, голосовые, вложения и запись голосовых - следующая очередь
-// (app/media, platform/filepicking): здесь отмечены места для них (TODO).
+// Медиа (свой блок в коде страницы): фото - PhotoPage, видео - VideoPage
+// (параметр «чат\nid», как в C#); голосовые - невидимый MediaElement здесь
+// же: нажатие на пузырь играет, нажатие на играющее - пауза и обратно,
+// другое - останавливает прежнее (одно за раз); файл готовит чат
+// (ChatSession::prepareVoice: WAV для opus), роль playing - значок пузыря.
+// Уход со страницы останавливает и голосовое, и движение стикеров
+// (StickerPlayer). stopVoice() - и для записи голосового (C# останавливал
+// проигрывание, начиная запись).
+//
+// Вложения и запись голосовых - следующая очередь (platform/filepicking):
+// здесь отмечены места для них (TODO).
 
 #include "pages/ChatPage.g.h"
 
@@ -61,6 +70,17 @@ namespace WhatsApp
         void OnInputLostFocus(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnMicTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
 
+        // ===== медиа: просмотр и голосовые =====
+        void OnPlayerEnded(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnPlayerFailed(Platform::Object ^sender, Windows::UI::Xaml::ExceptionRoutedEventArgs ^e);
+        void hookMedia(wa::ChatSession *chat);
+        void openPhoto(const QString &id);
+        void openVideo(const QString &id);
+        void toggleVoice(const QString &id);
+        void playVoice(const QString &id, const QString &path, const QString &mime);
+        void stopVoice();
+        // ===== /медиа =====
+
         void hookEnter();
         void unhookEnter();
         void hookScroller();
@@ -86,5 +106,6 @@ namespace WhatsApp
         Windows::Foundation::EventRegistrationToken enterToken_;
         bool enterHooked_;
         bool inputFocused_;
+        QString playingVoice_;          // медиа: какое голосовое в проигрывателе
     };
 }

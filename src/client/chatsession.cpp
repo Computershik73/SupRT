@@ -733,15 +733,18 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     messages_->setBusy(id, true);
     ChatSession *self = this;
     const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
-    const bool photo = m->kind == QLatin1String("image");
-    client_->downloadMedia(chat, id, this, [self, chat, id, photo, done, failure](const Reply &r) {
+    const bool sticker = m->kind == QLatin1String("sticker");
+    // Фото и стикеры качаются сами: их неудача запоминается (photoFailed).
+    const bool shown = sticker || m->kind == QLatin1String("image");
+    client_->downloadMedia(chat, id, this, [self, chat, id, shown, sticker, done, failure](const Reply &r) {
         self->messages_->setBusy(id, false);
         if (!r.ok || r.text().isEmpty()) {
-            // Обрыв связи - не приговор фото: после переподключения пусть качается.
-            if (photo && self->client_->isOpen())
+            // Обрыв связи - не приговор: после переподключения пусть качается.
+            if (shown && self->client_->isOpen())
                 self->session_->notePhotoFailed(chat, id);
             if (failure.isEmpty())
-                Log::write(QStringLiteral("chat"), QStringLiteral("фото не скачалось: ") + r.error);
+                Log::write(QStringLiteral("chat"), (sticker ? QStringLiteral("стикер не скачался: ")
+                                                            : QStringLiteral("фото не скачалось: ")) + r.error);
             else
                 self->say(failure, r);
             return;
@@ -760,10 +763,7 @@ void ChatSession::openMedia(const QString &id)
         return;
     const QString kind = m->kind;
     if (kind == QLatin1String("image")) {
-        // Пока нет страницы просмотра - хотя бы сама фотография в пузыре
-        // вместо мутного превью.
-        if (m->mediaPath.isEmpty())
-            downloadMedia(id, std::function<void (const QString &)>(), QString());
+        // Качает сама страница просмотра (PhotoPage), как в C#.
         Q_EMIT photoRequested(id);
     } else if (kind == QLatin1String("video") || kind == QLatin1String("gif") || kind == QLatin1String("ptv")) {
         Q_EMIT videoRequested(id);
@@ -801,6 +801,81 @@ void ChatSession::wantPhoto(const QString &id)
         return;
     photosAsked_.insert(id);
     downloadMedia(id, std::function<void (const QString &)>(), QString());
+}
+
+// ===== медиа: стикеры и голосовые =====
+
+void ChatSession::wantMedia(const QString &id)
+{
+    const MessageRow *m = messages_->find(id);
+    if (!m)
+        return;
+    if (m->kind == QLatin1String("sticker"))
+        wantSticker(id);
+    else
+        wantPhoto(id);
+}
+
+void ChatSession::wantSticker(const QString &id)
+{
+    // Стикер без файла показывает своё превью; сам качается всегда, без
+    // настройки (как ShowStickerAsync в C#), но только при связи - и, как
+    // фото, один раз за открытие, а неудачный - до перезапуска
+    // (WaSession::photoFailed).
+    const MessageRow *m = messages_->find(id);
+    if (!m || m->kind != QLatin1String("sticker") || !m->mediaPath.isEmpty() || m->busy)
+        return;
+    if (!client_->isOpen())
+        return;
+    if (stickersAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
+        return;
+    stickersAsked_.insert(id);
+    downloadMedia(id, std::function<void (const QString &)>(), QString());
+}
+
+bool ChatSession::isOpus(const MessageRow &m)
+{
+    return m.kind == QLatin1String("ptt") || m.mime.contains(QLatin1String("ogg"), Qt::CaseInsensitive)
+        || m.mime.contains(QLatin1String("opus"), Qt::CaseInsensitive);
+}
+
+void ChatSession::prepareVoice(const QString &id)
+{
+    // Голосовое ядро расшифровывает и перекладывает из Ogg/Opus в WAV:
+    // системный проигрыватель ни на 8.1, ни на «десятке» Opus не играет.
+    // Музыка (mp3, m4a) играется как есть.
+    const MessageRow *m = messages_->find(id);
+    if (!m || m->busy)
+        return;
+    voiceWanted_ = id;
+    messages_->setBusy(id, true);
+    const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
+    const bool opus = isOpus(*m);
+    ChatSession *self = this;
+    const ReplyHandler done = [self, id, opus](const Reply &r) {
+        self->messages_->setBusy(id, false);
+        // Пока качалось, нажали другое (или ушли) - это уже не нужно.
+        const bool wanted = self->voiceWanted_ == id;
+        if (!r.ok || r.text().isEmpty()) {
+            if (wanted) {
+                self->voiceWanted_.clear();
+                self->say(QStringLiteral("Не воспроизвести"), r);
+            }
+            return;
+        }
+        if (!wanted)
+            return;
+        Q_EMIT self->voiceReady(id, r.text(), opus ? QStringLiteral("audio/wav") : QString());
+    };
+    if (opus)
+        client_->voiceWav(chat, id, this, done);
+    else
+        client_->downloadMedia(chat, id, this, done);
+}
+
+void ChatSession::voiceStopped()
+{
+    voiceWanted_.clear();
 }
 
 } // namespace wa

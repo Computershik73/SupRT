@@ -6,6 +6,9 @@
 
 #include "pages/ChatInfoPage.xaml.h"
 #include "pages/ChatPickerPage.xaml.h"
+#include "pages/PhotoPage.xaml.h"
+#include "pages/VideoPage.xaml.h"
+#include "media/stickerplayer.h"
 #include "platform/back.h"
 
 #include "chatsession.h"
@@ -123,18 +126,8 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs ^e)
         if (ChatPage ^page = weak.Resolve<ChatPage>())
             page->openMap(lat, lon, name);
     });
-    // TODO(медиа): фото - PhotoPage (параметр «чат\nid»), видео - VideoPage,
-    // голосовые - проигрыватель на странице (wa_voice_wav + MediaElement,
-    // роль playing). Пока нажатие только отмечается в журнале.
-    QObject::connect(chat, &wa::ChatSession::photoRequested, chat, [](const QString &) {
-        wa::Log::write(QStringLiteral("chat"), QStringLiteral("просмотр фото - в следующей версии"));
-    });
-    QObject::connect(chat, &wa::ChatSession::videoRequested, chat, [](const QString &) {
-        wa::Log::write(QStringLiteral("chat"), QStringLiteral("просмотр видео - в следующей версии"));
-    });
-    QObject::connect(chat, &wa::ChatSession::voiceRequested, chat, [](const QString &) {
-        wa::Log::write(QStringLiteral("chat"), QStringLiteral("голосовые - в следующей версии"));
-    });
+    // Медиа: просмотр фото и видео, голосовые (свой блок ниже).
+    hookMedia(chat);
 
     MessageBubble::setHandlers(
         [weak](const QString &id) {
@@ -151,15 +144,16 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs ^e)
                 page->scrollToMessage(id);
         },
         [weak](const QString &id) {
-            // Пузырь говорит это из своей сборки, а та бывает посреди
-            // привязки XAML: скачивание (и смена busy) - после неё.
+            // Фото или стикер показаны без файла. Пузырь говорит это из своей
+            // сборки, а та бывает посреди привязки XAML: скачивание (и смена
+            // busy) - после неё.
             ChatPage ^page = weak.Resolve<ChatPage>();
             if (page == nullptr || !page->chat_)
                 return;
             QPointer<wa::ChatSession> chat = page->chat_;
             QTimer::singleShot(0, chat.data(), [chat, id]() {
                 if (chat)
-                    chat->wantPhoto(id);
+                    chat->wantMedia(id);
             });
         });
 
@@ -178,6 +172,10 @@ void ChatPage::OnNavigatedFrom(NavigationEventArgs ^e)
     MessageBubble::clearHandlers();
     unhookEnter();
     secondScroll_->Stop();
+    // Медиа: голосовое и движение стикеров - стоп.
+    stopVoice();
+    Player->Source = nullptr;
+    StickerPlayer::stopAll();
     if (wa::ChatSession *chat = chat_.data()) {
         chat->setNearEndProbe(std::function<bool ()>());
         chat->close();
@@ -599,3 +597,129 @@ void ChatPage::showError(const QString &title, const QString &text)
 {
     say(qx::str(text), qx::str(title));
 }
+
+// ===== медиа: просмотр фото и видео, голосовые =====
+//
+// Свой блок: всё, что касается PhotoPage, VideoPage и проигрывателя
+// голосовых (MediaElement Player в разметке), - здесь.
+
+void ChatPage::hookMedia(wa::ChatSession *chat)
+{
+    WeakReference weak(this);
+    QObject::connect(chat, &wa::ChatSession::photoRequested, chat, [weak](const QString &id) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->openPhoto(id);
+    });
+    QObject::connect(chat, &wa::ChatSession::videoRequested, chat, [weak](const QString &id) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->openVideo(id);
+    });
+    QObject::connect(chat, &wa::ChatSession::voiceRequested, chat, [weak](const QString &id) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->toggleVoice(id);
+    });
+    QObject::connect(chat, &wa::ChatSession::voiceReady, chat,
+                     [weak](const QString &id, const QString &path, const QString &mime) {
+        if (ChatPage ^page = weak.Resolve<ChatPage>())
+            page->playVoice(id, path, mime);
+    });
+}
+
+void ChatPage::openPhoto(const QString &id)
+{
+    if (!chat_)
+        return;
+    const wa::MessageRow *m = chat_->messages()->find(id);
+    const QString chat = m && !m->chat.isEmpty() ? m->chat : chat_->jid();
+    this->Frame->Navigate(TypeName(PhotoPage::typeid), qx::str(chat + QLatin1Char('\n') + id));
+}
+
+void ChatPage::openVideo(const QString &id)
+{
+    if (!chat_)
+        return;
+    const wa::MessageRow *m = chat_->messages()->find(id);
+    const QString chat = m && !m->chat.isEmpty() ? m->chat : chat_->jid();
+    this->Frame->Navigate(TypeName(VideoPage::typeid), qx::str(chat + QLatin1Char('\n') + id));
+}
+
+void ChatPage::toggleVoice(const QString &id)
+{
+    if (!chat_)
+        return;
+    if (!playingVoice_.isEmpty() && playingVoice_ == id) {
+        // То же, что в проигрывателе: пауза и обратно.
+        const bool playing = Player->CurrentState == Windows::UI::Xaml::Media::MediaElementState::Playing;
+        if (playing)
+            Player->Pause();
+        else
+            Player->Play();
+        chat_->messages()->setPlaying(id, !playing);
+        return;
+    }
+    // Это уже готовится (качается, перекладывается в WAV) - ждём.
+    if (chat_->voiceWanted() == id)
+        return;
+    // Одно за раз: прежнее - стоп, новое - когда файл готов (voiceReady).
+    stopVoice();
+    chat_->prepareVoice(id);
+}
+
+void ChatPage::playVoice(const QString &id, const QString &path, const QString &mime)
+{
+    if (!chat_ || chat_->voiceWanted() != id)
+        return;
+    task<StorageFile ^> open;
+    try {
+        open = create_task(StorageFile::GetFileFromPathAsync(qx::str(path)));
+    } catch (Exception ^e) {
+        chat_->voiceStopped();
+        showError(QStringLiteral("Не воспроизвести"), qx::str(e->Message));
+        return;
+    }
+    WeakReference weak(this);
+    std::shared_ptr<String ^> type = std::make_shared<String ^>(nullptr);
+    open.then([type](StorageFile ^file) {
+        *type = file->ContentType;
+        return file->OpenAsync(FileAccessMode::Read);
+    }).then([weak, type, id, mime](task<Windows::Storage::Streams::IRandomAccessStream ^> opened) {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        // Пока открывался файл, ушли со страницы или нажали другое.
+        if (page == nullptr || !page->chat_ || page->chat_->voiceWanted() != id)
+            return;
+        try {
+            Windows::Storage::Streams::IRandomAccessStream ^stream = opened.get();
+            page->Player->SetSource(stream, mime.isEmpty() ? *type : qx::str(mime));
+            page->playingVoice_ = id;
+            page->chat_->messages()->setPlaying(id, true);
+        } catch (Exception ^e) {
+            page->chat_->voiceStopped();
+            page->showError(QStringLiteral("Не воспроизвести"), qx::str(e->Message));
+        }
+    }, task_continuation_context::use_current());
+}
+
+void ChatPage::stopVoice()
+{
+    if (chat_)
+        chat_->voiceStopped();
+    if (playingVoice_.isEmpty())
+        return;
+    Player->Stop();
+    if (chat_)
+        chat_->messages()->setPlaying(playingVoice_, false);
+    playingVoice_.clear();
+}
+
+void ChatPage::OnPlayerEnded(Object ^, RoutedEventArgs ^)
+{
+    stopVoice();
+}
+
+void ChatPage::OnPlayerFailed(Object ^, ExceptionRoutedEventArgs ^e)
+{
+    wa::Log::write(QStringLiteral("chat"), QStringLiteral("проигрыватель: ") + qx::str(e->ErrorMessage));
+    stopVoice();
+}
+
+// ===== /медиа =====

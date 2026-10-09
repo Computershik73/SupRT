@@ -9,6 +9,7 @@
 #include "wa/coreapi.h"
 #include "wa/corecall.h"
 #include "wa/eventpump.h"
+#include "wa/mediastream.h"
 
 namespace wa {
 namespace {
@@ -577,22 +578,37 @@ void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, 
     const QPointer<QObject> guard(ctx ? ctx : this);
     CallHome *home = home_;
     if (!client_ || !done) {
-        if (done)
-            home->post(guard, [done]() { done(nullptr, QStringLiteral("not connected: core client not created")); });
+        if (done) {
+            home->post(guard, [done]() {
+                done(std::shared_ptr<StreamSource>(), QStringLiteral("not connected: core client not created"));
+            });
+        }
         return;
     }
     wa_client *client = client_;
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
-    lanes_[MediaLane]->post([client, home, guard, done, ch, i]() {
+    CallLane *closer = streamLane();
+    lanes_[MediaLane]->post([client, home, guard, done, ch, i, closer]() {
+        std::shared_ptr<StreamSource> source;
+        QString error;
         wa_stream *stream = core().wa_stream_open(client, ch.constData(), i.constData());
-        const QString error = stream ? QString() : coreError();
-        // Всегда на поток окна: если получателя уже нет, поток надо закрыть.
-        home->postAlways([guard, done, stream, error]() {
-            if (guard)
-                done(stream, error);
-            else if (stream)
-                core().wa_stream_close(stream);
+        if (stream) {
+            int len = 0;
+            char *info = core().wa_stream_info(stream, &len);
+            source = streamSourceFrom(stream, takeBuffer(info, len));
+        } else {
+            error = coreError();
+        }
+        // Всегда на поток окна: если получателя уже нет, поток надо закрыть
+        // (и не на потоке окна).
+        home->postAlways([guard, done, source, error, closer]() {
+            if (guard) {
+                done(source, error);
+            } else if (source) {
+                std::shared_ptr<StreamSource> s = source;
+                closer->post([s]() { s->close(); });
+            }
         });
     });
 }

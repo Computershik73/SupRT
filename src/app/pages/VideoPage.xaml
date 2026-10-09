@@ -1,0 +1,44 @@
+<Page
+    x:Class="WhatsApp.VideoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Black">
+
+    <!--
+        Видео (Pages/VideoPage.xaml C#): MediaElement на весь экран, под ним
+        свои кнопки - у проигрывателя 8.1 встроенных нет: играть/пауза,
+        ползунок, время. Нажатие на видео прячет и показывает кнопки.
+        DataContext - MediaView (client/mediaview.h): «Загрузка видео…»,
+        ошибки и «ждём» - его свойства; источник проигрывателю (поток или
+        файл) и кнопки - код страницы.
+    -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <MediaElement x:Name="Player" AutoPlay="True" Stretch="Uniform"
+                      Tapped="OnVideoTapped"
+                      CurrentStateChanged="OnStateChanged" MediaOpened="OnOpened"
+                      MediaFailed="OnFailed" MediaEnded="OnEnded" />
+        <ProgressRing IsActive="{Binding waiting}" Width="60" Height="60" Foreground="White"
+                      Visibility="{Binding waiting, Converter={StaticResource BoolToVisibility}}" />
+        <TextBlock Text="{Binding status}" Foreground="White" Margin="19" VerticalAlignment="Top"
+                   TextWrapping="Wrap" FontSize="15" />
+
+        <Grid x:Name="Controls" Grid.Row="1" Margin="12,4,12,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="PlayButton" Content="&#x275A;&#x275A;" Foreground="White" BorderThickness="0"
+                    MinWidth="0" Padding="12,4" Click="OnPlayPause" />
+            <Slider x:Name="Position" Grid.Column="1" Minimum="0" Maximum="1" Margin="8,0"
+                    VerticalAlignment="Center" ValueChanged="OnSeek" />
+            <TextBlock x:Name="TimeText" Grid.Column="2" Foreground="White" VerticalAlignment="Center"
+                       FontSize="14" />
+        </Grid>
+    </Grid>
+</Page>

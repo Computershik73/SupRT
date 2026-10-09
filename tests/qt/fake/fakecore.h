@@ -43,6 +43,9 @@ extern "C" {
 // Забыть всё: правила, события, вызовы, задержки, ошибку создания.
 FAKE_API void fake_reset(void);
 
+// Байт «вложения» по смещению: wa_stream_read заполняет буфер этим узором.
+FAKE_API unsigned char fake_stream_byte(long long at);
+
 // wa_client_is_registered.
 FAKE_API void fake_set_registered(int registered);
 // Не NULL - wa_client_create вернёт NULL с этой ошибкой.

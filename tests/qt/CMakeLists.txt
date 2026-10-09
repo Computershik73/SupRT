@@ -94,6 +94,20 @@ add_custom_command(TARGET WaCore POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "$<TARGET_FILE:Qt5::Core>" "$<TARGET_FILE:Qt5::Test>" "$<TARGET_FILE_DIR:WaCore>")
 
+# Настоящие LovitWebP.dll и LovitLottie.dll для стола (native/build.cmd,
+# native/out/desktop-x64) - рядом с тестами, если собраны: core/media/lovit
+# грузит их по имени, как в пакете. Нет - tst_stickeranim пропускает
+# проверки с настоящими библиотеками.
+foreach(_wa_lovit LovitWebP LovitLottie)
+    set(_wa_dll "${WA_ROOT}/native/out/desktop-x64/${_wa_lovit}.dll")
+    if(EXISTS "${_wa_dll}")
+        add_custom_command(TARGET WaCore POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_wa_dll}" "$<TARGET_FILE_DIR:WaCore>")
+    else()
+        message(STATUS "${_wa_lovit}.dll for the desktop is not built: real-library checks are skipped")
+    endif()
+endforeach()
+
 # ----- тесты -----
 
 add_library(wa_testsupport STATIC support/listmirror.cpp support/listmirror.h support/fake.h support/testutil.h)
@@ -123,3 +137,7 @@ wa_test(tst_avatarcache)
 wa_test(tst_chatlistmodel)
 wa_test(tst_contactlistmodel)
 wa_test(tst_session)
+wa_test(tst_unzip)
+wa_test(tst_stickeranim)
+wa_test(tst_mediastream)
+wa_test(tst_mediaview)
