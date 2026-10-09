@@ -1,0 +1,215 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 23:32:44 +0400
+Subject: [PATCH 19/21] socket: keep-alive driven by the app; probeConnection
+ for a resume
+
+From Sup's baileys-cpp working tree (src/config.h, src/socket/socket.{h,cpp}):
+- Config::keepAliveIntervalMs = 0: the socket sends no pings and drops no
+  quiet connection - the app does both. Before, 0 made timerLoop wait 0 ms
+  in a loop (a busy thread) and end the connection after 5 s of silence.
+  The Noise handshake timeout stays.
+- WASocket::sendKeepAlive(): a w:p ping now, from any thread (timerLoop
+  sends its pings through it).
+- WASocket::sinceLastReceived(): how long the server has been quiet.
+
+Ours: WASocket::probeConnection(timeout), a ping through query() that must
+be answered in time. After a resume from suspension or a Wi-Fi/cellular
+switch the TCP connection is usually dead while the socket still looks
+open, until the keep-alive notices (interval + 5 s, longer when its timer
+was frozen in suspension); sends meanwhile go into a dead socket. The
+probe gives a definite answer: true when answered (an error answer too:
+the server is there); false when the connection was closed already, or
+when no answer came - then it ends the connection as lost (408, so the
+owner reconnects at once).
+
+Tests (test_e2e): Sup's KeepAliveDrivenFromOutside (no ping for 6.5 s
+with interval 0, the connection stays, a ping from another thread, the
+pong seen in sinceLastReceived), its login from in-memory keys; and a
+probe answered, then one the server ignores (false within the timeout,
+the close is 408 / Reconnect), then one on the closed socket (false at
+once).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/config.h          |  2 +-
+ src/socket/socket.cpp | 42 ++++++++++++++++++++++++-----
+ src/socket/socket.h   | 10 +++++++
+ tests/test_e2e.cpp    | 61 +++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 107 insertions(+), 8 deletions(-)
+
+diff --git a/src/config.h b/src/config.h
+index 2caa0bd..341afc6 100644
+--- a/src/config.h
++++ b/src/config.h
+@@ -82,7 +82,7 @@ struct Config {
+     std::map<std::string, std::string> headers;
+   } options;
+   int connectTimeoutMs = 20'000;       // Noise handshake must finish within this
+-  int keepAliveIntervalMs = 30'000;    // ping cadence + dead-connection detection
++  int keepAliveIntervalMs = 30'000;    // ping cadence + dead-connection detection; 0: the app does both
+   int defaultQueryTimeoutMs = 60'000;  // query() timeout
+   int qrTimeoutMs = 0;                 // 0 = Baileys default: 60s first QR, 20s after
+ 
+diff --git a/src/socket/socket.cpp b/src/socket/socket.cpp
+index 90602a5..d78ac90 100644
+--- a/src/socket/socket.cpp
++++ b/src/socket/socket.cpp
+@@ -958,7 +958,8 @@ void WASocket::rotateSignedPreKey() {
+ 
+ // Phase 1: the Noise handshake must finish within connectTimeoutMs.
+ // Phase 2: keepalive ping every keepAliveIntervalMs; the connection is lost
+-// when nothing arrived for interval + 5s (startKeepAliveRequest).
++// when nothing arrived for interval + 5s (startKeepAliveRequest). With an
++// interval of 0 neither: the app does both (sendKeepAlive, sinceLastReceived).
+ void WASocket::timerLoop() {
+   std::unique_lock<std::mutex> lk(stateMtx_);
+   if (!stateCv_.wait_for(lk, std::chrono::milliseconds(cfg_.connectTimeoutMs),
+@@ -968,6 +969,10 @@ void WASocket::timerLoop() {
+     return;
+   }
+   const auto interval = std::chrono::milliseconds(cfg_.keepAliveIntervalMs);
++  if (interval.count() <= 0) {  // the app pings (sendKeepAlive) and judges silence (sinceLastReceived)
++    stateCv_.wait(lk, [this]() { return stopping_; });
++    return;
++  }
+   while (!stopping_) {
+     if (stateCv_.wait_for(lk, interval, [this]() { return stopping_; })) break;
+     if (Clock::now() - lastRecv_ > interval + 5s) {
+@@ -976,14 +981,37 @@ void WASocket::timerLoop() {
+       return;
+     }
+     lk.unlock();
+-    try {
+-      sendNode(node("iq", {{"id", generateMessageTag()}, {"to", kSWhatsAppNet}, {"type", "get"}, {"xmlns", "w:p"}},
+-                    std::vector<BinaryNode>{node("ping")}));
+-    } catch (const std::exception& e) {  // the close path reports the failure
+-      log::debug(std::string("keep-alive ping not sent: ") + e.what());
+-    }
++    sendKeepAlive();
+     lk.lock();
+   }
+ }
+ 
++void WASocket::sendKeepAlive() {
++  try {
++    sendNode(node("iq", {{"id", generateMessageTag()}, {"to", kSWhatsAppNet}, {"type", "get"}, {"xmlns", "w:p"}},
++                  std::vector<BinaryNode>{node("ping")}));
++  } catch (const std::exception& e) {  // the close path reports the failure
++    log::debug(std::string("keep-alive ping not sent: ") + e.what());
++  }
++}
++
++std::chrono::milliseconds WASocket::sinceLastReceived() const {
++  std::lock_guard<std::mutex> lk(stateMtx_);
++  return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - lastRecv_);
++}
++
++bool WASocket::probeConnection(std::chrono::milliseconds timeout) {
++  try {
++    query(node("iq", {{"to", kSWhatsAppNet}, {"type", "get"}, {"xmlns", "w:p"}}, std::vector<BinaryNode>{node("ping")}),
++          timeout);
++    return true;
++  } catch (const WaError& e) {
++    if (e.statusCode == kConnectionClosed) return false;  // closed already: its owner knows
++    if (e.statusCode != kTimedOut) return true;           // an error answer: the server is there
++  }
++  log::info("no answer to a ping within " + std::to_string(timeout.count()) + " ms: the connection is gone");
++  end(kConnectionLost, "no answer to a ping");
++  return false;
++}
++
+ }  // namespace wa::socket
+diff --git a/src/socket/socket.h b/src/socket/socket.h
+index 82b0aa8..f22c00b 100644
+--- a/src/socket/socket.h
++++ b/src/socket/socket.h
+@@ -194,6 +194,16 @@ class WASocket {
+                                    std::chrono::milliseconds timeout, const std::function<void()>& start = {});
+ 
+   bool isOpen() const;  // the WebSocket is open
++  // With Config::keepAliveIntervalMs = 0 the app keeps the connection alive:
++  // a ping now (any thread), and how long the server has been quiet.
++  void sendKeepAlive();
++  std::chrono::milliseconds sinceLastReceived() const;
++  // A ping now that must be answered within `timeout` - after a resume from
++  // suspension or a network change, when a dead TCP connection still looks
++  // open for up to a keep-alive interval. true: the server answered; false:
++  // no answer, and the connection was ended as lost (408: Reconnect), or it
++  // was closed already. Any thread; blocks up to `timeout`.
++  bool probeConnection(std::chrono::milliseconds timeout);
+   const auth::Config& config() const { return cfg_; }
+   // HTTP settings from the config: CA bundle, fetchAgent proxy, options.headers;
+   // keep-alive on.
+diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
+index 752aa08..db3375f 100644
+--- a/tests/test_e2e.cpp
++++ b/tests/test_e2e.cpp
+@@ -2780,3 +2780,64 @@ TEST(E2E, LogoutWaitsForTheRemoveCompanionDeviceAnswer) {
+     sock.reset();
+   }
+ }
++
++// keepAliveIntervalMs = 0: the app drives the pings (the N9 aligns them with
++// its IP heartbeat) — baileys sends none itself and does not drop a quiet
++// connection; sendKeepAlive() works from any thread.
++TEST(E2E, KeepAliveDrivenFromOutside) {
++  FakeWaServer server(Scenario::Normal);
++  auth::AuthState state{pairedCreds(server, "wa_e2e_keepalive"), std::make_shared<auth::MemoryKeyStore>()};
++  auth::Config cfg = noHistoryConfig(server);
++  cfg.keepAliveIntervalMs = 0;
++  auto sock = socket::makeWASocket(cfg, state);
++  Updates up;
++  sock->ev.on<socket::ConnectionUpdate>(std::ref(up));
++  sock->connect();
++  ASSERT_TRUE(up.waitFor([&] { return up.open; }));
++  auto pings = [&] {
++    std::lock_guard<std::mutex> lk(server.mtx_);
++    return std::count_if(server.received.begin(), server.received.end(), [](const BinaryNode& n) {
++      return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:p";
++    });
++  };
++  std::this_thread::sleep_for(std::chrono::milliseconds(6500));  // past interval + 5 s
++  EXPECT_EQ(pings(), 0);
++  EXPECT_TRUE(sock->isOpen());
++  std::thread([&] { sock->sendKeepAlive(); }).join();
++  EXPECT_TRUE(server.waitForNode([](const BinaryNode& n) { return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:p"; },
++                                 std::chrono::seconds(5)));
++  std::this_thread::sleep_for(std::chrono::milliseconds(200));  // the pong
++  EXPECT_LT(sock->sinceLastReceived(), std::chrono::milliseconds(2000));
++  sock.reset();
++}
++
++// probeConnection: a ping now that must be answered in time. After a resume
++// or a network change a dead TCP connection still looks open until the
++// keep-alive notices (up to interval + 5 s, longer if the timer was frozen in
++// suspension); unanswered, the probe ends it as lost (408), so the owner
++// reconnects at once.
++TEST(E2E, ProbeEndsASilentConnection) {
++  FakeWaServer server(Scenario::Normal);
++  auth::AuthState state{pairedCreds(server, "wa_e2e_probe"), std::make_shared<auth::MemoryKeyStore>()};
++  auto sock = socket::makeWASocket(noHistoryConfig(server), state);
++  Updates up;
++  sock->ev.on<socket::ConnectionUpdate>(std::ref(up));
++  sock->connect();
++  ASSERT_TRUE(up.waitFor([&] { return up.open; }));
++  EXPECT_TRUE(sock->probeConnection(5s));  // answered
++  EXPECT_TRUE(sock->isOpen());
++  {
++    std::lock_guard<std::mutex> lk(server.mtx_);
++    server.ignoreHook = [](const BinaryNode& n) { return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:p"; };
++  }
++  const auto t0 = std::chrono::steady_clock::now();
++  bool answered = true;
++  std::thread([&] { answered = sock->probeConnection(1s); }).join();  // any thread
++  EXPECT_FALSE(answered);
++  EXPECT_LT(std::chrono::steady_clock::now() - t0, 3s);
++  EXPECT_EQ(sock->waitForClose(), socket::NextAction::Reconnect);
++  EXPECT_EQ(sock->lastDisconnectReason(), socket::kConnectionLost);
++  EXPECT_FALSE(sock->probeConnection(5s));  // closed: false at once
++  EXPECT_LT(std::chrono::steady_clock::now() - t0, 4s);
++  sock.reset();
++}
+-- 
+2.53.0.windows.2
+

@@ -1,0 +1,339 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 23:07:19 +0400
+Subject: [PATCH 15/21] http: the body in 64 KiB pieces with a deadline each;
+ upload progress
+
+httpRequest wrote a request body with one writeAll under one deadline of
+timeoutSecs (60 s for media uploads), although timeoutSecs is "each
+read/write (inactivity)". Any upload slower than that in all - a few MB
+of video on a WP8.1 3G link - timed out on every media host and failed
+with "Media upload failed on all hosts" while data was still moving.
+Where the socket takes the whole body in one call (Winsock does), the
+answer's read deadline ran out while it drained instead. Now the body
+goes out in 64 KiB pieces, each with its own deadline.
+
+Upload progress, from Sup's baileys-cpp working tree:
+- HttpOptions::onSent(sent, total), after each piece;
+- SendMessageOptions::onUploadProgress, passed by sendMessage's default
+  upload to waUploadToServer(data, type, sha, onSent).
+
+Cancelling: httpRequest reports an exception from onSent as a failed
+request. waUploadToServer used to read that as a bad host: a forced
+media_conn query (up to 60 s offline), every other host, then WaError
+500 "failed on all hosts" - which looks like a network failure an outbox
+would retry. It now notes the callback's exception and throws WaError
+499 "media upload cancelled: <its text>" at once.
+
+Tests: test_net uploads 6 MB to a server reading 64 KiB per 40 ms with a
+2 s timeout (one deadline failed it), checks the progress steps and that
+a throwing onSent ends the request with its text; test_e2e checks an
+image upload's progress and a cancel from the callback (499, one call,
+no media_conn query, no upload stored).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/socket/messages_send.cpp | 25 +++++++++++++----
+ src/socket/messages_send.h   | 11 +++++++-
+ src/utils/http.cpp           | 13 ++++++++-
+ src/utils/http.h             |  7 +++++
+ tests/test_e2e.cpp           | 46 +++++++++++++++++++++++++++++-
+ tests/test_net.cpp           | 54 +++++++++++++++++++++++++++++++++++-
+ 6 files changed, 147 insertions(+), 9 deletions(-)
+
+diff --git a/src/socket/messages_send.cpp b/src/socket/messages_send.cpp
+index f67a3b2..9adef20 100644
+--- a/src/socket/messages_send.cpp
++++ b/src/socket/messages_send.cpp
+@@ -694,9 +694,9 @@ WAMessage MessagesSendSocket::sendMessage(const std::string& jid, const utils::A
+   if (gen.httpHeaders.empty()) gen.httpHeaders = config().options.headers;
+   if (!gen.mediaCache) gen.mediaCache = config().mediaCache;
+   if (!gen.videoThumbnailer) gen.videoThumbnailer = config().videoThumbnailer;
+-  if (!gen.upload)
+-    gen.upload = [this](const Bytes& data, const utils::MediaType& type, const std::string& sha) {
+-      return waUploadToServer(data, type, sha);
++  if (!gen.upload)  // runs within this call: `options` is still there
++    gen.upload = [this, &options](const Bytes& data, const utils::MediaType& type, const std::string& sha) {
++      return waUploadToServer(data, type, sha, options.onUploadProgress);
+     };
+   if (gen.messageId.empty()) gen.messageId = utils::generateMessageIDV2(me->id);
+   if (!gen.getUrlInfo && config().linkPreviews)
+@@ -787,7 +787,8 @@ std::string MessagesSendSocket::mediaHost() {
+ }
+ 
+ utils::MediaUploadResult MessagesSendSocket::waUploadToServer(const Bytes& data, const utils::MediaType& type,
+-                                                              const std::string& fileEncSha256B64) {
++                                                              const std::string& fileEncSha256B64,
++                                                              const std::function<void(uint64_t, uint64_t)>& onSent) {
+   MediaConnInfo uploadInfo = refreshMediaConn(false);
+   std::vector<std::string> hosts = config().customUploadHosts;
+   for (const auto& h : uploadInfo.hosts) hosts.push_back(h.hostname);
+@@ -796,14 +797,28 @@ utils::MediaUploadResult MessagesSendSocket::waUploadToServer(const Bytes& data,
+   http.timeoutSecs = config().mediaUploadTimeoutMs ? std::max(1, config().mediaUploadTimeoutMs / 1000) : 60;
+   http.headers["Content-Type"] = "application/octet-stream";
+   http.headers["Origin"] = utils::kDefaultOrigin;
++  // httpRequest reports a throwing onSent as a failed request: noted here, so
++  // that it stops the upload instead of looking like a network failure (a
++  // forced media_conn query, then every other host).
++  bool cancelled = false;
++  if (onSent)
++    http.onSent = [&](uint64_t sent, uint64_t total) {
++      try {
++        onSent(sent, total);
++      } catch (...) {
++        cancelled = true;
++        throw;
++      }
++    };
+   const std::string body(data.begin(), data.end());
+ 
+   for (const std::string& hostname : hosts) {
+     log::debug("uploading to \"" + hostname + "\"");
+     const std::string url = config().mediaUrlScheme + "://" + hostname + utils::mediaPath(type) + "/" + token +
+                             "?auth=" + encodeURIComponent(uploadInfo.auth) + "&token=" + token;
++    const utils::HttpResult r = utils::httpRequest("POST", url, body, http);  // errors in r.error
++    if (cancelled) throw WaError("media upload cancelled: " + r.error, 499);
+     try {
+-      const utils::HttpResult r = utils::httpRequest("POST", url, body, http);
+       std::optional<json::Doc> doc;
+       try {
+         doc.emplace(r.body);
+diff --git a/src/socket/messages_send.h b/src/socket/messages_send.h
+index f1d1f05..3ad1752 100644
+--- a/src/socket/messages_send.h
++++ b/src/socket/messages_send.h
+@@ -37,6 +37,12 @@ struct MessageRelayOptions {
+ struct SendMessageOptions : utils::MessageGenerationOptions {
+   std::vector<std::string> statusJidList;
+   bool useCachedGroupMetadata = true;
++  // Media upload progress (bytes of the encrypted file sent, of all of it,
++  // in 64 KiB steps), on the calling thread; not called for an upload of the
++  // caller's own (MessageGenerationOptions::upload). Throwing from it stops
++  // the upload: sendMessage then throws WaError 499 ("media upload
++  // cancelled"), with no other media host tried.
++  std::function<void(uint64_t sent, uint64_t total)> onUploadProgress;
+ };
+ 
+ // Signal/USync helper (Utils/signal.ts extractDeviceJids): devices to encrypt
+@@ -98,8 +104,11 @@ class MessagesSendSocket : public NewsletterSocket {
+   // The media upload hosts + auth token (w:m media_conn), cached for its ttl.
+   MediaConnInfo refreshMediaConn(bool forceGet = false);
+   // getWAUploadToServer: POSTs `data` to the first media host that takes it.
++  // `onSent`: progress (HttpOptions::onSent); an exception from it stops the
++  // upload with WaError 499, without trying the other hosts.
+   utils::MediaUploadResult waUploadToServer(const Bytes& data, const utils::MediaType& type,
+-                                            const std::string& fileEncSha256B64);
++                                            const std::string& fileEncSha256B64,
++                                            const std::function<void(uint64_t, uint64_t)>& onSent = {});
+   // Asks the phone to re-upload expired media; returns the message with its
+   // new directPath/url (also emitted as messages.update). Any thread.
+   WAMessage updateMediaMessage(const WAMessage& message);
+diff --git a/src/utils/http.cpp b/src/utils/http.cpp
+index c666f34..3bc8110 100644
+--- a/src/utils/http.cpp
++++ b/src/utils/http.cpp
+@@ -122,6 +122,8 @@ bool isRedirect(int status) {
+   return status == 301 || status == 302 || status == 303 || status == 307 || status == 308;
+ }
+ 
++constexpr size_t kBodyPiece = 64 * 1024;  // request body: written (and reported) in pieces of this
++
+ }  // namespace
+ 
+ std::string resolveTlsCaFile(const std::string& configured) { return net::resolveTlsCaFile(configured); }
+@@ -160,7 +162,16 @@ HttpResult httpRequest(const std::string& method, const std::string& url, const
+       }
+       req += "\r\n";
+       net::writeAll(*s, req, net::deadlineIn(timeoutMs));
+-      if (!curBody.empty()) net::writeAll(*s, curBody, net::deadlineIn(timeoutMs));
++      // The body in pieces, each with its own deadline (timeoutSecs is per
++      // read/write: a large upload on a slow link takes longer than that in
++      // all), reporting progress after each.
++      const std::string_view all(curBody);
++      for (size_t at = 0; at < all.size();) {
++        const size_t n = std::min(kBodyPiece, all.size() - at);
++        net::writeAll(*s, all.substr(at, n), net::deadlineIn(timeoutMs));
++        at += n;
++        if (opts.onSent) opts.onSent(at, all.size());
++      }
+ 
+       Reader r(*s, timeoutMs);
+       int status = 0;
+diff --git a/src/utils/http.h b/src/utils/http.h
+index a858879..45e9076 100644
+--- a/src/utils/http.h
++++ b/src/utils/http.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include <algorithm>
+ #include <cctype>
++#include <cstdint>
+ #include <functional>
+ #include <map>
+ #include <string>
+@@ -23,6 +24,12 @@ struct HttpOptions {
+   std::string proxy;
+   // Sends Accept-Encoding: gzip, deflate and inflates such responses.
+   bool decompress = false;
++  // Upload progress: body bytes written so far, of the whole body. The body
++  // goes out in 64 KiB pieces, each with its own timeoutSecs deadline (a slow
++  // link is not cut off at timeoutSecs in total), and this runs after each,
++  // on the calling thread. An exception thrown from it ends the request like
++  // a network failure (its text in HttpResult::error).
++  std::function<void(uint64_t sent, uint64_t total)> onSent;
+ };
+ 
+ // Header names compare case-insensitively (as HTTP says).
+diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
+index 4251c76..1a9502f 100644
+--- a/tests/test_e2e.cpp
++++ b/tests/test_e2e.cpp
+@@ -771,7 +771,10 @@ TEST(E2E, SendsDownloadsAndReuploadsMedia) {
+   img.width = 640;
+   img.height = 480;
+   imgContent.image = img;
+-  const WAMessage sentImg = sock->sendMessage(peerJid, imgContent);
++  socket::SendMessageOptions withProgress;
++  std::vector<std::pair<uint64_t, uint64_t>> progress;  // (sent, total), on this thread
++  withProgress.onUploadProgress = [&](uint64_t sent, uint64_t total) { progress.emplace_back(sent, total); };
++  const WAMessage sentImg = sock->sendMessage(peerJid, imgContent, withProgress);
+   // our own upsert leaves the event buffer ~100 ms later; later updates to it
+   // are separate events only after that (before, they merge into the upsert)
+   ASSERT_TRUE(events.waitFor([&] { return events.upsertWithId(sentImg.key.id) != nullptr; }));
+@@ -797,6 +800,12 @@ TEST(E2E, SendsDownloadsAndReuploadsMedia) {
+     const std::string& blob = media.blobs.at(im.directpath());
+     EXPECT_EQ(crypto::sha256(Bytes(blob.begin(), blob.end())),
+               Bytes(im.fileencsha256().begin(), im.fileencsha256().end()));
++    // upload progress: the encrypted file, in 64 KiB steps up to all of it
++    ASSERT_EQ(progress.size(), (blob.size() + 65535) / 65536);
++    for (size_t i = 0; i < progress.size(); ++i) {
++      EXPECT_EQ(progress[i].first, std::min<uint64_t>((i + 1) * 65536, blob.size()));
++      EXPECT_EQ(progress[i].second, blob.size());
++    }
+   }
+ 
+   // the receiver downloads + decrypts it
+@@ -844,6 +853,41 @@ TEST(E2E, SendsDownloadsAndReuploadsMedia) {
+   *docMsg.mutableMessage() = gotDoc;
+   EXPECT_EQ(sock->downloadMediaMessage(docMsg), doc);
+ 
++  // ---- an upload stopped from its progress callback: 499, nothing else tried ----
++  // (the callback's exception used to read as a failed host: a forced
++  // media_conn query, every other host, then "failed on all hosts", 500)
++  {
++    auto mediaConnQueries = [&] {
++      std::lock_guard<std::mutex> lk(server.mtx_);
++      return std::count_if(server.received.begin(), server.received.end(), [](const BinaryNode& n) {
++        return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:m";
++      });
++    };
++    const auto queriesBefore = mediaConnQueries();
++    size_t uploadsBefore;
++    {
++      std::lock_guard<std::mutex> lk(media.mtx);
++      uploadsBefore = media.uploadPaths.size();
++    }
++    socket::SendMessageOptions stop;
++    int calls = 0;
++    stop.onUploadProgress = [&](uint64_t, uint64_t) {
++      ++calls;
++      throw std::runtime_error("cancelled by the user");
++    };
++    try {
++      (void)sock->sendMessage(peerJid, imgContent, stop);
++      ADD_FAILURE() << "a cancelled upload was sent";
++    } catch (const WaError& e) {
++      EXPECT_EQ(e.statusCode, 499) << e.what();
++      EXPECT_NE(std::string(e.what()).find("cancelled by the user"), std::string::npos) << e.what();
++    }
++    EXPECT_EQ(calls, 1);
++    EXPECT_EQ(mediaConnQueries(), queriesBefore);
++    std::lock_guard<std::mutex> lk(media.mtx);
++    EXPECT_EQ(media.uploadPaths.size(), uploadsBefore);  // no host got the whole file
++  }
++
+   // ---- expired media: ask the phone to re-upload, then download ----
+   const std::string oldPath = im.directpath();
+   const std::string newPath = "/v/t62.7118-24/reuploaded";
+diff --git a/tests/test_net.cpp b/tests/test_net.cpp
+index 7843d16..1604375 100644
+--- a/tests/test_net.cpp
++++ b/tests/test_net.cpp
+@@ -62,7 +62,18 @@ struct HttpApp {
+     std::string body;
+     if (const size_t cl = head.find("Content-Length: "); cl != std::string::npos) {
+       body.resize(std::stoul(head.substr(cl + 16)));
+-      c.readExact(reinterpret_cast<uint8_t*>(body.data()), body.size());
++      if (head.rfind("POST /slow-sink ", 0) == 0) {  // a slow link: 64 KiB every 40 ms
++        const int small = 64 * 1024;
++        ::setsockopt(c.fd(), SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&small), sizeof small);
++        for (size_t at = 0; at < body.size();) {
++          const size_t n = std::min<size_t>(64 * 1024, body.size() - at);
++          if (!c.readExact(reinterpret_cast<uint8_t*>(body.data() + at), n)) break;
++          at += n;
++          std::this_thread::sleep_for(std::chrono::milliseconds(40));
++        }
++      } else {
++        c.readExact(reinterpret_cast<uint8_t*>(body.data()), body.size());
++      }
+     }
+     {
+       std::lock_guard<std::mutex> lk(m);
+@@ -94,6 +105,8 @@ struct HttpApp {
+       respond("302 Found", "Location: /loop\r\n", "");
+     } else if (path == "/echo") {
+       respond("200 OK", "", method + ":" + body);
++    } else if (path == "/slow-sink") {
++      respond("200 OK", "", std::to_string(body.size()) + (body == std::string(body.size(), 'u') ? " u" : " ?"));
+     } else if (path == "/big") {
+       respond("200 OK", "", bigBody());
+     } else if (path == "/interim") {
+@@ -492,6 +505,45 @@ TEST(Net, MediaDownloadCutShortFailsWithTheNetworkError) {
+   EXPECT_EQ(utils::readMediaInput(in, utils::HttpOptions{}), enc.encrypted);
+ }
+ 
++// The request body goes out in 64 KiB pieces, each with its own deadline:
++// timeoutSecs bounds a stalled write, not the whole upload (a 10 MB video at
++// ~1 Mbit/s takes minutes). One write with one deadline for the whole body
++// failed this upload: "write timed out", or - where the socket took all of it
++// at once, as Winsock does here - "read timed out" while it drained.
++TEST(Net, HttpUploadsInPiecesEachWithItsOwnDeadline) {
++  HttpServer s;
++  const std::string body(6 * 1024 * 1024 + 123, 'u');  // ~3.8 s at the server's pace
++  utils::HttpOptions o;
++  o.timeoutSecs = 2;
++  std::vector<uint64_t> sent;
++  o.onSent = [&](uint64_t n, uint64_t total) {
++    EXPECT_EQ(total, body.size());
++    sent.push_back(n);
++  };
++  const auto t0 = std::chrono::steady_clock::now();
++  const auto r = utils::httpRequest("POST", s.url("/slow-sink", "127.0.0.1"), body, o);
++  const auto took = std::chrono::steady_clock::now() - t0;
++  EXPECT_EQ(r.status, 200) << r.error;
++  EXPECT_EQ(r.body, std::to_string(body.size()) + " u");
++  EXPECT_GT(took, std::chrono::seconds(o.timeoutSecs)) << "the upload was not slower than one deadline";
++  // progress after every piece, the last one = the whole body
++  ASSERT_EQ(sent.size(), (body.size() + 65535) / 65536);
++  for (size_t i = 0; i < sent.size(); ++i) EXPECT_EQ(sent[i], std::min<uint64_t>((i + 1) * 65536, body.size()));
++
++  // a throwing onSent ends the request, its text as the error
++  int calls = 0;
++  o.onSent = [&](uint64_t, uint64_t) {
++    ++calls;
++    throw std::runtime_error("stopped by the caller");
++  };
++  const auto stopped = utils::httpRequest("POST", s.url("/echo", "127.0.0.1"), body, o);
++  EXPECT_EQ(stopped.status, 0);
++  EXPECT_EQ(stopped.error, "stopped by the caller");
++  EXPECT_EQ(calls, 1);
++  o.onSent = nullptr;
++  EXPECT_EQ(utils::httpRequest("POST", s.url("/echo", "127.0.0.1"), "small", o).body, "POST:small");
++}
++
+ // ================================================================== TLS
+ 
+ TEST(Net, TlsVerifiesCertificatesAndNames) {
+-- 
+2.53.0.windows.2
+

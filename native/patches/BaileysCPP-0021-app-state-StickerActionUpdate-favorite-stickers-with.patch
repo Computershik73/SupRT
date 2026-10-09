@@ -1,0 +1,241 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: computershik73 <computershik73@yandex.com>
+Date: Fri, 9 Oct 2026 23:43:34 +0400
+Subject: [PATCH 21/21] app state: StickerActionUpdate (favorite stickers),
+ with removals
+
+Stickers marked as favorites on the phone come as app-state StickerAction
+mutations, index ["favoriteSticker", <hash>]. Baileys drops them (they
+fell into processSyncAction's "unprocessable sync action" log), so an app
+could not offer the user's favorites. From Sup's baileys-cpp working tree
+(src/types/events.h, src/utils/chat_utils.cpp): processSyncAction emits
+StickerActionUpdate {index, action} for a stickerAction value or a
+favoriteSticker index (action nullopt without a value).
+
+Ours in addition: a REMOVE mutation (unfavorited) carries the value it
+removes, and decodeSyncdMutations did not keep the operation, so an
+unfavorited sticker read like a new favorite. ChatMutation gets
+`operation` (SET by default; set by decodeSyncdMutations) and
+StickerActionUpdate `removed`. No other sync action looks at it.
+
+An app that wants the favorites that went by before (dropped by older
+builds) reads the collections again from their snapshots, as Sup does
+once per database: keys().setOne(AppStateSyncVersion, name, nullopt) for
+critical_block, critical_unblock_low, regular_high, regular, regular_low,
+then resyncAppState(names, false).
+
+Tests: test_appstate encodes SET, SET and REMOVE patches, decodes them
+and checks the two events (the sticker's fields, `removed`) and a bare
+favoriteSticker index; test_e2e syncs the same through the fake server's
+app state (server_sync of "regular") and the socket's event emitter.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/types/events.h       |  9 +++++
+ src/utils/chat_utils.cpp |  7 ++++
+ src/utils/chat_utils.h   |  3 ++
+ tests/test_appstate.cpp  | 72 ++++++++++++++++++++++++++++++++++++++++
+ tests/test_e2e.cpp       | 38 +++++++++++++++++++++
+ 5 files changed, 129 insertions(+)
+
+diff --git a/src/types/events.h b/src/types/events.h
+index 147a586..298abcd 100644
+--- a/src/types/events.h
++++ b/src/types/events.h
+@@ -208,6 +208,15 @@ struct SettingsUpdate {
+   std::string setting;
+   std::string valueJson;
+ };
++// A favorite (or recent) sticker set on another device (app state
++// StickerAction); action nullopt: removed. Not in Baileys (it drops them).
++// `removed`: the mutation was a REMOVE - it carries the value it removes,
++// so `action` is set then too.
++struct StickerActionUpdate {
++  std::vector<std::string> index;  // the mutation's index, e.g. {"favoriteSticker", <hash>}
++  std::optional<proto::SyncActionValue_StickerAction> action;
++  bool removed = false;
++};
+ // 'labels.edit'
+ struct LabelsEdit {
+   std::string id;
+diff --git a/src/utils/chat_utils.cpp b/src/utils/chat_utils.cpp
+index 75a12cf..938a580 100644
+--- a/src/utils/chat_utils.cpp
++++ b/src/utils/chat_utils.cpp
+@@ -272,6 +272,7 @@ LtHashResult decodeSyncdMutations(const std::vector<proto::SyncdMutation>& mutat
+       continue;  // undecryptable: skip instead of aborting
+     }
+     ChatMutation m;
++    m.operation = operation;
+     if (!m.syncAction.ParseFromArray(plain.data(), static_cast<int>(plain.size()))) continue;
+     if (validateMacs &&
+         crypto::hmacSha256(key.indexKey, toBytes(m.syncAction.index())) != toBytes(record.index().blob()))
+@@ -693,6 +694,12 @@ void processSyncAction(const ChatMutation& mutation, SyncActionContext& ctx) {
+     if (!l.username().empty()) c.username = l.username();
+     c.lid = id;
+     ev.emit(ContactsUpsert{{c}});
++  } else if ((hasValue && action.has_stickeraction()) || type == "favoriteSticker") {
++    StickerActionUpdate u;
++    u.index = mutation.index;
++    if (hasValue && action.has_stickeraction()) u.action = action.stickeraction();
++    u.removed = mutation.operation == proto::SyncdMutation_SyncdOperation_REMOVE;
++    ev.emit(u);
+   } else if (hasValue && action.has_privacysettingchannelspersonalisedrecommendationaction()) {
+     ev.emit(SettingsUpdate{"channelsPersonalisedRecommendation",
+                            protoToJson(action.privacysettingchannelspersonalisedrecommendationaction())});
+diff --git a/src/utils/chat_utils.h b/src/utils/chat_utils.h
+index 271d2bf..ff496ed 100644
+--- a/src/utils/chat_utils.h
++++ b/src/utils/chat_utils.h
+@@ -68,6 +68,9 @@ struct MissingAppStateKeyError : WaError {
+ struct ChatMutation {
+   proto::SyncActionData syncAction;
+   std::vector<std::string> index;
++  // SET, or REMOVE (whose value is the one it removes). Baileys does not
++  // keep it; processSyncAction looks at it for sticker actions only.
++  proto::SyncdMutation_SyncdOperation operation = proto::SyncdMutation_SyncdOperation_SET;
+ };
+ // ChatMutationMap: index JSON -> mutation, iterated in insertion order.
+ class ChatMutationMap {
+diff --git a/tests/test_appstate.cpp b/tests/test_appstate.cpp
+index 5b99cef..e7f58f1 100644
+--- a/tests/test_appstate.cpp
++++ b/tests/test_appstate.cpp
+@@ -388,6 +388,78 @@ TEST(AppState, SyncActionsEmitTheSameEvents) {
+   EXPECT_GE(checked, 20);
+ }
+ 
++// Favorite stickers set on another device: app state StickerAction (Baileys
++// drops it) -> StickerActionUpdate with the sticker. A REMOVE mutation
++// carries the value it removes: `removed` tells it apart, or an unfavorited
++// sticker would be added again.
++TEST(AppState, StickerActionsEmitStickerActionUpdate) {
++  const auto getKey = keyFetcher();
++  const std::string keyId = str(V("appStateKey"), "keyId");
++  auto sticker = [](const std::string& hash) {
++    proto::SyncActionValue v;
++    v.set_timestamp(1700000000000);
++    proto::SyncActionValue_StickerAction* s = v.mutable_stickeraction();
++    s->set_url("https://mmg.whatsapp.net/v/t62.15575-24/" + hash + ".enc?ccb=11-4");
++    s->set_directpath("/v/t62.15575-24/" + hash + ".enc?ccb=11-4");
++    s->set_fileencsha256(hash);
++    s->set_mediakey(std::string(32, 'k'));
++    s->set_mimetype("image/webp");
++    s->set_width(512);
++    s->set_height(512);
++    s->set_filelength(12345);
++    s->set_isfavorite(true);
++    return v;
++  };
++  utils::LTHashState state;
++  std::vector<proto::SyncdPatch> patches;
++  auto add = [&](const std::string& hash, proto::SyncdMutation_SyncdOperation operation) {
++    utils::WAPatchCreate c;
++    c.syncAction = sticker(hash);
++    c.index = {"favoriteSticker", hash};
++    c.type = "regular";
++    c.apiVersion = 7;
++    c.operation = operation;
++    auto enc = utils::encodeSyncdPatch(c, keyId, state, getKey);
++    enc.patch.mutable_version()->set_version(enc.state.version);
++    patches.push_back(enc.patch);
++    state = enc.state;
++  };
++  add("AAA", proto::SyncdMutation_SyncdOperation_SET);
++  add("BBB", proto::SyncdMutation_SyncdOperation_SET);
++  add("AAA", proto::SyncdMutation_SyncdOperation_REMOVE);  // unfavorited on the phone
++  const auto decoded = utils::decodePatches("regular", patches, {}, getKey, {}, std::nullopt, true);
++  EXPECT_EQ(decoded.state.hash, state.hash);
++
++  EventEmitter ev;
++  std::vector<StickerActionUpdate> got;
++  ev.on<StickerActionUpdate>([&](const StickerActionUpdate& u) { got.push_back(u); });
++  utils::SyncActionContext ctx;
++  ctx.ev = &ev;
++  decoded.mutationMap.forEach([&](const utils::ChatMutation& m) { utils::processSyncAction(m, ctx); });
++  ASSERT_EQ(got.size(), 2u);  // the latest mutation per index
++  EXPECT_EQ(got[0].index, (std::vector<std::string>{"favoriteSticker", "AAA"}));
++  EXPECT_TRUE(got[0].removed);
++  EXPECT_TRUE(got[0].action);  // the value it removes
++  EXPECT_EQ(got[1].index, (std::vector<std::string>{"favoriteSticker", "BBB"}));
++  EXPECT_FALSE(got[1].removed);
++  ASSERT_TRUE(got[1].action);
++  EXPECT_EQ(got[1].action->directpath(), "/v/t62.15575-24/BBB.enc?ccb=11-4");
++  EXPECT_EQ(got[1].action->mediakey(), std::string(32, 'k'));
++  EXPECT_EQ(got[1].action->mimetype(), "image/webp");
++  EXPECT_EQ(got[1].action->width(), 512u);
++  EXPECT_EQ(got[1].action->filelength(), 12345u);
++  EXPECT_TRUE(got[1].action->isfavorite());
++
++  // a favoriteSticker index without a value: the event without the sticker
++  utils::ChatMutation bare;
++  bare.index = {"favoriteSticker", "CCC"};
++  bare.syncAction.set_index(R"(["favoriteSticker","CCC"])");
++  utils::processSyncAction(bare, ctx);
++  ASSERT_EQ(got.size(), 3u);
++  EXPECT_FALSE(got[2].action);
++  EXPECT_FALSE(got[2].removed);
++}
++
+ TEST(History, ProcessHistoryMessageMatchesBaileys) {
+   yyjson_val* h = V("history");
+   const Bytes raw = utils::inflateZlib(b64(str(h, "compressed")));
+diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
+index e4bdc29..bbfd5be 100644
+--- a/tests/test_e2e.cpp
++++ b/tests/test_e2e.cpp
+@@ -1203,6 +1203,8 @@ TEST(E2E, SyncsAppStateHistoryPresenceAndSettings) {
+   sock->ev.on<MessagingHistorySet>([&](const MessagingHistorySet& e) { events.add(history, e); });
+   sock->ev.on<MessagingHistoryStatus>([&](const MessagingHistoryStatus& e) { events.add(historyStatus, e); });
+   sock->ev.on<PresenceUpdate>([&](const PresenceUpdate& e) { events.add(presences, e); });
++  std::vector<StickerActionUpdate> stickers;
++  sock->ev.on<StickerActionUpdate>([&](const StickerActionUpdate& e) { events.add(stickers, e); });
+   sock->connect();
+   ASSERT_TRUE(events.waitFor([&] { return events.open; }));
+ 
+@@ -1317,6 +1319,42 @@ TEST(E2E, SyncsAppStateHistoryPresenceAndSettings) {
+     EXPECT_EQ(st.hash, appState.states["regular_high"].hash);  // same LTHash as the server's copy
+   }
+ 
++  // ---- stickers favorited on the phone, one of them unfavorited again (app
++  // state StickerAction: Baileys drops it) ----
++  {
++    std::lock_guard<std::mutex> lk(server.mtx_);
++    auto favorite = [&](const std::string& hash, proto::SyncdMutation_SyncdOperation operation) {
++      utils::WAPatchCreate c;
++      c.syncAction.set_timestamp(1700000300000);
++      proto::SyncActionValue_StickerAction* s = c.syncAction.mutable_stickeraction();
++      s->set_directpath("/v/t62.15575-24/" + hash + ".enc?ccb=11-4");
++      s->set_mediakey(std::string(32, 'm'));
++      s->set_mimetype("image/webp");
++      s->set_isfavorite(true);
++      c.index = {"favoriteSticker", hash};
++      c.type = "regular";
++      c.apiVersion = 7;
++      c.operation = operation;
++      appState.add(c);
++    };
++    favorite("STK1", proto::SyncdMutation_SyncdOperation_SET);
++    favorite("STK2", proto::SyncdMutation_SyncdOperation_SET);
++    favorite("STK2", proto::SyncdMutation_SyncdOperation_REMOVE);
++  }
++  serverSync("regular", 3);
++  ASSERT_TRUE(events.waitFor([&] { return stickers.size() >= 2; })) << "sticker actions not synced";
++  {
++    std::lock_guard<std::mutex> lk(events.m);
++    ASSERT_EQ(stickers.size(), 2u);  // the latest mutation per sticker
++    EXPECT_EQ(stickers[0].index, (std::vector<std::string>{"favoriteSticker", "STK1"}));
++    EXPECT_FALSE(stickers[0].removed);
++    ASSERT_TRUE(stickers[0].action);
++    EXPECT_EQ(stickers[0].action->directpath(), "/v/t62.15575-24/STK1.enc?ccb=11-4");
++    EXPECT_EQ(stickers[0].action->mediakey(), std::string(32, 'm'));
++    EXPECT_EQ(stickers[1].index, (std::vector<std::string>{"favoriteSticker", "STK2"}));
++    EXPECT_TRUE(stickers[1].removed);
++  }
++
+   // ---- we archive the chat: a patch based on v1, MACs valid, event emitted ----
+   utils::ChatModification archive;
+   archive.archive = true;
+-- 
+2.53.0.windows.2
+
