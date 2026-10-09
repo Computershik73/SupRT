@@ -42,6 +42,13 @@ struct ClientOptions {
   std::function<void(wa::auth::Config&)> configure;
   bool fetchVersion = true;       // ask web.whatsapp.com for the WA Web version
   int logoutConnectMs = 20'000;   // how long a logout tries to reach WhatsApp
+  int logoutGraceMs = 15'000;     // and then how long it waits for the loop to finish it
+  // Runs before every auth state is made (auth\ read or begun anew); a throw
+  // is a state that could not be made (auth\ still being deleted, a full disk).
+  std::function<void()> beforeAuth;
+  // Runs inside logout() after its look at the connection and before the
+  // request is made: the moment a connection may open unseen.
+  std::function<void()> beforeLogoutRequest;
 };
 
 class Client {
@@ -57,8 +64,9 @@ class Client {
   // starts over and any wait ends, a 'closed' one included. Made while
   // connecting or connected it changes nothing later.
   void reconnectNow();
-  // The network is back or the app resumed: only a pending retry is cut
-  // short; a 'closed' session (440: opened elsewhere) stays closed.
+  // The network is back or the app resumed: a pending retry is cut short, and
+  // a stop after failed handshakes (a proxy or a portal in the way) tries
+  // again; any other 'closed' session (440: opened elsewhere) stays closed.
   void networkUp();
   // The app is in front (window visible and active) / contacts may see us
   // online: 'available' only while both hold, sent at once on an open
@@ -178,12 +186,15 @@ class Client {
   // ---- connection policy (run(), policy.h) ----
   // Which wait run() is in, so that each request ends only the waits it may
   // end: none of them leaves a flag behind for a later wait.
-  enum class Wait { None, Backoff, Closed, ClosedQr };
+  // ClosedQr ends when the app comes to front, ClosedNet when the network
+  // comes back; Closed only when the person asks.
+  enum class Wait { None, Backoff, Closed, ClosedQr, ClosedNet };
   // What onConnection saw of the current connection (sockMtx_).
   struct Conn {
     bool qrSeen = false;
     bool opened = false;
     bool presence = false;  // our presence on it: sent by BaileysCPP on open, then by us
+    bool loggingOut = false;  // a logout was sent on it (once: logout() or the open)
     std::string closeError;
   };
   void refreshVersion(bool force);
@@ -194,8 +205,14 @@ class Client {
   void wipeAll();
   void resetAuth();
   void resetAuthLocked();  // authMtx_ held
+  // authMtx_ held: the auth state, made again when a reset could not make it
+  // (a throw here is one failed attempt, never a null state used).
+  wa::auth::MultiFileAuthState& authLocked();
+  void makeAuthLocked();
   bool logoutExpired();
   void finishLogout(bool told, int reason);
+  // The logout goes out on `s` (still the current socket), once per connection.
+  bool claimLogout(const Socket& s);
   bool wantOnline() const { return foreground_ && showOnline_; }
   void schedulePresence();
   void sendOwnPresence(Socket& s);
@@ -217,6 +234,7 @@ class Client {
     uint64_t id = 0, done = 0;
     int result = 0;
   } logout_;                      // runMtx_
+  static constexpr int kLogoutGaveUp = -2;  // logout_.result: logout() gave up, nothing wiped
 
   // The server's clock minus ours, from the login answer (<success t=…>): our
   // own messages are stamped with it, or a phone whose clock is behind sorts

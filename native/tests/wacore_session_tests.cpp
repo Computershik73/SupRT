@@ -17,6 +17,13 @@
 //            when not connected, or gives up and says so), presence follows
 //            the foreground, QR codes stop rotating unseen, an exception or
 //            a garbled server hello is retried.
+//   Review   the fixes after the review of the port: handshakes that kept
+//            failing stop until the network comes back (not for good), an
+//            auth state that could not be made after a wipe is one failed
+//            attempt (no crash), a connection that opens while a logout is
+//            being asked is logged out, a logout that gave up leaves nothing
+//            to wipe later, a wipe takes the moved-aside store copies, the
+//            write guard forgets what it kept.
 //
 // Nothing here talks to WhatsApp: every connection goes to 127.0.0.1.
 #include "fake_wa_server.h"
@@ -36,6 +43,7 @@
 #include <vector>
 
 #include "client.h"
+#include "ingest.h"
 #include "policy.h"
 #include "util.h"
 #include "wa_core.h"
@@ -234,6 +242,62 @@ bool gotLogoutNode(wa_test::FakeWaServer& server, std::chrono::seconds t = 10s) 
           },
           t)
       .has_value();
+}
+
+int logoutNodes(wa_test::FakeWaServer& server) {
+  std::lock_guard<std::mutex> lk(server.mtx_);
+  int n = 0;
+  for (const BinaryNode& node : server.received)
+    if (node.tag == "iq" && binary::getChild(node, "remove-companion-device")) ++n;
+  return n;
+}
+
+// A "server" that answers the client hello with garbage (a captive portal, a
+// broken proxy): every Noise handshake with it fails.
+class JunkServer {
+ public:
+  JunkServer() : port_(freePort()), ws_(port_, "127.0.0.1") {
+    ws_.setOnClientMessageCallback(
+        [](std::shared_ptr<ix::ConnectionState>, ix::WebSocket& ws, const ix::WebSocketMessagePtr& msg) {
+          if (msg->type == ix::WebSocketMessageType::Message) ws.sendBinary(std::string("\x00\x00\x03" "abc", 6));
+        });
+    ok_ = ws_.listen().first;
+    if (ok_) ws_.start();
+  }
+  ~JunkServer() {
+    if (ok_) ws_.stop();
+  }
+  bool ok() const { return ok_; }
+  std::string url() const { return "ws://127.0.0.1:" + std::to_string(port_) + "/ws/chat"; }
+
+ private:
+  static int freePort() {
+    wa::net::sock::startup();
+    int fd = static_cast<int>(::socket(AF_INET, SOCK_STREAM, 0));
+    sockaddr_in a{};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    socklen_t len = sizeof(a);
+    ::bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof(a));
+    ::getsockname(fd, reinterpret_cast<sockaddr*>(&a), &len);
+    nettest::closeSock(fd);
+    return static_cast<int>(ntohs(a.sin_port));
+  }
+
+  int port_;
+  ix::WebSocketServer ws_;
+  bool ok_ = false;
+};
+
+// What an unreadable store leaves beside store.db (Store::Store moves it aside).
+std::vector<fs::path> writeMovedAsideStores(const fs::path& dir) {
+  std::vector<fs::path> out;
+  for (const char* name : {"store.db.corrupt-1700000000", "store.db.corrupt-1700000000-wal",
+                           "store.db.corrupt-1700000000-shm", "store.db.corrupt-1700000500-journal"}) {
+    std::ofstream(dir / name, std::ios::binary) << "old history";
+    out.push_back(dir / name);
+  }
+  return out;
 }
 
 }  // namespace
@@ -788,32 +852,15 @@ TEST(Loop, ExceptionInsideTheLoopIsRetried) {
 TEST(Loop, GarbledServerHelloIsRetried) {
   // A "server" that answers the client hello with garbage (a captive portal,
   // a broken proxy): the handshake fails, and the loop tries again.
-  wa::net::sock::startup();
-  const int port = [] {
-    int fd = static_cast<int>(::socket(AF_INET, SOCK_STREAM, 0));
-    sockaddr_in a{};
-    a.sin_family = AF_INET;
-    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    socklen_t len = sizeof(a);
-    ::bind(fd, reinterpret_cast<sockaddr*>(&a), sizeof(a));
-    ::getsockname(fd, reinterpret_cast<sockaddr*>(&a), &len);
-    nettest::closeSock(fd);
-    return static_cast<int>(ntohs(a.sin_port));
-  }();
-  ix::WebSocketServer junk(port, "127.0.0.1");
-  junk.setOnClientMessageCallback(
-      [](std::shared_ptr<ix::ConnectionState>, ix::WebSocket& ws, const ix::WebSocketMessagePtr& msg) {
-        if (msg->type == ix::WebSocketMessageType::Message) ws.sendBinary(std::string("\x00\x00\x03" "abc", 6));
-      });
-  ASSERT_TRUE(junk.listen().first);
-  junk.start();
+  JunkServer junk;
+  ASSERT_TRUE(junk.ok());
 
   const fs::path dir = testDir();
   writePaired(dir);
   wacore::ClientOptions o;
   o.fetchVersion = false;
-  o.configure = [port](wa::auth::Config& cfg) {
-    cfg.waWebSocketUrl = "ws://127.0.0.1:" + std::to_string(port) + "/ws/chat";
+  o.configure = [url = junk.url()](wa::auth::Config& cfg) {
+    cfg.waWebSocketUrl = url;
     cfg.connectTimeoutMs = 5'000;
   };
   wacore::Client c(dir, o);
@@ -826,5 +873,207 @@ TEST(Loop, GarbledServerHelloIsRetried) {
   EXPECT_EQ(w.count("state", "closed"), 0);
   EXPECT_GE(w.state("connecting", static_cast<size_t>(waiting), 5s), 0);  // and again
   c.stop();
-  junk.stop();
+}
+
+// ================================================================== Review
+
+TEST(Review, HandshakeStopIsNotADeadEnd) {
+  // Five failed handshakes in a row stop the loop - the proxy or portal in
+  // the way may stay - but the network coming back (or a resume, which the
+  // app reports the same way) tries again; the window alone does not.
+  {
+    Input in;
+    in.reason = 500;
+    in.exit = true;
+    in.error = "noise handshake failed: invalid server hello";
+    in.paired = true;
+    in.handshakeFailures = wacore::policy::kMaxHandshakeFailures - 1;
+    const Decision d = wacore::policy::decide(in);
+    EXPECT_EQ(d.kind, Decision::Stop);
+    EXPECT_TRUE(d.networkStop);
+    EXPECT_FALSE(d.softStop);
+    Input replaced;
+    replaced.reason = 440;
+    replaced.exit = true;
+    replaced.paired = true;
+    EXPECT_FALSE(wacore::policy::decide(replaced).networkStop);  // 440 waits for the person only
+  }
+
+  JunkServer junk;
+  ASSERT_TRUE(junk.ok());
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wacore::ClientOptions o;
+  o.fetchVersion = false;
+  o.configure = [url = junk.url()](wa::auth::Config& cfg) {
+    cfg.waWebSocketUrl = url;
+    cfg.connectTimeoutMs = 5'000;
+  };
+  wacore::Client c(dir, o);
+  Watcher w(c);
+  c.start();
+  // 1 + 2 + 4 + 8 s of backoff between the five.
+  const int closed = w.state("closed", 0, 60s);
+  ASSERT_GE(closed, 0);
+  EXPECT_EQ(w.at(closed).reason, 500);
+  EXPECT_EQ(w.count("state", "connecting"), 1 + wacore::policy::kMaxHandshakeFailures);  // run() + each attempt
+  const size_t m = w.mark();
+  c.setForeground(false, true);
+  c.setForeground(true, true);
+  EXPECT_LT(w.state("connecting", m, 1500ms), 0);
+  c.networkUp();
+  EXPECT_GE(w.state("connecting", m, 5s), 0);
+  c.stop();
+}
+
+TEST(Review, AuthStateNotMadeAfterAWipeIsRetried) {
+  // A paired session is unlinked (401): auth\ is removed, and the new state
+  // cannot be made at once (the folder still delete-pending under another
+  // handle, a full disk). The wipe still completes, the next attempt is one
+  // failed attempt - not a null state handed to a socket - and then the
+  // state is made and fresh codes come.
+  const fs::path dir = testDir();
+  writePaired(dir);
+  const std::vector<fs::path> aside = writeMovedAsideStores(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  auto calls = std::make_shared<std::atomic<int>>(0);
+  o.beforeAuth = [calls] {
+    const int n = ++*calls;  // 1: the constructor; 2: the reset of the wipe; 3: the next attempt
+    if (n == 2 || n == 3) throw std::runtime_error("auth folder busy");
+  };
+  wacore::Client c(dir, o);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  const size_t m = w.mark();
+  server.deliver(BinaryNode{"failure", {{"reason", "401"}}, std::monostate{}});
+  const int out = w.state("logged_out", m);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).reason, 401);
+  EXPECT_FALSE(c.registered());
+  for (const fs::path& p : aside) EXPECT_FALSE(fs::exists(p)) << p;  // the wipe went on
+  const int waiting = w.state("waiting", static_cast<size_t>(out));
+  ASSERT_GE(waiting, 0);
+  EXPECT_EQ(w.at(waiting).error, "auth folder busy");
+  EXPECT_GE(w.find([](const Event& e) { return e.type == "qr"; }, static_cast<size_t>(waiting)), 0);
+  EXPECT_GE(calls->load(), 4);
+  EXPECT_FALSE(c.registered());
+}
+
+TEST(Review, LogoutTellsAConnectionThatOpenedMeanwhile) {
+  // The connection opens between logout()'s look at it and its request: the
+  // open saw no logout and opened for the app, logout() saw no open
+  // connection. Nobody told WhatsApp, and the request stayed to wipe the
+  // account at some later drop. Now logout() looks again.
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  o.logoutConnectMs = 5'000;
+  o.logoutGraceMs = 2'000;
+  Watcher* watch = nullptr;
+  wacore::Client* client = nullptr;
+  o.beforeLogoutRequest = [&] {
+    const size_t m = watch->mark();
+    target.set(server.url());
+    client->networkUp();
+    ASSERT_GE(watch->state("open", m, 10s), 0);
+  };
+  target.set(kDeadUrl);
+  wacore::Client c(dir, o);
+  client = &c;
+  Watcher w(c);
+  watch = &w;
+  c.start();
+  ASSERT_GE(w.state("waiting"), 0);
+  const size_t m = w.mark();
+  EXPECT_EQ(c.logout(), 0);  // WhatsApp was told
+  EXPECT_TRUE(gotLogoutNode(server));
+  const int out = w.state("logged_out", m, 5s);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).error, "logout");
+  EXPECT_FALSE(c.registered());
+  EXPECT_EQ(logoutNodes(server), 1);  // once, not by both sides
+}
+
+TEST(Review, LogoutGivenUpWipesNothingLater) {
+  // A logout that could not finish (here: the loop is not running at all)
+  // throws - and takes its request with it: the session that stays is not
+  // wiped by the next connection.
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  o.logoutConnectMs = 300;
+  o.logoutGraceMs = 300;
+  wacore::Client c(dir, o);
+  Watcher w(c);
+  EXPECT_THROW(c.logout(), std::runtime_error);
+  EXPECT_TRUE(c.registered());
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  std::this_thread::sleep_for(300ms);
+  EXPECT_EQ(w.count("state", "logged_out"), 0);
+  EXPECT_TRUE(c.registered());
+  EXPECT_EQ(logoutNodes(server), 0);
+}
+
+TEST(Review, WipesTakeTheMovedAsideStores) {
+  // store.db.corrupt-* hold the whole history of the account: unlinked on
+  // the phone, or logged out here only, they go with it. Nothing else does.
+  for (const bool unlinked : {true, false}) {
+    SCOPED_TRACE(unlinked ? "401" : "logout-local");
+    const fs::path dir = testDir();
+    writePaired(dir);
+    const std::vector<fs::path> aside = writeMovedAsideStores(dir);
+    std::ofstream(dir / "store.db.corrupt", std::ios::binary) << "not one of them";
+    wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+    Target target;
+    wacore::ClientOptions o = optionsFor(server, target);
+    o.logoutConnectMs = 1'500;
+    if (!unlinked) target.set(kDeadUrl);
+    wacore::Client c(dir, o);
+    Watcher w(c);
+    c.start();
+    if (unlinked) {
+      ASSERT_GE(w.state("open"), 0);
+      server.deliver(BinaryNode{"failure", {{"reason", "401"}}, std::monostate{}});
+    } else {
+      ASSERT_GE(w.state("waiting"), 0);
+      EXPECT_EQ(c.logout(), 1);
+    }
+    ASSERT_GE(w.state("logged_out"), 0);
+    for (const fs::path& p : aside) EXPECT_FALSE(fs::exists(p)) << p;
+    EXPECT_TRUE(fs::exists(dir / "store.db"));
+    EXPECT_TRUE(fs::exists(dir / "store.db.corrupt"));
+    c.stop();
+  }
+}
+
+TEST(Review, WriteGuardForgetsWhatItKept) {
+  // Events kept while the disk was full belong to the account that is wiped:
+  // after clear() none is written into the next one's store.
+  std::vector<std::string> reports;
+  wacore::ingest::WriteGuard guard([&](const std::string& e) { reports.push_back(e); });
+  bool full = true;
+  std::vector<int> written;
+  auto event = [&](int n) {
+    return [&, n] {
+      if (full) throw wacore::StoreError(13, "database or disk is full");
+      written.push_back(n);
+    };
+  };
+  for (int n = 1; n <= 3; ++n)
+    guard.run("event", event(n), [&, n] { return wacore::ingest::WriteGuard::Task(event(n)); });
+  EXPECT_EQ(guard.pending(), 3u);
+  guard.clear();
+  EXPECT_EQ(guard.pending(), 0u);
+  full = false;
+  guard.run("event", event(4), [&] { return wacore::ingest::WriteGuard::Task(event(4)); });
+  EXPECT_EQ(written, (std::vector<int>{4}));  // only the new account's
+  EXPECT_EQ(reports, (std::vector<std::string>{"full", ""}));  // the recovery is still said
 }

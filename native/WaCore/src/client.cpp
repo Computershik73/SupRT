@@ -19,7 +19,7 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
   net::installNetworking();
   fs::create_directories(dataDir_);
   store_ = std::make_unique<Store>(dataDir_ / "store.db");
-  auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+  makeAuthLocked();  // nothing runs yet: no lock to take
 
   const std::string& lvl = options_.logLevel;
   wa::log::setLevel(lvl == "trace"   ? wa::log::Level::Trace
@@ -108,10 +108,12 @@ void Client::reconnectNow() {
 void Client::networkUp() {
   {
     std::lock_guard<std::mutex> lk(runMtx_);
-    // Only a pending retry ("only ever a shortcut", Sup's networkUp()): the
-    // network reports can be wrong, a 'closed' session stays closed (440 -
-    // opened elsewhere), and a connection being made is left alone.
-    if (wait_ != Wait::Backoff) return;
+    // Only a pending retry ("only ever a shortcut", Sup's networkUp()), and
+    // the stop after handshakes that kept failing (what was in the way may
+    // be gone with the old network): the network reports can be wrong, a
+    // 'closed' session stays closed (440 - opened elsewhere), and a
+    // connection being made is left alone.
+    if (wait_ != Wait::Backoff && wait_ != Wait::ClosedNet) return;
     failures_ = handshakes_ = 0;
     wake_ = true;
   }
@@ -276,7 +278,7 @@ void Client::runOnce() {
     // account that was never linked: register anew instead (Sup resets
     // auth.db after a pairing that did not complete). The store is kept.
     std::lock_guard<std::mutex> lk(authMtx_);
-    if (auth_ && policy::isPairingLeftover(auth_->state().creds)) {
+    if (policy::isPairingLeftover(authLocked().state().creds)) {
       wa::log::info("pairing did not complete: new registration");
       resetAuthLocked();
     }
@@ -288,7 +290,7 @@ void Client::runOnce() {
     std::lock_guard<std::mutex> lk(authMtx_);
     wa::auth::Config cfg = makeConfig();
     presence = cfg.markOnlineOnConnect;
-    s = std::shared_ptr<Socket>(wa::socket::makeWASocket(std::move(cfg), auth_->state()).release());
+    s = std::shared_ptr<Socket>(wa::socket::makeWASocket(std::move(cfg), authLocked().state()).release());
   }
   // However this attempt ends (an exception included), the socket is ended
   // and destroyed before the next one.
@@ -438,7 +440,7 @@ void Client::closed(int reason, bool exit, const Conn& seen) {
       return;
     case policy::Decision::Stop:
       state("closed", reason, error);
-      waitFor(d.softStop ? Wait::ClosedQr : Wait::Closed, 0);
+      waitFor(d.softStop ? Wait::ClosedQr : d.networkStop ? Wait::ClosedNet : Wait::Closed, 0);
       return;
     case policy::Decision::Reconnect:
       if (d.delayMs > 0) {
@@ -479,11 +481,26 @@ void Client::waitFor(Wait kind, int delayMs) {
   wake_ = false;
 }
 
+void Client::makeAuthLocked() {
+  if (options_.beforeAuth) options_.beforeAuth();  // tests
+  auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+}
+
+wa::auth::MultiFileAuthState& Client::authLocked() {
+  if (!auth_) makeAuthLocked();
+  return *auth_;
+}
+
 void Client::resetAuthLocked() {
   auth_.reset();
   std::error_code ec;
   fs::remove_all(dataDir_ / "auth", ec);
-  auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+  if (ec) wa::log::warn("auth: not all removed: " + ec.message());
+  // The new identity. When it cannot be made now (auth\ still being deleted
+  // by another handle, a full disk), auth_ stays empty and the next attempt
+  // makes it (authLocked): until then nothing is registered, and no socket is
+  // made from an empty state.
+  makeAuthLocked();
 }
 
 void Client::resetAuth() {
@@ -492,13 +509,43 @@ void Client::resetAuth() {
 }
 
 void Client::wipeAll() {
-  std::lock_guard<std::mutex> lk(authMtx_);
-  // The session first: whatever fails after it, the device is unlinked here.
-  resetAuthLocked();
-  std::error_code ec;
-  fs::remove_all(dataDir_ / "media", ec);
-  fs::remove_all(dataDir_ / "avatars", ec);
-  store_->wipe();
+  {
+    std::lock_guard<std::mutex> lk(authMtx_);
+    // The session first: whatever fails after it, the device is unlinked here.
+    try {
+      resetAuthLocked();
+    } catch (const std::exception& e) {
+      // auth\ is gone; its new state is made by the next attempt. The rest
+      // of the account goes all the same.
+      wa::log::warn(std::string("auth: new state not made: ") + e.what());
+    }
+    std::error_code ec;
+    fs::remove_all(dataDir_ / "media", ec);
+    fs::remove_all(dataDir_ / "avatars", ec);
+    // Unreadable stores moved aside (Store::Store) hold the whole history of
+    // this account: they go with it.
+    std::vector<fs::path> aside;
+    for (fs::directory_iterator it(dataDir_, ec), end; !ec && it != end; it.increment(ec))
+      if (it->path().filename().wstring().rfind(L"store.db.corrupt-", 0) == 0) aside.push_back(it->path());
+    for (const fs::path& p : aside) {
+      std::error_code rm;
+      fs::remove_all(p, rm);
+      if (rm) wa::log::warn("store: a moved-aside copy not removed: " + rm.message());
+    }
+    store_->wipe();
+  }
+  // What was held for the store in memory is the old account's too: events
+  // kept while the disk was full, acks before their rows, LID merges. None is
+  // written into the next account's store.
+  guard_.clear();
+  {
+    std::lock_guard<std::mutex> lk(ackMtx_);
+    earlyAcks_.clear();
+  }
+  {
+    std::lock_guard<std::mutex> lk(mergeMtx_);
+    pendingMerges_.clear();
+  }
 }
 
 bool Client::logoutExpired() {
@@ -517,6 +564,13 @@ void Client::finishLogout(bool told, int reason) {
     logout_.done = logout_.id;
   }
   runCv_.notify_all();
+}
+
+bool Client::claimLogout(const Socket& s) {
+  std::lock_guard<std::mutex> lk(sockMtx_);
+  if (sock_.get() != &s || conn_.loggingOut) return false;
+  conn_.loggingOut = true;
+  return true;
 }
 
 std::shared_ptr<Socket> Client::socket() {
@@ -599,6 +653,8 @@ int Client::logout() {
     return 0;
   }
 
+  if (options_.beforeLogoutRequest) options_.beforeLogoutRequest();  // tests
+
   using Clock = std::chrono::steady_clock;
   uint64_t id = 0;
   Clock::time_point deadline;
@@ -617,7 +673,15 @@ int Client::logout() {
     deadline = logout_.deadline;
   }
   runCv_.notify_all();
-  if (open) {
+  if (!open) {
+    // A connection that opened since the first look (onConnection saw no
+    // logout yet and opened it for the app) is told here; one that opens
+    // from now on sees the request itself (onConnection looks again after
+    // open_ is set, so one of the two always sees the other).
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (open_) open = sock_;
+  }
+  if (open && claimLogout(*open)) {
     // The server answers with 401; run() then wipes everything and shows a
     // new QR code.
     try {
@@ -640,9 +704,19 @@ int Client::logout() {
     }
     runCv_.notify_all();
     lk.lock();
-    runCv_.wait_for(lk, std::chrono::seconds(15), finished);
+    runCv_.wait_for(lk, std::chrono::milliseconds(options_.logoutGraceMs), finished);
   }
-  if (logout_.done < id) throw std::runtime_error("the logout did not finish");
+  if (logout_.done < id && logout_.pending && logout_.id == id) {
+    // Given up: the request goes with it. Left pending, it would wipe the
+    // account whenever this connection drops later - long after the person
+    // was told the logout did not work.
+    logout_.pending = false;
+    logout_.result = kLogoutGaveUp;
+    logout_.done = id;
+    runCv_.notify_all();
+    wa::log::warn("logout: did not finish; the session stays");
+  }
+  if (logout_.done < id || logout_.result == kLogoutGaveUp) throw std::runtime_error("the logout did not finish");
   return logout_.result;
 }
 
@@ -741,8 +815,10 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
         std::lock_guard<std::mutex> lk(sockMtx_);
         if (sock_.get() == &s) conn_.opened = true;
       }
-      wa::log::info("logout: connected, telling WhatsApp");
-      background([&s] { s.logout(); });
+      if (claimLogout(s)) {
+        wa::log::info("logout: connected, telling WhatsApp");
+        background([&s] { s.logout(); });
+      }
       return;
     }
     bool presence = false;
@@ -753,6 +829,20 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
       presence = conn_.presence != wantOnline();
     }
     qrCv_.notify_all();
+    {
+      // A logout asked between the look above and open_: logout() may have
+      // seen no open connection - it is told on this one (whichever of the
+      // two claims it first), and the app gets no "open" for it.
+      std::lock_guard<std::mutex> lk(runMtx_);
+      forLogout = logout_.pending;
+    }
+    if (forLogout) {
+      if (claimLogout(s)) {
+        wa::log::info("logout: connected meanwhile, telling WhatsApp");
+        background([&s] { s.logout(); });
+      }
+      return;
+    }
     state("open");
     events_.push(std::string(R"({"type":"me","me":)") + me() + "}");
     background([this, &s] { afterOpen(s); });

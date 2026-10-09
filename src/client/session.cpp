@@ -49,14 +49,25 @@ QString loggedOutReason(int reason)
     }
 }
 
-QString loggedOutText(int reason, const QString &error)
+// Первая строка статуса входа после отвязки (держится, см. session.h).
+QString loggedOutHeadline(int reason, const QString &error)
 {
-    const QString next = QStringLiteral(" Ждём новый код…");
     if (error == QLatin1String("logout"))
-        return QStringLiteral("Вы вышли.") + next;
+        return QStringLiteral("Вы вышли.");
     if (error == QLatin1String("logout-local"))
-        return QStringLiteral("Вы вышли, но телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне.") + next;
-    return loggedOutReason(reason) + next;
+        return QStringLiteral("Вы вышли, но телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне.");
+    return loggedOutReason(reason);
+}
+
+// Пока нового кода нет: причина и «ждём».
+QString loggedOutWaiting(const QString &headline)
+{
+    return headline + QStringLiteral(" Ждём новый код…");
+}
+
+QString connectingText()
+{
+    return QStringLiteral("Соединение с WhatsApp…");
 }
 
 bool isGroup(const QString &jid)
@@ -108,6 +119,10 @@ WaSession::WaSession(QObject *parent)
     notifyTimer_.setSingleShot(true);
     notifyTimer_.setInterval(kNotifyDelayMs);
     connect(&notifyTimer_, &QTimer::timeout, this, &WaSession::flushNotifications);
+    // Причина отвязки на странице входа - пока первый новый код на экране.
+    loginReasonHold_.setSingleShot(true);
+    loginReasonHold_.setInterval(kLoginReasonMs);
+    connect(&loginReasonHold_, &QTimer::timeout, this, &WaSession::dropLoginReason);
 
     // История приходит пачками по многу чатов - перечитываем список один раз
     // после паузы, а не на каждую пачку.
@@ -190,7 +205,7 @@ bool WaSession::start()
     if (client_->isRegistered())
         reloadChats();
     else
-        setLoginStatus(QStringLiteral("Соединение с WhatsApp…"));
+        setLoginLine(connectingText());
     updateTray();
     return true;
 }
@@ -296,6 +311,14 @@ const ChatRow *WaSession::findChat(const QString &jid) const
     return archived_->find(jid);
 }
 
+const ChatRow *WaSession::knownChat(const QString &jid) const
+{
+    QHash<QString, ChatRow>::const_iterator it = known_.constFind(jid);
+    if (it != known_.constEnd())
+        return &it.value();
+    return findChat(jid);
+}
+
 QString WaSession::chatTitle(const QString &jid) const
 {
     const ChatRow *r = findChat(jid);
@@ -378,9 +401,11 @@ void WaSession::reloadChats()
         for (int i = 0; i < list.size(); ++i)
             rows.append(ChatRow::fromJson(list.at(i).toObject()));
         // Прочитанные, пока нас не было (на телефоне): их уведомления - прочь.
+        // Строки свежие (и выборки поиска) - для решений.
         for (int i = 0; i < rows.size(); ++i) {
-            const ChatRow *old = self->findChat(rows.at(i).jid);
+            const ChatRow *old = self->knownChat(rows.at(i).jid);
             self->noteUnread(rows.at(i).jid, old ? old->unread : 0, rows.at(i).unread);
+            self->known_.insert(rows.at(i).jid, rows.at(i));
         }
         self->chats_->merge(rows);
         self->chatsLoaded_ = true;
@@ -399,8 +424,9 @@ void WaSession::reloadChats()
             for (int i = 0; i < archivedList.size(); ++i)
                 archivedRows.append(ChatRow::fromJson(archivedList.at(i).toObject()));
             for (int i = 0; i < archivedRows.size(); ++i) {
-                const ChatRow *old = self->findChat(archivedRows.at(i).jid);
+                const ChatRow *old = self->knownChat(archivedRows.at(i).jid);
                 self->noteUnread(archivedRows.at(i).jid, old ? old->unread : 0, archivedRows.at(i).unread);
+                self->known_.insert(archivedRows.at(i).jid, archivedRows.at(i));
             }
             self->archived_->merge(archivedRows);
         });
@@ -492,6 +518,11 @@ void WaSession::setNotifyDelay(int ms)
     notifyTimer_.setInterval(ms);
 }
 
+void WaSession::setLoginReasonHold(int ms)
+{
+    loginReasonHold_.setInterval(ms);
+}
+
 void WaSession::onMessage(const QString &chat, const QJsonObject &message, bool notify)
 {
     if (message.isEmpty() || chat.isEmpty())
@@ -511,6 +542,12 @@ void WaSession::onMessage(const QString &chat, const QJsonObject &message, bool 
     if (!notify)
         return;
     PendingNotify &p = pendingNotify_[chat];
+    if (p.count == 0) {
+        // Что было последним до него: своё последнее потом - ответ, только
+        // если это уже другое сообщение.
+        const ChatRow *before = knownChat(chat);
+        p.lastIdBefore = before ? before->lastId : QString();
+    }
     p.message = message;
     ++p.count;
     pendingOrder_.removeAll(chat);
@@ -563,11 +600,22 @@ void WaSession::flushNotifications()
         const PendingNotify p = pending.value(chat);
         // Строка чата уже свежая (Sup, notify::collect - после всей пачки):
         // без звука (до срока или навсегда) и в архиве (а разархивирование
-        // новым сообщением уже пришло) - молча; последнее теперь своё
-        // (ответили с телефона) или чат уже прочитан - тоже.
-        const ChatRow *row = findChat(chat);
-        if (row && (row->muted() || row->archived || row->lastFromMe || row->unread == 0))
+        // новым сообщением уже пришло) - молча; чат уже прочитан или после
+        // этого сообщения ответили (с телефона) - тоже. Строка - последняя от
+        // ядра, а не из списка: во время поиска список замирает.
+        const ChatRow *row = knownChat(chat);
+        if (row && (row->muted() || row->archived || row->unread == 0))
             continue;
+        if (row && row->lastFromMe) {
+            // Своё последнее - ответ, если оно новее: другое, чем было до
+            // этого сообщения (пропущенный звонок своё прежнее последнее не
+            // сменяет). Не знали прежнего - по времени.
+            const bool replied = !row->lastId.isEmpty() && !p.lastIdBefore.isEmpty()
+                               ? row->lastId != p.lastIdBefore
+                               : row->ts > qint64(json::num(p.message, "ts"));
+            if (replied)
+                continue;
+        }
         // Чат перед глазами, пока приложение впереди (Sup: shouldShow).
         if (foreground() && chat == activeChat_)
             continue;
@@ -575,7 +623,8 @@ void WaSession::flushNotifications()
         if (body.isEmpty())
             continue;
         // Название - из строки (с именем из WhatsApp, которое ядро уже
-        // записало); строки нет (поиск) - имя отправителя у сообщения.
+        // записало); строки нет (событие чата не пришло) - имя отправителя у
+        // сообщения.
         QString title = row ? row->title : QString();
         if (title.isEmpty() && !isGroup(chat))
             title = json::str(p.message, "senderName");
@@ -694,6 +743,8 @@ void WaSession::clearTyping()
 
 void WaSession::reconnectNow()
 {
+    // На странице входа - нажатие на QR: человек уже смотрит сюда сам.
+    dropLoginReason();
     client_->reconnectNow();
 }
 
@@ -705,6 +756,7 @@ void WaSession::refresh()
 
 void WaSession::requestCode()
 {
+    dropLoginReason();      // человек занят входом: причина прочитана
     QString digits;
     for (int i = 0; i < pairingPhone_.size(); ++i) {
         const QChar c = pairingPhone_.at(i);
@@ -716,7 +768,7 @@ void WaSession::requestCode()
             pairingCode_.clear();
             Q_EMIT pairingCodeChanged();
         }
-        setLoginStatus(QStringLiteral("Номер целиком, с кодом страны."));
+        setLoginLine(QStringLiteral("Номер целиком, с кодом страны."));
         return;
     }
     if (codeBusy_)
@@ -731,9 +783,9 @@ void WaSession::requestCode()
             const QString code = r.text();
             self->pairingCode_ = code.size() == 8 ? code.left(4) + QLatin1Char('-') + code.mid(4) : code;
             Q_EMIT self->pairingCodeChanged();
-            self->setLoginStatus(QStringLiteral("Введите этот код на телефоне."));
+            self->setLoginLine(QStringLiteral("Введите этот код на телефоне."));
         } else {
-            self->setLoginStatus(QStringLiteral("Код не получить: ") + r.error);
+            self->setLoginLine(QStringLiteral("Код не получить: ") + r.error);
         }
     });
 }
@@ -793,6 +845,9 @@ void WaSession::toggleRead(const QString &jid)
         // Сразу, как в C#: отметка пропадает, не дожидаясь ответа телефона.
         chats_->setUnread(jid, 0);
         archived_->setUnread(jid, 0);
+        QHash<QString, ChatRow>::iterator k = known_.find(jid);
+        if (k != known_.end())
+            k.value().unread = 0;
         updateUnreadMark();
         WaSession *self = this;
         client_->markRead(jid, this, [self, jid](const Reply &r) {
@@ -877,22 +932,33 @@ void WaSession::onState(const QString &state)
         setBanner(closedText(client_->stateReason()) + QStringLiteral(" — нажмите, чтобы подключиться"));
     }
 
-    // Страница входа (LoginPage.OnState).
+    // Страница входа (LoginPage.OnState). Причина отвязки держится (ядро
+    // соединяется снова сразу же): под ней - что сейчас.
     if (state == QLatin1String("connecting")) {
-        if (qr().isEmpty())
-            setLoginStatus(QStringLiteral("Соединение с WhatsApp…"));
+        if (qr().isEmpty()) {
+            loginLine_ = connectingText();
+            setLoginStatus(loginReason_.isEmpty() ? loginLine_ : loggedOutWaiting(loginReason_));
+        }
     } else if (state == QLatin1String("waiting")) {
-        setLoginStatus(QStringLiteral("Нет связи с сервером, повтор…") + errorSuffix());
+        setLoginLine(QStringLiteral("Нет связи с сервером, повтор…") + errorSuffix());
         setNetworkHint(true);
     } else if (state == QLatin1String("closed")) {
         // Коды кончились, пока никто не смотрел (ядро ждёт): новые - по нажатию
         // или когда приложение снова впереди.
         if (client_->stateReason() == 408 && !client_->isRegistered())
-            setLoginStatus(QStringLiteral("Код устарел — нажмите на него, чтобы получить новый."));
+            setLoginLine(QStringLiteral("Код устарел — нажмите на него, чтобы получить новый."));
         else
-            setLoginStatus(QStringLiteral("Соединение закрыто") + errorSuffix());
+            setLoginLine(QStringLiteral("Соединение закрыто") + errorSuffix());
     } else if (state == QLatin1String("logged_out")) {
-        setLoginStatus(loggedOutText(client_->stateReason(), client_->stateError()));
+        // До первого нового кода - «ждём», потом код под причиной (onQr).
+        loginReasonHold_.stop();
+        loginReason_ = loggedOutHeadline(client_->stateReason(), client_->stateError());
+        loginLine_ = connectingText();
+        setLoginStatus(loggedOutWaiting(loginReason_));
+    } else if (open) {
+        // Вошли снова: причина больше не нужна.
+        loginReasonHold_.stop();
+        loginReason_.clear();
     }
     if (open || connectionChanged || state == QLatin1String("logged_out")) {
         Q_EMIT qrChanged();
@@ -930,6 +996,7 @@ void WaSession::onLoggedOut()
     pendingNotify_.clear();
     pendingOrder_.clear();
     notified_.clear();
+    known_.clear();
     Q_EMIT notificationsCleared();
     clearTyping();
     photosFailed_.clear();
@@ -950,7 +1017,8 @@ void WaSession::onLoggedOut()
                       QStringLiteral("Телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне."));
     } else if (error != QLatin1String("logout")) {
         // Не свой выход: человек вдруг на странице входа - почему, говорим
-        // один раз (а страница входа держит это в своей строке).
+        // один раз (а страница входа держит это первой строкой статуса, пока
+        // первый новый код на экране).
         Q_EMIT failed(QStringLiteral("Нужно войти снова"), loggedOutReason(client_->stateReason()));
     }
 }
@@ -960,7 +1028,10 @@ void WaSession::onQr(const QString &code)
     if (code.isEmpty())
         return;
     setNetworkHint(false);
-    setLoginStatus(QStringLiteral("Код обновляется сам, раз в двадцать секунд."));
+    setLoginLine(QStringLiteral("Код обновляется сам, раз в двадцать секунд."));
+    // Первый код после отвязки: причина остаётся над ним ещё kLoginReasonMs.
+    if (!loginReason_.isEmpty() && !loginReasonHold_.isActive())
+        loginReasonHold_.start();
     Q_EMIT qrChanged();
 }
 
@@ -982,8 +1053,11 @@ void WaSession::onChat(const QJsonObject &o)
     if (row.jid.isEmpty())
         return;
     // Прочитан здесь или на телефоне - и во время поиска тоже.
-    const ChatRow *old = findChat(row.jid);
+    const ChatRow *old = knownChat(row.jid);
     noteUnread(row.jid, old ? old->unread : 0, row.unread);
+    // Свежая строка - для решений (уведомления, «прочитан») и во время поиска:
+    // строки выборки замирают, чатов вне её в списке нет.
+    known_.insert(row.jid, row);
     if (!trimmedSearch().isEmpty())
         return;     // показана выборка поиска, а не весь список
     const bool known = chats_->contains(row.jid) || archived_->contains(row.jid);
@@ -996,6 +1070,7 @@ void WaSession::onChat(const QJsonObject &o)
 
 void WaSession::onChatDeleted(const QString &jid)
 {
+    known_.remove(jid);
     chats_->remove(jid);
     archived_->remove(jid);
 }
@@ -1091,6 +1166,23 @@ void WaSession::setLoginStatus(const QString &text)
         return;
     loginStatus_ = text;
     Q_EMIT loginStatusChanged();
+}
+
+void WaSession::setLoginLine(const QString &text)
+{
+    loginLine_ = text;
+    setLoginStatus(loginReason_.isEmpty() ? text : loginReason_ + QLatin1Char('\n') + text);
+}
+
+void WaSession::dropLoginReason()
+{
+    // Первый код пробыл на экране, или человек сам взялся за вход: дальше -
+    // только то, что сейчас.
+    loginReasonHold_.stop();
+    if (loginReason_.isEmpty())
+        return;
+    loginReason_.clear();
+    setLoginStatus(loginLine_);
 }
 
 void WaSession::setNetworkHint(bool on)

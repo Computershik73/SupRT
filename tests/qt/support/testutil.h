@@ -53,6 +53,7 @@ public:
         return *this;
     }
     Chat &readOnly() { o_.insert(QStringLiteral("readOnly"), true); return *this; }
+    Chat &lastId(const QString &id) { o_.insert(QStringLiteral("lastId"), id); return *this; }
 
     QJsonObject json() const { return o_; }
     operator QJsonObject() const { return o_; }

@@ -288,4 +288,14 @@ size_t WriteGuard::pending() {
   return pending_.size();
 }
 
+// ---- session: the wipe paths (Client::wipeAll).
+void WriteGuard::clear() {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  if (!pending_.empty()) wa::log::info("store: " + std::to_string(pending_.size()) + " kept events dropped with the account");
+  pending_.clear();
+  // A new store: its corruption is reported anew. `full_` stays, so that the
+  // first write that works again still says so ("").
+  corrupt_ = false;
+}
+
 }  // namespace wacore::ingest

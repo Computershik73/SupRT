@@ -120,6 +120,10 @@ class WriteGuard {
   void run(const char* what, const Task& now, const std::function<Task()>& later);
   size_t pending();
 
+  // ---- session: the account is wiped (logout, 401/403/411/419) - what is
+  // kept is the old account's, never to be written into the next one's store.
+  void clear();
+
  private:
   bool attempt(const char* what, const Task& task, bool& full);
 
