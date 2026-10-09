@@ -778,10 +778,14 @@ void Store::wipe() {
   // (repairs, schema steps) are not the account's.
   sql += "DELETE FROM kv WHERE k NOT IN ('waVersion', 'waVersionAt', 'lastRule') AND k NOT LIKE 'store.%';";
   exec(sql.c_str());
-  // Nothing is left to backfill; new rows are indexed as they come.
+  // Nothing is left to backfill; new rows are indexed as they come. The
+  // backfills' bounds go to 0, not to the old top: rowids start again at 1
+  // in the emptied table, and a bound left at the old top would count the
+  // next account's first rows as "stored before the step" (setReceipt would
+  // never fix their group size, the replays would take them for old ones).
   if (fts) kvSet("store.fts.cursor", std::to_string(top));
-  exec("UPDATE kv SET v=(SELECT u.v FROM kv u WHERE u.k = substr(kv.k, 1, length(kv.k) - 6) || 'upto')"
-       " WHERE k IN ('store.reparse.cursor', 'store.bcast.cursor', 'store.embed.cursor')");
+  exec("UPDATE kv SET v='0' WHERE k IN ('store.reparse.upto', 'store.reparse.cursor', 'store.bcast.upto',"
+       " 'store.bcast.cursor', 'store.embed.upto', 'store.embed.cursor')");
   tx.commit();
 }
 
@@ -2204,7 +2208,9 @@ bool Store::backfillEmbedded(std::vector<std::string>& changed) {
     }
   }
   Batch tx(*this);
-  if (kvNum(db_, "store.embed.cursor", upto) != cursor) {  // wiped meanwhile
+  // Wiped meanwhile: the wipe puts both bounds to 0, so the cursor alone
+  // would not tell when this chunk was the first.
+  if (kvNum(db_, "store.embed.cursor", upto) != cursor || kvNum(db_, "store.embed.upto", 0) != upto) {
     tx.commit();
     return true;
   }

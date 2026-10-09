@@ -1753,6 +1753,12 @@ TEST(StoreV2, WipeKeepsSettings) {
   Doc d(s.searchMessagesJson("wipe", "", 10, 0, ""));
   EXPECT_EQ(column(d.root(), "id"), (Strings{"M3"}));
   EXPECT_FALSE(s.backfillChunk());
+  // The backfills' bounds are 0 after a wipe: rowids start again at 1, and a
+  // bound left at the old top would take the next account's first messages
+  // for rows stored before the steps.
+  for (const char* k : {"store.reparse.upto", "store.reparse.cursor", "store.bcast.upto", "store.bcast.cursor",
+                        "store.embed.upto", "store.embed.cursor"})
+    EXPECT_EQ(s.kvGet(k), "0") << k;
 }
 
 // Behaviours we had without tests (the store tests item).
