@@ -1,0 +1,132 @@
+# Приложение на Qt + QtXAML
+
+Приложение переписывается с C#/XAML на Qt (C++11) с XAML-интерфейсом через
+мост QtXAML — так, как устроен EchoHelper
+(`C:\Users\User\Documents\GitHub\EchoHelper`: его `CLAUDE.md`,
+`docs/architecture.md`, `docs/conventions.md` — обязательное чтение). Ядро
+`WaCore.dll` остаётся как есть: приложение зовёт его C API
+(`native/WaCore/include/wa_core.h`, JSON — `docs/core-api.md`).
+
+C#-проекты (`src/WhatsApp`, `src/WhatsApp.Uwp`) живут, пока Qt-версия не
+догонит их по возможностям; потом удаляются. Поведение, тексты и вид — те же
+(перечень — в инвентаризации C#-приложения, см. «Справочные отчёты»).
+
+## Слои
+
+Зависимости только вниз: **`app → client → core → common`**; `bridge`
+использует только `app`.
+
+```
+src/common/   без Qt: trace.h (WA_TRACE)
+src/core/     обычный Qt (QtCore), без WinRT — запрещено сборкой (CompileAsWinRT=false):
+  wa/           coreapi (таблица функций WaCore), corecall (рабочие потоки вызовов),
+                eventpump (поток wa_next_event), waclient (состояние, события, вызовы)
+  json/         терпимое чтение QJsonObject (как Core/Json.cs)
+  text/         formats (время, даты, телефоны, служебные строки), markup (разметка
+                WhatsApp и ссылки), names
+  log/          журнал (LocalState\whatsapp.log, формат как у C#)
+  settings/     настройки (QSettings ini в LocalState) + разовый перенос из LocalSettings
+  media/        webp, stickeranim (WebP-анимация, Lottie), unzip (zlib из Qt), qr
+src/client/   то, к чему привязывается XAML: QObject-фасады и модели
+  session       WaSession — контекст "wa" (q:Q.Context="wa")
+  chatlistmodel, contactmodel, messagemodel, chatsession (DataContext ChatPage),
+  settingsview, chatinfoview, membermodel, newchatview, newgroupview, forwardview, logview
+src/bridge/   QtXAML из EchoHelper\src\bridge — дословно, не переформатировать
+src/app/      C++/CX (/ZW): App, pages/, controls/ (MessageBubble, Pic), converters,
+              media/ (imageloader, stickerplayer, remotestream, voicerecorder),
+              platform/ (filepicking, toasts, systemtray, launcher, back, settings migration)
+src/pch_qt.h  PCH для core/ и client/
+build/        common.props, qt.props, qt.targets (moc), как в EchoHelper
+tools/check_bindings.py   из EchoHelper: каждый {Binding} разрешается
+```
+
+Если классу из `core` нужно тело на WinRT — объявление в `core` (обычный C++,
+pimpl), определение в `app` (пример EchoHelper: `core/net/socket.h` и
+`app/streamsocket.cpp`).
+
+## Сборка
+
+| | WP8.1 | Windows 10 (UWP) |
+|---|---|---|
+| Проект | `src/app/WhatsApp.Qt.vcxproj` | `src/app/WhatsApp.Qt.Uwp.vcxproj` (те же файлы) |
+| MSBuild / набор | MSBuild 14, `v120_wp81` (компилятор VS2013 — C++11) | MSBuild 17 (VS2022), `v143`, SDK 10.0.22621, мин. 10.0.10586 |
+| Qt | `C:\Qt\Qt5.6.3\5.6.3\winphone_arm`, только QtCore | `C:\Qt\Qt5.9.9\5.9.9\winrt_{armv7,x86,x64}_msvc2017`, только QtCore |
+| Платформы | ARM (набора Qt для x86-эмулятора нет) | ARM, x86, x64 |
+| Ядро | `native/out/wp81-arm/WaCore.lib` + DLL в пакет | `native/out/uwp-<arch>/…` |
+
+- MSBuild 12 здесь не годится (нет XAML-целей VS2013): MSBuild 14
+  перенаправляет `v120_wp81` сам. Если цели XAML не находятся — свойство
+  `_CppCommonExtensionTargets` на `WindowsXaml\v14.0\…Cpp.targets`.
+- Элементы проекта — по маскам с метаданными по папкам: `core/**`, `client/**`
+  — `CompileAsWinRT=false`, свой PCH `pch_qt.h`, пустые `ForcedUsingFiles`,
+  заголовки — `<QtMoc>qt</QtMoc>`; `bridge/Watcher.h` — `<QtMoc>xaml</QtMoc>`;
+  `app/**` — `/ZW` и `pch.h`. Новый файл не требует правки проекта.
+- Имена файлов в `src/` уникальны (moc и obj кладутся в одну папку).
+- В пакет: `Qt5Core.dll`, `WaCore.dll`, `LovitTls.dll`, `LovitWebP.dll`,
+  `LovitLottie.dll` (+ `libssl/libcrypto` для uwp-arm), как в C#-проектах.
+- Идентичность пакетов — **та же, что у C#-приложений**
+  (`ru.computershik.whatsappwp` / PhoneProductId 7b3e6a12-…, и
+  `ru.computershik.whatsappuwp`), версия выше: обновление на месте сохраняет
+  `LocalState\wa` — вход и переписку. Подпись — `WhatsApp_TemporaryKey.pfx`
+  (CN=Computershik).
+- После сборки: `tools/check_bindings.py` (0 проблем) и
+  `native/tools/check_imports.py --arch arm` по exe (DLL из пакета — по их
+  собственным экспортам).
+
+## Правила моста (из EchoHelper и чтения Proxies.cpp/Runtime.cpp)
+
+- Qt живёт на UI-потоке XAML. Никаких `exec()`, `QEventLoop::exec()`,
+  `delete qApp`, блокирующих ожиданий на UI-потоке. Выход — только
+  `qx::quit()`. Всё, что видит XAML, живёт на UI-потоке.
+- Каждый вызов WaCore может блокировать: только на рабочих потоках
+  (`corecall`), результат — обратно на UI-поток (`QCoreApplication::postEvent`
+  или queued-сигнал). `wa_next_event` — свой поток (`eventpump`), выход по
+  `requestInterruption` (таймаут ожидания 1000 мс / 0 при пачке, пачки до 200 — как
+  в C#).
+- Разрешение имени в `{Binding x}`: `Q_PROPERTY` → слот/`Q_INVOKABLE` с 0–1
+  аргументом (как ICommand) → динамическое свойство → роль модели → `row`.
+- `Command="{Binding fn}"` выключается булевым свойством **`canFn`** (ровно
+  `can` + имя с заглавной, тип ровно `bool`), иначе кнопка всегда включена.
+- Свойство без NOTIFY читается один раз. Тип в `Q_PROPERTY` — как объявлен
+  (`ChatListModel *`, без `wa::`).
+- Модели — плоские `QAbstractListModel`. `rowsMoved`/`layoutChanged`/вставка
+  ≥ 24 строк — полный сброс списка (теряется прокрутка): **перемещение — это
+  удаление + вставка**, старые сообщения — пачками < 24 строк.
+- `{Binding row}` не обновляется при вставках выше — параметр команды из
+  строки только по устойчивому ключу (`jid`, id сообщения); клики — через
+  `ItemClick` + `qx::rowOf`.
+- `SelectedItem` TwoWay не работает — `SelectedIndex` или событие.
+- Конвертеры значений (свои `IValueConverter` в `app`, подключённые в
+  `pch.h` и `App.xaml`) есть: `BoolToVisibility`, `StringToVisibility`
+  (непустая строка), `Not`, кисти по bool. Привязка к `Run.Text` — нет
+  (собирать строку целиком или отдельные TextBlock).
+- Картинки: в моделях — пути (строки), в XAML — свойство `app:Pic.Path`
+  (загрузчик `app/media/imageloader`: кэш, WebP через LovitWebP). URI
+  `ms-appdata:///local/…` тоже работает для `Image.Source`.
+- Страница с собственным объектом (чат, сведения) получает
+  `DataContext = qx::wrap(obj)` в `OnNavigatedTo` и отпускает его
+  (`deleteLater`) в `OnNavigatedFrom`; `registerType/registerFactory` для
+  этого не годятся.
+
+## Код
+
+- C++11 и пересечение Qt 5.6 / 5.9: нет `constexpr`, `noexcept`,
+  `thread_local`, `namespace a::b`, `qAsConst`, `qOverload`,
+  `QDeadlineTimer`, `QStringView`, `QRandomGenerator`, функторного
+  `invokeMethod`; статические переменные функций не потокобезопасны (VS2013).
+- `QT_NO_KEYWORDS`: `Q_SIGNALS` / `Q_SLOTS` / `Q_EMIT`.
+- Русский текст в C++ — только в файлах UTF-8 **с BOM** и только через
+  `QStringLiteral` (без BOM VS2013 портит `L"…"`, с BOM — портит узкие
+  строки). Где можно — тексты в XAML.
+- Комментарии — по-русски, как во всём репозитории; у каждого заголовка
+  вводный блок «зачем он так устроен».
+- Поведение — как у C#-приложения: константы (пачки, таймеры, размеры
+  пузырей, кэш 24 МБ, …) — из инвентаризации.
+
+## Справочные отчёты
+
+Подготовлены при разборе (в папке сессии, вне репозитория):
+`…\scratchpad\qtmap\bridge.md` (мост: API, привязки, модели, пределы),
+`build.md` (сборка, наборы Qt, проверенные заготовки `…\scratchpad\wqt` и
+`…\scratchpad\hello`), `inventory.md` (всё C#-приложение и карта переноса),
+`sup-ui.md` (модели и фасады по образцу клиента Sup).

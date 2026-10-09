@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  moc для заголовков с метаданными <QtMoc>:
+
+    qt     core\, client\ - обычный Qt: без /ZW, предкомпилированный pch_qt.h;
+    xaml   bridge\Watcher.h - слой XAML: /ZW, pch.h.
+
+  Проекты помечают заголовки по папкам масками, поэтому сюда приходят и
+  заголовки без единого QObject. moc на таком пишет пустой файл (это не
+  ошибка), но лишний пустой объектный файл ни к чему: в обработку берутся
+  только заголовки, где есть Q_OBJECT или Q_GADGET.
+
+  Вывод - $(IntDir)moc\moc_<имя>.cpp, все в одной папке: имена файлов в src\
+  уникальны (docs\qt-architecture.md).
+-->
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <QtMocDir>$(IntDir)moc\</QtMocDir>
+    <QtMocArguments>$(QtMocDefines) -D_WIN32 -DWIN32 -DUNICODE -DQT_NO_KEYWORDS -I"$(QtDir)\include" -I"$(QtDir)\include\QtCore"</QtMocArguments>
+  </PropertyGroup>
+
+  <Target Name="QtMocCollect">
+    <ItemGroup>
+      <_QtMocCandidate Include="@(ClInclude)" Condition="'%(ClInclude.QtMoc)' == 'qt' or '%(ClInclude.QtMoc)' == 'xaml'" />
+      <QtMoc Include="@(_QtMocCandidate)"
+             Condition="$([System.IO.File]::ReadAllText('%(_QtMocCandidate.FullPath)').Contains('Q_OBJECT')) or $([System.IO.File]::ReadAllText('%(_QtMocCandidate.FullPath)').Contains('Q_GADGET'))">
+        <QtMocLayer>%(_QtMocCandidate.QtMoc)</QtMocLayer>
+      </QtMoc>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="QtMoc"
+          BeforeTargets="ClCompile"
+          DependsOnTargets="QtMocCollect"
+          Inputs="@(QtMoc)"
+          Outputs="@(QtMoc->'$(QtMocDir)moc_%(Filename).cpp')">
+    <MakeDir Directories="$(QtMocDir)" />
+    <Exec Command="&quot;$(QtDir)\bin\moc.exe&quot; $(QtMocArguments) &quot;%(QtMoc.FullPath)&quot; -o &quot;$(QtMocDir)moc_%(QtMoc.Filename).cpp&quot;" />
+  </Target>
+
+  <Target Name="QtMocSources"
+          BeforeTargets="ClCompile"
+          DependsOnTargets="QtMoc">
+    <ItemGroup>
+      <_QtMocXaml Include="@(QtMoc)" Condition="'%(QtMoc.QtMocLayer)' == 'xaml'" />
+      <_QtMocQt Include="@(QtMoc)" Condition="'%(QtMoc.QtMocLayer)' == 'qt'" />
+
+      <ClCompile Include="@(_QtMocXaml->'$(QtMocDir)moc_%(Filename).cpp')">
+        <PrecompiledHeader>Use</PrecompiledHeader>
+        <ForcedIncludeFiles>pch.h</ForcedIncludeFiles>
+      </ClCompile>
+
+      <!-- Как core\ и client\: без /ZW и метаданных платформы, со своим PCH. -->
+      <ClCompile Include="@(_QtMocQt->'$(QtMocDir)moc_%(Filename).cpp')">
+        <PrecompiledHeader>Use</PrecompiledHeader>
+        <PrecompiledHeaderFile>pch_qt.h</PrecompiledHeaderFile>
+        <PrecompiledHeaderOutputFile>$(IntDir)pch_qt.pch</PrecompiledHeaderOutputFile>
+        <ForcedIncludeFiles>pch_qt.h</ForcedIncludeFiles>
+        <ForcedUsingFiles></ForcedUsingFiles>
+        <CompileAsWinRT>false</CompileAsWinRT>
+      </ClCompile>
+
+      <FileWrites Include="@(QtMoc->'$(QtMocDir)moc_%(Filename).cpp')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="QtCheck" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(QtDir)\bin\moc.exe')"
+           Text="Qt kit not found: '$(QtDir)' (ApplicationType '$(ApplicationType)', Platform '$(Platform)'). Set QtRoot / QtKit / QtDir." />
+    <Error Condition="!Exists('$(QtDir)\lib\Qt5Core$(QtLibSuffix).lib')"
+           Text="Qt kit '$(QtDir)' has no Qt5Core$(QtLibSuffix).lib." />
+  </Target>
+</Project>

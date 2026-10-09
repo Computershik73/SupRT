@@ -19,12 +19,20 @@ What a symbol is checked against:
   msvcr120_app.dll   the VCLibs 12.0 Phone framework package (LovitTls.dll):
   vccorlib120_app... checked against the DLLs inside the framework .appx of
                      the Windows Phone 8.1 SDK, when that is installed.
+  Qt5Core.dll,       a DLL that ships inside the app package (--local-dll):
+  WaCore.dll ...     checked against that DLL's own exports. The Qt app's exe
+                     imports Qt5Core.dll, which is on no phone; without this
+                     every one of its imports would be an error.
 
 The index is ARM. For --arch x86 (the emulator) the x86-only exports of the
 phone's KERNELBASE (the Interlocked* and XState functions, which ARM has as
 intrinsics) are accepted as well.
 
-    python check_imports.py [--arch arm|x86] [--strict] [--index FILE] dll [...]
+    python check_imports.py [--arch arm|x86] [--strict] [--index FILE]
+                            [--local-dll DIR_OR_DLL ...] image [...]
+
+--local-dll takes a folder (every *.dll in it) or one DLL, and may be repeated:
+the package-local DLLs, e.g. the Qt kit's bin folder and native\\out\\wp81-arm.
 
 Exit status: 0 when every import resolves, 1 when one does not, 2 on usage or
 tool errors. Reads only; dumpbin comes from PATH or vswhere, llvm-readobj from
@@ -246,6 +254,30 @@ def framework_exports(tool, kind, arch, cache=_FW_CACHE):
     return found
 
 
+def local_dlls(paths):
+    """--local-dll arguments -> {lowercase dll name: path}."""
+    found = {}
+    for path in paths or ():
+        if os.path.isdir(path):
+            for name in sorted(os.listdir(path)):
+                if name.lower().endswith(".dll"):
+                    found.setdefault(name.lower(), os.path.join(path, name))
+        elif os.path.isfile(path):
+            found.setdefault(os.path.basename(path).lower(), path)
+        else:
+            raise FileNotFoundError(path)
+    return found
+
+
+_LOCAL_CACHE = {}
+
+
+def local_exports(tool, kind, path, cache=_LOCAL_CACHE):
+    if path not in cache:
+        cache[path] = exports_of(tool, kind, path)
+    return cache[path]
+
+
 def hosts_for(dll):
     d = dll.lower()
     for prefix, hosts in API_SET_HOSTS:
@@ -256,10 +288,18 @@ def hosts_for(dll):
 
 # ------------------------------------------------------------------ check
 
-def check(image, imports, by_dll, by_symbol, fw, arch, strict):
+def check(image, imports, by_dll, by_symbol, fw, arch, strict, local=None):
     errors, notes = [], []
     for dll, name, ordinal in imports:
         d = dll.lower()
+        if local and d in local:                            # ships in the package
+            path, exported = local[d]
+            if name is None:
+                notes.append("%s!#%d imported by ordinal from the package-local %s, not checked"
+                             % (dll, ordinal, os.path.basename(path)))
+            elif name not in exported:
+                errors.append("%s!%s not exported by the package-local %s" % (dll, name, path))
+            continue
         if name is None:
             name = ORDINALS.get(d, {}).get(ordinal)
             if name is None:
@@ -306,6 +346,9 @@ def main(argv):
     ap.add_argument("--strict", action="store_true",
                     help="fail on a symbol found only outside the API set's host")
     ap.add_argument("--index", default=DEFAULT_INDEX)
+    ap.add_argument("--local-dll", action="append", default=[], metavar="DIR_OR_DLL",
+                    help="a DLL shipped inside the package (or a folder of them): "
+                         "imports from it are checked against its own exports")
     ap.add_argument("images", nargs="+")
     args = ap.parse_args(argv[1:])
 
@@ -320,6 +363,12 @@ def main(argv):
         print("check_imports: neither dumpbin (Visual Studio) nor llvm-readobj found")
         return 2
 
+    try:
+        local_paths = local_dlls(args.local_dll)
+    except FileNotFoundError as e:
+        print("check_imports: no such --local-dll: %s" % e)
+        return 2
+
     failed = False
     for image in args.images:
         try:
@@ -330,7 +379,12 @@ def main(argv):
             return 2
         fw = framework_exports(tool, kind, args.arch) if any(
             d.lower() in FRAMEWORK_DLLS for d, _, _ in imports) else {}
-        errors, notes = check(image, imports, by_dll, by_symbol, fw, args.arch, args.strict)
+        local = {}
+        for d, _, _ in imports:
+            path = local_paths.get(d.lower())
+            if path and d.lower() not in local:
+                local[d.lower()] = (path, local_exports(tool, kind, path))
+        errors, notes = check(image, imports, by_dll, by_symbol, fw, args.arch, args.strict, local)
         dlls = sorted({d for d, _, _ in imports}, key=str.lower)
         print("%s: %d imports from %d DLLs" % (os.path.basename(image), len(imports), len(dlls)))
         for n in notes:

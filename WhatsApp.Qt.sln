@@ -1,0 +1,63 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 14
+VisualStudioVersion = 14.0.25420.1
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WhatsApp.Qt", "src\app\WhatsApp.Qt.vcxproj", "{437F1A0B-B440-4717-BD82-B0CABEC20A80}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WhatsApp.Qt.Uwp", "src\app\WhatsApp.Qt.Uwp.vcxproj", "{16FF209F-6E79-4642-8362-046AF9176A4A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "build", "build", "{5748B936-2A58-47B7-9625-7C113A8B2E55}"
+	ProjectSection(SolutionItems) = preProject
+		build\common.props = build\common.props
+		build\qt.props = build\qt.props
+		build\qt.targets = build\qt.targets
+		build\package.targets = build\package.targets
+		src\app\sources.props = src\app\sources.props
+		docs\qt-architecture.md = docs\qt-architecture.md
+		tools\check_bindings.py = tools\check_bindings.py
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|ARM = Debug|ARM
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|ARM = Release|ARM
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Debug|ARM.ActiveCfg = Debug|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Debug|ARM.Build.0 = Debug|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Debug|ARM.Deploy.0 = Debug|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Debug|x64.ActiveCfg = Debug|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Debug|x86.ActiveCfg = Debug|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Release|ARM.ActiveCfg = Release|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Release|ARM.Build.0 = Release|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Release|ARM.Deploy.0 = Release|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Release|x64.ActiveCfg = Release|ARM
+		{437F1A0B-B440-4717-BD82-B0CABEC20A80}.Release|x86.ActiveCfg = Release|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|ARM.ActiveCfg = Debug|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|ARM.Build.0 = Debug|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|ARM.Deploy.0 = Debug|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x64.ActiveCfg = Debug|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x64.Build.0 = Debug|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x64.Deploy.0 = Debug|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x86.ActiveCfg = Debug|Win32
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x86.Build.0 = Debug|Win32
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Debug|x86.Deploy.0 = Debug|Win32
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|ARM.ActiveCfg = Release|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|ARM.Build.0 = Release|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|ARM.Deploy.0 = Release|ARM
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x64.ActiveCfg = Release|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x64.Build.0 = Release|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x64.Deploy.0 = Release|x64
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x86.ActiveCfg = Release|Win32
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x86.Build.0 = Release|Win32
+		{16FF209F-6E79-4642-8362-046AF9176A4A}.Release|x86.Deploy.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

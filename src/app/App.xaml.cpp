@@ -1,0 +1,271 @@
+﻿#include "pch.h"
+
+#include "pages/AboutPage.xaml.h"
+#include "pages/ChatPage.xaml.h"
+#include "pages/LoginPage.xaml.h"
+#include "pages/MainPage.xaml.h"
+#include "media/imageloader.h"
+#include "platform/back.h"
+#include "platform/settingsmigration.h"
+#include "platform/systemtray.h"
+
+#include "avatarcache.h"
+#include "log/log.h"
+#include "session.h"
+#include "settings/settings.h"
+#include "wa/coreapi.h"
+
+using namespace WhatsApp;
+using namespace Platform;
+using namespace Windows::ApplicationModel;
+using namespace Windows::ApplicationModel::Activation;
+using namespace Windows::Foundation;
+using namespace Windows::UI::Popups;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Interop;
+using namespace Windows::UI::Xaml::Navigation;
+
+namespace
+{
+    // Состояние запуска - один раз на процесс (OnLaunched приходит и в уже
+    // запущенное приложение).
+    bool g_started = false;
+    bool g_coreOk = false;
+    wa::WaSession *g_session = nullptr;
+
+    QString packageVersion()
+    {
+        PackageVersion v = Package::Current->Id->Version;
+        return QString::number(v.Major) + QLatin1Char('.') + QString::number(v.Minor) + QLatin1Char('.')
+             + QString::number(v.Build) + QLatin1Char('.') + QString::number(v.Revision);
+    }
+
+    Frame ^currentFrame()
+    {
+        return dynamic_cast<Frame ^>(Window::Current->Content);
+    }
+
+    // Нажали на уведомление о сообщении - сразу в чат («chat=<jid>»).
+    String ^chatFromArguments(String ^arguments)
+    {
+        const QString args = qx::str(arguments);
+        const QString prefix = QStringLiteral("chat=");
+        if (!args.startsWith(prefix))
+            return nullptr;
+        return qx::str(args.mid(prefix.size()));
+    }
+
+    QString describe(Exception ^e)
+    {
+        return QStringLiteral("0x") + QString::number(quint32(e->HResult), 16) + QLatin1Char(' ')
+             + qx::str(e->Message).simplified();
+    }
+
+    // Оформление своей системы (themes\PhoneTheme.xaml или DesktopTheme.xaml) -
+    // до первой страницы. Не в конструкторе App: там ресурсы пакета ещё не
+    // доступны, и Source отвечает E_UNEXPECTED (проверено на Windows 10).
+    bool g_themed = false;
+
+    void mergeTheme()
+    {
+        if (g_themed)
+            return;
+        g_themed = true;
+        try {
+            ResourceDictionary ^theme = ref new ResourceDictionary();
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+            theme->Source = ref new Uri(L"ms-appx:///themes/PhoneTheme.xaml");
+#else
+            theme->Source = ref new Uri(L"ms-appx:///themes/DesktopTheme.xaml");
+#endif
+            Application::Current->Resources->MergedDictionaries->Append(theme);
+        } catch (Exception ^e) {
+            wa::Log::fail(QStringLiteral("app"), QStringLiteral("словарь оформления"), describe(e));
+        }
+    }
+
+    void showMessage(const QString &title, const QString &text)
+    {
+        try {
+            MessageDialog ^dialog = ref new MessageDialog(qx::str(text), qx::str(title));
+            dialog->ShowAsync();
+        } catch (Exception ^) {
+            // Другой диалог уже открыт - второй не покажется (AccessDenied).
+        }
+    }
+}
+
+App::App()
+{
+    // Журнал - первым делом, ещё до разбора App.xaml и до Qt: падение на
+    // запуске иначе не оставило бы ни строчки (процесс закрывается на
+    // заставке). Журналу Qt-приложение не нужно - только QString и QFile.
+    UnhandledException += ref new UnhandledExceptionEventHandler(this, &App::OnUnhandledException);
+    wa::Log::open(qx::str(Windows::Storage::ApplicationData::Current->LocalFolder->Path), packageVersion());
+
+    InitializeComponent();
+
+    // Присоединённые свойства app: - зарегистрировать до разбора первой
+    // страницы. Регистрация у них ленивая (как у QtXaml::Q), а разборщик
+    // XAML ищет готовое DependencyProperty: не найдя, он считает свойство
+    // простым, и {Binding} на нём - «Failed to assign to property»
+    // (проверено на Windows 10). Q.Context привязкой не задаётся, ему можно.
+    DependencyProperty ^registered = Pic::PathProperty;
+    registered = Pic::SideProperty;
+    registered = QrPicture::TextProperty;
+    (void)registered;
+
+    Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
+    Resuming += ref new EventHandler<Object ^>(this, &App::OnResuming);
+}
+
+wa::WaSession *App::session()
+{
+    return g_coreOk ? g_session : nullptr;
+}
+
+void App::ensureStarted()
+{
+    // Qt - здесь, на потоке окна: QObject и XAML делят один поток.
+    try {
+        qx::initialize();
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("Qt не запустился"), describe(e));
+        wa::Log::flush();
+        throw;
+    }
+    if (g_started)
+        return;
+    g_started = true;
+    wa::Log::write(QStringLiteral("app"), QStringLiteral("Qt ") + QLatin1String(qVersion())
+                   + QStringLiteral(" на потоке окна"));
+    wa::Log::captureQtMessages();
+
+    const QString localState = qx::str(Windows::Storage::ApplicationData::Current->LocalFolder->Path);
+
+    wa::WaSession *session = new wa::WaSession(QCoreApplication::instance());
+    g_session = session;
+    session->setLocalFolder(localState);
+    session->setAppVersion(packageVersion());
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+    session->setPhone(true);
+#endif
+    // Пакет тот же, что у C#-приложения: его настройки (прокси!) - один раз сюда.
+    migrateLocalSettings(session->settings());
+    wa::Log::setDetailed(session->settings()->detailedLog());
+
+    QString error;
+    if (!wa::loadCore(&error)) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("ядро не загрузилось"), error);
+    } else if (session->start()) {
+        g_coreOk = true;
+    }
+    qx::registerInstance(QStringLiteral("wa"), session);
+    if (!g_coreOk)
+        return;
+
+    // Вход завершён - список чатов, а вход из истории убираем.
+    QObject::connect(session, &wa::WaSession::opened, []() {
+        Frame ^frame = currentFrame();
+        if (frame == nullptr || dynamic_cast<LoginPage ^>(frame->Content) == nullptr)
+            return;
+        frame->Navigate(TypeName(MainPage::typeid));
+        frame->BackStack->Clear();
+    });
+    // Устройство отвязали на телефоне: ядро уже всё стёрло и ждёт нового QR.
+    QObject::connect(session, &wa::WaSession::loggedOut, []() {
+        Frame ^frame = currentFrame();
+        if (frame == nullptr || dynamic_cast<LoginPage ^>(frame->Content) != nullptr)
+            return;
+        frame->Navigate(TypeName(LoginPage::typeid));
+        frame->BackStack->Clear();
+    });
+    QObject::connect(session, &wa::WaSession::failed, [](const QString &title, const QString &text) {
+        showMessage(title, text);
+    });
+    // Аватарка сменилась: путь у ядра тот же, разобранная картинка - старая.
+    QObject::connect(session->avatars(), &wa::AvatarCache::forgotten, [](const QString &path) {
+        ImageLoader::forget(qx::str(path));
+    });
+}
+
+Frame ^App::ensureFrame()
+{
+    Frame ^frame = currentFrame();
+    if (frame != nullptr)
+        return frame;
+    frame = ref new Frame();
+    frame->CacheSize = 2;
+    frame->NavigationFailed += ref new NavigationFailedEventHandler([](Object ^, NavigationFailedEventArgs ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("переход на ") + qx::str(e->SourcePageType.Name),
+                      QStringLiteral("0x") + QString::number(quint32(e->Exception.Value), 16));
+    });
+    Window::Current->Content = frame;
+    Back::attach(frame);
+    if (wa::WaSession *s = session())
+        SystemTray::attach(s);
+    return frame;
+}
+
+void App::navigateFirst(Frame ^frame)
+{
+    if (frame->Content != nullptr)
+        return;
+    wa::WaSession *s = session();
+    if (s == nullptr)
+        frame->Navigate(TypeName(AboutPage::typeid), ref new String(L"core-failed"));
+    else if (s->registered())
+        frame->Navigate(TypeName(MainPage::typeid));
+    else
+        frame->Navigate(TypeName(LoginPage::typeid));
+}
+
+void App::OnLaunched(LaunchActivatedEventArgs ^e)
+{
+    mergeTheme();
+    ensureStarted();
+    Frame ^frame = ensureFrame();
+    navigateFirst(frame);
+
+    String ^chat = chatFromArguments(e->Arguments);
+    wa::WaSession *s = session();
+    if (chat != nullptr && s != nullptr && s->registered())
+        frame->Navigate(TypeName(ChatPage::typeid), chat);
+
+    Window::Current->Activate();
+}
+
+void App::OnActivated(IActivatedEventArgs ^args)
+{
+    Application::OnActivated(args);
+    mergeTheme();
+    ensureStarted();
+    navigateFirst(ensureFrame());
+    // Продолжения выбора файла (WP8.1 AndContinue) - вместе со страницей чата.
+    Window::Current->Activate();
+}
+
+void App::OnSuspending(Object ^, SuspendingEventArgs ^e)
+{
+    SuspendingDeferral ^deferral = e->SuspendingOperation->GetDeferral();
+    wa::Log::write(QStringLiteral("app"), QStringLiteral("уход в сон"));
+    wa::Log::flush();
+    deferral->Complete();
+}
+
+void App::OnResuming(Object ^, Object ^)
+{
+    // За время сна соединение умирает: не ждём паузы между попытками.
+    wa::Log::write(QStringLiteral("app"), QStringLiteral("пробуждение"));
+    if (wa::WaSession *s = session())
+        s->reconnectNow();
+}
+
+void App::OnUnhandledException(Object ^, UnhandledExceptionEventArgs ^e)
+{
+    // Как в Lovit: записать и дождаться записи - «потом» не наступит.
+    wa::Log::write(QStringLiteral("crash"), QStringLiteral("ПАДЕНИЕ: ") + qx::str(e->Message)
+                   + QStringLiteral(" (0x") + QString::number(quint32(e->Exception.Value), 16) + QLatin1Char(')'));
+    wa::Log::flush();
+}

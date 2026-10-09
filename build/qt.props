@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Qt для приложения C++/CX с XAML. Набор выбирается по ApplicationType и
+  Platform проекта:
+
+    Windows Phone 8.1   Qt 5.6.3 winphone_arm (MSVC 2013, v120_wp81). Набора
+                        winphone_x86 (эмулятор) на этой машине нет.
+    Windows 10 (UWP)    Qt 5.9.9 winrt_{armv7,x86,x64}: msvc2015 для v140,
+                        msvc2017 для v141/v142/v143.
+
+  Подключается после Microsoft.Cpp.props. Перекрывается QtRoot / QtKit /
+  QtDir / QtModules (/p: или переменной окружения).
+
+  Только QtCore. QtGui потянул бы libEGL/libGLESv2 и QGuiApplication с
+  платформенным модулем, а мосту XAML нужен голый QCoreApplication с его
+  собственным диспетчером событий. QtNetwork не нужен: сеть целиком в WaCore.
+-->
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Qt" Condition="'$(ApplicationType)' == 'Windows Phone'">
+    <QtRoot Condition="'$(QtRoot)' == ''">C:\Qt\Qt5.6.3\5.6.3</QtRoot>
+    <QtKit Condition="'$(QtKit)' == '' and '$(Platform)' == 'ARM'">winphone_arm</QtKit>
+    <QtKit Condition="'$(QtKit)' == '' and '$(Platform)' == 'Win32'">winphone_x86</QtKit>
+    <QtMocDefines>-D_MSC_VER=1800 -DWINAPI_FAMILY=WINAPI_FAMILY_PHONE_APP</QtMocDefines>
+  </PropertyGroup>
+  <PropertyGroup Label="Qt" Condition="'$(ApplicationType)' == 'Windows Store'">
+    <QtRoot Condition="'$(QtRoot)' == ''">C:\Qt\Qt5.9.9\5.9.9</QtRoot>
+    <_QtMsvc Condition="'$(PlatformToolset)' == 'v140'">msvc2015</_QtMsvc>
+    <_QtMsvc Condition="'$(_QtMsvc)' == ''">msvc2017</_QtMsvc>
+    <QtKit Condition="'$(QtKit)' == '' and '$(Platform)' == 'ARM'">winrt_armv7_$(_QtMsvc)</QtKit>
+    <QtKit Condition="'$(QtKit)' == '' and '$(Platform)' == 'Win32'">winrt_x86_$(_QtMsvc)</QtKit>
+    <QtKit Condition="'$(QtKit)' == '' and '$(Platform)' == 'x64'">winrt_x64_$(_QtMsvc)</QtKit>
+    <QtMocDefines Condition="'$(_QtMsvc)' == 'msvc2015'">-D_MSC_VER=1900 -DWINAPI_FAMILY=WINAPI_FAMILY_APP</QtMocDefines>
+    <QtMocDefines Condition="'$(_QtMsvc)' == 'msvc2017'">-D_MSC_VER=1910 -DWINAPI_FAMILY=WINAPI_FAMILY_APP</QtMocDefines>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Qt">
+    <QtDir Condition="'$(QtDir)' == ''">$(QtRoot)\$(QtKit)</QtDir>
+    <QtModules Condition="'$(QtModules)' == ''">Core</QtModules>
+    <!-- Набор без отладочных библиотек (C:\QtBuild\install\qt563-wp81-arm-openssl)
+         и в Debug связывается с выпускными. -->
+    <QtLibSuffix Condition="'$(Configuration)' == 'Debug' and Exists('$(QtDir)\lib\Qt5Cored.lib')">d</QtLibSuffix>
+  </PropertyGroup>
+
+  <PropertyGroup Label="QtDerived">
+    <!-- Unescape: результат функции свойства экранирован, и его ';' дошёл бы
+         до инструментов одним словом (LNK1181, WMC9999). -->
+    <_QtLibSeparator>$(QtLibSuffix).lib;Qt5</_QtLibSeparator>
+    <_QtIncludeSeparator>;$(QtDir)\include\Qt</_QtIncludeSeparator>
+    <QtLibraries>$([MSBuild]::Unescape('Qt5$(QtModules.Replace(';', '$(_QtLibSeparator)'))$(QtLibSuffix).lib'))</QtLibraries>
+    <QtIncludePath>$(QtDir)\include;$([MSBuild]::Unescape('$(QtDir)\include\Qt$(QtModules.Replace(';', '$(_QtIncludeSeparator)'))'))</QtIncludePath>
+    <QtDefines>$([MSBuild]::Unescape('QT_$(QtModules.ToUpperInvariant().Replace(';', '_LIB;QT_'))_LIB'));QT_NO_KEYWORDS;NOMINMAX;UNICODE;_UNICODE;QT_LARGEFILE_SUPPORT;Q_BYTE_ORDER=Q_LITTLE_ENDIAN</QtDefines>
+    <QtDefines Condition="'$(QtLibSuffix)' != 'd'">$(QtDefines);QT_NO_DEBUG</QtDefines>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(QtIncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>$(QtDefines);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(QtDir)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(QtLibraries);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <!-- Qt5Core(d).dll в корень пакета. Платформенного модуля (qwinrt) и
+       qt.conf нет: мост держит только QCoreApplication. -->
+  <ItemGroup>
+    <_QtModule Include="$(QtModules)" />
+    <None Include="@(_QtModule->'$(QtDir)\bin\Qt5%(Identity)$(QtLibSuffix).dll')">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>%(Filename)%(Extension)</Link>
+      <Visible>false</Visible>
+    </None>
+  </ItemGroup>
+</Project>

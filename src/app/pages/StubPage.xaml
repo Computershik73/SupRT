@@ -1,0 +1,25 @@
+<Page
+    x:Class="WhatsApp.StubPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Место страниц следующих очередей (настройки, журнал, новый чат, новая
+        группа): заголовок - параметр перехода, ниже - «в работе». Кнопки
+        главной ведут сюда, чтобы весь путь по приложению уже был на месте.
+    -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleStyle}" Margin="19,4,19,0" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Margin="19,12,19,0" Style="{StaticResource HintStyle}"
+                   Text="в работе: эта страница появится в следующей версии Qt-сборки." />
+    </Grid>
+</Page>

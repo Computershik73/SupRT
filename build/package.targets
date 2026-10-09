@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Номер сборки пакета - четвёртое число версии - растёт сам при каждой
+  упаковке, как в C#-проектах (BumpPackageRevision в src\WhatsApp\WhatsApp.csproj,
+  оттуда же - из Lovit-WP): телефон не ставит пакет той же версии с другим
+  содержимым, а держать номер в голове никто не будет.
+
+  Правится сам манифест проекта (@(AppxManifest)), поэтому после сборки он
+  числится изменённым - так и задумано. /p:WaBumpRevision=false - собрать,
+  не трогая версию.
+-->
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Target Name="WaBumpPackageRevision"
+          BeforeTargets="_ValidatePresenceOfAppxManifestItems"
+          Condition="'$(WaBumpRevision)' != 'false' and '@(AppxManifest)' != ''">
+    <XmlPeek XmlInputPath="@(AppxManifest->'%(FullPath)')"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version">
+      <Output TaskParameter="Result" ItemName="_WaPackageVersion" />
+    </XmlPeek>
+    <PropertyGroup>
+      <_WaVersion>@(_WaPackageVersion)</_WaVersion>
+      <_WaNextRevision>$([MSBuild]::Add($([System.Version]::Parse($(_WaVersion)).Revision), 1))</_WaNextRevision>
+      <_WaNextVersion>$([System.Version]::Parse($(_WaVersion)).Major).$([System.Version]::Parse($(_WaVersion)).Minor).$([System.Version]::Parse($(_WaVersion)).Build).$(_WaNextRevision)</_WaNextVersion>
+    </PropertyGroup>
+    <XmlPoke XmlInputPath="@(AppxManifest->'%(FullPath)')"
+             Query="/*[local-name()='Package']/*[local-name()='Identity']/@Version"
+             Value="$(_WaNextVersion)" />
+    <Message Importance="high" Text="Package version: $(_WaVersion) -> $(_WaNextVersion)" />
+  </Target>
+</Project>

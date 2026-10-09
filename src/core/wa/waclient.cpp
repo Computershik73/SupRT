@@ -1,0 +1,591 @@
+﻿#include "pch_qt.h"
+#include "wa/waclient.h"
+
+#include <QtCore/QUrl>
+
+#include "json/jsonread.h"
+#include "log/log.h"
+#include "settings/settings.h"
+#include "wa/coreapi.h"
+#include "wa/corecall.h"
+#include "wa/eventpump.h"
+
+namespace wa {
+namespace {
+
+// Сколько ждать остановки потоков при выходе. Дольше незачем: на телефоне
+// процесс после выхода всё равно убивает система.
+const unsigned long kPumpStopMs = 1500;
+const unsigned long kLaneStopMs = 2000;
+
+QString percent(const QString &s)
+{
+    // Как Uri.EscapeDataString: всё, кроме A-Z a-z 0-9 - . _ ~
+    return QString::fromLatin1(QUrl::toPercentEncoding(s));
+}
+
+} // namespace
+
+// ----- Reply -----
+
+bool Reply::notConnected() const
+{
+    return error.contains(QLatin1String("not connected"), Qt::CaseInsensitive);
+}
+
+QJsonObject Reply::object() const
+{
+    return json::parseObject(data);
+}
+
+QJsonArray Reply::array() const
+{
+    return json::parseArray(data);
+}
+
+QString Reply::text() const
+{
+    return QString::fromUtf8(data);
+}
+
+// ----- WaClient -----
+
+WaClient::WaClient(QObject *parent)
+    : QObject(parent)
+    , client_(nullptr)
+    , home_(new CallHome)
+    , pump_(nullptr)
+    , registered_(false)
+    , state_(QStringLiteral("stopped"))
+    , reason_(0)
+{
+    lanes_[QueryLane] = new CallLane(QStringLiteral("wa-query"), 1);
+    lanes_[ActionLane] = new CallLane(QStringLiteral("wa-action"), 2);
+    lanes_[MediaLane] = new CallLane(QStringLiteral("wa-media"), 2);
+    lanes_[AvatarLane] = new CallLane(QStringLiteral("wa-avatar"), 2);
+}
+
+WaClient::~WaClient()
+{
+    // Порядок важен: сначала насос (он ждёт в очереди ядра), потом
+    // соединение, потом очереди вызовов, и только потом сам клиент ядра.
+    bool pumpStopped = true;
+    if (pump_) {
+        pump_->requestInterruption();
+        pumpStopped = pump_->wait(kPumpStopMs);
+    }
+    if (client_ && pumpStopped)
+        core().wa_client_stop(client_);
+    bool lanesStopped = true;
+    for (int i = 0; i < LaneCount; ++i) {
+        if (!lanes_[i]->stop(kLaneStopMs))
+            lanesStopped = false;
+    }
+    if (client_ && pumpStopped && lanesStopped)
+        core().wa_client_destroy(client_);
+    client_ = nullptr;
+    if (pumpStopped)
+        delete pump_;
+    if (lanesStopped) {
+        for (int i = 0; i < LaneCount; ++i)
+            delete lanes_[i];
+        delete home_;
+    }
+    // Иначе поток ещё в вызове ядра: и он, и очередь, и получатель его
+    // ответа (home_) остаются до конца процесса - ответ не найдёт guard и
+    // ничего не сделает.
+}
+
+QString WaClient::proxyUrl(const Settings &settings)
+{
+    QString host = settings.proxyHost().trimmed();
+    if (host.isEmpty() || settings.proxyPort() <= 0)
+        return QString();
+    const QString type = settings.proxyType();
+    const QString scheme = type == QLatin1String("socks5") ? QStringLiteral("socks5h")
+                         : type == QLatin1String("https") ? QStringLiteral("https")
+                         : QStringLiteral("http");
+    QString auth;
+    if (!settings.proxyUser().isEmpty()) {
+        auth = percent(settings.proxyUser());
+        if (!settings.proxyPassword().isEmpty())
+            auth += QLatin1Char(':') + percent(settings.proxyPassword());
+        auth += QLatin1Char('@');
+    }
+    if (host.contains(QLatin1Char(':')) && !host.startsWith(QLatin1Char('[')))
+        host = QLatin1Char('[') + host + QLatin1Char(']');      // IPv6
+    return scheme + QStringLiteral("://") + auth + host + QLatin1Char(':') + QString::number(settings.proxyPort());
+}
+
+QByteArray WaClient::options(const QString &device, bool detailedLog, bool markOnline, bool fullHistory)
+{
+    QJsonArray browser;
+    browser.append(device);
+    browser.append(QStringLiteral("Edge"));
+    QJsonObject o;
+    o.insert(QStringLiteral("browser"), browser);
+    o.insert(QStringLiteral("logLevel"), detailedLog ? QStringLiteral("debug") : QStringLiteral("info"));
+    o.insert(QStringLiteral("markOnline"), markOnline);
+    o.insert(QStringLiteral("syncFullHistory"), fullHistory);
+    return json::compact(o);
+}
+
+void WaClient::applyNetwork(const QString &proxyUrl, int tlsBackend)
+{
+    if (!coreLoaded())
+        return;
+    const QByteArray url = proxyUrl.toUtf8();
+    core().wa_set_proxy_url(url.constData());
+    core().wa_set_tls_backend(tlsBackend);
+}
+
+bool WaClient::start(const QString &dataDir, const QByteArray &opts)
+{
+    if (client_)
+        return true;
+    if (!coreLoaded()) {
+        startError_ = QStringLiteral("WaCore.dll не загружена");
+        return false;
+    }
+    const QByteArray dir = dataDir.toUtf8();
+    client_ = core().wa_client_create(dir.constData(), opts.constData());
+    if (!client_) {
+        startError_ = coreError();
+        return false;
+    }
+    registered_ = core().wa_client_is_registered(client_) != 0;
+    Log::write(QStringLiteral("app"), QStringLiteral("ядро: ") + coreVersion() + QStringLiteral(", данные в ") + dataDir);
+
+    for (int i = 0; i < LaneCount; ++i)
+        lanes_[i]->start();
+    WaClient *self = this;
+    pump_ = new EventPump(client_, home_, this, [self](const QVector<QJsonObject> &events) {
+        self->deliverBatch(events);
+    });
+    pump_->start();
+
+    core().wa_client_start(client_);
+    return true;
+}
+
+// ----- события -----
+
+void WaClient::deliverBatch(const QVector<QJsonObject> &events)
+{
+    for (int i = 0; i < events.size(); ++i)
+        deliver(events.at(i));
+    Q_EMIT batchDone();
+}
+
+void WaClient::deliver(const QJsonObject &e)
+{
+    const QString type = json::str(e, "type");
+    if (type == QLatin1String("state")) {
+        state_ = json::str(e, "state");
+        reason_ = int(json::num(e, "reason"));
+        error_ = json::str(e, "error");
+        Log::write(QStringLiteral("net"), QStringLiteral("соединение: ") + state_
+                   + (reason_ != 0 ? QStringLiteral(" (") + QString::number(reason_) + QLatin1Char(')') : QString())
+                   + (error_.isEmpty() ? QString() : QLatin1Char(' ') + error_));
+        if (state_ == QLatin1String("open")) {
+            qr_.clear();
+            registered_ = true;
+        } else if (state_ == QLatin1String("logged_out")) {
+            // Ядро уже стёрло сессию; старый код недействителен - ждём новый.
+            registered_ = false;
+            qr_.clear();
+        }
+        Q_EMIT stateChanged(state_);
+    } else if (type == QLatin1String("qr")) {
+        if (qr_.isEmpty())
+            Log::write(QStringLiteral("net"), QStringLiteral("получен QR-код для входа"));
+        qr_ = json::str(e, "code");
+        state_ = QStringLiteral("qr");
+        Q_EMIT qrReceived(qr_);
+        Q_EMIT stateChanged(state_);
+    } else if (type == QLatin1String("paired")) {
+        Log::write(QStringLiteral("net"), QStringLiteral("устройство связано"));
+        registered_ = true;
+        Q_EMIT paired();
+    } else if (type == QLatin1String("me")) {
+        me_ = json::obj(e, "me");
+        Q_EMIT meChanged();
+    } else if (type == QLatin1String("chat")) {
+        Q_EMIT chatChanged(json::obj(e, "chat"));
+    } else if (type == QLatin1String("chat_delete")) {
+        Q_EMIT chatDeleted(json::str(e, "chat"));
+    } else if (type == QLatin1String("message")) {
+        Q_EMIT messageReceived(json::str(e, "chat"), json::obj(e, "message"), json::flag(e, "notify"));
+    } else if (type == QLatin1String("message_update")) {
+        Q_EMIT messageUpdated(json::str(e, "chat"), json::obj(e, "message"));
+    } else if (type == QLatin1String("message_delete")) {
+        Q_EMIT messageDeleted(json::str(e, "chat"), json::str(e, "id"));
+    } else if (type == QLatin1String("presence")) {
+        Q_EMIT presenceChanged(json::str(e, "chat"), json::arr(e, "presences"));
+    } else if (type == QLatin1String("call")) {
+        Q_EMIT callReceived(e);
+    } else if (type == QLatin1String("avatar")) {
+        Q_EMIT avatarChanged(json::str(e, "jid"));
+    } else if (type == QLatin1String("history")) {
+        Log::write(QStringLiteral("net"), QStringLiteral("история: сообщений ") + json::str(e, "messages")
+                   + QStringLiteral(", чатов ") + json::str(e, "chats")
+                   + (json::has(e, "progress") ? QStringLiteral(", ") + json::str(e, "progress") + QLatin1Char('%')
+                                               : QString()));
+        Q_EMIT historySynced(e);
+    }
+}
+
+// ----- вызовы: общая часть -----
+
+void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done,
+                    const std::function<Reply (wa_client *)> &job)
+{
+    const QPointer<QObject> guard(ctx ? ctx : this);
+    CallHome *home = home_;
+    if (!client_) {
+        Reply r;
+        r.error = QStringLiteral("not connected: core client not created");
+        if (done)
+            home->post(guard, [done, r]() { done(r); });
+        return;
+    }
+    wa_client *client = client_;
+    lanes_[lane]->post([client, home, guard, done, job]() {
+        const Reply r = job(client);
+        if (done)
+            home->post(guard, [done, r]() { done(r); });
+    });
+}
+
+void WaClient::callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, const BufferCall &call)
+{
+    post(lane, ctx, done, [call](wa_client *c) {
+        Reply r;
+        int len = 0;
+        char *buffer = call(c, &len);
+        if (buffer) {
+            r.ok = true;
+            r.data = takeBuffer(buffer, len);
+        } else {
+            r.error = coreError();
+        }
+        return r;
+    });
+}
+
+void WaClient::callInt(LaneId lane, QObject *ctx, const ReplyHandler &done, const IntCall &call)
+{
+    post(lane, ctx, done, [call](wa_client *c) {
+        Reply r;
+        r.value = call(c);
+        r.ok = r.value >= 0;
+        if (!r.ok)
+            r.error = coreError();
+        return r;
+    });
+}
+
+// ----- вызовы -----
+
+void WaClient::reconnectNow()
+{
+    post(ActionLane, this, ReplyHandler(), [](wa_client *c) {
+        core().wa_client_reconnect_now(c);
+        Reply r;
+        r.ok = true;
+        return r;
+    });
+}
+
+void WaClient::getChats(bool archived, const QString &search, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("archived"), archived);
+    q.insert(QStringLiteral("limit"), 500);
+    q.insert(QStringLiteral("search"), search);
+    const QByteArray query = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [query](wa_client *c, int *len) {
+        return core().wa_get_chats(c, query.constData(), len);
+    });
+}
+
+void WaClient::getChat(const QString &jid, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray j = jid.toUtf8();
+    callBuffer(QueryLane, ctx, done, [j](wa_client *c, int *len) { return core().wa_get_chat(c, j.constData(), len); });
+}
+
+void WaClient::getMessages(const QString &chat, qint64 beforeTs, const QString &beforeId, int limit,
+                           QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("beforeTs"), double(beforeTs));
+    q.insert(QStringLiteral("beforeId"), beforeId);
+    q.insert(QStringLiteral("limit"), limit);
+    const QByteArray query = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [query](wa_client *c, int *len) {
+        return core().wa_get_messages(c, query.constData(), len);
+    });
+}
+
+void WaClient::getMessage(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callBuffer(QueryLane, ctx, done, [ch, i](wa_client *c, int *len) {
+        return core().wa_get_message(c, ch.constData(), i.constData(), len);
+    });
+}
+
+void WaClient::getContact(const QString &jid, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray j = jid.toUtf8();
+    callBuffer(QueryLane, ctx, done, [j](wa_client *c, int *len) { return core().wa_get_contact(c, j.constData(), len); });
+}
+
+void WaClient::getContacts(const QString &search, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray s = search.toUtf8();
+    callBuffer(QueryLane, ctx, done, [s](wa_client *c, int *len) { return core().wa_get_contacts(c, s.constData(), len); });
+}
+
+void WaClient::getGroup(const QString &jid, QObject *ctx, const ReplyHandler &done)
+{
+    // Состав группы может идти с сервера (устаревший) - это сеть.
+    const QByteArray j = jid.toUtf8();
+    callBuffer(ActionLane, ctx, done, [j](wa_client *c, int *len) { return core().wa_get_group(c, j.constData(), len); });
+}
+
+void WaClient::refreshMe(QObject *ctx, const ReplyHandler &done)
+{
+    WaClient *self = this;
+    const QPointer<QObject> guard(ctx ? ctx : this);
+    callBuffer(QueryLane, this, [self, guard, done](const Reply &r) {
+        const QJsonObject me = r.object();
+        if (r.ok && !me.isEmpty()) {
+            self->me_ = me;
+            Q_EMIT self->meChanged();
+        }
+        if (done && guard)
+            done(r);
+    }, [](wa_client *c, int *len) { return core().wa_get_me(c, len); });
+}
+
+void WaClient::findOnWhatsApp(const QString &phone, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonArray phones;
+    phones.append(phone);
+    const QByteArray q = json::compact(phones);
+    post(ActionLane, ctx, done, [q](wa_client *c) {
+        Reply r;
+        int len = 0;
+        char *buffer = core().wa_on_whatsapp(c, q.constData(), &len);
+        if (!buffer) {
+            r.error = coreError();
+            return r;
+        }
+        r.ok = true;
+        const QJsonArray found = json::parseArray(takeBuffer(buffer, len));
+        for (int i = 0; i < found.size(); ++i) {
+            const QJsonObject o = found.at(i).toObject();
+            if (json::flag(o, "exists")) {
+                r.data = json::str(o, "jid").toUtf8();
+                break;
+            }
+        }
+        return r;
+    });
+}
+
+void WaClient::requestPairingCode(const QString &phone, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray p = phone.toUtf8();
+    callBuffer(ActionLane, ctx, done, [p](wa_client *c, int *len) {
+        return core().wa_request_pairing_code(c, p.constData(), len);
+    });
+}
+
+void WaClient::sendText(const QString &chat, const QString &text, const QString &quotedId,
+                        QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("text"), text);
+    q.insert(QStringLiteral("quotedId"), quotedId);
+    const QByteArray request = json::compact(q);
+    callBuffer(ActionLane, ctx, done, [request](wa_client *c, int *len) {
+        return core().wa_send_text(c, request.constData(), len);
+    });
+}
+
+void WaClient::sendMedia(const QJsonObject &request, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray r = json::compact(request);
+    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_media(c, r.constData(), len); });
+}
+
+void WaClient::react(const QString &chat, const QString &id, bool fromMe, const QString &sender,
+                     const QString &emoji, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("id"), id);
+    q.insert(QStringLiteral("fromMe"), fromMe);
+    q.insert(QStringLiteral("sender"), sender);
+    q.insert(QStringLiteral("emoji"), emoji);
+    const QByteArray r = json::compact(q);
+    callInt(ActionLane, ctx, done, [r](wa_client *c) { return core().wa_send_reaction(c, r.constData()); });
+}
+
+void WaClient::deleteMessage(const QString &chat, const QString &id, bool fromMe, const QString &sender,
+                             qint64 ts, bool forEveryone, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("id"), id);
+    q.insert(QStringLiteral("fromMe"), fromMe);
+    q.insert(QStringLiteral("sender"), sender);
+    q.insert(QStringLiteral("ts"), double(ts));
+    q.insert(QStringLiteral("forEveryone"), forEveryone);
+    const QByteArray r = json::compact(q);
+    callInt(ActionLane, ctx, done, [r](wa_client *c) { return core().wa_delete_message(c, r.constData()); });
+}
+
+void WaClient::editMessage(const QString &chat, const QString &id, const QString &text,
+                           QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("id"), id);
+    q.insert(QStringLiteral("text"), text);
+    const QByteArray r = json::compact(q);
+    callInt(ActionLane, ctx, done, [r](wa_client *c) { return core().wa_edit_message(c, r.constData()); });
+}
+
+void WaClient::forward(const QString &fromChat, const QStringList &ids, const QString &to,
+                       QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), fromChat);
+    q.insert(QStringLiteral("ids"), QJsonArray::fromStringList(ids));
+    q.insert(QStringLiteral("to"), to);
+    const QByteArray r = json::compact(q);
+    callInt(ActionLane, ctx, done, [r](wa_client *c) { return core().wa_forward_messages(c, r.constData()); });
+}
+
+void WaClient::markRead(const QString &chat, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    callInt(ActionLane, ctx, done, [ch](wa_client *c) { return core().wa_mark_read(c, ch.constData()); });
+}
+
+void WaClient::sendPresence(const QString &chat, const QString &state, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray st = state.toUtf8();
+    callInt(ActionLane, ctx, done, [ch, st](wa_client *c) {
+        return core().wa_send_presence(c, ch.constData(), st.constData());
+    });
+}
+
+void WaClient::subscribePresence(const QString &jid, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray j = jid.toUtf8();
+    callInt(ActionLane, ctx, done, [j](wa_client *c) { return core().wa_subscribe_presence(c, j.constData()); });
+}
+
+void WaClient::modifyChat(const QJsonObject &request, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray r = json::compact(request);
+    callInt(ActionLane, ctx, done, [r](wa_client *c) { return core().wa_modify_chat(c, r.constData()); });
+}
+
+void WaClient::createGroup(const QString &subject, const QStringList &participants,
+                           QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("subject"), subject);
+    q.insert(QStringLiteral("participants"), QJsonArray::fromStringList(participants));
+    const QByteArray r = json::compact(q);
+    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_create_group(c, r.constData(), len); });
+}
+
+void WaClient::fetchHistory(const QString &chat, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    callInt(ActionLane, ctx, done, [ch](wa_client *c) { return core().wa_fetch_history(c, ch.constData()); });
+}
+
+void WaClient::encodeVoice(const QString &wavPath, const QString &oggPath, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray wav = wavPath.toUtf8();
+    const QByteArray ogg = oggPath.toUtf8();
+    callBuffer(MediaLane, ctx, done, [wav, ogg](wa_client *, int *len) {
+        return core().wa_voice_encode(wav.constData(), ogg.constData(), len);
+    });
+}
+
+void WaClient::downloadMedia(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callBuffer(MediaLane, ctx, done, [ch, i](wa_client *c, int *len) {
+        return core().wa_download_media(c, ch.constData(), i.constData(), len);
+    });
+}
+
+void WaClient::voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callBuffer(MediaLane, ctx, done, [ch, i](wa_client *c, int *len) {
+        return core().wa_voice_wav(c, ch.constData(), i.constData(), len);
+    });
+}
+
+void WaClient::profilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray j = jid.toUtf8();
+    const int f = full ? 1 : 0;
+    callBuffer(AvatarLane, ctx, done, [j, f](wa_client *c, int *len) {
+        return core().wa_profile_picture(c, j.constData(), f, len);
+    });
+}
+
+void WaClient::networkInfo(QObject *ctx, const ReplyHandler &done)
+{
+    callBuffer(QueryLane, ctx, done, [](wa_client *, int *len) { return core().wa_network_info(len); });
+}
+
+void WaClient::logout(QObject *ctx, const ReplyHandler &done)
+{
+    callInt(ActionLane, ctx, done, [](wa_client *c) { return core().wa_client_logout(c); });
+}
+
+void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, const StreamHandler &done)
+{
+    const QPointer<QObject> guard(ctx ? ctx : this);
+    CallHome *home = home_;
+    if (!client_ || !done) {
+        if (done)
+            home->post(guard, [done]() { done(nullptr, QStringLiteral("not connected: core client not created")); });
+        return;
+    }
+    wa_client *client = client_;
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    lanes_[MediaLane]->post([client, home, guard, done, ch, i]() {
+        wa_stream *stream = core().wa_stream_open(client, ch.constData(), i.constData());
+        const QString error = stream ? QString() : coreError();
+        // Всегда на поток окна: если получателя уже нет, поток надо закрыть.
+        home->postAlways([guard, done, stream, error]() {
+            if (guard)
+                done(stream, error);
+            else if (stream)
+                core().wa_stream_close(stream);
+        });
+    });
+}
+
+} // namespace wa

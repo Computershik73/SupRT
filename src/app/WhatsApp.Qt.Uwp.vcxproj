@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WhatsApp на Qt для Windows 10 (UWP): Windows 10 Mobile (ARM) и настольная
+  Windows (x86, x64).
+
+  Собирается MSBuild 17 (VS2022) с набором v143 и SDK 10.0.22621 - последним,
+  где есть библиотеки ARM32; минимальная система - 10.0.10586 (Windows 10
+  Mobile, ноябрь 2015). Qt - 5.9.9 winrt_*_msvc2017 (qt.props). VS2015 (v140,
+  SDK 14393) и VS2017 (v141, SDK 17763) тоже собирают - наборы выбираются сами.
+
+    MSBuild.exe src\app\WhatsApp.Qt.Uwp.vcxproj /p:Configuration=Release /p:Platform=x64
+
+  Исходники - те же, что у телефона 8.1 (sources.props). Своё здесь:
+  манифест Package.uwp.appxmanifest, оформление themes\DesktopTheme.xaml
+  (кисти Phone*, которых на Windows 10 нет), картинки пакета Windows 10 и
+  родные DLL из native\out\uwp-<arch>.
+
+  Пакет - тот же, что у C#-приложения (ru.computershik.whatsappuwp), с
+  версией выше: обновление на месте сохраняет LocalState\wa.
+-->
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM">
+      <Configuration>Release</Configuration>
+      <Platform>ARM</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{16FF209F-6E79-4642-8362-046AF9176A4A}</ProjectGuid>
+    <RootNamespace>WhatsApp</RootNamespace>
+    <DefaultLanguage>ru-RU</DefaultLanguage>
+    <MinimumVisualStudioVersion>14.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>true</AppContainerApplication>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)' == '' and '$(VisualStudioVersion)' == '14.0'">10.0.14393.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)' == '' and '$(VisualStudioVersion)' == '15.0'">10.0.17763.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)' == ''">10.0.22621.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.10586.0</WindowsTargetPlatformMinVersion>
+    <OutDir>$(MSBuildProjectDirectory)\bin\uwp\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj\uwp\$(Platform)\$(Configuration)\</IntDir>
+    <GeneratedFilesDir>$(IntDir)Generated Files\</GeneratedFilesDir>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset Condition="'$(PlatformToolset)' == '' and '$(VisualStudioVersion)' == '14.0'">v140</PlatformToolset>
+    <PlatformToolset Condition="'$(PlatformToolset)' == '' and '$(VisualStudioVersion)' == '15.0'">v141</PlatformToolset>
+    <PlatformToolset Condition="'$(PlatformToolset)' == ''">v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="..\..\build\common.props" />
+    <Import Project="..\..\build\qt.props" />
+  </ImportGroup>
+  <PropertyGroup>
+    <TargetName>WhatsApp</TargetName>
+    <WaNativeArch Condition="'$(Platform)' == 'ARM'">uwp-arm</WaNativeArch>
+    <WaNativeArch Condition="'$(Platform)' == 'Win32'">uwp-x86</WaNativeArch>
+    <WaNativeArch Condition="'$(Platform)' == 'x64'">uwp-x64</WaNativeArch>
+    <PackageCertificateKeyFile>..\WhatsApp\WhatsApp_TemporaryKey.pfx</PackageCertificateKeyFile>
+    <PackageCertificateThumbprint>3F1A38B70DAD5D8C470BA5F97ACD169F165CDCBC</PackageCertificateThumbprint>
+    <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
+    <EnableSigningChecks>false</EnableSigningChecks>
+    <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
+    <AppxBundle>Never</AppxBundle>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(IntDir);$(GeneratedFilesDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <DisableSpecificWarnings>4453;28204</DisableSpecificWarnings>
+      <!-- Тот же C++, что понимает компилятор VS2013 (WP8.1): без C++17 и /permissive-
+           код проверяется на той же почве. -->
+      <ConformanceMode>false</ConformanceMode>
+      <!-- QStringLiteral у MSVC 2015+ - это u"" "текст": узкая половина идёт через
+           кодовую страницу ANSI машины сборки, и всё, чего в ней нет («─», а на
+           не-русской Windows и кириллица), становится «?». /utf-8 - напрямую.
+           У VS2013 (WP8.1) QStringLiteral - L"текст", файл с BOM, и это верно и так. -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(WaNativeDir)out\$(WaNativeArch);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(WaCoreLinkage)' == 'import'">
+    <ClCompile>
+      <PreprocessorDefinitions>WA_CORE_IMPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>WaCore.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <Import Project="sources.props" />
+
+  <!-- Своё для Windows 10 -->
+  <ItemGroup>
+    <AppxManifest Include="Package.uwp.appxmanifest">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+    <None Include="..\WhatsApp\WhatsApp_TemporaryKey.pfx" />
+    <!-- Кисти Phone* поверх системных цветов Windows 10 и те же начертания. -->
+    <Page Include="themes\DesktopTheme.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Image Include="Assets\*.scale-100.png;Assets\*.scale-200.png;Assets\*.targetsize-*.png" />
+  </ItemGroup>
+
+  <!-- Родные библиотеки под Windows 10 (VCLibs 14). Под ARM OpenSSL для
+       LovitTls - двумя DLL рядом (libssl-3-arm, libcrypto-3-arm). -->
+  <ItemGroup>
+    <None Include="$(WaNativeDir)out\$(WaNativeArch)\*.dll">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>%(Filename)%(Extension)</Link>
+    </None>
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="..\..\build\qt.targets" />
+    <Import Project="..\..\build\package.targets" />
+  </ImportGroup>
+</Project>

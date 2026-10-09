@@ -115,6 +115,10 @@ for %%f in (WaCore LovitWebP LovitLottie) do (
   if exist "%BUILD%\%%f.dll" copy /y "%BUILD%\%%f.dll" "%OUT%\" > nul
   if exist "%BUILD%\%%f.pdb" copy /y "%BUILD%\%%f.pdb" "%OUT%\" > nul
 )
+rem Import libraries for the Qt app (src\app links WaCore.lib from here).
+if exist "%BUILD%\WaCore.lib" copy /y "%BUILD%\WaCore.lib" "%OUT%\" > nul
+if exist "%BUILD%\LovitWebP\LovitWebP.lib" copy /y "%BUILD%\LovitWebP\LovitWebP.lib" "%OUT%\" > nul
+if exist "%BUILD%\LovitLottie\LovitLottie.lib" copy /y "%BUILD%\LovitLottie\LovitLottie.lib" "%OUT%\" > nul
 if /i "%PLAT%"=="desktop" (
   for %%f in ("%BUILD%\*.exe") do copy /y "%%f" "%OUT%\" > nul
 )

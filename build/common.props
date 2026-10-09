@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Раскладка исходников Qt-приложения; подключается обоими проектами
+  (src\app\WhatsApp.Qt.vcxproj и WhatsApp.Qt.Uwp.vcxproj) раньше qt.props.
+
+  Корни слоёв лежат в пути включения, поэтому включения пишутся от корня
+  слоя вниз ("wa/waclient.h", "text/formats.h"), без "..". Заголовок ядра
+  wa_core.h берётся прямо из native\WaCore\include: одна копия на всех.
+
+  NormalizeDirectory не используется нарочно: лист должен читаться и
+  MSBuild 14 (Windows Phone 8.1), где этой функции нет.
+-->
+<Project ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="WaLayout">
+    <WaRoot Condition="'$(WaRoot)' == ''">$(MSBuildThisFileDirectory)..\</WaRoot>
+    <WaSrcDir>$(WaRoot)src\</WaSrcDir>
+    <WaNativeDir Condition="'$(WaNativeDir)' == ''">$(WaRoot)native\</WaNativeDir>
+    <WaIncludePath>$(WaSrcDir);$(WaSrcDir)common;$(WaSrcDir)core;$(WaSrcDir)client;$(WaSrcDir)bridge;$(WaNativeDir)WaCore\include</WaIncludePath>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(WaIncludePath);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>QT_NO_KEYWORDS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+  </ItemDefinitionGroup>
+</Project>
