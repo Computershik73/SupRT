@@ -20,23 +20,30 @@ open, until the keep-alive notices (interval + 5 s, longer when its timer
 was frozen in suspension); sends meanwhile go into a dead socket. The
 probe gives a definite answer: true when answered (an error answer too:
 the server is there); false when the connection was closed already, or
-when no answer came - then it ends the connection as lost (408, so the
-owner reconnects at once).
+when nothing came - then it ends the connection as lost (408, so the
+owner reconnects at once). Any frame received after the probe started
+counts as alive, as in Sup's model (sinceLastReceived): on a slow link
+(EDGE after a resume, a backlog of offline stanzas queued server-side)
+the pong arrives only behind that backlog, TCP being in order, and a
+connection busy delivering data must not be ended as lost and made to
+fetch the same backlog again.
 
 Tests (test_e2e): Sup's KeepAliveDrivenFromOutside (no ping for 6.5 s
 with interval 0, the connection stays, a ping from another thread, the
 pong seen in sinceLastReceived), its login from in-memory keys; and a
-probe answered, then one the server ignores (false within the timeout,
-the close is 408 / Reconnect), then one on the closed socket (false at
-once).
+probe answered, then one whose pong the server holds back until after
+the timeout while it sends other stanzas (true, the connection stays
+open), then one the server ignores with nothing else (false within the
+timeout, the close is 408 / Reconnect), then one on the closed socket
+(false at once).
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/config.h          |  2 +-
- src/socket/socket.cpp | 42 ++++++++++++++++++++++++-----
- src/socket/socket.h   | 10 +++++++
- tests/test_e2e.cpp    | 61 +++++++++++++++++++++++++++++++++++++++++++
- 4 files changed, 107 insertions(+), 8 deletions(-)
+ src/config.h          |   2 +-
+ src/socket/socket.cpp |  54 ++++++++++++++++++++---
+ src/socket/socket.h   |  12 +++++
+ tests/test_e2e.cpp    | 100 ++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 160 insertions(+), 8 deletions(-)
 
 diff --git a/src/config.h b/src/config.h
 index 2caa0bd..341afc6 100644
@@ -52,10 +59,10 @@ index 2caa0bd..341afc6 100644
    int qrTimeoutMs = 0;                 // 0 = Baileys default: 60s first QR, 20s after
  
 diff --git a/src/socket/socket.cpp b/src/socket/socket.cpp
-index 90602a5..d78ac90 100644
+index 50202da..e7c10d1 100644
 --- a/src/socket/socket.cpp
 +++ b/src/socket/socket.cpp
-@@ -958,7 +958,8 @@ void WASocket::rotateSignedPreKey() {
+@@ -993,7 +993,8 @@ void WASocket::rotateSignedPreKey() {
  
  // Phase 1: the Noise handshake must finish within connectTimeoutMs.
  // Phase 2: keepalive ping every keepAliveIntervalMs; the connection is lost
@@ -65,7 +72,7 @@ index 90602a5..d78ac90 100644
  void WASocket::timerLoop() {
    std::unique_lock<std::mutex> lk(stateMtx_);
    if (!stateCv_.wait_for(lk, std::chrono::milliseconds(cfg_.connectTimeoutMs),
-@@ -968,6 +969,10 @@ void WASocket::timerLoop() {
+@@ -1003,6 +1004,10 @@ void WASocket::timerLoop() {
      return;
    }
    const auto interval = std::chrono::milliseconds(cfg_.keepAliveIntervalMs);
@@ -76,7 +83,7 @@ index 90602a5..d78ac90 100644
    while (!stopping_) {
      if (stateCv_.wait_for(lk, interval, [this]() { return stopping_; })) break;
      if (Clock::now() - lastRecv_ > interval + 5s) {
-@@ -976,14 +981,37 @@ void WASocket::timerLoop() {
+@@ -1011,14 +1016,49 @@ void WASocket::timerLoop() {
        return;
      }
      lk.unlock();
@@ -106,6 +113,7 @@ index 90602a5..d78ac90 100644
 +}
 +
 +bool WASocket::probeConnection(std::chrono::milliseconds timeout) {
++  const Clock::time_point start = Clock::now();
 +  try {
 +    query(node("iq", {{"to", kSWhatsAppNet}, {"type", "get"}, {"xmlns", "w:p"}}, std::vector<BinaryNode>{node("ping")}),
 +          timeout);
@@ -114,6 +122,17 @@ index 90602a5..d78ac90 100644
 +    if (e.statusCode == kConnectionClosed) return false;  // closed already: its owner knows
 +    if (e.statusCode != kTimedOut) return true;           // an error answer: the server is there
 +  }
++  {
++    // No pong in time, but frames came since the probe started: a busy link
++    // whose pong waits behind what the server had queued (TCP is in order),
++    // not a dead one.
++    std::lock_guard<std::mutex> lk(stateMtx_);
++    if (lastRecv_ > start) {
++      log::debug("no answer to a ping within " + std::to_string(timeout.count()) +
++                 " ms, but the server is sending: the connection is alive");
++      return true;
++    }
++  }
 +  log::info("no answer to a ping within " + std::to_string(timeout.count()) + " ms: the connection is gone");
 +  end(kConnectionLost, "no answer to a ping");
 +  return false;
@@ -121,10 +140,10 @@ index 90602a5..d78ac90 100644
 +
  }  // namespace wa::socket
 diff --git a/src/socket/socket.h b/src/socket/socket.h
-index 82b0aa8..f22c00b 100644
+index 61ab871..c92a3eb 100644
 --- a/src/socket/socket.h
 +++ b/src/socket/socket.h
-@@ -194,6 +194,16 @@ class WASocket {
+@@ -198,6 +198,18 @@ class WASocket {
                                     std::chrono::milliseconds timeout, const std::function<void()>& start = {});
  
    bool isOpen() const;  // the WebSocket is open
@@ -134,7 +153,9 @@ index 82b0aa8..f22c00b 100644
 +  std::chrono::milliseconds sinceLastReceived() const;
 +  // A ping now that must be answered within `timeout` - after a resume from
 +  // suspension or a network change, when a dead TCP connection still looks
-+  // open for up to a keep-alive interval. true: the server answered; false:
++  // open for up to a keep-alive interval. true: the server answered, or sent
++  // anything else since the probe started (on a slow link the pong comes only
++  // behind what the server had queued: a busy connection is alive). false:
 +  // no answer, and the connection was ended as lost (408: Reconnect), or it
 +  // was closed already. Any thread; blocks up to `timeout`.
 +  bool probeConnection(std::chrono::milliseconds timeout);
@@ -142,10 +163,10 @@ index 82b0aa8..f22c00b 100644
    // HTTP settings from the config: CA bundle, fetchAgent proxy, options.headers;
    // keep-alive on.
 diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
-index 752aa08..db3375f 100644
+index f7fbcb2..16e4ab8 100644
 --- a/tests/test_e2e.cpp
 +++ b/tests/test_e2e.cpp
-@@ -2780,3 +2780,64 @@ TEST(E2E, LogoutWaitsForTheRemoveCompanionDeviceAnswer) {
+@@ -2860,3 +2860,103 @@ TEST(E2E, LogoutStandsWhateverClosesTheConnection) {
      sock.reset();
    }
  }
@@ -184,7 +205,9 @@ index 752aa08..db3375f 100644
 +// or a network change a dead TCP connection still looks open until the
 +// keep-alive notices (up to interval + 5 s, longer if the timer was frozen in
 +// suspension); unanswered, the probe ends it as lost (408), so the owner
-+// reconnects at once.
++// reconnects at once. Anything else received meanwhile counts as alive: on
++// a slow link the pong comes behind whatever the server had queued (TCP is
++// in order), and a busy connection is not a dead one.
 +TEST(E2E, ProbeEndsASilentConnection) {
 +  FakeWaServer server(Scenario::Normal);
 +  auth::AuthState state{pairedCreds(server, "wa_e2e_probe"), std::make_shared<auth::MemoryKeyStore>()};
@@ -195,10 +218,43 @@ index 752aa08..db3375f 100644
 +  ASSERT_TRUE(up.waitFor([&] { return up.open; }));
 +  EXPECT_TRUE(sock->probeConnection(5s));  // answered
 +  EXPECT_TRUE(sock->isOpen());
++  auto isPing = [](const BinaryNode& n) { return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:p"; };
++  std::string pingId;  // the last ping swallowed (under server.mtx_)
 +  {
 +    std::lock_guard<std::mutex> lk(server.mtx_);
-+    server.ignoreHook = [](const BinaryNode& n) { return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:p"; };
++    server.received.clear();
++    server.ignoreHook = [&](const BinaryNode& n) {
++      if (!isPing(n)) return false;
++      pingId = binary::attrOr(n, "id");
++      return true;
++    };
 +  }
++
++  // A backlog ahead of the pong: other stanzas while the probe waits, the
++  // pong itself only after its timeout. Alive: the connection stays.
++  std::thread backlog([&] {
++    if (!server.waitForNode(isPing, 5s)) return;
++    for (int i = 0; i < 5; ++i) {
++      server.deliver(BinaryNode{"ib", {{"from", "s.whatsapp.net"}}, std::vector<BinaryNode>{binary::node("edge_routing")}});
++      std::this_thread::sleep_for(200ms);
++    }
++    std::this_thread::sleep_for(300ms);
++    std::string id;
++    {
++      std::lock_guard<std::mutex> lk(server.mtx_);
++      id = pingId;
++    }
++    server.deliver(BinaryNode{"iq", {{"from", "s.whatsapp.net"}, {"type", "result"}, {"id", id}}, std::monostate{}});
++  });
++  const auto tb = std::chrono::steady_clock::now();
++  EXPECT_TRUE(sock->probeConnection(1s));  // no pong in time, but the server was there
++  EXPECT_GE(std::chrono::steady_clock::now() - tb, 900ms);
++  backlog.join();
++  std::this_thread::sleep_for(200ms);
++  EXPECT_TRUE(sock->isOpen());
++  EXPECT_FALSE(sock->lastDisconnectReason());
++
++  // Nothing at all: gone.
 +  const auto t0 = std::chrono::steady_clock::now();
 +  bool answered = true;
 +  std::thread([&] { answered = sock->probeConnection(1s); }).join();  // any thread
@@ -208,6 +264,10 @@ index 752aa08..db3375f 100644
 +  EXPECT_EQ(sock->lastDisconnectReason(), socket::kConnectionLost);
 +  EXPECT_FALSE(sock->probeConnection(5s));  // closed: false at once
 +  EXPECT_LT(std::chrono::steady_clock::now() - t0, 4s);
++  {
++    std::lock_guard<std::mutex> lk(server.mtx_);
++    server.ignoreHook = nullptr;
++  }
 +  sock.reset();
 +}
 -- 

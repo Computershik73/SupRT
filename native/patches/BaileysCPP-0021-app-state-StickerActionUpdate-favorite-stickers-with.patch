@@ -17,6 +17,11 @@ removes, and decodeSyncdMutations did not keep the operation, so an
 unfavorited sticker read like a new favorite. ChatMutation gets
 `operation` (SET by default; set by decodeSyncdMutations) and
 StickerActionUpdate `removed`. No other sync action looks at it.
+Removal is `removed == true`, with `action` still holding the removed
+sticker; `action` is nullopt only for a mutation without a value. The
+struct's comment says so in as many words: Sup's "action nullopt:
+removed" is what its own handler followed (a REMOVE with a value stored
+as a favorite again).
 
 An app that wants the favorites that went by before (dropped by older
 builds) reads the collections again from their snapshots, as Sup does
@@ -31,29 +36,34 @@ app state (server_sync of "regular") and the socket's event emitter.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- src/types/events.h       |  9 +++++
+ src/types/events.h       | 14 ++++++++
  src/utils/chat_utils.cpp |  7 ++++
  src/utils/chat_utils.h   |  3 ++
  tests/test_appstate.cpp  | 72 ++++++++++++++++++++++++++++++++++++++++
  tests/test_e2e.cpp       | 38 +++++++++++++++++++++
- 5 files changed, 129 insertions(+)
+ 5 files changed, 134 insertions(+)
 
 diff --git a/src/types/events.h b/src/types/events.h
-index 147a586..298abcd 100644
+index 147a586..452a5e7 100644
 --- a/src/types/events.h
 +++ b/src/types/events.h
-@@ -208,6 +208,15 @@ struct SettingsUpdate {
+@@ -208,6 +208,20 @@ struct SettingsUpdate {
    std::string setting;
    std::string valueJson;
  };
-+// A favorite (or recent) sticker set on another device (app state
-+// StickerAction); action nullopt: removed. Not in Baileys (it drops them).
-+// `removed`: the mutation was a REMOVE - it carries the value it removes,
-+// so `action` is set then too.
++// A favorite (or recent) sticker changed on another device (app state
++// StickerAction). Not in Baileys (it drops them).
++// - Removed (unfavorited on the phone): `removed` is true. A REMOVE mutation
++//   carries the value it removes, so `action` still holds the removed sticker:
++//   judge removal by `removed`, never by `action` being empty.
++// - Set: `removed` false, `action` the sticker; `action->isfavorite()` false
++//   is a SET that unfavorites it.
++// - `action` is nullopt only for a mutation without a value (a bare
++//   favoriteSticker index).
 +struct StickerActionUpdate {
 +  std::vector<std::string> index;  // the mutation's index, e.g. {"favoriteSticker", <hash>}
 +  std::optional<proto::SyncActionValue_StickerAction> action;
-+  bool removed = false;
++  bool removed = false;  // a REMOVE mutation (SyncdMutation_SyncdOperation_REMOVE)
 +};
  // 'labels.edit'
  struct LabelsEdit {
@@ -181,7 +191,7 @@ index 5b99cef..e7f58f1 100644
    yyjson_val* h = V("history");
    const Bytes raw = utils::inflateZlib(b64(str(h, "compressed")));
 diff --git a/tests/test_e2e.cpp b/tests/test_e2e.cpp
-index e4bdc29..bbfd5be 100644
+index bfb1175..ee56368 100644
 --- a/tests/test_e2e.cpp
 +++ b/tests/test_e2e.cpp
 @@ -1203,6 +1203,8 @@ TEST(E2E, SyncsAppStateHistoryPresenceAndSettings) {

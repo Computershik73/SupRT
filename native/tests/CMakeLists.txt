@@ -218,3 +218,13 @@ target_link_libraries(wacore_session_tests PRIVATE wacore_static ixwebsocket mbe
   GTest::gtest_main)
 add_test(NAME wacore_session COMMAND wacore_session_tests)
 set_tests_properties(wacore_session PROPERTIES TIMEOUT 300)
+
+# WaCore's media reads (video streams, downloads) against a scripted local
+# HTTP server (BaileysCPP's tests/net_test_util.h) and, connected, the fake
+# WhatsApp server. A program of its own.
+add_executable(wacore_media_tests wacore_media_tests.cpp ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_threads_init.cpp)
+target_include_directories(wacore_media_tests PRIVATE ${BAILEYS}/tests)
+target_link_libraries(wacore_media_tests PRIVATE wacore_static ixwebsocket mbedtls mbedx509 mbedcrypto wa_zlib
+  GTest::gtest_main)
+add_test(NAME wacore_media COMMAND wacore_media_tests)
+set_tests_properties(wacore_media PROPERTIES TIMEOUT 300)
