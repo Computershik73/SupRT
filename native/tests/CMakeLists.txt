@@ -208,3 +208,13 @@ foreach(_t IN LISTS _baileys_tests wacore_tests)
     target_sources(${_t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_threads_init.cpp)
   endif()
 endforeach()
+
+# WaCore's connection loop: the pure disconnect policy, and a real Client
+# against BaileysCPP's fake WhatsApp server (its tests/fake_wa_server.h, on
+# IXWebSocket - the same as test_e2e). A program of its own, beside wacore_tests.
+add_executable(wacore_session_tests wacore_session_tests.cpp ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_threads_init.cpp)
+target_include_directories(wacore_session_tests PRIVATE ${BAILEYS}/tests)
+target_link_libraries(wacore_session_tests PRIVATE wacore_static ixwebsocket mbedtls mbedx509 mbedcrypto wa_zlib
+  GTest::gtest_main)
+add_test(NAME wacore_session COMMAND wacore_session_tests)
+set_tests_properties(wacore_session PROPERTIES TIMEOUT 300)

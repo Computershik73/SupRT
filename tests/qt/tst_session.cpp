@@ -22,6 +22,7 @@
 #include "log/log.h"
 #include "session.h"
 #include "settings/settings.h"
+#include "settingsview.h"
 #include "support/fake.h"
 #include "support/listmirror.h"
 #include "support/testutil.h"
@@ -69,6 +70,12 @@ private Q_SLOTS:
     void meAndVersions();
     void avatarEvent();
     void bridgeRulesThroughout();
+
+    // соединение: привязка, сеть, «впереди»
+    void pairingCodeGuards();
+    void networkUpAndReconnect();
+    void foregroundReachesCore();
+    void loginShownRetriesExpiredCodes();
 
 private:
     WaSession *startSession(bool registered, bool phone = false);
@@ -311,8 +318,29 @@ void TestSession::connectionTexts_data()
         << QStringLiteral("Соединение закрыто") << QString() << false;
     QTest::newRow("open") << false << "open" << 0 << ""
         << QString() << initialLogin << QString() << false;
-    QTest::newRow("logged_out") << false << "logged_out" << 401 << ""
+    // Стёртая сессия говорит, почему (Sup, session/policy.cpp).
+    QTest::newRow("logged_out 401") << false << "logged_out" << 401 << "logged out on the phone"
+        << QString() << QStringLiteral("Устройство отвязано на телефоне. Ждём новый код…") << QString() << false;
+    QTest::newRow("logged_out 403") << false << "logged_out" << 403 << "WhatsApp refused this account"
+        << QString()
+        << QStringLiteral("WhatsApp отказал этой учётной записи (403) — проверьте номер в WhatsApp на телефоне. Ждём новый код…")
+        << QString() << false;
+    QTest::newRow("logged_out 411") << false << "logged_out" << 411 << ""
+        << QString() << QStringLiteral("Сессия больше не действительна. Ждём новый код…") << QString() << false;
+    QTest::newRow("logged_out 419") << false << "logged_out" << 419 << ""
+        << QString() << QStringLiteral("Сессия больше не действительна. Ждём новый код…") << QString() << false;
+    QTest::newRow("logged_out own") << false << "logged_out" << 401 << "logout"
+        << QString() << QStringLiteral("Вы вышли. Ждём новый код…") << QString() << false;
+    QTest::newRow("logged_out here only") << false << "logged_out" << 0 << "logout-local"
+        << QString()
+        << QStringLiteral("Вы вышли, но телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне. Ждём новый код…")
+        << QString() << false;
+    QTest::newRow("logged_out no reason") << false << "logged_out" << 0 << ""
         << QString() << QStringLiteral("Устройство отвязано. Ждём новый код…") << QString() << false;
+    // Коды кончились, пока никто не смотрел: на странице входа - нажать.
+    QTest::newRow("closed 408 login") << false << "closed" << 408 << "QR code expired"
+        << (QStringLiteral("Соединение закрыто (408)") + tap)
+        << QStringLiteral("Код устарел — нажмите на него, чтобы получить новый.") << QString() << false;
     QTest::newRow("stopped") << false << "stopped" << 0 << ""
         << QString() << initialLogin << QString() << false;
 }
@@ -361,8 +389,23 @@ void TestSession::qrFlow()
     QCOMPARE(s->loginStatus(), QStringLiteral("Код обновляется сам, раз в двадцать секунд."));
     QCOMPARE(s->state(), QStringLiteral("qr"));
 
-    pushState(QStringLiteral("connecting"));             // код на экране - статус не трогать
-    QCOMPARE(s->loginStatus(), QStringLiteral("Код обновляется сам, раз в двадцать секунд."));
+    // Новое соединение - старый код мёртв: с экрана, и снова «соединение».
+    const int changes = qrChanged.count();
+    pushState(QStringLiteral("connecting"));
+    QCOMPARE(s->qr(), QString());
+    QVERIFY(s->qrWaiting());
+    QVERIFY(qrChanged.count() > changes);
+    QCOMPARE(s->loginStatus(), QStringLiteral("Соединение с WhatsApp…"));
+    // Разрыв и «закрыто» - тоже; «закрыто» - без кольца ожидания (кода не будет).
+    push(qr);
+    pushState(QStringLiteral("waiting"), 428);
+    QCOMPARE(s->qr(), QString());
+    push(qr);
+    pushState(QStringLiteral("closed"), 408, QStringLiteral("QR code expired"));
+    QCOMPARE(s->qr(), QString());
+    QVERIFY(!s->qrWaiting());
+    push(qr);
+    QCOMPARE(s->qr(), QStringLiteral("2@AbC,dEf,123"));
 
     answerChats(chats(0, 2), QJsonArray());
     push(testutil::event(QStringLiteral("paired")));
@@ -378,18 +421,54 @@ void TestSession::qrFlow()
 
 void TestSession::loggedOut()
 {
-    answerChats(chats(0, 2), QJsonArray());
+    QJsonArray list = chats(0, 2);
+    list.append(Chat(jid(2), QStringLiteral("Чат 2"), kBase - 120).unread(3).json());
+    answerChats(list, archive(10, 1));
     WaSession *s = startSession(true);
     QVERIFY(s);
     pushState(QStringLiteral("open"));
+    QTRY_COMPARE(s->archived()->count(), 1);
+    QCOMPARE(s->chats()->count(), 3);
+    QCOMPARE(s->unreadMark(), QStringLiteral("1"));
+    s->setTab(WaSession::ContactsTab);
+    QTRY_COMPARE(fake::count("wa_get_contacts"), 1);
+    s->notePhotoFailed(jid(1), QStringLiteral("p1"));
+    push(json::parseObject(QStringLiteral(
+        "{\"type\":\"presence\",\"chat\":\"%1\",\"presences\":[{\"jid\":\"%1\",\"state\":\"composing\"}]}").arg(jid(0)).toUtf8()));
+
     QSignalSpy loggedOut(s, SIGNAL(loggedOut()));
     QSignalSpy qrChanged(s, SIGNAL(qrChanged()));
-    pushState(QStringLiteral("logged_out"), 401);
+    QSignalSpy cleared(s, SIGNAL(notificationsCleared()));
+    QSignalSpy failed(s, SIGNAL(failed(QString,QString)));
+    // Ядро стёрло хранилище: списки теперь пустые.
+    answerChats(QJsonArray(), QJsonArray());
+    pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logged out on the phone"));
     QCOMPARE(loggedOut.count(), 1);
     QVERIFY(qrChanged.count() >= 1);
+    QCOMPARE(cleared.count(), 1);                         // уведомления старой учётной записи - прочь
+    // Не свой выход: почему - один раз диалогом (человек вдруг на странице входа).
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Нужно войти снова"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Устройство отвязано на телефоне."));
     QVERIFY(!s->registered());
     QVERIFY(s->qrWaiting());
-    QCOMPARE(s->loginStatus(), QStringLiteral("Устройство отвязано. Ждём новый код…"));
+    QCOMPARE(s->loginStatus(), QStringLiteral("Устройство отвязано на телефоне. Ждём новый код…"));
+    // Списки и отметки отвязанной учётной записи - из памяти сразу, а не со следующим входом.
+    QTRY_COMPARE(s->chats()->count(), 0);
+    QTRY_COMPARE(s->archived()->count(), 0);
+    QCOMPARE(s->unreadMark(), QString());
+    QTRY_COMPARE(fake::count("wa_get_contacts"), 2);      // контакты были открыты - и они
+    QVERIFY(!s->photoFailed(jid(1), QStringLiteral("p1")));
+
+    // Свой выход, телефону не сказали: что сделать на телефоне - диалогом.
+    pushState(QStringLiteral("logged_out"), 0, QStringLiteral("logout-local"));
+    QCOMPARE(failed.count(), 2);
+    QCOMPARE(failed.at(1).at(0).toString(), QStringLiteral("Вы вышли"));
+    QVERIFY(failed.at(1).at(1).toString().contains(QStringLiteral("«Связанных устройствах»")));
+    // Свой выход, телефону сказали: ничего лишнего.
+    pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logout"));
+    QCOMPARE(failed.count(), 2);
+    QCOMPARE(s->loginStatus(), QStringLiteral("Вы вышли. Ждём новый код…"));
 }
 
 void TestSession::historyBannerAndTray()
@@ -781,6 +860,9 @@ void TestSession::typingPresence()
     QCOMPARE(m->data(m->index(1), role).toString(), QStringLiteral("Иван печатает…"));
     push(json::parseObject(QStringLiteral(
         "{\"type\":\"presence\",\"chat\":\"120363@g.us\",\"presences\":[{\"jid\":\"%1\",\"state\":\"recording\"}]}").arg(jid(6)).toUtf8()));
+    QCOMPARE(m->data(m->index(1), role).toString(), QStringLiteral("2 печатают…"));   // по участнику: оба
+    push(json::parseObject(QStringLiteral(
+        "{\"type\":\"presence\",\"chat\":\"120363@g.us\",\"presences\":[{\"jid\":\"%1\",\"state\":\"available\"}]}").arg(jid(5)).toUtf8()));
     QCOMPARE(m->data(m->index(1), role).toString(), QStringLiteral("+7 900 000-00-06 записывает…"));
 
     // Обновление строки (новое сообщение) не снимает «печатает…».
@@ -927,6 +1009,103 @@ void TestSession::bridgeRulesThroughout()
     QCOMPARE(mirror.stats().layouts, 0);
     QCOMPARE(mirror.stats().bulk, 0);
     QVERIFY(mirror.stats().maxBlock < int(ListMirror::kBulkChangeThreshold));
+}
+
+// ----- соединение: привязка, сеть, «впереди» -----
+
+void TestSession::pairingCodeGuards()
+{
+    WaSession *s = startSession(false);
+    QVERIFY(s);
+    QVERIFY(s->canRequestCode());
+    // Семь цифр - тоже номер (Sup: от 7).
+    fake::answer("wa_request_pairing_code", QString(), QByteArray("ABCD1234"));
+    s->setPairingPhone(QStringLiteral("+1 234-5678"));
+    s->requestCode();
+    QTRY_COMPARE(s->pairingCode(), QStringLiteral("ABCD-1234"));
+    QCOMPARE(fake::lastCall("wa_request_pairing_code"), QStringLiteral("12345678"));
+    s->setPairingPhone(QStringLiteral("1234567"));
+    s->requestCode();
+    QTRY_COMPARE(fake::count("wa_request_pairing_code"), 2);
+    QTRY_VERIFY(s->canRequestCode());
+
+    // Соединение сменилось - код того соединения больше не годится.
+    QSignalSpy codeChanged(s, SIGNAL(pairingCodeChanged()));
+    pushState(QStringLiteral("connecting"));
+    QCOMPARE(s->pairingCode(), QString());
+    QCOMPARE(codeChanged.count(), 1);
+    pushState(QStringLiteral("waiting"));
+    QCOMPARE(codeChanged.count(), 1);                     // уже пусто - без сигнала
+
+    // Вошли - код больше не просят (BaileysCPP переписал бы им свой номер).
+    QSignalSpy can(s, SIGNAL(canRequestCodeChanged()));
+    push(testutil::event(QStringLiteral("paired")));
+    pushState(QStringLiteral("open"));
+    QVERIFY(can.count() >= 1);
+    QVERIFY(!s->canRequestCode());
+    pushState(QStringLiteral("waiting"));
+    QVERIFY(!s->canRequestCode());                        // привязано - и без связи
+}
+
+void TestSession::networkUpAndReconnect()
+{
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    pushState(QStringLiteral("closed"), 440);
+    // Сеть вернулась, пробуждение: ядру - «сеть есть», не «подключись»: после
+    // 440 это выбило бы другое устройство.
+    s->networkUp();
+    QTRY_COMPARE(fake::count("wa_client_network_up"), 1);
+    QCOMPARE(fake::count("wa_client_reconnect_now"), 0);
+    // Нажатие на плашку - просьба человека.
+    s->reconnectNow();
+    QTRY_COMPARE(fake::count("wa_client_reconnect_now"), 1);
+}
+
+void TestSession::foregroundReachesCore()
+{
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    // При запуске - сразу: первое соединение уже знает, «в сети» ли мы.
+    QCOMPARE(fake::lastCall("wa_client_set_foreground"), QStringLiteral("1\t1"));
+    QVERIFY(s->foreground());
+    QSignalSpy fg(s, SIGNAL(foregroundChanged(bool)));
+
+    s->setVisible(false);                                 // свернули
+    QCOMPARE(fake::lastCall("wa_client_set_foreground"), QStringLiteral("0\t1"));
+    QCOMPARE(fg.count(), 1);
+    QCOMPARE(fg.at(0).at(0).toBool(), false);
+    s->setActive(false);                                  // ничего не изменилось - ни вызова, ни сигнала
+    QCOMPARE(fake::count("wa_client_set_foreground"), 2);
+    QCOMPARE(fg.count(), 1);
+    s->setVisible(true);                                  // видно, но не активно (позади других окон)
+    QVERIFY(!s->foreground());
+    QCOMPARE(fake::count("wa_client_set_foreground"), 2);
+    s->setActive(true);
+    QVERIFY(s->foreground());
+    QCOMPARE(fake::lastCall("wa_client_set_foreground"), QStringLiteral("1\t1"));
+    QCOMPARE(fg.count(), 2);
+
+    // Настройка «показывать в сети» - ядру сразу, а не со следующего запуска.
+    SettingsView *view = s->createSettingsView();
+    view->setShowOnline(false);
+    QCOMPARE(fake::lastCall("wa_client_set_foreground"), QStringLiteral("1\t0"));
+    s->setVisible(false);
+    QCOMPARE(fake::lastCall("wa_client_set_foreground"), QStringLiteral("0\t0"));
+    delete view;
+}
+
+void TestSession::loginShownRetriesExpiredCodes()
+{
+    WaSession *s = startSession(false);
+    QVERIFY(s);
+    pushState(QStringLiteral("closed"), 408, QStringLiteral("QR code expired"));
+    s->loginShown();                                      // страница входа снова на экране - новые коды
+    QTRY_COMPARE(fake::count("wa_client_reconnect_now"), 1);
+    pushState(QStringLiteral("connecting"));
+    s->loginShown();                                      // и так соединяется - ничего
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_client_reconnect_now"), 1);
 }
 
 QTEST_GUILESS_MAIN(TestSession)

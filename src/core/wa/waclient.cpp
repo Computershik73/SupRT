@@ -197,6 +197,11 @@ void WaClient::deliver(const QJsonObject &e)
         if (state_ == QLatin1String("open")) {
             qr_.clear();
             registered_ = true;
+        } else if (state_ == QLatin1String("connecting") || state_ == QLatin1String("waiting")
+                   || state_ == QLatin1String("closed") || state_ == QLatin1String("stopped")) {
+            // Код живёт, пока живо его соединение: со старым на телефоне
+            // ничего не выйдет. Новое соединение пришлёт свой.
+            qr_.clear();
         } else if (state_ == QLatin1String("logged_out")) {
             // Ядро уже стёрло сессию; старый код недействителен - ждём новый.
             // Своей учётной записи больше нет: настройки не должны показывать
@@ -315,6 +320,22 @@ void WaClient::reconnectNow()
     // это ждало бы, пока выгрузятся вложения. Так же звал его и C#.
     if (client_)
         core().wa_client_reconnect_now(client_);
+}
+
+void WaClient::networkUp()
+{
+    // Как reconnectNow: отметка под коротким замком ядра.
+    if (client_)
+        core().wa_client_network_up(client_);
+}
+
+void WaClient::setForeground(bool foreground, bool showOnline)
+{
+    // Не в очередь: ядро только запоминает и ставит «в сети» в очередь
+    // своего сокета; две очереди действий могли бы переставить «в сети» и
+    // «не в сети», пришедшие подряд.
+    if (client_)
+        core().wa_client_set_foreground(client_, foreground ? 1 : 0, showOnline ? 1 : 0);
 }
 
 void WaClient::getChats(bool archived, const QString &search, QObject *ctx, const ReplyHandler &done)

@@ -35,6 +35,35 @@ QString closedText(int reason)
     }
 }
 
+// Почему стёрта сессия (Sup, session/policy.cpp: у каждого кода свой текст) -
+// по причине отключения или своему выходу (ядро: error "logout" - WhatsApp
+// сказали, "logout-local" - не дозвались, стёрто только здесь).
+QString loggedOutReason(int reason)
+{
+    switch (reason) {
+    case 401: return QStringLiteral("Устройство отвязано на телефоне.");
+    case 403: return QStringLiteral("WhatsApp отказал этой учётной записи (403) — проверьте номер в WhatsApp на телефоне.");
+    case 411:
+    case 419: return QStringLiteral("Сессия больше не действительна.");
+    default: return QStringLiteral("Устройство отвязано.");
+    }
+}
+
+QString loggedOutText(int reason, const QString &error)
+{
+    const QString next = QStringLiteral(" Ждём новый код…");
+    if (error == QLatin1String("logout"))
+        return QStringLiteral("Вы вышли.") + next;
+    if (error == QLatin1String("logout-local"))
+        return QStringLiteral("Вы вышли, но телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне.") + next;
+    return loggedOutReason(reason) + next;
+}
+
+bool isGroup(const QString &jid)
+{
+    return jid.endsWith(QLatin1String("@g.us"));
+}
+
 // Прокси для журнала - без имени и пароля.
 QString proxyForLog(const QString &url)
 {
@@ -68,7 +97,18 @@ WaSession::WaSession(QObject *parent)
     , lastChatsHint_(false)
     , lastContactsHint_(false)
     , visible_(true)
+    , active_(true)
+    , lastForeground_(true)
+    , typingTimeoutMs_(kTypingTimeoutMs)
 {
+    // «печатает…», за которым не пришла «пауза», снимается само.
+    typingSweep_.setInterval(kTypingSweepMs);
+    connect(&typingSweep_, &QTimer::timeout, this, &WaSession::sweepTyping);
+    // Уведомление - когда за сообщением пришло и событие его чата.
+    notifyTimer_.setSingleShot(true);
+    notifyTimer_.setInterval(kNotifyDelayMs);
+    connect(&notifyTimer_, &QTimer::timeout, this, &WaSession::flushNotifications);
+
     // История приходит пачками по многу чатов - перечитываем список один раз
     // после паузы, а не на каждую пачку.
     historyReload_.setSingleShot(true);
@@ -143,6 +183,9 @@ bool WaSession::start()
         Log::fail(QStringLiteral("app"), QStringLiteral("ядро не запустилось"), startError_);
         return false;
     }
+    // Впереди ли приложение - ядру сразу: первое же соединение говорит, «в
+    // сети» ли мы.
+    applyPresence();
     Q_EMIT canRequestCodeChanged();
     if (client_->isRegistered())
         reloadChats();
@@ -174,6 +217,11 @@ QString WaSession::qr() const
     return client_->qr();
 }
 
+bool WaSession::qrWaiting() const
+{
+    return qr().isEmpty() && client_->state() != QLatin1String("closed");
+}
+
 void WaSession::setPairingPhone(const QString &value)
 {
     if (value == pairingPhone_)
@@ -184,7 +232,9 @@ void WaSession::setPairingPhone(const QString &value)
 
 bool WaSession::canRequestCode() const
 {
-    return client_->isCreated() && !codeBusy_;
+    // Привязанному код не нужен (и ядро не даст: BaileysCPP переписал бы им
+    // свой номер). До экрана кода просить можно: ядро дождётся первого QR.
+    return client_->isCreated() && !codeBusy_ && !client_->isOpen() && !client_->isRegistered();
 }
 
 void WaSession::setSearch(const QString &value)
@@ -281,6 +331,10 @@ bool WaSession::chatMuted(const QString &jid) const
 void WaSession::loginShown()
 {
     slowHint_.start();
+    // Коды перестали сменяться (никто не смотрел) - страница входа снова на
+    // экране: новые. Привязанную сессию (440) так не будим.
+    if (!client_->isRegistered() && client_->state() == QLatin1String("closed"))
+        client_->reconnectNow();
 }
 
 ChatSession *WaSession::openChat(const QString &jid)
@@ -323,6 +377,11 @@ void WaSession::reloadChats()
         const QJsonArray list = r.array();
         for (int i = 0; i < list.size(); ++i)
             rows.append(ChatRow::fromJson(list.at(i).toObject()));
+        // Прочитанные, пока нас не было (на телефоне): их уведомления - прочь.
+        for (int i = 0; i < rows.size(); ++i) {
+            const ChatRow *old = self->findChat(rows.at(i).jid);
+            self->noteUnread(rows.at(i).jid, old ? old->unread : 0, rows.at(i).unread);
+        }
         self->chats_->merge(rows);
         self->chatsLoaded_ = true;
         self->updateUnreadMark();
@@ -339,6 +398,10 @@ void WaSession::reloadChats()
             const QJsonArray archivedList = a.array();
             for (int i = 0; i < archivedList.size(); ++i)
                 archivedRows.append(ChatRow::fromJson(archivedList.at(i).toObject()));
+            for (int i = 0; i < archivedRows.size(); ++i) {
+                const ChatRow *old = self->findChat(archivedRows.at(i).jid);
+                self->noteUnread(archivedRows.at(i).jid, old ? old->unread : 0, archivedRows.at(i).unread);
+            }
             self->archived_->merge(archivedRows);
         });
     });
@@ -376,11 +439,41 @@ MediaView *WaSession::createMediaView(const QString &chat, const QString &id)
     return new MediaView(client_, chat, id, this);
 }
 
-// ----- уведомления о сообщениях -----
+// ----- что на экране: уведомления, «в сети», «прочитано» -----
 
 void WaSession::setVisible(bool visible)
 {
+    setForegroundParts(visible, active_);
+}
+
+void WaSession::setActive(bool active)
+{
+    setForegroundParts(visible_, active);
+}
+
+void WaSession::setForegroundParts(bool visible, bool active)
+{
     visible_ = visible;
+    active_ = active;
+    const bool now = foreground();
+    if (now == lastForeground_)
+        return;
+    lastForeground_ = now;
+    applyPresence();
+    Q_EMIT foregroundChanged(now);
+}
+
+void WaSession::applyPresence()
+{
+    // Sup: «в сети» - только пока приложение впереди (вечно «в сети»
+    // связанное устройство глушит уведомления на самом телефоне), и только
+    // если человек это разрешил.
+    client_->setForeground(foreground(), settings_ && settings_->showOnline());
+}
+
+void WaSession::networkUp()
+{
+    client_->networkUp();
 }
 
 void WaSession::setActiveChat(const QString &jid)
@@ -388,22 +481,213 @@ void WaSession::setActiveChat(const QString &jid)
     activeChat_ = jid;
 }
 
+void WaSession::setTypingTimeout(int ms)
+{
+    typingTimeoutMs_ = ms;
+    typingSweep_.setInterval(qMax(20, qMin(int(kTypingSweepMs), ms / 4)));
+}
+
+void WaSession::setNotifyDelay(int ms)
+{
+    notifyTimer_.setInterval(ms);
+}
+
 void WaSession::onMessage(const QString &chat, const QJsonObject &message, bool notify)
 {
+    if (message.isEmpty() || chat.isEmpty())
+        return;
+    // Написал - значит, уже не печатает (в группе - только он).
+    if (!json::flag(message, "fromMe")) {
+        const QString who = isGroup(chat) ? json::str(message, "sender") : chat;
+        if (!who.isEmpty() && typing_.value(chat).contains(who)) {
+            setTyping(chat, who, QString());
+            updateTyping(chat);
+        }
+    }
     // Пока приложение не выгружено, соединение живо, и уведомление -
-    // единственный способ узнать о сообщении, не глядя в список. Но не о
-    // том чате, что открыт перед глазами.
-    if (!notify || message.isEmpty() || chat.isEmpty())
+    // единственный способ узнать о сообщении, не глядя в список. notify -
+    // только живое входящее (не своё, не история). Решаем чуть позже: строка
+    // чата ещё не знает об этом сообщении (событие чата - следом).
+    if (!notify)
         return;
-    if (visible_ && chat == activeChat_)
-        return;
-    QString body = text::plain(json::str(message, "text"));
+    PendingNotify &p = pendingNotify_[chat];
+    p.message = message;
+    ++p.count;
+    pendingOrder_.removeAll(chat);
+    pendingOrder_.append(chat);
+    if (!notifyTimer_.isActive())
+        notifyTimer_.start();
+}
+
+QString WaSession::notificationBody(const QString &chat, const QJsonObject &message) const
+{
+    const QString kind = json::str(message, "kind");
+    QString body;
+    if (kind == QLatin1String("system")) {
+        // Живыми с notify приходят только пропущенные звонки (BaileysCPP
+        // messages_recv): CALL_MISSED_VOICE 40, _VIDEO 41, _GROUP_VOICE 45,
+        // _GROUP_VIDEO 46. О прочих служебных строках не говорим.
+        const QJsonObject extra = json::obj(message, "extra");
+        const int stub = int(json::num(extra, "stub"));
+        if (stub != 40 && stub != 41 && stub != 45 && stub != 46)
+            return QString();
+        return text::system(extra, json::str(message, "sender"));
+    }
+    if (kind == QLatin1String("deleted"))
+        return QString();
+    body = text::plain(json::str(message, "text"));
     if (body.isEmpty())
-        body = text::kindLabel(json::str(message, "kind"));
-    const QString sender = json::str(message, "senderName");
-    if (chat.endsWith(QLatin1String("@g.us")) && !sender.isEmpty())
-        body = sender + QStringLiteral(": ") + body;
-    Q_EMIT notifyMessage(chat, chatTitle(chat), body);
+        body = text::kindLabel(kind);
+    // Вид, которого приложение не знает (и групповой звонок), - как в списке.
+    if (body.isEmpty())
+        body = QStringLiteral("Сообщение");
+    if (isGroup(chat)) {
+        // Как у Sup: без имени - номер.
+        QString sender = json::str(message, "senderName");
+        if (sender.isEmpty() && !json::str(message, "sender").isEmpty())
+            sender = text::Names::get(json::str(message, "sender"));
+        if (!sender.isEmpty())
+            body = sender + QStringLiteral(": ") + body;
+    }
+    return body;
+}
+
+void WaSession::flushNotifications()
+{
+    const QStringList order = pendingOrder_;
+    const QHash<QString, PendingNotify> pending = pendingNotify_;
+    pendingOrder_.clear();
+    pendingNotify_.clear();
+    for (int i = 0; i < order.size(); ++i) {
+        const QString &chat = order.at(i);
+        const PendingNotify p = pending.value(chat);
+        // Строка чата уже свежая (Sup, notify::collect - после всей пачки):
+        // без звука (до срока или навсегда) и в архиве (а разархивирование
+        // новым сообщением уже пришло) - молча; последнее теперь своё
+        // (ответили с телефона) или чат уже прочитан - тоже.
+        const ChatRow *row = findChat(chat);
+        if (row && (row->muted() || row->archived || row->lastFromMe || row->unread == 0))
+            continue;
+        // Чат перед глазами, пока приложение впереди (Sup: shouldShow).
+        if (foreground() && chat == activeChat_)
+            continue;
+        const QString body = notificationBody(chat, p.message);
+        if (body.isEmpty())
+            continue;
+        // Название - из строки (с именем из WhatsApp, которое ядро уже
+        // записало); строки нет (поиск) - имя отправителя у сообщения.
+        QString title = row ? row->title : QString();
+        if (title.isEmpty() && !isGroup(chat))
+            title = json::str(p.message, "senderName");
+        if (title.isEmpty())
+            title = chatTitle(chat);
+        const int unread = row ? (row->unread > 0 ? row->unread : 1) : p.count;
+        if (unread > 1)
+            title += QStringLiteral(" (") + QString::number(unread) + QLatin1Char(')');
+        notified_.insert(chat);
+        Q_EMIT notifyMessage(chat, title, body);
+    }
+}
+
+void WaSession::clearNotification(const QString &chat)
+{
+    if (pendingNotify_.remove(chat) > 0)
+        pendingOrder_.removeAll(chat);
+    notified_.remove(chat);
+    Q_EMIT notificationCleared(chat);
+}
+
+void WaSession::noteUnread(const QString &jid, int before, int now)
+{
+    // Прочитан (здесь, на телефоне, пока нас не было): у чата больше нет
+    // того, о чём говорило уведомление. После перезапуска приложения
+    // notified_ пуст, но уведомление прошлого запуска ещё висит - поэтому и
+    // по переходу «было непрочитанное - стало 0».
+    if (now == 0 && (before != 0 || notified_.contains(jid)))
+        clearNotification(jid);
+}
+
+void WaSession::chatRead(const QString &jid)
+{
+    if (!jid.isEmpty())
+        clearNotification(jid);
+}
+
+// ----- «печатает…» в списке -----
+
+void WaSession::setTyping(const QString &chat, const QString &who, const QString &text)
+{
+    if (text.isEmpty()) {
+        QHash<QString, QHash<QString, Typing> >::iterator c = typing_.find(chat);
+        if (c == typing_.end())
+            return;
+        c.value().remove(who);
+        if (c.value().isEmpty())
+            typing_.erase(c);
+        return;
+    }
+    Typing t;
+    t.text = text;
+    t.since = QDateTime::currentMSecsSinceEpoch();
+    typing_[chat].insert(who, t);
+}
+
+void WaSession::updateTyping(const QString &chat)
+{
+    const QHash<QString, Typing> who = typing_.value(chat);
+    QString text;
+    if (who.size() == 1)
+        text = who.constBegin().value().text;
+    else if (who.size() > 1)
+        text = QString::number(who.size()) + QStringLiteral(" печатают…");
+    chats_->setTyping(chat, text);
+    archived_->setTyping(chat, text);
+    if (typing_.isEmpty())
+        typingSweep_.stop();
+    else if (!typingSweep_.isActive())
+        typingSweep_.start();
+}
+
+void WaSession::sweepTyping()
+{
+    // «Пауза» не пришла (собеседник потерял сеть, закрыл приложение): через
+    // kTypingTimeoutMs «печатает…» гаснет само, как у WhatsApp.
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    QStringList changed;
+    QHash<QString, QHash<QString, Typing> >::iterator c = typing_.begin();
+    while (c != typing_.end()) {
+        QHash<QString, Typing>::iterator w = c.value().begin();
+        bool any = false;
+        while (w != c.value().end()) {
+            if (now - w.value().since >= typingTimeoutMs_) {
+                w = c.value().erase(w);
+                any = true;
+            } else {
+                ++w;
+            }
+        }
+        if (any)
+            changed.append(c.key());
+        if (c.value().isEmpty())
+            c = typing_.erase(c);
+        else
+            ++c;
+    }
+    for (int i = 0; i < changed.size(); ++i)
+        updateTyping(changed.at(i));
+    if (typing_.isEmpty())
+        typingSweep_.stop();
+}
+
+void WaSession::clearTyping()
+{
+    // Подписки на присутствие живут, пока живо соединение: «пауза» после
+    // разрыва уже не придёт.
+    const QStringList chats = typing_.keys();
+    typing_.clear();
+    typingSweep_.stop();
+    for (int i = 0; i < chats.size(); ++i)
+        updateTyping(chats.at(i));
 }
 
 // ----- команды -----
@@ -427,7 +711,7 @@ void WaSession::requestCode()
         if (c >= QLatin1Char('0') && c <= QLatin1Char('9'))
             digits += c;
     }
-    if (digits.size() < 8) {
+    if (digits.size() < 7) {
         if (!pairingCode_.isEmpty()) {
             pairingCode_.clear();
             Q_EMIT pairingCodeChanged();
@@ -511,9 +795,11 @@ void WaSession::toggleRead(const QString &jid)
         archived_->setUnread(jid, 0);
         updateUnreadMark();
         WaSession *self = this;
-        client_->markRead(jid, this, [self](const Reply &r) {
+        client_->markRead(jid, this, [self, jid](const Reply &r) {
             if (!r.ok)
                 self->report(QStringLiteral("прочитано"), r.error);
+            else
+                self->chatRead(jid);
         });
         return;
     }
@@ -570,8 +856,17 @@ QString WaSession::errorSuffix() const
 
 void WaSession::onState(const QString &state)
 {
+    const bool open = state == QLatin1String("open");
+    // Код QR и код привязки живут, пока живо их соединение: со старым на
+    // телефоне ничего не выйдет (WaClient код уже убрал).
+    const bool connectionChanged = state == QLatin1String("connecting") || state == QLatin1String("waiting")
+                                || state == QLatin1String("closed") || state == QLatin1String("stopped");
+    // «печатает…» после разрыва не погаснет само: «паузы» уже не будет.
+    if (!open)
+        clearTyping();
+
     // Плашка главной (MainPage.OnState): только то, что требует нажатия.
-    if (state == QLatin1String("open")) {
+    if (open) {
         setBanner(QString());
     } else if (state == QLatin1String("connecting")) {
         // На телефоне - точки в системной строке, как у официального клиента.
@@ -590,27 +885,73 @@ void WaSession::onState(const QString &state)
         setLoginStatus(QStringLiteral("Нет связи с сервером, повтор…") + errorSuffix());
         setNetworkHint(true);
     } else if (state == QLatin1String("closed")) {
-        setLoginStatus(QStringLiteral("Соединение закрыто") + errorSuffix());
+        // Коды кончились, пока никто не смотрел (ядро ждёт): новые - по нажатию
+        // или когда приложение снова впереди.
+        if (client_->stateReason() == 408 && !client_->isRegistered())
+            setLoginStatus(QStringLiteral("Код устарел — нажмите на него, чтобы получить новый."));
+        else
+            setLoginStatus(QStringLiteral("Соединение закрыто") + errorSuffix());
     } else if (state == QLatin1String("logged_out")) {
-        setLoginStatus(QStringLiteral("Устройство отвязано. Ждём новый код…"));
-        Q_EMIT qrChanged();
-    } else if (state == QLatin1String("open")) {
-        Q_EMIT qrChanged();
+        setLoginStatus(loggedOutText(client_->stateReason(), client_->stateError()));
     }
+    if (open || connectionChanged || state == QLatin1String("logged_out")) {
+        Q_EMIT qrChanged();
+        if (!pairingCode_.isEmpty()) {
+            pairingCode_.clear();
+            Q_EMIT pairingCodeChanged();
+        }
+    }
+    // Код просить можно, только пока не вошли.
+    Q_EMIT canRequestCodeChanged();
 
-    if (state != QLatin1String("open"))
+    if (!open)
         historyProgress_ = -1;
     updateTray();
     Q_EMIT stateChanged();
 
-    if (state == QLatin1String("open")) {
+    if (open) {
         // Изменений «с такого-то места» у ядра нет: после (пере)подключения
         // список перечитывается, а неудавшиеся аватарки спрашиваются снова.
         avatars_->retryFailed();
         reloadChats();
         Q_EMIT opened();
     } else if (state == QLatin1String("logged_out")) {
+        onLoggedOut();
         Q_EMIT loggedOut();
+    }
+}
+
+void WaSession::onLoggedOut()
+{
+    // Отвязанной учётной записи больше нет: её списки, отметка «ждут ответа»,
+    // «печатает…», память о неудачных фото и уведомления уходят сразу (ядро
+    // своё уже стёрло), а не когда войдут снова - может быть, другим номером.
+    notifyTimer_.stop();
+    pendingNotify_.clear();
+    pendingOrder_.clear();
+    notified_.clear();
+    Q_EMIT notificationsCleared();
+    clearTyping();
+    photosFailed_.clear();
+    avatars_->retryFailed();
+    if (!search_.isEmpty()) {
+        search_.clear();
+        Q_EMIT searchChanged();
+    }
+    reloadChats();
+    if (contactsLoaded_)
+        loadContacts();
+    const QString error = client_->stateError();
+    if (error == QLatin1String("logout-local")) {
+        // Телефону не сказали: убрать устройство из «Связанных устройств»
+        // может только человек.
+        Log::write(QStringLiteral("app"), QStringLiteral("выход: телефон не ответил, стёрто только здесь"));
+        Q_EMIT failed(QStringLiteral("Вы вышли"),
+                      QStringLiteral("Телефон не ответил: удалите это устройство в «Связанных устройствах» на телефоне."));
+    } else if (error != QLatin1String("logout")) {
+        // Не свой выход: человек вдруг на странице входа - почему, говорим
+        // один раз (а страница входа держит это в своей строке).
+        Q_EMIT failed(QStringLiteral("Нужно войти снова"), loggedOutReason(client_->stateReason()));
     }
 }
 
@@ -635,11 +976,16 @@ void WaSession::onMe()
 
 void WaSession::onChat(const QJsonObject &o)
 {
-    if (o.isEmpty() || !trimmedSearch().isEmpty())
-        return;     // показана выборка поиска, а не весь список
+    if (o.isEmpty())
+        return;
     const ChatRow row = ChatRow::fromJson(o);
     if (row.jid.isEmpty())
         return;
+    // Прочитан здесь или на телефоне - и во время поиска тоже.
+    const ChatRow *old = findChat(row.jid);
+    noteUnread(row.jid, old ? old->unread : 0, row.unread);
+    if (!trimmedSearch().isEmpty())
+        return;     // показана выборка поиска, а не весь список
     const bool known = chats_->contains(row.jid) || archived_->contains(row.jid);
     if (!known && row.ts == 0 && !row.group)
         return;     // пустой, без единого сообщения
@@ -660,19 +1006,23 @@ void WaSession::onPresence(const QString &chat, const QJsonArray &presences)
     if (!row)
         return;
     const bool group = row->group;
-    QString typing;
+    // По участнику (Sup, ConversationPage): «пауза» одного в группе не гасит
+    // «печатает…» другого.
     for (int i = 0; i < presences.size(); ++i) {
         const QJsonObject p = presences.at(i).toObject();
         const QString state = json::str(p, "state");
-        const QString who = json::str(p, "jid");
+        QString who = json::str(p, "jid");
+        if (who.isEmpty())
+            who = chat;
         if (state == QLatin1String("composing"))
-            typing = group ? text::Names::get(who) + QStringLiteral(" печатает…") : QStringLiteral("печатает…");
+            setTyping(chat, who, group ? text::Names::get(who) + QStringLiteral(" печатает…") : QStringLiteral("печатает…"));
         else if (state == QLatin1String("recording"))
-            typing = group ? text::Names::get(who) + QStringLiteral(" записывает…")
-                           : QStringLiteral("записывает голосовое…");
+            setTyping(chat, who, group ? text::Names::get(who) + QStringLiteral(" записывает…")
+                                       : QStringLiteral("записывает голосовое…"));
+        else
+            setTyping(chat, who, QString());
     }
-    chats_->setTyping(chat, typing);
-    archived_->setTyping(chat, typing);
+    updateTyping(chat);
 }
 
 void WaSession::onHistory(const QJsonObject &e)

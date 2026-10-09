@@ -73,14 +73,35 @@ WA_API void WA_CALL wa_client_destroy(wa_client *client);
 WA_API int WA_CALL wa_client_start(wa_client *client);
 /* Ends the connection and stops reconnecting. */
 WA_API void WA_CALL wa_client_stop(wa_client *client);
-/* Skips the reconnect back-off (e.g. the network came back). */
+/* The person asked to connect (a tap, refresh, new network settings): the
+ * back-off starts over and a 'waiting' or 'closed' state retries now. Asked
+ * while connecting or connected it changes nothing later. Never blocks. */
 WA_API void WA_CALL wa_client_reconnect_now(wa_client *client);
-/* Logs this device out and wipes the auth state and the store. */
+/* The network came back or the app resumed: a pending retry ('waiting')
+ * goes now, from the first delay. A 'closed' session stays closed (440: the
+ * session was opened elsewhere - taking it back would kick that one). Never
+ * blocks. */
+WA_API void WA_CALL wa_client_network_up(wa_client *client);
+/* foreground: the app is in front (its window visible and active);
+ * show_online: contacts may see us "online" (the app's setting). The account
+ * is "available" only while both hold, "unavailable" otherwise - sent at
+ * once on an open connection and again by every new one. In front also lets
+ * the login QR codes keep rotating: a 'closed' state after codes expired
+ * unseen (408) ends when the app comes to front. Never blocks. */
+WA_API void WA_CALL wa_client_set_foreground(wa_client *client, int foreground, int show_online);
+/* Logs this device out and wipes the auth state and the store. Not
+ * connected, it connects first (up to 20 s) to tell WhatsApp. Returns 0 when
+ * WhatsApp was told (the phone drops this device), 1 when it was not reached
+ * and the device was wiped here only (the phone still lists it), -1 on
+ * failure. Blocks up to ~35 s. */
 WA_API int WA_CALL wa_client_logout(wa_client *client);
-/* Whether an auth state with a registered account exists. */
+/* Whether this device is paired with a phone (creds.registered - not merely
+ * the number a pairing-code request writes). */
 WA_API int WA_CALL wa_client_is_registered(wa_client *client);
 
-/* Pairing code instead of the QR (digits with country code). */
+/* Pairing code instead of the QR (digits with country code, at least 7).
+ * Waits (up to 20 s) for the connection's first QR code, connecting at once
+ * if the loop was waiting or closed. Refused once paired or connected. */
 WA_API char *WA_CALL wa_request_pairing_code(wa_client *client, const char *phone, int *len);
 
 /*

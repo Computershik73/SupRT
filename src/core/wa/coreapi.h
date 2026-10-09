@@ -42,6 +42,7 @@ namespace wa {
     X(wa_set_proxy_url) X(wa_set_proxy) X(wa_set_tls_backend) X(wa_network_info) \
     X(wa_client_create) X(wa_client_destroy) X(wa_client_start) X(wa_client_stop) \
     X(wa_client_reconnect_now) X(wa_client_logout) X(wa_client_is_registered) \
+    X(wa_client_network_up) X(wa_client_set_foreground) \
     X(wa_request_pairing_code) X(wa_next_event) \
     X(wa_get_chats) X(wa_get_chat) X(wa_get_messages) X(wa_get_message) X(wa_get_me) \
     X(wa_get_contact) X(wa_get_group) X(wa_get_contacts) X(wa_on_whatsapp) \

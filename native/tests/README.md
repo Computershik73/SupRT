@@ -66,11 +66,12 @@ Two things the test programs need that WaCore.dll does for itself:
 
 ## Results
 
-MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 19/19 ctest entries pass:
+MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 20/20 ctest entries pass:
 
 | ctest     | program                  | tests | result                       |
 |-----------|--------------------------|------:|------------------------------|
 | wacore    | wacore_tests             |    28 | 28 passed                    |
+| wacore_session | wacore_session_tests |  27 | 27 passed (~25 s)            |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
 | curve     | test_curve               |     5 | 5 passed                     |
@@ -288,3 +289,50 @@ reason), so they are tested without a socket.
   working again); reactions gone with a deleted chat; an empty subject
   keeping a group's name; contact renames reported; reads during a batch
   of 2000 rows on another thread answered before its commit.
+
+## WaCore session tests (wacore_session_tests.cpp)
+
+A program of its own (`wacore_session_tests`, ctest `wacore_session`, about
+25 s): WaCore's connection loop, built on the same `wacore_static` as
+`wacore_tests`, plus IXWebSocket for BaileysCPP's fake WhatsApp server
+(`third_party/BaileysCPP/tests/fake_wa_server.h`, the one `test_e2e` uses).
+Every connection goes to 127.0.0.1; the client gets the server's URL and
+certificate root through `ClientOptions::configure` (tests only, not in the C
+API), `fetchVersion = false`, and the server answers the pre-key count with
+200 so that no login uploads 812 keys.
+
+- **Policy** - `policy::decide()` and friends, ported from Sup's
+  `tests/tst_session.cpp`: the backoff (0, 1 s, 2 s, 4 s ... 60 s), 401/403/
+  411/419 wipe a paired session with three different texts, the same codes on
+  a registration back off with a new identity and stop after three, 440
+  stops (hard), 515 at once, 405 re-fetches the version and backs off (paired
+  or not, never stops), a drop waits 1 s and not 0, an exception is a
+  failure, an expired QR gives fresh codes while the app is in front (up to
+  three rounds) and stops softly otherwise, a failed Noise handshake retries
+  up to five times, "error in pairing" stops; `isPaired` (registered, the ADV
+  account, a Signal identity or a LID - not creds.me) and
+  `isPairingLeftover`.
+- **Pairing** - an auth folder with only the creds.me of a pairing-code
+  request: `registered()` false, `me()` and `wa_get_me` `null`,
+  `wa_client_is_registered` 0, and the next connection is a registration
+  (the fake server gets a registration payload, not a login); a paired one is
+  registered with its name; a code is refused on a paired account and
+  creds.json stays byte for byte, fewer than 7 digits are refused; a code
+  asked right after start waits for the connection's first QR.
+- **Loop** - a real `wacore::Client` against the fake server: 440 stays
+  closed through `networkUp`, the foreground and a `reconnectNow` asked
+  while connected, until `reconnectNow`; a dropped connection backs off from
+  1 s, an unreachable server grows it (1, 2, 4 s) and `networkUp` cuts it
+  short, an open resets it; 405 is `waiting`, never `closed`; 401 wipes with
+  its text and gives a QR; logout when open tells WhatsApp
+  (`remove-companion-device`, `error` `logout`); logout while closed
+  connects first, with no `open` for the app; logout with WhatsApp out of
+  reach gives up after `logoutConnectMs` (1.5 s here) and returns 1
+  (`logout-local`); the account's presence: BaileysCPP's own on open carries
+  the foreground ("unavailable" from the background), then each change once,
+  the setting off is never "available", every new connection sends the
+  current one again; QR codes stop after one round in the background (408
+  `QR code expired`, not woken by the network) and come back with the
+  foreground, three rounds in front; an exception thrown inside an attempt is
+  a `waiting` and the next attempt opens; a garbled server hello is a
+  `waiting` 500 and is retried.

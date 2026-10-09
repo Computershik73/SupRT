@@ -24,6 +24,8 @@ namespace WhatsApp
     private:
         void OnLoaded(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnNetworkSettings(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        // Нажали на код: коды кончились («закрыто») - новые.
+        void OnQrTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
         // Уже связано и соединено - на главную, вход из истории убрать.
         void leaveIfSignedIn();
     };

@@ -42,11 +42,42 @@ void show(const QString &chat, const QString &title, const QString &text)
     }
 }
 
+QString describe(Exception ^e)
+{
+    return QStringLiteral("0x") + QString::number(quint32(e->HResult), 16) + QLatin1Char(' ')
+         + qx::str(e->Message).simplified();
+}
+
+// Уведомление чата - прочь из центра уведомлений (тот же Tag и Group, что у
+// show). ToastNotificationHistory есть и на 8.1, и на Windows 10.
+void clear(const QString &chat)
+{
+    try {
+        ToastNotificationManager::History->Remove(qx::str(tagFor(chat)), L"messages");
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("уведомление не убралось"), describe(e));
+    }
+}
+
+void clearAll()
+{
+    try {
+        ToastNotificationManager::History->Clear();
+        wa::Log::write(QStringLiteral("app"), QStringLiteral("уведомления убраны"));
+    } catch (Exception ^e) {
+        wa::Log::fail(QStringLiteral("app"), QStringLiteral("уведомления не убрались"), describe(e));
+    }
+}
+
 } // namespace
 
 void attach(wa::WaSession *session)
 {
     QObject::connect(session, &wa::WaSession::notifyMessage, &show);
+    // Прочитан здесь или на телефоне - его уведомление больше не нужно;
+    // выход и отвязка - ни одно (Sup: notifier.clear / clearAll).
+    QObject::connect(session, &wa::WaSession::notificationCleared, &clear);
+    QObject::connect(session, &wa::WaSession::notificationsCleared, &clearAll);
 }
 
 QString launchArgument(const QString &chat)

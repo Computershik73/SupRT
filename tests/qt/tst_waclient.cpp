@@ -223,21 +223,35 @@ void TestWaClient::stateEvents()
     QTRY_COMPARE(states.count(), 3);
     QCOMPARE(c->stateReason(), 428);
     QCOMPARE(c->stateError(), QStringLiteral("cannot resolve web.whatsapp.com"));
-    QCOMPARE(c->qr(), QStringLiteral("2@abc,def"));        // код живёт до open / logged_out
+    // Код живёт, пока живо его соединение: разрыв - и он мёртв (Sup: qr
+    // очищается на каждом новом соединении и каждом закрытии).
+    QCOMPARE(c->qr(), QString());
+    fake::push(qr);
+    QTRY_COMPARE(qrs.count(), 2);
+    QTRY_COMPARE(states.count(), 4);
+    fake::push(testutil::stateEvent(QStringLiteral("connecting"), 0, QString()));
+    QTRY_COMPARE(states.count(), 5);
+    QCOMPARE(c->qr(), QString());
+    fake::push(qr);
+    QTRY_COMPARE(states.count(), 6);
+    fake::push(testutil::stateEvent(QStringLiteral("closed"), 408, QStringLiteral("QR code expired")));
+    QTRY_COMPARE(states.count(), 7);
+    QCOMPARE(c->qr(), QString());
+    states.clear();
 
     fake::push(testutil::event(QStringLiteral("paired")));
     QTRY_COMPARE(paired.count(), 1);
     QVERIFY(c->isRegistered());
 
     fake::push(testutil::stateEvent(QStringLiteral("open"), 0, QString()));
-    QTRY_COMPARE(states.count(), 4);
+    QTRY_COMPARE(states.count(), 1);
     QVERIFY(c->isOpen());
     QCOMPARE(c->qr(), QString());
     QCOMPARE(c->stateReason(), 0);
     QCOMPARE(c->stateError(), QString());
 
     fake::push(testutil::stateEvent(QStringLiteral("logged_out"), 401, QString()));
-    QTRY_COMPARE(states.count(), 5);
+    QTRY_COMPARE(states.count(), 2);
     QVERIFY(!c->isRegistered());
     QVERIFY(!c->isOpen());
 
@@ -540,13 +554,33 @@ void TestWaClient::reconnectIsImmediate()
     QTRY_COMPARE(::fake_held_calls("wa_send_media"), 2);
     c->reconnectNow();
     QCOMPARE(fake::count("wa_client_reconnect_now"), 1);      // сразу, этим вызовом
+    // Так же «сеть вернулась» и «впереди ли приложение»: отметка ядру, не
+    // очередь (две очереди действий переставили бы «в сети» и «не в сети»).
+    c->networkUp();
+    QCOMPARE(fake::count("wa_client_network_up"), 1);
+    c->setForeground(false, true);
+    c->setForeground(true, false);
+    QCOMPARE(fake::calls("wa_client_set_foreground"), QStringList() << QStringLiteral("0\t1") << QStringLiteral("1\t0"));
     ::fake_hold("wa_send_media", 0);
     QTRY_COMPARE(fake::count("wa_send_media"), 3);
 
     // Без клиента ядра - ничего (и не падает).
     WaClient none;
     none.reconnectNow();
+    none.networkUp();
+    none.setForeground(true, true);
     QCOMPARE(fake::count("wa_client_reconnect_now"), 1);
+    QCOMPARE(fake::count("wa_client_network_up"), 1);
+    QCOMPARE(fake::count("wa_client_set_foreground"), 2);
+
+    // Выход: 0 - WhatsApp сказали, 1 - только здесь (ответ - как есть).
+    fake::answerInt("wa_client_logout", QString(), 1);
+    Reply out;
+    bool done = false;
+    c->logout(c.data(), [&](const Reply &r) { out = r; done = true; });
+    QTRY_VERIFY(done);
+    QVERIFY(out.ok);
+    QCOMPARE(out.value, 1);
 }
 
 void TestWaClient::userMediaDoesNotWaitForPrefetch()

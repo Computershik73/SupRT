@@ -163,8 +163,11 @@ QString lastSeen(qint64 seconds)
         return QStringLiteral("был(а) в ") + hhmm(t);
     if (t.date() == today.addDays(-1))
         return QStringLiteral("был(а) вчера в ") + hhmm(t);
-    return QStringLiteral("был(а) ") + QString::number(t.date().day()) + QLatin1Char(' ')
-         + monthLong(t.date().month());
+    // Время - всегда, как у WhatsApp (и Sup: «dd.MM.yy at hh:mm»); год - если не этот.
+    if (t.date().year() == today.year())
+        return QStringLiteral("был(а) ") + QString::number(t.date().day()) + QLatin1Char(' ')
+             + monthLong(t.date().month()) + QStringLiteral(" в ") + hhmm(t);
+    return QStringLiteral("был(а) ") + t.toString(QStringLiteral("dd.MM.yyyy")) + QStringLiteral(" в ") + hhmm(t);
 }
 
 QString duration(qint64 seconds)

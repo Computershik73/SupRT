@@ -196,9 +196,18 @@ void TestFormats::lastSeen()
     QCOMPARE(text::lastSeen(-1), QStringLiteral("не в сети"));
     QCOMPARE(text::lastSeen(localSecs(today, 9, 5)), QStringLiteral("был(а) в 09:05"));
     QCOMPARE(text::lastSeen(localSecs(today.addDays(-1), 21, 30)), QStringLiteral("был(а) вчера в 21:30"));
-    // Старше вчера - день и месяц, без года (C#: "d MMMM").
-    QCOMPARE(text::lastSeen(localSecs(QDate(2020, 5, 5), 12, 0)), QStringLiteral("был(а) 5 мая"));
-    QCOMPARE(text::lastSeen(localSecs(QDate(2020, 12, 31), 12, 0)), QStringLiteral("был(а) 31 декабря"));
+    // Старше вчера - день, месяц и время (как у WhatsApp и Sup); не этот год - и год.
+    const QDate older = today.addDays(-3);
+    if (older.year() == today.year()) {
+        QCOMPARE(text::lastSeen(localSecs(older, 14, 5)),
+                 QStringLiteral("был(а) ") + QString::number(older.day()) + QLatin1Char(' ')
+                     + text::longDate(older).section(QLatin1Char(' '), 1, 1) + QStringLiteral(" в 14:05"));
+    }
+    QCOMPARE(text::lastSeen(localSecs(QDate(2020, 5, 5), 12, 0)), QStringLiteral("был(а) 05.05.2020 в 12:00"));
+    QCOMPARE(text::lastSeen(localSecs(QDate(2020, 12, 31), 23, 59)), QStringLiteral("был(а) 31.12.2020 в 23:59"));
+    const QDate thisYear(today.year(), 1, 1);
+    if (thisYear < today.addDays(-1))
+        QCOMPARE(text::lastSeen(localSecs(thisYear, 9, 0)), QStringLiteral("был(а) 1 января в 09:00"));
 }
 
 void TestFormats::duration_data()

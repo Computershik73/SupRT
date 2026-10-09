@@ -173,9 +173,22 @@ void WA_CALL wa_client_reconnect_now(wa_client* c) {
   if (c) guardInt([&] { c->impl->reconnectNow(); });
 }
 
+// ---- connection: network and foreground (never block) ----
+
+void WA_CALL wa_client_network_up(wa_client* c) {
+  if (c) guardInt([&] { c->impl->networkUp(); });
+}
+
+void WA_CALL wa_client_set_foreground(wa_client* c, int foreground, int show_online) {
+  if (c) guardInt([&] { c->impl->setForeground(foreground != 0, show_online != 0); });
+}
+
 int WA_CALL wa_client_logout(wa_client* c) {
   if (!c) return -1;
-  return guardInt([&] { c->impl->logout(); });
+  int told = -1;
+  if (guardInt([&] { told = c->impl->logout(); }) != 0) return -1;
+  if (told < 0) setError("the client stopped during the logout");
+  return told;
 }
 
 int WA_CALL wa_client_is_registered(wa_client* c) {

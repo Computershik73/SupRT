@@ -71,6 +71,8 @@
                 <ToggleSwitch Header="загружать фото сразу" IsOn="{Binding autoPhotos, Mode=TwoWay}" />
                 <ToggleSwitch Header="движущиеся стикеры" IsOn="{Binding animateStickers, Mode=TwoWay}" />
                 <ToggleSwitch Header="показывать «в сети»" IsOn="{Binding showOnline, Mode=TwoWay}" />
+                <TextBlock Style="{StaticResource HintStyle}" Margin="0,-8,0,0"
+                           Text="Только пока приложение на экране: иначе телефон перестаёт показывать свои уведомления." />
                 <ToggleSwitch Header="вся история при входе" IsOn="{Binding fullHistory, Mode=TwoWay}" />
                 <TextBlock Style="{StaticResource HintStyle}" Margin="0,-8,0,0"
                            Text="Телефон пришлёт всю переписку, а не последние месяцы. Действует со следующего входа по QR-коду. Более старое в любом чате можно подгрузить и так — прокруткой вверх." />

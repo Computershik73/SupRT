@@ -383,6 +383,16 @@ WA_API void WA_CALL wa_client_reconnect_now(wa_client *)
     record("wa_client_reconnect_now", std::string());
 }
 
+WA_API void WA_CALL wa_client_network_up(wa_client *)
+{
+    record("wa_client_network_up", std::string());
+}
+
+WA_API void WA_CALL wa_client_set_foreground(wa_client *, int foreground, int show_online)
+{
+    record("wa_client_set_foreground", join(num(foreground), num(show_online)));
+}
+
 WA_API int WA_CALL wa_client_logout(wa_client *)
 {
     return integer("wa_client_logout", std::string(), 0);

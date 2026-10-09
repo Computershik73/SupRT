@@ -239,10 +239,11 @@ void SettingsView::setAnimateStickers(bool on)
 
 void SettingsView::setShowOnline(bool on)
 {
-    // Ядру - при следующем запуске (markOnline в параметрах клиента).
+    // Ядру - сразу: «в сети» только пока приложение впереди и это разрешено.
     if (!settings() || on == showOnline())
         return;
     settings()->setShowOnline(on);
+    session_->applyPresence();
     Q_EMIT togglesChanged();
 }
 
@@ -281,7 +282,11 @@ void SettingsView::logout()
             Q_EMIT self->alert(QStringLiteral("Не вышло"), r.error);
             return;
         }
-        Log::write(QStringLiteral("app"), QStringLiteral("выход: устройство отвязано"));
+        // 1 - WhatsApp не ответил за 20 с: стёрто только здесь. Что делать на
+        // телефоне, скажет сессия (событие logged_out дошло раньше ответа, а
+        // эта страница к тому времени, может быть, уже ушла).
+        Log::write(QStringLiteral("app"), r.value == 1 ? QStringLiteral("выход: только здесь, телефону не сказали")
+                                                       : QStringLiteral("выход: устройство отвязано"));
         Q_EMIT self->loggedOut();
     });
 }
