@@ -66,12 +66,13 @@ Two things the test programs need that WaCore.dll does for itself:
 
 ## Results
 
-MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 20/20 ctest entries pass:
+MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 21/21 ctest entries pass:
 
 | ctest     | program                  | tests | result                       |
 |-----------|--------------------------|------:|------------------------------|
 | wacore    | wacore_tests             |    28 | 28 passed                    |
-| wacore_session | wacore_session_tests |  27 | 27 passed (~25 s)            |
+| wacore_session | wacore_session_tests |  29 | 29 passed (~28 s)            |
+| wacore_media | wacore_media_tests    |     5 | 5 passed (< 1 s)             |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
 | curve     | test_curve               |     5 | 5 passed                     |
@@ -82,7 +83,7 @@ MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 20/20 ctest entries pass:
 | noise     | test_noise               |     2 | 2 passed                     |
 | creds     | test_creds               |     3 | 3 passed                     |
 | validate  | test_validate_connection |     4 | 4 passed                     |
-| e2e       | test_e2e                 |    24 | 24 passed (~42 s)            |
+| e2e       | test_e2e                 |    25 | 25 passed (~68 s)            |
 | signal    | test_signal              |    13 | 13 passed                    |
 | auth_state| test_auth_state          |     8 | 7 passed, 1 skipped          |
 | repository| test_repository          |    10 | 10 passed                    |
@@ -143,10 +144,10 @@ Windows, the TLS provider) and to WP8.1, and test it. The whole series
 | 0015 | the request body in 64 KiB pieces, each with its own deadline (one deadline over the whole body failed slow uploads); `HttpOptions::onSent`, `SendMessageOptions::onUploadProgress`; a throwing callback stops the upload: WaError 499, no other host, no media_conn query | `Net.HttpUploadsInPiecesEachWithItsOwnDeadline`, `E2E.SendsDownloadsAndReuploadsMedia` |
 | 0016 | `MediaDownloadOptions::onReceived` (encrypted bytes as they arrive, before the 64 KiB hold-back); a throwing callback stops the download with its own exception; `utils::mediaDownloadUrl` | `Net.MediaDownloadProgressCountsTheNetworkAndCanStopIt`, `Media.DownloadUrlPrefersAMediaHostUrl`, `E2E.SendsDownloadsAndReuploadsMedia` |
 | 0017 | `HttpOptions::keepAlive` (a process-wide pool, never freed; 25 s idle; reuse only for GET/HEAD/`idempotent`, sent again on a new connection when the kept one is gone; a body only on one idle < 10 s; 10 s first-line wait on a kept one), `HttpOptions::idempotent`, `utils::closeIdleConnections()`; on for media downloads and `WASocket::httpOptions()` | `Net.HttpKeepAlive*` (Sup's five + TLS, POST x20, plain POST, silent connection), `Net.HttpCloseIdleConnections`, `E2E.SendsDownloadsAndReuploadsMedia` (uploads and downloads in turn) |
-| 0018 | `WASocket::logout` waits up to 10 s for the answer to remove-companion-device | `E2E.LogoutWaitsForTheRemoveCompanionDeviceAnswer` |
-| 0019 | `Config::keepAliveIntervalMs = 0` (the app pings), `sendKeepAlive()`, `sinceLastReceived()`; ours: `probeConnection(timeout)` | `E2E.KeepAliveDrivenFromOutside`, `E2E.ProbeEndsASilentConnection` |
+| 0018 | `WASocket::logout` waits up to 10 s for the answer to remove-companion-device; once the request is out the close is 401 / Exit whatever ends the connection meanwhile (`loggingOut_`, honoured by `end()`); a request that could not be sent throws 428 and keeps the close as it was | `E2E.LogoutWaitsForTheRemoveCompanionDeviceAnswer`, `E2E.LogoutStandsWhateverClosesTheConnection` (the server drops the WebSocket on it: `FakeWaServer::closeHook`; ended as lost meanwhile; closed before) |
+| 0019 | `Config::keepAliveIntervalMs = 0` (the app pings), `sendKeepAlive()`, `sinceLastReceived()`; ours: `probeConnection(timeout)` - any frame received after the probe started counts as alive (a pong queued behind a backlog) | `E2E.KeepAliveDrivenFromOutside`, `E2E.ProbeEndsASilentConnection` (other stanzas and a pong after the timeout: alive; silence: 408) |
 | 0020 | a media 403 judged by the server's clock (`WASocket::serverNowSeconds()`), and on a link without `oe` taken as gone (`utils::mediaGoneFromCdn`) | `Media.ReuploadNeededForGoneOrExpiredLinks`, `E2E.SendsDownloadsAndReuploadsMedia` (the server's clock a week ahead) |
-| 0021 | app state StickerAction -> `StickerActionUpdate` (with `removed` for a REMOVE mutation; `ChatMutation::operation`) | `AppState.StickerActionsEmitStickerActionUpdate`, `E2E.SyncsAppStateHistoryPresenceAndSettings` |
+| 0021 | app state StickerAction -> `StickerActionUpdate` (with `removed` for a REMOVE mutation, whose `action` still holds the removed sticker; `action` empty only without a value; `ChatMutation::operation`) | `AppState.StickerActionsEmitStickerActionUpdate`, `E2E.SyncsAppStateHistoryPresenceAndSettings` |
 
 Windows notes from these tests:
 
@@ -328,11 +329,46 @@ API), `fetchVersion = false`, and the server answers the pre-key count with
   (`remove-companion-device`, `error` `logout`); logout while closed
   connects first, with no `open` for the app; logout with WhatsApp out of
   reach gives up after `logoutConnectMs` (1.5 s here) and returns 1
-  (`logout-local`); the account's presence: BaileysCPP's own on open carries
-  the foreground ("unavailable" from the background), then each change once,
-  the setting off is never "available", every new connection sends the
-  current one again; QR codes stop after one round in the background (408
-  `QR code expired`, not woken by the network) and come back with the
-  foreground, three rounds in front; an exception thrown inside an attempt is
-  a `waiting` and the next attempt opens; a garbled server hello is a
-  `waiting` 500 and is retried.
+  (`logout-local`); a connection that drops on the `remove-companion-device`
+  itself is still a logout told to WhatsApp (0, `logout`, no `waiting` in
+  between: BaileysCPP closes such a socket as 401), and so is one whose
+  request is out but unanswered when `logoutConnectMs` (4 s here) runs out -
+  Client::logout ends it, and the close is 401, not the local wipe (the
+  latter fails deterministically without patch 0018's `loggingOut_`; the
+  drop, a race between two closes, only mostly); the account's presence:
+  BaileysCPP's own on open carries the foreground ("unavailable" from the
+  background), then each change once, the setting off is never "available",
+  every new connection sends the current one again; QR codes stop after one
+  round in the background (408 `QR code expired`, not woken by the network)
+  and come back with the foreground, three rounds in front; an exception
+  thrown inside an attempt is a `waiting` and the next attempt opens; a
+  garbled server hello is a `waiting` 500 and is retried.
+
+## WaCore media tests (wacore_media_tests.cpp)
+
+A program of its own (`wacore_media_tests`, ctest `wacore_media`, under a
+second): `Client::readStream` (`wa_stream_read`, video playback) and
+`Client::downloadMedia` against a local HTTP server scripted per request
+(BaileysCPP's `tests/net_test_util.h` `TcpServer`: the whole answer, a body
+cut after n bytes, or an HTTP error; `Range` honoured, `Connection: close`),
+serving a file encrypted by `utils::encryptMedia`; the connected cases use
+the fake WhatsApp server as `wacore_session_tests` does. All on 127.0.0.1.
+
+- **Stream** - a range cut after ~300 KB (BaileysCPP's 500 since patch
+  0014) returns the bytes that came, equal to the file at that offset, with
+  no second request, and the next read from there gets the rest; a cut
+  before any byte reached the buffer (within BaileysCPP's 64 KiB hold-back)
+  is retried once and that read is whole, two such cuts are the 500 after
+  exactly two requests; 404, a 403 on a link without `oe` and a 403 past
+  `oe` ask the phone for a re-upload at once (not connected here: "not
+  connected"), a 403 on a link whose `oe` has not passed is retried once and
+  is then the 403; with the fake server's clock a week ahead, a link valid by
+  this PC's clock is expired - connected, the phone gets a re-upload request
+  (a `server-error` receipt; its "no such media" answer is the error), and
+  after a 440 closed the connection the offset that login gave still decides.
+- **Download** - a download cut mid-file fails with the 500 and leaves no
+  `<file>.part` in `media\`; the next, whole, leaves only the file.
+
+Each case fails on the code before this change (checked by turning the
+change off: the cut read failed whole, nothing was retried, the device's
+clock decided, the `.part` stayed).

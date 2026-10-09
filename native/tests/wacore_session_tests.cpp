@@ -682,6 +682,82 @@ TEST(Loop, LogoutOfflineGivesUpAndSaysSo) {
   EXPECT_GE(w.log("logged out here only", m), 0);
 }
 
+// The connection drops on the remove-companion-device itself. BaileysCPP
+// (patch 0018) ends a socket whose logout request is out as 401 whatever
+// closes it, so this is a logout told to WhatsApp at once - not a 428 that
+// reconnects with the session kept, logs out again into the same drop and
+// ends in a local wipe at the deadline.
+TEST(Loop, LogoutStandsWhenTheConnectionDropsOnIt) {
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::Client c(dir, optionsFor(server, target));
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  {
+    std::lock_guard<std::mutex> lk(server.mtx_);
+    server.closeHook = [](const BinaryNode& n) {
+      return n.tag == "iq" && binary::getChild(n, "remove-companion-device") != nullptr;
+    };
+  }
+  const size_t m = w.mark();
+  const auto t0 = std::chrono::steady_clock::now();
+  EXPECT_EQ(c.logout(), 0);
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, 10s);
+  EXPECT_TRUE(gotLogoutNode(server));
+  const int out = w.state("logged_out", m, 5s);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).error, "logout");
+  EXPECT_EQ(w.count("state", "waiting", m), 0);  // no reconnect in between
+  EXPECT_FALSE(c.registered());
+  {
+    std::lock_guard<std::mutex> lk(server.mtx_);
+    server.closeHook = nullptr;
+  }
+}
+
+// Connected only to log out, the request out but not answered when
+// logoutConnectMs runs out: Client::logout ends that connection, and as the
+// request is out, the close is 401 - told (0), as BaileysCPP's own 10 s
+// without an answer would have it. Only a request that never went out is a
+// local wipe (LogoutOfflineGivesUpAndSaysSo).
+TEST(Loop, LogoutDeadlineWithTheRequestOutIsTold) {
+  const fs::path dir = testDir();
+  writePaired(dir);
+  wa_test::FakeWaServer server(wa_test::Scenario::Normal);
+  Target target;
+  wacore::ClientOptions o = optionsFor(server, target);
+  o.logoutConnectMs = 4000;
+  wacore::Client c(dir, o);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  server.deliver(streamError(440));
+  ASSERT_GE(w.state("closed"), 0);
+  {
+    std::lock_guard<std::mutex> lk(server.mtx_);
+    server.ignoreHook = [](const BinaryNode& n) {
+      return n.tag == "iq" && binary::getChild(n, "remove-companion-device") != nullptr;
+    };
+  }
+  const size_t m = w.mark();
+  const auto t0 = std::chrono::steady_clock::now();
+  EXPECT_EQ(c.logout(), 0);
+  EXPECT_LT(std::chrono::steady_clock::now() - t0, 9s);  // the deadline, not BaileysCPP's 10 s
+  EXPECT_TRUE(gotLogoutNode(server));
+  const int out = w.state("logged_out", m, 5s);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).error, "logout");
+  EXPECT_EQ(w.count("state", "open", m), 0);
+  EXPECT_FALSE(c.registered());
+  {
+    std::lock_guard<std::mutex> lk(server.mtx_);
+    server.ignoreHook = nullptr;
+  }
+}
+
 TEST(Loop, PresenceFollowsTheForeground) {
   const fs::path dir = testDir();
   writePaired(dir);

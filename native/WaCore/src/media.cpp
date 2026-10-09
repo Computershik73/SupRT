@@ -112,6 +112,17 @@ std::string Client::downloadMedia(const std::string& chat, const std::string& id
   const fs::path file = fileIn(dir, safeFileName(id) + extensionFor(row));
   fs::path tmp = file;
   tmp += ".part";
+  // A download that fails (not connected, a dropped connection, a bad MAC, a
+  // full disk) leaves no "<file>.part" behind in media\; after the rename
+  // there is nothing left to remove. Declared before the stream below, so the
+  // file is closed first.
+  struct DropPart {
+    fs::path path;
+    ~DropPart() {
+      std::error_code ec;
+      fs::remove(path, ec);
+    }
+  } dropPart{tmp};
 
   auto s = socket();
   {
@@ -218,13 +229,19 @@ int Client::readStream(Stream& st, uint64_t offset, uint8_t* buffer, int count) 
   const uint64_t end = std::min<uint64_t>(st.size, offset + static_cast<uint64_t>(count));
   std::lock_guard<std::mutex> lk(st.mtx);
 
+  // Bytes of this read already in `buffer`. A range cut short (a dropped
+  // connection, a proxy reset) fails with BaileysCPP's network error (500),
+  // but what came before is right - a range has no MAC to check, and only
+  // decrypted bytes reach the sink: a short read, and the reader asks for the
+  // rest from where it ends (as before patch 0014 made the cut an error).
+  size_t got = 0;
   auto attempt = [&](const wa::WAMessage& msg) -> int {
     const wa::utils::MediaContent media = wa::utils::assertMediaContent(msg.message());
     wa::utils::MediaDownloadOptions o;
     o.startByte = offset;
     o.endByte = end;
     o.proxy = net::proxyUrl();  // tlsCaFile empty: the embedded roots
-    size_t got = 0;
+    got = 0;
     const size_t want = static_cast<size_t>(end - offset);
     wa::utils::downloadContentFromMessage(media.downloadable, media.mediaType,
                                           [&](const uint8_t* d, size_t n) {
@@ -235,17 +252,45 @@ int Client::readStream(Stream& st, uint64_t offset, uint8_t* buffer, int count) 
                                           o);
     return static_cast<int>(got);
   };
+  // Gone from the CDN, by the rule downloadMediaMessage uses
+  // (utils::mediaGoneFromCdn: 404/410, a 403 past the link's `oe` or on a
+  // link without one) and by the server's clock - a phone's own can be far
+  // off: the open socket's, else the offset its last login gave.
+  auto gone = [&](const wa::WaError& e) {
+    std::shared_ptr<Socket> s;
+    {
+      std::lock_guard<std::mutex> sl(sockMtx_);
+      if (sock_ && open_) s = sock_;
+    }
+    return wa::utils::mediaGoneFromCdn(e.statusCode, e.data, s ? s->serverNowSeconds() : serverNow());
+  };
 
-  try {
-    return attempt(st.message);
-  } catch (const wa::WaError& e) {
-    if (e.statusCode != 403 && e.statusCode != 404 && e.statusCode != 410) throw;
+  for (int tries = 0;; ++tries) {
+    try {
+      return attempt(st.message);
+    } catch (const wa::WaError& e) {
+      if (got > 0) return static_cast<int>(got);
+      if (gone(e)) break;
+      if (tries > 0) throw;
+      wa::log::info(std::string("media stream: ") + e.what() + " (" + std::to_string(e.statusCode) +
+                    "), once more");
+    } catch (const std::exception& e) {
+      if (got > 0) return static_cast<int>(got);
+      if (tries > 0) throw;
+      wa::log::info(std::string("media stream: ") + e.what() + ", once more");
+    }
   }
-  // Expired on the CDN: the phone uploads it again (once per stream).
+  // Gone from the CDN: the phone uploads it again; the reads after this one
+  // use the new link.
   auto s = socket();
   const wa::WAMessage fresh = s->updateMediaMessage(st.message);
   st.message = forDownload(fresh);
-  return attempt(st.message);
+  try {
+    return attempt(st.message);
+  } catch (const std::exception&) {
+    if (got > 0) return static_cast<int>(got);
+    throw;
+  }
 }
 
 }  // namespace wacore
