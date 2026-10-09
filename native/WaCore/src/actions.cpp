@@ -147,10 +147,14 @@ void Client::sendReaction(const JsonIn& req) {
   proto::Message_ReactionMessage react;
   *react.mutable_key() = keyFor(req, chat).toProto();
   react.set_text(req.str("emoji"));
-  react.set_sendertimestampms(nowMs());
+  // The server's clock: the store keeps the newest reaction by this stamp,
+  // and a device clock running ahead would hide a later change made on the
+  // phone (Sup messenger.cpp).
+  const int64_t ts = nowMs() + serverOffsetMs_.load();
+  react.set_sendertimestampms(ts);
   content.react = react;
   s->sendMessage(chat, content);
-  store_->setReaction(chat, req.str("id"), "", req.str("emoji"));
+  store_->setReaction(chat, req.str("id"), "", req.str("emoji"), ts);
   emitMessage(chat, req.str("id"), false, false);
 }
 
@@ -194,8 +198,10 @@ void Client::editMessage(const JsonIn& req) {
   k.fromMe = true;
   content.edit = k;
   s->sendMessage(chat, content);
-  store_->editMessage(chat, req.str("id"), kind::Text, req.str("text"));
+  std::vector<std::string> replies;  // they quote the new text now
+  store_->editMessage(chat, req.str("id"), kind::Text, req.str("text"), &replies);
   emitMessage(chat, req.str("id"), false, false);
+  for (const std::string& r : replies) emitMessage(chat, r, false, false);
   emitChat(chat);
 }
 
@@ -314,7 +320,9 @@ void Client::modifyChat(const JsonIn& req) {
     mod.clear = true;
   } else if (req.has("markUnread")) {
     mod.markRead = !req.boolean("markUnread");
-    p.unread = req.boolean("markUnread") ? 1 : 0;
+    // "Marked unread" (-1, no number): the next message makes it one, not two.
+    if (req.boolean("markUnread")) p.markedUnread = true;
+    else p.unread = 0;
   }
   s->chatModify(mod, chat);
   if (mod.deleteChat) {

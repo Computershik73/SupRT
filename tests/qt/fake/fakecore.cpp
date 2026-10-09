@@ -611,4 +611,21 @@ WA_API unsigned char *WA_CALL wa_qr_encode(const char *text, int *size)
     return modules;
 }
 
+// ----- хранилище: поиск, медиа чата, квитанции -----
+
+WA_API char *WA_CALL wa_search_messages(wa_client *, const char *query_json, int *len)
+{
+    return buffer("wa_search_messages", str(query_json), len, "[]", nullptr);
+}
+
+WA_API char *WA_CALL wa_get_chat_media(wa_client *, const char *query_json, int *len)
+{
+    return buffer("wa_get_chat_media", str(query_json), len, "[]", nullptr);
+}
+
+WA_API char *WA_CALL wa_get_receipts(wa_client *, const char *chat, const char *id, int *len)
+{
+    return buffer("wa_get_receipts", join(str(chat), str(id)), len, "[]", nullptr);
+}
+
 } // extern "C"

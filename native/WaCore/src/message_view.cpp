@@ -52,7 +52,88 @@ const proto::Message_PollCreationMessage* pollOf(const proto::Message& c) {
   return nullptr;
 }
 
+// ------------------------------------------------ framed messages (Sup's port)
+//
+// WhatsApp's own broadcasts (security notices with a video), businesses and
+// bots send a header (a title, or a photo, video or document), a body and a
+// footer: templates (hydrated, hydrated four-row, interactive), interactive
+// messages and buttons messages. Shown as their text lines, as a photo, video
+// or document with that caption when the header is one (Sup ingest.cpp
+// framed() and content()).
+
+// The header's text lines joined, and the kind its media makes it.
+template <class H>
+void framed(const H& h, const std::string& title, const std::string& body, const std::string& footer,
+            std::string& k, std::string& text) {
+  text.clear();
+  for (const std::string* part : {&title, &body, &footer})
+    if (!part->empty()) text += (text.empty() ? "" : "\n") + *part;
+  if (h.has_imagemessage()) {
+    k = kind::Image;
+  } else if (h.has_videomessage()) {
+    k = h.videomessage().gifplayback() ? kind::Gif : kind::Video;
+  } else if (h.has_documentmessage()) {
+    k = kind::Document;
+    if (text.empty()) text = h.documentmessage().filename();
+  } else {
+    k = text.empty() ? kind::Unsupported : kind::Text;
+  }
+}
+
+// The template's header holder (the four-row one when it has it).
+const proto::Message_TemplateMessage_HydratedFourRowTemplate* hydratedOf(const proto::Message_TemplateMessage& t) {
+  if (t.has_hydratedfourrowtemplate()) return &t.hydratedfourrowtemplate();
+  if (t.has_hydratedtemplate()) return &t.hydratedtemplate();
+  return nullptr;
+}
+
+// Copies the header's media into `storage` as a message of its own.
+template <class H>
+const proto::Message* headerMedia(const H& h, proto::Message& storage) {
+  storage.Clear();
+  if (h.has_imagemessage()) *storage.mutable_imagemessage() = h.imagemessage();
+  else if (h.has_videomessage()) *storage.mutable_videomessage() = h.videomessage();
+  else if (h.has_documentmessage()) *storage.mutable_documentmessage() = h.documentmessage();
+  else return nullptr;
+  return &storage;
+}
+
 }  // namespace
+
+const proto::Message* headerMediaOf(const proto::Message& c, proto::Message& storage) {
+  if (c.has_templatemessage()) {
+    const auto& t = c.templatemessage();
+    if (const auto* h = hydratedOf(t)) return headerMedia(*h, storage);
+    if (t.has_interactivemessagetemplate()) return headerMedia(t.interactivemessagetemplate().header(), storage);
+    return nullptr;
+  }
+  if (c.has_interactivemessage()) return headerMedia(c.interactivemessage().header(), storage);
+  if (c.has_buttonsmessage()) return headerMedia(c.buttonsmessage(), storage);
+  return nullptr;
+}
+
+std::string albumOf(const proto::Message& raw) {
+  // The association sits on the outer message, or inside a wrapper (view
+  // once, ephemeral, associated child): every level is looked at.
+  const proto::Message* m = &raw;
+  for (int i = 0; m && i < 7; i++) {
+    if (m->has_messagecontextinfo()) {
+      const auto& a = m->messagecontextinfo().messageassociation();
+      if (a.associationtype() == proto::MessageAssociation_AssociationType_MEDIA_ALBUM &&
+          !a.parentmessagekey().id().empty())
+        return a.parentmessagekey().id();
+    }
+    const proto::Message_FutureProofMessage* inner = envelope(*m);
+    m = inner ? &inner->message() : nullptr;
+  }
+  return {};
+}
+
+bool isAlbumParent(const proto::Message& raw) {
+  proto::Message storage;
+  const proto::Message* c = unwrapContent(&raw, storage);
+  return raw.has_albummessage() || (c && c->has_albummessage());
+}
 
 const proto::Message* unwrapContent(const proto::Message* content, proto::Message& storage) {
   (void)storage;
@@ -129,15 +210,33 @@ void describeContent(const proto::Message* c, std::string& k, std::string& text)
     text = c->groupinvitemessage().groupname();
   } else if (c->has_calllogmesssage()) {
     k = kind::CallLog;
+  } else if (c->has_templatemessage()) {
+    // Header, body and footer; a media header makes it a photo, video or
+    // document (framed(), Sup ingest.cpp content()).
+    const auto& t = c->templatemessage();
+    if (const auto* h = hydratedOf(t)) {
+      framed(*h, h->hydratedtitletext(), h->hydratedcontenttext(), h->hydratedfootertext(), k, text);
+    } else if (t.has_interactivemessagetemplate()) {
+      const auto& i = t.interactivemessagetemplate();
+      framed(i.header(), i.header().title(), i.body().text(), i.footer().text(), k, text);
+    } else {
+      k = kind::Unsupported;
+    }
+  } else if (c->has_interactivemessage()) {
+    const auto& i = c->interactivemessage();
+    framed(i.header(), i.header().title(), i.body().text(), i.footer().text(), k, text);
   } else if (c->has_buttonsmessage()) {
-    k = kind::Text;
-    text = c->buttonsmessage().contenttext();
-  } else if (c->has_templatemessage() && c->templatemessage().has_hydratedtemplate()) {
-    k = kind::Text;
-    text = c->templatemessage().hydratedtemplate().hydratedcontenttext();
+    const auto& b = c->buttonsmessage();
+    framed(b, b.text(), b.contenttext(), b.footertext(), k, text);
   } else if (c->has_listmessage()) {
+    const auto& l = c->listmessage();
+    text = l.title() + (l.title().empty() || l.description().empty() ? "" : "\n") + l.description();
+    k = text.empty() ? kind::Unsupported : kind::Text;
+  } else if (c->has_interactiveresponsemessage()) {
     k = kind::Text;
-    text = c->listmessage().description();
+    text = c->interactiveresponsemessage().body().text();
+  } else if (c->has_placeholdermessage()) {
+    k = kind::Placeholder;
   } else if (c->has_buttonsresponsemessage()) {
     k = kind::Text;
     text = c->buttonsresponsemessage().selecteddisplaytext();
@@ -147,9 +246,6 @@ void describeContent(const proto::Message* c, std::string& k, std::string& text)
   } else if (c->has_templatebuttonreplymessage()) {
     k = kind::Text;
     text = c->templatebuttonreplymessage().selecteddisplaytext();
-  } else if (c->has_interactivemessage() && c->interactivemessage().has_body()) {
-    k = kind::Text;
-    text = c->interactivemessage().body().text();
   } else {
     k = kind::Unsupported;
   }
@@ -169,6 +265,9 @@ bool isDisplayable(const wa::WAMessage& msg) {
   if (c->has_protocolmessage() || c->has_reactionmessage() || c->has_encreactionmessage() ||
       c->has_pollupdatemessage())
     return false;
+  // An album message has nothing to show: its photos and videos come as
+  // messages of their own (Sup ingest.cpp: albumParent is not stored).
+  if (isAlbumParent(msg.message())) return false;
   std::string k, t;
   describeContent(c, k, t);
   if (k == kind::Unsupported) {
@@ -181,8 +280,7 @@ bool isDisplayable(const wa::WAMessage& msg) {
       if (n == "senderKeyDistributionMessage" || n == "messageContextInfo" ||
           n == "fastRatchetKeySenderKeyDistributionMessage" || n == "keepInChatMessage" ||
           n == "pinInChatMessage" || n == "encEventResponseMessage" || n == "encCommentMessage" ||
-          n == "stickerSyncRmrMessage" || n == "deviceSentMessage" || n == "messageHistoryNotice" ||
-          n == "placeholderMessage")
+          n == "stickerSyncRmrMessage" || n == "deviceSentMessage" || n == "messageHistoryNotice")
         continue;
       return true;  // something we cannot render: show it as "unsupported"
     }
@@ -229,6 +327,11 @@ MessageRow makeRow(const wa::WAMessage& msg, const std::string& chat, const std:
     return r;
   }
   describeContent(c, r.kind, r.text);
+  r.album = albumOf(raw);
+  // A template / buttons / interactive message with a photo, video or
+  // document header: its media details come from the header (below).
+  proto::Message headerStorage;
+  const proto::Message* header = headerMediaOf(*c, headerStorage);
 
   if (const proto::ContextInfo* ci = contextInfoOf(*c)) {
     r.forwarded = ci->isforwarded();
@@ -249,6 +352,7 @@ MessageRow makeRow(const wa::WAMessage& msg, const std::string& chat, const std:
     }
   }
 
+  if (header) c = header;
   if (c->has_imagemessage()) {
     const auto& m = c->imagemessage();
     r.mime = m.mimetype();

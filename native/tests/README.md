@@ -235,3 +235,56 @@ WaCore's sources compiled into a static library with WaCore.dll's flags
   with `127.` (`127.0.0.1.example.com`) is treated as loopback and connected
   directly. It is only called with the WebSocket URL and profile-picture URLs
   from WhatsApp's servers.
+
+## The store and event-ingest tests (wacore_store_tests.cpp)
+
+Linked into `wacore_tests` (one program, `ctest -R wacore`): the cases of
+Sup's `tst_ingest`, `tst_records` and `tst_store` on WaCore's code. With
+them `wacore_tests` has 70 tests (39 here: 5 MessageView, 11 Ingest, 23
+StoreV2); all 19 ctest entries pass (MSVC 19.44, Release, 9 October 2026). The
+rules of Client's event handlers are pure functions in
+`WaCore/src/ingest.{h,cpp}` (Sup's `ingest.cpp` is pure for the same
+reason), so they are tested without a socket.
+
+- **MessageView** - `makeRow` / `isDisplayable`: the device dropped from a
+  JID, quotes (id, author, text, kind); an album message not shown (also
+  inside an ephemeral envelope), its photos and videos keeping the album id
+  (also inside view once; another association is not an album); voice
+  levels, GIFs; templates (hydrated with a video header: kind, seconds,
+  size, mime; four-row title/body/footer; interactive template with a photo
+  header), interactive messages (a title alone, a document header), buttons,
+  lists, interactive responses; the header's media for downloads;
+  placeholders; what is not a message.
+- **Ingest** - LIDs by alt JID, learned, looked up, kept; group authors from
+  `WebMessageInfo.participant` (device dropped, LID mapped, the key wins);
+  broadcast lists to the sender's chat; `countsUnread` for notify / append /
+  our echo / stubs; chats.update and history unread semantics and history
+  chunks that carry no flags; reactors (LID mapped, ours, the other side),
+  reactions and receipts embedded in history; per-participant receipts;
+  contacts with their LID; re-uploaded media inside ephemeral, view once and
+  a template header; the write guard (a full disk keeps events, in order,
+  `keep` at most, reports `full` / `""` / `corrupt`, other errors drop one
+  event).
+- **StoreV2** - a store.db as the released core wrote it (user_version 0,
+  every table of `kSchemaV1`, rows the steps read again) migrated in place:
+  data and kv kept, the new columns and their defaults, group sizes,
+  broadcast-list messages moved, new rows indexed at once, the backfills
+  (full-text index, album message gone, album ids, a template re-read, a
+  history group author mapped through `contacts.lid` and its name), opened
+  again without change; a newer schema used as it is; a file that is not a
+  database moved aside; `SQLITE_FULL` (`PRAGMA max_page_count`) recognised
+  and rolled back; LID chat and author merges (Sup `lidChatMerges`,
+  `lidAuthorMerges`, a number without a chat, marked unread kept); marked
+  unread arithmetic; receipts raised only, group ticks from them and the
+  cap of a stored "read", one person's receipt, receipts gone with the chat;
+  acks (by id when the chat differs) and nacks (code kept, a read message
+  not failed, incoming ones not touched); edits reaching replies and the
+  chat line; revokes keeping nothing; "delete for me" tombstones; the
+  newest reaction winning; quotes from the stored message; Cyrillic,
+  ё/е and literal `%` `_` in chat and contact search; full-text search
+  (prefixes, every word, Cyrillic case, ё, typed syntax harmless, paging,
+  edits, revokes, deletes); windows around a message; a chat's media by
+  kind; the wipe (settings kept, every table empty, the index too and
+  working again); reactions gone with a deleted chat; an empty subject
+  keeping a group's name; contact renames reported; reads during a batch
+  of 2000 rows on another thread answered before its commit.

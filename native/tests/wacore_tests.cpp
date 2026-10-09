@@ -971,7 +971,8 @@ TEST(Store, UnreadCountsNewIncomingMessagesOnce) {
   EXPECT_EQ(s.unreadCount(kAlice), 0);
   EXPECT_TRUE(s.takeUnread(kAlice, 10).empty());
 
-  // An absolute count; "mark as unread" means at least one.
+  // An absolute count; "mark as unread" keeps a real count, else is -1
+  // (marked, no number: the next message makes it one).
   auto seven = chat(kAlice);
   seven.unread = 7;
   s.upsertChat(seven);
@@ -982,7 +983,7 @@ TEST(Store, UnreadCountsNewIncomingMessagesOnce) {
   EXPECT_EQ(s.unreadCount(kAlice), 7);
   s.upsertChat(read);
   s.upsertChat(marked);
-  EXPECT_EQ(s.unreadCount(kAlice), 1);
+  EXPECT_EQ(s.unreadCount(kAlice), -1);
   EXPECT_TRUE(s.takeUnread(kAlice, 10).empty());  // no message behind the mark
   EXPECT_EQ(s.unreadCount(kAlice), 0);
   EXPECT_EQ(s.unreadCount("unknown@s.whatsapp.net"), 0);
@@ -1281,11 +1282,10 @@ TEST(Store, EditsDeletionsMediaAndReactions) {
     EXPECT_FALSE(has(at(rs, 0), "mine"));
   }
   s.deleteMessage(kAlice, "I1");
-  s.upsertMessage(img, false);  // the same id again: no reactions left over
+  s.upsertMessage(img, false);  // deleted for me: the same id again stays gone (a tombstone)
   {
     Doc d(s.messageJson(kAlice, "I1"));
-    EXPECT_FALSE(has(d.root(), "reactions"));
-    EXPECT_FALSE(has(get(d.root(), "media"), "path"));
+    EXPECT_TRUE(yyjson_is_null(d.root()));
   }
 }
 

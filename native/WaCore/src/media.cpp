@@ -25,10 +25,21 @@ wa::WAMessage forDownload(const wa::WAMessage& msg) {
   if (!msg.hasMessage()) return msg;
   proto::Message storage;
   const proto::Message* c = unwrapContent(&msg.message(), storage);
-  if (!c || c == &msg.message()) return msg;
+  if (!c) return msg;
   if (!c->has_stickermessage() && !c->has_imagemessage() && !c->has_videomessage() && !c->has_audiomessage() &&
-      !c->has_documentmessage() && !c->has_ptvmessage())
+      !c->has_documentmessage() && !c->has_ptvmessage()) {
+    // The photo, video or document in a template / interactive message's
+    // header (BaileysCPP finds buttons' and hydrated templates' itself, not
+    // an interactive message's).
+    proto::Message header;
+    if (const proto::Message* h = headerMediaOf(*c, header)) {
+      wa::WAMessage out = msg;
+      *out.info.mutable_message() = *h;
+      return out;
+    }
     return msg;
+  }
+  if (c == &msg.message()) return msg;
   wa::WAMessage out = msg;
   *out.info.mutable_message() = *c;
   return out;

@@ -3,6 +3,7 @@
 #include "client.h"
 
 #include "net_config.h"
+#include "utils/media.h"  // getMediaContent: a messages.update carrying re-uploaded media
 
 #include <cstdlib>
 
@@ -29,6 +30,13 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
     Json j;
     j.obj().kv("type", "log").kv("level", names[static_cast<int>(level)]).kv("text", msg).end();
     events_.push(j.take());
+  });
+
+  // ---- store: what a migrated store.db still has to read again (the
+  // full-text index of old messages, group authors, albums, templates), a
+  // chunk at a time in the background; chats that change are re-listed.
+  store_->startBackfill([this](const std::vector<std::string>& chats) {
+    for (const std::string& c : chats) events_.push(std::string(R"({"type":"chat","chat":)") + c + "}");
   });
 }
 
@@ -343,6 +351,7 @@ void Client::hook(Socket& s) {
   s.ev.on<ChatsUpsert>([this](const ChatsUpsert& c) { onChats(c.chats); });
   s.ev.on<ChatsUpdate>([this](const ChatsUpdate& c) { onChats(c.updates, &c.extras); });
   s.ev.on<ChatsDelete>([this](const ChatsDelete& c) {
+    guard_.run("chats.delete", [&] {
     for (const auto& id : c.ids) {
       const std::string jid = normalize(id);
       store_->deleteChat(jid);
@@ -350,11 +359,13 @@ void Client::hook(Socket& s) {
       j.obj().kv("type", "chat_delete").kv("chat", jid).end();
       events_.push(j.take());
     }
+    }, {});
   });
   s.ev.on<ContactsUpsert>([this](const ContactsUpsert& c) { onContacts(c.contacts); });
   s.ev.on<ContactsUpdate>([this](const ContactsUpdate& c) { onContacts(c.updates); });
-  s.ev.on<GroupsUpsert>([this](const GroupsUpsert& g) { onGroups(g.groups); });
+  s.ev.on<GroupsUpsert>([this](const GroupsUpsert& g) { guard_.run("groups.upsert", [&] { onGroups(g.groups); }, {}); });
   s.ev.on<GroupsUpdate>([this](const GroupsUpdate& g) {
+    guard_.run("groups.update", [&] {
     for (const auto& u : g.updates) {
       {
         std::lock_guard<std::mutex> lk(groupMtx_);
@@ -368,6 +379,7 @@ void Client::hook(Socket& s) {
         emitChat(u.id);
       }
     }
+    }, {});
   });
   s.ev.on<GroupParticipantsUpdate>([this](const GroupParticipantsUpdate& u) {
     std::lock_guard<std::mutex> lk(groupMtx_);
@@ -375,7 +387,12 @@ void Client::hook(Socket& s) {
   });
   s.ev.on<PresenceUpdate>([this](const PresenceUpdate& p) { onPresence(p); });
   s.ev.on<CallUpdate>([this](const CallUpdate& c) { onCalls(c); });
-  s.ev.on<LidMappingUpdate>([this](const LidMappingUpdate& m) { rememberLid(m.lid, m.pn); });
+  s.ev.on<LidMappingUpdate>([this](const LidMappingUpdate& m) { onLidMapping(m); });
+
+  // ---- store: per-participant receipts (groups) and the server's acks of
+  // what we send (one tick; a nack comes as messages.update ERROR).
+  s.ev.on<MessageReceiptUpdate>([this](const MessageReceiptUpdate& u) { onReceipts(u); });
+  s.onNode("CB:ack,class:message", [this](const binary::BinaryNode& n) { onAck(n); });
 }
 
 void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
@@ -401,6 +418,14 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
 }
 
 void Client::afterOpen(Socket& s) {
+  // ---- store: chats, contacts and authors still under a LID whose number
+  // is known by now go to the number (Sup Messenger::resolveLids).
+  try {
+    resolveLids(s);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("resolving LIDs: ") + e.what());
+  }
+
   // Group names and members: the chat list shows subjects, and sends to a
   // group need its participants.
   auto groups = s.groupFetchAllParticipating();
@@ -413,8 +438,17 @@ void Client::afterOpen(Socket& s) {
 
 void Client::rememberLid(const std::string& lid, const std::string& pn) {
   if (lid.empty() || pn.empty()) return;
-  std::lock_guard<std::mutex> lk(lidMtx_);
-  lidToPn_[wa::binary::jidNormalizedUser(lid)] = wa::binary::jidNormalizedUser(pn);
+  const std::string l = wa::binary::jidNormalizedUser(lid), p = wa::binary::jidNormalizedUser(pn);
+  bool fresh = false;
+  {
+    std::lock_guard<std::mutex> lk(lidMtx_);
+    auto [it, inserted] = lidToPn_.emplace(l, p);
+    fresh = inserted || it->second != p;
+    it->second = p;
+  }
+  // A mapping learned now: what the store has under the LID moves to the
+  // number (merged at the end of the event, flushMerges).
+  if (fresh && wa::binary::isLidUser(l) && wa::binary::isPnUser(p)) queueMerge(l, p);
 }
 
 std::string Client::normalize(const std::string& jid, const std::string& alt) {
@@ -449,7 +483,8 @@ std::string Client::normalize(const std::string& jid, const std::string& alt) {
   return j;
 }
 
-std::string Client::chatOf(const wa::WAMessageKey& key) { return normalize(key.remoteJid, key.remoteJidAlt); }
+// A broadcast-list message from someone goes to the chat with them (ingest.h).
+std::string Client::chatOf(const wa::WAMessageKey& key) { return ingest::chatIdOf(key, canon()); }
 
 std::string Client::senderOf(const wa::WAMessageKey& key, const std::string& chat) {
   if (key.fromMe) return {};
@@ -490,152 +525,251 @@ void Client::emitMessage(const std::string& chat, const std::string& id, bool is
   events_.push(j.take());
 }
 
+// ---- event handlers. Each runs inside guard_ (a store error never reaches
+// BaileysCPP; a full disk keeps the event for later), writes the event in
+// one transaction (Store::Batch) and emits the app's events after the
+// commit, so the app never reads a row before it is there.
+
+ingest::Resolve Client::canon() {
+  return [this](const std::string& jid, const std::string& alt) { return normalize(jid, alt); };
+}
+
 void Client::onUpsert(const wa::MessagesUpsert& u) {
-  const bool notify = u.type == "notify";
+  guard_.run("messages.upsert", [&] { ingestUpsert(u); },
+             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestUpsert(copy); }); });
+}
+
+void Client::ingestUpsert(const wa::MessagesUpsert& u) {
+  struct Out {
+    std::string chat, id;
+    bool isNew, notify;
+  };
+  std::vector<Out> out;
+  std::vector<std::pair<std::string, std::string>> touched;  // reactions / receipts carried along
   std::set<std::string> chats;
-  for (const wa::WAMessage& m : u.messages) {
-    if (!isDisplayable(m)) continue;
-    const std::string chat = chatOf(m.key);
-    if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
-    const std::string sender = senderOf(m.key, chat);
-    MessageRow row = makeRow(m, chat, sender);
-    fixRow(row);
-    if (!m.key.fromMe && !row.pushName.empty() && !sender.empty()) {
-      ContactPatch c;
-      c.jid = sender;
-      c.notify = row.pushName;
-      store_->upsertContact(c);
+  std::vector<std::string> retitled;
+  {
+    Store::Batch batch(*store_);
+    for (const wa::WAMessage& m : u.messages) {
+      const bool show = isDisplayable(m);
+      const bool carried = m.info.reactions_size() > 0 || m.info.userreceipt_size() > 0;
+      if (!show && !carried) continue;
+      const std::string chat = chatOf(m.key);
+      if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
+      if (show) {
+        const std::string sender = ingest::authorOf(m, chat, canon());
+        MessageRow row = makeRow(m, chat, sender);
+        fixRow(row);
+        if (!m.key.fromMe && !row.pushName.empty() && !sender.empty()) {
+          ContactPatch c;
+          c.jid = sender;
+          c.notify = row.pushName;
+          if (store_->upsertContact(c)) retitled.push_back(sender);  // a new push name renames the chat
+        }
+        // Offline-queue messages ("append") count as unread too; only live
+        // ones notify.
+        const Store::Put put = store_->putMessage(row, ingest::countsUnread(m, u.type));
+        if (put.stored) {
+          if (m.key.fromMe) applyEarlyAck(chat, row.id);
+          out.push_back({chat, row.id, put.isNew, put.isNew && u.type == "notify" && !m.key.fromMe});
+          chats.insert(chat);
+        }
+      }
+      if (carried) storeEmbedded(m, chat, &touched);
     }
-    const bool isNew = store_->upsertMessage(row, notify && !m.key.fromMe);
-    emitMessage(chat, row.id, isNew, isNew && notify && !m.key.fromMe);
-    chats.insert(chat);
+    batch.commit();
   }
+  std::set<std::pair<std::string, std::string>> emitted;
+  for (const Out& o : out) {
+    emitMessage(o.chat, o.id, o.isNew, o.notify);
+    emitted.emplace(o.chat, o.id);
+  }
+  for (const auto& t : touched)
+    if (emitted.insert(t).second) emitMessage(t.first, t.second, false, false);
+  for (const std::string& jid : retitled)
+    if (!chats.count(jid) && store_->chatExists(jid)) chats.insert(jid);
   for (const auto& c : chats) emitChat(c);
+  flushMerges();
 }
 
 void Client::onUpdate(const wa::MessagesUpdate& u) {
+  guard_.run("messages.update", [&] { ingestUpdate(u); },
+             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestUpdate(copy); }); });
+}
+
+void Client::ingestUpdate(const wa::MessagesUpdate& u) {
+  std::vector<std::pair<std::string, std::string>> changedMessages;
   std::set<std::string> chats;
-  for (const wa::WAMessageUpdate& upd : u.updates) {
-    const std::string chat = chatOf(upd.key);
-    const std::string& id = upd.key.id;
-    const proto::WebMessageInfo& w = upd.update;
-    bool changed = false;
-    if (upd.messageDeleted ||
-        (w.has_messagestubtype() && w.messagestubtype() == proto::WebMessageInfo_StubType_REVOKE)) {
-      store_->markDeleted(chat, id);
-      changed = true;
-    }
-    if (w.has_status()) {
-      store_->updateStatus(chat, id, static_cast<int>(w.status()));
-      changed = true;
-    }
-    if (w.has_message() && w.message().has_editedmessage()) {
-      proto::Message storage;
-      std::string k, text;
-      describeContent(unwrapContent(&w.message().editedmessage().message(), storage), k, text);
-      store_->editMessage(chat, id, k, text);
-      changed = true;
-    } else if (w.has_message() && !upd.messageDeleted) {
-      // A re-uploaded media message (new directPath): keep the new copy.
-      if (auto old = loadMessage(chat, id)) {
-        old->info.mutable_message()->CopyFrom(w.message());
-        MessageRow row = makeRow(*old, chat, senderOf(old->key, chat));
-        fixRow(row);
-        store_->upsertMessage(row, false);
+  {
+    Store::Batch batch(*store_);
+    for (const wa::WAMessageUpdate& upd : u.updates) {
+      const std::string chat = chatOf(upd.key);
+      if (chat.empty()) continue;
+      const std::string& id = upd.key.id;
+      const proto::WebMessageInfo& w = upd.update;
+      std::string where = chat;
+      bool changed = false;
+      if (upd.messageDeleted ||
+          (w.has_messagestubtype() && w.messagestubtype() == proto::WebMessageInfo_StubType_REVOKE)) {
+        store_->markDeleted(chat, id);
+        changed = true;
+      }
+      if (w.has_status()) {
+        if (upd.key.fromMe && w.status() == proto::WebMessageInfo_Status_ERROR) {
+          // The server refused it (a nack: 463, 479...): failed, not a clock
+          // forever; the code is kept for the app.
+          const std::string code = w.messagestubparameters_size() ? w.messagestubparameters(0) : std::string();
+          if (const auto c = store_->failOwn(chat, id, code)) {
+            where = *c;
+            changed = true;
+          } else {
+            rememberAck(id, code.empty() ? std::string("error") : code);
+          }
+        } else if (store_->updateStatus(chat, id, static_cast<int>(w.status()))) {
+          changed = true;
+        }
+      }
+      if (w.has_message() && w.message().has_editedmessage()) {
+        proto::Message storage;
+        std::string k, text;
+        describeContent(unwrapContent(&w.message().editedmessage().message(), storage), k, text);
+        std::vector<std::string> replies;
+        if (store_->editMessage(chat, id, k, text, &replies)) changed = true;
+        for (const std::string& r : replies) changedMessages.emplace_back(chat, r);
+      } else if (w.has_message() && !upd.messageDeleted && wa::utils::getMediaContent(w.message())) {
+        // A re-uploaded media message (new directPath): the new media goes
+        // into the stored message where it was, inside its envelope.
+        if (auto old = loadMessage(chat, id)) {
+          if (!ingest::replaceMedia(*old->info.mutable_message(), w.message()))
+            old->info.mutable_message()->CopyFrom(w.message());
+          MessageRow row = makeRow(*old, chat, ingest::authorOf(*old, chat, canon()));
+          fixRow(row);
+          store_->putMessage(row, false);
+        }
+      }
+      if (changed) {
+        changedMessages.emplace_back(where, id);
+        chats.insert(where);
       }
     }
-    if (changed) {
-      emitMessage(chat, id, false, false);
-      chats.insert(chat);
-    }
+    batch.commit();
   }
+  for (const auto& [chat, id] : changedMessages) emitMessage(chat, id, false, false);
   for (const auto& c : chats) emitChat(c);
+  flushMerges();
 }
 
 void Client::onReaction(const wa::MessagesReaction& u) {
-  for (const wa::MessageReaction& r : u.reactions) {
-    const std::string chat = chatOf(r.key);
-    const proto::MessageKey& by = r.reaction.key();
-    std::string who;
-    if (!by.fromme()) {
-      who = by.participant().empty() ? normalize(by.remotejid()) : normalize(by.participant());
-      if (who.empty()) who = chat;
+  guard_.run("messages.reaction", [&] { ingestReaction(u); },
+             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestReaction(copy); }); });
+}
+
+void Client::ingestReaction(const wa::MessagesReaction& u) {
+  std::vector<std::pair<std::string, std::string>> changed;
+  {
+    Store::Batch batch(*store_);
+    for (const wa::MessageReaction& r : u.reactions) {
+      const std::string chat = chatOf(r.key);
+      if (chat.empty()) continue;
+      const std::string who = ingest::reactorOf(r.reaction.key(), chat, canon());
+      // The newest by its sender's clock wins (a late copy changes nothing).
+      if (store_->setReaction(chat, r.key.id, who, r.reaction.text(),
+                              static_cast<int64_t>(r.reaction.sendertimestampms())))
+        changed.emplace_back(chat, r.key.id);
     }
-    store_->setReaction(chat, r.key.id, who, r.reaction.text());
-    emitMessage(chat, r.key.id, false, false);
+    batch.commit();
   }
+  for (const auto& [chat, id] : changed) emitMessage(chat, id, false, false);
+  flushMerges();
 }
 
 void Client::onDelete(const wa::MessagesDelete& u) {
+  guard_.run("messages.delete", [&] { ingestDelete(u); },
+             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestDelete(copy); }); });
+}
+
+void Client::ingestDelete(const wa::MessagesDelete& u) {
   if (u.all && u.jid) {
     const std::string chat = normalize(*u.jid);
     store_->clearChat(chat);
     emitChat(chat);
     return;
   }
-  for (const auto& k : u.keys) {
-    const std::string chat = chatOf(k);
-    store_->deleteMessage(chat, k.id);
-    Json j;
-    j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", k.id).end();
-    events_.push(j.take());
-    emitChat(chat);
+  std::vector<std::pair<std::string, std::string>> gone;
+  {
+    Store::Batch batch(*store_);
+    for (const auto& k : u.keys) {
+      const std::string chat = chatOf(k);
+      if (chat.empty()) continue;
+      store_->deleteMessage(chat, k.id);  // and a re-delivered copy stays gone
+      gone.emplace_back(chat, k.id);
+    }
+    batch.commit();
   }
+  std::set<std::string> chats;
+  for (const auto& [chat, id] : gone) {
+    Json j;
+    j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", id).end();
+    events_.push(j.take());
+    chats.insert(chat);
+  }
+  for (const auto& c : chats) emitChat(c);
 }
 
 void Client::onChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras) {
-  for (size_t i = 0; i < chats.size(); i++) {
-    const wa::Chat& c = chats[i];
-    std::string jid = c.id();
-    if (wa::binary::isLidUser(jid) && !c.pnjid().empty()) rememberLid(jid, c.pnjid());
-    jid = normalize(jid, c.pnjid());
-    if (jid.empty() || wa::binary::isJidStatusBroadcast(jid)) continue;
-    ChatPatch p;
-    p.jid = jid;
-    if (c.has_name() && !c.name().empty()) p.name = c.name();
-    // Live updates carry unreadCount as Baileys does: an increment (+1 per
-    // new message, summed by the event buffer), not a total. The store
-    // counts new messages itself (upsertMessage), so only the two absolute
-    // cases matter here: 0 = read (on the phone, too), -1 = marked unread.
-    const bool nulled = extras && i < extras->size() && (*extras)[i].unreadCountNull;
-    if (nulled) {
-      p.unread = 0;
-    } else if (c.has_unreadcount()) {
-      const int32_t n = static_cast<int32_t>(c.unreadcount());
-      if (n == 0) p.unread = 0;
-      else if (n < 0) p.markedUnread = true;
-    }
-    if (c.has_markedasunread() && c.markedasunread()) p.markedUnread = true;
-    if (c.has_archived()) p.archived = c.archived();
-    if (c.has_pinned()) p.pinned = c.pinned() != 0;
-    if (c.has_muteendtime()) p.mutedUntil = static_cast<int64_t>(c.muteendtime());
-    if (c.has_ephemeralexpiration()) p.ephemeral = c.ephemeralexpiration();
-    if (c.has_conversationtimestamp()) p.ts = static_cast<int64_t>(c.conversationtimestamp());
-    if (c.has_readonly()) p.readOnly = c.readonly();
-    store_->upsertChat(p);
-    emitChat(jid);
-  }
+  guard_.run("chats", [&] { ingestChats(chats, extras); }, [&] {
+    std::vector<wa::ChatUpdateExtras> e = extras ? *extras : std::vector<wa::ChatUpdateExtras>();
+    const bool has = extras != nullptr;
+    return ingest::WriteGuard::Task(
+        [this, copy = chats, e, has] { ingestChats(copy, has ? &e : nullptr); });
+  });
 }
 
-void Client::onContacts(const std::vector<wa::Contact>& contacts) {
-  for (const wa::Contact& c : contacts) {
-    std::string jid = c.id;
-    if (wa::binary::isLidUser(jid)) {
-      if (c.phoneNumber && !c.phoneNumber->empty()) rememberLid(jid, *c.phoneNumber);
-      jid = normalize(jid, c.phoneNumber.value_or(""));
-    } else {
-      jid = wa::binary::jidNormalizedUser(jid);
-      if (c.lid) rememberLid(*c.lid, jid);
+void Client::ingestChats(const std::vector<wa::Chat>& chats, const std::vector<wa::ChatUpdateExtras>* extras) {
+  std::vector<std::string> jids;
+  {
+    Store::Batch batch(*store_);
+    for (size_t i = 0; i < chats.size(); i++) {
+      const bool nulled = extras && i < extras->size() && (*extras)[i].unreadCountNull;
+      // Live updates carry unreadCount as Baileys does: an increment, not a
+      // total; the store counts new messages itself (ingest.h).
+      const ChatPatch p = ingest::liveChatPatch(chats[i], nulled, canon());
+      if (p.jid.empty() || wa::binary::isJidStatusBroadcast(p.jid)) continue;
+      store_->upsertChat(p);
+      jids.push_back(p.jid);
     }
-    ContactPatch p;
-    p.jid = jid;
-    p.lid = c.lid;
-    p.name = c.name;
-    p.notify = c.notify;
-    p.verified = c.verifiedName;
-    p.status = c.status;
-    store_->upsertContact(p);
-    if (c.imgUrl && (*c.imgUrl == "changed" || *c.imgUrl == "removed")) {
+    batch.commit();
+  }
+  for (const std::string& jid : jids) emitChat(jid);
+  flushMerges();
+}
+
+void Client::onContacts(const std::vector<wa::Contact>& contacts, bool live) {
+  auto body = [this, live](const std::vector<wa::Contact>& list) {
+    std::vector<std::string> retitled;
+    {
+      Store::Batch batch(*store_);
+      ingestContacts(list, &retitled);
+      batch.commit();
+    }
+    // The chat list and the open chat take the new name at once.
+    if (live)
+      for (const std::string& jid : retitled)
+        if (store_->chatExists(jid)) emitChat(jid);
+    flushMerges();
+  };
+  guard_.run("contacts", [&] { body(contacts); },
+             [&] { return ingest::WriteGuard::Task([body, copy = contacts] { body(copy); }); });
+}
+
+void Client::ingestContacts(const std::vector<wa::Contact>& contacts, std::vector<std::string>* retitled) {
+  for (const wa::Contact& c : contacts) {
+    const ingest::ContactRecord rec = ingest::contactOf(c, canon());
+    if (rec.mapping) rememberLid(rec.mapping->first, rec.mapping->second);
+    const std::string& jid = rec.patch.jid;
+    if (jid.empty()) continue;
+    if (store_->upsertContact(rec.patch) && retitled) retitled->push_back(jid);
+    if (rec.avatarChanged) {
       std::error_code ec;
       for (const char* suffix : {".jpg", "_full.jpg", ".none"}) {
         try {
@@ -679,38 +813,48 @@ void Client::onGroups(const std::vector<wa::GroupMetadata>& groups) {
 }
 
 void Client::onHistory(const wa::MessagingHistorySet& h) {
+  guard_.run("history", [&] { ingestHistory(h); },
+             [&] { return ingest::WriteGuard::Task([this, copy = h] { ingestHistory(copy); }); });
+}
+
+void Client::ingestHistory(const wa::MessagingHistorySet& h) {
   size_t stored = 0;
   {
     Store::Batch batch(*store_);
     for (const auto& [lid, pn] : h.lidPnMappings) rememberLid(lid, pn);
-    for (const wa::Contact& c : h.contacts) onContacts({c});
+    ingestContacts(h.contacts, nullptr);
     for (const wa::Chat& c : h.chats) {
-      std::string jid = normalize(c.id(), c.pnjid());
-      if (jid.empty() || wa::binary::isJidStatusBroadcast(jid)) continue;
-      ChatPatch p;
-      p.jid = jid;
-      if (!c.name().empty()) p.name = c.name();
-      p.unread = static_cast<int>(c.unreadcount());
-      if (c.markedasunread() && *p.unread == 0) p.unread = 1;
-      p.archived = c.archived();
-      p.pinned = c.pinned() != 0;
-      if (c.has_muteendtime()) p.mutedUntil = static_cast<int64_t>(c.muteendtime());
-      if (c.has_ephemeralexpiration()) p.ephemeral = c.ephemeralexpiration();
-      int64_t ts = static_cast<int64_t>(c.conversationtimestamp());
+      int64_t recv = 0;
       auto it = h.lastMessageRecvTimestamps.find(c.id());
-      if (it != h.lastMessageRecvTimestamps.end()) ts = std::max(ts, it->second);
-      if (ts) p.ts = ts;
+      if (it != h.lastMessageRecvTimestamps.end()) recv = it->second;
+      // Only the fields the chunk carries change (ingest.h historyChatPatch).
+      const ChatPatch p = ingest::historyChatPatch(c, recv, canon());
+      if (p.jid.empty() || wa::binary::isJidStatusBroadcast(p.jid)) continue;
       store_->upsertChat(p);
     }
+    std::set<std::string> named;
     for (const wa::WAMessage& m : h.messages) {
-      if (!isDisplayable(m)) continue;
+      const bool show = isDisplayable(m);
+      const bool carried = m.info.reactions_size() > 0 || m.info.userreceipt_size() > 0;
+      if (!show && !carried) continue;
       const std::string chat = chatOf(m.key);
       if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
-      MessageRow row = makeRow(m, chat, senderOf(m.key, chat));
-      fixRow(row);
-      store_->upsertMessage(row, false);
-      stored++;
+      if (show) {
+        // A group author from history is in WebMessageInfo.participant.
+        const std::string sender = ingest::authorOf(m, chat, canon());
+        MessageRow row = makeRow(m, chat, sender);
+        fixRow(row);
+        // Push names name people the address book does not: a missing name
+        // is filled, a newer one is not replaced by an old message's.
+        if (!m.key.fromMe && !row.pushName.empty() && !sender.empty() &&
+            named.insert(sender).second)
+          store_->fillNotify(sender, row.pushName);
+        if (store_->putMessage(row, false).stored) stored++;
+      }
+      // Reactions and receipts WhatsApp keeps inside history messages.
+      if (carried) storeEmbedded(m, chat, nullptr);
     }
+    batch.commit();
   }
   Json j;
   j.obj().kv("type", "history").kv("messages", static_cast<int64_t>(stored));
@@ -718,6 +862,176 @@ void Client::onHistory(const wa::MessagingHistorySet& h) {
   if (h.progress) j.kv("progress", static_cast<int64_t>(*h.progress));
   if (h.syncType) j.kv("syncType", static_cast<int64_t>(*h.syncType));
   j.end();
+  events_.push(j.take());
+  flushMerges();
+}
+
+void Client::storeEmbedded(const wa::WAMessage& m, const std::string& chat,
+                           std::vector<std::pair<std::string, std::string>>* changed) {
+  std::vector<ingest::Reaction> reactions;
+  std::vector<ingest::Receipt> receipts;
+  ingest::embedded(m, chat, canon(), reactions, receipts);
+  bool any = false;
+  for (const ingest::Reaction& r : reactions)
+    if (store_->setReaction(r.chat, r.id, r.sender, r.emoji, r.ts)) any = true;
+  for (const ingest::Receipt& r : receipts) {
+    if (isMe(r.participant)) continue;  // our own device's copy is not a reader
+    if (store_->setReceipt(r.chat, r.id, r.participant, r.status, r.ts)) any = true;
+  }
+  if (any && changed) changed->emplace_back(chat, m.key.id);
+}
+
+void Client::onReceipts(const wa::MessageReceiptUpdate& u) {
+  guard_.run("message-receipt.update", [&] { ingestReceipts(u); },
+             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestReceipts(copy); }); });
+}
+
+void Client::ingestReceipts(const wa::MessageReceiptUpdate& u) {
+  std::vector<std::pair<std::string, std::string>> changed;
+  std::set<std::string> chats;
+  {
+    Store::Batch batch(*store_);
+    for (const wa::MessageUserReceiptUpdate& r : u.updates) {
+      const std::string chat = chatOf(r.key);
+      if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
+      const std::string who = normalize(r.receipt.userjid());
+      std::optional<std::string> moved;
+      if (isMe(who)) {
+        // Our phone's own receipt for its copy ("sender", read stamped): not
+        // a reader, but the server has the message (when it is ours: a
+        // "read-self" for someone else's comes keyed fromMe too).
+        if (r.key.fromMe) moved = store_->ackOwn(chat, r.key.id);
+      } else if (const auto rec = ingest::receiptOf(chat, r.key.id, r.receipt, canon())) {
+        if (store_->setReceipt(rec->chat, rec->id, rec->participant, rec->status, rec->ts)) moved = chat;
+      }
+      if (moved) {
+        changed.emplace_back(*moved, r.key.id);
+        chats.insert(*moved);
+      }
+    }
+    batch.commit();
+  }
+  for (const auto& [chat, id] : changed) emitMessage(chat, id, false, false);
+  for (const auto& c : chats) emitChat(c);
+}
+
+void Client::onAck(const wa::binary::BinaryNode& n) {
+  auto attr = [&](const char* k) {
+    auto it = n.attrs.find(k);
+    return it == n.attrs.end() ? std::string() : it->second;
+  };
+  // A nack (error="463"...) is BaileysCPP's: it comes as messages.update ERROR.
+  if (!attr("error").empty()) return;
+  const std::string id = attr("id"), from = attr("from");
+  if (id.empty()) return;
+  guard_.run("ack", [&] {
+    if (const auto chat = store_->ackOwn(normalize(from), id)) {
+      emitMessage(*chat, id, false, false);
+      emitChat(*chat);
+    } else {
+      rememberAck(id, std::string());  // our row may not be stored yet (storeOwn)
+    }
+  }, {});
+}
+
+void Client::onLidMapping(const wa::LidMappingUpdate& m) {
+  guard_.run("lid-mapping", [&] {
+    rememberLid(m.lid, m.pn);
+    if (!m.lid.empty() && !m.pn.empty())
+      queueMerge(wa::binary::jidNormalizedUser(m.lid), wa::binary::jidNormalizedUser(m.pn));
+    flushMerges();
+  }, {});
+}
+
+void Client::queueMerge(const std::string& lid, const std::string& pn) {
+  std::lock_guard<std::mutex> lk(mergeMtx_);
+  pendingMerges_.emplace_back(lid, pn);
+}
+
+void Client::flushMerges() {
+  std::vector<std::pair<std::string, std::string>> todo;
+  {
+    std::lock_guard<std::mutex> lk(mergeMtx_);
+    todo.swap(pendingMerges_);
+  }
+  if (todo.empty()) return;
+  std::vector<std::pair<std::string, std::string>> gone;
+  std::set<std::string> touched;
+  try {
+    Store::Batch batch(*store_);
+    for (const auto& [lid, pn] : todo) {
+      const Store::Merge m = store_->mergeLid(lid, pn);
+      if (m.chatMerged) gone.emplace_back(lid, pn);
+      touched.insert(m.touched.begin(), m.touched.end());
+    }
+    batch.commit();
+  } catch (const StoreError& e) {
+    // A full disk: tried again after the next event (and at every open).
+    if (e.full()) {
+      std::lock_guard<std::mutex> lk(mergeMtx_);
+      pendingMerges_.insert(pendingMerges_.begin(), todo.begin(), todo.end());
+    }
+    wa::log::warn(std::string("LID merge: ") + e.what());
+    return;
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("LID merge: ") + e.what());
+    return;
+  }
+  for (const auto& [lid, pn] : gone) {
+    // The LID's chat is the number's now: the app drops the row and shows
+    // (or opens) the number's chat instead.
+    Json j;
+    j.obj().kv("type", "chat_delete").kv("chat", lid).kv("mergedInto", pn).end();
+    events_.push(j.take());
+  }
+  try {
+    for (const std::string& c : touched)
+      if (store_->chatExists(c)) emitChat(c);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("LID merge: ") + e.what());
+  }
+}
+
+void Client::resolveLids(Socket& s) {
+  for (const std::string& lid : store_->lidJids()) {
+    std::optional<std::string> pn;
+    try {
+      pn = s.signalRepository().lidMapping().getPNForLID(lid);
+    } catch (...) {
+    }
+    if (!pn || pn->empty()) continue;
+    const std::string p = wa::binary::jidNormalizedUser(*pn);
+    rememberLid(lid, p);
+    queueMerge(lid, p);
+  }
+  flushMerges();
+}
+
+void Client::rememberAck(const std::string& id, const std::string& error) {
+  std::lock_guard<std::mutex> lk(ackMtx_);
+  if (earlyAcks_.size() >= 64) earlyAcks_.pop_front();
+  earlyAcks_.emplace_back(id, error);
+}
+
+void Client::applyEarlyAck(const std::string& chat, const std::string& id) {
+  std::optional<std::string> error;
+  {
+    std::lock_guard<std::mutex> lk(ackMtx_);
+    for (auto it = earlyAcks_.begin(); it != earlyAcks_.end(); ++it) {
+      if (it->first != id) continue;
+      error = it->second;
+      earlyAcks_.erase(it);
+      break;
+    }
+  }
+  if (!error) return;
+  if (error->empty()) store_->ackOwn(chat, id);
+  else store_->failOwn(chat, id, *error);
+}
+
+void Client::storageEvent(const std::string& error) {
+  Json j;
+  j.obj().kv("type", "storage").kv("error", error).end();
   events_.push(j.take());
 }
 
@@ -759,8 +1073,14 @@ void Client::storeOwn(const wa::WAMessage& msg) {
   // BaileysCPP stamps a new message with this device's clock.
   if (row.fromMe && std::llabs(row.ts - nowSeconds()) < 120) row.ts = serverNow();
   const bool isNew = store_->upsertMessage(row, false);
+  try {
+    applyEarlyAck(chat, row.id);  // the server's ack may have come first
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("ack: ") + e.what());
+  }
   emitMessage(chat, row.id, isNew, false);
   emitChat(chat);
+  flushMerges();
 }
 
 }  // namespace wacore

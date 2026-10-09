@@ -37,6 +37,9 @@ inline constexpr const char* CallLog = "call_log";
 inline constexpr const char* System = "system";      // messageStubType
 inline constexpr const char* Deleted = "deleted";    // revoked
 inline constexpr const char* Unsupported = "unsupported";
+// The sender kept it from linked devices (placeholderMessage): WhatsApp Web
+// says "open WhatsApp on your phone"; the app writes that text itself.
+inline constexpr const char* Placeholder = "placeholder";
 }  // namespace kind
 
 struct MessageRow {
@@ -75,7 +78,19 @@ struct MessageRow {
 
   std::string mentionsJson;  // ["jid", ...]
   std::string proto;         // WebMessageInfo, serialized
+
+  // A photo or video of an album: the album message's id (its
+  // messageContextInfo.messageAssociation, MEDIA_ALBUM). The album message
+  // itself is not stored (isDisplayable).
+  std::string album;
 };
+
+// The album a message belongs to ("" when none): the association sits on the
+// outer message or on one inside its envelopes (view once, ephemeral, ...).
+std::string albumOf(const proto::Message& raw);
+// An album message: nothing to show of its own, its photos and videos come
+// as messages of their own pointing at it.
+bool isAlbumParent(const proto::Message& raw);
 
 // Unwraps ephemeral / view-once / edited / document-with-caption / lottie
 // sticker envelopes. `storage` keeps a synthesized message alive.
@@ -96,6 +111,11 @@ void describeContent(const proto::Message* content, std::string& kindOut, std::s
 
 // The ContextInfo of a message's content, if any.
 const proto::ContextInfo* contextInfoOf(const proto::Message& content);
+
+// The photo, video or document in the header of a template, buttons or
+// interactive message (WhatsApp's own broadcasts, businesses, bots), put into
+// `storage` as a message of its own; nullptr when the header has none.
+const proto::Message* headerMediaOf(const proto::Message& content, proto::Message& storage);
 
 // The extension (".jpg") a downloaded media file is stored under. Both the
 // mimetype and the file name are the sender's, so only [a-z0-9]{1,10} after

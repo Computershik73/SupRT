@@ -195,6 +195,10 @@ add_executable(wacore_tests wacore_tests.cpp)
 target_link_libraries(wacore_tests PRIVATE wacore_static opus GTest::gtest_main)
 add_test(NAME wacore COMMAND wacore_tests)
 
+# ---- the store and the event-ingest rules (Sup's tst_ingest, tst_records,
+# tst_store on our code): in the same program.
+target_sources(wacore_tests PRIVATE wacore_store_tests.cpp)
+
 # Every test program installs mbedTLS's locks before main() (WaCore.dll does
 # it while it loads, in net_config.cpp): without them every mbedTLS lock fails.
 get_property(_baileys_tests DIRECTORY ${BAILEYS}/tests PROPERTY BUILDSYSTEM_TARGETS)
