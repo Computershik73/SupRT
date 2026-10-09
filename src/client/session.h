@@ -32,6 +32,17 @@
 //
 // Типы свойств-моделей записаны без пространства имён (ChatListModel *):
 // мост ищет тип по строке, которую moc записал как есть.
+//
+// Страницы со своим состоянием (настройки, сведения о чате, новый чат,
+// новая группа, журнал) получают свой объект из create*View(): он ребёнок
+// сессии (умрёт с ней, если страница не успела), страница ставит его
+// DataContext'ом (qx::wrap) в OnNavigatedTo и отпускает deleteLater в
+// OnNavigatedFrom.
+//
+// Уведомления о сообщениях решаются здесь (App.OnMessageReceived C#):
+// notifyMessage - только для входящего с notify и только если приложение
+// не на экране или открыт другой чат (setVisible / setActiveChat задаёт
+// app/); заголовок и текст готовы, показ - app/platform/toasts.
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
@@ -43,7 +54,12 @@
 namespace wa {
 
 class AvatarCache;
+class ChatInfoView;
+class LogView;
+class NewChatView;
+class NewGroupView;
 class Settings;
+class SettingsView;
 class WaClient;
 
 class WaSession : public QObject
@@ -147,6 +163,18 @@ public:
     void loginShown();
     void reloadChats();
 
+    // ----- объекты страниц (DataContext; страница отпускает deleteLater) -----
+    SettingsView *createSettingsView();
+    ChatInfoView *createChatInfoView(const QString &jid);
+    NewChatView *createNewChatView();
+    NewGroupView *createNewGroupView();
+    LogView *createLogView();
+
+    // ----- уведомления о сообщениях: что на экране (из app/) -----
+    void setVisible(bool visible);
+    void setActiveChat(const QString &jid);
+    QString activeChat() const { return activeChat_; }
+
     Q_INVOKABLE void reconnectNow();
     Q_INVOKABLE void refresh();
     Q_INVOKABLE void requestCode();
@@ -179,6 +207,9 @@ Q_SIGNALS:
     void opened();                  // соединение открыто (вход завершён)
     void loggedOut();               // устройство отвязали: снова вход
     void failed(const QString &title, const QString &text);
+    // Входящее, о котором сказать уведомлением: заголовок - чат, текст -
+    // «Иван: текст» в группах.
+    void notifyMessage(const QString &chat, const QString &title, const QString &text);
 
 private:
     void onState(const QString &state);
@@ -190,6 +221,7 @@ private:
     void onHistory(const QJsonObject &history);
     void onAvatar(const QString &jid);
     void onBatch();
+    void onMessage(const QString &chat, const QJsonObject &message, bool notify);
 
     void updateTray();
     void setBanner(const QString &text);
@@ -236,6 +268,8 @@ private:
     bool lastContactsHint_;
     QString meName_;
     QString mePhone_;
+    bool visible_;
+    QString activeChat_;
 };
 
 } // namespace wa

@@ -81,8 +81,11 @@ public:
     // Параметры клиента ядра. device - как устройство называется в списке
     // связанных на телефоне ("Windows Phone" / "Windows").
     static QByteArray options(const QString &device, bool detailedLog, bool markOnline, bool fullHistory);
-    // Прокси и выбор TLS - до подключения и после смены настроек.
-    static void applyNetwork(const QString &proxyUrl, int tlsBackend);
+    // Прокси и выбор TLS - до подключения и после смены настроек. Ответ -
+    // чем ядру не подошёл адрес прокси (wa_last_error), пусто - подошёл.
+    // Неподходящий адрес ядро всё равно оставляет: соединения тогда падают
+    // с этой ошибкой, а не идут мимо прокси.
+    static QString applyNetwork(const QString &proxyUrl, int tlsBackend);
 
     // Создать клиента ядра и начать соединение. false - ядро не создало
     // клиента (startError()).

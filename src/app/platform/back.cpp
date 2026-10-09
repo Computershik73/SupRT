@@ -82,4 +82,12 @@ void clearPageHandler()
     *g_pageHandler = std::function<bool ()>();
 }
 
+void update()
+{
+#if WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
+    if (Frame ^frame = dynamic_cast<Frame ^>(Window::Current->Content))
+        showArrow(frame->CanGoBack);
+#endif
+}
+
 }} // namespace WhatsApp::Back

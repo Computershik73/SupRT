@@ -147,6 +147,12 @@ QString dayHeader(const QDate &day)
     return text + QLatin1Char(' ') + QString::number(day.year());
 }
 
+QString longDate(const QDate &day)
+{
+    return QString::number(day.day()) + QLatin1Char(' ') + monthLong(day.month()) + QLatin1Char(' ')
+         + QString::number(day.year());
+}
+
 QString lastSeen(qint64 seconds)
 {
     if (seconds <= 0)

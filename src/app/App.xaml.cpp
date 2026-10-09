@@ -6,8 +6,10 @@
 #include "pages/MainPage.xaml.h"
 #include "media/imageloader.h"
 #include "platform/back.h"
+#include "platform/filepicking.h"
 #include "platform/settingsmigration.h"
 #include "platform/systemtray.h"
+#include "platform/toasts.h"
 
 #include "avatarcache.h"
 #include "log/log.h"
@@ -46,14 +48,15 @@ namespace
         return dynamic_cast<Frame ^>(Window::Current->Content);
     }
 
-    // Нажали на уведомление о сообщении - сразу в чат («chat=<jid>»).
-    String ^chatFromArguments(String ^arguments)
+    // Нажали на уведомление о сообщении - сразу в чат («chat=<jid>»), если
+    // вход уже был.
+    void openChatFromToast(Frame ^frame, String ^argument)
     {
-        const QString args = qx::str(arguments);
-        const QString prefix = QStringLiteral("chat=");
-        if (!args.startsWith(prefix))
-            return nullptr;
-        return qx::str(args.mid(prefix.size()));
+        const QString chat = Toasts::chatFromArgument(argument);
+        wa::WaSession *s = App::session();
+        if (frame == nullptr || chat.isEmpty() || s == nullptr || !s->registered())
+            return;
+        frame->Navigate(TypeName(ChatPage::typeid), qx::str(chat));
     }
 
     QString describe(Exception ^e)
@@ -172,6 +175,7 @@ void App::ensureStarted()
             return;
         frame->Navigate(TypeName(MainPage::typeid));
         frame->BackStack->Clear();
+        Back::update();
     });
     // Устройство отвязали на телефоне: ядро уже всё стёрло и ждёт нового QR.
     QObject::connect(session, &wa::WaSession::loggedOut, []() {
@@ -180,10 +184,13 @@ void App::ensureStarted()
             return;
         frame->Navigate(TypeName(LoginPage::typeid));
         frame->BackStack->Clear();
+        Back::update();
     });
     QObject::connect(session, &wa::WaSession::failed, [](const QString &title, const QString &text) {
         showMessage(title, text);
     });
+    // Новые сообщения, пока приложение не на экране или открыт другой чат.
+    Toasts::attach(session);
     // Аватарка сменилась: путь у ядра тот же, разобранная картинка - старая.
     QObject::connect(session->avatars(), &wa::AvatarCache::forgotten, [](const QString &path) {
         ImageLoader::forget(qx::str(path));
@@ -205,6 +212,22 @@ Frame ^App::ensureFrame()
     Back::attach(frame);
     if (wa::WaSession *s = session())
         SystemTray::attach(s);
+
+    // Что на экране - для решения об уведомлениях (App.ActiveChat и _visible
+    // в C#): открытый чат по переходам кадра (уход со страницы чата, в том
+    // числе в его сведения, - уже не «открыт»), видимость - по окну.
+    frame->Navigated += ref new NavigatedEventHandler([](Object ^, NavigationEventArgs ^e) {
+        wa::WaSession *s = session();
+        if (s == nullptr)
+            return;
+        const bool chat = dynamic_cast<ChatPage ^>(e->Content) != nullptr;
+        s->setActiveChat(chat ? qx::str(dynamic_cast<String ^>(e->Parameter)) : QString());
+    });
+    Window::Current->VisibilityChanged += ref new WindowVisibilityChangedEventHandler(
+        [](Object ^, Windows::UI::Core::VisibilityChangedEventArgs ^e) {
+            if (wa::WaSession *s = session())
+                s->setVisible(e->Visible);
+        });
     return frame;
 }
 
@@ -228,10 +251,7 @@ void App::OnLaunched(LaunchActivatedEventArgs ^e)
     Frame ^frame = ensureFrame();
     navigateFirst(frame);
 
-    String ^chat = chatFromArguments(e->Arguments);
-    wa::WaSession *s = session();
-    if (chat != nullptr && s != nullptr && s->registered())
-        frame->Navigate(TypeName(ChatPage::typeid), chat);
+    openChatFromToast(frame, e->Arguments);
 
     Window::Current->Activate();
 }
@@ -241,8 +261,19 @@ void App::OnActivated(IActivatedEventArgs ^args)
     Application::OnActivated(args);
     mergeTheme();
     ensureStarted();
-    navigateFirst(ensureFrame());
-    // Продолжения выбора файла (WP8.1 AndContinue) - вместе со страницей чата.
+    Frame ^frame = ensureFrame();
+    navigateFirst(frame);
+    // WP8.1: вернулись из выбора файла (AndContinue) - отдать выбранное тому,
+    // кто ждёт.
+    FilePicking::complete(args);
+#if WINAPI_FAMILY != WINAPI_FAMILY_PHONE_APP
+    // Windows 10: нажатие на уведомление приходит этой активацией, а не
+    // запуском с аргументами, как на 8.1.
+    if (args->Kind == ActivationKind::ToastNotification) {
+        if (ToastNotificationActivatedEventArgs ^toast = dynamic_cast<ToastNotificationActivatedEventArgs ^>(args))
+            openChatFromToast(frame, toast->Argument);
+    }
+#endif
     Window::Current->Activate();
 }
 
