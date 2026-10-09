@@ -72,6 +72,9 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
 - После сборки: `tools/check_bindings.py` (0 проблем) и
   `native/tools/check_imports.py --arch arm` по exe (DLL из пакета — по их
   собственным экспортам).
+- `core/` и `client/` проверяются и на столе: `tests\qt\build-tests.cmd all`
+  (настольный Qt, QtTest, поддельный WaCore.dll; наборы VS2022, VS2013 и
+  clang `-std=c++11`) — `tests/qt/README.md`.
 
 ## Правила моста (из EchoHelper и чтения Proxies.cpp/Runtime.cpp)
 

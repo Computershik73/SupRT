@@ -14,3 +14,6 @@ BundleArtifacts/
 *.nupkg
 project.lock.json
 __pycache__/
+
+# host tests of the Qt layers (tests/qt/build-tests.cmd)
+tests/qt/out/
