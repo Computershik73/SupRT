@@ -70,7 +70,7 @@ MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 20/20 ctest entries pass:
 
 | ctest     | program                  | tests | result                       |
 |-----------|--------------------------|------:|------------------------------|
-| wacore    | wacore_tests             |    28 | 28 passed                    |
+| wacore    | wacore_tests             |    81 | 81 passed                    |
 | wacore_session | wacore_session_tests |  27 | 27 passed (~25 s)            |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
@@ -241,8 +241,8 @@ WaCore's sources compiled into a static library with WaCore.dll's flags
 
 Linked into `wacore_tests` (one program, `ctest -R wacore`): the cases of
 Sup's `tst_ingest`, `tst_records` and `tst_store` on WaCore's code. With
-them `wacore_tests` has 70 tests (39 here: 5 MessageView, 11 Ingest, 23
-StoreV2); all 19 ctest entries pass (MSVC 19.44, Release, 9 October 2026). The
+them `wacore_tests` has 81 tests (50 here: 5 MessageView, 14 Ingest, 31
+StoreV2); all 20 ctest entries pass (MSVC 19.44, Release, 10 October 2026). The
 rules of Client's event handlers are pure functions in
 `WaCore/src/ingest.{h,cpp}` (Sup's `ingest.cpp` is pure for the same
 reason), so they are tested without a socket.
@@ -264,8 +264,14 @@ reason), so they are tested without a socket.
   reactions and receipts embedded in history; per-participant receipts;
   contacts with their LID; re-uploaded media inside ephemeral, view once and
   a template header; the write guard (a full disk keeps events, in order,
-  `keep` at most, reports `full` / `""` / `corrupt`, other errors drop one
-  event).
+  at most `Limits::events`, reports `full` / `""` / `corrupt`, other errors
+  drop one event; the oldest tried again only at the retry time - a test
+  clock - or by `retry(true)`, the events meanwhile kept untried; bounded by
+  size: a copy over `eventBytes` not kept, the oldest dropped for room, an
+  event without a copy - a history chunk - never kept; `clear()`; a "full"
+  the store said itself answered by `""`); LID pairs (a LID and a number
+  either way round, nothing else; `Canon::learn` likewise); the LIDs
+  `resolveLids` asks again only once mapped.
 - **StoreV2** - a store.db as the released core wrote it (user_version 0,
   every table of `kSchemaV1`, rows the steps read again) migrated in place:
   data and kv kept, the new columns and their defaults, group sizes,
@@ -289,6 +295,31 @@ reason), so they are tested without a socket.
   working again); reactions gone with a deleted chat; an empty subject
   keeping a group's name; contact renames reported; reads during a batch
   of 2000 rows on another thread answered before its commit.
+- **StoreV2, the review's fixes** - the steps at open are O(1) (the LID
+  indexes over the released store's rows, the groups' sizes and the
+  broadcast-list move wait for the backfill, which does them and reports
+  the list's chat gone); a step that fails on a table not ours keeps the
+  store at v0 (`openProblem` "corrupt", read as it is - search and receipts
+  left out -, writes refused, the next open migrates it); a damaged page
+  only a step reads (the kv table's root page overwritten) keeps the store
+  where it is, readable, writes failing as corrupt, nothing moved aside; a
+  full disk at open (`Store(file, maxPages)`) keeps v0 and says "full",
+  a guarded write is kept, `upgrade()` once there is room runs the steps
+  and the kept write goes in (and a reopen does it too); a failed send
+  stays failed against the delayed `storeOwn` (pending), a stale copy (on
+  the server) and `updateStatus(1)`, and an ack, a delivered copy or a
+  receipt clears it; group ticks keep the members of their time (one who
+  joins after a read takes nothing back, a message sent after needs them);
+  a released store's group messages from history keep their read ticks
+  (no receipts: as stored), and the backfill stores the receipts and
+  reactions kept inside them through `ingest::storeEmbedded` (the group
+  they went to = the people listed, our phone not counted, a LID mapped)
+  and marks the quotes of ours the old core kept as ""; `mergeLid` and
+  pairs that are not a LID and a number (swapped, two LIDs, a group);
+  receipts and reactions under a LID in `lidJids`; a revoke as a copy of
+  the same id (after an edit) keeping nothing, the media path included;
+  `quoted.fromMe` only when the stored message is ours or the reply was
+  marked so.
 
 ## WaCore session tests (wacore_session_tests.cpp)
 

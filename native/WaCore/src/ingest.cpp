@@ -14,8 +14,16 @@ using wa::binary::jidNormalizedUser;
 
 // ------------------------------------------------------------------ Canon
 
+std::optional<std::pair<std::string, std::string>> lidPair(const std::string& lid, const std::string& pn) {
+  if (lid.empty() || pn.empty()) return std::nullopt;
+  std::string l = jidNormalizedUser(lid), p = jidNormalizedUser(pn);
+  if (isPnUser(l) && isLidUser(p)) std::swap(l, p);
+  if (!isLidUser(l) || !isPnUser(p)) return std::nullopt;
+  return std::make_pair(l, p);
+}
+
 void Canon::learn(const std::string& lid, const std::string& pn) {
-  if (!lid.empty() && !pn.empty()) known_[jidNormalizedUser(lid)] = jidNormalizedUser(pn);
+  if (auto p = lidPair(lid, pn)) known_[p->first] = p->second;
 }
 
 std::string Canon::jid(const std::string& jid, const std::string& alt) {
@@ -93,6 +101,32 @@ void embedded(const wa::WAMessage& m, const std::string& chat, const Resolve& ca
     reactions.push_back({chat, m.key.id, reactorOf(x.key(), chat, canon), x.text(), x.sendertimestampms()});
   for (const proto::UserReceipt& u : m.info.userreceipt())
     if (auto r = receiptOf(chat, m.key.id, u, canon)) receipts.push_back(std::move(*r));
+}
+
+bool storeEmbedded(Store& store, const wa::WAMessage& m, const std::string& chat, const Resolve& canon,
+                   const std::function<bool(const std::string&)>& isMe) {
+  std::vector<Reaction> reactions;
+  std::vector<Receipt> receipts;
+  embedded(m, chat, canon, reactions, receipts);
+  bool any = false;
+  for (const Reaction& r : reactions)
+    if (store.setReaction(r.chat, r.id, r.sender, r.emoji, r.ts)) any = true;
+  if (m.key.fromMe && wa::binary::isJidGroup(chat) && m.info.userreceipt_size() > 0) {
+    // WhatsApp lists the people a group message went to: that many others
+    // read it -> read (people who joined later never got it).
+    std::set<std::string> listed;
+    for (const proto::UserReceipt& u : m.info.userreceipt()) {
+      if (u.userjid().empty()) continue;
+      const std::string who = canon(u.userjid(), {});
+      if (!who.empty() && !(isMe && isMe(who))) listed.insert(who);
+    }
+    if (!listed.empty()) store.setRecipients(chat, m.key.id, static_cast<int>(listed.size()) + 1);
+  }
+  for (const Receipt& r : receipts) {
+    if (isMe && isMe(r.participant)) continue;  // our own device's copy is not a reader
+    if (store.setReceipt(r.chat, r.id, r.participant, r.status, r.ts)) any = true;
+  }
+  return any;
 }
 
 ChatPatch liveChatPatch(const wa::Chat& c, bool unreadNulled, const Resolve& canon) {
@@ -223,6 +257,15 @@ bool replaceMedia(proto::Message& stored, const proto::Message& fresh) {
   return false;
 }
 
+// ----------------------------------------------------------- LID misses
+
+std::vector<std::string> LidMisses::toAsk(const std::vector<std::string>& stored) const {
+  std::vector<std::string> out;
+  for (const std::string& lid : stored)
+    if (!misses_.count(lid)) out.push_back(lid);
+  return out;
+}
+
 // ----------------------------------------------------------- the guard
 
 bool WriteGuard::attempt(const char* what, const Task& task, bool& full) {
@@ -233,9 +276,10 @@ bool WriteGuard::attempt(const char* what, const Task& task, bool& full) {
   } catch (const StoreError& e) {
     if (e.full()) {
       full = true;
+      failedAt_ = now();
       if (!full_) {
         full_ = true;
-        wa::log::warn(std::string("store: the disk is full, ") + what + " kept to be written again");
+        wa::log::warn(std::string("store: the disk is full (") + what + "): events are kept to be written later");
         if (report_) report_("full");
       }
       return false;
@@ -253,39 +297,95 @@ bool WriteGuard::attempt(const char* what, const Task& task, bool& full) {
   return true;  // dropped: BaileysCPP goes on with the next event
 }
 
-void WriteGuard::run(const char* what, const Task& now, const std::function<Task()>& later) {
-  std::lock_guard<std::recursive_mutex> lk(mtx_);
-  auto keep = [&](Task t) {
-    if (!t) return;
-    if (pending_.size() >= keep_) {
-      wa::log::warn("store: the disk is still full, an event dropped: " + pending_.front().first);
-      pending_.pop_front();
-    }
-    pending_.emplace_back(what, std::move(t));
-  };
-  bool full = false;
-  // What waits goes first, in order.
-  while (!pending_.empty()) {
-    if (!attempt(pending_.front().first.c_str(), pending_.front().second, full)) {
-      keep(later ? later() : Task());
-      return;
-    }
-    pending_.pop_front();
-  }
-  if (!attempt(what, now, full)) {
-    keep(later ? later() : Task());
+void WriteGuard::keep(const char* what, const std::function<Copy()>& later) {
+  Copy c;
+  if (later) c = later();
+  if (!c.task) {
+    // A history chunk (thousands of messages): never held in memory.
+    wa::log::warn(std::string("store: the disk is full, ") + what + " not stored");
     return;
   }
-  if (full_) {
-    full_ = false;
-    wa::log::info("store: writing again");
-    if (report_) report_("");
+  if (c.bytes > limits_.eventBytes) {
+    wa::log::warn(std::string("store: the disk is full, ") + what + " (" + std::to_string(c.bytes >> 10) +
+                  " KB) too large to keep: not stored");
+    return;
   }
+  while (!pending_.empty() && (pending_.size() >= limits_.events || bytes_ + c.bytes > limits_.bytes)) {
+    wa::log::warn("store: the disk is still full, an event dropped: " + pending_.front().what);
+    bytes_ -= pending_.front().bytes;
+    pending_.pop_front();
+  }
+  bytes_ += c.bytes;
+  pending_.push_back(Kept{what, std::move(c.task), c.bytes});
+}
+
+bool WriteGuard::drain() {
+  while (!pending_.empty()) {
+    bool full = false;
+    if (!attempt(pending_.front().what.c_str(), pending_.front().task, full)) return false;
+    bytes_ -= pending_.front().bytes;
+    pending_.pop_front();
+  }
+  return true;
+}
+
+void WriteGuard::recovered() {
+  if (!full_) return;
+  full_ = false;
+  wa::log::info("store: writing again");
+  if (report_) report_("");
+}
+
+void WriteGuard::run(const char* what, const Task& task, const std::function<Copy()>& later) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  if (!pending_.empty() || full_) {
+    // What waits goes first, in order; the disk is tried again only when
+    // the retry time has come (it does not empty itself between two
+    // receipts, and a history chunk is thousands of rows written in vain).
+    if (now() - failedAt_ < limits_.retry || !drain()) {
+      keep(what, later);
+      return;
+    }
+  }
+  bool full = false;
+  if (!attempt(what, task, full)) {
+    keep(what, later);
+    return;
+  }
+  recovered();
+}
+
+bool WriteGuard::retry(bool force) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  if (pending_.empty()) return true;
+  if (!force && now() - failedAt_ < limits_.retry) return false;
+  if (!drain()) return false;
+  recovered();
+  return true;
 }
 
 size_t WriteGuard::pending() {
   std::lock_guard<std::recursive_mutex> lk(mtx_);
   return pending_.size();
+}
+
+size_t WriteGuard::pendingBytes() {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  return bytes_;
+}
+
+void WriteGuard::clear() {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  pending_.clear();
+  bytes_ = 0;
+  failedAt_ = Clock::time_point{};
+  full_ = corrupt_ = false;
+}
+
+void WriteGuard::note(const std::string& error) {
+  std::lock_guard<std::recursive_mutex> lk(mtx_);
+  if (error == "full") full_ = true;
+  else if (error == "corrupt") corrupt_ = true;
 }
 
 }  // namespace wacore::ingest

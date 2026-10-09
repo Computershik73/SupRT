@@ -143,9 +143,17 @@ class Client {
 
   // JIDs: chats are keyed by phone-number JIDs when the LID is known
   std::string normalize(const std::string& jid, const std::string& alt = {});
+  // Only what is known here (lidToPn_), never BaileysCPP's key store: for
+  // the store's backfill thread, which holds the store's write lock.
+  std::string normalizeKnown(const std::string& jid);
+  // Only a LID and a phone number (ingest::lidPair) are kept.
   void rememberLid(const std::string& lid, const std::string& pn);
   std::string chatOf(const wa::WAMessageKey& key);
   bool isMe(const std::string& jid);
+  // Who we are as last known (creds at start, the socket on open): isMe
+  // without a socket, and for the backfill thread.
+  bool isSelf(const std::string& jid);
+  void rememberSelf(const std::optional<wa::auth::Me>& me);
   // Normalizes the parts of a row the store keeps as JIDs (quoted author).
   void fixRow(MessageRow& row);
   std::string senderOf(const wa::WAMessageKey& key, const std::string& chat);
@@ -226,6 +234,10 @@ class Client {
 
   std::mutex lidMtx_;
   std::map<std::string, std::string> lidToPn_;  // user@lid -> user@s.whatsapp.net
+  ingest::LidMisses lidMisses_;                 // lidMtx_: asked at an open, no number then
+
+  std::mutex selfMtx_;
+  std::string selfPn_, selfLid_;  // without a device
 
   std::mutex groupMtx_;
   std::map<std::string, wa::GroupMetadata> groups_;
@@ -262,13 +274,23 @@ class Client {
   // rememberLid when a mapping is new, done here in one transaction).
   void queueMerge(const std::string& lid, const std::string& pn);
   void flushMerges();
-  // At every open: what the store still keys by a LID whose number
-  // BaileysCPP's LID store knows now.
+  // At every open, after the group fetch: what the store still keys by a LID
+  // whose number BaileysCPP's LID store knows now, asked in one batch. A LID
+  // it had no number for is not asked again until a mapping for it comes
+  // (lidMisses_).
   void resolveLids(Socket& s);
   // An ack (or a nack) that came before its message was stored.
   void rememberAck(const std::string& id, const std::string& error);
   void applyEarlyAck(const std::string& chat, const std::string& id);
   void storageEvent(const std::string& error);
+  // While events are kept (a full disk), the oldest is tried again on the
+  // socket's worker every guard_.retryEvery(), in order with the events.
+  void scheduleKeptRetry();
+  void retryKept(Socket& s);
+  // For the wipe paths (logout, 401/403): what the event handlers keep
+  // between events belongs to the store and account that are gone - events
+  // kept on a full disk, early acks, queued LID merges, LIDs asked, mappings.
+  void clearIngestState();
 
   ingest::WriteGuard guard_{[this](const std::string& error) { storageEvent(error); }};
   std::mutex mergeMtx_;

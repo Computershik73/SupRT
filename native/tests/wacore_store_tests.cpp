@@ -20,11 +20,13 @@
 #include <sqlite3.h>
 #include <yyjson.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <future>
 #include <string>
 #include <thread>
@@ -640,11 +642,93 @@ TEST(Ingest, ReuploadKeepsEnvelope) {
   EXPECT_FALSE(ingest::replaceMedia(stored, plain));  // no media in the update: nothing to take
 }
 
+// A clock the tests move by hand (WriteGuard's retry time).
+struct TestClock {
+  ingest::WriteGuard::Clock::time_point t = ingest::WriteGuard::Clock::time_point(std::chrono::hours(1));
+  std::function<ingest::WriteGuard::Clock::time_point()> fn() {
+    return [this] { return t; };
+  }
+};
+
 // Sup writer.cpp / tst_store diskFullState: a full disk keeps the events,
-// says so once, writes them in order when there is room, says so again.
+// says so once, writes them in order when there is room, says so again. The
+// oldest is tried again only when the retry time has come: the events in
+// between go behind it untried (not one failing write each).
 TEST(Ingest, WriteGuardKeepsEventsWhileFull) {
   std::vector<std::string> reports;
-  ingest::WriteGuard guard([&](const std::string& e) { reports.push_back(e); }, 3);
+  TestClock clock;
+  ingest::WriteGuard::Limits limits;
+  limits.events = 3;
+  ingest::WriteGuard guard([&](const std::string& e) { reports.push_back(e); }, limits, clock.fn());
+  bool full = true;
+  int attempts = 0;
+  std::vector<int> written;
+  auto event = [&](int n) {
+    return [&, n] {
+      ++attempts;
+      if (full) throw wacore::StoreError(13, "database or disk is full");
+      written.push_back(n);
+    };
+  };
+  auto copy = [&](int n) { return [&, n] { return ingest::WriteGuard::Copy{event(n), 100}; }; };
+  for (int n = 1; n <= 4; ++n) guard.run("event", event(n), copy(n));
+  EXPECT_EQ(reports, (Strings{"full"}));
+  EXPECT_EQ(attempts, 1);          // the first failed; the rest went behind it untried
+  EXPECT_EQ(guard.pending(), 3u);  // the oldest went: at most `events`
+  EXPECT_EQ(guard.pendingBytes(), 300u);
+  full = false;
+  EXPECT_FALSE(guard.retry());  // not before the retry time
+  EXPECT_EQ(attempts, 1);
+  clock.t += limits.retry;
+  guard.run("event", event(5), copy(5));
+  EXPECT_EQ(written, (std::vector<int>{2, 3, 4, 5}));  // in order, kept ones first
+  EXPECT_EQ(reports, (Strings{"full", ""}));
+  EXPECT_EQ(guard.pending(), 0u);
+  EXPECT_EQ(guard.pendingBytes(), 0u);
+
+  // The client's timer: retry() when the time has come, retry(true) at once.
+  full = true;
+  guard.run("event", event(6), copy(6));
+  full = false;
+  EXPECT_FALSE(guard.retry());
+  EXPECT_TRUE(guard.retry(true));
+  EXPECT_EQ(written.back(), 6);
+  EXPECT_EQ(reports, (Strings{"full", "", "full", ""}));
+
+  // A history chunk that failed is not kept; the next event is not tried
+  // before the retry time either (the disk is still full), but kept.
+  full = true;
+  attempts = 0;
+  guard.run("history", event(7), [] { return ingest::WriteGuard::Copy{}; });
+  EXPECT_EQ(attempts, 1);
+  EXPECT_EQ(guard.pending(), 0u);
+  guard.run("event", event(8), copy(8));
+  EXPECT_EQ(attempts, 1);
+  EXPECT_EQ(guard.pending(), 1u);
+  full = false;
+  clock.t += limits.retry;
+  guard.run("event", event(9), copy(9));
+  EXPECT_EQ(written, (std::vector<int>{2, 3, 4, 5, 6, 8, 9}));
+  EXPECT_EQ(reports, (Strings{"full", "", "full", "", "full", ""}));
+
+  // Anything else: that event is dropped, nothing kept, nothing escapes.
+  guard.run("bad", [] { throw wacore::StoreError(19, "constraint failed"); }, {});
+  guard.run("worse", [] { throw std::runtime_error("parse error"); }, {});
+  EXPECT_EQ(guard.pending(), 0u);
+  guard.run("corrupt", [] { throw wacore::StoreError(11, "database disk image is malformed"); }, {});
+  EXPECT_EQ(reports, (Strings{"full", "", "full", "", "full", "", "corrupt"}));
+}
+
+// What is kept is bounded by its size: a copy too large is not kept, the
+// oldest go to make room, an event without a copy (a history chunk) is not
+// kept at all; clear() (logout) forgets everything.
+TEST(Ingest, WriteGuardBoundsWhatItKeeps) {
+  std::vector<std::string> reports;
+  TestClock clock;
+  ingest::WriteGuard::Limits limits;
+  limits.bytes = 1000;
+  limits.eventBytes = 600;
+  ingest::WriteGuard guard([&](const std::string& e) { reports.push_back(e); }, limits, clock.fn());
   bool full = true;
   std::vector<int> written;
   auto event = [&](int n) {
@@ -653,21 +737,71 @@ TEST(Ingest, WriteGuardKeepsEventsWhileFull) {
       written.push_back(n);
     };
   };
-  for (int n = 1; n <= 4; ++n) guard.run("event", event(n), [&, n] { return ingest::WriteGuard::Task(event(n)); });
-  EXPECT_EQ(reports, (Strings{"full"}));
-  EXPECT_EQ(guard.pending(), 3u);  // the oldest went: at most `keep`
+  auto copy = [&](int n, size_t bytes) { return [&, n, bytes] { return ingest::WriteGuard::Copy{event(n), bytes}; }; };
+  guard.run("e1", event(1), copy(1, 400));
+  guard.run("e2", event(2), copy(2, 700));  // too large to keep
+  guard.run("e3", event(3), copy(3, 500));
+  EXPECT_EQ(guard.pending(), 2u);
+  EXPECT_EQ(guard.pendingBytes(), 900u);
+  guard.run("e4", event(4), copy(4, 300));  // 1200 > 1000: the oldest goes
+  EXPECT_EQ(guard.pending(), 2u);
+  EXPECT_EQ(guard.pendingBytes(), 800u);
+  guard.run("history", event(99), [] { return ingest::WriteGuard::Copy{}; });  // never kept
+  guard.run("ack", event(98), {});                                             // no copy: not kept
+  EXPECT_EQ(guard.pending(), 2u);
   full = false;
-  guard.run("event", event(5), [&] { return ingest::WriteGuard::Task(event(5)); });
-  EXPECT_EQ(written, (std::vector<int>{2, 3, 4, 5}));  // in order, kept ones first
-  EXPECT_EQ(reports, (Strings{"full", ""}));
-  EXPECT_EQ(guard.pending(), 0u);
+  clock.t += limits.retry;
+  EXPECT_TRUE(guard.retry());
+  EXPECT_EQ(written, (std::vector<int>{3, 4}));
 
-  // Anything else: that event is dropped, nothing kept, nothing escapes.
-  guard.run("bad", [] { throw wacore::StoreError(19, "constraint failed"); }, {});
-  guard.run("worse", [] { throw std::runtime_error("parse error"); }, {});
+  full = true;
+  guard.run("e5", event(5), copy(5, 10));
+  EXPECT_EQ(guard.pending(), 1u);
+  guard.clear();
   EXPECT_EQ(guard.pending(), 0u);
-  guard.run("corrupt", [] { throw wacore::StoreError(11, "database disk image is malformed"); }, {});
-  EXPECT_EQ(reports, (Strings{"full", "", "corrupt"}));
+  EXPECT_EQ(guard.pendingBytes(), 0u);
+  full = false;
+  guard.run("e6", event(6), copy(6, 10));
+  EXPECT_EQ(written, (std::vector<int>{3, 4, 6}));  // e5 belonged to the wiped store
+
+  // The store said "full" itself (a schema step at open): not said again,
+  // and the first write that works says "".
+  reports.clear();
+  guard.note("full");
+  guard.run("e7", event(7), copy(7, 10));
+  EXPECT_EQ(reports, (Strings{""}));
+}
+
+// A LID mapping is a LID and a phone number, either way round; anything else
+// is none (BaileysCPP forwards LidMappingUpdate unchecked).
+TEST(Ingest, LidPairsAreALidAndANumber) {
+  using P = std::pair<std::string, std::string>;
+  EXPECT_EQ(ingest::lidPair("555:3@lid", "79001111111:2@s.whatsapp.net"), std::optional<P>(P{"555@lid", kA}));
+  EXPECT_EQ(ingest::lidPair(kA, "555@lid"), std::optional<P>(P{"555@lid", kA}));  // swapped
+  EXPECT_FALSE(ingest::lidPair(kA, kB).has_value());
+  EXPECT_FALSE(ingest::lidPair("555@lid", "556@lid").has_value());
+  EXPECT_FALSE(ingest::lidPair("555@lid", kG).has_value());
+  EXPECT_FALSE(ingest::lidPair("", kA).has_value());
+  TestCanon c;
+  c.canon.learn(kA, "555@lid");    // the other way round: still the mapping
+  c.canon.learn("556@lid", "557@lid");  // two LIDs: no mapping
+  EXPECT_EQ(c.r("555@lid", ""), kA);
+  EXPECT_EQ(c.r("556@lid", ""), "556@lid");
+}
+
+// resolveLids: a LID the key store had no number for is not asked again at
+// every open, only once a mapping for it has come.
+TEST(Ingest, LidMissesAreAskedAgainOnlyWhenMapped) {
+  ingest::LidMisses misses;
+  EXPECT_EQ(misses.toAsk({"1@lid", "2@lid"}), (Strings{"1@lid", "2@lid"}));
+  misses.missed("1@lid");
+  misses.missed("2@lid");
+  EXPECT_TRUE(misses.toAsk({"1@lid", "2@lid"}).empty());
+  EXPECT_EQ(misses.toAsk({"1@lid", "3@lid"}), (Strings{"3@lid"}));
+  misses.mapped("2@lid");
+  EXPECT_EQ(misses.toAsk({"1@lid", "2@lid"}), (Strings{"2@lid"}));
+  misses.clear();
+  EXPECT_EQ(misses.size(), 0u);
 }
 
 // ================================================================= store v2
@@ -794,12 +928,18 @@ TEST(StoreV2, MigratesTheReleasedSchemaInPlace) {
     EXPECT_TRUE(flag(a.root(), "archived"));
     EXPECT_EQ(s.kvGet("waVersion"), "2.3000.1");
     // The step's columns, their defaults; the old reaction kept.
-    EXPECT_EQ(one(db, "SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name IN ('album','send_error')"), 2);
+    EXPECT_EQ(one(db, "SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name IN ('album','send_error',"
+                      "'members','quoted_from_me')"),
+              4);
     EXPECT_EQ(one(db, "SELECT ts FROM reactions WHERE id='X1'"), 0);
-    EXPECT_EQ(one(db, "SELECT members FROM groups_meta"), 3);
-    // The broadcast-list message is in the sender's chat; the list's chat went.
-    EXPECT_EQ(oneText(db, "SELECT chat FROM messages WHERE id='B1'"), kA);
-    EXPECT_FALSE(s.chatExists("1600000000@broadcast"));
+    // What reads every row is not done while the store opens (the app's
+    // window thread at launch): the LID indexes, the groups' sizes, the
+    // broadcast-list move wait for the backfill.
+    EXPECT_EQ(one(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN"
+                      " ('messages_lid_sender','messages_lid_quoted','reactions_lid')"),
+              0);
+    EXPECT_EQ(one(db, "SELECT members FROM groups_meta"), 0);
+    EXPECT_EQ(oneText(db, "SELECT chat FROM messages WHERE id='B1'"), "1600000000@broadcast");
     // Not indexed yet (the backfill does it); new rows are at once.
     EXPECT_EQ(s.searchMessagesJson("\xD0\xB5\xD0\xB6\xD0\xB8\xD0\xBA", "", 10, 0, ""), "[]");
     s.upsertMessage(row(kB, "NEW", 60, "station"), false);
@@ -810,6 +950,15 @@ TEST(StoreV2, MigratesTheReleasedSchemaInPlace) {
     while (s.backfillChunk(&changed)) {
     }
     EXPECT_FALSE(changed.empty());
+    EXPECT_NE(std::find(changed.begin(), changed.end(), "1600000000@broadcast"), changed.end());  // gone: reported
+    // Done by the backfill: the indexes, the sizes, the broadcast-list
+    // message in the sender's chat and the list's chat gone.
+    EXPECT_EQ(one(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN"
+                      " ('messages_lid_sender','messages_lid_quoted','reactions_lid')"),
+              3);
+    EXPECT_EQ(one(db, "SELECT members FROM groups_meta"), 3);
+    EXPECT_EQ(oneText(db, "SELECT chat FROM messages WHERE id='B1'"), kA);
+    EXPECT_FALSE(s.chatExists("1600000000@broadcast"));
     // Found now, any case, ё as е.
     Doc found(s.searchMessagesJson("\xD0\xB5\xD0\xB6\xD0\xB8\xD0\xBA", "", 10, 0, ""));
     EXPECT_EQ(column(found.root(), "id"), (Strings{"X1"}));
@@ -842,22 +991,39 @@ TEST(StoreV2, MigratesTheReleasedSchemaInPlace) {
 }
 
 // A step that fails (here: a table of that name that is not ours) changes
-// nothing: the store stays as the released core left it.
-TEST(StoreV2, AFailedStepLeavesTheStoreAsItWas) {
+// nothing: the store stays as the released core left it, and is used so -
+// read as it is, written once its steps can run (at the next open).
+TEST(StoreV2, AFailedStepKeepsTheStoreAtItsVersion) {
   const fs::path db = dbFile();
   {
     sqlite3* raw = nullptr;
     ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
     ASSERT_EQ(sqlite3_exec(raw, kReleasedSchema, nullptr, nullptr, nullptr), SQLITE_OK);
     ASSERT_EQ(sqlite3_exec(raw, "CREATE TABLE receipts(x); INSERT INTO messages(chat,id,from_me,ts,kind,text)"
-                                " VALUES('a','M1',0,1,'text','kept')",
+                                " VALUES('a','M1',0,1,'text','kept'); INSERT INTO chats(jid,last_ts,last_id)"
+                                " VALUES('a',1,'M1')",
                            nullptr, nullptr, nullptr),
               SQLITE_OK);
     sqlite3_close(raw);
   }
-  EXPECT_THROW({ Store s(db); }, std::exception);
+  {
+    Store s(db);
+    EXPECT_EQ(s.openProblem(), "corrupt");
+    EXPECT_EQ(s.schemaVersion(), 0);
+    EXPECT_EQ(one(db, "SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name='album'"), 0);
+    // Read as it is: what needs the newer schema is left out.
+    Doc page(s.messagesJson("a", 0, "", 10));
+    EXPECT_EQ(column(page.root(), "text"), (Strings{"kept"}));
+    Doc chats(s.chatsJson(false, 0, 0, ""));
+    EXPECT_EQ(column(chats.root(), "jid"), (Strings{"a"}));
+    EXPECT_EQ(s.searchMessagesJson("kept", "", 10, 0, ""), "[]");
+    EXPECT_EQ(s.receiptsJson("a", "M1"), "[]");
+    // Writes wait for the steps.
+    EXPECT_THROW(s.upsertMessage(row(kA, "N1", 2), false), wacore::StoreError);
+    EXPECT_FALSE(s.upgrade());
+    EXPECT_FALSE(s.backfillChunk());
+  }
   EXPECT_EQ(one(db, "PRAGMA user_version"), 0);
-  EXPECT_EQ(one(db, "SELECT COUNT(*) FROM pragma_table_info('messages') WHERE name='album'"), 0);
   EXPECT_EQ(oneText(db, "SELECT text FROM messages WHERE id='M1'"), "kept");
   {
     sqlite3* raw = nullptr;
@@ -866,8 +1032,111 @@ TEST(StoreV2, AFailedStepLeavesTheStoreAsItWas) {
     sqlite3_close(raw);
   }
   Store s(db);
+  EXPECT_EQ(s.openProblem(), "");
   EXPECT_EQ(s.schemaVersion(), Store::kSchemaVersion);
   EXPECT_EQ(oneText(db, "SELECT text FROM messages WHERE id='M1'"), "kept");
+  EXPECT_TRUE(s.upsertMessage(row(kA, "N1", 2), false));
+}
+
+// A damaged page that only a schema step reads (here: the kv table's) is not
+// an unreadable store: it is kept where it is - not moved aside, its chats
+// and messages shown - at its version, and reported.
+TEST(StoreV2, ADamagedPageInAStepKeepsTheStore) {
+  const fs::path db = dbFile();
+  int64_t root = 0, pageSize = 0;
+  {
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(raw, kReleasedSchema, nullptr, nullptr, nullptr), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(raw, ("INSERT INTO chats(jid,last_ts,last_id,last_preview) VALUES('" + kA +
+                                 "',5,'M1','hello');INSERT INTO kv(k,v) VALUES('lastRule','1'),('waVersion','2.1.1')")
+                                    .c_str(),
+                           nullptr, nullptr, nullptr),
+              SQLITE_OK);
+    proto::WebMessageInfo info;
+    info.mutable_message()->set_conversation("hello");
+    rawMessage(raw, kA, "M1", 0, kA, 5, "text", "hello", info);
+    sqlite3_close(raw);
+  }
+  root = one(db, "SELECT rootpage FROM sqlite_master WHERE name='kv'");
+  pageSize = one(db, "PRAGMA page_size");
+  ASSERT_GT(root, 1);
+  {
+    std::fstream f(db, std::ios::in | std::ios::out | std::ios::binary);
+    f.seekp(static_cast<std::streamoff>((root - 1) * pageSize));
+    const std::string garbage(static_cast<size_t>(pageSize), '\x7f');
+    f.write(garbage.data(), static_cast<std::streamsize>(garbage.size()));
+  }
+  {
+    Store s(db);
+    EXPECT_EQ(s.openProblem(), "corrupt");
+    EXPECT_LT(s.schemaVersion(), Store::kSchemaVersion);
+    Doc chats(s.chatsJson(false, 0, 0, ""));
+    EXPECT_EQ(column(chats.root(), "preview"), (Strings{"hello"}));
+    Doc page(s.messagesJson(kA, 0, "", 10));
+    EXPECT_EQ(column(page.root(), "id"), (Strings{"M1"}));
+    try {
+      s.upsertMessage(row(kA, "N1", 6), false);
+      ADD_FAILURE() << "a write went through a store behind its schema";
+    } catch (const wacore::StoreError& e) {
+      EXPECT_TRUE(e.corrupt());  // what the guard reports
+    }
+  }
+  for (const auto& e : fs::directory_iterator(db.parent_path()))
+    EXPECT_EQ(e.path().filename().string().find("corrupt"), std::string::npos) << e.path();
+}
+
+// A full disk at the first open after an update: the store opens at its
+// version (reads work), says "full", and its writes wait for the steps,
+// which run once there is room (or at the next open).
+TEST(StoreV2, AFullDiskAtOpenKeepsTheOldVersion) {
+  const fs::path db = dbFile();
+  {
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(raw, kReleasedSchema, nullptr, nullptr, nullptr), SQLITE_OK);
+    proto::WebMessageInfo info;
+    info.mutable_message()->set_conversation("old");
+    rawMessage(raw, kA, "M1", 0, kA, 5, "text", "old", info);
+    sqlite3_close(raw);
+  }
+  const fs::path db2 = db.parent_path() / "second.db";
+  fs::copy_file(db, db2);
+  {
+    Store s(db, one(db, "PRAGMA page_count"));
+    EXPECT_EQ(s.openProblem(), "full");
+    EXPECT_EQ(s.schemaVersion(), 0);
+    Doc page(s.messagesJson(kA, 0, "", 10));
+    EXPECT_EQ(column(page.root(), "text"), (Strings{"old"}));
+    // A write: the steps are tried again first, the disk is still full.
+    std::vector<std::string> reports;
+    ingest::WriteGuard guard([&](const std::string& e) { reports.push_back(e); });
+    guard.note(s.openProblem());
+    guard.run("upsert", [&] { s.upsertMessage(row(kA, "N1", 6, "new"), false); },
+              [&] { return ingest::WriteGuard::Copy{[&] { s.upsertMessage(row(kA, "N1", 6, "new"), false); }, 64}; });
+    EXPECT_EQ(guard.pending(), 1u);  // kept as on any full disk
+    EXPECT_TRUE(reports.empty());    // "full" was said by the store already
+    // Room again: the steps run, the kept event is written.
+    s.limitPages(1 << 30);
+    EXPECT_TRUE(s.upgrade());
+    EXPECT_EQ(s.openProblem(), "");
+    EXPECT_EQ(s.schemaVersion(), Store::kSchemaVersion);
+    EXPECT_TRUE(guard.retry(true));
+    EXPECT_EQ(reports, (Strings{""}));
+    Doc after(s.messagesJson(kA, 0, "", 10));
+    EXPECT_EQ(column(after.root(), "id"), (Strings{"N1", "M1"}));
+  }
+  // Or at the next open.
+  {
+    Store s(db2, one(db2, "PRAGMA page_count"));
+    EXPECT_EQ(s.openProblem(), "full");
+    EXPECT_EQ(s.schemaVersion(), 0);
+  }
+  Store s(db2);
+  EXPECT_EQ(s.openProblem(), "");
+  EXPECT_EQ(s.schemaVersion(), Store::kSchemaVersion);
+  Doc page(s.messagesJson(kA, 0, "", 10));
+  EXPECT_EQ(column(page.root(), "text"), (Strings{"old"}));
 }
 
 // A store written by a later build (the app downgraded): used as it is.
@@ -1045,19 +1314,26 @@ TEST(StoreV2, ReceiptsRiseAndGroupTicks) {
     EXPECT_EQ(num(at(r.root(), 0), "ts"), 2000);
     EXPECT_EQ(num(at(r.root(), 1), "ts"), 4000);
   }
-  // A stored "read" (the server's aggregate, from history) with fewer
-  // readers than members shows delivered.
+  // A stored "read" (the server's aggregate, from history) with no receipts
+  // is shown as it is (nothing says otherwise: the stores of earlier cores
+  // have none); with fewer readers among its receipts than members, it
+  // shows delivered.
   MessageRow h = row(kG, "H1", 20, "from history", true);
   h.status = 4;
   s.upsertMessage(h, false);
+  EXPECT_EQ(status("H1"), 4);
+  s.setReceipt(kG, "H1", kA, 4, 1);
   EXPECT_EQ(status("H1"), 3);
   {
     Doc c(s.chatJson(kG));
     EXPECT_EQ(num(c.root(), "lastStatus"), 3);
   }
-  s.setReceipt(kG, "H1", kA, 4, 1);
   s.setReceipt(kG, "H1", kB, 4, 1);
   EXPECT_EQ(status("H1"), 4);
+  {
+    Doc c(s.chatJson(kG));
+    EXPECT_EQ(num(c.root(), "lastStatus"), 4);
+  }
   // One person: their receipt is the status. No message: nothing.
   s.upsertMessage(row(kA, "O1", 10, "hi", true), false);
   EXPECT_TRUE(s.setReceipt(kA, "O1", kA, 4, 1));
@@ -1448,6 +1724,341 @@ TEST(StoreV2, ReadsDoNotWaitForABatch) {
   EXPECT_EQ(column(d.root(), "jid"), (Strings{kA}));  // the batch's rows not before its commit
   Doc after(s.chatsJson(false, 0, 0, ""));
   EXPECT_EQ(count(after.root()), 2u);
+}
+
+// ============================================================ review fixes
+
+// A send the server refused stays failed against weaker copies: the echo,
+// the nack, then the action thread's delayed storeOwn (pending) or a stale
+// re-upload copy (on the server). A real ack, a receipt or a copy that got
+// further (history: delivered) clears it.
+TEST(StoreV2, AFailedSendStaysFailed) {
+  Store s(dbFile());
+  auto status = [&](const std::string& id) {
+    Doc d(s.messageJson(kA, id));
+    return std::make_pair(num(d.root(), "status"), str(d.root(), "sendError"));
+  };
+  const MessageRow echo = row(kA, "S1", 10, "hi", true);  // pending (1)
+  s.putMessage(echo, false);
+  ASSERT_TRUE(s.failOwn(kA, "S1", "463").has_value());
+  s.putMessage(echo, false);  // storeOwn, held up behind a history batch
+  EXPECT_EQ(status("S1"), std::make_pair(int64_t(0), std::string("463")));
+  MessageRow onServer = echo;
+  onServer.status = 2;
+  s.putMessage(onServer, false);  // a re-upload's stale copy
+  EXPECT_EQ(status("S1"), std::make_pair(int64_t(0), std::string("463")));
+  EXPECT_FALSE(s.updateStatus(kA, "S1", 1));
+  EXPECT_EQ(status("S1"), std::make_pair(int64_t(0), std::string("463")));
+  {
+    Doc c(s.chatJson(kA));
+    EXPECT_EQ(num(c.root(), "lastStatus"), 0);
+  }
+  // The server took it after all (a resend of the same id, acked).
+  EXPECT_EQ(s.ackOwn(kA, "S1"), std::optional<std::string>(kA));
+  EXPECT_EQ(status("S1"), std::make_pair(int64_t(2), std::string("<missing>")));
+  {
+    Doc c(s.chatJson(kA));
+    EXPECT_EQ(num(c.root(), "lastStatus"), 2);
+  }
+  // A copy that got further (history: delivered) clears it.
+  s.putMessage(row(kA, "S2", 11, "two", true), false);
+  ASSERT_TRUE(s.failOwn(kA, "S2", "479").has_value());
+  MessageRow delivered = row(kA, "S2", 11, "two", true);
+  delivered.status = 3;
+  s.putMessage(delivered, false);
+  EXPECT_EQ(status("S2"), std::make_pair(int64_t(3), std::string("<missing>")));
+  // So does a receipt.
+  s.putMessage(row(kA, "S3", 12, "three", true), false);
+  ASSERT_TRUE(s.failOwn(kA, "S3", "463").has_value());
+  EXPECT_TRUE(s.setReceipt(kA, "S3", kA, 4, 1000));
+  EXPECT_EQ(status("S3"), std::make_pair(int64_t(4), std::string("<missing>")));
+}
+
+// A group message keeps the members it went to: people who join later do
+// not take its read back (its "read" stays blue), and a message sent after
+// they joined needs them too.
+TEST(StoreV2, GroupTicksKeepTheMembersOfTheirTime) {
+  Store s(dbFile());
+  auto group = [&](const Strings& people) {
+    std::string json = "{\"participants\":[";
+    for (size_t i = 0; i < people.size(); ++i) json += (i ? ",{\"jid\":\"" : "{\"jid\":\"") + people[i] + "\"}";
+    s.setGroup(kG, "Family", json + "]}");
+  };
+  auto status = [&](const std::string& id) {
+    Doc d(s.messageJson(kG, id));
+    return num(d.root(), "status");
+  };
+  group({kMe, kA, kB});
+  s.upsertMessage(row(kG, "M1", 10, "before", true), false);
+  s.setReceipt(kG, "M1", kA, 4, 1);
+  s.setReceipt(kG, "M1", kB, 4, 2);
+  EXPECT_EQ(status("M1"), 4);
+  group({kMe, kA, kB, kC});  // C joins
+  EXPECT_EQ(status("M1"), 4);
+  {
+    Doc c(s.chatJson(kG));
+    EXPECT_EQ(num(c.root(), "lastStatus"), 4);
+  }
+  s.upsertMessage(row(kG, "M2", 20, "after", true), false);
+  s.setReceipt(kG, "M2", kA, 4, 3);
+  s.setReceipt(kG, "M2", kB, 4, 4);
+  EXPECT_EQ(status("M2"), 2);  // C has not got it yet
+  s.setReceipt(kG, "M2", kC, 4, 5);
+  EXPECT_EQ(status("M2"), 4);
+  // A history "read" whose first receipt comes now: the members as now.
+  MessageRow h = row(kG, "H1", 5, "history", true);
+  h.status = 4;
+  s.upsertMessage(h, false);
+  EXPECT_EQ(status("H1"), 4);
+  s.setReceipt(kG, "H1", kA, 4, 6);
+  EXPECT_EQ(status("H1"), 3);
+}
+
+// Embedded receipts and reactions, as the client writes them (Client's
+// handler of Store::setEmbeddedHandler).
+Store::EmbeddedFn embeddedWriter(Store& s, TestCanon& c) {
+  return [&s, &c](const std::string& chat, const std::string& id, const proto::WebMessageInfo& info) {
+    wa::WAMessage m = wa::WAMessage::fromProto(info);
+    m.key.id = id;
+    return ingest::storeEmbedded(s, m, chat, c.r, [](const std::string& jid) { return jid == kMe; });
+  };
+}
+
+proto::UserReceipt* receiptIn(proto::WebMessageInfo& info, const std::string& who, int64_t delivered, int64_t read) {
+  proto::UserReceipt* u = info.add_userreceipt();
+  u->set_userjid(who);
+  if (delivered) u->set_receipttimestamp(delivered);
+  if (read) u->set_readtimestamp(read);
+  return u;
+}
+
+// The upgrade keeps the read ticks of group messages from history: a store
+// written by the released core has no receipts, so nothing caps what is
+// stored; the backfill then stores the receipts and reactions kept inside
+// the messages, the group they went to being the people listed.
+TEST(StoreV2, OldGroupTicksAndReactionsSurviveTheUpgrade) {
+  const fs::path db = dbFile();
+  {
+    sqlite3* raw = nullptr;
+    ASSERT_EQ(sqlite3_open(wacore::pathToUtf8(db).c_str(), &raw), SQLITE_OK);
+    ASSERT_EQ(sqlite3_exec(raw, kReleasedSchema, nullptr, nullptr, nullptr), SQLITE_OK);
+    // The group has grown since: six members now.
+    std::string participants;
+    for (const std::string& p : Strings{kMe, kA, kB, kC, "79004444444@s.whatsapp.net", "79005555555@s.whatsapp.net"})
+      participants += (participants.empty() ? "{\"jid\":\"" : ",{\"jid\":\"") + p + "\"}";
+    ASSERT_EQ(sqlite3_exec(raw, ("INSERT INTO groups_meta(jid,subject,json,fetched) VALUES('" + kG + "','Family','" +
+                                 "{\"participants\":[" + participants + "]}',1);"
+                                 "INSERT INTO chats(jid,is_group,name,last_ts,last_id,last_from_me,last_status,"
+                                 "last_kind,last_preview) VALUES('" + kG + "',1,'Family',40,'G1',1,4,'text','all read')")
+                                    .c_str(),
+                           nullptr, nullptr, nullptr),
+              SQLITE_OK);
+    auto own = [&](const std::string& id, int64_t ts, const std::function<void(proto::WebMessageInfo&)>& fill) {
+      proto::WebMessageInfo info;
+      info.mutable_key()->set_remotejid(kG);
+      info.mutable_key()->set_fromme(true);
+      info.mutable_key()->set_id(id);
+      info.set_status(proto::WebMessageInfo_Status_READ);
+      info.mutable_message()->set_conversation(id);
+      fill(info);
+      rawMessage(raw, kG, id, 1, "", ts, "text", id, info);
+      sqlite3_stmt* st = nullptr;
+      sqlite3_prepare_v2(raw, "UPDATE messages SET status=4 WHERE id=?", -1, &st, nullptr);
+      sqlite3_bind_text(st, 1, id.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_step(st);
+      sqlite3_finalize(st);
+    };
+    // Read by all three it went to (and our own phone, which is no reader).
+    own("G1", 40, [](proto::WebMessageInfo& i) {
+      receiptIn(i, kA, 1, 2);
+      receiptIn(i, "555@lid", 1, 3);  // B, by LID
+      receiptIn(i, kC, 1, 4);
+      receiptIn(i, kMe, 1, 5);
+    });
+    // Read by one, delivered to the other: delivered.
+    own("G2", 30, [](proto::WebMessageInfo& i) {
+      receiptIn(i, kA, 1, 2);
+      receiptIn(i, kB, 1, 0);
+    });
+    // Nothing listed: as stored.
+    own("G3", 20, [](proto::WebMessageInfo&) {});
+    // Someone else's message with a reaction of ours kept inside.
+    proto::WebMessageInfo r1;
+    r1.mutable_key()->set_remotejid(kG);
+    r1.mutable_key()->set_id("R1");
+    r1.mutable_key()->set_participant(kA);
+    r1.mutable_message()->set_conversation("react to me");
+    proto::Reaction* re = r1.add_reactions();
+    re->mutable_key()->set_fromme(true);
+    re->set_text("+");
+    re->set_sendertimestampms(1000);
+    rawMessage(raw, kG, "R1", 0, kA, 10, "text", "react to me", r1);
+    // Replies to messages not stored: one to ours (the core kept "" for us),
+    // one whose author nobody named.
+    auto reply = [&](const std::string& id, const std::string& participant) {
+      proto::WebMessageInfo q;
+      q.mutable_key()->set_remotejid(kA);
+      q.mutable_key()->set_id(id);
+      auto* ext = q.mutable_message()->mutable_extendedtextmessage();
+      ext->set_text("answer");
+      ext->mutable_contextinfo()->set_stanzaid("GONE-" + id);
+      ext->mutable_contextinfo()->set_participant(participant);
+      ext->mutable_contextinfo()->mutable_quotedmessage()->set_conversation("question");
+      rawMessage(raw, kA, id, 0, kA, 50, "text", "answer", q);
+      sqlite3_stmt* st = nullptr;
+      sqlite3_prepare_v2(raw, "UPDATE messages SET quoted_id=?2, quoted_sender='', quoted_text='question' WHERE id=?1",
+                         -1, &st, nullptr);
+      sqlite3_bind_text(st, 1, id.c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_bind_text(st, 2, ("GONE-" + id).c_str(), -1, SQLITE_TRANSIENT);
+      sqlite3_step(st);
+      sqlite3_finalize(st);
+    };
+    reply("Q1", kMe);
+    reply("Q2", "");
+    sqlite3_close(raw);
+  }
+  Store s(db);
+  TestCanon c;
+  c.canon.learn("555@lid", kB);
+  s.setEmbeddedHandler(embeddedWriter(s, c));
+  auto shown = [&](const std::string& id) {
+    Doc d(s.messageJson(kG, id));
+    return num(d.root(), "status");
+  };
+  auto quotedFromMe = [&](const std::string& id) {
+    Doc d(s.messageJson(kA, id));
+    return flag(get(d.root(), "quoted"), "fromMe");
+  };
+  // Right after the upgrade: as stored (no receipts: nothing caps them).
+  EXPECT_EQ(shown("G1"), 4);
+  EXPECT_EQ(shown("G2"), 4);
+  EXPECT_EQ(shown("G3"), 4);
+  {
+    Doc g(s.chatJson(kG));
+    EXPECT_EQ(num(g.root(), "lastStatus"), 4);
+  }
+  EXPECT_FALSE(quotedFromMe("Q1"));  // not known yet: not ours
+  EXPECT_FALSE(quotedFromMe("Q2"));
+  drain(s);
+  // The receipts kept inside: all three read G1 (the group it went to, not
+  // the six members of now; our phone not counted), G2 one of two.
+  EXPECT_EQ(shown("G1"), 4);
+  EXPECT_EQ(shown("G2"), 3);
+  EXPECT_EQ(shown("G3"), 4);
+  Doc g1(s.receiptsJson(kG, "G1"));
+  EXPECT_EQ(count(g1.root()), 3u);
+  EXPECT_EQ(column(g1.root(), "jid"), (Strings{kA, kB, kC}));  // the LID as its number
+  {
+    Doc g(s.chatJson(kG));
+    EXPECT_EQ(num(g.root(), "lastStatus"), 4);
+  }
+  Doc r(s.messageJson(kG, "R1"));
+  ASSERT_EQ(count(get(r.root(), "reactions")), 1u);
+  EXPECT_TRUE(flag(at(get(r.root(), "reactions"), 0), "mine"));
+  // The quote of ours, said by the reply's own contextInfo.
+  EXPECT_TRUE(quotedFromMe("Q1"));
+  EXPECT_FALSE(quotedFromMe("Q2"));
+  // A later receipt does not undo it, nor does a member joining.
+  EXPECT_FALSE(s.setReceipt(kG, "G1", kA, 4, 9));
+  EXPECT_EQ(shown("G1"), 4);
+}
+
+// LID merges only for a LID and a phone number: a swapped or a LID-to-LID
+// pair changes nothing (the person's chat and contact stay).
+TEST(StoreV2, LidMergeNeedsALidAndANumber) {
+  Store s(dbFile());
+  ContactPatch b;
+  b.jid = kB;
+  b.name = "Bob";
+  s.upsertContact(b);
+  s.upsertMessage(row(kB, "P1", 10), true);
+  s.upsertMessage(row("555@lid", "L1", 11), true);
+  for (const auto& [lid, pn] : std::vector<std::pair<std::string, std::string>>{
+           {kB, "555@lid"}, {"555@lid", "556@lid"}, {"555@lid", kG}, {kB, kA}, {"", kB}}) {
+    const Store::Merge m = s.mergeLid(lid, pn);
+    EXPECT_FALSE(m.chatMerged) << lid << " " << pn;
+    EXPECT_TRUE(m.touched.empty()) << lid << " " << pn;
+  }
+  EXPECT_TRUE(s.chatExists(kB));
+  EXPECT_TRUE(s.chatExists("555@lid"));
+  EXPECT_EQ(s.displayName(kB), "Bob");
+  Doc p(s.messagesJson(kB, 0, "", 10));
+  EXPECT_EQ(column(p.root(), "id"), (Strings{"P1"}));
+  // Receipts and reactions under a LID are what resolveLids asks for too.
+  s.upsertMessage(row(kG, "G1", 12, "mine", true), false);
+  s.setReaction(kG, "G1", "777@lid", "+", 1);
+  s.setReceipt(kG, "G1", "778@lid", 3, 1);
+  Strings lids = s.lidJids();
+  std::sort(lids.begin(), lids.end());
+  EXPECT_EQ(lids, (Strings{"555@lid", "777@lid", "778@lid"}));
+}
+
+// A revoke that comes as a copy of the same id (history, ON_DEMAND: a
+// REVOKE stub) keeps nothing of the original, as markDeleted.
+TEST(StoreV2, ARevokeByUpsertKeepsNothing) {
+  Store s(dbFile());
+  MessageRow m = row(kA, "P1", 10, "secret caption");
+  m.kind = "image";
+  m.mime = "image/jpeg";
+  m.width = 640;
+  m.thumb = {1, 2, 3};
+  m.waveform = {4, 5};
+  m.album = "ALB";
+  m.forwarded = true;
+  m.quotedId = "Q";
+  m.quotedText = "quoted";
+  m.quotedSender = kB;
+  m.mentionsJson = "[\"" + kB + "\"]";
+  m.extraJson = "{\"x\":1}";
+  s.upsertMessage(m, false);
+  s.setMediaPath(kA, "P1", "C:\\media\\p1.jpg");
+  s.editMessage(kA, "P1", "image", "edited caption");
+  MessageRow stub = row(kA, "P1", 10, "");
+  stub.kind = "deleted";
+  stub.extraJson = "{\"stub\":1,\"params\":[]}";
+  s.putMessage(stub, false);
+  Doc d(s.messageJson(kA, "P1"));
+  EXPECT_EQ(str(d.root(), "kind"), "deleted");
+  for (const char* key : {"text", "quoted", "forwarded", "media", "album", "mentions", "extra"})
+    EXPECT_FALSE(has(d.root(), key)) << key;
+  EXPECT_EQ(s.mediaPath(kA, "P1"), "");
+  EXPECT_EQ(s.searchMessagesJson("caption", "", 10, 0, ""), "[]");
+  Doc c(s.chatJson(kA));
+  EXPECT_EQ(str(c.root(), "lastKind"), "deleted");
+  EXPECT_EQ(str(c.root(), "preview"), "");
+  // And the original again afterwards: still nothing.
+  s.putMessage(m, false);
+  Doc again(s.messageJson(kA, "P1"));
+  EXPECT_EQ(str(again.root(), "kind"), "deleted");
+  EXPECT_FALSE(has(again.root(), "media"));
+  EXPECT_FALSE(has(again.root(), "album"));
+}
+
+// quoted.fromMe only when the quoted message is ours as stored, or the reply
+// was marked so (Client::fixRow) - never for an author nobody named.
+TEST(StoreV2, QuoteIsOursOnlyWhenSaidSo) {
+  Store s(dbFile());
+  MessageRow unknown = row(kA, "R1", 10, "answer");
+  unknown.quotedId = "NOT-STORED-1";
+  unknown.quotedText = "a bot's old message";  // its participant was empty
+  s.upsertMessage(unknown, false);
+  Doc u(s.messageJson(kA, "R1"));
+  EXPECT_FALSE(flag(get(u.root(), "quoted"), "fromMe"));
+  EXPECT_FALSE(has(get(u.root(), "quoted"), "sender"));
+  MessageRow ours = row(kA, "R2", 11, "answer");
+  ours.quotedId = "NOT-STORED-2";
+  ours.quotedText = "mine, long ago";
+  ours.quotedFromMe = true;
+  s.upsertMessage(ours, false);
+  Doc o(s.messageJson(kA, "R2"));
+  EXPECT_TRUE(flag(get(o.root(), "quoted"), "fromMe"));
+  // The quoted message stored: it says (ours here), whatever the reply carried.
+  s.upsertMessage(row(kA, "Q3", 5, "stored and mine", true), false);
+  MessageRow toStored = row(kA, "R3", 12, "answer");
+  toStored.quotedId = "Q3";
+  s.upsertMessage(toStored, false);
+  Doc t(s.messageJson(kA, "R3"));
+  EXPECT_TRUE(flag(get(t.root(), "quoted"), "fromMe"));
 }
 
 }  // namespace

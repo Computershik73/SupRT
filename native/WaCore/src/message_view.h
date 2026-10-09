@@ -59,9 +59,12 @@ struct MessageRow {
 
   // quoted message
   std::string quotedId;
-  std::string quotedSender;
+  std::string quotedSender;  // "" for ours and for an author nobody named
   std::string quotedText;
   std::string quotedKind;
+  // The quoted message is ours: said explicitly (Client::fixRow knows who we
+  // are), never guessed from an empty author.
+  bool quotedFromMe = false;
 
   // media
   std::string mime;

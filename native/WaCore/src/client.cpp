@@ -34,15 +34,48 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
     events_.push(j.take());
   });
 
-  // ---- store: what a migrated store.db still has to read again (the
-  // full-text index of old messages, group authors, albums, templates), a
-  // chunk at a time in the background; chats that change are re-listed.
-  store_->startBackfill([this](const std::vector<std::string>& chats) {
+  // ---- store: who we are, as the creds say (isSelf: the backfill below
+  // runs before any socket).
+  {
+    std::lock_guard<std::mutex> lk(authMtx_);
+    rememberSelf(auth_->state().creds.me);
+  }
+  // A schema step that could not run at open (a full disk, a damaged page):
+  // the store is used at the version it has; the app is told.
+  const std::string problem = store_->openProblem();
+  if (!problem.empty()) {
+    storageEvent(problem);
+    guard_.note(problem);
+  }
+  // ---- store: what a migrated store.db still has to read again (LID
+  // indexes, broadcast lists, the full-text index of old messages, group
+  // authors, albums, templates, the receipts and reactions kept inside old
+  // messages), a chunk at a time in the background; chats that change are
+  // re-listed. The embedded receipts and reactions are written as live ones
+  // are (ingest::storeEmbedded), with what this thread may ask: the LIDs
+  // known here and who we are - never BaileysCPP's key store, while the
+  // store's write lock is held on this thread.
+  store_->setEmbeddedHandler([this](const std::string& chat, const std::string& id, const proto::WebMessageInfo& info) {
+    wa::WAMessage m = wa::WAMessage::fromProto(info);
+    m.key.id = id;
+    return ingest::storeEmbedded(
+        *store_, m, chat, [this](const std::string& jid, const std::string&) { return normalizeKnown(jid); },
+        [this](const std::string& jid) { return isSelf(jid); });
+  });
+  store_->startBackfill([this](const std::vector<std::string>& chats, const std::vector<std::string>& gone) {
+    for (const std::string& c : gone) {
+      Json j;
+      j.obj().kv("type", "chat_delete").kv("chat", c).end();
+      events_.push(j.take());
+    }
     for (const std::string& c : chats) events_.push(std::string(R"({"type":"chat","chat":)") + c + "}");
   });
 }
 
 Client::~Client() {
+  // The backfill thread calls back into this object (LIDs, who we are):
+  // stopped before any member it uses goes.
+  if (store_) store_->stopBackfill();
   stop();
   wa::log::setSink({});
   events_.close();
@@ -484,6 +517,7 @@ void Client::resetAuthLocked() {
   std::error_code ec;
   fs::remove_all(dataDir_ / "auth", ec);
   auth_ = std::make_unique<wa::auth::MultiFileAuthState>(dataDir_ / "auth");
+  rememberSelf(std::nullopt);  // nobody until the next pairing
 }
 
 void Client::resetAuth() {
@@ -671,22 +705,33 @@ void Client::hook(Socket& s) {
   s.ev.on<ChatsUpsert>([this](const ChatsUpsert& c) { onChats(c.chats); });
   s.ev.on<ChatsUpdate>([this](const ChatsUpdate& c) { onChats(c.updates, &c.extras); });
   s.ev.on<ChatsDelete>([this](const ChatsDelete& c) {
-    guard_.run("chats.delete", [&] {
-    for (const auto& id : c.ids) {
+    auto del = [this, ids = c.ids] {
+    for (const auto& id : ids) {
       const std::string jid = normalize(id);
       store_->deleteChat(jid);
       Json j;
       j.obj().kv("type", "chat_delete").kv("chat", jid).end();
       events_.push(j.take());
     }
-    }, {});
+    };
+    guard_.run("chats.delete", del, [&] { return ingest::WriteGuard::Copy{del, c.ids.size() * 128 + 128}; });
   });
   s.ev.on<ContactsUpsert>([this](const ContactsUpsert& c) { onContacts(c.contacts); });
   s.ev.on<ContactsUpdate>([this](const ContactsUpdate& c) { onContacts(c.updates); });
-  s.ev.on<GroupsUpsert>([this](const GroupsUpsert& g) { guard_.run("groups.upsert", [&] { onGroups(g.groups); }, {}); });
-  s.ev.on<GroupsUpdate>([this](const GroupsUpdate& g) {
-    guard_.run("groups.update", [&] {
-    for (const auto& u : g.updates) {
+  // Kept on a full disk, about the size of their participant lists.
+  auto groupBytes = [](const std::vector<GroupMetadata>& groups) {
+    size_t bytes = 0;
+    for (const GroupMetadata& g : groups) bytes += 512 + g.participants.size() * 160;
+    return bytes;
+  };
+  s.ev.on<GroupsUpsert>([this, groupBytes](const GroupsUpsert& g) {
+    guard_.run("groups.upsert", [&] { onGroups(g.groups); }, [&] {
+      return ingest::WriteGuard::Copy{[this, copy = g.groups] { onGroups(copy); }, groupBytes(g.groups)};
+    });
+  });
+  s.ev.on<GroupsUpdate>([this, groupBytes](const GroupsUpdate& g) {
+    auto update = [this, updates = g.updates] {
+    for (const auto& u : updates) {
       {
         std::lock_guard<std::mutex> lk(groupMtx_);
         groups_.erase(u.id);  // refetched on the next group send
@@ -699,7 +744,8 @@ void Client::hook(Socket& s) {
         emitChat(u.id);
       }
     }
-    }, {});
+    };
+    guard_.run("groups.update", update, [&] { return ingest::WriteGuard::Copy{update, groupBytes(g.updates)}; });
   });
   s.ev.on<GroupParticipantsUpdate>([this](const GroupParticipantsUpdate& u) {
     std::lock_guard<std::mutex> lk(groupMtx_);
@@ -753,11 +799,14 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
       presence = conn_.presence != wantOnline();
     }
     qrCv_.notify_all();
+    rememberSelf(s.user());
     state("open");
     events_.push(std::string(R"({"type":"me","me":)") + me() + "}");
     background([this, &s] { afterOpen(s); });
     // The app came to front (or left) since this connection's config was made.
     if (presence) schedulePresence();
+    // Events kept from a full disk: tried again on this connection's worker.
+    if (guard_.pending() > 0) scheduleKeptRetry();
   } else if (*u.connection == "close") {
     std::lock_guard<std::mutex> lk(sockMtx_);
     open_ = false;
@@ -766,37 +815,67 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
 }
 
 void Client::afterOpen(Socket& s) {
+  // Group names and members: the chat list shows subjects, and sends to a
+  // group need its participants.
+  try {
+    auto groups = s.groupFetchAllParticipating();
+    std::vector<wa::GroupMetadata> list;
+    for (auto& [jid, g] : groups) list.push_back(std::move(g));
+    onGroups(list);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("groups: ") + e.what());
+  }
+
   // ---- store: chats, contacts and authors still under a LID whose number
-  // is known by now go to the number (Sup Messenger::resolveLids).
+  // is known by now go to the number (Sup Messenger::resolveLids). After
+  // the groups: those come first, and their participants bring mappings.
   try {
     resolveLids(s);
   } catch (const std::exception& e) {
     wa::log::warn(std::string("resolving LIDs: ") + e.what());
   }
-
-  // Group names and members: the chat list shows subjects, and sends to a
-  // group need its participants.
-  auto groups = s.groupFetchAllParticipating();
-  std::vector<wa::GroupMetadata> list;
-  for (auto& [jid, g] : groups) list.push_back(std::move(g));
-  onGroups(list);
 }
 
 // ------------------------------------------------------------------- JIDs
 
 void Client::rememberLid(const std::string& lid, const std::string& pn) {
-  if (lid.empty() || pn.empty()) return;
-  const std::string l = wa::binary::jidNormalizedUser(lid), p = wa::binary::jidNormalizedUser(pn);
+  const auto pair = ingest::lidPair(lid, pn);
+  if (!pair) return;  // not a LID and a number: no mapping
+  const std::string& l = pair->first;
+  const std::string& p = pair->second;
   bool fresh = false;
   {
     std::lock_guard<std::mutex> lk(lidMtx_);
     auto [it, inserted] = lidToPn_.emplace(l, p);
     fresh = inserted || it->second != p;
     it->second = p;
+    lidMisses_.mapped(l);
   }
   // A mapping learned now: what the store has under the LID moves to the
   // number (merged at the end of the event, flushMerges).
-  if (fresh && wa::binary::isLidUser(l) && wa::binary::isPnUser(p)) queueMerge(l, p);
+  if (fresh) queueMerge(l, p);
+}
+
+std::string Client::normalizeKnown(const std::string& jid) {
+  if (jid.empty()) return jid;
+  const std::string j = wa::binary::jidNormalizedUser(jid);
+  if (!wa::binary::isLidUser(j)) return j;
+  std::lock_guard<std::mutex> lk(lidMtx_);
+  auto it = lidToPn_.find(j);
+  return it != lidToPn_.end() ? it->second : j;
+}
+
+void Client::rememberSelf(const std::optional<wa::auth::Me>& me) {
+  std::lock_guard<std::mutex> lk(selfMtx_);
+  selfPn_ = me && !me->id.empty() ? wa::binary::jidNormalizedUser(me->id) : std::string();
+  selfLid_ = me && me->lid && !me->lid->empty() ? wa::binary::jidNormalizedUser(*me->lid) : std::string();
+}
+
+bool Client::isSelf(const std::string& jid) {
+  if (jid.empty()) return false;
+  const std::string j = wa::binary::jidNormalizedUser(jid);
+  std::lock_guard<std::mutex> lk(selfMtx_);
+  return (!selfPn_.empty() && j == selfPn_) || (!selfLid_.empty() && j == selfLid_);
 }
 
 std::string Client::normalize(const std::string& jid, const std::string& alt) {
@@ -842,22 +921,29 @@ std::string Client::senderOf(const wa::WAMessageKey& key, const std::string& cha
 
 bool Client::isMe(const std::string& jid) {
   if (jid.empty()) return false;
-  // Only from the live socket: events arrive while it exists, and taking
-  // authMtx_ here (inside a store batch) would invert the lock order of run().
+  // From the live socket (events arrive while it exists), else who we were
+  // last: taking authMtx_ here (inside a store batch) would invert the lock
+  // order of run().
   std::optional<wa::auth::Me> me;
   {
     std::lock_guard<std::mutex> lk(sockMtx_);
     if (sock_) me = sock_->user();
   }
-  if (!me) return false;
+  if (!me) return isSelf(jid);
   const std::string j = wa::binary::jidNormalizedUser(jid);
   return j == wa::binary::jidNormalizedUser(me->id) || (me->lid && j == wa::binary::jidNormalizedUser(*me->lid));
 }
 
 void Client::fixRow(MessageRow& row) {
-  if (row.quotedSender.empty()) return;
-  // Our own messages are quoted with our JID (or LID): the app shows "Вы".
-  row.quotedSender = isMe(row.quotedSender) ? std::string() : normalize(row.quotedSender);
+  if (row.quotedSender.empty()) return;  // nobody named: not ours either
+  // Our own messages are quoted with our JID (or LID): marked ours, and the
+  // app shows "Вы".
+  if (isMe(row.quotedSender)) {
+    row.quotedFromMe = true;
+    row.quotedSender.clear();
+  } else {
+    row.quotedSender = normalize(row.quotedSender);
+  }
 }
 
 // ----------------------------------------------------------------- events
@@ -882,9 +968,22 @@ ingest::Resolve Client::canon() {
   return [this](const std::string& jid, const std::string& alt) { return normalize(jid, alt); };
 }
 
+namespace {
+
+// About how much memory the kept copy of an event holds (WriteGuard keeps a
+// bounded amount): a parsed protobuf takes about twice its wire size.
+size_t protoBytes(const google::protobuf::MessageLite& m) { return m.ByteSizeLong() * 2 + 128; }
+
+size_t textBytes(const std::optional<std::string>& s) { return s ? s->size() : 0; }
+
+}  // namespace
+
 void Client::onUpsert(const wa::MessagesUpsert& u) {
-  guard_.run("messages.upsert", [&] { ingestUpsert(u); },
-             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestUpsert(copy); }); });
+  guard_.run("messages.upsert", [&] { ingestUpsert(u); }, [&] {
+    size_t bytes = 0;
+    for (const wa::WAMessage& m : u.messages) bytes += protoBytes(m.info);
+    return ingest::WriteGuard::Copy{[this, copy = u] { ingestUpsert(copy); }, bytes};
+  });
 }
 
 void Client::ingestUpsert(const wa::MessagesUpsert& u) {
@@ -941,8 +1040,11 @@ void Client::ingestUpsert(const wa::MessagesUpsert& u) {
 }
 
 void Client::onUpdate(const wa::MessagesUpdate& u) {
-  guard_.run("messages.update", [&] { ingestUpdate(u); },
-             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestUpdate(copy); }); });
+  guard_.run("messages.update", [&] { ingestUpdate(u); }, [&] {
+    size_t bytes = 0;
+    for (const wa::WAMessageUpdate& x : u.updates) bytes += protoBytes(x.update);
+    return ingest::WriteGuard::Copy{[this, copy = u] { ingestUpdate(copy); }, bytes};
+  });
 }
 
 void Client::ingestUpdate(const wa::MessagesUpdate& u) {
@@ -1008,8 +1110,11 @@ void Client::ingestUpdate(const wa::MessagesUpdate& u) {
 }
 
 void Client::onReaction(const wa::MessagesReaction& u) {
-  guard_.run("messages.reaction", [&] { ingestReaction(u); },
-             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestReaction(copy); }); });
+  guard_.run("messages.reaction", [&] { ingestReaction(u); }, [&] {
+    size_t bytes = 0;
+    for (const wa::MessageReaction& x : u.reactions) bytes += protoBytes(x.reaction) + 256;
+    return ingest::WriteGuard::Copy{[this, copy = u] { ingestReaction(copy); }, bytes};
+  });
 }
 
 void Client::ingestReaction(const wa::MessagesReaction& u) {
@@ -1032,8 +1137,9 @@ void Client::ingestReaction(const wa::MessagesReaction& u) {
 }
 
 void Client::onDelete(const wa::MessagesDelete& u) {
-  guard_.run("messages.delete", [&] { ingestDelete(u); },
-             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestDelete(copy); }); });
+  guard_.run("messages.delete", [&] { ingestDelete(u); }, [&] {
+    return ingest::WriteGuard::Copy{[this, copy = u] { ingestDelete(copy); }, u.keys.size() * 256 + 128};
+  });
 }
 
 void Client::ingestDelete(const wa::MessagesDelete& u) {
@@ -1068,8 +1174,9 @@ void Client::onChats(const std::vector<wa::Chat>& chats, const std::vector<wa::C
   guard_.run("chats", [&] { ingestChats(chats, extras); }, [&] {
     std::vector<wa::ChatUpdateExtras> e = extras ? *extras : std::vector<wa::ChatUpdateExtras>();
     const bool has = extras != nullptr;
-    return ingest::WriteGuard::Task(
-        [this, copy = chats, e, has] { ingestChats(copy, has ? &e : nullptr); });
+    size_t bytes = e.size() * 16;
+    for (const wa::Chat& c : chats) bytes += protoBytes(c);
+    return ingest::WriteGuard::Copy{[this, copy = chats, e, has] { ingestChats(copy, has ? &e : nullptr); }, bytes};
   });
 }
 
@@ -1106,8 +1213,14 @@ void Client::onContacts(const std::vector<wa::Contact>& contacts, bool live) {
         if (store_->chatExists(jid)) emitChat(jid);
     flushMerges();
   };
-  guard_.run("contacts", [&] { body(contacts); },
-             [&] { return ingest::WriteGuard::Task([body, copy = contacts] { body(copy); }); });
+  guard_.run("contacts", [&] { body(contacts); }, [&] {
+    size_t bytes = 0;
+    for (const wa::Contact& c : contacts)
+      bytes += 256 + c.id.size() + textBytes(c.lid) + textBytes(c.phoneNumber) + textBytes(c.name) +
+               textBytes(c.notify) + textBytes(c.username) + textBytes(c.verifiedName) + textBytes(c.imgUrl) +
+               textBytes(c.status);
+    return ingest::WriteGuard::Copy{[body, copy = contacts] { body(copy); }, bytes};
+  });
 }
 
 void Client::ingestContacts(const std::vector<wa::Contact>& contacts, std::vector<std::string>* retitled) {
@@ -1161,8 +1274,14 @@ void Client::onGroups(const std::vector<wa::GroupMetadata>& groups) {
 }
 
 void Client::onHistory(const wa::MessagingHistorySet& h) {
-  guard_.run("history", [&] { ingestHistory(h); },
-             [&] { return ingest::WriteGuard::Task([this, copy = h] { ingestHistory(copy); }); });
+  // A history chunk (thousands of messages, their thumbnails) is never kept
+  // for later on a full disk - a phone has not the memory for a dozen of
+  // them: reported and dropped.
+  guard_.run("history", [&] { ingestHistory(h); }, [&] {
+    wa::log::warn("store: the disk is full: a history chunk dropped (" + std::to_string(h.messages.size()) +
+                  " messages, " + std::to_string(h.chats.size()) + " chats)");
+    return ingest::WriteGuard::Copy{};
+  });
 }
 
 void Client::ingestHistory(const wa::MessagingHistorySet& h) {
@@ -1216,22 +1335,15 @@ void Client::ingestHistory(const wa::MessagingHistorySet& h) {
 
 void Client::storeEmbedded(const wa::WAMessage& m, const std::string& chat,
                            std::vector<std::pair<std::string, std::string>>* changed) {
-  std::vector<ingest::Reaction> reactions;
-  std::vector<ingest::Receipt> receipts;
-  ingest::embedded(m, chat, canon(), reactions, receipts);
-  bool any = false;
-  for (const ingest::Reaction& r : reactions)
-    if (store_->setReaction(r.chat, r.id, r.sender, r.emoji, r.ts)) any = true;
-  for (const ingest::Receipt& r : receipts) {
-    if (isMe(r.participant)) continue;  // our own device's copy is not a reader
-    if (store_->setReceipt(r.chat, r.id, r.participant, r.status, r.ts)) any = true;
-  }
+  const bool any =
+      ingest::storeEmbedded(*store_, m, chat, canon(), [this](const std::string& jid) { return isMe(jid); });
   if (any && changed) changed->emplace_back(chat, m.key.id);
 }
 
 void Client::onReceipts(const wa::MessageReceiptUpdate& u) {
-  guard_.run("message-receipt.update", [&] { ingestReceipts(u); },
-             [&] { return ingest::WriteGuard::Task([this, copy = u] { ingestReceipts(copy); }); });
+  guard_.run("message-receipt.update", [&] { ingestReceipts(u); }, [&] {
+    return ingest::WriteGuard::Copy{[this, copy = u] { ingestReceipts(copy); }, u.updates.size() * 256 + 128};
+  });
 }
 
 void Client::ingestReceipts(const wa::MessageReceiptUpdate& u) {
@@ -1272,26 +1384,36 @@ void Client::onAck(const wa::binary::BinaryNode& n) {
   if (!attr("error").empty()) return;
   const std::string id = attr("id"), from = attr("from");
   if (id.empty()) return;
-  guard_.run("ack", [&] {
+  auto ack = [this, id, from] {
     if (const auto chat = store_->ackOwn(normalize(from), id)) {
       emitMessage(*chat, id, false, false);
       emitChat(*chat);
     } else {
       rememberAck(id, std::string());  // our row may not be stored yet (storeOwn)
     }
-  }, {});
+  };
+  guard_.run("ack", ack, [&] { return ingest::WriteGuard::Copy{ack, 256}; });
 }
 
 void Client::onLidMapping(const wa::LidMappingUpdate& m) {
-  guard_.run("lid-mapping", [&] {
-    rememberLid(m.lid, m.pn);
-    if (!m.lid.empty() && !m.pn.empty())
-      queueMerge(wa::binary::jidNormalizedUser(m.lid), wa::binary::jidNormalizedUser(m.pn));
+  // Only a LID and a phone number (either way round): BaileysCPP forwards
+  // these unchecked, and a merge of anything else would turn a person's
+  // chat into a LID chat (Store::mergeLid checks it too).
+  const auto pair = ingest::lidPair(m.lid, m.pn);
+  if (!pair) {
+    if (!m.lid.empty() || !m.pn.empty()) wa::log::debug("lid-mapping: not a LID and a number: " + m.lid + " " + m.pn);
+    return;
+  }
+  auto merge = [this, lid = pair->first, pn = pair->second] {
+    rememberLid(lid, pn);
+    queueMerge(lid, pn);  // also when known: a store row may still name the LID
     flushMerges();
-  }, {});
+  };
+  guard_.run("lid-mapping", merge, [&] { return ingest::WriteGuard::Copy{merge, 256}; });
 }
 
 void Client::queueMerge(const std::string& lid, const std::string& pn) {
+  if (!wa::binary::isLidUser(lid) || !wa::binary::isPnUser(pn)) return;
   std::lock_guard<std::mutex> lk(mergeMtx_);
   pendingMerges_.emplace_back(lid, pn);
 }
@@ -1341,16 +1463,33 @@ void Client::flushMerges() {
 }
 
 void Client::resolveLids(Socket& s) {
-  for (const std::string& lid : store_->lidJids()) {
-    std::optional<std::string> pn;
+  const std::vector<std::string> stored = store_->lidJids();
+  std::vector<std::string> ask;
+  {
+    std::lock_guard<std::mutex> lk(lidMtx_);
+    ask = lidMisses_.toAsk(stored);
+  }
+  if (!ask.empty()) {
+    // One look-up for all of them (big LID-addressed groups name hundreds
+    // of authors without a number), not one key-store read each.
+    std::vector<wa::signal::LIDMapping> found;
     try {
-      pn = s.signalRepository().lidMapping().getPNForLID(lid);
-    } catch (...) {
+      found = s.signalRepository().lidMapping().getPNsForLIDs(ask);
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("resolving LIDs: ") + e.what());
+      return;
     }
-    if (!pn || pn->empty()) continue;
-    const std::string p = wa::binary::jidNormalizedUser(*pn);
-    rememberLid(lid, p);
-    queueMerge(lid, p);
+    std::set<std::string> mapped;
+    for (const wa::signal::LIDMapping& f : found) {
+      const auto pair = ingest::lidPair(f.lid, f.pn);
+      if (!pair) continue;
+      mapped.insert(pair->first);
+      rememberLid(pair->first, pair->second);
+      queueMerge(pair->first, pair->second);  // also when known: a store row still names the LID
+    }
+    std::lock_guard<std::mutex> lk(lidMtx_);
+    for (const std::string& lid : ask)
+      if (!mapped.count(lid)) lidMisses_.missed(lid);  // asked again once a mapping for it comes
   }
   flushMerges();
 }
@@ -1381,6 +1520,38 @@ void Client::storageEvent(const std::string& error) {
   Json j;
   j.obj().kv("type", "storage").kv("error", error).end();
   events_.push(j.take());
+  if (error == "full") scheduleKeptRetry();
+}
+
+void Client::scheduleKeptRetry() {
+  std::lock_guard<std::mutex> lk(sockMtx_);
+  if (!sock_) return;  // the next connection's open tries again
+  Socket* s = sock_.get();
+  // On the socket's worker, in order with the events; dropped with the
+  // socket, so the raw pointer never outlives it.
+  s->schedule(guard_.retryEvery(), [this, s] { retryKept(*s); });
+}
+
+void Client::retryKept(Socket& s) {
+  if (guard_.retry(true)) return;  // written (or nothing waits)
+  std::lock_guard<std::mutex> lk(sockMtx_);
+  if (sock_.get() != &s) return;
+  s.schedule(guard_.retryEvery(), [this, &s] { retryKept(s); });
+}
+
+void Client::clearIngestState() {
+  guard_.clear();
+  {
+    std::lock_guard<std::mutex> lk(ackMtx_);
+    earlyAcks_.clear();
+  }
+  {
+    std::lock_guard<std::mutex> lk(mergeMtx_);
+    pendingMerges_.clear();
+  }
+  std::lock_guard<std::mutex> lk(lidMtx_);
+  lidToPn_.clear();
+  lidMisses_.clear();
 }
 
 void Client::onPresence(const wa::PresenceUpdate& p) {

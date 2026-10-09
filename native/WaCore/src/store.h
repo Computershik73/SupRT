@@ -6,11 +6,19 @@
 //
 // The schema is versioned (PRAGMA user_version): append-only steps, each one
 // transaction, migrate a store of any earlier version in place - the stores
-// on phones hold history that only a new pairing could bring back. Work that
-// reads the stored WebMessageInfo of every message again (the full-text
-// index of old messages, group authors, albums, templates) is not done while
-// the store opens: backfillChunk() does it a chunk at a time, on a thread of
-// the store's own once Client starts it.
+// on phones hold history that only a new pairing could bring back. A step
+// only changes the schema and sets markers (O(1): the app opens the store on
+// its window thread at launch); whatever reads the rows (indexes over
+// messages, moving rows, the full-text index of old messages, group
+// authors, albums, templates, what WhatsApp kept inside stored messages) is
+// done by backfillChunk(), a chunk at a time, on a thread of the store's own
+// once Client starts it.
+//
+// A step that fails (a full disk, a damaged page) leaves the store at the
+// version it has: it is opened as it is, openProblem() says why, reads leave
+// out what needs the newer schema, and writes wait for the steps (each write
+// tries them again, at most every few seconds; they are tried again at every
+// open). Only a store whose header or schema cannot be read is moved aside.
 //
 // Writes go through one connection under one (recursive) mutex, each method
 // in a transaction of its own or inside the caller's Batch. With WAL the
@@ -20,11 +28,13 @@
 #pragma once
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <filesystem>
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -82,12 +92,21 @@ struct MessageRef {
 class Store {
  public:
   // The schema this build writes (PRAGMA user_version).
-  static constexpr int kSchemaVersion = 4;
+  static constexpr int kSchemaVersion = 5;
 
-  explicit Store(const std::filesystem::path& file);
+  // `maxPages` (tests): the file may not grow past this many pages, as on a
+  // full disk (PRAGMA max_page_count, set before the schema steps).
+  explicit Store(const std::filesystem::path& file, int64_t maxPages = 0);
   ~Store();
   Store(const Store&) = delete;
   Store& operator=(const Store&) = delete;
+
+  // Why the schema steps did not all run at open: "" (they did), "full",
+  // "corrupt" (a damaged page or a schema that is not ours: the store is kept
+  // as it is, not moved aside).
+  std::string openProblem();
+  // The schema steps still to do, now; true when the store is current.
+  bool upgrade();
 
   // One transaction for many writes (a history chunk, one live event).
   // Nested batches are savepoints. commit() says when the transaction could
@@ -137,9 +156,14 @@ class Store {
                    const std::string& emoji, int64_t tsMs = 0);
   // A participant's receipt (3 delivered, 4 read, 5 played), raised only.
   // Our message's status follows: any receipt means the server has it; in a
-  // group the lowest state every member reached. True when something changed.
+  // group the lowest state every member it went to reached (the members as
+  // of its sending or its first receipt: people who join later never get
+  // it, and do not take a "read" back). True when something changed.
   bool setReceipt(const std::string& chat, const std::string& id, const std::string& participant, int status,
                   int64_t tsMs);
+  // The size of the group (us included) a message of ours went to, when it
+  // is not known yet: the people WhatsApp's own receipt list names.
+  void setRecipients(const std::string& chat, const std::string& id, int members);
   // "Delete for me": the row goes, and a re-delivered copy stays gone.
   void deleteMessage(const std::string& chat, const std::string& id);
   void clearChat(const std::string& chat);
@@ -174,8 +198,10 @@ class Store {
     bool chatMerged = false;           // there was a chat under the LID: gone now
     std::vector<std::string> touched;  // chats whose rows named the LID
   };
+  // Only for a LID and a phone number (anything else changes nothing).
   Merge mergeLid(const std::string& lid, const std::string& pn);
-  // LIDs the store still keys something by (contacts, chats, authors, quotes).
+  // LIDs the store still keys something by (contacts, chats, authors,
+  // quotes, reactions, receipts).
   std::vector<std::string> lidJids();
 
   void setGroup(const std::string& jid, const std::string& subject, const std::string& json);
@@ -217,9 +243,19 @@ class Store {
   // more remains. Chats whose rows changed go to `changedChats`.
   bool backfillChunk(std::vector<std::string>* changedChats = nullptr);
   // Runs backfillChunk on a thread of its own until done; `onChats` gets the
-  // chat JSON of chats that changed. Stopped by the destructor.
-  void startBackfill(std::function<void(const std::vector<std::string>& chatJson)> onChats);
+  // chat JSON of chats that changed, and the chats that went (a broadcast
+  // list's, its messages moved to their senders). Stopped by the destructor.
+  void startBackfill(
+      std::function<void(const std::vector<std::string>& chatJson, const std::vector<std::string>& gone)> onChats);
   void stopBackfill();
+  // The reactions and receipts WhatsApp kept inside messages stored before
+  // schema v5 are written by the client, which knows who we are and the
+  // LIDs (ingest::storeEmbedded): called by the backfill for each stored
+  // message that has them, inside the store's transaction. True when the
+  // message changed. Set before startBackfill; without it they are skipped.
+  using EmbeddedFn =
+      std::function<bool(const std::string& chat, const std::string& id, const proto::WebMessageInfo& info)>;
+  void setEmbeddedHandler(EmbeddedFn fn);
 
   int schemaVersion();
   // The store's size limit in pages (PRAGMA max_page_count): what a full
@@ -231,11 +267,22 @@ class Store {
   void open(const std::filesystem::path& file, bool walWanted);
   void close();
   void exec(const char* sql);
+  // The header and the schema can be read (else: a store to move aside).
+  void probe();
   void migrate();
+  // Writes wait while the schema is behind: the steps are tried again (at
+  // most every few seconds), and a StoreError with the step's failure says
+  // they still could not run.
+  void ensureSchema();
+  bool hasTable(const char* name);
   void addColumn(const char* table, const char* column, const char* decl);
   void toV2();
   void toV3();
   void toV4();
+  void toV5();
+  // The SELECTs of the app's chats and messages for the schema reached.
+  std::string chatSelect() const;
+  std::string messageSelect() const;
   void writeChat(Stmt& st, Json& j);
   void writeMessage(sqlite3* db, Stmt& st, Json& j);
   void refreshLast(const std::string& chat);
@@ -243,13 +290,27 @@ class Store {
   bool raiseStatus(const std::string& chat, const std::string& id, int status);
   // Our message's chat: `chat` when it has it, else found by id alone.
   std::optional<std::string> ownChat(const std::string& chat, const std::string& id);
-  bool backfillIndex();
+  // The background jobs, each true while more of it remains.
+  bool backfillLidIndexes(std::vector<std::string>& changed);
+  bool backfillGroupSizes(std::vector<std::string>& changed);
+  bool backfillBroadcasts(std::vector<std::string>& changed);
+  bool backfillIndex(std::vector<std::string>& changed);
   bool backfillMessages(std::vector<std::string>& changed);
+  bool backfillEmbedded(std::vector<std::string>& changed);
 
   std::recursive_mutex mtx_;
   sqlite3* db_ = nullptr;
   int depth_ = 0;                            // open Batch levels (under mtx_)
   std::atomic<std::thread::id> txnOwner_{};  // the thread in a write transaction
+
+  // The schema reached, and why the steps stopped short of kSchemaVersion
+  // (the SQLite code of the failed step, 0 for none).
+  std::atomic<int> version_{0};
+  std::atomic<int> problem_{0};
+  int64_t maxPages_ = 0;
+  bool migrating_ = false;      // under mtx_
+  bool anySchema_ = false;      // under mtx_: a write that works on any version (the wipe)
+  std::chrono::steady_clock::time_point nextMigrate_{};  // under mtx_
 
   // The app's reads (WAL): a read-only connection of their own.
   std::mutex rmtx_;
@@ -259,6 +320,8 @@ class Store {
   std::mutex backfillMtx_;
   std::condition_variable backfillCv_;
   bool backfillStop_ = false;
+  EmbeddedFn embedded_;          // under mtx_
+  std::set<int> skippedJobs_;    // under mtx_: failed this session (not a full disk)
 };
 
 }  // namespace wacore
