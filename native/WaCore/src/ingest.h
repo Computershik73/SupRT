@@ -7,11 +7,13 @@
 // repairs use Canon, which knows only what it was told.
 #pragma once
 
+#include <chrono>
 #include <deque>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,6 +27,12 @@ namespace wacore::ingest {
 // jid, alt -> the key the store uses (no device; a LID as its phone number
 // when known).
 using Resolve = std::function<std::string(const std::string& jid, const std::string& alt)>;
+
+// A LID and the phone number it stands for, both without a device, when the
+// two JIDs are one of each (BaileysCPP passes some pairs the other way round:
+// lid_mapping.cpp storeLIDPNMappings takes them so); nullopt for anything
+// else (two numbers, two LIDs, a group, empty), which is no mapping.
+std::optional<std::pair<std::string, std::string>> lidPair(const std::string& lid, const std::string& pn);
 
 // A resolver of its own (Sup's Canon): mappings learned, then `lookup`.
 class Canon {
@@ -78,6 +86,13 @@ std::optional<Receipt> receiptOf(const std::string& chat, const std::string& id,
 // The reactions and receipts WhatsApp keeps inside a history message.
 void embedded(const wa::WAMessage& m, const std::string& chat, const Resolve& canon, std::vector<Reaction>& reactions,
               std::vector<Receipt>& receipts);
+// ... written to the store (Client::storeEmbedded, and the store's backfill
+// of messages stored before schema v5). Our own receipts are not a reader's.
+// For a group message of ours, the people its receipts list (and we) are the
+// group it went to, unless that is known already (Store::setRecipients).
+// True when the message changed.
+bool storeEmbedded(Store& store, const wa::WAMessage& m, const std::string& chat, const Resolve& canon,
+                   const std::function<bool(const std::string& jid)>& isMe);
 
 // chats.update / chats.upsert: changed fields only. A count above zero is
 // Baileys' increment (+1 per message): the store counts new messages
@@ -103,30 +118,89 @@ ContactRecord contactOf(const wa::Contact& c, const Resolve& canon);
 // messageContextInfo stay. False when `fresh` has no media for it.
 bool replaceMedia(proto::Message& stored, const proto::Message& fresh);
 
+// LIDs the key store had no phone number for (Client::resolveLids): not
+// asked again at every open, only once a mapping for them has come.
+class LidMisses {
+ public:
+  // Those of `stored` worth asking for.
+  std::vector<std::string> toAsk(const std::vector<std::string>& stored) const;
+  void missed(const std::string& lid) { misses_.insert(lid); }
+  // A mapping came: asked again (and merged by then anyway).
+  void mapped(const std::string& lid) { misses_.erase(lid); }
+  void clear() { misses_.clear(); }
+  size_t size() const { return misses_.size(); }
+
+ private:
+  std::set<std::string> misses_;
+};
+
 // Store writes inside BaileysCPP's event listeners must not throw into it
 // (the rest of the event flush would be lost): an error is caught here. A
-// full disk keeps the event to be written again before the next one (Sup's
+// full disk keeps a copy of the event to be written later, in order (Sup's
 // writer keeps its queue), and is reported once ("full"), as is the
 // recovery (""); a corrupt store is reported ("corrupt"); anything else is
 // logged and that event dropped.
+//
+// What is kept is bounded by its size as well as its count (a phone has
+// little memory, and a full disk often comes during a history sync): an
+// event too large to keep, or with no copy (a history chunk), is reported
+// in the log and dropped. While the disk is full (events wait, or one was
+// dropped), it is tried again only when `Limits::retry` has passed since the
+// last failure (or by retry(), on the client's timer): a new event meanwhile
+// goes behind the others untried.
 class WriteGuard {
  public:
   using Task = std::function<void()>;
   using Report = std::function<void(const std::string& error)>;
-  explicit WriteGuard(Report report, size_t keep = 64) : report_(std::move(report)), keep_(keep) {}
+  using Clock = std::chrono::steady_clock;
+  // A copy of an event to write later, and about how much memory it holds.
+  struct Copy {
+    Task task;
+    size_t bytes = 0;
+  };
+  struct Limits {
+    size_t events = 64;
+    size_t bytes = 2u << 20;          // all copies together, about
+    size_t eventBytes = 512u << 10;   // one copy larger than this is not kept
+    std::chrono::milliseconds retry{10000};
+  };
+  explicit WriteGuard(Report report, Limits limits = {}, std::function<Clock::time_point()> now = {})
+      : report_(std::move(report)), limits_(limits), now_(std::move(now)) {}
 
-  // Runs `now`; when the disk is full, `later()` makes the task kept for a
-  // retry (a copy of the event: only made when it is needed).
-  void run(const char* what, const Task& now, const std::function<Task()>& later);
+  // Runs `task`; when the disk is full, `later()` makes the copy kept for a
+  // retry (only made when it is needed). Without `later` the event is not kept.
+  void run(const char* what, const Task& task, const std::function<Copy()>& later);
+  // Writes what is kept, oldest first, when the retry time has come (or
+  // `force`). False while events still wait.
+  bool retry(bool force = false);
   size_t pending();
+  size_t pendingBytes();
+  // Logout / wipe: what was kept belongs to the store that is gone.
+  void clear();
+  // The store reported this itself (a schema step at open): not again, and
+  // the first write that works after "full" reports "".
+  void note(const std::string& error);
+  std::chrono::milliseconds retryEvery() const { return limits_.retry; }
 
  private:
+  struct Kept {
+    std::string what;
+    Task task;
+    size_t bytes = 0;
+  };
   bool attempt(const char* what, const Task& task, bool& full);
+  void keep(const char* what, const std::function<Copy()>& later);
+  bool drain();  // false: the disk is still full
+  void recovered();
+  Clock::time_point now() const { return now_ ? now_() : Clock::now(); }
 
   std::recursive_mutex mtx_;
   Report report_;
-  size_t keep_;
-  std::deque<std::pair<std::string, Task>> pending_;
+  Limits limits_;
+  std::function<Clock::time_point()> now_;
+  std::deque<Kept> pending_;
+  size_t bytes_ = 0;
+  Clock::time_point failedAt_{};
   bool full_ = false;
   bool corrupt_ = false;
 };
