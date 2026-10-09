@@ -6,7 +6,9 @@
 //   Reconnect  after delayMs ("waiting" while it waits, nothing when 0);
 //   Stop       "closed" until the person asks again (wa_client_reconnect_now);
 //              a soft stop (an expired QR nobody looked at) also ends when the
-//              app comes to front;
+//              app comes to front, a network stop (handshakes that kept
+//              failing: a proxy or a portal in the way) when the network
+//              comes back or the app resumes (wa_client_network_up);
 //   Wipe       the paired session is gone: auth, store and media are wiped,
 //              "logged_out", then fresh QR codes.
 // resetAuth (with Reconnect or Stop) gives a registration that WhatsApp turned
@@ -64,6 +66,7 @@ struct Decision {
   bool refetchVersion = false;  // WhatsApp rejected our client version (405)
   bool resetAuth = false;       // a new registration identity (store kept)
   bool softStop = false;        // Stop that the app coming to front ends
+  bool networkStop = false;     // Stop that the network coming back (or a resume) ends
   Counter counter = None;
   std::string error;            // for the state event; empty: the close's own error
 };

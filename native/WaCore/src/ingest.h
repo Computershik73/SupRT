@@ -182,6 +182,7 @@ class WriteGuard {
   void note(const std::string& error);
   std::chrono::milliseconds retryEvery() const { return limits_.retry; }
 
+
  private:
   struct Kept {
     std::string what;

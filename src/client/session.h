@@ -20,7 +20,10 @@
 // Поиск - по тому списку, что открыт (вкладка tab): чатам и архиву или
 // контактам. Пока строка поиска не пуста, события "chat" список не правят -
 // он показывает выборку, а не всё (так было и в C#). Ответы на устаревший
-// запрос (набрали ещё букву) отбрасываются по номеру поколения.
+// запрос (набрали ещё букву) отбрасываются по номеру поколения. Решения же
+// (уведомление, «прочитан») - по последней строке каждого чата, что пришла
+// от ядра (known_: и событием, и перечитыванием), а не по выборке: во время
+// поиска строки выборки замирают, а чатов вне её в списке нет вовсе.
 //
 // Команды строк (закрепить, в архив, прочитано, звук, удалить) принимают jid,
 // а не номер строки: {Binding row} не обновляется при вставке строк выше, и
@@ -55,6 +58,11 @@
 // времени строка чата уже свежая (архив, без звука, число непрочитанных,
 // название с именем из WhatsApp для нового собеседника). Сообщения одного чата
 // за это время - одно уведомление, с числом непрочитанных в заголовке.
+// «Последнее - своё» глушит, только если своё новее: ответили после этого
+// сообщения (с телефона, пока решали или пока нас не было). Своё, что было
+// последним и до него, - не ответ: пропущенный звонок последним в хранилище
+// не становится, а написанное собеседником раньше нашего ответа может дойти
+// только теперь.
 // Уведомление чата убирается (notificationCleared), когда его прочитали здесь
 // или на телефоне (непрочитанных стало 0), все - при выходе и отвязке
 // (notificationsCleared). Показ и уборка - app/platform/toasts.
@@ -72,6 +80,10 @@
 // Отвязали (logged_out): тексты входа - по причине (401 - на телефоне, 403 -
 // WhatsApp отказал, 411/419 - сессия недействительна, свой выход), списки и
 // отметки старой учётной записи уходят из памяти сразу, а не с новым входом.
+// Причина держится первой строкой статуса входа (ядро сразу же соединяется
+// снова, и «соединение…» стёрло бы её мгновенно): пока первый новый код
+// пробыл на экране kLoginReasonMs или пока человек сам что-то не сделал
+// (код по номеру, нажатие на QR).
 
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
@@ -137,7 +149,8 @@ public:
         kMuteHours = 8,
         kTypingTimeoutMs = 25000,   // «печатает…» без «паузы» - столько (как у WhatsApp)
         kTypingSweepMs = 5000,      // как часто снимать устаревшие «печатает…»
-        kNotifyDelayMs = 400        // уведомление - когда строка чата уже свежая
+        kNotifyDelayMs = 400,       // уведомление - когда строка чата уже свежая
+        kLoginReasonMs = 60000      // причина отвязки на входе - пока живёт первый код
     };
     enum Tab { ChatsTab = 0, ContactsTab = 1, ArchiveTab = 2 };
 
@@ -239,9 +252,10 @@ public:
     void networkUp();
     // Чат прочитан здесь (ядро ответило на «прочитано»): его уведомление - прочь.
     void chatRead(const QString &jid);
-    // Для тестов: сроки «печатает…» и отсрочки уведомления.
+    // Для тестов: сроки «печатает…», отсрочки уведомления и причины отвязки.
     void setTypingTimeout(int ms);
     void setNotifyDelay(int ms);
+    void setLoginReasonHold(int ms);
 
     Q_INVOKABLE void reconnectNow();
     Q_INVOKABLE void refresh();
@@ -310,10 +324,15 @@ private:
     QString notificationBody(const QString &chat, const QJsonObject &message) const;
     // Непрочитанных у чата стало 0 (из >0): его уведомление - прочь.
     void noteUnread(const QString &jid, int before, int now);
+    // Последняя строка чата от ядра (known_), иначе - из списков.
+    const ChatRow *knownChat(const QString &jid) const;
 
     void updateTray();
     void setBanner(const QString &text);
     void setLoginStatus(const QString &text);
+    // Статус входа; пока держится причина отвязки - под ней.
+    void setLoginLine(const QString &text);
+    void dropLoginReason();
     void setNetworkHint(bool on);
     void updateUnreadMark();
     void updateHints();
@@ -340,6 +359,9 @@ private:
     double trayProgress_;
     int historyProgress_;
     QString loginStatus_;
+    QString loginLine_;             // статус входа без причины отвязки
+    QString loginReason_;           // почему отвязали; пусто - уже не держим
+    QTimer loginReasonHold_;
     bool networkHint_;
     QString pairingPhone_;
     QString pairingCode_;
@@ -376,12 +398,15 @@ private:
     struct PendingNotify {
         QJsonObject message;
         int count;
+        QString lastIdBefore;       // последнее в чате, когда пришло первое из них
         PendingNotify() : count(0) {}
     };
     QHash<QString, PendingNotify> pendingNotify_;
     QStringList pendingOrder_;
     QTimer notifyTimer_;
     QSet<QString> notified_;        // чаты, у которых может висеть уведомление
+    // jid -> последняя строка чата от ядра, и во время поиска (см. выше)
+    QHash<QString, ChatRow> known_;
 };
 
 } // namespace wa

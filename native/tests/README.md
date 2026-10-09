@@ -374,6 +374,18 @@ API), `fetchVersion = false`, and the server answers the pre-key count with
   and come back with the foreground, three rounds in front; an exception
   thrown inside an attempt is a `waiting` and the next attempt opens; a
   garbled server hello is a `waiting` 500 and is retried.
+- **Review** - the fixes after the review of the port (test-only hooks in
+  `ClientOptions`: `beforeAuth`, `beforeLogoutRequest`, `logoutGraceMs`):
+  five garbled hellos stop at `closed` 500, which the window does not end
+  and `networkUp` does (`Decision::networkStop`; 440 is not one); an auth
+  state that cannot be made right after a 401 wipe - the wipe still takes
+  the moved-aside stores, the next attempt is a `waiting` with the error and
+  then fresh codes, no crash; a connection that opens while `logout()` is
+  being asked gets the one `remove-companion-device` and the logout returns
+  0; a logout that gave up throws and the next connection wipes nothing;
+  401 and a local logout remove `store.db.corrupt-*` (and only those);
+  `WriteGuard::clear()` drops the kept events and still reports the
+  recovery.
 
 ## WaCore media tests (wacore_media_tests.cpp)
 

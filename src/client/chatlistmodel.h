@@ -40,6 +40,7 @@ struct ChatRow {
     QString preview;        // уже по правилам вида и одной строкой
     QString lastSender;
     QString lastKind;
+    QString lastId;         // id последнего сообщения (уведомления: ответили ли после)
     QString typing;         // «печатает…» или пусто
     bool group;
     bool pinned;

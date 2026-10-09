@@ -9,6 +9,10 @@
 // WhatsApp; служебная строка - только пропущенный звонок; пустое - «Сообщение».
 // Уборка: прочитали здесь, на телефоне, пока нас не было, - его уведомление;
 // отвязка - все.
+// После ревью: «последнее своё» глушит, только если своё новее сообщения
+// (пропущенный звонок после нашего сообщения, написанное до нашего ответа и
+// дошедшее позже - со звуком); во время поиска решения - по свежей строке
+// от ядра, а не по замершей выборке.
 //
 // Решение - через WaSession::kNotifyDelayMs после сообщения: строка чата к
 // этому времени свежая. Поэтому события одного обновления ядра (сообщение,
@@ -54,9 +58,11 @@ private Q_SLOTS:
     void onePerChatWithCount();
     void newContactTitledWithItsName();
     void lastFromMeIsQuiet();
+    void ownOlderLastIsNotAReply();
     void readHereOrOnPhoneClears();
     void readWhileAwayClears();
     void logoutClearsAll();
+    void searchKeepsDecisionsFresh();
 
 private:
     WaSession *start(const QJsonArray &list, const QJsonArray &archived = QJsonArray());
@@ -85,10 +91,10 @@ QString group()
     return QLatin1String(kGroup);
 }
 
-QString chatsQuery(bool archived)
+QString chatsQuery(bool archived, const QString &search = QString())
 {
-    return QStringLiteral("{\"archived\":%1,\"limit\":500,\"search\":\"\"}")
-        .arg(archived ? QStringLiteral("true") : QStringLiteral("false"));
+    return QStringLiteral("{\"archived\":%1,\"limit\":500,\"search\":\"%2\"}")
+        .arg(archived ? QStringLiteral("true") : QStringLiteral("false")).arg(search);
 }
 
 QJsonObject textMessage(const QString &id, const QString &text)
@@ -430,6 +436,48 @@ void TestNotify::lastFromMeIsQuiet()
             << messageEvent(jid(1), textMessage(QStringLiteral("m1"), QStringLiteral("эй")), true)
             << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase + 5).fromMe(2)));
     QCOMPARE(settle(notify), 0);
+    // По id: последним было её, стало наше - ответ (часы телефона тут ни при
+    // чём: его время может быть и раньше её).
+    pushAll(QList<QJsonObject>() << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase + 6).lastId(QStringLiteral("a1"))));
+    QJsonObject m2 = textMessage(QStringLiteral("m2"), QStringLiteral("ау"));
+    m2.insert(QStringLiteral("ts"), double(kBase + 10));
+    pushAll(QList<QJsonObject>()
+            << messageEvent(jid(1), m2, true)
+            << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase + 10).unread(1).lastId(QStringLiteral("m2")))
+            << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase + 8).unread(1).fromMe(1)
+                                       .lastId(QStringLiteral("own2"))));
+    QCOMPARE(settle(notify), 0);
+}
+
+void TestNotify::ownOlderLastIsNotAReply()
+{
+    // Наше сообщение - последнее и до входящего: это не ответ на него.
+    // Пропущенный звонок последним в хранилище не становится (строка чата
+    // так и показывает наше), а написанное собеседником раньше нашего
+    // ответа может дойти только теперь (его телефон был без сети).
+    WaSession *s = start(QJsonArray() << Chat(jid(1), QStringLiteral("Анна"), kBase - 60).fromMe(4)
+                                             .lastId(QStringLiteral("own1")).json());
+    QVERIFY(s);
+    s->setVisible(false);
+    QSignalSpy notify(s, SIGNAL(notifyMessage(QString,QString,QString)));
+    QJsonObject call = systemMessage(QStringLiteral("c1"), 40);
+    call.insert(QStringLiteral("ts"), double(kBase));
+    pushAll(QList<QJsonObject>()
+            << messageEvent(jid(1), call, true)
+            << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase - 60).fromMe(4)
+                                       .lastId(QStringLiteral("own1")).unread(1)));
+    QTRY_COMPARE(notify.count(), 1);
+    QCOMPARE(notify.at(0).at(2).toString(), QStringLiteral("Пропущенный звонок"));
+
+    QJsonObject late = textMessage(QStringLiteral("m1"), QStringLiteral("я писала раньше"));
+    late.insert(QStringLiteral("ts"), double(kBase - 120));
+    pushAll(QList<QJsonObject>()
+            << messageEvent(jid(1), late, true)
+            << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase - 60).fromMe(4)
+                                       .lastId(QStringLiteral("own1")).unread(2)));
+    QTRY_COMPARE(notify.count(), 2);
+    QCOMPARE(notify.at(1).at(1).toString(), QStringLiteral("Анна (2)"));
+    QCOMPARE(notify.at(1).at(2).toString(), QStringLiteral("я писала раньше"));
 }
 
 void TestNotify::readHereOrOnPhoneClears()
@@ -504,6 +552,44 @@ void TestNotify::logoutClearsAll()
     QCOMPARE(all.count(), 1);
     QTest::qWait(600);
     QCOMPARE(notify.count(), 0);
+}
+
+void TestNotify::searchKeepsDecisionsFresh()
+{
+    // Строка поиска не пуста: список - выборка, и события чата его не правят
+    // (строки в нём замирают, чатов вне выборки нет вовсе). Решать по нему -
+    // прочитанный до поиска чат из выборки молчал бы, а чат без звука вне
+    // выборки звенел бы.
+    WaSession *s = start(QJsonArray() << Chat(jid(1), QStringLiteral("Анна"), kBase - 60).lastId(QStringLiteral("a0")).json()
+                                      << Chat(jid(2), QStringLiteral("Борис"), kBase - 120).mutedUntil(-1).json());
+    QVERIFY(s);
+    fake::answer("wa_get_chats", chatsQuery(false, QStringLiteral("zz")),
+                 QJsonArray() << Chat(jid(1), QStringLiteral("Анна"), kBase - 60).lastId(QStringLiteral("a0")).json());
+    fake::answer("wa_get_chats", chatsQuery(true, QStringLiteral("zz")), QJsonArray());
+    s->setSearch(QStringLiteral("zz"));
+    QTRY_COMPARE(fake::count("wa_get_chats"), 4);
+    QTRY_COMPARE(s->chats()->count(), 1);
+    QTest::qWait(50);
+    s->setVisible(false);
+    QSignalSpy notify(s, SIGNAL(notifyMessage(QString,QString,QString)));
+    QSignalSpy cleared(s, SIGNAL(notificationCleared(QString)));
+
+    pushAll(QList<QJsonObject>()
+            << messageEvent(jid(1), textMessage(QStringLiteral("m1"), QStringLiteral("эй")), true)
+            << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase).unread(1).lastId(QStringLiteral("m1"))));
+    QTRY_COMPARE(notify.count(), 1);
+    QCOMPARE(notify.at(0).at(0).toString(), jid(1));
+    QCOMPARE(s->chats()->find(jid(1))->unread, 0);         // выборка так и замерла
+
+    pushAll(QList<QJsonObject>()
+            << messageEvent(jid(2), textMessage(QStringLiteral("m2"), QStringLiteral("ау")), true)
+            << testutil::chatEvent(Chat(jid(2), QStringLiteral("Борис"), kBase + 1).mutedUntil(-1).unread(1)));
+    QCOMPARE(settle(notify), 1);                          // без звука, хоть и вне выборки
+
+    // Прочитали на телефоне во время поиска: уведомление - прочь, как и без него.
+    pushAll(QList<QJsonObject>() << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase).lastId(QStringLiteral("m1"))));
+    QCOMPARE(cleared.count(), 1);
+    QCOMPARE(cleared.at(0).at(0).toString(), jid(1));
 }
 
 QTEST_GUILESS_MAIN(TestNotify)

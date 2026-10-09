@@ -89,7 +89,11 @@ Decision decide(const Input& in) {
       // certificate is checked before anything of ours is sent.
       d.counter = Decision::Handshake;
       if (in.handshakeFailures + 1 >= kMaxHandshakeFailures) {
+        // Not a tight loop against it - but not a dead end either: the
+        // network changing or the app resuming tries again (a 440 stop is
+        // the one that waits for the person only).
         d.kind = Decision::Stop;
+        d.networkStop = true;
         return d;
       }
       d.delayMs = backoffMs(in.failures + 1);

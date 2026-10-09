@@ -78,9 +78,10 @@ WA_API void WA_CALL wa_client_stop(wa_client *client);
  * while connecting or connected it changes nothing later. Never blocks. */
 WA_API void WA_CALL wa_client_reconnect_now(wa_client *client);
 /* The network came back or the app resumed: a pending retry ('waiting')
- * goes now, from the first delay. A 'closed' session stays closed (440: the
- * session was opened elsewhere - taking it back would kick that one). Never
- * blocks. */
+ * goes now, from the first delay, and so does a 'closed' after the Noise
+ * handshake kept failing (a proxy or a portal in the way). Any other
+ * 'closed' session stays closed (440: the session was opened elsewhere -
+ * taking it back would kick that one). Never blocks. */
 WA_API void WA_CALL wa_client_network_up(wa_client *client);
 /* foreground: the app is in front (its window visible and active);
  * show_online: contacts may see us "online" (the app's setting). The account

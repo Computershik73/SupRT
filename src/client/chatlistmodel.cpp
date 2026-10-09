@@ -102,6 +102,7 @@ ChatRow ChatRow::fromJson(const QJsonObject &o)
     r.lastFromMe = json::flag(o, "lastFromMe");
     r.lastSender = json::str(o, "lastSender");
     r.lastKind = json::str(o, "lastKind");
+    r.lastId = json::str(o, "lastId");
     r.lastStatus = int(json::num(o, "lastStatus"));
     r.readOnly = json::flag(o, "readOnly");
     QString preview = json::str(o, "preview");

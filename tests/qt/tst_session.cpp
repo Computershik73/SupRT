@@ -52,6 +52,7 @@ private Q_SLOTS:
     void connectionTexts();
     void qrFlow();
     void loggedOut();
+    void loggedOutReasonStays();
     void historyBannerAndTray();
     void historyOnPhone();
     void historyResetOnDisconnect();
@@ -469,6 +470,70 @@ void TestSession::loggedOut()
     pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logout"));
     QCOMPARE(failed.count(), 2);
     QCOMPARE(s->loginStatus(), QStringLiteral("Вы вышли. Ждём новый код…"));
+}
+
+void TestSession::loggedOutReasonStays()
+{
+    // Ядро после отвязки сразу соединяется снова: «connecting» приходит
+    // следом за «logged_out» (часто той же пачкой), и причина не должна
+    // пропадать мгновенно. Она держится первой строкой, пока первый новый код
+    // не пробудет на экране срок, или пока человек сам не возьмётся за вход.
+    answerChats(QJsonArray(), QJsonArray());
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    s->setLoginReasonHold(150);
+    pushState(QStringLiteral("open"));
+    const QString reason = QStringLiteral("WhatsApp отказал этой учётной записи (403) — проверьте номер в WhatsApp на телефоне.");
+    const QString waiting = reason + QStringLiteral(" Ждём новый код…");
+    const QString codeText = QStringLiteral("Код обновляется сам, раз в двадцать секунд.");
+    QJsonObject qr = testutil::event(QStringLiteral("qr"));
+    qr.insert(QStringLiteral("code"), QStringLiteral("2@AbC,dEf,123"));
+
+    {
+        // Одной пачкой, как шлёт ядро.
+        QSignalSpy batch(s->client(), SIGNAL(batchDone()));
+        ::fake_hold_events(1);
+        fake::push(testutil::stateEvent(QStringLiteral("logged_out"), 403, QStringLiteral("WhatsApp refused this account")));
+        fake::push(testutil::stateEvent(QStringLiteral("connecting"), 0, QString()));
+        ::fake_hold_events(0);
+        QTRY_VERIFY(batch.count() >= 1);
+        QTRY_COMPARE(::fake_pending_events(), 0);
+    }
+    QCOMPARE(s->state(), QStringLiteral("connecting"));
+    QCOMPARE(s->loginStatus(), waiting);
+    // Нет связи - под причиной; снова соединение - снова «ждём».
+    pushState(QStringLiteral("waiting"), 428, QStringLiteral("timeout"));
+    QCOMPARE(s->loginStatus(), reason + QStringLiteral("\nНет связи с сервером, повтор…\n(timeout)"));
+    pushState(QStringLiteral("connecting"));
+    QCOMPARE(s->loginStatus(), waiting);
+    // Первый код - под причиной, ещё срок; потом только код.
+    push(qr);
+    QCOMPARE(s->loginStatus(), reason + QLatin1Char('\n') + codeText);
+    push(qr);                                             // смена кода срок не продлевает
+    QTRY_COMPARE(s->loginStatus(), codeText);
+
+    // Человек сам взялся за вход - причина прочитана: нажатие на QR...
+    s->setLoginReasonHold(60000);
+    pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logged out on the phone"));
+    pushState(QStringLiteral("connecting"));
+    push(qr);
+    QCOMPARE(s->loginStatus(), QStringLiteral("Устройство отвязано на телефоне.\n") + codeText);
+    s->reconnectNow();
+    QCOMPARE(s->loginStatus(), codeText);
+    // ...или код по номеру.
+    pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logout"));
+    pushState(QStringLiteral("connecting"));
+    QCOMPARE(s->loginStatus(), QStringLiteral("Вы вышли. Ждём новый код…"));
+    s->requestCode();
+    QCOMPARE(s->loginStatus(), QStringLiteral("Номер целиком, с кодом страны."));
+    pushState(QStringLiteral("connecting"));
+    QCOMPARE(s->loginStatus(), QStringLiteral("Соединение с WhatsApp…"));
+    // Вошли снова - причины нет и после следующей отвязки... до неё.
+    pushState(QStringLiteral("logged_out"), 403, QStringLiteral("WhatsApp refused this account"));
+    push(testutil::event(QStringLiteral("paired")));
+    pushState(QStringLiteral("open"));
+    pushState(QStringLiteral("waiting"), 428, QString());
+    QCOMPARE(s->loginStatus(), QStringLiteral("Нет связи с сервером, повтор…"));
 }
 
 void TestSession::historyBannerAndTray()

@@ -374,12 +374,16 @@ size_t WriteGuard::pendingBytes() {
   return bytes_;
 }
 
+// Logout / wipe (Client::clearIngestState): what was kept belongs to the
+// store that is gone. A new store: its corruption is reported anew; `full_`
+// stays, so that the first write that works again still says so ("").
 void WriteGuard::clear() {
   std::lock_guard<std::recursive_mutex> lk(mtx_);
+  if (!pending_.empty()) wa::log::info("store: " + std::to_string(pending_.size()) + " kept events dropped with the account");
   pending_.clear();
   bytes_ = 0;
   failedAt_ = Clock::time_point{};
-  full_ = corrupt_ = false;
+  corrupt_ = false;
 }
 
 void WriteGuard::note(const std::string& error) {
