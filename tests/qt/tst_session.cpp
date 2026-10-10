@@ -77,6 +77,10 @@ private Q_SLOTS:
     void networkUpAndReconnect();
     void foregroundReachesCore();
     void loginShownRetriesExpiredCodes();
+    // ui1: плашка хранилища, поиск по сообщениям, недавние поиски
+    void storageBanner();
+    void searchMessagesLink();
+    void searchHistory();
 
 private:
     WaSession *startSession(bool registered, bool phone = false);
@@ -1171,6 +1175,75 @@ void TestSession::loginShownRetriesExpiredCodes()
     s->loginShown();                                      // и так соединяется - ничего
     QTest::qWait(30);
     QCOMPARE(fake::count("wa_client_reconnect_now"), 1);
+}
+
+// ----- ui1 -----
+
+void TestSession::storageBanner()
+{
+    // Событие storage ядра: full / corrupt - плашка, "" - прочь.
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    QSignalSpy changed(s, SIGNAL(storageChanged()));
+    QCOMPARE(s->storageText(), QString());
+    QJsonObject e = testutil::event(QStringLiteral("storage"));
+    e.insert(QStringLiteral("error"), QStringLiteral("full"));
+    push(e);
+    QCOMPARE(s->storageText(),
+             QStringLiteral("Память телефона заполнена: новые сообщения сохранятся, когда освободится место"));
+    push(e);                                            // то же - без сигнала
+    QCOMPARE(changed.count(), 1);
+    e.insert(QStringLiteral("error"), QStringLiteral("corrupt"));
+    push(e);
+    QVERIFY(s->storageText().startsWith(QStringLiteral("Хранилище переписки повреждено")));
+    e.insert(QStringLiteral("error"), QString());
+    push(e);
+    QCOMPARE(s->storageText(), QString());
+    QCOMPARE(changed.count(), 3);
+}
+
+void TestSession::searchMessagesLink()
+{
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    QCOMPARE(s->searchMessagesText(), QStringLiteral("искать в сообщениях"));
+    QSignalSpy changed(s, SIGNAL(searchChanged()));
+    s->setSearch(QStringLiteral("  встреча "));
+    QVERIFY(changed.count() >= 1);
+    QCOMPARE(s->searchMessagesText(), QStringLiteral("найти «встреча» в сообщениях"));
+}
+
+void TestSession::searchHistory()
+{
+    // Sup SearchModel::remember: сжатый, без повторов, новые первыми, десять,
+    // пустое - мимо; переживает перезапуск (settings.ini), уходит с отвязкой.
+    WaSession *s = startSession(true);
+    QVERIFY(s);
+    QSignalSpy changed(s, SIGNAL(searchHistoryChanged()));
+    s->rememberSearch(QStringLiteral("   "));
+    QCOMPARE(changed.count(), 0);
+    QCOMPARE(s->searchHistory(), QStringList());
+    s->rememberSearch(QStringLiteral("  Встреча   завтра "));
+    s->rememberSearch(QStringLiteral("отчёт"));
+    s->rememberSearch(QStringLiteral("встреча завтра"));         // другой регистр - другой запрос
+    s->rememberSearch(QStringLiteral("Встреча завтра"));         // повтор - наверх
+    QCOMPARE(s->searchHistory(), QStringList() << QStringLiteral("Встреча завтра") << QStringLiteral("встреча завтра")
+                                               << QStringLiteral("отчёт"));
+    for (int i = 0; i < 12; ++i)
+        s->rememberSearch(QStringLiteral("запрос %1").arg(i));
+    QCOMPARE(s->searchHistory().size(), int(WaSession::kSearchHistory));
+    QCOMPARE(s->searchHistory().first(), QStringLiteral("запрос 11"));
+    QCOMPARE(s->searchHistory().last(), QStringLiteral("запрос 2"));
+
+    // Перезапуск: то же.
+    session_.reset();
+    s = startSession(true);
+    QVERIFY(s);
+    QCOMPARE(s->searchHistory().first(), QStringLiteral("запрос 11"));
+
+    // Отвязка: что искали в старой учётной записи - прочь.
+    pushState(QStringLiteral("logged_out"), 401, QStringLiteral("logged out on the phone"));
+    QCOMPARE(s->searchHistory(), QStringList());
 }
 
 QTEST_GUILESS_MAIN(TestSession)

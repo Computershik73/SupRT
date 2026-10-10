@@ -21,6 +21,7 @@ private Q_SLOTS:
     void phoneIsNotAName();
     void me();
     void rememberedBeatsMe();
+    void lidDigitsAreNotAName();    // ui1
 };
 
 void TestNames::unknownIsPhone()
@@ -71,6 +72,23 @@ void TestNames::rememberedBeatsMe()
     QCOMPARE(text::Names::get(jid), QStringLiteral("Вы"));
     text::Names::remember(jid, QStringLiteral("Илья"));
     QCOMPARE(text::Names::get(jid), QStringLiteral("Илья"));          // как в C#: словарь первым
+}
+
+void TestNames::lidDigitsAreNotAName()
+{
+    // ui1: ядро называет человека без имени цифрами его LID (Store::displayName
+    // -> phoneOf) - это не имя, и номером его тоже не показать.
+    const QString lid = QStringLiteral("123456789012345@lid");
+    text::Names::remember(lid, QStringLiteral("123456789012345"));
+    QCOMPARE(text::Names::get(lid), QStringLiteral("123456789012345"));     // phone(), а не запомненное
+    text::Names::remember(lid, QStringLiteral("Вера"));
+    text::Names::remember(lid, QStringLiteral("123 456-789"));
+    QCOMPARE(text::Names::get(lid), QStringLiteral("Вера"));
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("+7 900")));
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("79001234567")));
+    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("Вера 2")));
+    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("  ")));
+    QVERIFY(!text::Names::looksLikeNumber(QString()));
 }
 
 QTEST_GUILESS_MAIN(TestNames)

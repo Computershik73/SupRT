@@ -1,0 +1,97 @@
+<Page
+    x:Class="WhatsApp.ChatMediaPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:WhatsApp">
+
+    <!--
+        Медиа, документы, ссылки и аудио чата (перенос раздела медиа
+        ChatInfoPage Sup) в виде официального клиента WP: пивот, фото и видео
+        - сеткой по три, остальное - строками со значком. DataContext -
+        ChatMediaView (client/chatmediaview.h); у каждой вкладки своя модель,
+        читается, когда вкладку показали. Нажатие: фото и видео - просмотр,
+        документ и аудио - скачать и открыть системой, ссылка - браузер;
+        удержание - «показать в чате».
+    -->
+
+    <Page.Resources>
+        <Style x:Key="RowContainer" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <DataTemplate x:Key="FileRow">
+            <Grid Margin="0,0,0,12" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid Width="58" Height="58" Background="{ThemeResource PhoneAccentBrush}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding glyph}" FontFamily="Segoe UI Symbol" FontSize="26" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <ProgressRing Width="36" Height="36" Foreground="White" IsActive="{Binding busy}"
+                                  Visibility="{Binding busy, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="12,-6,19,0">
+                    <TextBlock Text="{Binding title}" Style="{StaticResource ListTitleStyle}" />
+                    <TextBlock Text="{Binding detail}" Style="{StaticResource ListSubtitleStyle}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Pivot x:Name="Tabs" Title="{Binding title}" SelectionChanged="OnTabChanged">
+        <PivotItem Header="медиа" Margin="19,8,0,0">
+            <Grid>
+                <GridView x:Name="MediaGrid" ItemsSource="{Binding media}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnItemClick" Holding="OnItemHolding"
+                          RightTapped="OnItemRightTapped" SizeChanged="OnGridSizeChanged">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" ItemWidth="120" ItemHeight="120" />
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <app:MediaCell Item="{Binding}" Version="{Binding version}"
+                                           Busy="{Binding busy}" Failed="{Binding failed}" />
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+                <TextBlock DataContext="{Binding media}" Text="Фото и видео пока нет." Style="{StaticResource HintStyle}"
+                           Visibility="{Binding emptyShown, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </PivotItem>
+
+        <PivotItem Header="документы" Margin="19,8,0,0">
+            <Grid>
+                <ListView x:Name="FilesList" ItemsSource="{Binding files}" ItemTemplate="{StaticResource FileRow}"
+                          ItemContainerStyle="{StaticResource RowContainer}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnItemClick" Holding="OnItemHolding"
+                          RightTapped="OnItemRightTapped" />
+                <TextBlock DataContext="{Binding files}" Text="Документов пока нет." Style="{StaticResource HintStyle}"
+                           Visibility="{Binding emptyShown, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </PivotItem>
+
+        <PivotItem Header="ссылки" Margin="19,8,0,0">
+            <Grid>
+                <ListView x:Name="LinksList" ItemsSource="{Binding links}" ItemTemplate="{StaticResource FileRow}"
+                          ItemContainerStyle="{StaticResource RowContainer}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnItemClick" Holding="OnItemHolding"
+                          RightTapped="OnItemRightTapped" />
+                <TextBlock DataContext="{Binding links}" Text="Ссылок пока нет." Style="{StaticResource HintStyle}"
+                           Visibility="{Binding emptyShown, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </PivotItem>
+
+        <PivotItem Header="аудио" Margin="19,8,0,0">
+            <Grid>
+                <ListView x:Name="AudioList" ItemsSource="{Binding audio}" ItemTemplate="{StaticResource FileRow}"
+                          ItemContainerStyle="{StaticResource RowContainer}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnItemClick" Holding="OnItemHolding"
+                          RightTapped="OnItemRightTapped" />
+                <TextBlock DataContext="{Binding audio}" Text="Аудио и голосовых пока нет." Style="{StaticResource HintStyle}"
+                           Visibility="{Binding emptyShown, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+        </PivotItem>
+    </Pivot>
+</Page>

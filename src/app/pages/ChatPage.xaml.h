@@ -49,6 +49,24 @@
 //     (app/media/voicerecorder), сдвиг влево считается от места нажатия,
 //     отпустили - чат решает, отправлять ли (recordReleased). Отпустили,
 //     пока микрофон заводился, - запись выбросится, как только заведётся.
+//
+// ===== ui1 (перенос из Sup: ConversationPage.qml, messageview.cpp) =====
+//   * параметр перехода может быть «jid\nid»: чат открывается у сообщения
+//     (ChatSession::openAt); переход к сообщению (цитата не в окне,
+//     найденное) - прокрутка к нему (дважды, как в конец) и вспышка
+//     (пузырь, роль flash); окно отстало - у нижнего края читаются новее
+//     (scrolledNearEnd), кнопка «↓» - к последним;
+//   * старшие - за экран до верха (ScrollViewer.ViewportHeight), телефон -
+//     только у самого верха и когда палец отпущен;
+//   * «вложить» выбирает сколько угодно файлов (FilePicking::pick*Many), они
+//     ложатся в полосу над строкой ввода (ChatSession::addAttachment), каждый
+//     копируется в папку исходящих (у видео - и его свойства и превью) -
+//     attachmentReady; «✕» на плитке - removeAttachment по ключу (Tag);
+//   * голосовое: пока играет - раз в 200 мс сыгранное в пузырь
+//     (voicePosition), нажатие на полоски играющего - перемотка (seek);
+//   * меню своего сообщения в группе - «сведения» (MessageInfoPage);
+//   * чат LID слит в номер (reopenAs) - тот же разговор под номером, эта
+//     страница из «назад» уходит.
 
 #include "pages/ChatPage.g.h"
 
@@ -133,5 +151,28 @@ namespace WhatsApp
         VoiceRecorder ^recorder_;   // палец на микрофоне (запись заводится или идёт)
         double pressX_;             // где палец лёг - отмена считается отсюда
         // ===== конец: отправка =====
+
+        // ===== ui1 =====
+        // Переход к сообщению, полоса вложений, голосовое с перемоткой,
+        // смайлы по группам, сведения о сообщении, чат LID -> номер.
+        void OnRemoveAttachment(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnEmojiTabClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
+        void hookUi1(wa::ChatSession *chat);
+        void scrollToJumped(const QString &id);
+        void scrollToJumpedNow();
+        void addPicked(const std::vector<Windows::Storage::StorageFile ^> &files, bool asDocument);
+        void seekVoice(const QString &id, double fraction);
+        void tickVoice();
+        void openMessageInfo(const QString &id);
+        void reopenAs(const QString &jid);
+    internal:
+        // Открыть чат (у сообщения id, если не пусто) и убрать из «назад» всё
+        // после списка чатов (Sup appWindow.showChat): «показать в чате».
+        static void show(Windows::UI::Xaml::Controls::Frame ^frame, const QString &jid, const QString &id);
+    private:
+        QString jumpedId_;                                  // к чему прокрутить (дважды, как в конец)
+        Windows::UI::Xaml::DispatcherTimer ^jumpScroll_;
+        Windows::UI::Xaml::DispatcherTimer ^voiceTicker_;   // 200 мс, пока голосовое играет
+        // ===== /ui1 =====
     };
 }

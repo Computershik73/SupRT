@@ -4,6 +4,7 @@
 #include "pages/AboutPage.xaml.h"
 #include "pages/ChatPage.xaml.h"
 #include "pages/LogPage.xaml.h"
+#include "pages/MessageSearchPage.xaml.h"
 #include "pages/NewChatPage.xaml.h"
 #include "pages/NewGroupPage.xaml.h"
 #include "pages/SettingsPage.xaml.h"
@@ -159,6 +160,7 @@ bool MainPage::closeSearch()
     if (SearchBox->Visibility != Windows::UI::Xaml::Visibility::Visible)
         return false;
     SearchBox->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+    SearchMessagesLink->Visibility = Windows::UI::Xaml::Visibility::Collapsed;     // ui1
     if (wa::WaSession *s = App::session())
         s->closeSearch();
     return true;
@@ -169,7 +171,16 @@ void MainPage::OnSearch(Object ^, RoutedEventArgs ^)
     if (closeSearch())
         return;
     SearchBox->Visibility = Windows::UI::Xaml::Visibility::Visible;
+    SearchMessagesLink->Visibility = Windows::UI::Xaml::Visibility::Visible;       // ui1
     SearchBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+}
+
+void MainPage::OnSearchMessages(Object ^, RoutedEventArgs ^)
+{
+    // ui1 (Sup SearchPage): то, что набрано для чатов, - по сообщениям.
+    wa::WaSession *s = App::session();
+    const QString query = s != nullptr ? s->search().trimmed() : QString();
+    this->Frame->Navigate(TypeName(MessageSearchPage::typeid), qx::str(query));
 }
 
 void MainPage::OnNewChat(Object ^, RoutedEventArgs ^)

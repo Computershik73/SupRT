@@ -209,7 +209,8 @@ void TestChatListModel::roles()
     QCOMPARE(names.value(ChatListModel::MutedGlyphRole), QByteArray("mutedGlyph"));
     QCOMPARE(names.value(ChatListModel::PlaceholderRole), QByteArray("placeholder"));
     QCOMPARE(names.value(ChatListModel::AvatarRole), QByteArray("avatar"));
-    QCOMPARE(names.size(), 12);
+    QCOMPARE(names.value(ChatListModel::UnreadOpacityRole), QByteArray("unreadOpacity"));     // ui1
+    QCOMPARE(names.size(), 13);
 
     const QDate today = QDate::currentDate();
     QVector<ChatRow> list;
@@ -235,6 +236,9 @@ void TestChatListModel::roles()
     QCOMPARE(model_->data(b, ChatListModel::MutedGlyphRole).toString(), QString(QChar(0xE198)));
     QCOMPARE(model_->data(a, ChatListModel::TitleOpacityRole).toDouble(), 1.0);
     QCOMPARE(model_->data(b, ChatListModel::TitleOpacityRole).toDouble(), 0.6);
+    // ui1 (Sup chatlistview): счётчик заглушённого - вполовину.
+    QCOMPARE(model_->data(a, ChatListModel::UnreadOpacityRole).toDouble(), 1.0);
+    QCOMPARE(model_->data(b, ChatListModel::UnreadOpacityRole).toDouble(), 0.5);
     QCOMPARE(model_->data(a, ChatListModel::PlaceholderRole).toString(), QString(QChar(0xE125)));   // группа
     QCOMPARE(model_->data(b, ChatListModel::PlaceholderRole).toString(), QString(QChar(0xE13D)));   // человек
     QCOMPARE(model_->data(a, ChatListModel::AvatarRole).toString(), QString());   // пока неизвестна

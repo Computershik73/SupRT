@@ -25,6 +25,7 @@
 #include "Q.h"
 
 #include "converters.h"
+#include "controls/mediacell.h"
 #include "controls/messagebubble.h"
 #include "controls/pic.h"
 #include "controls/qrpicture.h"

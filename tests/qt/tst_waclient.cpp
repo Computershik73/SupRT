@@ -49,6 +49,10 @@ private Q_SLOTS:
     void reconnectIsImmediate();
     void userMediaDoesNotWaitForPrefetch();
     void prefetchSkippedWhenOwnerGone();
+    // ui1: поиск, медиа чата, квитанции, окно вокруг сообщения; слияние LID
+    // и хранилище
+    void storeQueries();
+    void mergeAndStorageEvents();
 
 private:
     QTemporaryDir dir_;
@@ -651,6 +655,87 @@ void TestWaClient::prefetchSkippedWhenOwnerGone()
                      [&user](const Reply &) { user = true; });
     QTRY_VERIFY(user);
     QCOMPARE(fake::count("wa_download_media"), 3);
+}
+
+// ----- ui1 -----
+
+void TestWaClient::storeQueries()
+{
+    // docs/core-api.md, «Хранилище»: JSON запросов - как ждёт ядро, ключи
+    // по алфавиту (QJsonDocument), числа - цифрами.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    Reply got;
+    bool done = false;
+    c->getMessagesAround(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("3EB0"), 20, 40, c.data(),
+                         [&](const Reply &r) { got = r; done = true; });
+    QTRY_VERIFY(done);
+    QVERIFY(got.ok);
+    QCOMPARE(fake::lastCall("wa_get_messages"),
+             QStringLiteral("{\"after\":40,\"aroundId\":\"3EB0\",\"before\":20,\"chat\":\"a@s.whatsapp.net\"}"));
+
+    done = false;
+    c->getMessagesAfter(QStringLiteral("a@s.whatsapp.net"), 1727280000LL, QStringLiteral("3EB1"), 40, c.data(),
+                        [&](const Reply &r) { got = r; done = true; });
+    QTRY_VERIFY(done);
+    QCOMPARE(fake::lastCall("wa_get_messages"),
+             QStringLiteral("{\"afterId\":\"3EB1\",\"afterTs\":1727280000,\"chat\":\"a@s.whatsapp.net\",\"limit\":40}"));
+
+    done = false;
+    fake::answer("wa_search_messages", QString(), QByteArray("[{\"chat\":\"a@s.whatsapp.net\",\"id\":\"M1\"}]"));
+    c->searchMessages(QStringLiteral("встреча"), QString(), 0, QString(), 50, c.data(),
+                      [&](const Reply &r) { got = r; done = true; });
+    QTRY_VERIFY(done);
+    QCOMPARE(got.array().size(), 1);
+    const QJsonObject s1 = fake::lastRequest("wa_search_messages");
+    QCOMPARE(s1.value(QStringLiteral("query")).toString(), QStringLiteral("встреча"));
+    QCOMPARE(s1.value(QStringLiteral("chat")).toString(), QString());
+    QCOMPARE(s1.value(QStringLiteral("limit")).toInt(), 50);
+    QVERIFY(fake::lastCall("wa_search_messages").contains(QStringLiteral("\"beforeTs\":0")));
+
+    done = false;
+    c->getChatMedia(QStringLiteral("a@s.whatsapp.net"), QStringLiteral("files"), 1727280000LL, QStringLiteral("3EB2"), 60,
+                    c.data(), [&](const Reply &r) { got = r; done = true; });
+    QTRY_VERIFY(done);
+    QCOMPARE(fake::lastCall("wa_get_chat_media"),
+             QStringLiteral("{\"beforeId\":\"3EB2\",\"beforeTs\":1727280000,\"chat\":\"a@s.whatsapp.net\",\"kind\":\"files\",\"limit\":60}"));
+
+    done = false;
+    c->getReceipts(QStringLiteral("g@g.us"), QStringLiteral("3EB3"), c.data(), [&](const Reply &r) { got = r; done = true; });
+    QTRY_VERIFY(done);
+    QVERIFY(got.ok);
+    QCOMPARE(fake::lastCall("wa_get_receipts"), QStringLiteral("g@g.us	3EB3"));
+}
+
+void TestWaClient::mergeAndStorageEvents()
+{
+    // chat_delete с mergedInto: сначала «слит», потом «удалён» - слушатель
+    // слияния не примет удаление за удаление чата. storage - по тексту.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    QStringList order;
+    connect(c.data(), &WaClient::chatMerged, this, [&order](const QString &chat, const QString &into) {
+        order << QStringLiteral("merged ") + chat + QStringLiteral(" ") + into;
+    });
+    connect(c.data(), &WaClient::chatDeleted, this, [&order](const QString &chat) {
+        order << QStringLiteral("deleted ") + chat;
+    });
+    QSignalSpy storage(c.data(), SIGNAL(storageChanged(QString)));
+    QSignalSpy batch(c.data(), SIGNAL(batchDone()));
+    ::fake_hold_events(1);
+    fake::push(QByteArray("{\"type\":\"chat_delete\",\"chat\":\"5@lid\",\"mergedInto\":\"79005550005@s.whatsapp.net\"}"));
+    fake::push(QByteArray("{\"type\":\"chat_delete\",\"chat\":\"6@s.whatsapp.net\"}"));
+    fake::push(QByteArray("{\"type\":\"storage\",\"error\":\"full\"}"));
+    fake::push(QByteArray("{\"type\":\"storage\",\"error\":\"\"}"));
+    ::fake_hold_events(0);
+    QTRY_COMPARE(batch.count(), 1);
+    QCOMPARE(order, QStringList() << QStringLiteral("merged 5@lid 79005550005@s.whatsapp.net")
+                                  << QStringLiteral("deleted 5@lid") << QStringLiteral("deleted 6@s.whatsapp.net"));
+    QCOMPARE(storage.count(), 2);
+    QCOMPARE(storage.at(0).at(0).toString(), QStringLiteral("full"));
+    QCOMPARE(storage.at(1).at(0).toString(), QString());
+    QVERIFY(Log::recent().contains(QStringLiteral("[app] хранилище: full")));
+    disconnect(c.data(), nullptr, this, nullptr);
 }
 
 QTEST_GUILESS_MAIN(TestWaClient)

@@ -15,6 +15,7 @@
 // WaSession), рабочим потокам значения передаются копиями.
 
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 
 class QSettings;
 
@@ -67,6 +68,15 @@ public:
     // Перенос из LocalSettings C#-приложения уже был.
     bool migrated() const;
     void setMigrated();
+
+    // ===== ui1 =====
+    // Недавние поиски по сообщениям, новые первыми (Sup: search/history).
+    QStringList searchHistory() const;
+    void setSearchHistory(const QStringList &value);
+    // Недавние смайлы панели, новые первыми.
+    QStringList recentEmoji() const;
+    void setRecentEmoji(const QStringList &value);
+    // ===== /ui1 =====
 
     // Записать на диск сейчас (QSettings иначе пишет при уничтожении).
     void sync();

@@ -25,6 +25,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QTemporaryDir>
 
+#include "attachmentmodel.h"
 #include "chatsession.h"
 #include "json/jsonread.h"
 #include "log/log.h"
@@ -73,6 +74,14 @@ private Q_SLOTS:
     void recordTooShortShowsTip();
     void recordSend();
     void recordDenied();
+    // ui1: несколько файлов разом (полоса вложений), правка без изменений
+    void severalFilesCaptionFirst();
+    void replyTextThenFiles();
+    void sendWaitsForCopies();
+    void removeAttachmentDeletesCopy();
+    void attachmentCopyFails();
+    void closeDropsCopies();
+    void editUnchangedNotSent();
 
 private:
     ChatSession *openChat();
@@ -824,6 +833,207 @@ void TestChatSend::recordDenied()
     c->recordPressed();
     c->recordFailed(QStringLiteral("No capture devices are available."), false);
     QCOMPARE(failed.at(1).at(1).toString(), QStringLiteral("No capture devices are available."));
+}
+
+// ===== ui1: несколько файлов разом (Sup ConversationPage: attachments) =====
+
+void TestChatSend::severalFilesCaptionFirst()
+{
+    // Каждый - своим сообщением, по порядку и по одному; текст - подписью
+    // первого (любого вида, как у Sup).
+    ChatSession *c = openChat();
+    QSignalSpy shown(c, SIGNAL(attachmentsChanged()));
+    QCOMPARE(c->inputPlaceholder(), QStringLiteral("сообщение"));
+    const QString a1 = c->addAttachment(QStringLiteral("report.pdf"), QStringLiteral("application/pdf"), false);
+    const QString a2 = c->addAttachment(QStringLiteral("IMG_1.jpg"), QStringLiteral("image/jpeg"), false);
+    const QString a3 = c->addAttachment(QStringLiteral("clip.mp4"), QStringLiteral("video/mp4"), false);
+    QCOMPARE(shown.count(), 3);
+    QVERIFY(c->attachmentsShown());
+    QCOMPARE(c->inputPlaceholder(), QStringLiteral("подпись"));
+    QCOMPARE(c->attachments()->count(), 3);
+    QVERIFY(a1 != a2 && a2 != a3);
+    const QString p1 = touch(QStringLiteral("111111111111.pdf"));
+    const QString p2 = touch(QStringLiteral("222222222222.jpg"));
+    const QString p3 = touch(QStringLiteral("333333333333.mp4"));
+    const QString t3 = touch(QStringLiteral("444444444444.jpg"));
+    c->attachmentReady(a1, p1, QString(), 0, 0, 0);
+    c->attachmentReady(a2, p2, QString(), 0, 1600, 1200);
+    c->attachmentReady(a3, p3, t3, 42, 640, 360);
+    c->setDraft(QStringLiteral("  вот всё  "));
+    QVERIFY(c->canSend());
+
+    for (int i = 1; i <= 3; ++i)
+        fake::answer("wa_send_media", fake::key("path", i == 1 ? p1 : i == 2 ? p2 : p3).replace(QStringLiteral("\\"), QStringLiteral("\\\\")),
+                     sentMessage(QStringLiteral("OUT%1").arg(i), i == 1 ? QStringLiteral("document")
+                                                                         : i == 2 ? QStringLiteral("image")
+                                                                                  : QStringLiteral("video"),
+                                 QString()));
+    ::fake_hold("wa_send_media", 1);
+    c->send();
+    // Полоса - сразу пуста, «отправить» выключено, пока подпись в пути.
+    QVERIFY(!c->attachmentsShown());
+    QVERIFY(!c->canSend());
+    QVERIFY(c->loading());
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    QTest::qWait(50);
+    QCOMPARE(::fake_held_calls("wa_send_media"), 1);     // по одному: второе ждёт ответа на первое
+    ::fake_hold("wa_send_media", 0);
+    QTRY_COMPARE(fake::count("wa_send_media"), 3);
+    QTRY_VERIFY(!c->loading());
+
+    const QStringList calls = fake::calls("wa_send_media");
+    const QJsonObject q1 = QJsonDocument::fromJson(calls.at(0).toUtf8()).object();
+    const QJsonObject q2 = QJsonDocument::fromJson(calls.at(1).toUtf8()).object();
+    const QJsonObject q3 = QJsonDocument::fromJson(calls.at(2).toUtf8()).object();
+    QCOMPARE(json::str(q1, "kind"), QStringLiteral("document"));
+    QCOMPARE(json::str(q1, "caption"), QStringLiteral("вот всё"));
+    QCOMPARE(json::str(q1, "path"), p1);
+    QCOMPARE(json::str(q1, "fileName"), QStringLiteral("report.pdf"));
+    QCOMPARE(json::str(q1, "mime"), QStringLiteral("application/pdf"));
+    QCOMPARE(json::str(q2, "kind"), QStringLiteral("image"));
+    QCOMPARE(json::str(q2, "caption"), QString());
+    QCOMPARE(json::str(q3, "kind"), QStringLiteral("video"));
+    QCOMPARE(json::num(q3, "seconds"), qint64(42));
+    QCOMPARE(json::num(q3, "width"), qint64(640));
+    QCOMPARE(json::str(q3, "thumbPath"), t3);
+    // Подпись ушла из строки ввода; все три - в ленте, по порядку.
+    QCOMPARE(c->draft(), QString());
+    QCOMPARE(c->messages()->count(), 3);
+    QCOMPARE(c->inputPlaceholder(), QStringLiteral("сообщение"));
+}
+
+void TestChatSend::replyTextThenFiles()
+{
+    // Sup: ответ с текстом - сначала текст (с цитатой), потом файлы без неё.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("Q1"), QStringLiteral("вопрос")));
+    c->startReply(QStringLiteral("Q1"));
+    QVERIFY(c->replying());
+    const QString a1 = c->addAttachment(QStringLiteral("IMG_1.jpg"), QStringLiteral("image/jpeg"), false);
+    c->attachmentReady(a1, touch(QStringLiteral("555555555555.jpg")), QString(), 0, 0, 0);
+    c->setDraft(QStringLiteral("ответ"));
+    fake::answer("wa_send_text", QString(), sentMessage(QStringLiteral("T1"), QStringLiteral("text"), QStringLiteral("ответ")));
+    ::fake_hold("wa_send_text", 1);
+    c->send();
+    QVERIFY(!c->replying());
+    QCOMPARE(c->draft(), QString());
+    QTRY_COMPARE(::fake_held_calls("wa_send_text"), 1);
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_send_media"), 0);       // файлы - после текста
+    ::fake_hold("wa_send_text", 0);
+    QTRY_COMPARE(fake::count("wa_send_media"), 1);
+    const QJsonObject text = fake::lastRequest("wa_send_text");
+    QCOMPARE(json::str(text, "quotedId"), QStringLiteral("Q1"));
+    QCOMPARE(json::str(text, "text"), QStringLiteral("ответ"));
+    const QJsonObject file = fake::lastRequest("wa_send_media");
+    QCOMPARE(json::str(file, "quotedId"), QString());
+    QCOMPARE(json::str(file, "caption"), QString());
+    QTRY_VERIFY(!c->loading());
+
+    // Ответ без текста - цитата у первого файла.
+    c->startReply(QStringLiteral("Q1"));
+    const QString a2 = c->addAttachment(QStringLiteral("IMG_2.jpg"), QStringLiteral("image/jpeg"), false);
+    c->attachmentReady(a2, touch(QStringLiteral("666666666666.jpg")), QString(), 0, 0, 0);
+    c->send();
+    QTRY_COMPARE(fake::count("wa_send_media"), 2);
+    QCOMPARE(json::str(fake::lastRequest("wa_send_media"), "quotedId"), QStringLiteral("Q1"));
+    QCOMPARE(fake::count("wa_send_text"), 1);
+    QTRY_VERIFY(!c->replying());
+}
+
+void TestChatSend::sendWaitsForCopies()
+{
+    // Копия в папку исходящих ещё идёт - «отправить» выключено.
+    ChatSession *c = openChat();
+    QSignalSpy canSend(c, SIGNAL(canSendChanged()));
+    const QString a1 = c->addAttachment(QStringLiteral("IMG_1.jpg"), QStringLiteral("image/jpeg"), false);
+    const QString a2 = c->addAttachment(QStringLiteral("IMG_2.jpg"), QStringLiteral("image/jpeg"), false);
+    QVERIFY(!c->canSend());
+    c->setDraft(QStringLiteral("подпись"));
+    QVERIFY(!c->canSend());
+    c->attachmentReady(a1, touch(QStringLiteral("777777777777.jpg")), QString(), 0, 0, 0);
+    QVERIFY(!c->canSend());
+    c->send();                                       // не готово - ничего
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_send_media"), 0);
+    QVERIFY(c->attachmentsShown());
+    c->attachmentReady(a2, touch(QStringLiteral("888888888888.jpg")), QString(), 0, 0, 0);
+    QVERIFY(c->canSend());
+    QVERIFY(canSend.count() >= 4);
+    // Плитка: у фото - само фото, кольца больше нет.
+    AttachmentModel *m = c->attachments();
+    QCOMPARE(m->data(m->index(1), m->roleNames().key("thumb")).toString(), m->rows().at(1).path);
+    QCOMPARE(m->data(m->index(1), m->roleNames().key("busy")).toBool(), false);
+}
+
+void TestChatSend::removeAttachmentDeletesCopy()
+{
+    ChatSession *c = openChat();
+    const QString a1 = c->addAttachment(QStringLiteral("clip.mp4"), QStringLiteral("video/mp4"), false);
+    const QString a2 = c->addAttachment(QStringLiteral("IMG_2.jpg"), QStringLiteral("image/jpeg"), false);
+    const QString video = touch(QStringLiteral("999999999999.mp4"));
+    const QString thumb = touch(QStringLiteral("aaaaaaaaaaa1.jpg"));
+    c->attachmentReady(a1, video, thumb, 5, 320, 240);
+    c->removeAttachment(a1);
+    QVERIFY(!QFile::exists(video));
+    QVERIFY(!QFile::exists(thumb));
+    QCOMPARE(c->attachments()->count(), 1);
+    QVERIFY(!c->canSend());                          // второе ещё копируется
+    // Убрали, пока копировалось: пришедшая копия не нужна.
+    c->removeAttachment(a2);
+    QVERIFY(!c->attachmentsShown());
+    const QString late = touch(QStringLiteral("aaaaaaaaaaa2.jpg"));
+    c->attachmentReady(a2, late, QString(), 0, 0, 0);
+    QVERIFY(!QFile::exists(late));
+    QVERIFY(!c->attachmentsShown());
+    c->removeAttachment(QStringLiteral("a999"));      // нет такого - ничего
+}
+
+void TestChatSend::attachmentCopyFails()
+{
+    ChatSession *c = openChat();
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    const QString a1 = c->addAttachment(QStringLiteral("big.mkv"), QString(), false);
+    c->attachmentFailed(a1, QStringLiteral("There is not enough space on the disk."));
+    QCOMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Файл не добавить"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("There is not enough space on the disk."));
+    QVERIFY(!c->attachmentsShown());
+    c->attachmentFailed(a1, QStringLiteral("again"));  // уже убран - молча
+    QCOMPARE(failed.count(), 1);
+}
+
+void TestChatSend::closeDropsCopies()
+{
+    // Выбрали и ушли со страницы: копии в папке исходящих не остаются.
+    ChatSession *c = openChat();
+    const QString a1 = c->addAttachment(QStringLiteral("IMG_1.jpg"), QStringLiteral("image/jpeg"), false);
+    const QString path = touch(QStringLiteral("bbbbbbbbbbb1.jpg"));
+    c->attachmentReady(a1, path, QString(), 0, 0, 0);
+    c->close();
+    QVERIFY(!QFile::exists(path));
+    QVERIFY(!c->attachmentsShown());
+}
+
+void TestChatSend::editUnchangedNotSent()
+{
+    // Sup: правка без изменений не уходит - «изм.» на том же тексте не нужно.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("E1"), QStringLiteral("как есть")));
+    c->startEdit(QStringLiteral("E1"));
+    QVERIFY(c->replying());
+    c->setDraft(QStringLiteral("как есть  "));
+    c->send();
+    QVERIFY(!c->replying());
+    QCOMPARE(c->draft(), QString());
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_edit_message"), 0);
+    // Изменённая - уходит.
+    c->startEdit(QStringLiteral("E1"));
+    c->setDraft(QStringLiteral("как надо"));
+    fake::answerInt("wa_edit_message", QString(), 1);
+    c->send();
+    QTRY_COMPARE(fake::count("wa_edit_message"), 1);
 }
 
 QTEST_GUILESS_MAIN(TestChatSend)

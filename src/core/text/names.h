@@ -14,8 +14,12 @@ namespace wa { namespace text {
 class Names
 {
 public:
-    // Номер вместо имени («+7 …») не запоминается: это не имя.
+    // Номер вместо имени («+7 …») не запоминается: это не имя. Одни цифры -
+    // тоже (ui1): ядро называет человека без имени цифрами его LID
+    // (Store::displayName -> phoneOf), а «номер» LID - не номер.
     static void remember(const QString &jid, const QString &name);
+    // ui1: имя похоже на номер или цифры LID - не имя.
+    static bool looksLikeNumber(const QString &name);
     // Имя; «Вы» - для своих jid и lid; иначе номер (text::phone).
     static QString get(const QString &jid);
     // Своя учётная запись (событие "me").

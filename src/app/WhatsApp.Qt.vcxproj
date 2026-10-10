@@ -123,6 +123,15 @@
       <SubType>Designer</SubType>
     </Page>
     <Image Include="Assets\*.scale-240.png" />
+    <!--
+      ui1: смайлы, которых нет в Segoe UI Emoji телефона 8.1 (Unicode 7 и
+      новее), - Noto Emoji (одноцветный, SIL OFL 1.1; файл Sup: цвета кожи и
+      теги в нём - пустые знаки). Только в пакете для телефона:
+      core/text/emoji.h, app/controls/messagebubble.cpp.
+    -->
+    <None Include="Assets\Fonts\NotoEmoji.ttf;Assets\Fonts\NotoEmoji-OFL.txt">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
   </ItemGroup>
 
   <!--

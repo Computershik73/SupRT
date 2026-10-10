@@ -3,6 +3,7 @@
 
 #include <QtCore/QDateTime>
 
+#include "avatarcache.h"
 #include "json/jsonread.h"
 #include "text/formats.h"
 #include "text/markup.h"
@@ -29,19 +30,105 @@ void flagsFor(const MessageRow &m, const MessageRow *prev, bool group, bool *sho
                   && (prev == nullptr || *showDay || prev->fromMe || prev->sender != m.sender || prev->isSystem());
 }
 
+// ===== ui1: альбомы и аватарки авторов (Sup messageview.cpp follower,
+// members, runEnd) =====
+
+// b - продолжение альбома a: тот же album, та же сторона, тот же день.
+bool sameAlbum(const MessageRow &a, const MessageRow &b)
+{
+    return !b.album.isEmpty() && b.album == a.album && b.fromMe == a.fromMe && b.day() == a.day();
+}
+
+bool followerAt(const QVector<MessageRow> &rows, int i)
+{
+    return i > 0 && i < rows.size() && sameAlbum(rows.at(i - 1), rows.at(i));
+}
+
+// Чужое сообщение в группе того же автора и дня - тот же «подряд».
+bool sameAuthor(const MessageRow &a, const MessageRow &b)
+{
+    return !b.fromMe && !b.isSystem() && b.sender == a.sender && b.day() == a.day();
+}
+
+struct Flags {
+    bool day;
+    bool sender;
+    bool follower;
+    QStringList album;
+    bool avatar;
+
+    Flags() : day(false), sender(false), follower(false), avatar(false) {}
+};
+
+Flags flagsAt(const QVector<MessageRow> &rows, int i, bool group)
+{
+    Flags f;
+    const MessageRow &m = rows.at(i);
+    flagsFor(m, i > 0 ? &rows.at(i - 1) : nullptr, group, &f.day, &f.sender);
+    f.follower = followerAt(rows, i);
+    if (f.follower)
+        return f;   // рисует первая строка альбома: ни имени, ни аватарки
+    if (!m.album.isEmpty()) {
+        QStringList ids;
+        ids << m.id;
+        for (int k = i + 1; k < rows.size() && followerAt(rows, k); ++k)
+            ids << rows.at(k).id;
+        if (ids.size() > 1)
+            f.album = ids;
+    }
+    if (group && !m.fromMe && !m.isSystem() && !m.sender.isEmpty()) {
+        int next = i + 1;
+        while (next < rows.size() && followerAt(rows, next))
+            ++next;     // через свой альбом
+        f.avatar = next >= rows.size() || !sameAuthor(m, rows.at(next));
+    }
+    return f;
+}
+
+// QStringList == у Qt 5.9 идёт через stdext::checked_array_iterator, который
+// новый STL объявил устаревшим (а сборка UWP считает предупреждения
+// ошибками): сравнение - руками.
+bool sameIds(const QStringList &a, const QStringList &b)
+{
+    if (a.size() != b.size())
+        return false;
+    for (int i = 0; i < a.size(); ++i) {
+        if (a.at(i) != b.at(i))
+            return false;
+    }
+    return true;
+}
+
+bool sameFlags(const MessageRow &m, const Flags &f)
+{
+    return m.showDay == f.day && m.showSender == f.sender && m.albumFollower == f.follower
+        && sameIds(m.albumIds, f.album) && m.showAvatar == f.avatar;
+}
+
+void applyFlags(MessageRow *m, const Flags &f)
+{
+    m->showDay = f.day;
+    m->showSender = f.sender;
+    m->albumFollower = f.follower;
+    m->albumIds = f.album;
+    m->showAvatar = f.avatar;
+}
+
+// ===== /ui1 =====
+
 // Признаки всех строк подряд, первая - без предыдущей.
 void setFlags(QVector<MessageRow> *rows, bool group)
 {
-    for (int i = 0; i < rows->size(); ++i) {
-        bool day = false;
-        bool sender = false;
-        flagsFor(rows->at(i), i > 0 ? &rows->at(i - 1) : nullptr, group, &day, &sender);
-        (*rows)[i].showDay = day;
-        (*rows)[i].showSender = sender;
-    }
+    for (int i = 0; i < rows->size(); ++i)
+        applyFlags(&(*rows)[i], flagsAt(*rows, i, group));
 }
 
 } // namespace
+
+bool messageBefore(const MessageRow &a, const MessageRow &b)
+{
+    return a.ts != b.ts ? a.ts < b.ts : a.id < b.id;
+}
 
 // ----- MessageRow -----
 
@@ -64,6 +151,12 @@ MessageRow::MessageRow()
     , playing(false)
     , busy(false)
     , version(0)
+    , quotedFromMe(false)
+    , failed(false)
+    , flash(false)
+    , voicePos(-1.0)
+    , albumFollower(false)
+    , showAvatar(false)
 {
 }
 
@@ -94,7 +187,12 @@ MessageRow MessageRow::fromJson(const QJsonObject &o)
                            : QString();
         r.quotedText = json::str(q, "text");
         r.quotedKind = json::str(q, "kind");
+        r.quotedFromMe = json::flag(q, "fromMe");      // ui1
+        r.quotedSender = json::str(q, "sender");       // ui1
     }
+    // ui1: альбом и отказ сервера (docs/core-api.md, «Хранилище»).
+    r.album = json::str(o, "album");
+    r.sendError = json::str(o, "sendError");
 
     if (json::has(o, "media")) {
         const QJsonObject m = json::obj(o, "media");
@@ -140,6 +238,14 @@ void MessageRow::update(const QJsonObject &o)
     fresh.showSender = showSender;
     fresh.playing = playing;
     fresh.busy = busy;
+    // ui1: страничное и признаки соседства (их пересчитает refreshAround).
+    fresh.failed = failed && fresh.mediaPath.isEmpty();
+    fresh.flash = flash;
+    fresh.voicePos = voicePos;
+    fresh.voiceTime = voiceTime;
+    fresh.albumFollower = albumFollower;
+    fresh.albumIds = albumIds;
+    fresh.showAvatar = showAvatar;
     *this = fresh;
 }
 
@@ -155,13 +261,36 @@ bool MessageRow::canReply() const
 
 bool MessageRow::canEdit() const
 {
-    return fromMe && kind == QLatin1String("text") && nowSeconds() - ts < 15 * 60;
+    // ui1 (Sup actionsOf): отказанное сервером (status 0) у собеседника не
+    // появилось - править нечего. «Ещё не ушло» (1) не отсекается: так ядро
+    // хранит и свои сообщения из истории телефона, пришедшие без статуса.
+    return fromMe && kind == QLatin1String("text") && status != 0
+           && nowSeconds() - ts < text::kEditSeconds;
 }
 
 bool MessageRow::canDeleteForEveryone() const
 {
-    return fromMe && kind != QLatin1String("deleted") && kind != QLatin1String("system")
-           && nowSeconds() - ts < 2 * 24 * 3600;
+    // ui1: 60 часов, как у WhatsApp (Sup kRevokeMs), и не отказанное сервером.
+    return fromMe && kind != QLatin1String("deleted") && kind != QLatin1String("system") && status != 0
+           && nowSeconds() - ts < text::kRevokeSeconds;
+}
+
+QString MessageRow::quoteAuthor() const
+{
+    // ui1: «Вы» - только когда ядро сказало, что цитата наша (quoted.fromMe):
+    // автор, которого ответ не назвал, - не мы.
+    if (quotedId.isEmpty())
+        return QString();
+    if (quotedFromMe)
+        return QStringLiteral("Вы");
+    if (!quotedSenderName.isEmpty())
+        return quotedSenderName;
+    if (!quotedSender.isEmpty())
+        return text::Names::get(quotedSender);
+    // Чат один на один: не мы - значит, собеседник.
+    if (!chat.endsWith(QLatin1String("@g.us")))
+        return text::Names::get(chat);
+    return QString();
 }
 
 QString MessageRow::myReaction() const
@@ -183,6 +312,7 @@ QJsonObject MessageRow::extraObject() const
 MessageModel::MessageModel(QObject *parent)
     : QAbstractListModel(parent)
     , group_(false)
+    , avatars_(nullptr)
 {
 }
 
@@ -214,6 +344,8 @@ QVariant MessageModel::data(const QModelIndex &index, int role) const
                                                                            : QStringLiteral("Звонок");
         else if (m.kind == QLatin1String("group_invite"))
             what = QStringLiteral("Приглашение в группу «") + m.text + QStringLiteral("»");
+        else if (m.kind == QLatin1String("placeholder"))
+            what = text::placeholderText();     // ui1
         else
             what = text::quotePreview(m.kind, m.text);
         if (what.isEmpty())
@@ -245,9 +377,7 @@ QVariant MessageModel::data(const QModelIndex &index, int role) const
             return QString();
         return m.senderName.isEmpty() ? text::Names::get(m.sender) : m.senderName;
     case QuoteAuthorRole:
-        if (m.quotedId.isEmpty())
-            return QString();
-        return m.quotedSenderName.isEmpty() ? QStringLiteral("Вы") : m.quotedSenderName;
+        return m.quoteAuthor();     // ui1: «Вы» - только quoted.fromMe
     case QuoteTextRole:
         return m.quotedId.isEmpty() ? QString() : text::quotePreview(m.quotedKind, m.quotedText);
     case VersionRole:
@@ -258,6 +388,18 @@ QVariant MessageModel::data(const QModelIndex &index, int role) const
         return m.playing;
     case ModelRole:
         return QVariant::fromValue(static_cast<QObject *>(const_cast<MessageModel *>(this)));
+    // ui1
+    case FailedRole:
+        return m.failed;
+    case FlashRole:
+        return m.flash;
+    case VoicePosRole:
+        return m.voicePos;
+    case VoiceTimeRole:
+        return m.voiceTime;
+    case AvatarRole:
+        // Чтение роли и есть запрос аватарки (как в списке чатов).
+        return m.showAvatar && avatars_ ? avatars_->path(m.sender) : QString();
     default:
         return QVariant();
     }
@@ -281,6 +423,12 @@ QHash<int, QByteArray> MessageModel::roleNames() const
     roles.insert(BusyRole, "busy");
     roles.insert(PlayingRole, "playing");
     roles.insert(ModelRole, "model");
+    // ui1
+    roles.insert(FailedRole, "failed");
+    roles.insert(FlashRole, "flash");
+    roles.insert(VoicePosRole, "voicePos");
+    roles.insert(VoiceTimeRole, "voiceTime");
+    roles.insert(AvatarRole, "avatar");
     return roles;
 }
 
@@ -361,7 +509,9 @@ void MessageModel::prependOlder(const QJsonArray &newestFirst)
     }
     if (!older.isEmpty()) {
         Q_EMIT countChanged();
-        refresh(older.size(), 1);   // бывшая первая строка: день и имя - по новой соседке
+        // Бывшая первая строка: день и имя - по новой соседке (ui1: и альбом,
+        // и аватарка последней из старших - по бывшей первой).
+        refreshAround(older.size());
     }
 }
 
@@ -374,20 +524,23 @@ int MessageModel::upsert(const QJsonObject &message)
             return known;       // ответ на отправку и событие о нём - одно и то же
         rows_[known].update(message);
         changed(known, viewRoles());
-        refresh(known, 2);
+        refreshAround(known);
+        touchAlbumLead(known);
         return known;
     }
     MessageRow row = MessageRow::fromJson(message);
-    // Обычно новое - последнее; история «догоняет» вставкой по времени.
+    // Обычно новое - последнее; история «догоняет» вставкой по времени (ui1:
+    // при равном времени - по id, как ORDER BY ts, id хранилища).
     int place = rows_.size();
-    while (place > 0 && rows_.at(place - 1).ts > row.ts)
+    while (place > 0 && messageBefore(row, rows_.at(place - 1)))
         --place;
-    flagsFor(row, place > 0 ? &rows_.at(place - 1) : nullptr, group_, &row.showDay, &row.showSender);
     beginInsertRows(QModelIndex(), place, place);
     rows_.insert(place, row);
+    // Признаки - до конца вставки: мост читает строку сразу.
+    applyFlags(&rows_[place], flagsAt(rows_, place, group_));
     endInsertRows();
     Q_EMIT countChanged();
-    refresh(place + 1, 1);
+    refreshAround(place);
     return place;
 }
 
@@ -400,7 +553,8 @@ bool MessageModel::update(const QJsonObject &message)
         return true;
     rows_[i].update(message);
     changed(i, viewRoles());
-    refresh(i, 2);
+    refreshAround(i);
+    touchAlbumLead(i);
     return true;
 }
 
@@ -413,7 +567,9 @@ bool MessageModel::remove(const QString &id)
     rows_.remove(i);
     endRemoveRows();
     Q_EMIT countChanged();
-    refresh(i, 1);
+    // ui1: соседи сверху и снизу (альбом мог потерять строку, аватарка -
+    // перейти к предыдущему пузырю автора).
+    refreshAround(qMin(i, rows_.size() - 1));
     return true;
 }
 
@@ -441,26 +597,154 @@ void MessageModel::setMediaPath(const QString &id, const QString &path)
     if (i < 0 || rows_.at(i).mediaPath == path)
         return;
     rows_[i].mediaPath = path;
+    rows_[i].failed = false;    // ui1: скачалось - «повторить» не нужно
     rows_[i].version = nextVersion();
-    changed(i, QVector<int>() << VersionRole);
+    changed(i, QVector<int>() << VersionRole << FailedRole);
+    touchAlbumLead(i);          // ui1: фото альбома рисует его первая строка
 }
 
 void MessageModel::refresh(int from, int count)
 {
     const int end = qMin(rows_.size(), from + count);
     for (int i = qMax(0, from); i < end; ++i) {
-        bool day = false;
-        bool sender = false;
-        flagsFor(rows_.at(i), i > 0 ? &rows_.at(i - 1) : nullptr, group_, &day, &sender);
+        // ui1: признаки целиком - день, имя, альбом, аватарка.
+        const Flags f = flagsAt(rows_, i, group_);
         MessageRow &m = rows_[i];
-        if (day == m.showDay && sender == m.showSender)
+        if (sameFlags(m, f))
             continue;
-        m.showDay = day;
-        m.showSender = sender;
+        const bool avatar = m.showAvatar != f.avatar;
+        applyFlags(&m, f);
         m.version = nextVersion();
-        changed(i, QVector<int>() << Qt::DisplayRole << DayRole << SenderRole << VersionRole);
+        QVector<int> roles;
+        roles << Qt::DisplayRole << DayRole << SenderRole << VersionRole;
+        if (avatar)
+            roles << AvatarRole;
+        changed(i, roles);
     }
 }
+
+// ===== ui1 =====
+
+void MessageModel::refreshAround(int row)
+{
+    if (rows_.isEmpty() || row < 0)
+        return;
+    // От первой строки альбома над row до конца альбома под row + 1: их
+    // признаки (сетка первой, «ведомые», аватарка последнего подряд) зависят
+    // от соседей с обеих сторон.
+    int from = qMin(row, rows_.size() - 1);
+    if (from > 0)
+        --from;
+    while (from > 0 && followerAt(rows_, from))
+        --from;
+    int to = qMin(row + 1, rows_.size() - 1);
+    while (to + 1 < rows_.size() && followerAt(rows_, to + 1))
+        ++to;
+    refresh(from, to - from + 1);
+}
+
+void MessageModel::touchAlbumLead(int row)
+{
+    // Строка альбома не первая: перестроить первую (она рисует сетку).
+    if (row < 0 || row >= rows_.size() || !rows_.at(row).albumFollower)
+        return;
+    int lead = row;
+    while (lead > 0 && rows_.at(lead).albumFollower)
+        --lead;
+    rows_[lead].version = nextVersion();
+    changed(lead, QVector<int>() << VersionRole);
+}
+
+void MessageModel::appendNewer(const QJsonArray &newestFirst)
+{
+    // От старых к новым, кусками меньше порога моста - в конец: видимое
+    // (переход к сообщению держит его наверху экрана) остаётся на месте.
+    QVector<MessageRow> newer;
+    newer.reserve(newestFirst.size());
+    for (int i = newestFirst.size() - 1; i >= 0; --i) {
+        MessageRow r = MessageRow::fromJson(newestFirst.at(i).toObject());
+        if (indexOf(r.id) >= 0)
+            continue;
+        newer.append(r);
+    }
+    if (newer.isEmpty())
+        return;
+    const int oldCount = rows_.size();
+    int at = 0;
+    while (at < newer.size()) {
+        const int n = qMin(int(kChunkRows), newer.size() - at);
+        const int first = rows_.size();
+        beginInsertRows(QModelIndex(), first, first + n - 1);
+        for (int k = 0; k < n; ++k)
+            rows_.append(newer.at(at + k));
+        for (int k = first; k < first + n; ++k)
+            applyFlags(&rows_[k], flagsAt(rows_, k, group_));
+        endInsertRows();
+        at += n;
+    }
+    Q_EMIT countChanged();
+    // Последние из прежних (аватарка, альбом) и стыки кусков.
+    refresh(qMax(0, oldCount - 1), rows_.size() - qMax(0, oldCount - 1));
+}
+
+void MessageModel::setFailed(const QString &id, bool failed)
+{
+    const int i = indexOf(id);
+    if (i < 0 || rows_.at(i).failed == failed)
+        return;
+    rows_[i].failed = failed;
+    changed(i, QVector<int>() << FailedRole);
+    touchAlbumLead(i);
+}
+
+void MessageModel::setFlash(const QString &id)
+{
+    for (int i = 0; i < rows_.size(); ++i) {
+        const bool lit = !id.isEmpty() && rows_.at(i).id == id;
+        if (rows_.at(i).flash == lit)
+            continue;
+        rows_[i].flash = lit;
+        changed(i, QVector<int>() << FlashRole);
+    }
+}
+
+void MessageModel::setVoicePosition(const QString &id, double pos, const QString &time)
+{
+    const int i = indexOf(id);
+    if (i < 0)
+        return;
+    MessageRow &m = rows_[i];
+    QVector<int> roles;
+    if (m.voicePos != pos) {
+        m.voicePos = pos;
+        roles << VoicePosRole;
+    }
+    if (m.voiceTime != time) {
+        m.voiceTime = time;
+        roles << VoiceTimeRole;
+    }
+    if (!roles.isEmpty())
+        changed(i, roles);
+}
+
+void MessageModel::setAvatars(AvatarCache *avatars)
+{
+    if (avatars_)
+        disconnect(avatars_, nullptr, this, nullptr);
+    avatars_ = avatars;
+    if (avatars_)
+        connect(avatars_, &AvatarCache::changed, this, &MessageModel::onAvatar);
+}
+
+void MessageModel::onAvatar(const QString &jid)
+{
+    for (int i = 0; i < rows_.size(); ++i) {
+        if (rows_.at(i).showAvatar && rows_.at(i).sender == jid)
+            changed(i, QVector<int>() << AvatarRole);
+    }
+}
+
+// ===== /ui1 =====
 
 void MessageModel::changed(int row, const QVector<int> &roles)
 {

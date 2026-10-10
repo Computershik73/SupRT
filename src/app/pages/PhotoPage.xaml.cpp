@@ -2,14 +2,23 @@
 #include "pages/PhotoPage.xaml.h"
 
 #include "media/imageloader.h"
+#include "pages/ChatPage.xaml.h"
+#include "pages/VideoPage.xaml.h"
+#include "platform/dialogs.h"
+#include "platform/filepicking.h"
 
+#include "log/log.h"
 #include "mediaview.h"
 #include "session.h"
 
 using namespace WhatsApp;
 using namespace Platform;
+using namespace concurrency;
+using namespace Windows::Storage;
+using namespace Windows::System;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Input;
+using namespace Windows::UI::Xaml::Interop;
 using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Navigation;
 
@@ -21,6 +30,7 @@ namespace
 }
 
 PhotoPage::PhotoPage()
+    : full_(false)
 {
     InitializeComponent();
 }
@@ -29,24 +39,42 @@ void PhotoPage::OnNavigatedTo(NavigationEventArgs ^e)
 {
     Page::OnNavigatedTo(e);
     wa::WaSession *s = App::session();
-    // «чат\nid» - как в C#.
+    // «чат\nid» - как в C#; ui1: «file\n<путь>» - один файл без чата.
     const QString parameter = qx::str(dynamic_cast<String ^>(e->Parameter));
     const int split = parameter.indexOf(QLatin1Char('\n'));
     if (s == nullptr || split <= 0)
         return;
-    wa::MediaView *view = s->createMediaView(parameter.left(split), parameter.mid(split + 1));
+    const bool file = parameter.left(split) == QLatin1String("file");
+    wa::MediaView *view = file ? s->createMediaView(QString(), QString())
+                               : s->createMediaView(parameter.left(split), parameter.mid(split + 1));
     WeakReference weak(this);
-    QObject::connect(view, &wa::MediaView::photoReady, view, [view, weak]() {
-        QPointer<wa::MediaView> guard(view);
-        ImageLoader::load(qx::str(view->path()), kPhotoSide, [guard, weak](ImageSource ^image) {
-            if (PhotoPage ^page = weak.Resolve<PhotoPage>())
-                page->Picture->Source = image;
-            if (guard)
-                guard->photoShown();
-        });
+    QObject::connect(view, &wa::MediaView::photoReady, view, [weak]() {
+        if (PhotoPage ^page = weak.Resolve<PhotoPage>())
+            page->showPhoto();
+    });
+    // ui1: другое сообщение на экране - сначала его превью.
+    QObject::connect(view, &wa::MediaView::shown, view, [weak]() {
+        PhotoPage ^page = weak.Resolve<PhotoPage>();
+        if (page == nullptr)
+            return;
+        page->full_ = false;
+        page->Picture->Source = nullptr;
+        page->resetZoom();
+        page->showPreview();
+    });
+    QObject::connect(view, &wa::MediaView::itemChanged, view, [weak]() {
+        PhotoPage ^page = weak.Resolve<PhotoPage>();
+        if (page != nullptr && !page->full_ && page->Picture->Source == nullptr)
+            page->showPreview();
     });
     DataContext = qx::wrap(view);
-    view->openPhoto();
+    Bar->DataContext = DataContext;
+    if (file) {
+        ShowInChatButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+        view->openFile(parameter.mid(split + 1));
+    } else {
+        view->openGallery();
+    }
 }
 
 void PhotoPage::OnNavigatedFrom(NavigationEventArgs ^e)
@@ -85,4 +113,119 @@ void PhotoPage::OnDoubleTapped(Object ^, DoubleTappedRoutedEventArgs ^)
 #else
     Zoomer->ChangeView(nullptr, nullptr, ref new Box<float>(target));
 #endif
+}
+
+// ===== ui1 =====
+
+void PhotoPage::resetZoom()
+{
+    if (Zoomer->ZoomFactor <= 1.01f)
+        return;
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+#pragma warning(push)
+#pragma warning(disable: 4973)
+    Zoomer->ZoomToFactor(1.0f);
+#pragma warning(pop)
+#else
+    Zoomer->ChangeView(nullptr, nullptr, ref new Box<float>(1.0f), true);
+#endif
+}
+
+void PhotoPage::showPreview()
+{
+    // Sup: размытое превью, пока фото не разобрано.
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view == nullptr || view->thumb().isEmpty())
+        return;
+    QPointer<wa::MediaView> guard(view);
+    const QString id = view->id();
+    WeakReference weak(this);
+    ImageLoader::fromBytes(view->thumb(), kPhotoSide, [weak, guard, id](ImageSource ^image) {
+        PhotoPage ^page = weak.Resolve<PhotoPage>();
+        if (page == nullptr || image == nullptr || !guard || guard->id() != id || page->full_)
+            return;
+        page->Picture->Source = image;
+    });
+}
+
+void PhotoPage::showPhoto()
+{
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view == nullptr)
+        return;
+    QPointer<wa::MediaView> guard(view);
+    const QString id = view->id();
+    WeakReference weak(this);
+    ImageLoader::load(qx::str(view->path()), kPhotoSide, [guard, weak, id](ImageSource ^image) {
+        PhotoPage ^page = weak.Resolve<PhotoPage>();
+        // Шагнули дальше, пока разбиралось, - это уже не то.
+        if (!guard || guard->id() != id)
+            return;
+        if (page != nullptr && image != nullptr) {
+            page->full_ = true;
+            page->Picture->Source = image;
+        }
+        guard->photoShown();
+    });
+}
+
+void PhotoPage::OnPictureTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    // Sup: нажатие прячет и показывает то, что поверх картинки.
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    const bool shown = CaptionText->Visibility == Windows::UI::Xaml::Visibility::Visible;
+    CaptionText->Visibility = shown ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+    Overlay->Visibility = shown || view == nullptr || !view->headerShown()
+                        ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+}
+
+void PhotoPage::OnWatchVideo(Object ^, RoutedEventArgs ^)
+{
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view != nullptr && view->videoShown())
+        this->Frame->Navigate(TypeName(VideoPage::typeid), qx::str(view->chat() + QLatin1Char('\n') + view->id()));
+}
+
+void PhotoPage::OnSave(Object ^, RoutedEventArgs ^)
+{
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view == nullptr)
+        return;
+    if (view->path().isEmpty()) {
+        Dialogs::show(QStringLiteral("Нечего сохранить"), QStringLiteral("Фотография ещё не скачалась."));
+        return;
+    }
+    FilePicking::saveCopy(qx::str(view->path()), qx::str(view->saveName()), [](bool saved) {
+        if (!saved)
+            wa::Log::write(QStringLiteral("app"), QStringLiteral("фото не сохранено (отменили или не вышло)"));
+    });
+}
+
+void PhotoPage::OnShowInChat(Object ^, RoutedEventArgs ^)
+{
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view != nullptr && !view->chat().isEmpty())
+        ChatPage::show(this->Frame, view->chat(), view->id());
+}
+
+void PhotoPage::OnOpenWith(Object ^, RoutedEventArgs ^)
+{
+    wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
+    if (view == nullptr || view->path().isEmpty())
+        return;
+    try {
+        create_task(StorageFile::GetFileFromPathAsync(qx::str(view->path()))).then([](StorageFile ^file) {
+            LauncherOptions ^options = ref new LauncherOptions();
+            options->DisplayApplicationPicker = true;
+            return Launcher::LaunchFileAsync(file, options);
+        }).then([](task<bool> launched) {
+            try {
+                launched.get();
+            } catch (Exception ^e) {
+                wa::Log::write(QStringLiteral("app"), QStringLiteral("открыть в приложении: ") + qx::str(e->Message));
+            }
+        });
+    } catch (Exception ^e) {
+        wa::Log::write(QStringLiteral("app"), QStringLiteral("открыть в приложении: ") + qx::str(e->Message));
+    }
 }

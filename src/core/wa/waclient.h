@@ -240,6 +240,27 @@ public:
     // сразу, пока profilePicture спрашивает свежую. Очередь хранилища.
     void cachedProfilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
 
+    // ===== ui1: поиск, медиа чата, квитанции, окно вокруг сообщения =====
+    // Хранилище ядра (очередь хранилища), docs/core-api.md «Хранилище».
+    //
+    // Окно вокруг сообщения (найденного, процитированного): after новее,
+    // само, before старше - от новых к старым; [] - его нет.
+    void getMessagesAround(const QString &chat, const QString &id, int before, int after,
+                           QObject *ctx, const ReplyHandler &done);
+    // Страница новее (afterTs, afterId) - от новых к старым.
+    void getMessagesAfter(const QString &chat, qint64 afterTs, const QString &afterId, int limit,
+                          QObject *ctx, const ReplyHandler &done);
+    // Поиск по тексту сообщений: chat пусто - во всех; следующая страница -
+    // beforeTs/beforeId последнего найденного.
+    void searchMessages(const QString &query, const QString &chat, qint64 beforeTs, const QString &beforeId,
+                        int limit, QObject *ctx, const ReplyHandler &done);
+    // Медиа чата: kind - media (фото и видео), photos, videos, files, audio, links.
+    void getChatMedia(const QString &chat, const QString &kind, qint64 beforeTs, const QString &beforeId,
+                      int limit, QObject *ctx, const ReplyHandler &done);
+    // Кто получил и прочитал наше сообщение (группы): [{jid, name, status, ts}].
+    void getReceipts(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
+    // ===== /ui1 =====
+
 Q_SIGNALS:
     void stateChanged(const QString &state);
     void qrReceived(const QString &code);
@@ -269,6 +290,14 @@ Q_SIGNALS:
     void stickersChanged();
     // Сколько участников группы в сети (событие presence с "online").
     void groupOnlineChanged(const QString &chat, int online);
+
+    // ===== ui1 =====
+    // Чат LID слит в чат номера (chat_delete с mergedInto): приходит раньше
+    // chatDeleted(chat) того же события - открытый чат открывается заново как into.
+    void chatMerged(const QString &chat, const QString &into);
+    // Событие storage: "full", "corrupt" или "" (снова пишется).
+    void storageChanged(const QString &error);
+    // ===== /ui1 =====
 
 private:
     // События этапа «действия»: progress, stickers, online у presence.

@@ -148,3 +148,10 @@ wa_test(tst_notify)
 wa_test(tst_presence)
 # действия: обёртки ядра (очередь отправки, передачи, профиль, стикеры)
 wa_test(tst_coreactions)
+
+# ui1: окно переписки, поиск, медиа чата, сведения
+wa_test(tst_messagemodel)
+wa_test(tst_chatsession)
+wa_test(tst_chatmedia)
+wa_test(tst_searchview)
+wa_test(tst_chatinfo)

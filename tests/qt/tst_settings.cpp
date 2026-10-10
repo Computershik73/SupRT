@@ -31,6 +31,7 @@ private Q_SLOTS:
     void migrationInput();
     void migrationPartial();
     void handWrittenIni();
+    void lists();       // ui1: недавние поиски и смайлы
 
 private:
     QString file() const { return dir_->path() + QStringLiteral("\\settings.ini"); }
@@ -205,6 +206,26 @@ void TestSettings::handWrittenIni()
     QCOMPARE(s.showOnline(), true);
     QCOMPARE(s.detailedLog(), false);
     QVERIFY(s.migrated());
+}
+
+void TestSettings::lists()
+{
+    // ui1: списки строк - запятые, кавычки, кириллица, смайлы, один элемент.
+    const uint smile = 0x1F600;
+    const QStringList history = QStringList() << QStringLiteral("встреча, завтра") << QStringLiteral("\"цитата\"")
+                                              << QStringLiteral("a;b=c") << QString::fromUcs4(&smile, 1);
+    {
+        Settings s(file());
+        QCOMPARE(s.searchHistory(), QStringList());
+        QCOMPARE(s.recentEmoji(), QStringList());
+        s.setSearchHistory(history);
+        s.setRecentEmoji(QStringList() << QString::fromUcs4(&smile, 1));
+    }
+    Settings again(file());
+    QCOMPARE(again.searchHistory(), history);
+    QCOMPARE(again.recentEmoji(), QStringList() << QString::fromUcs4(&smile, 1));
+    again.setSearchHistory(QStringList());
+    QCOMPARE(again.searchHistory(), QStringList());
 }
 
 QTEST_GUILESS_MAIN(TestSettings)

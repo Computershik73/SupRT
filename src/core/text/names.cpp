@@ -18,9 +18,26 @@ void Names::remember(const QString &jid, const QString &name)
 {
     if (jid.isEmpty() || name.isEmpty())
         return;
-    if (name.startsWith(QLatin1Char('+')))
-        return;     // номер, а не имя
+    if (looksLikeNumber(name))
+        return;     // номер (или цифры LID), а не имя
     g_names.insert(jid, name);
+}
+
+bool Names::looksLikeNumber(const QString &name)
+{
+    if (name.startsWith(QLatin1Char('+')))
+        return true;
+    // ui1: одни цифры (и, может быть, пробелы и дефисы) - цифры LID, которыми
+    // ядро называет человека без имени.
+    bool digit = false;
+    for (int i = 0; i < name.size(); ++i) {
+        const QChar c = name.at(i);
+        if (c.isDigit())
+            digit = true;
+        else if (c != QLatin1Char(' ') && c != QLatin1Char('-'))
+            return false;
+    }
+    return digit;
 }
 
 QString Names::get(const QString &jid)

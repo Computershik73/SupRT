@@ -50,6 +50,9 @@ private Q_SLOTS:
     void quotePreview();
     void oneLine_data();
     void oneLine();
+    // ui1
+    void shownNumber();
+    void placeholderAndStamp();
 };
 
 namespace {
@@ -497,6 +500,30 @@ void TestFormats::oneLine()
     QFETCH(QString, in);
     QFETCH(QString, expected);
     QCOMPARE(text::oneLine(in), expected);
+}
+
+// ----- ui1 -----
+
+void TestFormats::shownNumber()
+{
+    // Sup ChatInfoPage.phone(): у чата LID номера нет - и цифры LID номером
+    // не показываются; названия по-прежнему берут phone() запасным.
+    QCOMPARE(text::shownNumber(QStringLiteral("79001234567@s.whatsapp.net")), QStringLiteral("+7 900 123-45-67"));
+    QCOMPARE(text::shownNumber(QStringLiteral("123456789012345@lid")), QString());
+    QCOMPARE(text::phone(QStringLiteral("123456789012345@lid")), QStringLiteral("123456789012345"));
+    QCOMPARE(text::shownNumber(QString()), QString());
+}
+
+void TestFormats::placeholderAndStamp()
+{
+    QCOMPARE(text::placeholderText(), QStringLiteral("Откройте WhatsApp на телефоне, чтобы увидеть это сообщение"));
+    QCOMPARE(text::kindLabel(QStringLiteral("placeholder")), QStringLiteral("Сообщение"));
+    const QDate day(2026, 3, 12);
+    QCOMPARE(text::stamp(localSecs(day, 14, 5)), QStringLiteral("12.03.2026, 14:05"));
+    QCOMPARE(text::stamp(0), QString());
+    // Окна правки и «удалить у всех» (Sup kEditMs, kRevokeMs).
+    QCOMPARE(int(text::kEditSeconds), 15 * 60);
+    QCOMPARE(int(text::kRevokeSeconds), 60 * 3600);
 }
 
 QTEST_GUILESS_MAIN(TestFormats)

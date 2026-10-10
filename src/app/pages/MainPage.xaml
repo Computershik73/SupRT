@@ -60,9 +60,10 @@
                     <TextBlock Grid.Row="1" Text="{Binding previewText}" Style="{StaticResource ListSubtitleStyle}"
                                Foreground="{Binding previewUnread, Converter={StaticResource AccentWhenTrue}}"
                                Opacity="{Binding previewOpacity}" />
+                    <!-- ui1 (Sup chatlistview): у чата без звука счётчик бледнее. -->
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding unreadText}" FontSize="16"
                                Foreground="{ThemeResource PhoneAccentBrush}" Margin="8,0,19,0"
-                               HorizontalAlignment="Right"
+                               HorizontalAlignment="Right" Opacity="{Binding unreadOpacity}"
                                Visibility="{Binding previewUnread, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
             </Grid>
@@ -99,18 +100,30 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <StackPanel Grid.Row="0">
         <!--
             Состояние соединения. На телефоне «соединение…» и загрузка истории
             видны в системной строке, как у официального клиента, а здесь -
             только то, что требует нажатия. Нажатие - подключиться сейчас.
         -->
-        <Border Grid.Row="0" Background="{ThemeResource PhoneAccentBrush}" Tapped="OnBannerTapped"
+        <Border Background="{ThemeResource PhoneAccentBrush}" Tapped="OnBannerTapped"
                 Visibility="{Binding banner, Converter={StaticResource StringToVisibility}}">
             <TextBlock Text="{Binding banner}" Margin="19,6" FontSize="15" Foreground="White" TextWrapping="Wrap" />
         </Border>
+        <!-- ui1: хранилище не пишет (память заполнена, store.db испорчена). -->
+        <Border Background="#FFE51400"
+                Visibility="{Binding storageText, Converter={StaticResource StringToVisibility}}">
+            <TextBlock Text="{Binding storageText}" Margin="19,6" FontSize="15" Foreground="White" TextWrapping="Wrap" />
+        </Border>
+        </StackPanel>
 
-        <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19,8,19,0" Visibility="Collapsed" PlaceholderText="поиск"
+        <StackPanel Grid.Row="1">
+        <TextBox x:Name="SearchBox" Margin="19,8,19,0" Visibility="Collapsed" PlaceholderText="поиск"
                  Text="{Binding search, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <!-- ui1 (Sup SearchPage): тот же текст - по сообщениям всех чатов. -->
+        <HyperlinkButton x:Name="SearchMessagesLink" Margin="19,4,19,0" Padding="0" Visibility="Collapsed"
+                         Content="{Binding searchMessagesText}" Click="OnSearchMessages" />
+        </StackPanel>
 
         <Pivot x:Name="Tabs" Grid.Row="2" SelectionChanged="OnTabChanged">
             <Pivot.Title>

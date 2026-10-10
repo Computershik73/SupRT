@@ -298,6 +298,7 @@ QString kindLabel(const QString &kind)
     if (kind == QLatin1String("contact")) return QStringLiteral("Контакт");
     if (kind == QLatin1String("poll")) return QStringLiteral("Опрос");
     if (kind == QLatin1String("event")) return QStringLiteral("Событие");
+    if (kind == QLatin1String("placeholder")) return QStringLiteral("Сообщение");     // ui1
     return QString();
 }
 
@@ -341,5 +342,28 @@ QString oneLine(const QString &text)
         out.chop(1);
     return out;
 }
+
+// ===== ui1 =====
+
+QString shownNumber(const QString &jid)
+{
+    if (jid.endsWith(QLatin1String("@lid")))
+        return QString();
+    return phone(jid);
+}
+
+QString placeholderText()
+{
+    return QStringLiteral("Откройте WhatsApp на телефоне, чтобы увидеть это сообщение");
+}
+
+QString stamp(qint64 seconds)
+{
+    if (seconds <= 0)
+        return QString();
+    return fromUnix(seconds).toString(QStringLiteral("dd.MM.yyyy, HH:mm"));
+}
+
+// ===== /ui1 =====
 
 }} // namespace wa::text
