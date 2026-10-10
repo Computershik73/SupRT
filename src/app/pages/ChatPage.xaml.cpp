@@ -115,11 +115,11 @@ ChatPage::ChatPage()
 void ChatPage::OnNavigatedTo(NavigationEventArgs ^e)
 {
     Page::OnNavigatedTo(e);
-    // ui1: «jid» или «jid\nid» - открыть у сообщения.
-    const QString parameter = qx::str(dynamic_cast<String ^>(e->Parameter));
-    const int split = parameter.indexOf(QLatin1Char('\n'));
-    const QString jid = split >= 0 ? parameter.left(split) : parameter;
-    const QString at = split >= 0 ? parameter.mid(split + 1) : QString();
+    // ui1: «jid» или «jid\nid» - открыть у сообщения; «назад» к такой
+    // странице (из сведений, фото, видео) - к последним, а не снова к нему.
+    QString jid;
+    const QString at = wa::ChatSession::pageTarget(qx::str(dynamic_cast<String ^>(e->Parameter)),
+                                                   e->NavigationMode == NavigationMode::Back, &jid);
     wa::WaSession *s = App::session();
     if (s == nullptr || jid.isEmpty())
         return;
@@ -226,8 +226,9 @@ void ChatPage::OnNavigatedFrom(NavigationEventArgs ^e)
 void ChatPage::OnSizeChanged(Object ^, SizeChangedEventArgs ^e)
 {
     // Пузырь не шире четырёх пятых окна: на телефоне это ~300 точек, на
-    // широком окне стола - не больше 520, иначе строки не читаются.
-    MessageBubble::setMaxBubbleWidth(qMax(240.0, qMin(e->NewSize.Width * 0.8, 520.0)));
+    // широком окне стола - не больше 520, иначе строки не читаются
+    // (MessageModel::maxBubbleWidth; чужие в группе - ещё уже, bubbleWidth).
+    MessageBubble::setMaxBubbleWidth(wa::MessageModel::maxBubbleWidth(e->NewSize.Width));
 }
 
 // ----------------------------------------------------------- прокрутка
@@ -621,67 +622,76 @@ void ChatPage::showMessageMenu(const QString &id, FrameworkElement ^anchor)
     const wa::MessageRow *m = chat_->messages()->find(id);
     if (m == nullptr || m->isSystem())
         return;
+    // Какие пункты - решает чат (ChatSession::menuActions), тексты - здесь.
+    const QStringList actions = chat_->menuActions(id);
     WeakReference weak(this);
     MenuFlyout ^menu = ref new MenuFlyout();
-    if (m->canReply()) {
-        menu->Items->Append(menuItem(QStringLiteral("ответить"), [weak, id]() {
-            ChatPage ^page = weak.Resolve<ChatPage>();
-            if (page == nullptr || !page->chat_)
-                return;
-            page->chat_->startReply(id);
-            page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
-        }));
-        WeakReference weakAnchor(anchor);
-        menu->Items->Append(menuItem(QStringLiteral("реакция"), [weak, weakAnchor, id]() {
-            ChatPage ^page = weak.Resolve<ChatPage>();
-            FrameworkElement ^at = weakAnchor.Resolve<FrameworkElement>();
-            if (page != nullptr && at != nullptr)
-                page->showReactions(id, at);
-        }));
-    }
-    if (!m->text.isEmpty()) {
-        const QString text = m->text;
-        menu->Items->Append(menuItem(QStringLiteral("копировать"), [weak, text]() {
-            if (ChatPage ^page = weak.Resolve<ChatPage>())
-                page->copyText(text);
-        }));
-    }
-    if (m->canReply()) {
-        const QString target = (m->chat.isEmpty() ? chat_->jid() : m->chat) + QLatin1Char('\n') + id;
-        menu->Items->Append(menuItem(QStringLiteral("переслать"), [weak, target]() {
-            if (ChatPage ^page = weak.Resolve<ChatPage>())
-                page->Frame->Navigate(TypeName(ChatPickerPage::typeid), qx::str(target));
-        }));
-    }
-    if (m->canEdit()) {
-        menu->Items->Append(menuItem(QStringLiteral("изменить"), [weak, id]() {
-            ChatPage ^page = weak.Resolve<ChatPage>();
-            if (page == nullptr || !page->chat_)
-                return;
-            page->chat_->startEdit(id);
-            // Текст уже в строке ввода (привязка): каретка - в конец.
-            page->InputBox->SelectionStart = int(page->InputBox->Text->Length());
-            page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
-        }));
-    }
-    menu->Items->Append(menuItem(QStringLiteral("удалить у меня"), [weak, id]() {
-        ChatPage ^page = weak.Resolve<ChatPage>();
-        if (page != nullptr && page->chat_)
-            page->chat_->deleteMessage(id, false);
-    }));
-    if (m->canDeleteForEveryone()) {
-        menu->Items->Append(menuItem(QStringLiteral("удалить у всех"), [weak, id]() {
-            ChatPage ^page = weak.Resolve<ChatPage>();
-            if (page != nullptr && page->chat_)
-                page->chat_->deleteMessage(id, true);
-        }));
-    }
-    // ui1 (Sup: «Info» у своих в группе) - кто получил и прочитал.
-    if (m->fromMe && chat_->isGroup() && m->kind != QLatin1String("deleted")) {
-        menu->Items->Append(menuItem(QStringLiteral("сведения"), [weak, id]() {
-            if (ChatPage ^page = weak.Resolve<ChatPage>())
-                page->openMessageInfo(id);
-        }));
+    for (int i = 0; i < actions.size(); ++i) {
+        const QString action = actions.at(i);
+        if (action == QLatin1String("resend")) {
+            // Отправка не удалась (отказ сервера, выгрузка): снова, тем же id.
+            menu->Items->Append(menuItem(QStringLiteral("повторить отправку"), [weak, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                if (page != nullptr && page->chat_)
+                    page->chat_->resend(id);
+            }));
+        } else if (action == QLatin1String("reply")) {
+            menu->Items->Append(menuItem(QStringLiteral("ответить"), [weak, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                if (page == nullptr || !page->chat_)
+                    return;
+                page->chat_->startReply(id);
+                page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+            }));
+        } else if (action == QLatin1String("react")) {
+            WeakReference weakAnchor(anchor);
+            menu->Items->Append(menuItem(QStringLiteral("реакция"), [weak, weakAnchor, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                FrameworkElement ^at = weakAnchor.Resolve<FrameworkElement>();
+                if (page != nullptr && at != nullptr)
+                    page->showReactions(id, at);
+            }));
+        } else if (action == QLatin1String("copy")) {
+            const QString text = m->text;
+            menu->Items->Append(menuItem(QStringLiteral("копировать"), [weak, text]() {
+                if (ChatPage ^page = weak.Resolve<ChatPage>())
+                    page->copyText(text);
+            }));
+        } else if (action == QLatin1String("forward")) {
+            const QString target = (m->chat.isEmpty() ? chat_->jid() : m->chat) + QLatin1Char('\n') + id;
+            menu->Items->Append(menuItem(QStringLiteral("переслать"), [weak, target]() {
+                if (ChatPage ^page = weak.Resolve<ChatPage>())
+                    page->Frame->Navigate(TypeName(ChatPickerPage::typeid), qx::str(target));
+            }));
+        } else if (action == QLatin1String("edit")) {
+            menu->Items->Append(menuItem(QStringLiteral("изменить"), [weak, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                if (page == nullptr || !page->chat_)
+                    return;
+                page->chat_->startEdit(id);
+                // Текст уже в строке ввода (привязка): каретка - в конец.
+                page->InputBox->SelectionStart = int(page->InputBox->Text->Length());
+                page->InputBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+            }));
+        } else if (action == QLatin1String("delete")) {
+            menu->Items->Append(menuItem(QStringLiteral("удалить у меня"), [weak, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                if (page != nullptr && page->chat_)
+                    page->chat_->deleteMessage(id, false);
+            }));
+        } else if (action == QLatin1String("revoke")) {
+            menu->Items->Append(menuItem(QStringLiteral("удалить у всех"), [weak, id]() {
+                ChatPage ^page = weak.Resolve<ChatPage>();
+                if (page != nullptr && page->chat_)
+                    page->chat_->deleteMessage(id, true);
+            }));
+        } else if (action == QLatin1String("info")) {
+            // ui1 (Sup: «Info» у своих в группе) - кто получил и прочитал.
+            menu->Items->Append(menuItem(QStringLiteral("сведения"), [weak, id]() {
+                if (ChatPage ^page = weak.Resolve<ChatPage>())
+                    page->openMessageInfo(id);
+            }));
+        }
     }
     menu->ShowAt(anchor);
 }

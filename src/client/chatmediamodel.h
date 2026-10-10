@@ -43,6 +43,7 @@ struct MediaItem {
     QString sender;
     QString senderName;
     qint64 ts;
+    qint64 seq;             // порядок прихода (rowid хранилища), 0 - не сказан
     QString text;
     QString fileName;
     QString mime;
@@ -64,6 +65,8 @@ struct MediaItem {
     QString link() const;
     // «Вы», имя или номер автора.
     QString who() const;
+    // Голосовое Opus (ptt, ogg): система его не играет - через WAV ядра.
+    bool isOpus() const;
 };
 
 class ChatMediaModel : public QAbstractListModel

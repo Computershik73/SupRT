@@ -182,8 +182,21 @@ void PhotoPage::OnPictureTapped(Object ^, TappedRoutedEventArgs ^)
 void PhotoPage::OnWatchVideo(Object ^, RoutedEventArgs ^)
 {
     wa::MediaView *view = qx::unwrap<wa::MediaView>(DataContext);
-    if (view != nullptr && view->videoShown())
-        this->Frame->Navigate(TypeName(VideoPage::typeid), qx::str(view->chat() + QLatin1Char('\n') + view->id()));
+    if (view == nullptr || !view->videoShown())
+        return;
+    const QString back = view->backParameter();
+    Windows::UI::Xaml::Controls::Frame ^frame = this->Frame;
+    frame->Navigate(TypeName(VideoPage::typeid), qx::str(view->chat() + QLatin1Char('\n') + view->id()));
+    // ui1: «назад» из видео - к нему же в просмотре, а не к фото, с которого
+    // просмотр открыли: запись этой страницы в «назад» - с тем, что на экране
+    // (страница при возврате строится заново по своему параметру).
+    auto stack = frame->BackStack;
+    if (!back.isEmpty() && stack->Size > 0) {
+        PageStackEntry ^entry = stack->GetAt(stack->Size - 1);
+        if (entry->SourcePageType.Name == TypeName(PhotoPage::typeid).Name)
+            stack->SetAt(stack->Size - 1, ref new PageStackEntry(entry->SourcePageType, qx::str(back),
+                                                                 entry->NavigationTransitionInfo));
+    }
 }
 
 void PhotoPage::OnSave(Object ^, RoutedEventArgs ^)

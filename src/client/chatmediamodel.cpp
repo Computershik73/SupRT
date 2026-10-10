@@ -38,10 +38,14 @@ QString joinParts(const QStringList &parts)
     return kept.join(QStringLiteral(" · "));
 }
 
-// Новее ли a, чем b (строки - от новых к старым).
+// Новее ли a, чем b (строки - от новых к старым): по времени, в одной
+// секунде - по приходу (seq, как хранилище ядра); о строке без seq
+// неизвестно - она новее всех своей секунды (живое новое).
 bool newer(const MediaItem &a, const MediaItem &b)
 {
-    return a.ts != b.ts ? a.ts > b.ts : a.id > b.id;
+    if (a.ts != b.ts)
+        return a.ts > b.ts;
+    return a.seq > 0 && b.seq > 0 && a.seq > b.seq;
 }
 
 } // namespace
@@ -51,6 +55,7 @@ bool newer(const MediaItem &a, const MediaItem &b)
 MediaItem::MediaItem()
     : fromMe(false)
     , ts(0)
+    , seq(0)
     , size(0)
     , seconds(0)
     , width(0)
@@ -71,6 +76,7 @@ MediaItem MediaItem::fromJson(const QJsonObject &o)
     m.sender = json::str(o, "sender");
     m.senderName = json::str(o, "senderName");
     m.ts = json::num(o, "ts");
+    m.seq = json::num(o, "seq");
     m.text = json::str(o, "text");
     if (json::has(o, "media")) {
         const QJsonObject media = json::obj(o, "media");
@@ -105,6 +111,11 @@ QString MediaItem::link() const
         return QString();
     const QString found = m.captured(0);
     return found.startsWith(QLatin1String("www."), Qt::CaseInsensitive) ? QStringLiteral("http://") + found : found;
+}
+
+bool MediaItem::isOpus() const
+{
+    return opusAudio(kind, mime);
 }
 
 QString MediaItem::who() const
@@ -415,6 +426,8 @@ void ChatMediaModel::onUpdated(const QString &chat, const QJsonObject &message)
     const MediaItem &old = rows_.at(i);
     if (fresh.path.isEmpty())
         fresh.path = old.path;
+    if (fresh.seq == 0)
+        fresh.seq = old.seq;
     fresh.busy = old.busy;
     fresh.failed = old.failed && fresh.path.isEmpty();
     rows_[i] = fresh;

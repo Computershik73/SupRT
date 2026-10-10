@@ -28,6 +28,23 @@ QString AvatarCache::path(const QString &jid)
     return QString();
 }
 
+QString AvatarCache::known(const QString &jid) const
+{
+    const QHash<QString, Entry>::const_iterator it = entries_.constFind(jid);
+    return it != entries_.constEnd() && it->state == Known ? it->path : QString();
+}
+
+void AvatarCache::dropQueued(const QStringList &jids)
+{
+    for (int i = 0; i < jids.size(); ++i) {
+        QHash<QString, Entry>::iterator it = entries_.find(jids.at(i));
+        if (it == entries_.end() || it->state != Queued)
+            continue;   // идущий запрос доходит (его ответ запомнится)
+        entries_.erase(it);
+        queue_.removeAll(jids.at(i));
+    }
+}
+
 void AvatarCache::forget(const QString &jid)
 {
     QHash<QString, Entry>::iterator it = entries_.find(jid);

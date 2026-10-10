@@ -69,6 +69,10 @@ enum { kEditSeconds = 15 * 60, kRevokeSeconds = 60 * 3600 };
 QString placeholderText();
 // «12.03.2026, 14:05» - когда отправлено (просмотр медиа, сведения о сообщении).
 QString stamp(qint64 seconds);
+// Строка пузыря своего неотправленного (status 0) по sendError ядра:
+// «не отправлено (463)» - код сервера, «файла больше нет» - "file",
+// «отправка отменена» - "cancelled", без кода - «не отправлено».
+QString sendFailedText(const QString &code);
 // ===== /ui1 =====
 
 }} // namespace wa::text

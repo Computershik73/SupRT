@@ -12,8 +12,17 @@
 // avatar - через AvatarCache: чтение роли и есть запрос, смена - dataChanged
 // этой роли) и значок-заглушка под ней. Та же модель - строки людей на
 // странице сведений о сообщении (кто получил, кто прочитал).
+//
+// Список участников на странице сведений не виртуальный (ListView внутри
+// StackPanel внутри ScrollViewer): XAML читает роль avatar у всех строк
+// сразу. Поэтому спрашиваются только первые kAvatarRows (их и видно), у
+// остальных - только уже известные; ушла страница (модель удалена) - ещё не
+// начатые запросы её участников отменяются: группа на тысячу человек не
+// шлёт тысячу запросов аватарок с учётной записи человека.
 
 #include <QtCore/QAbstractListModel>
+#include <QtCore/QPointer>
+#include <QtCore/QSet>
 #include <QtCore/QString>
 #include <QtCore/QVector>
 
@@ -43,9 +52,12 @@ public:
         RoleTextRole
     };
 
+    enum { kAvatarRows = 60 };
+
     explicit MemberModel(QObject *parent = nullptr);
     // ui1: с аватарками.
     MemberModel(AvatarCache *avatars, QObject *parent);
+    ~MemberModel();
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -63,7 +75,8 @@ private:
     void onAvatar(const QString &jid);      // ui1
 
     QVector<MemberRow> rows_;
-    AvatarCache *avatars_;                  // ui1: может не быть
+    QPointer<AvatarCache> avatars_;         // ui1: может не быть (и уйти раньше)
+    mutable QSet<QString> asked_;           // ui1: кого спросила эта модель первой
 };
 
 } // namespace wa

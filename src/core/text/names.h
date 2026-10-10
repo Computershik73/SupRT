@@ -14,12 +14,13 @@ namespace wa { namespace text {
 class Names
 {
 public:
-    // Номер вместо имени («+7 …») не запоминается: это не имя. Одни цифры -
-    // тоже (ui1): ядро называет человека без имени цифрами его LID
-    // (Store::displayName -> phoneOf), а «номер» LID - не номер.
+    // Номер вместо имени («+7 …») не запоминается: это не имя. Цифры самого
+    // jid - тоже (ui1): ядро называет человека без имени цифрами его LID
+    // (Store::displayName -> phoneOf), а «номер» LID - не номер. Другие одни
+    // цифры - имя («112», группа «2024»).
     static void remember(const QString &jid, const QString &name);
-    // ui1: имя похоже на номер или цифры LID - не имя.
-    static bool looksLikeNumber(const QString &name);
+    // ui1: имя у jid - номер («+…») или цифры самого jid, а не имя.
+    static bool looksLikeNumber(const QString &name, const QString &jid);
     // Имя; «Вы» - для своих jid и lid; иначе номер (text::phone).
     static QString get(const QString &jid);
     // Своя учётная запись (событие "me").

@@ -364,6 +364,17 @@ QString stamp(qint64 seconds)
     return fromUnix(seconds).toString(QStringLiteral("dd.MM.yyyy, HH:mm"));
 }
 
+QString sendFailedText(const QString &code)
+{
+    if (code.isEmpty())
+        return QStringLiteral("не отправлено");
+    if (code == QLatin1String("file"))
+        return QStringLiteral("не отправлено: файла больше нет");
+    if (code == QLatin1String("cancelled"))
+        return QStringLiteral("отправка отменена");
+    return QStringLiteral("не отправлено (") + code + QLatin1Char(')');
+}
+
 // ===== /ui1 =====
 
 }} // namespace wa::text

@@ -14,6 +14,11 @@
 // release(), и начатое доотправляется - вложение, текст, правка, удаление.
 // Как в C# (статический Say()), неудача после ухода страницы всё равно
 // говорится: сигналом приложения WaSession::failed, а не чата.
+//
+// Этап «действия» (ядро отвечает строкой «ещё не ушло», отправляет само):
+// строка ввода свободна сразу, порядок держит очередь отправки, неудача
+// приходит потом событием - пузырь «не отправлено» и «повторить отправку»;
+// правка - первой, файлы полосы ждут; правка не держит строку ввода.
 
 #include <QtTest/QtTest>
 
@@ -82,12 +87,23 @@ private Q_SLOTS:
     void attachmentCopyFails();
     void closeDropsCopies();
     void editUnchangedNotSent();
+    // этап «действия»: строка «ещё не ушло» сразу, неудача потом, «повторить»
+    void pendingRowAtOnce();
+    void laterFailureAndResend();
+    void menuActionsByState();
+    void editAppliedBeforeStrip();
+    void editFailsBackAsEdit();
+    void editDoesNotHoldComposer();
+    void batchOrderWithVoiceBetween();
+    void textFailureKeepsNewDraft();
 
 private:
     ChatSession *openChat();
     // Своё текстовое сообщение id в ленте открытого чата (событием ядра).
     bool addOwnText(ChatSession *c, const QString &id, const QString &text);
     QJsonObject sentMessage(const QString &id, const QString &kind, const QString &text) const;
+    // Событие ядра о сообщении открытого чата - и дождаться его пачки.
+    bool pushMessage(const QString &type, const QJsonObject &m);
     QString outbox() const;
     QString touch(const QString &name) const;
 
@@ -1034,6 +1050,264 @@ void TestChatSend::editUnchangedNotSent()
     fake::answerInt("wa_edit_message", QString(), 1);
     c->send();
     QTRY_COMPARE(fake::count("wa_edit_message"), 1);
+}
+
+// ===== отправка с ядром этапа «действия»: строка «ещё не ушло» сразу =====
+
+bool TestChatSend::pushMessage(const QString &type, const QJsonObject &m)
+{
+    QJsonObject e = testutil::event(type);
+    e.insert(QStringLiteral("chat"), chatJid());
+    e.insert(QStringLiteral("message"), m);
+    QSignalSpy batch(session_->client(), SIGNAL(batchDone()));
+    fake::push(e);
+    QElapsedTimer clock;
+    clock.start();
+    while (batch.count() == 0 && clock.elapsed() < 5000)
+        QTest::qWait(10);
+    return batch.count() > 0;
+}
+
+void TestChatSend::pendingRowAtOnce()
+{
+    // Ответ ядра - строка «ещё не ушло» (часы), и то же сообщение событием:
+    // одна строка. Строка ввода свободна сразу: второе сообщение можно
+    // отправить, не дожидаясь ответа на первое, - очередь отправки одна и в
+    // один поток, так что ушли они по порядку.
+    ChatSession *c = openChat();
+    QJsonObject first = sentMessage(QStringLiteral("3EB0F1"), QStringLiteral("text"), QStringLiteral("Привет"));
+    first.insert(QStringLiteral("seq"), 7.0);
+    QJsonObject second = sentMessage(QStringLiteral("3EB01A"), QStringLiteral("text"), QStringLiteral("Как дела?"));
+    second.insert(QStringLiteral("seq"), 8.0);
+    fake::answer("wa_send_text", fake::key("text", QStringLiteral("Привет")), first);
+    fake::answer("wa_send_text", fake::key("text", QStringLiteral("Как дела?")), second);
+    ::fake_hold("wa_send_text", 1);
+    c->setDraft(QStringLiteral("Привет"));
+    c->send();
+    QCOMPARE(c->draft(), QString());
+    c->setDraft(QStringLiteral("Как дела?"));
+    QVERIFY(c->canSend());                          // не ждёт ответа на первое
+    c->send();
+    QCOMPARE(c->draft(), QString());
+    QTRY_COMPARE(::fake_held_calls("wa_send_text"), 1);
+    QTest::qWait(50);
+    QCOMPARE(::fake_held_calls("wa_send_text"), 1);   // второе - за первым
+    ::fake_hold("wa_send_text", 0);
+    QTRY_COMPARE(c->messages()->count(), 2);
+    const QStringList calls = fake::calls("wa_send_text");
+    QCOMPARE(calls.size(), 2);
+    QCOMPARE(json::str(QJsonDocument::fromJson(calls.at(0).toUtf8()).object(), "text"), QStringLiteral("Привет"));
+    QCOMPARE(json::str(QJsonDocument::fromJson(calls.at(1).toUtf8()).object(), "text"), QStringLiteral("Как дела?"));
+    // Одной секунды, «меньший» id второго - всё равно по приходу (seq).
+    QCOMPARE(c->messages()->at(0).id, QStringLiteral("3EB0F1"));
+    QCOMPARE(c->messages()->at(1).id, QStringLiteral("3EB01A"));
+    MessageModel *m = c->messages();
+    QCOMPARE(m->data(m->index(0), MessageModel::TicksRole).toString(), QString(QChar(0x25F7)));   // часы
+    // Событие о той же строке - та же строка.
+    QVERIFY(pushMessage(QStringLiteral("message"), first));
+    QCOMPARE(c->messages()->count(), 2);
+    // Ушло: сервер принял - галочка на месте.
+    first.insert(QStringLiteral("status"), 2);
+    QVERIFY(pushMessage(QStringLiteral("message_update"), first));
+    QCOMPARE(m->data(m->index(0), MessageModel::TicksRole).toString(), QString(QChar(0x2713)));
+}
+
+void TestChatSend::laterFailureAndResend()
+{
+    // Неудача выгрузки или отказ сервера приходят потом - message_update со
+    // status 0 и sendError: пузырь «не отправлено», в меню - «повторить
+    // отправку» первым, без ответа, реакции, пересылки.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("F1"), QStringLiteral("текст")));
+    QStringList normal = c->menuActions(QStringLiteral("F1"));
+    QVERIFY(!normal.contains(QStringLiteral("resend")));
+    QVERIFY(normal.contains(QStringLiteral("reply")));
+    QJsonObject refused = sentMessage(QStringLiteral("F1"), QStringLiteral("text"), QStringLiteral("текст"));
+    refused.insert(QStringLiteral("ts"), double(QDateTime::currentMSecsSinceEpoch() / 1000));
+    refused.insert(QStringLiteral("status"), 0);
+    refused.insert(QStringLiteral("sendError"), QStringLiteral("479"));
+    QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
+    const MessageRow *row = c->messages()->find(QStringLiteral("F1"));
+    QVERIFY(row->sendFailed());
+    QCOMPARE(row->sendError, QStringLiteral("479"));
+    QCOMPARE(c->menuActions(QStringLiteral("F1")),
+             QStringList() << QStringLiteral("resend") << QStringLiteral("copy") << QStringLiteral("delete"));
+
+    fake::answerInt("wa_resend", QString(), 0);
+    c->resend(QStringLiteral("F1"));
+    QTRY_COMPARE(fake::count("wa_resend"), 1);
+    QCOMPARE(fake::lastCall("wa_resend"), chatJid() + QStringLiteral("\tF1"));
+    // Ядро снова поставило в очередь: строка «ещё не ушло», «повторить» пропало.
+    refused.insert(QStringLiteral("status"), 1);
+    refused.remove(QStringLiteral("sendError"));
+    QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
+    QVERIFY(!c->menuActions(QStringLiteral("F1")).contains(QStringLiteral("resend")));
+    c->resend(QStringLiteral("F1"));                 // не неудачное - ничего
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_resend"), 1);
+
+    // Ядро не взяло повтор - диалог.
+    refused.insert(QStringLiteral("status"), 0);
+    refused.insert(QStringLiteral("sendError"), QStringLiteral("file"));
+    QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    fake::fail("wa_resend", QString(), QStringLiteral("nothing to send again: the message is not in the outbox"));
+    c->resend(QStringLiteral("F1"));
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Не отправилось"));
+}
+
+void TestChatSend::menuActionsByState()
+{
+    // Пункты меню сообщения решает чат (страница - только тексты).
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("O1"), QStringLiteral("своё")));
+    QCOMPARE(c->menuActions(QStringLiteral("O1")),
+             QStringList() << QStringLiteral("reply") << QStringLiteral("react") << QStringLiteral("copy")
+                           << QStringLiteral("forward") << QStringLiteral("edit") << QStringLiteral("delete")
+                           << QStringLiteral("revoke"));
+    QJsonObject theirs = sentMessage(QStringLiteral("T1"), QStringLiteral("image"), QString());
+    theirs.insert(QStringLiteral("fromMe"), false);
+    theirs.insert(QStringLiteral("sender"), chatJid());
+    theirs.insert(QStringLiteral("status"), 0);
+    QVERIFY(pushMessage(QStringLiteral("message"), theirs));
+    QCOMPARE(c->menuActions(QStringLiteral("T1")),
+             QStringList() << QStringLiteral("reply") << QStringLiteral("react") << QStringLiteral("forward")
+                           << QStringLiteral("delete"));
+    QCOMPARE(c->menuActions(QStringLiteral("nope")), QStringList());
+}
+
+void TestChatSend::editAppliedBeforeStrip()
+{
+    // Sup ConversationPage: при правке «отправить» - это правка; выбранные
+    // файлы ждут в полосе и уходят следующим «отправить» (раньше правка
+    // уходила подписью к первому файлу и не применялась).
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("E1"), QStringLiteral("опечатка")));
+    const QString a1 = c->addAttachment(QStringLiteral("IMG_1.jpg"), QStringLiteral("image/jpeg"), false);
+    c->attachmentReady(a1, touch(QStringLiteral("cccccccccc01.jpg")), QString(), 0, 0, 0);
+    c->startEdit(QStringLiteral("E1"));
+    c->setDraft(QStringLiteral("без опечатки"));
+    QVERIFY(c->canSend());
+    fake::answerInt("wa_edit_message", QString(), 1);
+    c->send();
+    QTRY_COMPARE(fake::count("wa_edit_message"), 1);
+    QCOMPARE(fake::lastRequest("wa_edit_message").value(QStringLiteral("text")).toString(), QStringLiteral("без опечатки"));
+    QCOMPARE(fake::lastRequest("wa_edit_message").value(QStringLiteral("id")).toString(), QStringLiteral("E1"));
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_send_media"), 0);
+    QVERIFY(c->attachmentsShown());                 // файл - на месте
+    QVERIFY(!c->replying());
+    QCOMPARE(c->draft(), QString());
+    QVERIFY(c->canSend());                          // полоса готова - отправить её
+    c->setDraft(QStringLiteral("подпись"));
+    c->send();
+    QTRY_COMPARE(fake::count("wa_send_media"), 1);
+    QCOMPARE(json::str(fake::lastRequest("wa_send_media"), "caption"), QStringLiteral("подпись"));
+    QCOMPARE(fake::count("wa_edit_message"), 1);
+    QVERIFY(!c->attachmentsShown());
+}
+
+void TestChatSend::editFailsBackAsEdit()
+{
+    // Правка не ушла (страница на месте): в строку ввода - снова правкой того
+    // же сообщения, а не новым текстом.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("E2"), QStringLiteral("было")));
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    c->startEdit(QStringLiteral("E2"));
+    c->setDraft(QStringLiteral("стало"));
+    fake::fail("wa_edit_message", QString(), QStringLiteral("not connected"));
+    c->send();
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+    QVERIFY(c->replying());
+    QCOMPARE(c->replyTitle(), QStringLiteral("Изменение сообщения"));
+    QCOMPARE(c->draft(), QStringLiteral("стало"));
+    fake::answerInt("wa_edit_message", QString(), 1);
+    c->send();
+    QTRY_COMPARE(fake::count("wa_edit_message"), 2);
+    QCOMPARE(fake::count("wa_send_text"), 0);
+}
+
+void TestChatSend::editDoesNotHoldComposer()
+{
+    // Правка уходит на сервер в самом вызове (секунды на плохой связи):
+    // строка ввода её не ждёт - следующий текст уходит сразу.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("E3"), QStringLiteral("раз")));
+    c->startEdit(QStringLiteral("E3"));
+    c->setDraft(QStringLiteral("два"));
+    ::fake_hold("wa_edit_message", 1);
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_edit_message"), 1);
+    c->setDraft(QStringLiteral("и ещё"));
+    QVERIFY(c->canSend());
+    c->send();
+    QTRY_COMPARE(fake::count("wa_send_text"), 1);
+    QCOMPARE(::fake_held_calls("wa_edit_message"), 1);
+    ::fake_hold("wa_edit_message", 0);
+    QTRY_COMPARE(fake::count("wa_edit_message"), 1);
+}
+
+void TestChatSend::batchOrderWithVoiceBetween()
+{
+    // Файлы полосы - по порядку и по одному; голосовое, отправленное, пока
+    // первый ещё в ядре, встаёт за ними и порядок не трогает (раньше его
+    // ответ двигал полосу: два файла шли разом и могли переставиться).
+    ChatSession *c = openChat();
+    QStringList paths;
+    for (int i = 1; i <= 3; ++i) {
+        const QString key = c->addAttachment(QStringLiteral("IMG_%1.jpg").arg(i), QStringLiteral("image/jpeg"), false);
+        paths << touch(QStringLiteral("dddddddddd0%1.jpg").arg(i));
+        c->attachmentReady(key, paths.last(), QString(), 0, 0, 0);
+    }
+    ::fake_hold("wa_send_media", 1);
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    const QString m4a = touch(QStringLiteral("eeeeeeeeee01.m4a"));
+    OutgoingMedia voice = c->beginVoice(2000);
+    voice.path = m4a;
+    voice.wav = false;
+    c->sendMedia(voice);
+    QTest::qWait(50);
+    QCOMPARE(::fake_held_calls("wa_send_media"), 1);       // всё ещё по одному
+    ::fake_hold("wa_send_media", 0);
+    QTRY_COMPARE(fake::count("wa_send_media"), 4);
+    QTRY_VERIFY(!c->loading());
+    const QStringList calls = fake::calls("wa_send_media");
+    for (int i = 0; i < 3; ++i)
+        QCOMPARE(json::str(QJsonDocument::fromJson(calls.at(i).toUtf8()).object(), "path"), paths.at(i));
+    QCOMPARE(json::str(QJsonDocument::fromJson(calls.at(3).toUtf8()).object(), "kind"), QStringLiteral("ptt"));
+}
+
+void TestChatSend::textFailureKeepsNewDraft()
+{
+    // Строка ввода свободна сразу после «отправить»: ядро не взяло текст, а
+    // человек уже пишет следующее - не затираем (неудача - диалогом).
+    ChatSession *c = openChat();
+    QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
+    fake::fail("wa_send_text", QString(), QStringLiteral("not logged in"));
+    ::fake_hold("wa_send_text", 1);
+    c->setDraft(QStringLiteral("первое"));
+    c->send();
+    QTRY_COMPARE(::fake_held_calls("wa_send_text"), 1);
+    c->setDraft(QStringLiteral("второе"));
+    ::fake_hold("wa_send_text", 0);
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("not logged in"));
+    QCOMPARE(c->draft(), QStringLiteral("второе"));
+    // Свободна - текст (и ответ, на который он был) возвращаются.
+    QVERIFY(addOwnText(c, QStringLiteral("Q9"), QStringLiteral("вопрос")));
+    c->setDraft(QString());
+    c->startReply(QStringLiteral("Q9"));
+    c->setDraft(QStringLiteral("ответ"));
+    c->send();
+    QVERIFY(!c->replying());
+    QTRY_COMPARE(failed.count(), 2);
+    QCOMPARE(c->draft(), QStringLiteral("ответ"));
+    QVERIFY(c->replying());
+    QCOMPARE(json::str(fake::lastRequest("wa_send_text"), "quotedId"), QStringLiteral("Q9"));
 }
 
 QTEST_GUILESS_MAIN(TestChatSend)

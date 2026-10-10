@@ -45,7 +45,7 @@ private Q_SLOTS:
     void deadReceiver();
     void refreshMe();
     void findOnWhatsApp();
-    void uploadsDoNotHoldActions();
+    void sendsDoNotWaitForNetwork();
     void reconnectIsImmediate();
     void userMediaDoesNotWaitForPrefetch();
     void prefetchSkippedWhenOwnerGone();
@@ -499,23 +499,28 @@ void TestWaClient::findOnWhatsApp()
     QTRY_COMPARE(found, QString());
 }
 
-void TestWaClient::uploadsDoNotHoldActions()
+void TestWaClient::sendsDoNotWaitForNetwork()
 {
-    // Два вложения выгружаются (оба потока выгрузок заняты надолго), а текст,
-    // «прочитано», «печатает…», реакция, удаление, правка, чат, пересылка и
-    // состав группы отвечают, не дожидаясь их.
+    // Очередь отправки (этап «действия»: wa_send_* - только строка «ещё не
+    // ушло», выгружает ядро само) - один поток: отправки по порядку вызовов,
+    // и одна держит следующую. Правка, «прочитано», «печатает…», реакция,
+    // удаление, чат, пересылка и состав группы её не ждут, новая группа и
+    // свой профиль (выгрузки) - тоже.
     QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
     QVERIFY(c);
     ::fake_hold("wa_send_media", 1);
     int uploads = 0;
     c->sendMedia(QJsonObject(), c.data(), [&uploads](const Reply &) { ++uploads; });
     c->sendMedia(QJsonObject(), c.data(), [&uploads](const Reply &) { ++uploads; });
-    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 2);
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);
+    QTest::qWait(50);
+    QCOMPARE(::fake_held_calls("wa_send_media"), 1);       // второе - за первым, не рядом
 
     int answered = 0;
     const ReplyHandler count = [&answered](const Reply &) { ++answered; };
     const QString chat = QStringLiteral("a@s.whatsapp.net");
-    c->sendText(chat, QStringLiteral("ещё текст"), QString(), c.data(), count);
+    bool texted = false;
+    c->sendText(chat, QStringLiteral("ещё текст"), QString(), c.data(), [&texted](const Reply &) { texted = true; });
     c->editMessage(chat, QStringLiteral("M1"), QStringLiteral("правка"), c.data(), count);
     c->markRead(chat, c.data(), count);
     c->sendPresence(chat, QStringLiteral("composing"), c.data(), count);
@@ -527,22 +532,35 @@ void TestWaClient::uploadsDoNotHoldActions()
     c->modifyChat(pin, c.data(), count);
     c->forward(chat, QStringList() << QStringLiteral("M1"), QStringLiteral("c@g.us"), c.data(), count);
     c->getGroup(QStringLiteral("c@g.us"), c.data(), count);
-    QTRY_COMPARE(answered, 9);
-    QCOMPARE(uploads, 0);
-    QCOMPARE(::fake_held_calls("wa_send_media"), 2);
-
-    // Новая группа - в очереди выгрузок: ждёт их.
     bool grouped = false;
     c->createGroup(QStringLiteral("Группа"), QStringList() << chat, c.data(),
                    [&grouped](const Reply &) { grouped = true; });
-    QTest::qWait(100);
-    QCOMPARE(fake::count("wa_create_group"), 0);
-    QVERIFY(!grouped);
+    QTRY_COMPARE(answered, 8);
+    QTRY_VERIFY(grouped);
+    QCOMPARE(uploads, 0);
+    QVERIFY(!texted);                                       // текст - за вложениями, по порядку
+    QCOMPARE(fake::count("wa_send_text"), 0);
 
     ::fake_hold("wa_send_media", 0);
     QTRY_COMPARE(uploads, 2);
-    QTRY_VERIFY(grouped);
-    QCOMPARE(fake::count("wa_create_group"), 1);
+    QTRY_VERIFY(texted);
+
+    // Наоборот: оба потока действий заняты сервером (состав группы, правка) -
+    // текст, вложение и «повторить» отвечают сразу: строка ввода не ждёт.
+    ::fake_hold("wa_get_group", 1);
+    ::fake_hold("wa_edit_message", 1);
+    c->getGroup(QStringLiteral("c@g.us"), c.data(), ReplyHandler());
+    c->editMessage(chat, QStringLiteral("M1"), QStringLiteral("ещё правка"), c.data(), ReplyHandler());
+    QTRY_COMPARE(::fake_held_calls("wa_get_group") + ::fake_held_calls("wa_edit_message"), 2);
+    int sent = 0;
+    const ReplyHandler countSent = [&sent](const Reply &) { ++sent; };
+    c->sendText(chat, QStringLiteral("не ждёт"), QString(), c.data(), countSent);
+    c->sendMedia(QJsonObject(), c.data(), countSent);
+    c->sendSticker(chat, QStringLiteral("C:\\x\\s.webp"), QString(), c.data(), countSent);
+    c->resend(chat, QStringLiteral("M9"), c.data(), countSent);
+    QTRY_COMPARE(sent, 4);
+    ::fake_hold("wa_get_group", 0);
+    ::fake_hold("wa_edit_message", 0);
 }
 
 void TestWaClient::reconnectIsImmediate()
@@ -555,7 +573,7 @@ void TestWaClient::reconnectIsImmediate()
     c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
     c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
     c->sendMedia(QJsonObject(), c.data(), ReplyHandler());
-    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 2);
+    QTRY_COMPARE(::fake_held_calls("wa_send_media"), 1);   // очередь отправки - один поток
     c->reconnectNow();
     QCOMPARE(fake::count("wa_client_reconnect_now"), 1);      // сразу, этим вызовом
     // Так же «сеть вернулась» и «впереди ли приложение»: отметка ядру, не

@@ -127,7 +127,17 @@ void setFlags(QVector<MessageRow> *rows, bool group)
 
 bool messageBefore(const MessageRow &a, const MessageRow &b)
 {
-    return a.ts != b.ts ? a.ts < b.ts : a.id < b.id;
+    if (a.ts != b.ts)
+        return a.ts < b.ts;
+    // Одна секунда: по приходу. Неизвестно, когда пришла, - после соседей
+    // (как живое новое): ни перед какой строкой своей секунды не встаёт.
+    return a.seq > 0 && b.seq > 0 && a.seq < b.seq;
+}
+
+bool opusAudio(const QString &kind, const QString &mime)
+{
+    return kind == QLatin1String("ptt") || mime.contains(QLatin1String("ogg"), Qt::CaseInsensitive)
+        || mime.contains(QLatin1String("opus"), Qt::CaseInsensitive);
 }
 
 // ----- MessageRow -----
@@ -152,6 +162,7 @@ MessageRow::MessageRow()
     , busy(false)
     , version(0)
     , quotedFromMe(false)
+    , seq(0)
     , failed(false)
     , flash(false)
     , voicePos(-1.0)
@@ -172,6 +183,7 @@ MessageRow MessageRow::fromJson(const QJsonObject &o)
     if (!r.sender.isEmpty())
         text::Names::remember(r.sender, r.senderName);
     r.ts = json::num(o, "ts");
+    r.seq = json::num(o, "seq");    // ui1: порядок прихода (rowid хранилища)
     r.kind = json::str(o, "kind");
     r.text = json::str(o, "text");
     r.status = int(json::num(o, "status"));
@@ -234,6 +246,8 @@ void MessageRow::update(const QJsonObject &o)
     MessageRow fresh = fromJson(o);
     if (fresh.mediaPath.isEmpty())
         fresh.mediaPath = mediaPath;
+    if (fresh.seq == 0)
+        fresh.seq = seq;    // ui1: место строки - по приходу, правка его не меняет
     fresh.showDay = showDay;
     fresh.showSender = showSender;
     fresh.playing = playing;
@@ -530,7 +544,7 @@ int MessageModel::upsert(const QJsonObject &message)
     }
     MessageRow row = MessageRow::fromJson(message);
     // Обычно новое - последнее; история «догоняет» вставкой по времени (ui1:
-    // при равном времени - по id, как ORDER BY ts, id хранилища).
+    // при равном времени - по приходу, как ORDER BY ts, rowid хранилища).
     int place = rows_.size();
     while (place > 0 && messageBefore(row, rows_.at(place - 1)))
         --place;
@@ -641,6 +655,26 @@ void MessageModel::refreshAround(int row)
     while (to + 1 < rows_.size() && followerAt(rows_, to + 1))
         ++to;
     refresh(from, to - from + 1);
+}
+
+QString MessageModel::leadOf(const QString &id) const
+{
+    int row = indexOf(id);
+    if (row < 0)
+        return QString();
+    while (row > 0 && rows_.at(row).albumFollower)
+        --row;
+    return rows_.at(row).id;
+}
+
+double MessageModel::maxBubbleWidth(double pageWidth)
+{
+    return qMax(double(kMinBubble), qMin(pageWidth * 0.8, double(kMaxBubble)));
+}
+
+double MessageModel::bubbleWidth(double maxWidth, bool groupOther)
+{
+    return groupOther ? maxWidth - kAvatarIndent : maxWidth;
 }
 
 void MessageModel::touchAlbumLead(int row)

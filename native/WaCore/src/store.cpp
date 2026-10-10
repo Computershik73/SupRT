@@ -947,7 +947,8 @@ WHERE jid=?1 AND (last_id IS NULL OR last_id = ?3 OR
   (?7 <> 'system' AND last_kind = 'system') OR
   (NOT (?7 = 'system' AND last_kind <> 'system') AND
    NOT EXISTS (SELECT 1 FROM messages m WHERE m.chat=?1 AND m.id=chats.last_id AND
-               (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)))))
+               (m.ts > ?2 OR (m.ts = ?2 AND m.rowid > (SELECT n.rowid FROM messages n
+                                                      WHERE n.chat=?1 AND n.id=?3))))))
 )sql");
     last.bind(1, r.chat).bind(2, r.ts).bind(3, r.id).bind(4, r.fromMe).bind(5, stored.sender);
     last.bind(6, previewOf(stored)).bind(7, stored.kind).bind(8, stored.status).run();
@@ -965,11 +966,11 @@ void Store::refreshLast(const std::string& chat) {
   // Two queries, each walking messages_by_ts from the newest message: an
   // ORDER BY on kind first would sort the whole chat.
   Stmt q(db_, "SELECT id, ts, from_me, sender, kind, text, status, file_name, seconds FROM messages "
-              "WHERE chat=? AND kind IS NOT 'system' ORDER BY ts DESC, id DESC LIMIT 1");
+              "WHERE chat=? AND kind IS NOT 'system' ORDER BY ts DESC, rowid DESC LIMIT 1");
   q.bind(1, chat);
   bool found = q.step();
   Stmt any(db_, "SELECT id, ts, from_me, sender, kind, text, status, file_name, seconds FROM messages "
-                "WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
+                "WHERE chat=? ORDER BY ts DESC, rowid DESC LIMIT 1");
   Stmt* row = &q;
   if (!found) {
     any.bind(1, chat);
@@ -1290,7 +1291,7 @@ std::optional<std::pair<std::string, int64_t>> Store::oldestProto(const std::str
 
 std::optional<MessageRef> Store::lastMessage(const std::string& chat) {
   Read rd(*this);
-  Stmt q(rd.db(), "SELECT id, sender, from_me, ts FROM messages WHERE chat=? ORDER BY ts DESC, id DESC LIMIT 1");
+  Stmt q(rd.db(), "SELECT id, sender, from_me, ts FROM messages WHERE chat=? ORDER BY ts DESC, rowid DESC LIMIT 1");
   q.bind(1, chat);
   if (!q.step()) return std::nullopt;
   return MessageRef{q.text(0), q.text(1), q.num(2) != 0, q.num(3)};
@@ -1700,7 +1701,8 @@ std::string Store::chatJson(const std::string& jid) {
 
 // Columns 38-42: album, sendError, the status as shown, the quoted message's
 // edit mark, the quote marked ours. A store behind its schema (openProblem)
-// has NULL for what it does not have yet, and plain statuses.
+// has NULL for what it does not have yet, and plain statuses. Column 43: the
+// rowid - the order messages of one second arrived in ("seq", see edgeSeq).
 std::string Store::messageSelect() const {
   const int v = version_;
   std::string s = R"sql(
@@ -1717,7 +1719,7 @@ SELECT m.chat, m.id, m.from_me, m.sender, m.push_name, m.ts, m.kind, m.text, m.s
   s += v >= 5 ? WA_GROUP_STATUS("m", "m.status") : "m.status";
   s += ", qm.edited, ";
   s += v >= 5 ? "m.quoted_from_me" : "NULL";
-  s += R"sql(
+  s += R"sql(, m.rowid
 FROM messages m
 LEFT JOIN messages qm ON qm.chat = m.chat AND qm.id = m.quoted_id
 )sql";
@@ -1735,7 +1737,7 @@ void Store::writeMessage(sqlite3* db, Stmt& q, Json& j) {
     if (name.empty()) name = phoneOf(sender);
     j.kv("senderName", name);
   }
-  j.kv("ts", q.num(5)).kv("kind", q.text(6)).opt("text", q.text(7)).kv("status", q.num(40));
+  j.kv("ts", q.num(5)).kv("seq", q.num(43)).kv("kind", q.text(6)).opt("text", q.text(7)).kv("status", q.num(40));
   j.optb("forwarded", q.num(9) != 0).optb("edited", q.num(10) != 0).optb("starred", q.num(11) != 0);
   j.optb("viewOnce", q.num(12) != 0);
   const std::string quotedId = q.text(13);
@@ -1805,14 +1807,32 @@ void Store::writeMessage(sqlite3* db, Stmt& q, Json& j) {
   j.end();
 }
 
+namespace {
+
+// A chat's messages are in the order of their time and, within one second,
+// of their arrival - the rowid (Sup: ORDER BY m.ts, m.id, its id an INTEGER
+// PRIMARY KEY), handed out as "seq": an upsert keeps it, so the echo of our
+// send, a status or an edit leave a message where it was. The random
+// WhatsApp id would shuffle messages of one second. A page's edge is named
+// by its id: its rowid is looked up; an edge deleted meanwhile takes in all
+// of its second (the app drops the rows it already shows).
+int64_t edgeSeq(sqlite3* db, const std::string& chat, const std::string& id, bool older) {
+  Stmt q(db, "SELECT rowid FROM messages WHERE chat=? AND id=?");
+  q.bind(1, chat).bind(2, id);
+  if (q.step()) return q.num(0);
+  return older ? INT64_MAX : -1;
+}
+
+}  // namespace
+
 std::string Store::messagesJson(const std::string& chat, int64_t beforeTs, const std::string& beforeId, int limit) {
   Read rd(*this);
   std::string sql = messageSelect() + " WHERE m.chat=?1";
-  if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.id < ?3))";
-  sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?4";
+  if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.rowid < ?3))";
+  sql += " ORDER BY m.ts DESC, m.rowid DESC LIMIT ?4";
   Stmt q(rd.db(), sql.c_str());
   q.bind(1, chat).bind(4, limit > 0 ? limit : 40);
-  if (beforeTs > 0) q.bind(2, beforeTs).bind(3, beforeId);
+  if (beforeTs > 0) q.bind(2, beforeTs).bind(3, edgeSeq(rd.db(), chat, beforeId, true));
   Json j;
   j.arr();
   while (q.step()) writeMessage(rd.db(), q, j);
@@ -1836,9 +1856,9 @@ std::string joinedArray(const std::vector<std::string>& parts) {
 std::string Store::messagesAfterJson(const std::string& chat, int64_t afterTs, const std::string& afterId, int limit) {
   Read rd(*this);
   Stmt q(rd.db(), (messageSelect() +
-                   " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)) ORDER BY m.ts, m.id LIMIT ?4")
+                   " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.rowid > ?3)) ORDER BY m.ts, m.rowid LIMIT ?4")
                       .c_str());
-  q.bind(1, chat).bind(2, afterTs).bind(3, afterId).bind(4, limit > 0 ? limit : 40);
+  q.bind(1, chat).bind(2, afterTs).bind(3, edgeSeq(rd.db(), chat, afterId, false)).bind(4, limit > 0 ? limit : 40);
   std::vector<std::string> rows;
   while (q.step()) {
     Json one;
@@ -1851,19 +1871,21 @@ std::string Store::messagesAfterJson(const std::string& chat, int64_t afterTs, c
 
 std::string Store::messagesAroundJson(const std::string& chat, const std::string& id, int before, int after) {
   Read rd(*this);
-  int64_t ts = 0;
+  int64_t ts = 0, seq = 0;
   {
-    Stmt at(rd.db(), "SELECT ts FROM messages WHERE chat=? AND id=?");
+    Stmt at(rd.db(), "SELECT ts, rowid FROM messages WHERE chat=? AND id=?");
     at.bind(1, chat).bind(2, id);
     if (!at.step()) return "[]";
     ts = at.num(0);
+    seq = at.num(1);
   }
   std::vector<std::string> rows;
   {
     Stmt newer(rd.db(), (messageSelect() +
-                         " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.id > ?3)) ORDER BY m.ts, m.id LIMIT ?4")
+                         " WHERE m.chat=?1 AND (m.ts > ?2 OR (m.ts = ?2 AND m.rowid > ?3)) ORDER BY m.ts, m.rowid"
+                         " LIMIT ?4")
                             .c_str());
-    newer.bind(1, chat).bind(2, ts).bind(3, id).bind(4, std::max(after, 0));
+    newer.bind(1, chat).bind(2, ts).bind(3, seq).bind(4, std::max(after, 0));
     while (newer.step()) {
       Json one;
       writeMessage(rd.db(), newer, one);
@@ -1872,10 +1894,10 @@ std::string Store::messagesAroundJson(const std::string& chat, const std::string
     std::reverse(rows.begin(), rows.end());
   }
   Stmt older(rd.db(), (messageSelect() +
-                       " WHERE m.chat=?1 AND (m.ts < ?2 OR (m.ts = ?2 AND m.id <= ?3)) ORDER BY m.ts DESC, m.id DESC"
-                       " LIMIT ?4")
+                       " WHERE m.chat=?1 AND (m.ts < ?2 OR (m.ts = ?2 AND m.rowid <= ?3))"
+                       " ORDER BY m.ts DESC, m.rowid DESC LIMIT ?4")
                           .c_str());
-  older.bind(1, chat).bind(2, ts).bind(3, id).bind(4, std::max(before, 0) + 1);
+  older.bind(1, chat).bind(2, ts).bind(3, seq).bind(4, std::max(before, 0) + 1);
   while (older.step()) {
     Json one;
     writeMessage(rd.db(), older, one);
@@ -2022,11 +2044,12 @@ std::string Store::chatMediaJson(const std::string& chat, const std::string& kin
   else where = "m.kind IN ('image', 'video', 'gif')";
   Read rd(*this);
   std::string sql = messageSelect() + " WHERE m.chat=?1 AND " + where;
-  if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.id < ?3))";
-  sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?4";
+  // Same-second order as the chat's own (edgeSeq): an album in the order sent.
+  if (beforeTs > 0) sql += " AND (m.ts < ?2 OR (m.ts = ?2 AND m.rowid < ?3))";
+  sql += " ORDER BY m.ts DESC, m.rowid DESC LIMIT ?4";
   Stmt q(rd.db(), sql.c_str());
   q.bind(1, chat).bind(4, limit > 0 ? limit : 60);
-  if (beforeTs > 0) q.bind(2, beforeTs).bind(3, beforeId);
+  if (beforeTs > 0) q.bind(2, beforeTs).bind(3, edgeSeq(rd.db(), chat, beforeId, true));
   Json j;
   j.arr();
   while (q.step()) writeMessage(rd.db(), q, j);
@@ -2585,10 +2608,16 @@ std::vector<Store::OutboxRow> Store::outboxQueued(bool media, int limit) {
   std::vector<OutboxRow> out;
   if (!hasActionTables()) return out;
   Read rd(*this);
-  Stmt q(rd.db(), media ? "SELECT chat, id, kind, request, ts, state, error FROM outbox WHERE state=0 AND kind<>'text'"
-                          " ORDER BY ts, id LIMIT ?"
-                        : "SELECT chat, id, kind, request, ts, state, error FROM outbox WHERE state=0 AND kind='text'"
-                          " ORDER BY ts, id LIMIT ?");
+  // Oldest first and, within one second, in the order they were queued -
+  // the rowid of their pending row (the outbox itself has none): files
+  // picked together go out in the order picked, quick texts in the order
+  // typed. The random id would shuffle them.
+  Stmt q(rd.db(), media ? "SELECT o.chat, o.id, o.kind, o.request, o.ts, o.state, o.error FROM outbox o"
+                          " LEFT JOIN messages m ON m.chat = o.chat AND m.id = o.id"
+                          " WHERE o.state=0 AND o.kind<>'text' ORDER BY o.ts, m.rowid, o.id LIMIT ?"
+                        : "SELECT o.chat, o.id, o.kind, o.request, o.ts, o.state, o.error FROM outbox o"
+                          " LEFT JOIN messages m ON m.chat = o.chat AND m.id = o.id"
+                          " WHERE o.state=0 AND o.kind='text' ORDER BY o.ts, m.rowid, o.id LIMIT ?");
   q.bind(1, limit > 0 ? limit : 50);
   while (q.step()) out.push_back(outboxFrom(q));
   return out;

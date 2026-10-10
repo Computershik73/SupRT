@@ -11,6 +11,8 @@
 // запросов. Нажатие (Sup ChatInfoPage.openMedia): фото и видео - просмотр
 // (сигналы для страницы, она переходит), документ и аудио - скачать и
 // открыть системой (documentReady), ссылка - браузер (linkRequested).
+// Голосовое Opus системе отдаётся WAV ядра (wa_voice_wav): Ogg/Opus
+// системный проигрыватель не играет.
 // Скачивание - в очереди вложений, о которых попросил человек, с кольцом
 // на строке; неудача - строка «не скачалось» и диалог.
 
@@ -58,7 +60,8 @@ Q_SIGNALS:
     void failed(const QString &title, const QString &text);
 
 private:
-    void download(ChatMediaModel *model, const QString &id);
+    // wav - голосовое Opus: WAV ядра (wa_voice_wav), а не сам файл.
+    void download(ChatMediaModel *model, const QString &id, bool wav);
 
     WaSession *session_;
     QString chat_;

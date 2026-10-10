@@ -16,7 +16,17 @@ MemberModel::MemberModel(AvatarCache *avatars, QObject *parent)
     , avatars_(avatars)
 {
     if (avatars_)
-        connect(avatars_, &AvatarCache::changed, this, &MemberModel::onAvatar);
+        connect(avatars_.data(), &AvatarCache::changed, this, &MemberModel::onAvatar);
+}
+
+MemberModel::~MemberModel()
+{
+    // ui1: страница ушла - её ещё не начатые запросы аватарок не нужны.
+    if (!avatars_)
+        return;
+    // Только тех, о ком спросила она сама: аватарку, которой ждёт и список
+    // чатов, не отменяем.
+    avatars_->dropQueued(asked_.toList());
 }
 
 int MemberModel::rowCount(const QModelIndex &parent) const
@@ -40,8 +50,15 @@ QVariant MemberModel::data(const QModelIndex &index, int role) const
     // ui1
     case AvatarRole:
         // Чтение роли и есть запрос (как в списке чатов): участников, которых
-        // нет среди чатов, иначе никто бы и не спросил (Sup: fetchAvatar).
-        return avatars_ ? avatars_->path(r.jid) : QString();
+        // нет среди чатов, иначе никто бы и не спросил (Sup: fetchAvatar). Но
+        // только первых kAvatarRows: список не виртуальный (см. выше).
+        if (!avatars_)
+            return QString();
+        if (index.row() >= int(kAvatarRows))
+            return avatars_->known(r.jid);
+        if (!avatars_->contains(r.jid))
+            asked_.insert(r.jid);
+        return avatars_->path(r.jid);
     case PlaceholderRole:
         return QString(QChar(0xE13D));      // Segoe UI Symbol: человек
     case RoleTextRole:

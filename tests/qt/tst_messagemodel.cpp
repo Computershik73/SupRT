@@ -1,8 +1,10 @@
 ﻿// client/messagemodel - то, что перенесено из Sup (messagemodel.cpp,
-// messageview.cpp) в ui1: порядок как у хранилища, окна правки и «удалить у
-// всех», автор цитаты, альбомы (первая строка - сетка, остальные - пустые),
-// аватарка автора у последнего пузыря подряд, роли без смены version
-// (вспышка, «не скачалось», сыгранная часть голосового), новые страницы снизу.
+// messageview.cpp) в ui1: порядок как у хранилища (одна секунда - по приходу,
+// seq), окна правки и «удалить у всех», автор цитаты, альбомы (первая строка
+// - сетка, остальные - пустые; к какой строке переходить), аватарка автора у
+// последнего пузыря подряд и ширина пузыря под неё, роли без смены version
+// (вспышка, «не скачалось», сыгранная часть голосового), новые страницы
+// снизу, строка неотправленного.
 //
 // Каждый шаг - под зеркалом списка (support/listmirror): то, что увидел бы
 // XAML через мост, сверяется с data() по всем ролям, и считается, сбросил бы
@@ -49,6 +51,14 @@ QJsonObject msg(const QString &id, qint64 ts, bool fromMe = false, const QString
     return m;
 }
 
+// Как пишет ядро: seq - rowid строки хранилища (порядок прихода).
+QJsonObject seqMsg(const QString &id, qint64 ts, qint64 seq)
+{
+    QJsonObject m = msg(id, ts);
+    m.insert(QStringLiteral("seq"), double(seq));
+    return m;
+}
+
 QJsonObject photo(const QString &id, qint64 ts, const QString &album, bool fromMe = false,
                   const QString &sender = QString(), const QString &chat = QLatin1String(kChat))
 {
@@ -88,7 +98,9 @@ class TestMessageModel : public QObject
 
 private Q_SLOTS:
     void initTestCase();
-    void tieBreakById();
+    void sameSecondByArrival();
+    void albumLeadOf();
+    void bubbleWidthLeavesRoomForAvatar();
     void editAndRevokeWindows();
     void quoteAuthor();
     void albumFlags();
@@ -105,21 +117,85 @@ void TestMessageModel::initTestCase()
     qRegisterMetaType<QVector<int> >("QVector<int>");
 }
 
-void TestMessageModel::tieBreakById()
+void TestMessageModel::sameSecondByArrival()
 {
-    // Хранилище: ORDER BY ts, id. Живое сообщение той же секунды встаёт
-    // туда, где окажется после перечитывания (Sup before()).
+    // Хранилище: ORDER BY ts, rowid (Sup: m.ts, m.id с целым id), seq в JSON.
+    // Сообщения одной секунды - в том порядке, в каком пришли, а не по
+    // случайному id WhatsApp (3EB0F…, 3EB01…, BAE5…): «Привет» и следом «Как
+    // дела?» не меняются местами ни сразу, ни после перечитывания.
     MessageModel m;
     ListMirror mirror(&m, MessageModel::IdRole);
     const qint64 t = 1727280000;
-    m.reset(newestFirst(QList<QJsonObject>() << msg(QStringLiteral("A1"), t - 10) << msg(QStringLiteral("C3"), t)));
-    m.upsert(msg(QStringLiteral("B2"), t));          // та же секунда, id меньше - перед C3
-    m.upsert(msg(QStringLiteral("D4"), t));          // больше - после
-    m.upsert(msg(QStringLiteral("A0"), t));          // меньше всех той секунды
-    QCOMPARE(ids(m), QStringList() << "A1" << "A0" << "B2" << "C3" << "D4");
-    QVERIFY(messageBefore(m.at(1), m.at(2)));
+    m.reset(newestFirst(QList<QJsonObject>() << seqMsg(QStringLiteral("A1"), t - 10, 5)
+                                             << seqMsg(QStringLiteral("3EB0F1"), t, 10)));
+    m.upsert(seqMsg(QStringLiteral("3EB01A"), t, 11));    // пришло следом - после, хоть id и «меньше»
+    m.upsert(seqMsg(QStringLiteral("BAE500"), t, 12));
+    m.upsert(seqMsg(QStringLiteral("00HIST"), t, 8));      // история той же секунды, сохранена раньше
+    QCOMPARE(ids(m), QStringList() << "A1" << "00HIST" << "3EB0F1" << "3EB01A" << "BAE500");
+    QVERIFY(messageBefore(m.at(2), m.at(3)));
+    QVERIFY(!messageBefore(m.at(3), m.at(2)));
+    // Без seq (неизвестно, когда пришло) - после соседей своей секунды, как
+    // живое новое; раньше по времени - на своё место.
+    m.upsert(msg(QStringLiteral("000000"), t));
+    QCOMPARE(m.at(5).id, QStringLiteral("000000"));
+    m.upsert(msg(QStringLiteral("ZZZZZZ"), t - 5));
+    QCOMPARE(m.at(1).id, QStringLiteral("ZZZZZZ"));
+    // Обновление (эхо своего, статус, правка) - на месте, seq остаётся.
+    QJsonObject again = seqMsg(QStringLiteral("3EB0F1"), t, 10);
+    again.insert(QStringLiteral("text"), QStringLiteral("Привет!"));
+    m.upsert(again);
+    QCOMPARE(m.at(3).id, QStringLiteral("3EB0F1"));
+    QJsonObject noSeq = msg(QStringLiteral("3EB01A"), t);
+    noSeq.insert(QStringLiteral("text"), QStringLiteral("Как дела?"));
+    m.update(noSeq);
+    QCOMPARE(m.find(QStringLiteral("3EB01A"))->seq, qint64(11));
     QCOMPARE(mirror.verify(), QString());
     QCOMPARE(mirror.stats().bridgeResets(), 1);      // только первый reset
+}
+
+void TestMessageModel::albumLeadOf()
+{
+    // Переход к 3-му фото альбома: прокрутка и вспышка - у первой строки
+    // альбома (Sup MessageView::flash: leader(row)), ведомые пусты.
+    MessageModel m;
+    const qint64 t = 1727280000;
+    m.reset(newestFirst(QList<QJsonObject>() << msg(QStringLiteral("T0"), t)
+                                             << photo(QStringLiteral("P1"), t + 1, QStringLiteral("ALB"))
+                                             << photo(QStringLiteral("P2"), t + 2, QStringLiteral("ALB"))
+                                             << photo(QStringLiteral("P3"), t + 3, QStringLiteral("ALB"))));
+    QCOMPARE(m.leadOf(QStringLiteral("P3")), QStringLiteral("P1"));
+    QCOMPARE(m.leadOf(QStringLiteral("P2")), QStringLiteral("P1"));
+    QCOMPARE(m.leadOf(QStringLiteral("P1")), QStringLiteral("P1"));
+    QCOMPARE(m.leadOf(QStringLiteral("T0")), QStringLiteral("T0"));
+    QCOMPARE(m.leadOf(QStringLiteral("nope")), QString());
+}
+
+void TestMessageModel::bubbleWidthLeavesRoomForAvatar()
+{
+    // Чужой пузырь группы стоит за колонкой аватарки (52 + 4 слева, 48
+    // справа): шириной он на этот отступ меньше, и фото, видео и альбом
+    // (ширина пузыря - 20 на поля) помещаются - на телефоне в 400 точек их
+    // правый край больше не обрезан (Sup: maxText = w*3/4 - pad - indent).
+    const double widths[] = { 320, 360, 400, 480, 540, 768, 1024, 1280 };
+    for (int i = 0; i < int(sizeof(widths) / sizeof(widths[0])); ++i) {
+        const double page = widths[i];
+        const double max = MessageModel::maxBubbleWidth(page);
+        QVERIFY(max >= MessageModel::kMinBubble && max <= MessageModel::kMaxBubble);
+        // Свой и чужой без аватарки: 12 и 48 по краям.
+        QCOMPARE(MessageModel::bubbleWidth(max, false), max);
+        QVERIFY2(max + MessageModel::kSideMargin + MessageModel::kFarMargin <= page, qPrintable(QString::number(page)));
+        // Чужой в группе: колонка 52, 4 до пузыря, 48 справа.
+        const double other = MessageModel::bubbleWidth(max, true);
+        QVERIFY2(other + MessageModel::kAvatarColumn + MessageModel::kAvatarGap + MessageModel::kFarMargin <= page,
+                 qPrintable(QString::number(page)));
+        QCOMPARE(max - other, double(MessageModel::kAvatarIndent));
+    }
+    // Телефон 8.1 в 400 точек: место под пузырь - 296, пузырь - 276, фото -
+    // 256 + 20 полей (было 300 + 20 в 296 - обрезано на 24).
+    QCOMPARE(MessageModel::maxBubbleWidth(400), 320.0);
+    QCOMPARE(MessageModel::bubbleWidth(320, true), 276.0);
+    QCOMPARE(MessageModel::maxBubbleWidth(200), 240.0);     // не уже 240
+    QCOMPARE(MessageModel::maxBubbleWidth(2000), 520.0);    // не шире 520
 }
 
 void TestMessageModel::editAndRevokeWindows()
@@ -388,6 +464,16 @@ void TestMessageModel::placeholderAndSendError()
     QCOMPARE(m.at(1).sendError, QStringLiteral("463"));
     QVERIFY(m.at(1).sendFailed());
     QCOMPARE(m.data(m.index(1), MessageModel::TicksRole).toString(), QStringLiteral("!"));
+    // Строка пузыря по sendError ядра этапа «действия».
+    QCOMPARE(text::sendFailedText(QStringLiteral("463")), QStringLiteral("не отправлено (463)"));
+    QCOMPARE(text::sendFailedText(QString()), QStringLiteral("не отправлено"));
+    QCOMPARE(text::sendFailedText(QStringLiteral("file")), QStringLiteral("не отправлено: файла больше нет"));
+    QCOMPARE(text::sendFailedText(QStringLiteral("cancelled")), QStringLiteral("отправка отменена"));
+    // Удалённое у всех и служебное - не «неотправленное».
+    QJsonObject gone = msg(QStringLiteral("G"), 300, true);
+    gone.insert(QStringLiteral("status"), 0);
+    gone.insert(QStringLiteral("kind"), QStringLiteral("deleted"));
+    QVERIFY(!MessageRow::fromJson(gone).sendFailed());
 }
 
 QTEST_GUILESS_MAIN(TestMessageModel)

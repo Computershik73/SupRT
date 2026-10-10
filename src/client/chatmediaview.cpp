@@ -56,15 +56,22 @@ void ChatMediaView::open(int tab, const QString &id)
         Q_EMIT videoRequested(id);
         return;
     }
+    // Голосовое Opus системе не отдать: ни 8.1, ни «десятка» его не играют
+    // (Sup отдавал его наружу - MeeGo Ogg играет). Отдаётся WAV ядра, как
+    // проигрывателю чата (ChatSession::prepareVoice).
+    if (item->isOpus()) {
+        download(m, id, true);
+        return;
+    }
     // Документ, аудио: скачанный - сразу системе, иначе - скачать.
     if (!item->path.isEmpty()) {
         Q_EMIT documentReady(item->path);
         return;
     }
-    download(m, id);
+    download(m, id, false);
 }
 
-void ChatMediaView::download(ChatMediaModel *model, const QString &id)
+void ChatMediaView::download(ChatMediaModel *model, const QString &id, bool wav)
 {
     const MediaItem *item = model->find(id);
     if (!item || item->busy)
@@ -73,21 +80,27 @@ void ChatMediaView::download(ChatMediaModel *model, const QString &id)
     model->setBusy(id, true);
     QPointer<ChatMediaModel> guard(model);
     ChatMediaView *self = this;
-    session_->client()->downloadMedia(chat_, id, this, [self, guard, id](const Reply &r) {
+    const ReplyHandler done = [self, guard, id, wav](const Reply &r) {
         if (guard)
             guard->setBusy(id, false);
         if (!r.ok || r.text().isEmpty()) {
             if (guard)
                 guard->setFailed(id, true);
-            Log::fail(QStringLiteral("chat"), QStringLiteral("файл из медиа чата"), r.error);
-            Q_EMIT self->failed(QStringLiteral("Документ не открыть"),
+            Log::fail(QStringLiteral("chat"), wav ? QStringLiteral("голосовое из медиа чата")
+                                                  : QStringLiteral("файл из медиа чата"), r.error);
+            Q_EMIT self->failed(wav ? QStringLiteral("Не воспроизвести") : QStringLiteral("Документ не открыть"),
                                 r.notConnected() ? QStringLiteral("Нет соединения с WhatsApp.") : r.error);
             return;
         }
-        if (guard)
+        // WAV - не файл сообщения (тот остаётся Ogg): строку не трогаем.
+        if (guard && !wav)
             guard->setMediaPath(id, r.text());
         Q_EMIT self->documentReady(r.text());
-    });
+    };
+    if (wav)
+        session_->client()->voiceWav(chat_, id, this, done);
+    else
+        session_->client()->downloadMedia(chat_, id, this, done);
 }
 
 } // namespace wa

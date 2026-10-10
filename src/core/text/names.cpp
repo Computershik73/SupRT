@@ -18,26 +18,34 @@ void Names::remember(const QString &jid, const QString &name)
 {
     if (jid.isEmpty() || name.isEmpty())
         return;
-    if (looksLikeNumber(name))
+    if (looksLikeNumber(name, jid))
         return;     // номер (или цифры LID), а не имя
     g_names.insert(jid, name);
 }
 
-bool Names::looksLikeNumber(const QString &name)
+bool Names::looksLikeNumber(const QString &name, const QString &jid)
 {
     if (name.startsWith(QLatin1Char('+')))
         return true;
-    // ui1: одни цифры (и, может быть, пробелы и дефисы) - цифры LID, которыми
-    // ядро называет человека без имени.
-    bool digit = false;
+    // ui1: цифры самого jid (и, может быть, пробелы и дефисы между ними) -
+    // так ядро называет человека без имени (у LID - цифрами LID). Просто
+    // цифры - не повод: контакт «112», группа «2024» - имена.
+    const int at = jid.indexOf(QLatin1Char('@'));
+    QString user = at >= 0 ? jid.left(at) : jid;
+    const int device = user.indexOf(QLatin1Char(':'));
+    if (device >= 0)
+        user.truncate(device);
+    if (user.isEmpty())
+        return false;
+    QString digits;
     for (int i = 0; i < name.size(); ++i) {
         const QChar c = name.at(i);
         if (c.isDigit())
-            digit = true;
+            digits.append(c);
         else if (c != QLatin1Char(' ') && c != QLatin1Char('-'))
             return false;
     }
-    return digit;
+    return digits == user;
 }
 
 QString Names::get(const QString &jid)
