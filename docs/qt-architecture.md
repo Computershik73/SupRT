@@ -76,8 +76,34 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
 - Идентичность пакетов — **та же, что у C#-приложений**
   (`ru.computershik.whatsappwp` / PhoneProductId 7b3e6a12-…, и
   `ru.computershik.whatsappuwp`), версия выше: обновление на месте сохраняет
-  `LocalState\wa` — вход и переписку. Подпись — `WhatsApp_TemporaryKey.pfx`
-  (CN=Computershik).
+  `LocalState\wa` — вход и переписку. На телефоне 8.1 на месте обновляет
+  только `AppDeployCmd /update` (`/updatelaunch`); установка — `/install`,
+  `/installlaunch` и окно средства развёртывания, которое ничего другого не
+  умеет, — сначала удаляет установленное приложение с тем же
+  PhoneProductId, а с ним и `LocalState` (`DeployApplication` в
+  `Microsoft.Phone.Tools.Deploy.dll`).
+- Пакет для Windows 10 подписан `WhatsApp_TemporaryKey.pfx` (CN=Computershik),
+  пакет для 8.1 — **нарочно не подписан** (как у EchoHelper и как по
+  умолчанию для Windows Phone). Средство развёртывания 8.1 (окно AppDeploy и
+  AppDeployCmd, оба — через `Microsoft.Phone.Tools.Deploy.dll`) первым
+  делом, ещё до телефона, проверяет подпись пакета, если это не фреймворк:
+  `WinVerifyTrust` с `WINTRUST_ACTION_GENERIC_VERIFY_V2` — и отказывает,
+  если подпись на этом компьютере проходит, то есть её сертификату он
+  доверяет: «A packaging error prevented this application from installing»
+  (по-английски и в русском окне: у сборки нет перевода). CN=Computershik
+  делают доверенным там, где ставят пакеты для Windows 10 (на машине сборки
+  он в доверенных корневых): отсюда подписанный пакет 8.1 не ставился, а с
+  компьютера без этого сертификата тот же файл ставился.
+  Телефону подпись не доходит в любом случае: для телефона 8.1 и новее
+  средство распаковывает пакет (`makeappx unpack`), прогоняет crossgen и
+  ставит свою перепаковку (`makeappx pack`, без подписи). Ещё два его
+  обычая: зависимость (VCLibs) — первый `*.appx` с её именем и версией не
+  ниже в папке пакета и её подпапках, без оглядки на архитектуру, а не
+  найденная тихо выпадает (телефон потом отказывает); crossgen берёт
+  настройки из `WindowsPhoneApp\v8.1\Tools\MDILXapCompile`.
+  `tools\check-wp81-deploy.ps1` повторяет без телефона всё, что средство
+  делает на компьютере: манифест, подпись тем же вызовом, зависимости,
+  crossgen и перепаковку; `build-all.cmd` запускает его после сборки для 8.1.
 - После сборки: `tools/check_bindings.py` (0 проблем) и
   `native/tools/check_imports.py --arch arm` по exe (DLL из пакета — по их
   собственным экспортам).

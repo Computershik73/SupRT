@@ -19,7 +19,9 @@
 
   Пакет - тот же, что у C#-приложения (ru.computershik.whatsappwp,
   PhoneProductId 7b3e6a12-...), с версией выше: обновление на месте
-  сохраняет LocalState\wa - вход и переписку.
+  (AppDeployCmd /update) сохраняет LocalState\wa - вход и переписку.
+  Установка (/install, /installlaunch и окно средства развёртывания)
+  сначала удаляет прежнее приложение - вместе с ними.
 -->
 <Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -68,12 +70,21 @@
   <PropertyGroup>
     <TargetName>WhatsApp</TargetName>
     <WaNativeArch>wp81-$(Platform.ToLowerInvariant())</WaNativeArch>
-    <!-- Подпись при сборке, как у C#-проекта: тот же тестовый сертификат
-         издателя CN=Computershik. -->
-    <PackageCertificateKeyFile>..\WhatsApp\WhatsApp_TemporaryKey.pfx</PackageCertificateKeyFile>
-    <PackageCertificateThumbprint>3F1A38B70DAD5D8C470BA5F97ACD169F165CDCBC</PackageCertificateThumbprint>
-    <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
-    <EnableSigningChecks>false</EnableSigningChecks>
+    <!-- Пакет не подписывается - для Windows Phone так и по умолчанию, как у
+         EchoHelper. Средство развёртывания 8.1 (окно AppDeploy и
+         AppDeployCmd) первым делом, ещё до телефона, проверяет подпись
+         пакета (WinVerifyTrust) и отказывает, если она на этом компьютере
+         проходит, то есть её сертификату он доверяет: "A packaging error
+         prevented this application from installing". CN=Computershik
+         делают доверенным там, где ставят пакеты для Windows 10; на машине
+         сборки он в доверенных корневых - и подписанный пакет 8.1 отсюда не
+         ставился, а с компьютера без этого сертификата тот же файл
+         ставился. Телефону подпись не нужна и не доходит: средство ставит
+         свою перепаковку пакета (makeappx pack, без подписи). Другой
+         сертификат помог бы лишь до тех пор, пока ему никто не доверяет.
+         Проверка без телефона - tools\check-wp81-deploy.ps1. Пакет для
+         Windows 10 подписан, как был (WhatsApp.Qt.Uwp.vcxproj). -->
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
     <AppxAutoIncrementPackageRevision>False</AppxAutoIncrementPackageRevision>
     <AppxBundle>Never</AppxBundle>
   </PropertyGroup>
@@ -117,7 +128,6 @@
     <AppxManifest Include="Package.appxmanifest">
       <SubType>Designer</SubType>
     </AppxManifest>
-    <None Include="..\WhatsApp\WhatsApp_TemporaryKey.pfx" />
     <!-- Кисти и шрифты Phone* - системные; здесь только начертания. -->
     <Page Include="themes\PhoneTheme.xaml">
       <SubType>Designer</SubType>

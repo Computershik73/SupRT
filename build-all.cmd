@@ -45,8 +45,11 @@ rem The app is Qt (C++11) + QtXAML: src\app, docs\qt-architecture.md. The
 rem phone has a Qt kit for ARM only (no x86 emulator build).
 echo === Windows Phone 8.1 (Qt 5.6.3 winphone_arm, v120_wp81)
 "%MSB14%" "%HERE%src\app\WhatsApp.Qt.vcxproj" /p:Configuration=%CONFIG% /p:Platform=ARM /m /v:minimal /nologo || goto :failed
-rem What the phone's deployment tool does to a package before it installs it
-rem (exit code 2: no Windows Phone 8.1 SDK tools here, nothing checked).
+rem What the phone's deployment tool checks and does on the PC before it
+rem installs a package: the manifest, the signature (it refuses one this PC
+rem trusts, so the package is unsigned), the dependencies, the optimization
+rem step and the repack (exit code 2: no Windows Phone 8.1 SDK tools here,
+rem nothing checked).
 powershell -ExecutionPolicy Bypass -File "%HERE%tools\check-wp81-deploy.ps1"
 if errorlevel 1 if not errorlevel 2 goto :failed
 

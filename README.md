@@ -340,20 +340,45 @@ Lovit-WP (`native/vendor/openssl-wp81-arm`).
 
 ## Установка
 
-**Windows Phone 8.1** (телефон разблокирован для разработчика):
+**Windows Phone 8.1** (телефон разблокирован для разработчика, подключён
+по USB, экран не заблокирован). Первая установка:
 
 ```bash
 "C:\Program Files (x86)\Microsoft SDKs\Windows Phone\v8.1\Tools\AppDeploy\AppDeployCmd.exe" /installlaunch src\app\bin\wp81\ARM\Release\WhatsApp.Qt\AppPackages\WhatsApp.Qt_0.2.0.X_ARM_Test\WhatsApp.Qt_0.2.0.X_ARM.appx /targetdevice:de
 ```
 
+Обновление — то же с `/updatelaunch` (или `/update`) вместо
+`/installlaunch`. **Установка — `/install`, `/installlaunch` и окно
+«Windows Phone Application Deployment», которое ничего другого не умеет, —
+сначала удаляет уже установленное приложение (тот же PhoneProductId), а с
+ним вход и всю переписку.** Сохраняет их только `/update`: идентичность
+пакета та же, что у прежнего приложения на C#, а версия выше, и он ставится
+поверх. `/update` требует, чтобы приложение уже стояло, и зависимостей не
+ставит.
+
 Пакету нужен `Microsoft.VCLibs.ARM.12.00.Phone` (он в папке `Dependencies`
-рядом) — на нём живут приложение и LovitTls.dll. Идентичность пакета та же,
-что у прежнего приложения на C#, а версия выше: он ставится поверх и
-сохраняет вход и переписку.
+рядом) — на нём живут приложение и LovitTls.dll. Установка ставит его сама,
+если на телефоне его нет; ставить надо из папки `…_ARM_Test` как она есть:
+средство берёт первый пакет с подходящим именем из папки пакета и её
+подпапок, а не найдя — молча обходится без него.
+
+Пакет для 8.1 нарочно не подписан. Средство развёртывания 8.1 отказывает
+подписанному пакету, если компьютер доверяет его сертификату («A packaging
+error prevented this application from installing»), а телефону подпись всё
+равно не доходит: он получает перепаковку, которую средство делает само.
+Проверить пакет без телефона — подпись, зависимости и всё, что средство
+делает с пакетом до телефона:
+
+```bash
+powershell -ExecutionPolicy Bypass -File tools\check-wp81-deploy.ps1 [-Package путь\к.appx]
+```
+
+(`build-all.cmd` делает эту проверку сам после сборки для 8.1.)
 
 **Windows 10 Mobile** — пакет `src\app\bin\uwp\ARM\Release\…_ARM_Test`
-через Device Portal или `WinAppDeployCmd`. На Windows 10 Mobile работает и
-пакет для 8.1.
+через Device Portal или `WinAppDeployCmd`. Пакет для 8.1 там ставится только
+средством развёртывания 8.1: Device Portal и `WinAppDeployCmd` берут лишь
+подписанный пакет.
 
 **Настольная Windows** — пакет `…_x64_Test` (режим разработчика; сертификат
 `.cer` рядом с пакетом ставится в «Доверенные лица»).
