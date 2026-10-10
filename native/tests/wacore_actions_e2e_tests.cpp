@@ -8,29 +8,39 @@
 //             the next open; a failure while connected is failed (status
 //             0, its code) and wa_resend sends it; a file shows at once with
 //             its local path and uploads with progress; a queued upload
-//             cancelled never goes; a file gone fails.
+//             cancelled never goes; a file gone fails; "delete for
+//             everyone" while the text is being sent waits for it and
+//             revokes it (a cancel says it cannot stop it); an edit before
+//             it went out changes what goes; a send cut off as it went out
+//             may have reached them.
 //   Receipts  read while offline: the receipts go at the open, to the key
 //             the message came with (a LID); a count from history gets its
-//             receipts.
+//             receipts; an owed app-state read waits for what came since.
 //   Keys      a reaction goes to the LID the message came from, with the
 //             key it came with; "delete for me" tells our devices to drop
 //             the media too (deleteMedia, read back from the app-state
-//             patch the server got).
+//             patch the server got); a broadcast-list message is answered
+//             in the sender's chat.
 //   Prefetch  an expired link fails at once without a request; a link gone
 //             from the CDN asks the phone only when the person asked.
 //   Transfers download progress; a cancel stops a download (499).
 //   Profile   a picture whose body broke off is not kept; the kept one at
 //             once; a picture query that stays unanswered keeps the old
-//             face (10 s); the about from WhatsApp, kept on the card.
+//             face (10 s); the about from WhatsApp, kept on the card; an
+//             unanswered about gives up soon; our set name stands in only
+//             until the creds change.
 //   Presence  a group's "N online".
 //   Probe     a resume on a dead connection: it ends within ~10 s and the
 //             next one opens; an answered probe changes nothing.
 //   Stickers  a favorite kept, fetched, listed, taken back; the snapshots
 //             read once: the favorites only - a "delete chat" and an
-//             "archive" in them change nothing.
-//   Wipe      an owed wipe left by a killed run is finished by the next
-//             one's constructor; a store.db that cannot be emptied (a
-//             damaged page) is replaced and the wipe ends.
+//             "archive" in them change nothing; a failed snapshot query
+//             counts as a try.
+//   Wipe      an owed wipe left by a killed run is finished by the loop of
+//             the next one, before it connects (not in its constructor); a
+//             marker that cannot be removed keeps the wipe owed; a
+//             store.db that cannot be emptied (a damaged page) is replaced
+//             and the wipe ends.
 #include "fake_wa_server.h"
 #include "net_test_util.h"
 
@@ -62,6 +72,8 @@
 #include <sqlite3.h>
 #include <yyjson.h>
 
+#include <windows.h>  // after WAProto.pb.h (client.h): winnt.h's DELETE
+
 namespace fs = std::filesystem;
 using namespace std::chrono_literals;
 
@@ -76,6 +88,16 @@ class ActionsTestAccess {
   }
   static void onSticker(Client& c, const wa::StickerActionUpdate& u) { c.onSticker(u); }
   static void readFavoriteSnapshots(Client& c, Socket& s) { c.readFavoriteSnapshots(s); }
+  // The name we set, as updateProfile leaves it when the creds lag behind
+  // (their own patch not applied yet): `was` what they said then.
+  static void setOwnName(Client& c, const std::string& name, const std::string& was, const std::string& of) {
+    std::lock_guard<std::mutex> lk(c.selfMtx_);
+    c.ownName_ = name;
+    c.ownNameWas_ = was;
+    c.ownNameOf_ = of;
+  }
+  static void rememberSelf(Client& c, const std::optional<wa::auth::Me>& me) { c.rememberSelf(me); }
+  static void clearIngestState(Client& c) { c.clearIngestState(); }
 };
 
 }  // namespace wacore
@@ -456,6 +478,48 @@ std::string stickerRequest(const std::string& chat, const fs::path& file) {
   return j.take();
 }
 
+// An app-state patch our client uploaded (an iq with a collection's <patch>).
+bool isPatchIq(const BinaryNode& n) {
+  if (n.tag != "iq" || binary::attrOr(n, "xmlns") != "w:sync:app:state") return false;
+  const BinaryNode* sync = binary::getChild(n, "sync");
+  const BinaryNode* coll = sync ? binary::getChild(*sync, "collection") : nullptr;
+  return coll && binary::getChild(*coll, "patch");
+}
+
+// Its mutations, decoded with our app-state key.
+std::vector<wa::utils::ChatMutation> patchMutations(const BinaryNode& iq, const std::string& keyId, const Bytes& keyData) {
+  const BinaryNode* coll = binary::getChild(*binary::getChild(iq, "sync"), "collection");
+  const Bytes& patchBytes = std::get<Bytes>(binary::getChild(*coll, "patch")->content);
+  proto::SyncdPatch patch;
+  EXPECT_TRUE(patch.ParseFromArray(patchBytes.data(), static_cast<int>(patchBytes.size())));
+  const wa::utils::AppStateKeyFetcher getKey = [&](const std::string& id) -> std::optional<proto::Message_AppStateSyncKeyData> {
+    if (id != keyId) return std::nullopt;
+    proto::Message_AppStateSyncKeyData d;
+    d.set_keydata(std::string(keyData.begin(), keyData.end()));
+    return d;
+  };
+  std::vector<wa::utils::ChatMutation> mutations;
+  (void)wa::utils::decodeSyncdPatch(patch, binary::attrOr(*coll, "name"), wa::utils::LTHashState{}, getKey,
+                                    [&](const wa::utils::ChatMutation& m) { mutations.push_back(m); }, false);
+  return mutations;
+}
+
+// The stickers table as it is: key -> (ts, state).
+std::map<std::string, std::pair<int64_t, int>> stickerRows(const fs::path& dir) {
+  std::map<std::string, std::pair<int64_t, int>> rows;
+  sqlite3* db = nullptr;
+  if (sqlite3_open_v2(wacore::pathToUtf8(dir / "store.db").c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
+    sqlite3_stmt* st = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT key, ts, state FROM stickers", -1, &st, nullptr) == SQLITE_OK)
+      while (sqlite3_step(st) == SQLITE_ROW)
+        rows[reinterpret_cast<const char*>(sqlite3_column_text(st, 0))] = {sqlite3_column_int64(st, 1),
+                                                                           sqlite3_column_int(st, 2)};
+    sqlite3_finalize(st);
+  }
+  sqlite3_close(db);
+  return rows;
+}
+
 // Serves one body slowly (8 KiB every 20 ms): a download a cancel can catch.
 class SlowServer {
  public:
@@ -685,6 +749,131 @@ TEST(Outbox, ACancelledOrVanishedFileNeverGoes) {
   c.stop();
 }
 
+// Review: "delete for everyone" while the text is being sent (the device
+// lookup of a new contact on a slow link: seconds). It cannot be stopped
+// any more - a cancel says so (false) - and it is not taken for unsent: the
+// delete waits for the send, and the revoke goes after it. Before, the
+// message went out and no revoke ever followed.
+TEST(Outbox, ADeleteForEveryoneDuringItsSendRevokesIt) {
+  Rig rig;
+  std::atomic<bool> armed{false}, inLookup{false};
+  rig.extra = [&](const BinaryNode& n) -> std::optional<std::vector<BinaryNode>> {
+    if (armed && asksAbout(n, kPeer) && !inLookup.exchange(true)) std::this_thread::sleep_for(1500ms);
+    return std::nullopt;  // then answered as usual
+  };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  armed = true;
+  Doc sent(c.sendText(In(R"({"chat":")" + kPeer + R"(","text":"oops"})")));
+  const std::string id = str(sent.root(), "id");
+  ASSERT_TRUE(waitUntil([&] { return inLookup.load(); }, 10s));
+  EXPECT_FALSE(c.cancelTransfer(kPeer, id));
+  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"forEveryone":true})"));
+  auto stanza = rig.message(id, 5s);
+  ASSERT_TRUE(stanza);
+  EXPECT_EQ(rig.peer.open(*stanza, kPeer, kMe).extendedtextmessage().text(), "oops");
+  auto revoke = rig.server.waitForNode(
+      [&](const BinaryNode& n) { return n.tag == "message" && binary::attrOr(n, "id") != id; }, 10s);
+  ASSERT_TRUE(revoke);
+  const proto::Message r = rig.peer.open(*revoke, kPeer, kMe);
+  ASSERT_TRUE(r.has_protocolmessage());
+  EXPECT_EQ(r.protocolmessage().type(), proto::Message_ProtocolMessage_Type_REVOKE);
+  EXPECT_EQ(r.protocolmessage().key().id(), id);
+  EXPECT_TRUE(r.protocolmessage().key().fromme());
+  Doc m(msgJson(c, kPeer, id));
+  EXPECT_EQ(str(m.root(), "kind"), "deleted");
+  EXPECT_EQ(c.store().outboxRow(kPeer, id)->state, wacore::Store::OutboxSent);
+  c.stop();
+}
+
+// Review: an edit of a message that has not gone out (failed here) sends
+// no edit - nobody has it - and what goes out at the resend is the new text
+// (the outbox kept the old one, the bubble showed the new one).
+TEST(Outbox, AnEditBeforeItWentOutChangesWhatGoes) {
+  Rig rig;
+  std::atomic<bool> refuse{true};
+  rig.extra = [&](const BinaryNode& n) -> std::optional<std::vector<BinaryNode>> {
+    if (refuse && asksAbout(n, kPeer))
+      return std::vector<BinaryNode>{binary::node("error", {{"code", "406"}, {"text", "not-acceptable"}})};
+    return std::nullopt;
+  };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  Doc sent(c.sendText(In(R"({"chat":")" + kPeer + R"(","text":"tpyo"})")));
+  const std::string id = str(sent.root(), "id");
+  ASSERT_TRUE(waitUntil([&] {
+    Doc m(msgJson(c, kPeer, id));
+    return num(m.root(), "status") == 0;
+  }));
+  c.editMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","text":"typo"})"));
+  {
+    Doc m(msgJson(c, kPeer, id));
+    EXPECT_EQ(str(m.root(), "text"), "typo");
+    EXPECT_FALSE(yyjson_is_true(get(m.root(), "edited")));
+    const auto row = c.store().outboxRow(kPeer, id);
+    ASSERT_TRUE(row);
+    EXPECT_EQ(wacore::JsonIn(row->request.c_str()).str("text"), "typo");
+  }
+  refuse = false;
+  c.resend(kPeer, id);
+  auto stanza = rig.message(id);
+  ASSERT_TRUE(stanza);
+  EXPECT_EQ(rig.peer.open(*stanza, kPeer, kMe).extendedtextmessage().text(), "typo");
+  ASSERT_TRUE(waitUntil([&] { return c.store().outboxRow(kPeer, id)->state == wacore::Store::OutboxSent; }));
+  std::this_thread::sleep_for(500ms);
+  std::lock_guard<std::mutex> lk(rig.server.mtx_);
+  EXPECT_EQ(std::count_if(rig.server.received.begin(), rig.server.received.end(),
+                          [](const BinaryNode& n) { return n.tag == "message"; }),
+            1);  // the message, no edit
+}
+
+// Review: a send cut off once it was going out (the connection dropped in
+// its relay) may have reached them: "delete for everyone" and an edit then
+// need the connection (the revoke, the edit) - offline they change nothing,
+// it goes at the next open. "Delete for me" takes it: never sent again.
+TEST(Outbox, ASendCutOffAsItWentOutMayHaveReachedThem) {
+  Rig rig;
+  std::atomic<int> lookups{0};
+  rig.server.closeHook = [&](const BinaryNode& n) { return asksAbout(n, kPeer) && ++lookups == 1; };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  Doc sent(c.sendText(In(R"({"chat":")" + kPeer + R"(","text":"maybe"})")));
+  const std::string id = str(sent.root(), "id");
+  ASSERT_TRUE(waitUntil([&] {
+    const auto row = c.store().outboxRow(kPeer, id);
+    return row && wacore::act::maybeSent(*row);
+  }, 10s));
+  c.stop();  // offline from here (before the next connection's open)
+  EXPECT_THROW(
+      c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"forEveryone":true})")),
+      std::runtime_error);
+  EXPECT_THROW(c.editMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","text":"x"})")),
+               std::runtime_error);
+  {
+    const auto row = c.store().outboxRow(kPeer, id);
+    ASSERT_TRUE(row);
+    EXPECT_TRUE(wacore::act::maybeSent(*row));
+    EXPECT_EQ(wacore::JsonIn(row->request.c_str()).str("text"), "maybe");
+    Doc m(msgJson(c, kPeer, id));
+    EXPECT_EQ(str(m.root(), "text"), "maybe");
+  }
+  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"ts":1})"));
+  EXPECT_EQ(msgJson(c, kPeer, id), "null");
+  EXPECT_FALSE(c.store().outboxRow(kPeer, id));
+  const size_t m = w.mark();
+  c.start();
+  ASSERT_GE(w.state("open", m), 0);
+  std::this_thread::sleep_for(1s);
+  EXPECT_EQ(rig.messages(id), 0);
+  c.stop();
+}
+
 // ================================================================== Receipts
 
 // Read while offline: no count at once; the receipts go at the open, to the
@@ -727,6 +916,55 @@ TEST(Receipts, ACountFromHistoryGetsItsReceipts) {
   auto receipt = rig.server.waitForNode(isReadReceipt);
   ASSERT_TRUE(receipt);
   EXPECT_EQ(receiptIds(*receipt), (std::set<std::string>{"H2", "H3"}));
+  c.stop();
+}
+
+// Review: the app-state read owed by a read made offline ("marked unread"
+// here) does not go while messages that came since are unread - it would
+// mark them read on the phone and, by its echo, here. It goes with the next
+// read of the chat, up to the message read then.
+TEST(Receipts, AnOwedAppStateReadWaitsForWhatCameSince) {
+  const std::string keyId = wa::base64Encode(Bytes{0, 0, 0, 0, 0, 3});
+  const Bytes keyData = patterned(32, 4);
+  Rig rig(keyId, keyData);
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.store().putMessage(incoming(kPeer, "OLD", 1700000000, kPeer), false);
+  wacore::ChatPatch p;
+  p.jid = kPeer;
+  p.markedUnread = true;  // on the phone
+  c.store().upsertChat(p);
+  c.markRead(kPeer);  // tapped while still connecting: the app-state read owed
+  ASSERT_EQ(c.store().owedChats().size(), 1u);
+  ASSERT_TRUE(c.store().owedChats()[0].appState);
+  c.store().putMessage(incoming(kPeer, "NEW", 1700000100, kPeer), true);  // from the offline queue
+  ASSERT_EQ(c.store().unreadCount(kPeer), 1);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  // afterOpenActions went by (the owed things, then the stickers' snapshots).
+  ASSERT_TRUE(waitUntil([&] { return !c.store().kvGet("stickers.tries").empty(); }, 15s));
+  std::this_thread::sleep_for(300ms);
+  {
+    std::lock_guard<std::mutex> lk(rig.server.mtx_);
+    EXPECT_EQ(std::count_if(rig.server.received.begin(), rig.server.received.end(), isPatchIq), 0);
+  }
+  EXPECT_EQ(c.store().unreadCount(kPeer), 1);
+  ASSERT_EQ(c.store().owedChats().size(), 1u);
+  EXPECT_TRUE(c.store().owedChats()[0].appState);
+
+  c.markRead(kPeer);  // read now: up to NEW
+  auto iq = rig.server.waitForNode(isPatchIq);
+  ASSERT_TRUE(iq);
+  const auto mutations = patchMutations(*iq, keyId, keyData);
+  ASSERT_EQ(mutations.size(), 1u);
+  ASSERT_GE(mutations[0].index.size(), 2u);
+  EXPECT_EQ(mutations[0].index[0], "markChatAsRead");
+  const proto::SyncActionValue& v = mutations[0].syncAction.value();
+  ASSERT_TRUE(v.has_markchatasreadaction());
+  EXPECT_TRUE(v.markchatasreadaction().read());
+  ASSERT_EQ(v.markchatasreadaction().messagerange().messages_size(), 1);
+  EXPECT_EQ(v.markchatasreadaction().messagerange().messages(0).key().id(), "NEW");
+  ASSERT_TRUE(waitUntil([&] { return c.store().owedChats().empty(); }));
   c.stop();
 }
 
@@ -798,6 +1036,44 @@ TEST(Keys, DeleteForMeTellsOurDevicesToDropTheMedia) {
   EXPECT_EQ(mutations[0].index[0], "deleteMessageForMe");
   EXPECT_EQ(mutations[0].index[1], kPeerLid);
   EXPECT_EQ(mutations[0].index[2], "GONE1");
+  c.stop();
+}
+
+// Review: a message someone sent us through their broadcast list (its key:
+// the list, the sender as participant; stored in the chat with them). A
+// reaction goes to that chat - not to <list>@broadcast, which nobody gets -
+// and "delete for me" names it there for our devices.
+TEST(Keys, ABroadcastListMessageIsAnsweredInTheSendersChat) {
+  const std::string keyId = wa::base64Encode(Bytes{0, 0, 0, 0, 0, 5});
+  const Bytes keyData = patterned(32, 6);
+  const std::string list = "1696871234@broadcast";
+  Rig rig(keyId, keyData);
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.store().putMessage(incoming(kPeer, "BL1", 1700000000, list, kPeer), false);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  c.sendReaction(In(R"({"chat":")" + kPeer + R"(","id":"BL1","fromMe":false,"emoji":"+"})"));
+  auto stanza = rig.server.waitForNode([](const BinaryNode& n) {
+    return n.tag == "message" && binary::attrOr(n, "type") == "reaction";
+  });
+  ASSERT_TRUE(stanza);
+  EXPECT_EQ(binary::attrOr(*stanza, "to"), kPeer);
+  const proto::Message got = rig.peer.open(*stanza, kPeer, kMe);
+  ASSERT_TRUE(got.has_reactionmessage());
+  EXPECT_EQ(got.reactionmessage().key().remotejid(), kPeer);
+  EXPECT_EQ(got.reactionmessage().key().id(), "BL1");
+  EXPECT_EQ(got.reactionmessage().key().participant(), "");
+
+  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":"BL1","fromMe":false,"ts":1700000000})"));
+  auto iq = rig.server.waitForNode(isPatchIq);
+  ASSERT_TRUE(iq);
+  const auto mutations = patchMutations(*iq, keyId, keyData);
+  ASSERT_EQ(mutations.size(), 1u);
+  ASSERT_GE(mutations[0].index.size(), 3u);
+  EXPECT_EQ(mutations[0].index[0], "deleteMessageForMe");
+  EXPECT_EQ(mutations[0].index[1], kPeer);
+  EXPECT_EQ(mutations[0].index[2], "BL1");
   c.stop();
 }
 
@@ -1060,6 +1336,90 @@ TEST(Profile, TheAboutFromWhatsApp) {
   c.stop();
 }
 
+// Review: an about nobody answers (a person's usync status, a group's
+// metadata) gives up after the short wait (avatarQueryMs; 10 s in the app),
+// not BaileysCPP's 60 s: it runs on one of the two avatar workers.
+TEST(Profile, AnUnansweredAboutGivesUpSoon) {
+  Rig rig;
+  rig.opts.avatarQueryMs = 1500;
+  rig.server.ignoreHook = [](const BinaryNode& n) {
+    if (n.tag != "iq") return false;
+    if (binary::attrOr(n, "xmlns") == "w:g2" && binary::attrOr(n, "to") == kGroup) return true;
+    const BinaryNode* usync = binary::getChild(n, "usync");
+    const BinaryNode* query = usync ? binary::getChild(*usync, "query") : nullptr;
+    return binary::attrOr(n, "xmlns") == "usync" && query && binary::getChild(*query, "status");
+  };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  for (const std::string& jid : {kPeer, kGroup}) {
+    const auto start = std::chrono::steady_clock::now();
+    int status = 0;
+    try {
+      c.about(jid);
+      ADD_FAILURE() << jid << ": answered";
+    } catch (const wa::WaError& e) {
+      status = e.statusCode;
+    }
+    const auto took = std::chrono::steady_clock::now() - start;
+    EXPECT_EQ(status, 408) << jid;
+    EXPECT_GE(took, 1s) << jid;
+    EXPECT_LT(took, 8s) << jid;
+  }
+  c.stop();
+}
+
+// Review: the name we set stands in for the creds' only while they still
+// say what they said then: a newer name there wins - the creds caught up
+// as WhatsApp keeps it (trimmed), or it was changed on the phone - and it
+// is the set account's only (another account, a wipe drop it).
+TEST(Profile, OurNameStandsInOnlyUntilTheCredsChange) {
+  const std::string keyId = wa::base64Encode(Bytes{0, 0, 0, 0, 0, 8});
+  const Bytes keyData = patterned(32, 8);
+  Rig rig(keyId, keyData);
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  auto name = [&] {
+    Doc me(c.me());
+    return str(me.root(), "name");
+  };
+  auto credsName = [&](const std::string& n) {
+    ActionsTestAccess::socket(c)->updateCreds([&](wa::auth::AuthCreds& cr) { cr.me->name = n; });
+  };
+  c.updateProfile(In(R"({"name":"Ann "})"));  // through app state (BaileysCPP applies its own patch)
+  EXPECT_EQ(name(), "Ann ");
+
+  // Set while the creds lagged ("Test" then): it stands in...
+  credsName("Test");
+  ActionsTestAccess::setOwnName(c, "Ann ", "Test", kOwn);
+  EXPECT_EQ(name(), "Ann ");
+  EXPECT_EQ(name(), "Ann ");
+  // ... until they change: caught up, as WhatsApp keeps it.
+  credsName("Ann");
+  EXPECT_EQ(name(), "Ann");
+  credsName("Test");
+  EXPECT_EQ(name(), "Test");  // dropped for good
+  // Renamed on the phone meanwhile.
+  ActionsTestAccess::setOwnName(c, "Bob", "Test", kOwn);
+  EXPECT_EQ(name(), "Bob");
+  credsName("Anna");
+  EXPECT_EQ(name(), "Anna");
+  // Another account linked in this run; a wipe.
+  ActionsTestAccess::setOwnName(c, "Bob", "Anna", kOwn);
+  ActionsTestAccess::rememberSelf(c, wa::auth::Me{.id = "15550001111:3@s.whatsapp.net", .name = "Other"});
+  EXPECT_EQ(name(), "Anna");
+  ActionsTestAccess::setOwnName(c, "Bob", "Anna", kOwn);
+  ActionsTestAccess::clearIngestState(c);
+  EXPECT_EQ(name(), "Anna");
+  // Set for another account than the one connected: not ours.
+  ActionsTestAccess::setOwnName(c, "Bob", "Anna", "15550001111@s.whatsapp.net");
+  EXPECT_EQ(name(), "Anna");
+  c.stop();
+}
+
 // ================================================================== Presence
 
 TEST(Presence, AGroupsMembersOnline) {
@@ -1256,10 +1616,17 @@ TEST(Stickers, TheSnapshotsAreReadOnceForTheFavoritesOnly) {
   ASSERT_TRUE(s);
   ActionsTestAccess::readFavoriteSnapshots(c, *s);  // read again: the same, nothing else
   EXPECT_EQ(reads, 2);
-  const auto todo = c.store().stickersToFetch(true);
-  ASSERT_EQ(todo.size(), 1u);
-  EXPECT_EQ(todo[0].key, "BBB");
-  EXPECT_EQ(todo[0].ts, 1700000000000);
+  // BBB only, marked when the phone marked it; its fetch at the open found
+  // nothing on the CDN (404): gone - not fetched again at every open.
+  ASSERT_TRUE(waitUntil([&] {
+    const auto rows = stickerRows(rig.dir);
+    return rows.count("BBB") && rows.at("BBB").second != wacore::Store::StickerPending;
+  }, 10s));
+  const auto rows = stickerRows(rig.dir);
+  ASSERT_EQ(rows.size(), 1u);
+  EXPECT_EQ(rows.at("BBB").first, 1700000000000);
+  EXPECT_EQ(rows.at("BBB").second, wacore::Store::StickerGone);
+  EXPECT_TRUE(c.store().stickersToFetch(true).empty());
   // Nothing else of the snapshots applied: the chat is there, not archived.
   EXPECT_TRUE(c.store().chatExists(kPeer));
   Doc chat(c.store().chatJson(kPeer));
@@ -1268,11 +1635,43 @@ TEST(Stickers, TheSnapshotsAreReadOnceForTheFavoritesOnly) {
   c.stop();
 }
 
+// Review: the snapshots' query failing (an error answer here; or a blob
+// that does not come) counts as a try too - read again at the next open,
+// the third try the last - not again at every open for ever.
+TEST(Stickers, ASnapshotReadThatFailsCountsAsATry) {
+  Rig rig;
+  std::atomic<int> reads{0};
+  rig.extra = [&](const BinaryNode& n) -> std::optional<std::vector<BinaryNode>> {
+    if (binary::attrOr(n, "xmlns") != "w:sync:app:state" || !binary::getChild(n, "sync")) return std::nullopt;
+    ++reads;
+    return std::vector<BinaryNode>{binary::node("error", {{"code", "500"}, {"text", "internal-server-error"}})};
+  };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  ASSERT_TRUE(waitUntil([&] { return c.store().kvGet("stickers.tries") == "1"; }, 15s));
+  EXPECT_NE(c.store().kvGet("stickers.synced"), "1");
+  auto s = ActionsTestAccess::socket(c);
+  ASSERT_TRUE(s);
+  ActionsTestAccess::readFavoriteSnapshots(c, *s);  // the next open's try
+  EXPECT_EQ(c.store().kvGet("stickers.tries"), "2");
+  EXPECT_NE(c.store().kvGet("stickers.synced"), "1");
+  ActionsTestAccess::readFavoriteSnapshots(c, *s);  // the last
+  EXPECT_EQ(c.store().kvGet("stickers.tries"), "3");
+  EXPECT_EQ(c.store().kvGet("stickers.synced"), "1");
+  EXPECT_EQ(reads, 3);
+  c.stop();
+}
+
 // ====================================================================== Wipe
 
-// A wipe that began and was never finished (the app killed): the next run's
-// constructor finishes it before anything connects, and says logged_out.
-TEST(Wipe, AnOwedWipeIsFinishedByTheNextRun) {
+// A wipe that began and was never finished (the app killed): owed. Review:
+// not done in the constructor (wa_client_create runs on the app's window
+// thread at launch, and a long wipe there got the app killed by WP8.1 at
+// every launch) - the account is not registered meanwhile, and the loop
+// finishes it first, before anything connects, and says logged_out.
+TEST(Wipe, AnOwedWipeIsFinishedByTheLoopBeforeItConnects) {
   Rig rig;
   {
     wacore::Store s(rig.dir / "store.db");
@@ -1287,14 +1686,63 @@ TEST(Wipe, AnOwedWipeIsFinishedByTheNextRun) {
   ASSERT_TRUE(wacore::act::writeWipeMarker(rig.dir / "wipe.owed", marker));
   wacore::Client c(rig.dir, rig.opts);
   Watcher w(c);
-  const int out = w.state("logged_out", 0, 5s);
+  // Created: nothing wiped yet, but nobody is registered.
+  EXPECT_FALSE(c.registered());
+  EXPECT_EQ(c.me(), "null");
+  EXPECT_TRUE(fs::exists(rig.dir / "wipe.owed"));
+  EXPECT_TRUE(fs::exists(rig.dir / "media" / "x" / "photo.jpg"));
+  EXPECT_LT(w.state("logged_out", 0, 300ms), 0);
+  c.start();
+  const int out = w.state("logged_out", 0, 10s);
   ASSERT_GE(out, 0);
+  EXPECT_EQ(rig.server.connections, 0);  // before anything connected
   EXPECT_EQ(w.at(out).error, "logout");
   EXPECT_EQ(w.at(out).reason, 401);
   EXPECT_EQ(c.store().chatsJson(false, 0, 0, ""), "[]");
   EXPECT_FALSE(c.registered());
   EXPECT_FALSE(fs::exists(rig.dir / "wipe.owed"));
   EXPECT_FALSE(fs::exists(rig.dir / "media"));
+  // Then a new registration (through its handshake before the stop: the
+  // BaileysCPP shutdown race, see AStoreThatCannotBeEmptiedIsReplaced).
+  EXPECT_GE(w.find([](const Event& e) { return e.type == "qr"; }, static_cast<size_t>(out), 15s), 0);
+  c.stop();
+}
+
+// Review: a marker that cannot be removed after the wipe (another program
+// holds it a while) keeps the wipe owed - wiped again after the backoff,
+// nothing connected meanwhile - instead of being left to wipe whichever
+// account is linked by the next start. Let go, the wipe ends.
+TEST(Wipe, AMarkerThatCannotBeRemovedKeepsTheWipeOwed) {
+  Rig rig;
+  {
+    wacore::Store s(rig.dir / "store.db");
+    s.putMessage(incoming(kPeer, "OLD", 1700000000, kPeer), true);
+  }
+  wacore::act::WipeMarker marker;
+  marker.reason = 401;
+  const fs::path file = rig.dir / "wipe.owed";
+  ASSERT_TRUE(wacore::act::writeWipeMarker(file, marker));
+  HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+  ASSERT_NE(held, INVALID_HANDLE_VALUE);
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  const int waiting = w.state("waiting", 0, 10s);
+  ASSERT_GE(waiting, 0);
+  EXPECT_NE(w.at(waiting).error.find("marker"), std::string::npos) << w.at(waiting).error;
+  EXPECT_LT(w.state("logged_out", 0, 300ms), 0);
+  EXPECT_EQ(rig.server.connections, 0);
+  EXPECT_FALSE(c.registered());
+  EXPECT_TRUE(fs::exists(file));
+  CloseHandle(held);
+  const int out = w.state("logged_out", 0, 15s);
+  ASSERT_GE(out, 0);
+  EXPECT_EQ(w.at(out).reason, 401);
+  EXPECT_FALSE(fs::exists(file));
+  EXPECT_EQ(c.store().chatsJson(false, 0, 0, ""), "[]");
+  EXPECT_GE(w.find([](const Event& e) { return e.type == "qr"; }, static_cast<size_t>(out), 15s), 0);
+  c.stop();
 }
 
 // A torn marker (the write did not finish) wipes nothing.
@@ -1312,7 +1760,8 @@ TEST(Wipe, ATornMarkerWipesNothing) {
 }
 
 // The wipe could not empty store.db (a full disk): the marker stays - the
-// next run (here the disk has room) finishes it in its constructor.
+// next run (here the disk has room) finishes it in its loop, before it
+// connects.
 TEST(Wipe, AWipeOwedAcrossARestart) {
   Rig rig;
   {
@@ -1332,11 +1781,17 @@ TEST(Wipe, AWipeOwedAcrossARestart) {
   ASSERT_TRUE(fs::exists(rig.dir / "wipe.owed"));
   wacore::Client next(rig.dir, rig.opts);
   Watcher w(next);
-  const int out = w.state("logged_out", 0, 5s);
+  EXPECT_FALSE(next.registered());
+  const int connections = rig.server.connections;
+  next.start();
+  const int out = w.state("logged_out", 0, 10s);
   ASSERT_GE(out, 0);
+  EXPECT_EQ(rig.server.connections, connections);  // before it connected
   EXPECT_EQ(w.at(out).reason, 401);
   EXPECT_EQ(next.store().chatsJson(false, 0, 0, ""), "[]");
   EXPECT_FALSE(fs::exists(rig.dir / "wipe.owed"));
+  EXPECT_GE(w.find([](const Event& e) { return e.type == "qr"; }, static_cast<size_t>(out), 15s), 0);
+  next.stop();
 }
 
 // ====================================================================== C API

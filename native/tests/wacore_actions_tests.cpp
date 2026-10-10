@@ -4,16 +4,20 @@
 // the replacement of a store.db that cannot be wiped.
 //
 //   ActionsRules  stored keys (LID kept, a history group author put in),
-//                 pending rows, what a send failure leaves, sticker actions,
-//                 WebP headers, media-link expiry, the progress throttle,
-//                 stale partial files, the owed-wipe marker.
+//                 the action key of a broadcast-list message, pending rows,
+//                 the outbox requests rewritten by an edit, what a send
+//                 failure leaves, sticker actions, WebP headers, media-link
+//                 expiry, the progress throttle, stale partial files, the
+//                 owed-wipe marker.
 //   ActionsStore  a v5 store (as stage 1 wrote it) migrated to v6 in place;
 //                 the pending row and its outbox entry through echo, sent,
 //                 failed, resend and prune; receipts owed until sent (counts
 //                 from history, "marked unread", a read on the phone); the
-//                 stickers table and the sticker panel; groups in common by
-//                 number and by LID; deletes taking their outbox entries;
-//                 recreate().
+//                 stickers table and the sticker panel, failed favorites
+//                 tried a few times; groups in common by number and by LID;
+//                 deletes taking their outbox entries; an unsent message's
+//                 edit in the outbox; recreate(), and never the old file
+//                 again.
 #include <gtest/gtest.h>
 #include <sqlite3.h>
 #include <yyjson.h>
@@ -208,6 +212,78 @@ TEST(ActionsRules, StoredKeyFallsBackWithoutAProto) {
   proto::WebMessageInfo noId;
   noId.mutable_key()->set_remotejid(kLidA);
   EXPECT_EQ(act::storedKey(noId.SerializeAsString(), fallback).remoteJid, kA);
+}
+
+// Review: a message someone sent us through their broadcast list is stored
+// in the chat with them, but its key names the list. A reaction, "delete for
+// me" or the app state's last message go to the chat it is in (the list is
+// no chat anyone answers in) - not to <list>@broadcast. Ours to a list, the
+// status broadcast, groups and LIDs keep their stored key.
+TEST(ActionsRules, ActionKeyOfABroadcastListMessage) {
+  wa::WAMessageKey fallback;
+  fallback.remoteJid = kA;
+  fallback.id = "B1";
+  const MessageRow r = incoming(kA, "B1", 1700000000, "1696871234@broadcast", kA);
+  const wa::WAMessageKey stored = act::storedKey(r.proto, fallback);
+  ASSERT_EQ(stored.remoteJid, "1696871234@broadcast");
+  const wa::WAMessageKey k = act::actionKey(stored, kA);
+  EXPECT_EQ(k.remoteJid, kA);
+  EXPECT_EQ(k.participant, "");
+  EXPECT_EQ(k.id, "B1");
+  EXPECT_FALSE(k.fromMe);
+
+  wa::WAMessageKey ours = stored;
+  ours.fromMe = true;
+  EXPECT_EQ(act::actionKey(ours, "1696871234@broadcast").remoteJid, "1696871234@broadcast");
+  wa::WAMessageKey status = stored;
+  status.remoteJid = "status@broadcast";
+  EXPECT_EQ(act::actionKey(status, kA).remoteJid, "status@broadcast");
+  EXPECT_EQ(act::actionKey(act::storedKey(incoming(kA, "L1", 1, kLidA).proto, fallback), kA).remoteJid, kLidA);
+  wa::WAMessageKey g;
+  g.remoteJid = kG;
+  g.participant = kB;
+  EXPECT_EQ(act::actionKey(g, kG).participant, kB);
+}
+
+// Review: an edit of ours before it went out changes what goes - the
+// outbox request with the new text (a file's caption), all else kept.
+TEST(ActionsRules, RevisedRequestKeepsAllButTheText) {
+  const std::string text = act::textRequest(kA, "typo", "Q1", {kB});
+  wacore::JsonIn t(text.c_str());
+  const std::string revised = act::revisedRequest("text", text, "fixed");
+  wacore::JsonIn r(revised.c_str());
+  EXPECT_EQ(r.str("text"), "fixed");
+  EXPECT_EQ(r.str("chat"), kA);
+  EXPECT_EQ(r.str("quotedId"), "Q1");
+  EXPECT_EQ(r.strings("mentions"), std::vector<std::string>{kB});
+
+  wacore::JsonIn in(R"({"kind":"video","path":"C:\\f.mp4","caption":"old","mime":"video/mp4","thumbPath":"C:\\t.jpg",)"
+                    R"("width":640,"height":360,"seconds":7,"gif":true,"waveform":"AQID"})");
+  const std::string media = act::mediaRequest(kA, act::mediaAsk(in), "Q2");
+  const std::string revisedMedia = act::revisedRequest("video", media, "new caption");
+  const act::MediaAsk before = act::mediaAsk(wacore::JsonIn(media.c_str()));
+  const wacore::JsonIn after(revisedMedia.c_str());
+  const act::MediaAsk m = act::mediaAsk(after);
+  EXPECT_EQ(m.caption, "new caption");
+  EXPECT_EQ(m.path, before.path);
+  EXPECT_EQ(m.kind, "video");
+  EXPECT_EQ(m.mime, "video/mp4");
+  EXPECT_EQ(m.thumbPath, "C:\\t.jpg");
+  EXPECT_EQ(m.width, 640u);
+  EXPECT_EQ(m.height, 360u);
+  EXPECT_EQ(m.seconds, 7u);
+  EXPECT_TRUE(m.gif);
+  EXPECT_EQ(m.waveform, (wa::Bytes{1, 2, 3}));
+  EXPECT_EQ(after.str("quotedId"), "Q2");
+  EXPECT_EQ(after.str("chat"), kA);
+
+  Store::OutboxRow row;
+  row.state = Store::OutboxQueued;
+  EXPECT_FALSE(act::maybeSent(row));
+  row.error = act::kMaybeSent;
+  EXPECT_TRUE(act::maybeSent(row));
+  row.state = Store::OutboxFailed;
+  EXPECT_FALSE(act::maybeSent(row));
 }
 
 TEST(ActionsRules, PendingRows) {
@@ -805,6 +881,98 @@ TEST(ActionsStore, FavoriteStickersAndThePanel) {
   s.putSticker(f);
   s.wipe();
   EXPECT_TRUE(s.stickersToFetch(true).empty());
+}
+
+// Review: a favorite whose fetch keeps failing is not fetched at every open
+// for ever - three tries at the opens after the first failure; one gone
+// from the CDN never again by itself; a new media key starts over.
+TEST(ActionsStore, FailedFavoritesAreTriedAFewTimes) {
+  Store s(testDir() / "store.db");
+  Store::StickerRow f;
+  f.key = "OLD";
+  f.directPath = "/v/OLD";
+  f.mediaKey = wa::Bytes(32, 1);
+  f.ts = 10;
+  s.putSticker(f);
+  Store::StickerRow g = f;
+  g.key = "GONE";
+  s.putSticker(g);
+  s.setStickerFile("OLD", Store::StickerFailed, "");  // the first try (as it came)
+  s.setStickerFile("GONE", Store::StickerGone, "");
+  for (int open = 1; open <= Store::kStickerTries; ++open) {
+    const auto todo = s.stickersToFetch(true);
+    ASSERT_EQ(todo.size(), 1u) << "open " << open;
+    EXPECT_EQ(todo[0].key, "OLD");
+    s.setStickerFile("OLD", Store::StickerFailed, "");
+  }
+  EXPECT_TRUE(s.stickersToFetch(true).empty());
+  EXPECT_TRUE(s.stickersToFetch(false).empty());
+  // Marked again with another key (a new link): both start over.
+  f.mediaKey = wa::Bytes(32, 2);
+  s.putSticker(f);
+  g.mediaKey = wa::Bytes(32, 3);
+  s.putSticker(g);
+  EXPECT_EQ(s.stickersToFetch(false).size(), 2u);
+  s.setStickerFile("OLD", Store::StickerDone, "C:\\fav-OLD.webp");
+  EXPECT_EQ(s.stickersToFetch(true).size(), 1u);
+}
+
+// Review: an edit of ours before it went out rewrites what goes (not a
+// sent one), and the row is not shown as edited - it goes out as it is.
+TEST(ActionsStore, AnUnsentMessageTakesItsEditInTheOutbox) {
+  Store s(testDir() / "store.db");
+  Store::OutboxRow out;
+  out.chat = kA;
+  out.id = "E1";
+  out.kind = "text";
+  out.ts = 1800000000;
+  out.request = act::textRequest(kA, "typo", "", {});
+  s.putPending(act::pendingText(kA, "E1", 1800000000, "typo", {}, "", false), "", out);
+  const std::string fixed = act::revisedRequest("text", out.request, "fixed");
+  EXPECT_TRUE(s.reviseOutbox(kA, "E1", fixed));
+  EXPECT_EQ(s.outboxRow(kA, "E1")->request, fixed);
+  ASSERT_TRUE(s.editMessage(kA, "E1", "text", "fixed", nullptr, false));
+  {
+    Doc m(s.messageJson(kA, "E1"));
+    EXPECT_EQ(str(m.root(), "text"), "fixed");
+    EXPECT_FALSE(flag(m.root(), "edited"));
+  }
+  s.setOutboxState(kA, "E1", Store::OutboxSent);
+  EXPECT_FALSE(s.reviseOutbox(kA, "E1", out.request));  // gone out: edited by an edit
+  EXPECT_EQ(s.outboxRow(kA, "E1")->request, fixed);
+  ASSERT_TRUE(s.editMessage(kA, "E1", "text", "again"));
+  Doc m(s.messageJson(kA, "E1"));
+  EXPECT_TRUE(flag(m.root(), "edited"));
+  EXPECT_FALSE(s.reviseOutbox(kA, "NONE", fixed));
+}
+
+// Review: recreate() never opens the old store.db again as the new store.
+// Held by another program (no FILE_SHARE_DELETE: neither removed nor moved
+// aside), the store in use is an empty one in memory - not the old account
+// - and recreate throws (the wipe stays owed); the next wipe() is the
+// replacement again, and works once the file is let go.
+TEST(ActionsStore, RecreateNeverReopensTheOldFile) {
+  const fs::path dir = testDir();
+  const fs::path file = dir / "store.db";
+  Store s(file);
+  s.putMessage(incoming(kA, "OLD", 100, kA), true);
+  HANDLE held = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING,
+                            FILE_ATTRIBUTE_NORMAL, nullptr);
+  ASSERT_NE(held, INVALID_HANDLE_VALUE);
+  EXPECT_THROW(s.recreate(), wacore::StoreError);
+  EXPECT_EQ(s.chatsJson(false, 0, 10, ""), "[]");  // not the old rows
+  EXPECT_EQ(s.messageJson(kA, "OLD"), "null");
+  EXPECT_THROW(s.wipe(), wacore::StoreError);  // still held: still owed
+  EXPECT_TRUE(fs::exists(file));
+  CloseHandle(held);
+  s.wipe();  // the replacement now
+  EXPECT_EQ(one(file, "SELECT COUNT(*) FROM messages"), 0);
+  s.putMessage(incoming(kA, "NEW", 200, kA), true);
+  Doc m(s.messageJson(kA, "NEW"));
+  EXPECT_EQ(str(m.root(), "id"), "NEW");
+  EXPECT_EQ(one(file, "SELECT COUNT(*) FROM messages WHERE id='NEW'"), 1);  // in the file, not in memory
+  s.wipe();  // and an ordinary wipe again
+  EXPECT_EQ(one(file, "SELECT COUNT(*) FROM messages"), 0);
 }
 
 // Groups in common: the members as the group fetch named them - a number,

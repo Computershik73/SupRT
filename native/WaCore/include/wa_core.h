@@ -97,7 +97,9 @@ WA_API void WA_CALL wa_client_set_foreground(wa_client *client, int foreground, 
  * failure. Blocks up to ~35 s. */
 WA_API int WA_CALL wa_client_logout(wa_client *client);
 /* Whether this device is paired with a phone (creds.registered - not merely
- * the number a pairing-code request writes). */
+ * the number a pairing-code request writes). 0 while a wipe of the account
+ * is owed (one an earlier run began - wa_client_create only notes it, the
+ * connection loop does it first, before connecting, and says logged_out). */
 WA_API int WA_CALL wa_client_is_registered(wa_client *client);
 
 /* Pairing code instead of the QR (digits with country code, at least 7).
@@ -164,9 +166,14 @@ WA_API char *WA_CALL wa_send_text(wa_client *client, const char *request_json, i
 WA_API char *WA_CALL wa_send_media(wa_client *client, const char *request_json, int *len);
 /* {"chat","id","fromMe","sender","emoji"}; emoji "" removes ours. */
 WA_API int WA_CALL wa_send_reaction(wa_client *client, const char *request_json);
-/* {"chat","id","forEveryone":true} */
+/* {"chat","id","forEveryone":true}. Ours not gone out yet: deleted here only
+ * (nothing reached anyone). One being sent is stopped while it can be, and
+ * waited for when it cannot (a text in its relay, a file whose upload is
+ * done: then revoked, or deleted for me on our devices too). */
 WA_API int WA_CALL wa_delete_message(wa_client *client, const char *request_json);
-/* {"chat","id","text"} */
+/* {"chat","id","text"}. Ours not gone out yet (queued, failed): what goes
+ * out is the new text, and no edit is sent; a file still uploading refuses
+ * a new caption. */
 WA_API int WA_CALL wa_edit_message(wa_client *client, const char *request_json);
 /* {"chat","ids":[...],"to":jid} */
 WA_API int WA_CALL wa_forward_messages(wa_client *client, const char *request_json);
@@ -248,10 +255,13 @@ WA_API char *WA_CALL wa_send_sticker(wa_client *client, const char *request_json
 /* A failed message of ours (status 0) sent again, the same id. */
 WA_API int WA_CALL wa_resend(wa_client *client, const char *chat, const char *id);
 /* Stops the download or upload of a message (an upload fails as
- * "cancelled" and is not sent again by itself): 1 stopped, 0 nothing ran. */
+ * "cancelled" and is not sent again by itself): 1 stopped, 0 nothing ran -
+ * or nothing can stop it any more (a text being sent, a file whose upload
+ * is done: the message is going out). */
 WA_API int WA_CALL wa_cancel_transfer(wa_client *client, const char *chat, const char *id);
 /* A person's about (or a group's description) from WhatsApp:
- * {"about","setAt"} (setAt: unix seconds, 0 unknown). */
+ * {"about","setAt"} (setAt: unix seconds, 0 unknown). Waits 10 s for the
+ * answer at most (error 408). */
 WA_API char *WA_CALL wa_get_about(wa_client *client, const char *jid, int *len);
 /* Our profile: {"name"} | {"about"} | {"photo":path} | {"removePhoto":true}. */
 WA_API int WA_CALL wa_update_profile(wa_client *client, const char *request_json);

@@ -60,6 +60,9 @@ struct ClientOptions {
   int storageRetryMs = 10'000;
   // actions: the least time between two progress events of a transfer.
   int progressEveryMs = 250;
+  // actions: how long a query an avatar worker makes (a picture's address,
+  // an about) waits for its answer.
+  int avatarQueryMs = 10'000;
 };
 
 class Client {
@@ -162,13 +165,16 @@ class Client {
   std::string sendSticker(const JsonIn& req);
   // A failed message of ours (status 0) sent again from its outbox entry.
   void resend(const std::string& chat, const std::string& id);
-  // Stops a running download or upload (or a queued upload) of a message:
+  // Stops a running download or upload (or a queued send) of a message:
   // the upload fails as "cancelled" (499) and is not sent again by itself.
-  // False when nothing was running or queued for it.
+  // False when nothing was running or queued for it - or when what runs
+  // cannot be stopped any more: a text being sent, a file whose upload is
+  // done (the message is going out).
   bool cancelTransfer(const std::string& chat, const std::string& id);
   // A person's about (WhatsApp's status text) and when it was set, or a
   // group's description and creation: {"about","setAt"}. Kept for the
-  // contact card (contacts.status).
+  // contact card (contacts.status). Its query waits avatarQueryMs at most
+  // (it runs on an avatar worker): no answer is an error (408).
   std::string about(const std::string& jid);
   // Our own profile: {"name"} | {"about"} | {"photo":path} | {"removePhoto":true}.
   void updateProfile(const JsonIn& req);
@@ -198,16 +204,35 @@ class Client {
   bool outStop_ = false, textWake_ = false, mediaWake_ = false;  // outMtx_
 
   // ---- actions: transfers (progress, cancel)
+  //
+  // A send of ours registers its transfer before it reads its outbox entry
+  // again, and passes its point of no return under transferMtx_: a text
+  // right before it goes, a file once its whole body is up. A cancel, a
+  // delete or an edit decides under the same lock - with no send of the
+  // message running (it waits for one that cannot be stopped any more), or
+  // by the entry a sender reads only after registering - so none of them
+  // takes a message for unsent while it is going out.
   struct Transfer {
     std::atomic<int> cancel{0};  // kCancelPerson, kCancelStop
+    bool send = false;           // an outbox send (else a download); set before it is registered
+    bool upload = false;         // a send of a file
+    std::atomic<bool> committed{false};  // set under transferMtx_: going out, nothing stops it now
   };
   static constexpr int kCancelPerson = 1, kCancelStop = 2;
-  std::shared_ptr<Transfer> beginTransfer(const std::string& chat, const std::string& id);
+  static std::string transferKey(const std::string& chat, const std::string& id) { return chat + "\n" + id; }
+  std::shared_ptr<Transfer> beginTransfer(const std::string& chat, const std::string& id, bool send = false,
+                                          bool upload = false);
   void endTransfer(const std::string& chat, const std::string& id, const std::shared_ptr<Transfer>& t);
   void cancelAllTransfers(int why);
+  // `lk` holds transferMtx_: returns once no send of the message runs. With
+  // `stop`, one that can still be stopped is (and a download of it); one
+  // that cannot is waited for (a text in its relay, a file whose upload is
+  // done: seconds).
+  void settleSend(std::unique_lock<std::mutex>& lk, const std::string& chat, const std::string& id, bool stop);
   // {"type":"progress","chat","id","done","total"}; done -1: it stopped.
   void progressEvent(const std::string& chat, const std::string& id, int64_t done, int64_t total);
   std::mutex transferMtx_;
+  std::condition_variable transferCv_;  // transferMtx_: a transfer ended
   std::map<std::string, std::shared_ptr<Transfer>> transfers_;
 
   // ---- actions: keys, receipts
@@ -237,12 +262,22 @@ class Client {
   void removeChatMedia(const std::string& chat);
 
   // ---- actions: our profile, the probe after a resume
-  std::string ownName_;  // selfMtx_: the name we set, until the creds say it too
+  // selfMtx_: the name we set (Sup's ownName_), shown while the creds still
+  // carry the name they had then (`ownNameWas_`): any other name there is
+  // newer - they caught up (maybe as WhatsApp keeps it, trimmed), or it was
+  // changed again elsewhere. Only for the account it was set on
+  // (`ownNameOf_`); a wipe or another account drops it.
+  std::string ownName_, ownNameWas_, ownNameOf_;
+  void forgetOwnName();
   std::atomic<bool> probing_{false};
   std::atomic<bool> partsSwept_{false};
 
   // ---- actions: the owed wipe across restarts (<data>\wipe.owed)
   std::filesystem::path wipeMarkerFile() const { return dataDir_ / "wipe.owed"; }
+  // The marker gone (a few tries: a scanner may hold it a moment); false
+  // when it is still there - the wipe then stays owed, or the next start
+  // would wipe whichever account is linked by then.
+  bool removeWipeMarker();
   // A wipe whose store.db cannot be emptied for a reason that stays (a
   // damaged page; a full disk is only waited out): the file is replaced by a
   // new, empty store (Store::recreate) - the account's data goes all the

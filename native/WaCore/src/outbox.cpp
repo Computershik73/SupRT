@@ -40,34 +40,6 @@ wa::Bytes readAll(const std::string& path) {
   return wa::Bytes(std::istreambuf_iterator<char>(in), {});
 }
 
-std::string transferKey(const std::string& chat, const std::string& id) { return chat + "\n" + id; }
-
-// What the outbox keeps of a text: enough to send it again.
-std::string textRequest(const std::string& chat, const std::string& text, const std::string& quotedId,
-                        const std::vector<std::string>& mentions) {
-  Json j;
-  j.obj().kv("chat", chat).kv("text", text).opt("quotedId", quotedId);
-  if (!mentions.empty()) {
-    j.key("mentions").arr();
-    for (const std::string& m : mentions) j.str(m);
-    j.end();
-  }
-  j.end();
-  return j.take();
-}
-
-// ... and of a file (the preview is read again from thumbPath).
-std::string mediaRequest(const std::string& chat, const act::MediaAsk& m, const std::string& quotedId) {
-  Json j;
-  j.obj().kv("chat", chat).kv("kind", m.kind).kv("path", m.path).opt("caption", m.caption).opt("mime", m.mime);
-  j.opt("fileName", m.fileName).opt("thumbPath", m.thumbPath).opt("width", static_cast<int64_t>(m.width));
-  j.opt("height", static_cast<int64_t>(m.height)).opt("seconds", static_cast<int64_t>(m.seconds));
-  j.optb("gif", m.gif).optb("animated", m.animated).opt("quotedId", quotedId);
-  if (!m.waveform.empty()) j.kv("waveform", wa::base64Encode(m.waveform));
-  j.end();
-  return j.take();
-}
-
 }  // namespace
 
 // ------------------------------------------------------------- queueing
@@ -113,7 +85,7 @@ std::string Client::sendText(const JsonIn& req) {
   out.id = id;
   out.kind = "text";
   out.ts = ts;
-  out.request = textRequest(chat, text, quotedId, mentions);
+  out.request = act::textRequest(chat, text, quotedId, mentions);
   store_->putPending(act::pendingText(chat, id, ts, text, mentions, quotedId, quotedFromMe), "", out);
   emitMessage(chat, id, true, false);
   emitChat(chat);
@@ -180,7 +152,7 @@ std::string Client::queueMedia(const std::string& chat, const std::string& id, a
   out.id = id;
   out.kind = ask.kind;
   out.ts = ts;
-  out.request = mediaRequest(chat, ask, quotedId);
+  out.request = act::mediaRequest(chat, ask, quotedId);
   // The local file is the media at once: the bubble shows it while it
   // uploads (Sup insertOutgoingMedia).
   store_->putPending(act::pendingMedia(chat, id, ts, ask, size, quotedId, quotedFromMe), ask.path, out);
@@ -263,10 +235,10 @@ void Client::drainOutbox(bool media) {
 
 Client::Sent Client::sendFromOutbox(const Store::OutboxRow& queued) {
   const std::string chat = queued.chat, id = queued.id;
-  // Registered before the entry is read again: a cancel finds either the
-  // transfer (and stops it) or the entry still queued (and fails it, and
-  // this reads it failed).
-  const std::shared_ptr<Transfer> transfer = beginTransfer(chat, id);
+  // Registered before the entry is read again: a cancel, a delete or an
+  // edit finds either the transfer (and stops it, or waits for it) or the
+  // entry as it left it (failed, gone, rewritten) - which this reads.
+  const std::shared_ptr<Transfer> transfer = beginTransfer(chat, id, true, queued.kind != "text");
   struct End {
     Client& c;
     const std::string& chat;
@@ -335,20 +307,36 @@ Client::Sent Client::sendFromOutbox(const Store::OutboxRow& queued) {
       content.document = m;
     }
     // Upload progress about four times a second (Sup sendMediaNow); a
-    // cancel stops the upload from here (BaileysCPP: WaError 499).
+    // cancel stops the upload from here (BaileysCPP: WaError 499) - even at
+    // the report of its last piece. Once that report returns, nothing stops
+    // the message any more: committed (a cancel says 0, a delete waits).
     o.onUploadProgress = [&](uint64_t sent, uint64_t total) {
-      if (const int why = transfer->cancel.load())
-        throw std::runtime_error(why == kCancelPerson ? "cancelled" : "the client stops");
+      auto stop = [](int why) { throw std::runtime_error(why == kCancelPerson ? "cancelled" : "the client stops"); };
+      if (sent >= total) {
+        std::lock_guard<std::mutex> lk(transferMtx_);
+        if (const int why = transfer->cancel.load()) stop(why);
+        transfer->committed = true;
+      } else if (const int why = transfer->cancel.load()) {
+        stop(why);
+      }
       lastTotal = total;
       if (sent < total && throttle.due(std::chrono::steady_clock::now(), sent))
         progressEvent(chat, id, static_cast<int64_t>(sent), static_cast<int64_t>(total));
     };
   }
 
+  // The person's cancel (or delete) before it goes; past this a text cannot
+  // be stopped: committed under the lock they decide under.
+  bool cancelled = false;
+  {
+    std::lock_guard<std::mutex> lk(transferMtx_);
+    cancelled = transfer->cancel.load() == kCancelPerson;
+    if (!cancelled && !media) transfer->committed = true;
+  }
   int status = 0;
   std::string error;
   try {
-    if (transfer->cancel.load() == kCancelPerson) throw wa::WaError("cancelled", 499);
+    if (cancelled) throw wa::WaError("cancelled", 499);
     const wa::WAMessage sent = s->sendMessage(chat, content, o);
     // Out: never sent again by the outbox, whatever comes of the ack.
     store_->setOutboxState(chat, id, Store::OutboxSent);
@@ -377,6 +365,16 @@ Client::Sent Client::sendFromOutbox(const Store::OutboxRow& queued) {
                 (outcome == act::SendOutcome::Keep ? "again at the next open" : "failed"));
   switch (outcome) {
     case act::SendOutcome::Keep:
+      // Cut off once it was going out: it goes again (the same id), and
+      // until then it may have reached them - a delete for everyone sends
+      // the revoke rather than taking it for unsent.
+      if (transfer->committed.load()) {
+        try {
+          store_->setOutboxState(chat, id, Store::OutboxQueued, act::kMaybeSent);
+        } catch (const std::exception& e) {
+          wa::log::warn(std::string("outbox: ") + e.what());
+        }
+      }
       return Sent::Keep;
     case act::SendOutcome::Cancel:
       failOutbox(chat, id, "cancelled");
@@ -409,17 +407,23 @@ void Client::stopOutbox() {
 
 // ------------------------------------------------------------ transfers
 
-std::shared_ptr<Client::Transfer> Client::beginTransfer(const std::string& chat, const std::string& id) {
+std::shared_ptr<Client::Transfer> Client::beginTransfer(const std::string& chat, const std::string& id, bool send,
+                                                        bool upload) {
   auto t = std::make_shared<Transfer>();
+  t->send = send;
+  t->upload = upload;
   std::lock_guard<std::mutex> lk(transferMtx_);
   transfers_[transferKey(chat, id)] = t;
   return t;
 }
 
 void Client::endTransfer(const std::string& chat, const std::string& id, const std::shared_ptr<Transfer>& t) {
-  std::lock_guard<std::mutex> lk(transferMtx_);
-  auto it = transfers_.find(transferKey(chat, id));
-  if (it != transfers_.end() && it->second == t) transfers_.erase(it);
+  {
+    std::lock_guard<std::mutex> lk(transferMtx_);
+    auto it = transfers_.find(transferKey(chat, id));
+    if (it != transfers_.end() && it->second == t) transfers_.erase(it);
+  }
+  transferCv_.notify_all();  // a delete or an edit waiting for this send
 }
 
 void Client::cancelAllTransfers(int why) {
@@ -427,16 +431,33 @@ void Client::cancelAllTransfers(int why) {
   for (auto& [key, t] : transfers_) t->cancel = why;
 }
 
-bool Client::cancelTransfer(const std::string& chat, const std::string& id) {
-  {
-    std::lock_guard<std::mutex> lk(transferMtx_);
-    auto it = transfers_.find(transferKey(chat, id));
-    if (it != transfers_.end()) {
-      it->second->cancel = kCancelPerson;
-      return true;
+void Client::settleSend(std::unique_lock<std::mutex>& lk, const std::string& chat, const std::string& id, bool stop) {
+  const std::string key = transferKey(chat, id);
+  for (;;) {
+    const auto it = transfers_.find(key);
+    if (it == transfers_.end()) return;
+    Transfer& t = *it->second;
+    if (!t.send) {
+      if (stop) t.cancel = kCancelPerson;  // a download of what goes: no file for it
+      return;
     }
+    if (stop && !t.committed.load()) t.cancel = kCancelPerson;
+    transferCv_.wait(lk);
   }
-  // Queued, not started: failed now, and the sender finds it so.
+}
+
+bool Client::cancelTransfer(const std::string& chat, const std::string& id) {
+  std::lock_guard<std::mutex> lk(transferMtx_);
+  auto it = transfers_.find(transferKey(chat, id));
+  if (it != transfers_.end()) {
+    // Going out already (a text being sent, a file whose upload is done):
+    // nothing stops it now, and it is not reported as stopped.
+    if (it->second->committed.load()) return false;
+    it->second->cancel = kCancelPerson;
+    return true;
+  }
+  // Queued, not started: failed now - under the lock a sender registers
+  // under, so one that starts it after this reads it failed.
   const std::optional<Store::OutboxRow> row = store_->outboxRow(chat, id);
   if (row && row->state == Store::OutboxQueued) {
     failOutbox(chat, id, "cancelled");
