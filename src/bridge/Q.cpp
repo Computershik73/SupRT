@@ -5,7 +5,7 @@
 using namespace Platform;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Interop;
-using namespace QtXaml;
+using namespace WhatsApp::QtXaml;
 
 DependencyProperty ^Q::s_contextProperty = nullptr;
 

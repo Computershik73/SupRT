@@ -142,7 +142,7 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   этого не годятся. Чат отпускается `release()`: начатые отправки доходят и
   без страницы, а их неудача после её ухода — диалогом приложения
   (`WaSession::failed`), как статический `Say()` в C#.
-- Мост — копия `EchoHelper\src\bridge` дословно, с двумя отступлениями
+- Мост — копия `EchoHelper\src\bridge` дословно, с тремя отступлениями
   (каждое помечено в коде): в `Proxies.cpp` таблица `TypeName` создаётся
   value-initialised (`new TypeName[SlotCount]()`: `String^` внутри должен
   начинаться с null), а в `Runtime.cpp` память последнего `qx::wrap()` отдаёт
@@ -150,6 +150,13 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   (`qx::unwrap(s_lastProxy) == object`): иначе вид страницы, удалённый
   `deleteLater`, и вид следующей такой же страницы по тому же адресу давали
   мёртвый proxy — пустую страницу (настройки → назад → настройки).
+  Третье — пространство имён `Q` (`Q.h`): `WhatsApp::QtXaml::Q`, в разметке
+  `xmlns:q="using:WhatsApp.QtXaml"`. Открытый тип WinRT обязан лежать в
+  пространстве имён, по которому назван его `.winmd` (у нас `WhatsApp.winmd`;
+  у EchoHelper корень — `QtXaml`): с `QtXaml.Q` приложение работало, но
+  средство развёртывания Windows Phone 8.1 пакет не ставило («Deployment
+  optimization failed due to an assembly that's not valid») — его crossgen
+  не находил тип. Проверка без телефона: `tools\check-wp81-deploy.ps1`.
 
 ## Код
 

@@ -2,7 +2,7 @@
     x:Class="WhatsApp.LoginPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:q="using:QtXaml"
+    xmlns:q="using:WhatsApp.QtXaml"
     xmlns:app="using:WhatsApp"
     q:Q.Context="wa"
     IsTabStop="True" Loaded="OnLoaded">
