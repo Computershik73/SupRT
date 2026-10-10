@@ -6,11 +6,14 @@
 
 #include "avatarcache.h"
 #include "chatinfoview.h"
+#include "chatmediaview.h"
 #include "chatsession.h"
 #include "logview.h"
 #include "mediaview.h"
+#include "messageinfoview.h"
 #include "newchatview.h"
 #include "newgroupview.h"
+#include "searchview.h"
 #include "settingsview.h"
 #include "json/jsonread.h"
 #include "log/log.h"
@@ -149,6 +152,8 @@ WaSession::WaSession(QObject *parent)
     connect(client_, &WaClient::avatarChanged, this, &WaSession::onAvatar);
     connect(client_, &WaClient::batchDone, this, &WaSession::onBatch);
     connect(client_, &WaClient::messageReceived, this, &WaSession::onMessage);
+    // ui1
+    connect(client_, &WaClient::storageChanged, this, &WaSession::onStorage);
 }
 
 WaSession::~WaSession()
@@ -283,6 +288,76 @@ void WaSession::setTab(int value)
 bool WaSession::chatsHint() const
 {
     return chatsLoaded_ && chats_->count() == 0 && trimmedSearch().isEmpty();
+}
+
+// ----- ui1: хранилище, поиск по сообщениям, повтор фото -----
+
+void WaSession::onStorage(const QString &error)
+{
+    QString text;
+    if (error == QLatin1String("full"))
+        text = QStringLiteral("Память телефона заполнена: новые сообщения сохранятся, когда освободится место");
+    else if (error == QLatin1String("corrupt"))
+        text = QStringLiteral("Хранилище переписки повреждено: новое не сохраняется. Подробности — в журнале");
+    if (text == storageText_)
+        return;
+    storageText_ = text;
+    Q_EMIT storageChanged();
+}
+
+QString WaSession::searchMessagesText() const
+{
+    const QString q = trimmedSearch();
+    return q.isEmpty() ? QStringLiteral("искать в сообщениях")
+                       : QStringLiteral("найти «") + q + QStringLiteral("» в сообщениях");
+}
+
+QStringList WaSession::searchHistory() const
+{
+    return settings_ ? settings_->searchHistory() : QStringList();
+}
+
+void WaSession::rememberSearch(const QString &query)
+{
+    // Sup SearchModel::remember: сжатый, без повторов, новые первыми, десять.
+    const QString q = query.simplified();
+    if (q.isEmpty() || !settings_)
+        return;
+    QStringList history = settings_->searchHistory();
+    history.removeAll(q);
+    history.prepend(q);
+    while (history.size() > int(kSearchHistory))
+        history.removeLast();
+    settings_->setSearchHistory(history);
+    Q_EMIT searchHistoryChanged();
+}
+
+void WaSession::clearSearchHistory()
+{
+    if (!settings_ || settings_->searchHistory().isEmpty())
+        return;
+    settings_->setSearchHistory(QStringList());
+    Q_EMIT searchHistoryChanged();
+}
+
+void WaSession::clearPhotoFailed(const QString &chat, const QString &id)
+{
+    photosFailed_.remove(chat + QLatin1Char('\n') + id);
+}
+
+MessageInfoView *WaSession::createMessageInfoView(const QString &chat, const QString &id)
+{
+    return new MessageInfoView(this, chat, id, this);
+}
+
+SearchView *WaSession::createSearchView(const QString &query)
+{
+    return new SearchView(this, query, this);
+}
+
+ChatMediaView *WaSession::createChatMediaView(const QString &chat)
+{
+    return new ChatMediaView(this, chat, this);
 }
 
 bool WaSession::contactsHint() const
@@ -1000,6 +1075,7 @@ void WaSession::onLoggedOut()
     Q_EMIT notificationsCleared();
     clearTyping();
     photosFailed_.clear();
+    clearSearchHistory();       // ui1: что искали в переписке старой учётной записи
     avatars_->retryFailed();
     if (!search_.isEmpty()) {
         search_.clear();

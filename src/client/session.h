@@ -84,6 +84,14 @@
 // снова, и «соединение…» стёрло бы её мгновенно): пока первый новый код
 // пробыл на экране kLoginReasonMs или пока человек сам что-то не сделал
 // (код по номеру, нажатие на QR).
+//
+// ui1: плашка хранилища (событие storage ядра: full - память заполнена,
+// события ждут места; corrupt - store.db испорчена; "" - снова пишется,
+// плашка уходит). Недавние поиски по сообщениям (Sup SearchModel::history,
+// QSettings search/history - у нас settings.ini, searchHistory): страница
+// поиска (SearchView) запоминает отправленный запрос и тот, по которому
+// открыли найденное. Неудача фото забывается нажатием «повторить»
+// (clearPhotoFailed).
 
 #include <QtCore/QHash>
 #include <QtCore/QJsonObject>
@@ -100,9 +108,12 @@ namespace wa {
 
 class AvatarCache;
 class ChatInfoView;
+class ChatMediaView;
 class ChatSession;
 class LogView;
 class MediaView;
+class MessageInfoView;
+class SearchView;
 class NewChatView;
 class NewGroupView;
 class Settings;
@@ -141,6 +152,12 @@ class WaSession : public QObject
     Q_PROPERTY(QString coreVersion READ coreVersion CONSTANT)
     Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(QString versionText READ versionText CONSTANT)
+    // ===== ui1 =====
+    // Плашка хранилища: память заполнена / store.db испорчена; пусто - нет.
+    Q_PROPERTY(QString storageText READ storageText NOTIFY storageChanged)
+    // Поиск по сообщениям из чатов: «найти «…» в сообщениях».
+    Q_PROPERTY(QString searchMessagesText READ searchMessagesText NOTIFY searchChanged)
+    // ===== /ui1 =====
 
 public:
     enum {
@@ -234,6 +251,14 @@ public:
     LogView *createLogView();
     // Фото или видео сообщения на весь экран (PhotoPage, VideoPage).
     MediaView *createMediaView(const QString &chat, const QString &id);
+    // ===== ui1 =====
+    // Сведения о своём сообщении в группе: кто получил и прочитал.
+    MessageInfoView *createMessageInfoView(const QString &chat, const QString &id);
+    // Поиск по сообщениям (MessageSearchPage), query - с чего начать.
+    SearchView *createSearchView(const QString &query);
+    // Медиа, документы, ссылки и аудио чата (ChatMediaPage).
+    ChatMediaView *createChatMediaView(const QString &chat);
+    // ===== /ui1 =====
 
     // ----- что на экране (из app/): уведомления, «в сети», «прочитано» -----
     // Окно видно (VisibilityChanged) и активно (Activated: на столе окно
@@ -256,6 +281,19 @@ public:
     void setTypingTimeout(int ms);
     void setNotifyDelay(int ms);
     void setLoginReasonHold(int ms);
+
+    // ===== ui1 =====
+    // Нажали «повторить» на фото или стикере: прошлая неудача - не в счёт.
+    void clearPhotoFailed(const QString &chat, const QString &id);
+    QString storageText() const { return storageText_; }
+    QString searchMessagesText() const;
+    // Недавние поиски по сообщениям (Sup SearchModel::history): новые первыми,
+    // не больше kSearchHistory, без повторов, текст - сжатый (simplified).
+    QStringList searchHistory() const;
+    void rememberSearch(const QString &query);
+    void clearSearchHistory();
+    enum { kSearchHistory = 10 };
+    // ===== /ui1 =====
 
     Q_INVOKABLE void reconnectNow();
     Q_INVOKABLE void refresh();
@@ -298,6 +336,11 @@ Q_SIGNALS:
     void notificationsCleared();
     // Впереди ли приложение - сменилось (окно спрятали, увели фокус, вернули).
     void foregroundChanged(bool foreground);
+
+    // ===== ui1 =====
+    void storageChanged();
+    void searchHistoryChanged();
+    // ===== /ui1 =====
 
 private:
     void onState(const QString &state);
@@ -407,6 +450,11 @@ private:
     QSet<QString> notified_;        // чаты, у которых может висеть уведомление
     // jid -> последняя строка чата от ядра, и во время поиска (см. выше)
     QHash<QString, ChatRow> known_;
+
+    // ===== ui1 =====
+    void onStorage(const QString &error);
+    QString storageText_;
+    // ===== /ui1 =====
 };
 
 } // namespace wa

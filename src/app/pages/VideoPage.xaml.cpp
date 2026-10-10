@@ -110,6 +110,11 @@ void VideoPage::startPlayer()
     if (media == nullptr || left_)
         return;
     Player->IsLooping = media->looping();
+    // ui1 (Sup MediaPage: GIF - по кругу, без звука и без кнопок
+    // проигрывателя): у GIF «играть» и ползунок ничего не значат.
+    Player->IsMuted = media->looping();
+    if (media->looping())
+        Controls->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
     const std::shared_ptr<wa::StreamSource> stream = media->stream();
     if (stream) {
         const QString mime = stream->mime().isEmpty() ? QStringLiteral("video/mp4") : stream->mime();
@@ -212,6 +217,10 @@ void VideoPage::OnPlayPause(Object ^, RoutedEventArgs ^)
 
 void VideoPage::OnVideoTapped(Object ^, TappedRoutedEventArgs ^)
 {
+    // ui1: у GIF кнопок нет вовсе.
+    wa::MediaView *media = view();
+    if (media != nullptr && media->looping())
+        return;
     Controls->Visibility = Controls->Visibility == Windows::UI::Xaml::Visibility::Visible
                          ? Windows::UI::Xaml::Visibility::Collapsed
                          : Windows::UI::Xaml::Visibility::Visible;

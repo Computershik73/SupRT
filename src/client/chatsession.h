@@ -102,6 +102,50 @@
 // панель записи (recordShown, часы recordTime раз в 250 мс, подсказка
 // recordHint), «записывает голосовое…» собеседнику и решение, что делать с
 // записью, когда палец отпущен (recordReleased).
+//
+// ===== ui1 (перенос из Sup: MessageModel::jumpTo, ConversationPage.qml) =====
+// Переход к сообщению (найденное, процитированное, «показать в чате»):
+// jumpTo(id). Есть в окне - прокрутка и вспышка; нет - окно вокруг него
+// (kAroundBefore старше, само, kPageSize новее; wa_get_messages aroundId),
+// сброс списка и вспышка (роль flash держится kFlashMs). Если новее пришла
+// целая страница, окно «отстало» (hasNewer): новые страницы читаются по
+// прокрутке вниз (scrolledNearEnd -> loadNewer, wa_get_messages afterTs),
+// живые сообщения в отставшее окно не вставляются (дыра), перечитывание после
+// истории не идёт (оно бы сбросило окно), а toLatest() и своя отправка
+// возвращают к последним. Страница открывает чат сразу у сообщения:
+// openAt(id).
+//
+// Старшие - на экран раньше верха (Sup messageview: contentY < высоты
+// экрана): scrolledNearTop(intermediate, veryTop) - хранилище читается,
+// когда до верха меньше экрана, а телефон спрашивается только у самого верха
+// и когда палец отпущен.
+//
+// Несколько вложений разом (Sup: полоса `pending`): выбранные файлы ложатся
+// в полосу (attachments; страница копирует каждый в папку исходящих и
+// говорит attachmentReady), «отправить» шлёт их по одному, по порядку (каждый
+// ждёт ответа на предыдущий: очередь выгрузок в два потока переставила бы
+// их), текст строки ввода - подписью к первому, какого бы вида он ни был.
+// Ответ с текстом - сначала сам текст ответом, потом файлы без цитаты; ответ
+// без текста - цитата у первого файла.
+//
+// Правка без изменений не уходит (Sup: edited !== editText) - только
+// закрывается.
+//
+// Вложение, которое не скачалось (фото, стикер, документ), отмечается в
+// строке (роль failed: значок «повторить» вместо «скачать»); нажатие на такое
+// фото качает его снова здесь же, забыв неудачу (WaSession::photoFailed).
+//
+// Голосовое в проигрывателе страницы: voicePosition(id, ms, ms) - сыгранная
+// часть полосок и «0:12 / 0:45» (роли voicePos, voiceTime), voiceFinished(id)
+// - снова только длина.
+//
+// Смайлы панели - по группам (text/emoji.h) и «недавние» (последние
+// kRecentEmoji из настроек, новые первыми): emojiTabs - знаки вкладок,
+// emojiGroup - открытая, emoji - её смайлы; emojiPicked(e) запоминает
+// недавний.
+//
+// Чат LID слит в чат номера (WaClient::chatMerged): сигнал reopenAs -
+// страница открывает тот же разговор под номером.
 
 #include <QtCore/QAtomicInt>
 #include <QtCore/QElapsedTimer>
@@ -117,6 +161,7 @@
 #include <functional>
 #include <memory>
 
+#include "attachmentmodel.h"
 #include "messagemodel.h"
 
 namespace wa {
@@ -171,7 +216,16 @@ class ChatSession : public QObject
     Q_PROPERTY(bool replying READ replying NOTIFY replyChanged)
     Q_PROPERTY(QString replyTitle READ replyTitle NOTIFY replyChanged)
     Q_PROPERTY(QString replyText READ replyText NOTIFY replyChanged)
-    Q_PROPERTY(QStringList emoji READ emoji CONSTANT)
+    Q_PROPERTY(QStringList emoji READ emoji NOTIFY emojiChanged)
+    // ===== ui1 =====
+    Q_PROPERTY(QStringList emojiTabs READ emojiTabs CONSTANT)
+    Q_PROPERTY(int emojiGroup READ emojiGroup WRITE setEmojiGroup NOTIFY emojiChanged)
+    Q_PROPERTY(bool hasNewer READ hasNewer NOTIFY newerChanged)
+    Q_PROPERTY(bool canToLatest READ hasNewer NOTIFY newerChanged)
+    Q_PROPERTY(AttachmentModel *attachments READ attachments CONSTANT)
+    Q_PROPERTY(bool attachmentsShown READ attachmentsShown NOTIFY attachmentsChanged)
+    Q_PROPERTY(QString inputPlaceholder READ inputPlaceholder NOTIFY attachmentsChanged)
+    // ===== /ui1 =====
     // запись голосового: панель вместо строки ввода, часы, подсказка;
     // recordActive - палец на микрофоне (значок цветом выделения)
     Q_PROPERTY(bool recordShown READ recordShown NOTIFY recordChanged)
@@ -190,7 +244,10 @@ public:
         kRecordMinMs = 1000,        // короче - не голосовое, а случайное касание
         kRecordCancelPx = 110,      // увели палец влево дальше - отмена
         kRecordTipMs = 1800,        // подсказка «держите, чтобы записать…»
-        kTypingTimeoutMs = 25000    // «печатает…» без «паузы» - столько (как у WhatsApp)
+        kTypingTimeoutMs = 25000,   // «печатает…» без «паузы» - столько (как у WhatsApp)
+        // ui1
+        kAroundBefore = 20,         // переход к сообщению: старше него в окне
+        kFlashMs = 2500             // вспышка строки, к которой перешли (Sup: 1,2 с + 1 с затухания)
     };
     // Палец отпущен - что делать с записью.
     enum RecordEnd {
@@ -304,6 +361,52 @@ public:
     // Для тестов: сколько ждать «паузы» после «печатает…».
     void setTypingTimeout(int ms);
 
+    // ===== ui1 =====
+    // Открыть сразу у сообщения id (найденное, «показать в чате»).
+    void openAt(const QString &id);
+    // К сообщению: в окне - прокрутка и вспышка, иначе окно вокруг него.
+    void jumpTo(const QString &id);
+    // Окно отстало от последних (переход к старому сообщению).
+    bool hasNewer() const { return hasNewer_; }
+    // Новее последней строки - следующая страница (окно отстало).
+    void loadNewer();
+    // Прокрутили к самому низу (ближе 200 точек).
+    void scrolledNearEnd();
+    // К последним сообщениям: окно - снова последняя страница.
+    Q_INVOKABLE void toLatest();
+    // Прокрутка вверх: veryTop - ближе 120 точек к самому верху (телефон
+    // спрашивается только тогда и когда палец отпущен), иначе - меньше
+    // экрана до верха (хранилище читается заранее).
+    void scrolledNearTop(bool intermediate, bool veryTop);
+
+    // Полоса вложений.
+    AttachmentModel *attachments() const { return attachments_; }
+    bool attachmentsShown() const { return !attachments_->isEmpty(); }
+    QString inputPlaceholder() const;
+    // Выбран файл: строка в полосе (кольцо, пока копируется). Ответ - её ключ.
+    QString addAttachment(const QString &fileName, const QString &mime, bool asDocument);
+    // Копия в папке исходящих готова (у видео - и его свойства и превью).
+    void attachmentReady(const QString &key, const QString &path, const QString &thumb,
+                         qint64 seconds, int width, int height);
+    // Копия не вышла: строку - прочь, диалог.
+    void attachmentFailed(const QString &key, const QString &error);
+    // «✕» на плитке: строку и её копию - прочь.
+    Q_INVOKABLE void removeAttachment(const QString &key);
+
+    // Голосовое в проигрывателе страницы: сыграно positionMs из durationMs.
+    void voicePosition(const QString &id, qint64 positionMs, qint64 durationMs);
+    void voiceFinished(const QString &id);
+
+    // Панель смайлов.
+    QStringList emojiTabs() const;
+    int emojiGroup() const { return emojiGroup_; }
+    void setEmojiGroup(int value);
+    // Смайл вставлен: в «недавние».
+    void emojiPicked(const QString &emoji);
+    // Для тестов: сколько ждать телефон с более ранними сообщениями.
+    void setPhoneTimeout(int ms);
+    // ===== /ui1 =====
+
 Q_SIGNALS:
     void titleChanged();
     void subtitleChanged();
@@ -330,6 +433,16 @@ Q_SIGNALS:
     void voiceReady(const QString &id, const QString &path, const QString &mime);
     void documentReady(const QString &path);
     void mapRequested(double lat, double lon, const QString &name);
+
+    // ===== ui1 =====
+    void emojiChanged();
+    void newerChanged();
+    void attachmentsChanged();
+    // Перешли к сообщению: страница прокручивает к нему (вверх экрана).
+    void jumped(const QString &id);
+    // Чат LID слит в чат номера: открыть тот же разговор под jid.
+    void reopenAs(const QString &jid);
+    // ===== /ui1 =====
 
 private:
     void loadHeader();
@@ -452,6 +565,26 @@ private:
     QTimer typingTimeout_;
     QHash<QString, QString> typingBy_;  // группа: участник -> «Иван печатает…»
     QStringList typingOrder_;           // в каком порядке начинали
+
+    // ===== ui1 =====
+    void applyAround(const QString &id, const QJsonArray &page);
+    void setHasNewer(bool value);
+    void flash(const QString &id);
+    void sendAttachments(const QString &text, const QString &replyTo);
+    void deliverNext();
+    void dropAttachmentFiles();
+    void retryMedia(const QString &id);
+    QStringList emojiFor(int group) const;
+
+    bool hasNewer_;             // окно отстало от последних
+    bool loadingNewer_;
+    QTimer flashTimer_;
+    AttachmentModel *attachments_;
+    int attachmentSerial_;
+    QList<OutgoingMedia> batch_;        // вложения, ждущие своей очереди
+    bool batchBusy_;                    // одно из них - в ядре
+    int emojiGroup_;                    // 0 - недавние
+    // ===== /ui1 =====
 };
 
 } // namespace wa

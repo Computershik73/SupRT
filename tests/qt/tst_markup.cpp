@@ -10,9 +10,20 @@
 
 #include <QtTest/QtTest>
 
+#include "text/emoji.h"
 #include "text/markup.h"
 
 using namespace wa;
+
+namespace {
+
+// Знак вне BMP строкой (исходник - без многобайтовых литералов).
+QString cp(uint code)
+{
+    return QString::fromUcs4(&code, 1);
+}
+
+} // namespace
 
 class TestMarkup : public QObject
 {
@@ -21,6 +32,11 @@ class TestMarkup : public QObject
 private Q_SLOTS:
     void plain_data();
     void plain();
+    // ui1: смайлы, которых нет в Segoe UI Emoji телефона 8.1
+    void needsEmojiFont_data();
+    void needsEmojiFont();
+    void withEmojiFont();
+    void emojiGroups();
 };
 
 void TestMarkup::plain_data()
@@ -91,6 +107,108 @@ void TestMarkup::plain()
     QFETCH(QString, in);
     QFETCH(QString, expected);
     QCOMPARE(text::plain(in), expected);
+}
+
+// ----- ui1: смайлы новее шрифта телефона (core/text/emoji) -----
+
+void TestMarkup::needsEmojiFont_data()
+{
+    QTest::addColumn<uint>("code");
+    QTest::addColumn<bool>("font");
+    QTest::newRow("latin") << uint('A') << false;
+    QTest::newRow("cyrillic") << uint(0x0416) << false;
+    QTest::newRow("grinning 6.1") << uint(0x1F600) << false;
+    QTest::newRow("joy 6.0") << uint(0x1F602) << false;
+    QTest::newRow("thumbs up") << uint(0x1F44D) << false;
+    QTest::newRow("heart bmp") << uint(0x2764) << false;
+    QTest::newRow("flag letter") << uint(0x1F1F7) << false;
+    QTest::newRow("rocket") << uint(0x1F680) << false;
+    QTest::newRow("slight smile 7.0") << uint(0x1F642) << true;
+    QTest::newRow("upside down 8.0") << uint(0x1F643) << true;
+    QTest::newRow("rofl 9.0") << uint(0x1F923) << true;
+    QTest::newRow("smiling hearts 11") << uint(0x1F970) << true;
+    QTest::newRow("handshake") << uint(0x1F91D) << true;
+    QTest::newRow("medal 7.0") << uint(0x1F3C5) << true;
+    QTest::newRow("skin tone") << uint(0x1F3FD) << true;
+    QTest::newRow("tag g") << uint(0xE0067) << true;
+    QTest::newRow("pause 7.0") << uint(0x23F8) << true;
+    QTest::newRow("orange circle 12") << uint(0x1F7E0) << true;
+    QTest::newRow("vehicle 6.0 end") << uint(0x1F6C5) << false;
+    QTest::newRow("vehicle 7.0") << uint(0x1F6CB) << true;
+    QTest::newRow("melting 14") << uint(0x1FAE0) << true;
+}
+
+void TestMarkup::needsEmojiFont()
+{
+    QFETCH(uint, code);
+    QFETCH(bool, font);
+    QCOMPARE(text::needsEmojiFont(code), font);
+}
+
+void TestMarkup::withEmojiFont()
+{
+    // «Привет 😀🙂👍🏽!» - старое рисует телефон, новое и цвет кожи - Noto Emoji.
+    const QString t = QStringLiteral("Привет ") + cp(0x1F600) + cp(0x1F642) + cp(0x1F44D) + cp(0x1F3FD)
+                    + QStringLiteral("!");
+    QVector<text::Span> out = text::withEmojiFont(text::spans(t));
+    QCOMPARE(out.size(), 5);
+    QCOMPARE(out.at(0).text, QStringLiteral("Привет ") + cp(0x1F600));
+    QVERIFY(!out.at(0).emojiFont);
+    QCOMPARE(out.at(1).text, cp(0x1F642));
+    QVERIFY(out.at(1).emojiFont);
+    QCOMPARE(out.at(2).text, cp(0x1F44D));
+    QVERIFY(!out.at(2).emojiFont);
+    QCOMPARE(out.at(3).text, cp(0x1F3FD));
+    QVERIFY(out.at(3).emojiFont);
+    QCOMPARE(out.at(4).text, QStringLiteral("!"));
+    QVERIFY(!out.at(4).emojiFont);
+
+    // FE0F и ZWJ сразу за таким знаком - тем же шрифтом.
+    const QString seq = cp(0x1F5E8) + QChar(0xFE0F) + QChar(0x200D) + cp(0x1F600);
+    out = text::withEmojiFont(text::spans(seq));
+    QCOMPARE(out.size(), 2);
+    QCOMPARE(out.at(0).text, cp(0x1F5E8) + QChar(0xFE0F) + QChar(0x200D));
+    QVERIFY(out.at(0).emojiFont);
+    QCOMPARE(out.at(1).text, cp(0x1F600));
+    QVERIFY(!out.at(1).emojiFont);
+
+    // Разметка и ссылка остаются у каждого куска.
+    out = text::withEmojiFont(text::spans(QStringLiteral("*a") + cp(0x1F970) + QStringLiteral("b*")));
+    QCOMPARE(out.size(), 3);
+    for (int i = 0; i < out.size(); ++i)
+        QVERIFY(out.at(i).bold);
+    QVERIFY(out.at(1).emojiFont);
+
+    // Без новых смайлов - те же отрезки, без деления.
+    const QVector<text::Span> plain = text::spans(QStringLiteral("*жирный* и _курсив_ ") + cp(0x1F602));
+    out = text::withEmojiFont(plain);
+    QCOMPARE(out.size(), plain.size());
+    for (int i = 0; i < out.size(); ++i)
+        QVERIFY(!out.at(i).emojiFont);
+}
+
+void TestMarkup::emojiGroups()
+{
+    // Sup emojidata.h: восемь групп; в панели - только то, что телефон рисует сам.
+    const QVector<text::EmojiGroup> &groups = text::emojiGroups();
+    QCOMPARE(groups.size(), 8);
+    QCOMPARE(groups.at(0).name, QStringLiteral("смайлы"));
+    QCOMPARE(groups.at(7).name, QStringLiteral("символы"));
+    int total = 0;
+    for (int g = 0; g < groups.size(); ++g) {
+        QVERIFY2(groups.at(g).emoji.size() > 20, qPrintable(groups.at(g).name));
+        QCOMPARE(groups.at(g).icon, groups.at(g).emoji.first());
+        for (int i = 0; i < groups.at(g).emoji.size(); ++i) {
+            const QVector<uint> codes = groups.at(g).emoji.at(i).toUcs4();
+            QVERIFY(!codes.isEmpty() && codes.size() <= 2);
+            QVERIFY2(!text::needsEmojiFont(codes.first()), qPrintable(QString::number(codes.first(), 16)));
+            if (codes.size() == 2)
+                QCOMPARE(codes.at(1), uint(0xFE0F));
+        }
+        total += groups.at(g).emoji.size();
+    }
+    QVERIFY(total > 800);
+    QCOMPARE(groups.at(0).emoji.first(), cp(0x1F600));
 }
 
 QTEST_GUILESS_MAIN(TestMarkup)

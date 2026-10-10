@@ -146,3 +146,9 @@ wa_test(tst_chatsend)
 # соединение: уведомления, присутствие и «прочитано»
 wa_test(tst_notify)
 wa_test(tst_presence)
+# ui1: окно переписки, поиск, медиа чата, сведения
+wa_test(tst_messagemodel)
+wa_test(tst_chatsession)
+wa_test(tst_chatmedia)
+wa_test(tst_searchview)
+wa_test(tst_chatinfo)

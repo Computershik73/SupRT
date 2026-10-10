@@ -10,6 +10,7 @@
 #include "media/outbox.h"
 #include "session.h"
 #include "settings/settings.h"
+#include "text/emoji.h"
 #include "text/formats.h"
 #include "text/markup.h"
 #include "text/names.h"
@@ -135,8 +136,26 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , recordTime_(QStringLiteral("0:00"))
     , wasOpen_(false)
     , readPending_(false)
+    , hasNewer_(false)
+    , loadingNewer_(false)
+    , attachments_(new AttachmentModel(this))
+    , attachmentSerial_(0)
+    , batchBusy_(false)
+    , emojiGroup_(0)
 {
     messages_->setGroup(group_);
+    // ui1: аватарки авторов у пузырей группы.
+    if (group_)
+        messages_->setAvatars(avatars_);
+    // ui1: вспышка строки, к которой перешли, - и гаснет.
+    flashTimer_.setSingleShot(true);
+    flashTimer_.setInterval(kFlashMs);
+    connect(&flashTimer_, &QTimer::timeout, this, [this]() { messages_->setFlash(QString()); });
+    // ui1: слитый в номер чат LID - тот же разговор под номером.
+    connect(client_, &WaClient::chatMerged, this, [this](const QString &chat, const QString &into) {
+        if (chat == jid_ && !into.isEmpty())
+            Q_EMIT reopenAs(into);
+    });
 
     // Часы записи голосового - четыре раза в секунду.
     recordClock_.setInterval(kRecordClockMs);
@@ -166,7 +185,9 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     historyReload_.setSingleShot(true);
     historyReload_.setInterval(kHistoryReloadMs);
     connect(&historyReload_, &QTimer::timeout, this, [this]() {
-        if (nearEnd() && !loadingOlder_)
+        // ui1: отставшее окно (переход к сообщению) не перечитывается - дыра
+        // между ним и последними сбросила бы его.
+        if (nearEnd() && !loadingOlder_ && !hasNewer_)
             loadLatest(true);
     });
 
@@ -313,6 +334,9 @@ void ChatSession::close()
     readPending_ = false;
     historyReload_.stop();
     phoneTimeout_.stop();
+    flashTimer_.stop();
+    // ui1: выбранное, но не отправленное - копии в папке исходящих не нужны.
+    dropAttachmentFiles();
     // Запись, если шла, страница выбрасывает сама (микрофон - её).
     recordClock_.stop();
     recordTip_.stop();
@@ -335,7 +359,8 @@ QString ChatSession::placeholder() const
 
 QStringList ChatSession::emoji() const
 {
-    return fromCodes(kEmoji, int(sizeof(kEmoji) / sizeof(kEmoji[0])));
+    // ui1: смайлы открытой вкладки панели.
+    return emojiFor(emojiGroup_);
 }
 
 QStringList ChatSession::quickReactions()
@@ -367,7 +392,12 @@ void ChatSession::setDraft(const QString &value)
 bool ChatSession::canSend() const
 {
     // Пока подпись вложения в пути, текст в строке ввода - она и есть.
-    return !sending_ && !readOnly_ && captionsPending_ == 0 && !draft_.trimmed().isEmpty();
+    // ui1: выбранные файлы - тоже что отправить, когда все скопированы.
+    if (sending_ || readOnly_ || captionsPending_ != 0)
+        return false;
+    if (!attachments_->isEmpty())
+        return attachments_->allReady();
+    return !draft_.trimmed().isEmpty();
 }
 
 void ChatSession::updateCanSend()
@@ -441,7 +471,7 @@ void ChatSession::updateSubtitle()
     else if (group_)
         text = participants_ > 0 ? participantsText(participants_) : QStringLiteral("группа");
     else
-        text = text::phone(jid_);
+        text = text::shownNumber(jid_);     // ui1: у чата LID номера нет - и цифр LID не показываем
     if (text == subtitle_)
         return;
     subtitle_ = text;
@@ -490,6 +520,8 @@ void ChatSession::loadLatest(bool merge)
             Log::fail(QStringLiteral("chat"), QStringLiteral("переписка ") + self->jid_, r.error);
             return;
         }
+        // ui1: последняя страница - окно снова у последних.
+        self->setHasNewer(false);
         self->applyLatest(r.array(), merge);
         if (!merge)
             self->markRead_.start();
@@ -545,10 +577,7 @@ void ChatSession::loadOlder()
 
 void ChatSession::scrolledNearTop(bool intermediate)
 {
-    if (!noMoreOlder_)
-        loadOlder();
-    else if (!intermediate)
-        askPhone();
+    scrolledNearTop(intermediate, true);
 }
 
 void ChatSession::askPhone()
@@ -613,8 +642,12 @@ void ChatSession::onMessage(const QString &chat, const QJsonObject &message)
         return;
     }
     const bool atEnd = nearEnd();
-    messages_->upsert(message);
-    setEmptyHint(false);
+    // ui1: окно отстало от последних (переход к старому сообщению): новое -
+    // не за последней строкой окна, а после дыры; придёт со страницами снизу.
+    if (!hasNewer_) {
+        messages_->upsert(message);
+        setEmptyHint(false);
+    }
     const bool fromMe = json::flag(message, "fromMe");
     if (!fromMe) {
         // Написал - значит, уже не печатает (в группе - только он), а в сети
@@ -632,6 +665,8 @@ void ChatSession::onMessage(const QString &chat, const QJsonObject &message)
         updateSubtitle();
         markRead_.start();
     }
+    if (hasNewer_)
+        return;
     if (atEnd || fromMe)
         scrollToEnd();
 }
@@ -749,10 +784,25 @@ void ChatSession::onHistory()
 void ChatSession::send()
 {
     const QString text = draft_.trimmed();
+    // ui1: выбранные файлы - по одному, текст - подписью к первому.
+    if (!attachments_->isEmpty()) {
+        if (canSend())
+            sendAttachments(text, replyToId_);
+        return;
+    }
     if (text.isEmpty() || sending_ || readOnly_)
         return;
     const QString editing = editingId_;
     const QString replyTo = replyToId_;
+    // ui1: правка без изменений не уходит (Sup: edited !== editText) - у
+    // собеседника иначе появилось бы «изм.» на том же тексте.
+    if (!editing.isEmpty()) {
+        const MessageRow *original = messages_->find(editing);
+        if (original && original->text.trimmed() == text) {
+            closeReply();
+            return;
+        }
+    }
     setDraft(QString());
     closeReply();
     setSending(true);
@@ -778,6 +828,10 @@ void ChatSession::send()
         if (!r.ok) {
             self->setDraft(text);
             self->say(QStringLiteral("Не отправилось"), r);
+        } else if (!self->closed_ && self->hasNewer_) {
+            // ui1: окно отстало - своё сообщение к последним (оно уже в
+            // хранилище: ответ ядра приходит после записи).
+            self->toLatest();
         } else if (!self->closed_) {
             const QJsonObject sent = r.object();
             if (!sent.isEmpty())
@@ -944,6 +998,8 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     const ReplyHandler handler = [self, chat, id, shown, sticker, done, failure](const Reply &r) {
         self->messages_->setBusy(id, false);
         if (!r.ok || r.text().isEmpty()) {
+            // ui1: в пузыре - «повторить» вместо «скачать».
+            self->messages_->setFailed(id, true);
             // Обрыв связи - не приговор: после переподключения пусть качается.
             if (shown && self->client_->isOpen())
                 self->session_->notePhotoFailed(chat, id);
@@ -973,6 +1029,12 @@ void ChatSession::openMedia(const QString &id)
     if (!m)
         return;
     const QString kind = m->kind;
+    // ui1 (Sup tapMedia): не скачалось - нажатие качает снова, здесь же.
+    if (m->failed && m->mediaPath.isEmpty() && !m->busy
+        && (kind == QLatin1String("image") || kind == QLatin1String("sticker"))) {
+        retryMedia(id);
+        return;
+    }
     if (kind == QLatin1String("image")) {
         // Качает сама страница просмотра (PhotoPage), как в C#.
         Q_EMIT photoRequested(id);
@@ -1006,9 +1068,14 @@ void ChatSession::wantPhoto(const QString &id)
     const MessageRow *m = messages_->find(id);
     if (!m || m->kind != QLatin1String("image") || !m->mediaPath.isEmpty() || m->busy)
         return;
+    // ui1: не скачавшееся раньше (до перезапуска) - сразу «повторить» в пузыре.
+    if (session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id)) {
+        messages_->setFailed(id, true);
+        return;
+    }
     if (!session_->settings() || !session_->settings()->autoPhotos() || !client_->isOpen())
         return;
-    if (photosAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
+    if (photosAsked_.contains(id))
         return;
     photosAsked_.insert(id);
     downloadMedia(id, std::function<void (const QString &)>(), QString(), true);
@@ -1036,9 +1103,14 @@ void ChatSession::wantSticker(const QString &id)
     const MessageRow *m = messages_->find(id);
     if (!m || m->kind != QLatin1String("sticker") || !m->mediaPath.isEmpty() || m->busy)
         return;
+    // ui1: не скачавшийся раньше - «повторить» (нажатие) вместо превью.
+    if (session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id)) {
+        messages_->setFailed(id, true);
+        return;
+    }
     if (!client_->isOpen())
         return;
-    if (stickersAsked_.contains(id) || session_->photoFailed(m->chat.isEmpty() ? jid_ : m->chat, id))
+    if (stickersAsked_.contains(id))
         return;
     stickersAsked_.insert(id);
     downloadMedia(id, std::function<void (const QString &)>(), QString(), true);
@@ -1233,6 +1305,11 @@ void ChatSession::deliverMedia(const OutgoingMedia &m)
     ChatSession *self = this;
     client_->sendMedia(mediaRequest(m), this, [self, m](const Reply &r) {
         self->finishOutgoing(m);
+        // ui1: следующее из выбранных - после ответа на это (по порядку).
+        if (self->batchBusy_) {
+            self->batchBusy_ = false;
+            self->deliverNext();
+        }
         if (!r.ok) {
             self->say(m.failure, r);
             return;
@@ -1242,6 +1319,10 @@ void ChatSession::deliverMedia(const OutgoingMedia &m)
         if (!m.caption.isEmpty())
             self->setDraft(QString());
         self->closeReply();
+        if (self->hasNewer_) {
+            self->toLatest();   // ui1: окно отстало - своё к последним
+            return;
+        }
         const QJsonObject sent = r.object();
         if (!sent.isEmpty())
             self->onMessage(self->jid_, sent);
@@ -1346,6 +1427,376 @@ ChatSession::RecordEnd ChatSession::recordReleased(qint64 *recorded)
         return RecordTooShort;
     }
     return RecordSend;
+}
+
+// ===================================================== ui1: переход к сообщению
+
+void ChatSession::openAt(const QString &id)
+{
+    if (id.isEmpty()) {
+        open();
+        return;
+    }
+    // Как open(), но первая страница - окно вокруг сообщения.
+    loadHeader();
+    jumpTo(id);
+    if (group_)
+        loadGroup();
+    wasOpen_ = client_->isOpen();
+    if (wasOpen_)
+        subscribePresence();
+}
+
+void ChatSession::jumpTo(const QString &id)
+{
+    if (id.isEmpty() || closed_)
+        return;
+    if (messages_->indexOf(id) >= 0) {
+        // Уже в окне: прокрутка и вспышка.
+        flash(id);
+        Q_EMIT jumped(id);
+        return;
+    }
+    // Sup MessageModel::jumpTo: окно вокруг него, прежнее чтение - не в счёт.
+    const int generation = ++generation_;
+    beginLoading();
+    ChatSession *self = this;
+    client_->getMessagesAround(jid_, id, kAroundBefore, kPageSize, this, [self, generation, id](const Reply &r) {
+        self->endLoading();
+        if (generation != self->generation_)
+            return;
+        if (!r.ok) {
+            Log::fail(QStringLiteral("chat"), QStringLiteral("переход к сообщению"), r.error);
+            return;
+        }
+        const QJsonArray page = r.array();
+        if (page.isEmpty()) {
+            // Его нет в хранилище (цитата из давнего, не пришедшего с историей).
+            Log::write(QStringLiteral("chat"), QStringLiteral("переход: сообщения нет в хранилище"));
+            if (self->messages_->isEmpty())
+                self->loadLatest(false);    // открывали у него - тогда как обычно
+            return;
+        }
+        self->applyAround(id, page);
+    });
+}
+
+void ChatSession::applyAround(const QString &id, const QJsonArray &page)
+{
+    // От новых к старым: новее него - до него, старше - после.
+    int at = -1;
+    for (int i = 0; i < page.size(); ++i) {
+        if (json::str(page.at(i).toObject(), "id") == id) {
+            at = i;
+            break;
+        }
+    }
+    const int newer = at >= 0 ? at : 0;
+    const int older = at >= 0 ? page.size() - 1 - at : page.size();
+    // Новее пришла целая страница - за ней могут быть ещё: окно отстало.
+    setHasNewer(newer >= int(kPageSize));
+    noMoreOlder_ = older < int(kAroundBefore);
+    messages_->reset(page);
+    setEmptyHint(messages_->isEmpty());
+    flash(id);
+    Q_EMIT jumped(id);
+    markRead_.start();
+}
+
+void ChatSession::setHasNewer(bool value)
+{
+    if (value == hasNewer_)
+        return;
+    hasNewer_ = value;
+    Q_EMIT newerChanged();
+}
+
+void ChatSession::flash(const QString &id)
+{
+    messages_->setFlash(id);
+    flashTimer_.start();
+}
+
+void ChatSession::loadNewer()
+{
+    if (!hasNewer_ || loadingNewer_ || messages_->isEmpty())
+        return;
+    loadingNewer_ = true;
+    beginLoading();
+    const MessageRow &last = messages_->at(messages_->count() - 1);
+    const int generation = generation_;
+    ChatSession *self = this;
+    client_->getMessagesAfter(jid_, last.ts, last.id, kPageSize, this, [self, generation](const Reply &r) {
+        self->loadingNewer_ = false;
+        self->endLoading();
+        if (!r.ok) {
+            Log::fail(QStringLiteral("chat"), QStringLiteral("новые сообщения"), r.error);
+            return;
+        }
+        if (generation != self->generation_)
+            return;     // окно сменилось, пока ждали
+        const QJsonArray page = r.array();
+        // Снизу, от старых к новым: видимое остаётся на месте.
+        self->messages_->appendNewer(page);
+        if (page.size() < int(kPageSize))
+            self->setHasNewer(false);   // дошли до последних
+    });
+}
+
+void ChatSession::scrolledNearEnd()
+{
+    if (hasNewer_)
+        loadNewer();
+}
+
+void ChatSession::toLatest()
+{
+    if (!hasNewer_) {
+        scrollToEnd();
+        return;
+    }
+    loadLatest(false);
+}
+
+void ChatSession::scrolledNearTop(bool intermediate, bool veryTop)
+{
+    // Sup messageview: хранилище - за экран до верха, телефон - только у
+    // самого верха.
+    if (!noMoreOlder_)
+        loadOlder();
+    else if (veryTop && !intermediate)
+        askPhone();
+}
+
+// ===================================================== ui1: полоса вложений
+
+QString ChatSession::inputPlaceholder() const
+{
+    return attachments_->isEmpty() ? QStringLiteral("сообщение") : QStringLiteral("подпись");
+}
+
+QString ChatSession::addAttachment(const QString &fileName, const QString &mime, bool asDocument)
+{
+    AttachmentRow row;
+    row.key = QStringLiteral("a") + QString::number(++attachmentSerial_);
+    row.name = fileName;
+    row.kind = attachmentKind(fileName, asDocument);
+    row.mime = mime;
+    attachments_->append(row);
+    Q_EMIT attachmentsChanged();
+    updateCanSend();
+    return row.key;
+}
+
+void ChatSession::attachmentReady(const QString &key, const QString &path, const QString &thumb,
+                                  qint64 seconds, int width, int height)
+{
+    const AttachmentRow *known = attachments_->find(key);
+    if (!known || closed_) {
+        // Убрали, пока копировалось (или чат закрыт): копия не нужна.
+        if (!path.isEmpty())
+            QFile::remove(path);
+        if (!thumb.isEmpty() && thumb != path)
+            QFile::remove(thumb);
+        return;
+    }
+    AttachmentRow row = *known;
+    row.path = path;
+    // Плитка: само фото; у видео - его превью.
+    row.thumb = row.kind == QLatin1String("image") ? path : thumb;
+    row.seconds = seconds;
+    row.width = width;
+    row.height = height;
+    attachments_->update(row);
+    updateCanSend();
+}
+
+void ChatSession::attachmentFailed(const QString &key, const QString &error)
+{
+    if (!attachments_->remove(key))
+        return;
+    Q_EMIT attachmentsChanged();
+    updateCanSend();
+    Log::fail(QStringLiteral("chat"), QStringLiteral("файл не добавить"), error);
+    report(QStringLiteral("Файл не добавить"), error);
+}
+
+void ChatSession::removeAttachment(const QString &key)
+{
+    const AttachmentRow *row = attachments_->find(key);
+    if (!row)
+        return;
+    if (!row->path.isEmpty())
+        QFile::remove(row->path);
+    if (!row->thumb.isEmpty() && row->thumb != row->path)
+        QFile::remove(row->thumb);
+    attachments_->remove(key);
+    Q_EMIT attachmentsChanged();
+    updateCanSend();
+}
+
+void ChatSession::dropAttachmentFiles()
+{
+    if (attachments_->isEmpty())
+        return;
+    const QVector<AttachmentRow> rows = attachments_->rows();
+    for (int i = 0; i < rows.size(); ++i) {
+        if (!rows.at(i).path.isEmpty())
+            QFile::remove(rows.at(i).path);
+        if (!rows.at(i).thumb.isEmpty() && rows.at(i).thumb != rows.at(i).path)
+            QFile::remove(rows.at(i).thumb);
+    }
+    attachments_->clear();
+    Q_EMIT attachmentsChanged();
+}
+
+void ChatSession::sendAttachments(const QString &text, const QString &replyToRef)
+{
+    // Копия: send() передаёт сюда replyToId_, а его чистит closeReply() ниже.
+    const QString replyTo = replyToRef;
+    // Sup ConversationPage.send(): ответ с текстом - сначала сам текст, потом
+    // файлы; иначе текст - подписью к первому файлу (любого вида), цитата -
+    // у первого.
+    const QVector<AttachmentRow> rows = attachments_->rows();
+    attachments_->clear();
+    Q_EMIT attachmentsChanged();
+    const bool textFirst = !replyTo.isEmpty() && !text.isEmpty();
+    for (int i = 0; i < rows.size(); ++i) {
+        const AttachmentRow &a = rows.at(i);
+        const bool first = i == 0;
+        OutgoingMedia m = beginOutgoing(a.kind, first && !textFirst ? text : QString(),
+                                        QStringLiteral("Вложение не отправилось"));
+        m.quotedId = first && !textFirst ? replyTo : QString();
+        m.path = a.path;
+        m.fileName = a.name;
+        m.mime = a.mime;
+        m.seconds = a.seconds;
+        m.width = a.width;
+        m.height = a.height;
+        if (a.kind == QLatin1String("video"))
+            m.thumbPath = a.thumb;
+        batch_.append(m);
+    }
+    if (!textFirst) {
+        deliverNext();
+        return;
+    }
+    // Текст ответа - своим сообщением, файлы - когда он ушёл (по порядку).
+    setDraft(QString());
+    closeReply();
+    setSending(true);
+    beginCall();
+    ChatSession *self = this;
+    client_->sendText(jid_, text, replyTo, this, [self, text](const Reply &r) {
+        self->setSending(false);
+        if (!r.ok) {
+            self->setDraft(text);
+            self->say(QStringLiteral("Не отправилось"), r);
+        } else if (!self->closed_ && !self->hasNewer_) {
+            const QJsonObject sent = r.object();
+            if (!sent.isEmpty())
+                self->onMessage(self->jid_, sent);
+        }
+        self->deliverNext();
+        self->endCall();
+    });
+}
+
+void ChatSession::deliverNext()
+{
+    // По одному: следующее - из ответа на предыдущее (deliverMedia).
+    if (batchBusy_ || batch_.isEmpty())
+        return;
+    const OutgoingMedia m = batch_.takeFirst();
+    batchBusy_ = true;
+    deliverMedia(m);
+}
+
+void ChatSession::retryMedia(const QString &id)
+{
+    const MessageRow *m = messages_->find(id);
+    if (!m)
+        return;
+    const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
+    const bool sticker = m->kind == QLatin1String("sticker");
+    // Нажали сами: неудача прошлого раза больше не в счёт.
+    session_->clearPhotoFailed(chat, id);
+    photosAsked_.remove(id);
+    stickersAsked_.remove(id);
+    messages_->setFailed(id, false);
+    downloadMedia(id, std::function<void (const QString &)>(),
+                  sticker ? QStringLiteral("Стикер не скачался") : QStringLiteral("Фото не скачалось"), false);
+}
+
+// ===================================================== ui1: голосовые
+
+void ChatSession::voicePosition(const QString &id, qint64 positionMs, qint64 durationMs)
+{
+    // Sup messageview: сыгранные полоски - сплошные, «0:12 / 0:45».
+    const double pos = durationMs > 0 ? qBound(0.0, double(positionMs) / double(durationMs), 1.0) : 0.0;
+    const QString time = text::duration(positionMs / 1000) + QStringLiteral(" / ") + text::duration(durationMs / 1000);
+    messages_->setVoicePosition(id, pos, time);
+}
+
+void ChatSession::voiceFinished(const QString &id)
+{
+    messages_->setVoicePosition(id, -1.0, QString());
+}
+
+// ===================================================== ui1: смайлы
+
+QStringList ChatSession::emojiTabs() const
+{
+    // Первая - «недавние» (часы), дальше - первый смайл каждой группы.
+    const uint clock = 0x1F558;
+    QStringList tabs;
+    tabs << QString::fromUcs4(&clock, 1);
+    const QVector<text::EmojiGroup> &groups = text::emojiGroups();
+    for (int i = 0; i < groups.size(); ++i)
+        tabs << groups.at(i).icon;
+    return tabs;
+}
+
+QStringList ChatSession::emojiFor(int group) const
+{
+    if (group <= 0) {
+        // Недавние; пока их нет - ходовые (бывшая панель C#-приложения).
+        const QStringList recent = session_->settings() ? session_->settings()->recentEmoji() : QStringList();
+        if (!recent.isEmpty())
+            return recent;
+        return fromCodes(kEmoji, int(sizeof(kEmoji) / sizeof(kEmoji[0])));
+    }
+    const QVector<text::EmojiGroup> &groups = text::emojiGroups();
+    return group - 1 < groups.size() ? groups.at(group - 1).emoji : QStringList();
+}
+
+void ChatSession::setEmojiGroup(int value)
+{
+    const int last = text::emojiGroups().size();
+    const int group = qBound(0, value, last);
+    if (group == emojiGroup_)
+        return;
+    emojiGroup_ = group;
+    Q_EMIT emojiChanged();
+}
+
+void ChatSession::emojiPicked(const QString &emoji)
+{
+    Settings *settings = session_->settings();
+    if (emoji.isEmpty() || !settings)
+        return;
+    QStringList recent = settings->recentEmoji();
+    recent.removeAll(emoji);
+    recent.prepend(emoji);
+    while (recent.size() > int(text::kRecentEmoji))
+        recent.removeLast();
+    settings->setRecentEmoji(recent);
+    // Открытые «недавние» не перестраиваются под пальцем - до смены вкладки.
+}
+
+void ChatSession::setPhoneTimeout(int ms)
+{
+    phoneTimeout_.setInterval(ms);
 }
 
 } // namespace wa

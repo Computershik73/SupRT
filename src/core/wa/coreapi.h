@@ -51,6 +51,7 @@ namespace wa {
     X(wa_subscribe_presence) X(wa_modify_chat) X(wa_create_group) X(wa_fetch_history) \
     X(wa_download_media) X(wa_voice_wav) X(wa_voice_encode) X(wa_profile_picture) \
     X(wa_stream_open) X(wa_stream_info) X(wa_stream_read) X(wa_stream_close) \
+    X(wa_search_messages) X(wa_get_chat_media) X(wa_get_receipts) \
     X(wa_qr_encode)
 
 struct CoreApi {

@@ -23,6 +23,20 @@
 //
 // Цвет квадрата - из jid (Ui/Palette.cs C#): один и тот же от запуска к
 // запуску. Это не привязка: кисть ставит код страницы по avatarColor().
+//
+// ===== ui1 (перенос из Sup: ChatInfoPage.qml, queries::groupInfo) =====
+//   * пока большой картинки нет, показывается маленькая из списка чатов
+//     (AvatarCache, Sup smallAvatar) - а не буквы; большая сменяет её;
+//   * у чата LID номера нет - «номер скрыт», и цифры LID нигде как номер
+//     не показываются (Sup phone(): «a @lid chat has no number to show»);
+//   * участники: сначала мы («Вы»), потом владелец, админы, названные по
+//     имени, и в конце - те, у кого только номер; внутри - по имени
+//     (QString::localeAwareCompare). У строки - аватарка (Sup: fetchAvatar
+//     участникам, которых нет среди чатов), роль справа цветом выделения,
+//     нажатие открывает чат с участником (страница, по jid);
+//   * «медиа, ссылки и документы» - строка, открывающая ChatMediaPage.
+//   * чат LID слит в номер (WaClient::chatMerged) - сигнал reopenAs вместо
+//     deleted: страница открывает сведения номера.
 
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
@@ -51,6 +65,8 @@ class ChatInfoView : public QObject
     Q_PROPERTY(QString archiveText READ archiveText NOTIFY chatStateChanged)
     Q_PROPERTY(QString membersHeader READ membersHeader NOTIFY membersHeaderChanged)
     Q_PROPERTY(MemberModel *members READ members CONSTANT)
+    // ui1
+    Q_PROPERTY(QString mediaText READ mediaText CONSTANT)
 
 public:
     enum { kMuteHours = 8, kAvatarSide = 480 };
@@ -78,6 +94,17 @@ public:
     void clearHistory();
     void deleteChat();
 
+    // ===== ui1 =====
+    QString mediaText() const { return QStringLiteral("медиа, ссылки и документы"); }
+    // Показана большая картинка (а не маленькая из списка чатов).
+    bool fullAvatar() const { return fullAvatar_; }
+    // Строка участника нажата: чат с ним (пусто - это мы).
+    QString memberChat(int row) const;
+    // Участники в порядке страницы (Sup groupInfo): мы, владелец, админы,
+    // названные, номера.
+    static void sortMembers(QVector<MemberRow> *rows, const QString &me, const QString &meLid);
+    // ===== /ui1 =====
+
 Q_SIGNALS:
     void titleChanged();
     void avatarChanged();
@@ -90,6 +117,8 @@ Q_SIGNALS:
     void alert(const QString &title, const QString &text);
     // Чат удалён: в список чатов, назад некуда.
     void deleted();
+    // ui1: чат LID слит в чат номера - сведения о нём.
+    void reopenAs(const QString &jid);
 
 private:
     void applyChat(const QJsonObject &chat);
@@ -116,6 +145,7 @@ private:
     QString membersHeader_;
     MemberModel *members_;
     bool gone_;         // deleted() уже сказан
+    bool fullAvatar_;   // ui1: avatar_ - большая картинка (иначе маленькая из кэша)
 };
 
 } // namespace wa

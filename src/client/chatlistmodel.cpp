@@ -25,7 +25,8 @@ QVector<int> changedRoles(const ChatRow &a, const ChatRow &b)
     if (a.title != b.title)
         roles << ChatListModel::TitleRole;
     if (a.muted() != b.muted())
-        roles << ChatListModel::TitleOpacityRole << ChatListModel::MutedGlyphRole;
+        roles << ChatListModel::TitleOpacityRole << ChatListModel::MutedGlyphRole
+              << ChatListModel::UnreadOpacityRole;    // ui1
     if (a.ts != b.ts)
         roles << ChatListModel::TimeRole;
     if (a.preview != b.preview || a.lastSender != b.lastSender || a.lastKind != b.lastKind
@@ -112,6 +113,8 @@ ChatRow ChatRow::fromJson(const QJsonObject &o)
         preview = QString();
     else if (r.lastKind == QLatin1String("unsupported"))
         preview = QStringLiteral("Сообщение");
+    else if (r.lastKind == QLatin1String("placeholder"))
+        preview = text::placeholderText();      // ui1: скрыто от связанных устройств
     // Одной строкой: перевод строки иначе растягивал строку списка.
     r.preview = text::oneLine(preview);
     text::Names::remember(r.jid, r.title);
@@ -184,6 +187,8 @@ QVariant ChatListModel::data(const QModelIndex &index, int role) const
         return QString(QChar(r.group ? kGroupGlyph : kPersonGlyph));
     case AvatarRole:
         return avatars_->path(r.jid);
+    case UnreadOpacityRole:
+        return r.muted() ? 0.5 : 1.0;   // ui1: Sup chatlistview - счётчик заглушённого бледнее
     default:
         return QVariant();
     }
@@ -204,6 +209,7 @@ QHash<int, QByteArray> ChatListModel::roleNames() const
     roles.insert(MutedGlyphRole, "mutedGlyph");
     roles.insert(PlaceholderRole, "placeholder");
     roles.insert(AvatarRole, "avatar");
+    roles.insert(UnreadOpacityRole, "unreadOpacity");   // ui1
     return roles;
 }
 

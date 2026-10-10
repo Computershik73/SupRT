@@ -74,7 +74,8 @@ public:
         PinnedGlyphRole,
         MutedGlyphRole,
         PlaceholderRole,
-        AvatarRole
+        AvatarRole,
+        UnreadOpacityRole       // ui1: счётчик чата без звука - приглушённым (Sup chatlistview: 0,5)
     };
     enum { kBulkChangeThreshold = 24 };
 

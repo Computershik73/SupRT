@@ -5,6 +5,9 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QStringList>
 
+#include <algorithm>
+
+#include "avatarcache.h"
 #include "session.h"
 #include "json/jsonread.h"
 #include "log/log.h"
@@ -31,6 +34,12 @@ quint32 paletteFor(const QString &jid)
     return kPalette[(hash & 0x7fffffffu) % 10u];
 }
 
+// ui1: участник, у которого нет ни имени, ни номера (LID без имени).
+QString unnamedText()
+{
+    return QStringLiteral("участник без номера");
+}
+
 } // namespace
 
 ChatInfoView::ChatInfoView(WaSession *session, const QString &jid, QObject *parent)
@@ -41,8 +50,9 @@ ChatInfoView::ChatInfoView(WaSession *session, const QString &jid, QObject *pare
     , hasAbout_(false)
     , mutedUntil_(0)
     , archived_(false)
-    , members_(new MemberModel(this))
+    , members_(new MemberModel(session->avatars(), this))
     , gone_(false)
+    , fullAvatar_(false)
 {
     // Пока ядро не ответило - то, что знает список чатов.
     title_ = session_->chatTitle(jid_);
@@ -50,10 +60,33 @@ ChatInfoView::ChatInfoView(WaSession *session, const QString &jid, QObject *pare
         mutedUntil_ = row->mutedUntil;
         archived_ = row->archived;
     }
-    phoneText_ = group_ ? QStringLiteral("группа") : text::phone(jid_);
+    // ui1: у чата LID номера нет - цифры LID номером не показываем.
+    phoneText_ = group_ ? QStringLiteral("группа")
+               : text::shownNumber(jid_).isEmpty() ? QStringLiteral("номер скрыт")
+               : text::phone(jid_);
+    // ui1 (Sup smallAvatar): маленькая картинка из списка чатов, пока
+    // большой нет; кэш спросит её сам, если ещё не знает.
+    AvatarCache *avatars = session_->avatars();
+    avatar_ = avatars->path(jid_);
+    connect(avatars, &AvatarCache::changed, this, [this, avatars](const QString &jid) {
+        if (jid != jid_ || fullAvatar_)
+            return;
+        const QString path = avatars->path(jid_);
+        if (path == avatar_)
+            return;
+        avatar_ = path;
+        Q_EMIT avatarChanged();
+    });
 
     WaClient *client = session_->client();
     connect(client, &WaClient::chatChanged, this, &ChatInfoView::onChat);
+    // ui1: чат LID слит в номер - не «удалён», а тот же человек под номером.
+    connect(client, &WaClient::chatMerged, this, [this](const QString &jid, const QString &into) {
+        if (jid != jid_ || gone_)
+            return;
+        gone_ = true;
+        Q_EMIT reopenAs(into);
+    });
     connect(client, &WaClient::chatDeleted, this, [this](const QString &jid) {
         if (jid == jid_)
             markDeleted();
@@ -164,18 +197,35 @@ void ChatInfoView::loadGroup()
 
         QVector<MemberRow> rows;
         const QJsonArray participants = json::arr(g, "participants");
+        const QJsonObject me = self->session_->client()->me();
+        const QString meJid = json::str(me, "jid");
+        const QString meLid = json::str(me, "lid");
         for (int i = 0; i < participants.size(); ++i) {
             const QJsonObject p = participants.at(i).toObject();
             MemberRow m;
             m.jid = json::str(p, "jid");
-            m.name = json::str(p, "name");
             const QString admin = json::str(p, "admin");
-            m.detail = text::phone(m.jid)
-                     + (admin == QLatin1String("superadmin") ? QStringLiteral(" · владелец")
-                        : admin == QLatin1String("admin") ? QStringLiteral(" · админ") : QString());
-            text::Names::remember(m.jid, m.name);
+            m.role = admin == QLatin1String("superadmin") ? QStringLiteral("владелец")
+                   : admin == QLatin1String("admin") ? QStringLiteral("админ") : QString();
+            text::Names::remember(m.jid, json::str(p, "name"));
+            // ui1: ядро называет человека без имени цифрами (у LID - цифрами
+            // LID): это не имя. Номер - только настоящий (не LID).
+            const QString name = json::str(p, "name");
+            const QString number = text::shownNumber(m.jid);
+            const bool itsMe = (!meJid.isEmpty() && m.jid == meJid) || (!meLid.isEmpty() && m.jid == meLid);
+            if (itsMe) {
+                m.name = QStringLiteral("Вы");
+                m.detail = number;
+            } else if (!name.isEmpty() && !text::Names::looksLikeNumber(name)) {
+                m.name = name;
+                m.detail = number;
+            } else {
+                m.name = number.isEmpty() ? unnamedText() : number;
+                m.detail = QString();
+            }
             rows.append(m);
         }
+        sortMembers(&rows, meJid, meLid);
         self->members_->setRows(rows);
         self->membersHeader_ = QStringLiteral("участники (") + QString::number(rows.size()) + QLatin1Char(')');
         Q_EMIT self->membersHeaderChanged();
@@ -186,13 +236,80 @@ void ChatInfoView::loadAvatar()
 {
     ChatInfoView *self = this;
     session_->client()->profilePicture(jid_, true, this, [self](const Reply &r) {
-        // Скрыта или нет сети - остаются буквы.
+        // Скрыта или нет сети - остаются буквы (ui1: или маленькая картинка).
         const QString path = r.ok ? r.text() : QString();
-        if (path.isEmpty() || path == self->avatar_)
+        if (path.isEmpty())
+            return;
+        self->fullAvatar_ = true;
+        if (path == self->avatar_)
             return;
         self->avatar_ = path;
         Q_EMIT self->avatarChanged();
     });
+}
+
+// ----- ui1: участники -----
+
+QString ChatInfoView::memberChat(int row) const
+{
+    if (row < 0 || row >= members_->count())
+        return QString();
+    const MemberRow &m = members_->at(row);
+    const QJsonObject me = session_->client()->me();
+    if (m.jid == json::str(me, "jid") || m.jid == json::str(me, "lid"))
+        return QString();   // это мы
+    return m.jid;
+}
+
+namespace {
+
+// Порядок участников (Sup groupInfo: ORDER BY role DESC, имя IS NULL, имя).
+int roleRank(const QString &role)
+{
+    if (role == QStringLiteral("владелец"))
+        return 0;
+    if (role == QStringLiteral("админ"))
+        return 1;
+    return 2;
+}
+
+struct MemberLess {
+    QString me;
+    QString meLid;
+
+    bool isMe(const MemberRow &r) const
+    {
+        return (!me.isEmpty() && r.jid == me) || (!meLid.isEmpty() && r.jid == meLid);
+    }
+    static bool unnamed(const MemberRow &r)
+    {
+        return text::Names::looksLikeNumber(r.name) || r.name == unnamedText();
+    }
+    bool operator()(const MemberRow &a, const MemberRow &b) const
+    {
+        if (isMe(a) != isMe(b))
+            return isMe(a);
+        const int ra = roleRank(a.role);
+        const int rb = roleRank(b.role);
+        if (ra != rb)
+            return ra < rb;
+        // Названные - раньше тех, у кого только номер (имя - сам номер).
+        const bool na = unnamed(a);
+        const bool nb = unnamed(b);
+        if (na != nb)
+            return !na;
+        return QString::localeAwareCompare(a.name, b.name) < 0;
+    }
+};
+
+} // namespace
+
+void ChatInfoView::sortMembers(QVector<MemberRow> *rows, const QString &me, const QString &meLid)
+{
+    MemberLess less;
+    less.me = me;
+    less.meLid = meLid;
+    std::stable_sort(rows->begin(), rows->end(), less);
 }
 
 // ----- действия -----

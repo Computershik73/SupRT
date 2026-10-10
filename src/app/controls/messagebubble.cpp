@@ -6,9 +6,12 @@
 #include "media/imageloader.h"
 #include "media/stickerplayer.h"
 
+#include "controls/pic.h"
+
 #include "messagemodel.h"
 #include "session.h"
 #include "settings/settings.h"
+#include "text/emoji.h"
 #include "text/formats.h"
 #include "text/markup.h"
 #include "text/names.h"
@@ -25,6 +28,7 @@ using namespace Windows::UI::Xaml::Documents;
 using namespace Windows::UI::Xaml::Input;
 using namespace Windows::UI::Xaml::Interop;
 using namespace Windows::UI::Xaml::Media;
+using namespace Windows::UI::Xaml::Media::Animation;
 using namespace Windows::UI::Xaml::Shapes;
 
 namespace
@@ -37,6 +41,9 @@ namespace
         MessageBubble::MenuHandler menu;
         MessageBubble::IdHandler quote;
         MessageBubble::IdHandler mediaShown;
+        MessageBubble::SeekHandler seek;    // ui1
+        FontFamily ^emoji;                  // ui1: Noto Emoji из пакета (телефон)
+        FontFamily ^symbol;                 // ui1: Segoe UI Symbol (значки)
         double maxWidth;
 
         SolidColorBrush ^white;
@@ -65,6 +72,10 @@ namespace
             s.otherReaction = ref new SolidColorBrush(ColorHelper::FromArgb(0x20, 0x80, 0x80, 0x80));
             s.transparent = ref new SolidColorBrush(Colors::Transparent);
             s.mono = ref new FontFamily(L"Consolas");
+            s.symbol = ref new FontFamily(L"Segoe UI Symbol");
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+            s.emoji = ref new FontFamily(L"ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji");
+#endif
         }
         return s;
     }
@@ -231,6 +242,9 @@ namespace
             run->FontStyle = FontStyle::Italic;
         if (span.mono)
             run->FontFamily = shared().mono;
+        // ui1: смайл, которого нет в шрифте телефона, - Noto Emoji из пакета.
+        if (span.emojiFont && shared().emoji != nullptr)
+            run->FontFamily = shared().emoji;
         // span.strike: зачёркивания среди Inline на 8.1 нет - текст как есть.
         p->Inlines->Append(run);
     }
@@ -239,7 +253,11 @@ namespace
     Paragraph ^paragraph(const QString &text, Brush ^linkBrush)
     {
         Paragraph ^p = ref new Paragraph();
-        const QVector<wa::text::Span> spans = wa::text::spans(text);
+        QVector<wa::text::Span> spans = wa::text::spans(text);
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+        // ui1: смайлы новее шрифта телефона - отдельными отрезками (Noto Emoji).
+        spans = wa::text::withEmojiFont(spans);
+#endif
         for (int i = 0; i < spans.size(); ++i) {
             const wa::text::Span &span = spans.at(i);
             if (span.link.isEmpty()) {
@@ -262,6 +280,8 @@ namespace
                 link->Foreground = linkBrush;
             Run ^run = ref new Run();
             run->Text = str(span.text);
+            if (span.emojiFont && shared().emoji != nullptr)
+                run->FontFamily = shared().emoji;   // ui1
             link->Inlines->Append(run);
             p->Inlines->Append(link);
         }
@@ -301,15 +321,20 @@ namespace
     }
 
     // Форма волны голосового: WhatsApp присылает её прямо в сообщении -
-    // 64 значения громкости по байту.
-    FrameworkElement ^waveform(const wa::MessageRow &m, Brush ^text)
+    // 64 значения громкости по байту. ui1: opacity - сплошные (сыгранное) или
+    // бледные (Sup: 40 %).
+    const int kWaveBars = 32;
+    const double kWaveWidth = kWaveBars * 5.0;   // столбик 3 + зазор 2
+
+    FrameworkElement ^waveform(const wa::MessageRow &m, Brush ^text, double opacity = 0.7)
     {
         StackPanel ^panel = ref new StackPanel();
         panel->Orientation = Orientation::Horizontal;
         panel->Height = 24;
         panel->Margin = Thickness(0, 0, 0, 2);
+        panel->HorizontalAlignment = HorizontalAlignment::Left;
         const QByteArray &wave = m.waveform;
-        const int bars = 32;
+        const int bars = kWaveBars;
         for (int i = 0; i < bars; ++i) {
             double level = 0.25;
             if (!wave.isEmpty()) {
@@ -324,7 +349,7 @@ namespace
             bar->Width = 3;
             bar->Height = qMax(3.0, 24 * level);
             bar->Fill = text;
-            bar->Opacity = 0.7;
+            bar->Opacity = opacity;
             bar->Margin = Thickness(0, 0, 2, 0);
             bar->VerticalAlignment = VerticalAlignment::Center;
             panel->Children->Append(bar);
@@ -430,6 +455,59 @@ namespace
         return box != nullptr && box->Value;
     }
 
+    // ui1: роли double и строки из привязки.
+    double boxedDouble(Object ^value, double fallback)
+    {
+        if (IBox<double> ^box = dynamic_cast<IBox<double> ^>(value))
+            return box->Value;
+        if (IBox<float> ^box = dynamic_cast<IBox<float> ^>(value))
+            return box->Value;
+        if (IBox<int> ^box = dynamic_cast<IBox<int> ^>(value))
+            return box->Value;
+        return fallback;
+    }
+
+    QString boxedString(Object ^value)
+    {
+        String ^s = dynamic_cast<String ^>(value);
+        return s != nullptr ? qx::str(s) : QString();
+    }
+
+    // ui1: значок Segoe UI Symbol.
+    TextBlock ^symbol(ushort code, double size, Brush ^foreground)
+    {
+        TextBlock ^t = ref new TextBlock();
+        t->Text = str(QString(QChar(code)));
+        t->FontFamily = shared().symbol;
+        t->FontSize = size;
+        t->Foreground = foreground;
+        t->HorizontalAlignment = HorizontalAlignment::Center;
+        t->VerticalAlignment = VerticalAlignment::Center;
+        return t;
+    }
+
+    // ⤓ скачать, ⟳ повторить (Segoe UI Symbol, Sup: down / refresh).
+    const ushort kDownloadGlyph = 0xE118;
+    const ushort kRetryGlyph = 0xE117;
+
+    // Строка под именем документа: «⤓ 2,3 МБ», не скачалось - «⟳ повторить · 2,3 МБ».
+    void documentLine(TextBlock ^t, bool downloaded, bool failed, const QString &size)
+    {
+        t->Inlines->Clear();
+        if (!downloaded) {
+            Run ^glyph = ref new Run();
+            glyph->Text = str(QString(QChar(failed ? kRetryGlyph : kDownloadGlyph)));
+            glyph->FontFamily = shared().symbol;
+            t->Inlines->Append(glyph);
+            Run ^gap = ref new Run();
+            gap->Text = failed ? str(QStringLiteral(" повторить · ")) : str(QStringLiteral(" "));
+            t->Inlines->Append(gap);
+        }
+        Run ^rest = ref new Run();
+        rest->Text = str(size);
+        t->Inlines->Append(rest);
+    }
+
     // ▶ и ❚❚ значка голосового.
     String ^playText(bool playing)
     {
@@ -443,6 +521,12 @@ DependencyProperty ^MessageBubble::s_itemProperty = nullptr;
 DependencyProperty ^MessageBubble::s_versionProperty = nullptr;
 DependencyProperty ^MessageBubble::s_busyProperty = nullptr;
 DependencyProperty ^MessageBubble::s_playingProperty = nullptr;
+// ui1
+DependencyProperty ^MessageBubble::s_failedProperty = nullptr;
+DependencyProperty ^MessageBubble::s_flashProperty = nullptr;
+DependencyProperty ^MessageBubble::s_voicePosProperty = nullptr;
+DependencyProperty ^MessageBubble::s_voiceTimeProperty = nullptr;
+DependencyProperty ^MessageBubble::s_avatarProperty = nullptr;
 
 DependencyProperty ^MessageBubble::ItemProperty::get()
 {
@@ -484,6 +568,98 @@ DependencyProperty ^MessageBubble::PlayingProperty::get()
     return s_playingProperty;
 }
 
+// ----- ui1: роли без перестройки пузыря -----
+
+DependencyProperty ^MessageBubble::FailedProperty::get()
+{
+    if (!s_failedProperty) {
+        s_failedProperty = DependencyProperty::Register(
+            L"Failed", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnFailedChanged)));
+    }
+    return s_failedProperty;
+}
+
+DependencyProperty ^MessageBubble::FlashProperty::get()
+{
+    if (!s_flashProperty) {
+        s_flashProperty = DependencyProperty::Register(
+            L"Flash", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnFlashChanged)));
+    }
+    return s_flashProperty;
+}
+
+DependencyProperty ^MessageBubble::VoicePosProperty::get()
+{
+    if (!s_voicePosProperty) {
+        s_voicePosProperty = DependencyProperty::Register(
+            L"VoicePos", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnVoiceChanged)));
+    }
+    return s_voicePosProperty;
+}
+
+DependencyProperty ^MessageBubble::VoiceTimeProperty::get()
+{
+    if (!s_voiceTimeProperty) {
+        s_voiceTimeProperty = DependencyProperty::Register(
+            L"VoiceTime", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnVoiceChanged)));
+    }
+    return s_voiceTimeProperty;
+}
+
+DependencyProperty ^MessageBubble::AvatarProperty::get()
+{
+    if (!s_avatarProperty) {
+        s_avatarProperty = DependencyProperty::Register(
+            L"Avatar", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnAvatarChanged)));
+    }
+    return s_avatarProperty;
+}
+
+Object ^MessageBubble::Failed::get() { return GetValue(FailedProperty); }
+void MessageBubble::Failed::set(Object ^value) { SetValue(FailedProperty, value); }
+Object ^MessageBubble::Flash::get() { return GetValue(FlashProperty); }
+void MessageBubble::Flash::set(Object ^value) { SetValue(FlashProperty, value); }
+Object ^MessageBubble::VoicePos::get() { return GetValue(VoicePosProperty); }
+void MessageBubble::VoicePos::set(Object ^value) { SetValue(VoicePosProperty, value); }
+Object ^MessageBubble::VoiceTime::get() { return GetValue(VoiceTimeProperty); }
+void MessageBubble::VoiceTime::set(Object ^value) { SetValue(VoiceTimeProperty, value); }
+Object ^MessageBubble::Avatar::get() { return GetValue(AvatarProperty); }
+void MessageBubble::Avatar::set(Object ^value) { SetValue(AvatarProperty, value); }
+
+void MessageBubble::OnFailedChanged(DependencyObject ^d, DependencyPropertyChangedEventArgs ^)
+{
+    if (MessageBubble ^self = dynamic_cast<MessageBubble ^>(d))
+        self->showFailed();
+}
+
+void MessageBubble::OnFlashChanged(DependencyObject ^d, DependencyPropertyChangedEventArgs ^)
+{
+    if (MessageBubble ^self = dynamic_cast<MessageBubble ^>(d))
+        self->showFlash();
+}
+
+void MessageBubble::OnVoiceChanged(DependencyObject ^d, DependencyPropertyChangedEventArgs ^)
+{
+    if (MessageBubble ^self = dynamic_cast<MessageBubble ^>(d))
+        self->showVoice();
+}
+
+void MessageBubble::OnAvatarChanged(DependencyObject ^d, DependencyPropertyChangedEventArgs ^)
+{
+    if (MessageBubble ^self = dynamic_cast<MessageBubble ^>(d))
+        self->showAvatar();
+}
+
+void MessageBubble::setSeekHandler(const SeekHandler &seek)
+{
+    g_shared->seek = seek;
+}
+
 Object ^MessageBubble::Item::get() { return GetValue(ItemProperty); }
 void MessageBubble::Item::set(Object ^value) { SetValue(ItemProperty, value); }
 Object ^MessageBubble::Version::get() { return GetValue(VersionProperty); }
@@ -504,6 +680,12 @@ MessageBubble::MessageBubble()
     registered = VersionProperty;
     registered = BusyProperty;
     registered = PlayingProperty;
+    // ui1
+    registered = FailedProperty;
+    registered = FlashProperty;
+    registered = VoicePosProperty;
+    registered = VoiceTimeProperty;
+    registered = AvatarProperty;
     (void)registered;
 
     HorizontalContentAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
@@ -536,6 +718,7 @@ void MessageBubble::clearHandlers()
     g_shared->menu = MenuHandler();
     g_shared->quote = IdHandler();
     g_shared->mediaShown = IdHandler();
+    g_shared->seek = SeekHandler();     // ui1
 }
 
 void MessageBubble::setMaxBubbleWidth(double width)
@@ -598,6 +781,14 @@ void MessageBubble::refresh()
             shownVersion_ = 0;
             playGlyph_ = nullptr;
             busyRing_ = nullptr;
+            controlGlyph_ = nullptr;
+            controlPlate_ = nullptr;
+            documentDetails_ = nullptr;
+            flashRect_ = nullptr;
+            waveFront_ = nullptr;
+            waveClip_ = nullptr;
+            voiceLength_ = nullptr;
+            avatarImage_ = nullptr;
             Content = nullptr;
         }
         return;
@@ -648,6 +839,74 @@ void MessageBubble::showBusy()
     const bool busy = boxedBool(Busy);
     busyRing_->IsActive = busy;
     busyRing_->Visibility = busy ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+    // ui1: пока качается - кольцо вместо кнопки «скачать».
+    if (controlPlate_ != nullptr)
+        controlPlate_->Visibility = busy ? Windows::UI::Xaml::Visibility::Collapsed
+                                         : Windows::UI::Xaml::Visibility::Visible;
+}
+
+// ----- ui1: части, которые меняются без перестройки -----
+
+void MessageBubble::showFailed()
+{
+    const bool failed = boxedBool(Failed);
+    if (controlGlyph_ != nullptr)
+        controlGlyph_->Text = str(QString(QChar(failed ? kRetryGlyph : kDownloadGlyph)));
+    if (documentDetails_ != nullptr)
+        documentLine(documentDetails_, false, failed, documentSize_);
+}
+
+void MessageBubble::showFlash()
+{
+    // Sup messageview flash: 30 % цвета выделения 1,2 с, потом гаснет за 1 с.
+    if (flashRect_ == nullptr || !boxedBool(Flash))
+        return;
+    DoubleAnimationUsingKeyFrames ^fade = ref new DoubleAnimationUsingKeyFrames();
+    DiscreteDoubleKeyFrame ^on = ref new DiscreteDoubleKeyFrame();
+    on->KeyTime = KeyTimeHelper::FromTimeSpan(TimeSpan());
+    on->Value = 0.3;
+    TimeSpan hold;
+    hold.Duration = 1200 * 10000LL;
+    DiscreteDoubleKeyFrame ^held = ref new DiscreteDoubleKeyFrame();
+    held->KeyTime = KeyTimeHelper::FromTimeSpan(hold);
+    held->Value = 0.3;
+    TimeSpan end;
+    end.Duration = 2200 * 10000LL;
+    LinearDoubleKeyFrame ^off = ref new LinearDoubleKeyFrame();
+    off->KeyTime = KeyTimeHelper::FromTimeSpan(end);
+    off->Value = 0.0;
+    fade->KeyFrames->Append(on);
+    fade->KeyFrames->Append(held);
+    fade->KeyFrames->Append(off);
+    Storyboard ^board = ref new Storyboard();
+    Storyboard::SetTarget(fade, flashRect_);
+    Storyboard::SetTargetProperty(fade, L"Opacity");
+    board->Children->Append(fade);
+    board->Begin();
+}
+
+void MessageBubble::showVoice()
+{
+    if (voiceLength_ == nullptr)
+        return;
+    const double pos = boxedDouble(VoicePos, -1.0);
+    const QString time = boxedString(VoiceTime);
+    // Sup: пока голосовое в проигрывателе - «0:12 / 0:45», иначе длина.
+    voiceLength_->Text = str(time.isEmpty() ? voiceDuration_ : time);
+    if (waveFront_ == nullptr || waveClip_ == nullptr)
+        return;
+    if (pos < 0) {
+        waveFront_->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+        return;
+    }
+    waveFront_->Visibility = Windows::UI::Xaml::Visibility::Visible;
+    waveClip_->Rect = Rect(0, 0, float(kWaveWidth * qBound(0.0, pos, 1.0)), 30);
+}
+
+void MessageBubble::showAvatar()
+{
+    if (avatarImage_ != nullptr)
+        Pic::SetPath(avatarImage_, str(boxedString(Avatar)));
 }
 
 void MessageBubble::showPlaying()
@@ -663,18 +922,47 @@ void MessageBubble::build(const wa::MessageRow &m)
     stopSticker();
     playGlyph_ = nullptr;
     busyRing_ = nullptr;
+    // ui1
+    controlGlyph_ = nullptr;
+    controlPlate_ = nullptr;
+    documentDetails_ = nullptr;
+    flashRect_ = nullptr;
+    waveFront_ = nullptr;
+    waveClip_ = nullptr;
+    voiceLength_ = nullptr;
+    avatarImage_ = nullptr;
+    voiceDuration_.clear();
+    documentSize_.clear();
+    wantedIds_.clear();
     mediaWanted_ = false;
     shownId_ = m.id;
     shownVersion_ = m.version;
     Shared &s = shared();
 
+    // ui1: не первая строка альбома - пусто (высота 0), сетку рисует первая.
+    if (m.albumFollower) {
+        Content = nullptr;
+        return;
+    }
+
     StackPanel ^root = ref new StackPanel();
     if (m.showDay)
         root->Children->Append(dayHeader(m));
 
+    // ui1: вспышка - полоса под пузырём (не под днём), гаснет сама.
+    Grid ^row = ref new Grid();
+    Rectangle ^flash = ref new Rectangle();
+    flash->Fill = accent();
+    flash->Opacity = 0;
+    flash->IsHitTestVisible = false;
+    row->Children->Append(flash);
+    flashRect_ = flash;
+    root->Children->Append(row);
+
     if (m.isSystem()) {
-        root->Children->Append(centered(wa::text::system(m.extraObject(), m.sender)));
+        row->Children->Append(centered(wa::text::system(m.extraObject(), m.sender)));
         Content = root;
+        showFlash();
         return;
     }
 
@@ -742,30 +1030,101 @@ void MessageBubble::build(const wa::MessageRow &m)
         body->Children->Append(quote(m, text));
 
     addContent(m, body, text);
+    // ui1: сервер отказал - так и сказать (повтор - следующим этапом).
+    if (m.sendFailed()) {
+        TextBlock ^refused = smallText(m.sendError.isEmpty()
+                                           ? QStringLiteral("не отправлено")
+                                           : QStringLiteral("не отправлено (") + m.sendError + QLatin1Char(')'),
+                                       text);
+        refused->Opacity = 1;
+        refused->FontWeight = FontWeights::SemiBold;
+        refused->Margin = Thickness(0, 2, 0, 0);
+        body->Children->Append(refused);
+    }
     body->Children->Append(footer(m, text, isSticker));
     if (!m.reactions.isEmpty())
         body->Children->Append(reactionsRow(m));
 
-    root->Children->Append(holder);
+    row->Children->Append(withAvatar(m, holder));
     Content = root;
+
+    // ui1: роли без перестройки - сразу как есть.
+    showFlash();
+    showFailed();
+    showVoice();
+    showAvatar();
 
     if (mediaWanted_) {
         mediaWanted_ = false;
         if (g_shared->mediaShown)
             g_shared->mediaShown(id);
     }
+    // ui1: фото альбома без файла - каждое (качать ли - решает страница).
+    const QStringList wanted = wantedIds_;
+    wantedIds_.clear();
+    for (int i = 0; i < wanted.size(); ++i) {
+        if (g_shared->mediaShown)
+            g_shared->mediaShown(wanted.at(i));
+    }
+}
+
+FrameworkElement ^MessageBubble::withAvatar(const wa::MessageRow &m, FrameworkElement ^holder)
+{
+    // ui1 (Sup messageview: kAvatar 40, у последнего пузыря подряд): чужие
+    // пузыри группы - с отступом под аватарку автора.
+    wa::MessageModel *model = model_.data();
+    if (model == nullptr || !model->isGroup() || m.fromMe)
+        return holder;
+    holder->Margin = Thickness(4, 4, 48, 4);
+    Grid ^grid = ref new Grid();
+    ColumnDefinition ^left = ref new ColumnDefinition();
+    left->Width = GridLength(52);
+    ColumnDefinition ^right = ref new ColumnDefinition();
+    right->Width = GridLength(1, GridUnitType::Star);
+    grid->ColumnDefinitions->Append(left);
+    grid->ColumnDefinitions->Append(right);
+    if (m.showAvatar) {
+        Grid ^face = ref new Grid();
+        face->Width = 40;
+        face->Height = 40;
+        face->Margin = Thickness(12, 0, 0, 4);
+        face->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Bottom;
+        face->Background = resource(L"AvatarPlaceholderBrush", ColorHelper::FromArgb(255, 0x80, 0x80, 0x80));
+        const QString name = m.senderName.isEmpty() ? wa::text::Names::get(m.sender) : m.senderName;
+        TextBlock ^letters = ref new TextBlock();
+        letters->Text = str(wa::text::initials(name));
+        letters->FontSize = 16;
+        letters->Foreground = shared().white;
+        letters->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+        letters->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+        face->Children->Append(letters);
+        Image ^picture = ref new Image();
+        picture->Stretch = Stretch::UniformToFill;
+        Pic::SetSide(picture, 80);
+        face->Children->Append(picture);
+        avatarImage_ = picture;
+        grid->Children->Append(face);
+    }
+    Grid::SetColumn(holder, 1);
+    grid->Children->Append(holder);
+    return grid;
 }
 
 FrameworkElement ^MessageBubble::quote(const wa::MessageRow &m, Brush ^text)
 {
     StackPanel ^inner = ref new StackPanel();
-    TextBlock ^author = ref new TextBlock();
-    author->Text = str(m.quotedSenderName.isEmpty() ? QStringLiteral("Вы") : m.quotedSenderName);
-    author->FontSize = 13;
-    author->FontWeight = FontWeights::SemiBold;
-    author->Foreground = text;
-    author->TextTrimming = TextTrimming::CharacterEllipsis;
-    inner->Children->Append(author);
+    // ui1: «Вы» - только своя цитата (quoted.fromMe); не названный в группе -
+    // без строки автора (Sup: quotedAuthor пуст).
+    const QString who = m.quoteAuthor();
+    if (!who.isEmpty()) {
+        TextBlock ^author = ref new TextBlock();
+        author->Text = str(who);
+        author->FontSize = 13;
+        author->FontWeight = FontWeights::SemiBold;
+        author->Foreground = text;
+        author->TextTrimming = TextTrimming::CharacterEllipsis;
+        inner->Children->Append(author);
+    }
 
     TextBlock ^preview = ref new TextBlock();
     preview->Text = str(wa::text::quotePreview(m.quotedKind, m.quotedText));
@@ -799,8 +1158,22 @@ FrameworkElement ^MessageBubble::quote(const wa::MessageRow &m, Brush ^text)
 void MessageBubble::addContent(const wa::MessageRow &m, Panel ^body, Brush ^text)
 {
     const QString &kind = m.kind;
-    if (kind == QLatin1String("text")) {
+    if (m.albumLead()) {
+        // ui1: альбом - сетка, подпись - первая непустая среди его строк.
+        body->Children->Append(album(m));
+        QString caption = m.text;
+        wa::MessageModel *model = model_.data();
+        for (int i = 1; i < m.albumIds.size() && caption.isEmpty() && model; ++i) {
+            if (const wa::MessageRow *r = model->find(m.albumIds.at(i)))
+                caption = r->text;
+        }
+        if (!caption.isEmpty())
+            body->Children->Append(richText(caption, text));
+    } else if (kind == QLatin1String("text")) {
         body->Children->Append(richText(m.text, text));
+    } else if (kind == QLatin1String("placeholder")) {
+        // ui1: отправитель скрыл сообщение от связанных устройств.
+        body->Children->Append(italic(wa::text::placeholderText(), text));
     } else if (kind == QLatin1String("image")) {
         body->Children->Append(picture(m, false));
         if (!m.text.isEmpty())
@@ -903,9 +1276,14 @@ FrameworkElement ^MessageBubble::picture(const wa::MessageRow &m, bool video)
         circle->CornerRadius = Windows::UI::Xaml::CornerRadius(28);
         circle->Child = play;
         grid->Children->Append(circle);
-        if (m.seconds > 0 || m.kind == QLatin1String("gif")) {
+        // ui1 (Sup drawPicture): длина и, пока не скачано, размер - «0:42  1,2 МБ».
+        QString lead = m.kind == QLatin1String("gif") ? QStringLiteral("GIF")
+                     : m.seconds > 0 ? wa::text::duration(m.seconds) : QString();
+        if (m.mediaPath.isEmpty() && m.size > 0)
+            lead += (lead.isEmpty() ? QString() : QStringLiteral("  ")) + wa::text::size(m.size);
+        if (!lead.isEmpty()) {
             TextBlock ^length = ref new TextBlock();
-            length->Text = str(m.kind == QLatin1String("gif") ? QStringLiteral("GIF") : wa::text::duration(m.seconds));
+            length->Text = str(lead);
             length->FontSize = 13;
             length->Foreground = s.white;
             Border ^badge = ref new Border();
@@ -917,10 +1295,179 @@ FrameworkElement ^MessageBubble::picture(const wa::MessageRow &m, bool video)
             badge->Child = length;
             grid->Children->Append(badge);
         }
+    } else if (m.kind == QLatin1String("image") && m.mediaPath.isEmpty()) {
+        // ui1 (Sup drawControl): не скачано - кнопка ⤓ (не вышло - ⟳) и размер.
+        grid->Children->Append(mediaControl(m));
+        if (m.size > 0) {
+            TextBlock ^size = ref new TextBlock();
+            size->Text = str(wa::text::size(m.size));
+            size->FontSize = 13;
+            size->Foreground = s.white;
+            Border ^badge = ref new Border();
+            badge->Background = s.dim;
+            badge->Padding = Thickness(6, 2, 6, 2);
+            badge->Margin = Thickness(6);
+            badge->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
+            badge->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Bottom;
+            badge->Child = size;
+            grid->Children->Append(badge);
+        }
     }
 
     grid->Children->Append(busyRing(m, 40, s.white, false));
     onTapMedia(grid, m.id);
+    return grid;
+}
+
+FrameworkElement ^MessageBubble::mediaControl(const wa::MessageRow &m)
+{
+    // Круглая тёмная кнопка со значком: ⤓ - скачать, ⟳ - повторить (Failed
+    // меняет значок на месте); пока качается - вместо неё кольцо (showBusy).
+    Shared &s = shared();
+    TextBlock ^glyph = symbol(m.failed ? kRetryGlyph : kDownloadGlyph, 22, s.white);
+    Border ^plate = ref new Border();
+    plate->Width = 56;
+    plate->Height = 56;
+    plate->CornerRadius = Windows::UI::Xaml::CornerRadius(28);
+    plate->Background = s.dim;
+    plate->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+    plate->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+    plate->Child = glyph;
+    plate->Visibility = m.busy ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+    controlGlyph_ = glyph;
+    controlPlate_ = plate;
+    return plate;
+}
+
+FrameworkElement ^MessageBubble::album(const wa::MessageRow &m)
+{
+    // Sup messageview layout(): 2 - рядом, 3 - одна широкая над двумя,
+    // 4 и больше - 2 × 2, на последней - «+N» (сколько ещё, включая её).
+    Shared &s = shared();
+    wa::MessageModel *model = model_.data();
+    QVector<const wa::MessageRow *> cells;
+    for (int i = 0; i < m.albumIds.size() && model; ++i) {
+        if (const wa::MessageRow *r = model->find(m.albumIds.at(i)))
+            cells.append(r);
+    }
+    const int n = cells.size();
+    const double bw = qMin(s.maxWidth - 20, 300.0);
+    const double gap = 4;
+    const double c = (bw - gap) / 2;
+    Grid ^grid = ref new Grid();
+    grid->Width = bw;
+    grid->Margin = Thickness(0, 2, 0, 4);
+    ColumnDefinition ^c0 = ref new ColumnDefinition();
+    c0->Width = GridLength(c);
+    ColumnDefinition ^c1 = ref new ColumnDefinition();
+    c1->Width = GridLength(c);
+    ColumnDefinition ^cg = ref new ColumnDefinition();
+    cg->Width = GridLength(gap);
+    grid->ColumnDefinitions->Append(c0);
+    grid->ColumnDefinitions->Append(cg);
+    grid->ColumnDefinitions->Append(c1);
+    const int rows = n <= 2 ? 1 : 2;
+    for (int r = 0; r < rows; ++r) {
+        if (r > 0) {
+            RowDefinition ^g = ref new RowDefinition();
+            g->Height = GridLength(gap);
+            grid->RowDefinitions->Append(g);
+        }
+        RowDefinition ^row = ref new RowDefinition();
+        row->Height = GridLength(c);
+        grid->RowDefinitions->Append(row);
+    }
+    const int shown = qMin(n, 4);
+    for (int i = 0; i < shown; ++i) {
+        const bool last = i == shown - 1 && n > 4;
+        FrameworkElement ^cell = albumCell(*cells.at(i), (n == 3 && i == 0) ? bw : c, c, last ? n - shown + 1 : 0);
+        int col = 0;
+        int row = 0;
+        if (n == 2) {
+            col = i * 2;
+        } else if (n == 3) {
+            row = i == 0 ? 0 : 2;
+            col = i == 2 ? 2 : 0;
+            if (i == 0)
+                Grid::SetColumnSpan(cell, 3);
+        } else {
+            row = i < 2 ? 0 : 2;
+            col = (i % 2) * 2;
+        }
+        Grid::SetRow(cell, row);
+        Grid::SetColumn(cell, col);
+        grid->Children->Append(cell);
+    }
+    return grid;
+}
+
+FrameworkElement ^MessageBubble::albumCell(const wa::MessageRow &cell, double w, double h, int more)
+{
+    Shared &s = shared();
+    Grid ^grid = ref new Grid();
+    grid->Width = w;
+    grid->Height = h;
+    grid->Background = s.shade;
+    Image ^image = ref new Image();
+    image->Stretch = Stretch::UniformToFill;
+    grid->Children->Append(image);
+    // Превью, потом (у фото) - файл; поздний ответ - только этому пузырю той же версии.
+    WeakReference weakSelf(this);
+    WeakReference weakImage(image);
+    const QString lead = shownId_;
+    const int version = shownVersion_;
+    std::shared_ptr<bool> full = std::make_shared<bool>(false);
+    const int side = int(qMax(w, h) * 1.5);
+    if (!cell.thumb.isEmpty()) {
+        ImageLoader::fromBytes(cell.thumb, side, [weakSelf, weakImage, lead, version, full](ImageSource ^source) {
+            MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
+            Image ^img = weakImage.Resolve<Image>();
+            if (self != nullptr && img != nullptr && source != nullptr && !*full && self->stillShows(lead, version))
+                img->Source = source;
+        });
+    }
+    const bool video = cell.kind == QLatin1String("video") || cell.kind == QLatin1String("gif");
+    if (!video && !cell.mediaPath.isEmpty()) {
+        ImageLoader::load(str(cell.mediaPath), side, [weakSelf, weakImage, lead, version, full](ImageSource ^source) {
+            MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
+            Image ^img = weakImage.Resolve<Image>();
+            if (self == nullptr || img == nullptr || source == nullptr || !self->stillShows(lead, version))
+                return;
+            *full = true;
+            img->Source = source;
+        });
+    } else if (!video && cell.mediaPath.isEmpty()) {
+        wantedIds_.append(cell.id);     // качать ли - решает страница
+    }
+    if (video || (cell.mediaPath.isEmpty() && more == 0)) {
+        // Видео - ▶; фото без файла - ⤓ (или ⟳); маленькие, клетка невелика.
+        TextBlock ^glyph = video ? symbol(0xE102, 18, s.white)
+                                 : symbol(cell.failed ? kRetryGlyph : kDownloadGlyph, 18, s.white);
+        Border ^plate = ref new Border();
+        plate->Width = 40;
+        plate->Height = 40;
+        plate->CornerRadius = Windows::UI::Xaml::CornerRadius(20);
+        plate->Background = s.dim;
+        plate->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+        plate->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+        plate->Child = glyph;
+        grid->Children->Append(plate);
+    }
+    if (more > 0) {
+        // Остальное альбома: тёмный слой и «+N» (Sup: kScrim, 36 px).
+        Border ^rest = ref new Border();
+        rest->Background = s.dim;
+        TextBlock ^count = ref new TextBlock();
+        count->Text = str(QLatin1Char('+') + QString::number(more));
+        count->FontSize = 30;
+        count->Foreground = s.white;
+        count->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+        count->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+        rest->Child = count;
+        grid->Children->Append(rest);
+    }
+    // Нажатие на клетку - её сообщение (Sup: m_pressTarget).
+    onTapMedia(grid, cell.id);
     return grid;
 }
 
@@ -1047,16 +1594,46 @@ FrameworkElement ^MessageBubble::voice(const wa::MessageRow &m, Brush ^text)
     StackPanel ^right = ref new StackPanel();
     right->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
     Grid::SetColumn(right, 1);
-    right->Children->Append(waveform(m, text));
+    // ui1 (Sup messageview): полоски дважды - бледные (40 %) и сплошные,
+    // обрезанные по сыгранной части; нажатие на полоски играющего - перемотка.
+    Grid ^wave = ref new Grid();
+    wave->Width = kWaveWidth;
+    wave->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
+    wave->Background = shared().transparent;
+    FrameworkElement ^back = waveform(m, text, 0.4);
+    FrameworkElement ^front = waveform(m, text, 1.0);
+    RectangleGeometry ^clip = ref new RectangleGeometry();
+    clip->Rect = Rect(0, 0, 0, 30);
+    front->Clip = clip;
+    front->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+    wave->Children->Append(back);
+    wave->Children->Append(front);
+    waveFront_ = front;
+    waveClip_ = clip;
+    const QString id = m.id;
+    WeakReference weakSelf(this);
+    wave->Tapped += ref new TappedEventHandler([id, weakSelf](Object ^sender, TappedRoutedEventArgs ^e) {
+        MessageBubble ^self = weakSelf.Resolve<MessageBubble>();
+        FrameworkElement ^area = dynamic_cast<FrameworkElement ^>(sender);
+        if (self != nullptr && area != nullptr && boxedDouble(self->VoicePos, -1.0) >= 0 && g_shared->seek) {
+            e->Handled = true;
+            const double x = e->GetPosition(area).X;
+            g_shared->seek(id, qBound(0.0, x / qMax(1.0, area->ActualWidth), 1.0));
+        }
+        // Иначе - как нажатие на всё голосовое (играть / пауза).
+    });
+    right->Children->Append(wave);
     TextBlock ^length = ref new TextBlock();
     const QString label = m.kind == QLatin1String("ptt") ? QString()
                         : m.fileName.isEmpty() ? QStringLiteral("Аудио  ")
                         : m.fileName + QStringLiteral("  ");
-    length->Text = str(label + wa::text::duration(m.seconds));
+    voiceDuration_ = label + wa::text::duration(m.seconds);
+    length->Text = str(voiceDuration_);
     length->FontSize = 13;
     length->Foreground = text;
     length->Opacity = 0.8;
     length->TextTrimming = TextTrimming::CharacterEllipsis;
+    voiceLength_ = length;
     right->Children->Append(length);
     grid->Children->Append(right);
 
@@ -1111,9 +1688,17 @@ FrameworkElement ^MessageBubble::document(const wa::MessageRow &m, Brush ^text)
     title->MaxLines = 2;
     right->Children->Append(title);
     TextBlock ^details = ref new TextBlock();
-    details->Text = str(wa::text::size(m.size)
-                        + (m.seconds > 0 ? QStringLiteral(" · ") + QString::number(m.seconds) + QStringLiteral(" стр.")
-                                         : QString()));
+    const QString sizeText = wa::text::size(m.size)
+                           + (m.seconds > 0 ? QStringLiteral(" · ") + QString::number(m.seconds) + QStringLiteral(" стр.")
+                                            : QString());
+    // ui1 (Sup drawControl): пока не скачан - «⤓ 2,3 МБ», не скачался - «⟳ повторить · …».
+    if (m.mediaPath.isEmpty()) {
+        documentSize_ = sizeText;
+        documentLine(details, false, m.failed, sizeText);
+        documentDetails_ = details;
+    } else {
+        details->Text = str(sizeText);
+    }
     details->FontSize = 13;
     details->Foreground = text;
     details->Opacity = 0.8;

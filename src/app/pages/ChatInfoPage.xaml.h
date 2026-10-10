@@ -8,6 +8,10 @@
 //
 // Открывается со страницы чата (заголовок и пункт «сведения» её меню):
 // Frame->Navigate(TypeName(ChatInfoPage::typeid), jid).
+//
+// ui1: нажатие на участника - чат с ним; «медиа, ссылки и документы» -
+// ChatMediaPage; большая аватарка - на весь экран (PhotoPage «file\n…»);
+// чат LID слит в номер - сведения номера (эта страница из «назад» уходит).
 
 #include "pages/ChatInfoPage.g.h"
 
@@ -26,5 +30,11 @@ namespace WhatsApp
         void OnClear(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnDelete(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void toChats();
+        // ===== ui1 =====
+        void OnAvatarTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
+        void OnMedia(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnMemberClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
+        void reopenAs(Platform::String ^jid);
+        // ===== /ui1 =====
     };
 }

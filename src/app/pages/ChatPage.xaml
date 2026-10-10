@@ -81,7 +81,10 @@
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <app:MessageBubble Item="{Binding}" Version="{Binding version}"
-                                           Busy="{Binding busy}" Playing="{Binding playing}" />
+                                           Busy="{Binding busy}" Playing="{Binding playing}"
+                                           Failed="{Binding failed}" Flash="{Binding flash}"
+                                           VoicePos="{Binding voicePos}" VoiceTime="{Binding voiceTime}"
+                                           Avatar="{Binding avatar}" />
                     </DataTemplate>
                 </ListView.ItemTemplate>
                 <ListView.Footer>
@@ -93,10 +96,20 @@
             <TextBlock Style="{StaticResource HintStyle}" Margin="19,12"
                        Visibility="{Binding emptyHint, Converter={StaticResource BoolToVisibility}}"
                        Text="Сообщений здесь пока нет. Старые сообщения приходят с телефона — если чат давний, они появятся после загрузки истории." />
+            <!--
+                ui1: перешли к старому сообщению - показаны не последние;
+                кнопка - к последним (прокрутка вниз и так дочитывает новее).
+            -->
+            <Button Content="&#x2193;" FontFamily="Segoe UI Symbol" FontSize="20"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,8"
+                    MinWidth="0" MinHeight="0" Padding="12,6" Command="{Binding toLatest}"
+                    Background="{ThemeResource PhoneChromeBrush}" BorderThickness="0"
+                    Visibility="{Binding hasNewer, Converter={StaticResource BoolToVisibility}}" />
         </Grid>
 
+        <StackPanel Grid.Row="2">
         <!-- Ответ на сообщение или его правка: над строкой ввода. -->
-        <Border Grid.Row="2" Margin="12,4,12,0"
+        <Border Margin="12,4,12,0"
                 Visibility="{Binding replying, Converter={StaticResource BoolToVisibility}}"
                 BorderBrush="{ThemeResource PhoneAccentBrush}" BorderThickness="3,0,0,0"
                 Background="{ThemeResource PhoneChromeBrush}">
@@ -115,6 +128,48 @@
                         BorderThickness="0" Command="{Binding cancelReply}" />
             </Grid>
         </Border>
+
+        <!--
+            ===== ui1: выбранные файлы (Sup: полоса pending) =====
+            Плитки 80×80: фото - само, видео - его превью, документ - значок;
+            кольцо, пока файл копируется; «✕» - убрать (по ключу строки, Tag).
+            Последняя плитка «+» - выбрать ещё. Уходят по «отправить», текст
+            строки ввода - подписью к первому.
+        -->
+        <ListView x:Name="AttachmentStrip" Margin="8,6,8,0" Height="92" SelectionMode="None"
+                  IsItemClickEnabled="False" ItemsSource="{Binding attachments}"
+                  ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                  ScrollViewer.VerticalScrollMode="Disabled"
+                  Visibility="{Binding attachmentsShown, Converter={StaticResource BoolToVisibility}}">
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Width="80" Height="80" Margin="0,0,8,0" Background="{StaticResource AvatarPlaceholderBrush}">
+                        <TextBlock Text="{Binding glyph}" FontFamily="Segoe UI Symbol" FontSize="18" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image app:Pic.Side="160" app:Pic.Path="{Binding thumb}" Stretch="UniformToFill" />
+                        <TextBlock Text="{Binding detail}" FontSize="12" Foreground="White" Margin="4,0,0,2"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                        <ProgressRing Width="28" Height="28" Foreground="White" IsActive="{Binding busy}"
+                                      Visibility="{Binding busy, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="&#x2715;" Tag="{Binding key}" Click="OnRemoveAttachment"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" MinWidth="0" MinHeight="0"
+                                Padding="6,0" Margin="0" FontSize="14" Foreground="White" BorderThickness="0"
+                                Background="#99000000" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <Button Width="80" Height="80" Content="+" FontSize="32" MinWidth="0" MinHeight="0" Padding="0"
+                        Click="OnAttach" BorderThickness="2" />
+            </ListView.Footer>
+        </ListView>
+        <!-- ===== /ui1 ===== -->
+        </StackPanel>
 
         <!--
             Строка ввода: слева микрофон - держать, чтобы записать голосовое,
@@ -136,7 +191,7 @@
                            Foreground="{Binding recordActive, Converter={StaticResource AccentWhenTrue}}"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="сообщение"
+            <TextBox x:Name="InputBox" Grid.Column="1" PlaceholderText="{Binding inputPlaceholder}"
                      AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150" InputScope="Chat"
                      Text="{Binding draft, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      Visibility="{Binding recordShown, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"
@@ -162,19 +217,47 @@
                    Visibility="{Binding readOnly, Converter={StaticResource BoolToVisibility}}"
                    Text="Писать сюда могут только администраторы." />
 
-        <!-- Смайлы: вместо клавиатуры, по кнопке на нижней панели. -->
-        <GridView x:Name="EmojiPanel" Grid.Row="4" Height="236" Visibility="Collapsed"
-                  Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
-                  ItemsSource="{Binding emoji}" ItemClick="OnEmojiClick">
-            <GridView.ItemTemplate>
-                <DataTemplate>
-                    <Border Width="52" Height="52">
-                        <TextBlock Text="{Binding}" FontSize="28" FontFamily="Segoe UI Emoji"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                </DataTemplate>
-            </GridView.ItemTemplate>
-        </GridView>
+        <!--
+            Смайлы: вместо клавиатуры, по кнопке на нижней панели. ui1: по
+            группам (Sup EmojiGrid), как вкладки клавиатуры WP: сверху -
+            недавние и первые смайлы групп, ниже - смайлы открытой.
+        -->
+        <Grid x:Name="EmojiBox" Grid.Row="4" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ListView x:Name="EmojiTabs" Height="48" Margin="8,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+                      ItemsSource="{Binding emojiTabs}" ItemClick="OnEmojiTabClick"
+                      ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                      ScrollViewer.VerticalScrollMode="Disabled">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="46" Height="44">
+                            <TextBlock Text="{Binding}" FontSize="22" FontFamily="Segoe UI Emoji"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+            <GridView x:Name="EmojiPanel" Grid.Row="1" Height="236"
+                      Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+                      ItemsSource="{Binding emoji}" ItemClick="OnEmojiClick">
+                <GridView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="52" Height="52">
+                            <TextBlock Text="{Binding}" FontSize="28" FontFamily="Segoe UI Emoji"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+        </Grid>
 
         <!--
             ===== медиа: голосовые =====

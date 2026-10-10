@@ -7,6 +7,11 @@
 // при каждом чтении и полная замена при каждом изменении, а модель отдаётся
 // ItemsControl как наблюдаемая коллекция. Состав приходит одним ответом
 // ядра (wa_get_group) - поэтому замена целиком, сбросом.
+//
+// ui1 (Sup ChatInfoPage, участники с аватарками): у строки аватарка (роль
+// avatar - через AvatarCache: чтение роли и есть запрос, смена - dataChanged
+// этой роли) и значок-заглушка под ней. Та же модель - строки людей на
+// странице сведений о сообщении (кто получил, кто прочитал).
 
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QString>
@@ -14,10 +19,13 @@
 
 namespace wa {
 
+class AvatarCache;
+
 struct MemberRow {
     QString jid;
     QString name;
     QString detail;     // «+7 900 123-45-67 · админ»
+    QString role;       // ui1: «админ» / «владелец» - цветом выделения справа
 };
 
 class MemberModel : public QAbstractListModel
@@ -28,10 +36,16 @@ public:
     enum Role {
         JidRole = Qt::UserRole + 1,
         NameRole,
-        DetailRole
+        DetailRole,
+        // ui1
+        AvatarRole,
+        PlaceholderRole,
+        RoleTextRole
     };
 
     explicit MemberModel(QObject *parent = nullptr);
+    // ui1: с аватарками.
+    MemberModel(AvatarCache *avatars, QObject *parent);
 
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role) const override;
@@ -39,13 +53,17 @@ public:
 
     int count() const { return rows_.size(); }
     QString jidAt(int row) const;
+    const MemberRow &at(int row) const { return rows_.at(row); }
     void setRows(const QVector<MemberRow> &rows);
 
 Q_SIGNALS:
     void countChanged();
 
 private:
+    void onAvatar(const QString &jid);      // ui1
+
     QVector<MemberRow> rows_;
+    AvatarCache *avatars_;                  // ui1: может не быть
 };
 
 } // namespace wa

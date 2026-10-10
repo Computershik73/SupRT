@@ -82,4 +82,29 @@ void Settings::sync()
     store_->sync();
 }
 
+// ===== ui1 =====
+// Списки строк - как QSettings пишет их в ini сам (запятые и кавычки он
+// экранирует).
+
+QStringList Settings::searchHistory() const
+{
+    return store_->value(QStringLiteral("searchHistory")).toStringList();
+}
+
+void Settings::setSearchHistory(const QStringList &value)
+{
+    store_->setValue(QStringLiteral("searchHistory"), value);
+}
+
+QStringList Settings::recentEmoji() const
+{
+    return store_->value(QStringLiteral("recentEmoji")).toStringList();
+}
+
+void Settings::setRecentEmoji(const QStringList &value)
+{
+    store_->setValue(QStringLiteral("recentEmoji"), value);
+}
+// ===== /ui1 =====
+
 } // namespace wa

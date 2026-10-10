@@ -231,7 +231,18 @@ void WaClient::deliver(const QJsonObject &e)
     } else if (type == QLatin1String("chat")) {
         Q_EMIT chatChanged(json::obj(e, "chat"));
     } else if (type == QLatin1String("chat_delete")) {
+        // ui1: LID слит в номер - сначала это, потом удаление (получатель
+        // слияния не примет удаление за «чат удалили»).
+        const QString into = json::str(e, "mergedInto");
+        if (!into.isEmpty())
+            Q_EMIT chatMerged(json::str(e, "chat"), into);
         Q_EMIT chatDeleted(json::str(e, "chat"));
+    } else if (type == QLatin1String("storage")) {
+        // ui1: память заполнена / store.db испорчена / снова пишется.
+        const QString error = json::str(e, "error");
+        Log::write(QStringLiteral("app"), QStringLiteral("хранилище: ")
+                   + (error.isEmpty() ? QStringLiteral("снова пишется") : error));
+        Q_EMIT storageChanged(error);
     } else if (type == QLatin1String("message")) {
         Q_EMIT messageReceived(json::str(e, "chat"), json::obj(e, "message"), json::flag(e, "notify"));
     } else if (type == QLatin1String("message_update")) {
@@ -663,5 +674,76 @@ void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, 
         });
     });
 }
+
+// ===== ui1: поиск, медиа чата, квитанции, окно вокруг сообщения =====
+// Всё - чтения хранилища ядра: очередь хранилища, по порядку.
+
+void WaClient::getMessagesAround(const QString &chat, const QString &id, int before, int after,
+                                 QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("aroundId"), id);
+    q.insert(QStringLiteral("before"), before);
+    q.insert(QStringLiteral("after"), after);
+    const QByteArray query = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [query](wa_client *c, int *len) {
+        return core().wa_get_messages(c, query.constData(), len);
+    });
+}
+
+void WaClient::getMessagesAfter(const QString &chat, qint64 afterTs, const QString &afterId, int limit,
+                                QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("afterTs"), double(afterTs));
+    q.insert(QStringLiteral("afterId"), afterId);
+    q.insert(QStringLiteral("limit"), limit);
+    const QByteArray query = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [query](wa_client *c, int *len) {
+        return core().wa_get_messages(c, query.constData(), len);
+    });
+}
+
+void WaClient::searchMessages(const QString &query, const QString &chat, qint64 beforeTs, const QString &beforeId,
+                              int limit, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("query"), query);
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("beforeTs"), double(beforeTs));
+    q.insert(QStringLiteral("beforeId"), beforeId);
+    q.insert(QStringLiteral("limit"), limit);
+    const QByteArray request = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [request](wa_client *c, int *len) {
+        return core().wa_search_messages(c, request.constData(), len);
+    });
+}
+
+void WaClient::getChatMedia(const QString &chat, const QString &kind, qint64 beforeTs, const QString &beforeId,
+                            int limit, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("kind"), kind);
+    q.insert(QStringLiteral("beforeTs"), double(beforeTs));
+    q.insert(QStringLiteral("beforeId"), beforeId);
+    q.insert(QStringLiteral("limit"), limit);
+    const QByteArray request = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [request](wa_client *c, int *len) {
+        return core().wa_get_chat_media(c, request.constData(), len);
+    });
+}
+
+void WaClient::getReceipts(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callBuffer(QueryLane, ctx, done, [ch, i](wa_client *c, int *len) {
+        return core().wa_get_receipts(c, ch.constData(), i.constData(), len);
+    });
+}
+// ===== /ui1 =====
 
 } // namespace wa

@@ -24,8 +24,12 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="19,12,19,24">
-                <!-- Аватарка поверх букв: пока грузится или если её нет, видны буквы. -->
-                <Grid x:Name="AvatarBox" Width="160" Height="160" HorizontalAlignment="Left">
+                <!--
+                    Аватарка поверх букв: пока грузится или если её нет, видны
+                    буквы. ui1 (Sup smallAvatar): до большой - маленькая из
+                    списка чатов; нажатие на большую - она на весь экран.
+                -->
+                <Grid x:Name="AvatarBox" Width="160" Height="160" HorizontalAlignment="Left" Tapped="OnAvatarTapped">
                     <TextBlock Text="{Binding initials}" FontSize="56" Foreground="White"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     <Image app:Pic.Side="480" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
@@ -36,6 +40,10 @@
                            Visibility="{Binding hasAbout, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding about}" FontSize="16" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
 
+                <!-- ui1: медиа чата (ChatMediaPage), как в официальном клиенте WP. -->
+                <HyperlinkButton Content="{Binding mediaText}" Padding="0" Margin="0,16,0,4" FontSize="20"
+                                 Click="OnMedia" />
+
                 <TextBlock Text="действия" Style="{StaticResource SectionHeaderStyle}" />
                 <HyperlinkButton Content="{Binding muteText}" Padding="0" Margin="0,4" Command="{Binding toggleMute}" />
                 <HyperlinkButton Content="{Binding archiveText}" Padding="0" Margin="0,4" Command="{Binding toggleArchive}" />
@@ -44,16 +52,42 @@
 
                 <TextBlock Text="{Binding membersHeader}" Style="{StaticResource SectionHeaderStyle}"
                            Visibility="{Binding membersHeader, Converter={StaticResource StringToVisibility}}" />
-                <ItemsControl ItemsSource="{Binding members}">
-                    <ItemsControl.ItemTemplate>
+                <!--
+                    ui1 (Sup ChatInfoPage): участники с аватарками, мы - первыми,
+                    потом владелец и админы (роль справа цветом выделения);
+                    нажатие - чат с участником.
+                -->
+                <ListView x:Name="MemberList" ItemsSource="{Binding members}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnMemberClick"
+                          ScrollViewer.VerticalScrollMode="Disabled">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="0,0,0,10">
-                                <TextBlock Text="{Binding name}" FontSize="20" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding detail}" FontSize="14" Opacity="0.6" />
-                            </StackPanel>
+                            <Grid Margin="0,0,0,12" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="58" Height="58" Background="{StaticResource AvatarPlaceholderBrush}" VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding placeholder}" FontFamily="Segoe UI Symbol" FontSize="30" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image app:Pic.Side="116" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
+                                </Grid>
+                                <StackPanel Grid.Column="1" Margin="12,-6,8,0">
+                                    <TextBlock Text="{Binding name}" Style="{StaticResource ListTitleStyle}" />
+                                    <TextBlock Text="{Binding detail}" Style="{StaticResource ListSubtitleStyle}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding roleText}" FontSize="15" Margin="0,4,0,0"
+                                           Foreground="{ThemeResource PhoneAccentBrush}" />
+                            </Grid>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </ListView.ItemTemplate>
+                </ListView>
             </StackPanel>
         </ScrollViewer>
     </Grid>

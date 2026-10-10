@@ -36,8 +36,11 @@ struct Span {
     bool italic;
     bool strike;
     bool mono;
+    // ui1: знаки, которых нет в Segoe UI Emoji телефона 8.1 - своим шрифтом
+    // (text/emoji.h, withEmojiFont); spans() его не ставит.
+    bool emojiFont;
 
-    Span() : bold(false), italic(false), strike(false), mono(false) {}
+    Span() : bold(false), italic(false), strike(false), mono(false), emojiFont(false) {}
 };
 
 // Отрезки текста сообщения, по порядку; пустых нет.

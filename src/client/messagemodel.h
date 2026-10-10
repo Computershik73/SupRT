@@ -33,6 +33,26 @@
 // сбросила бы список и прокрутку - поэтому старшие страницы вставляются
 // кусками меньше 24 строк, ближний к видимому кусок первым. Первая страница
 // чата - честный сброс: её и так показывают с конца.
+//
+// ===== ui1 (перенос из Sup: messagemodel.cpp, messageview.cpp) =====
+// Порядок - как у хранилища ядра: по времени, при равном - по id
+// (ORDER BY ts, id; Sup before()): живое сообщение встаёт туда же, где оно
+// окажется после перечитывания, и соседи одной секунды не меняются местами.
+//
+// Альбом (поле album ядра): подряд идущие строки с одним album и одним
+// fromMe - один пузырь в первой (albumIds - её и следующих, сетка до 4 и
+// «+N»), следующие - «ведомые» (albumFollower: пузырь пустой, высота 0).
+// Признаки пересчитываются вокруг каждой вставки и удаления (refreshAround),
+// как разделитель дня.
+//
+// Своё на странице без смены version (пузырь меняет только свою часть):
+// flash - строка, к которой перешли (вспышка), failed - вложение не
+// скачалось (значок «повторить»), voicePos / voiceTime - сыгранная часть
+// голосового и «0:12 / 0:45», avatar - аватарка автора у последнего
+// пузыря подряд от него в группе (showAvatar).
+//
+// Новые страницы снизу (переход к сообщению: окно не до конца) -
+// appendNewer, кусками меньше 24 строк.
 
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QByteArray>
@@ -41,9 +61,12 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <QtCore/QVector>
 
 namespace wa {
+
+class AvatarCache;
 
 struct MessageReaction {
     QString emoji;
@@ -98,6 +121,22 @@ struct MessageRow {
     bool busy;              // вложение качается
     int version;            // меняется при каждом изменении вида
 
+    // ===== ui1 =====
+    QString album;          // id сообщения-альбома (фото и видео одного альбома)
+    QString sendError;      // код отказа сервера («463»), status тогда 0
+    bool quotedFromMe;      // цитата нашего сообщения (quoted.fromMe ядра)
+    QString quotedSender;   // jid автора цитаты (пусто - не назван)
+    // страничное, без смены version
+    bool failed;            // вложение не скачалось - «повторить»
+    bool flash;             // к этой строке перешли - вспышка
+    double voicePos;        // сыгранная часть голосового 0…1; < 0 - не играется
+    QString voiceTime;      // «0:12 / 0:45», пока голосовое в проигрывателе
+    // признаки соседства (как showDay), со сменой version
+    bool albumFollower;     // не первая строка альбома: рисует первая
+    QStringList albumIds;   // первая строка альбома: id всех его строк по порядку
+    bool showAvatar;        // группа: последний пузырь подряд от автора - аватарка
+    // ===== /ui1 =====
+
     MessageRow();
     static MessageRow fromJson(const QJsonObject &o);
     // Новые данные ядра; страничное (showDay, showSender, busy, playing) и
@@ -107,15 +146,27 @@ struct MessageRow {
     QDate day() const;
     bool isSystem() const { return kind == QLatin1String("system"); }
     bool canReply() const;
-    // WhatsApp разрешает править свой текст 15 минут.
+    // WhatsApp разрешает править свой текст 15 минут (ui1: и только то, что
+    // не отказано сервером - status 0).
     bool canEdit() const;
-    // «Удалить у всех» - своё и не старше двух суток.
+    // «Удалить у всех» - своё, не отказанное сервером и не старше 60 часов
+    // (ui1: WhatsApp - 2 суток 12 часов, Sup kRevokeMs; было двое суток).
     bool canDeleteForEveryone() const;
     bool isRead() const { return status >= 4; }
     // Своя реакция или пусто.
     QString myReaction() const;
     QJsonObject extraObject() const;
+    // ui1: автор цитаты для показа - «Вы» только для quoted.fromMe; не
+    // названный в чате один на один - собеседник; в группе - пусто.
+    QString quoteAuthor() const;
+    // ui1: альбом в несколько строк, первая (рисует сетку).
+    bool albumLead() const { return albumIds.size() > 1; }
+    // ui1: отправка отклонена сервером.
+    bool sendFailed() const { return fromMe && status == 0 && !isSystem(); }
 };
+
+// ui1: порядок строк - как у хранилища ядра (ts, потом id).
+bool messageBefore(const MessageRow &a, const MessageRow &b);
 
 class MessageModel : public QAbstractListModel
 {
@@ -137,7 +188,13 @@ public:
         VersionRole,
         BusyRole,
         PlayingRole,
-        ModelRole           // сама модель (QObject *) - для пузыря
+        ModelRole,          // сама модель (QObject *) - для пузыря
+        // ui1
+        FailedRole,         // вложение не скачалось
+        FlashRole,          // вспышка строки, к которой перешли
+        VoicePosRole,       // сыгранная часть голосового (double)
+        VoiceTimeRole,      // «0:12 / 0:45»
+        AvatarRole          // аватарка автора у последнего пузыря подряд (группы)
     };
     enum { kBulkChangeThreshold = 24, kChunkRows = kBulkChangeThreshold - 1 };
 
@@ -156,6 +213,7 @@ public:
 
     // Группа: имена отправителей над пузырями.
     void setGroup(bool group);
+    bool isGroup() const { return group_; }     // ui1: пузырь - место под аватарку
 
     // Последняя страница чата (ядро отдаёт от новых к старым) - вместо всего.
     void reset(const QJsonArray &newestFirst);
@@ -178,15 +236,32 @@ public:
 
     static int nextVersion();
 
+    // ===== ui1 =====
+    // Страница новее последней строки (от новых к старым) - снизу, кусками.
+    void appendNewer(const QJsonArray &newestFirst);
+    void setFailed(const QString &id, bool failed);
+    // Вспышка строки id (остальные гаснут); пусто - погасить.
+    void setFlash(const QString &id);
+    // Голосовое в проигрывателе: pos 0…1 и «0:12 / 0:45»; pos < 0 - больше не играет.
+    void setVoicePosition(const QString &id, double pos, const QString &time);
+    // Аватарки авторов (роль avatar): путь - у кэша, его смена - строкам автора.
+    void setAvatars(AvatarCache *avatars);
+    // Признаки соседства вокруг строки row (альбом, день, имя, аватарка).
+    void refreshAround(int row);
+    // ===== /ui1 =====
+
 Q_SIGNALS:
     void countChanged();
 
 private:
     void changed(int row, const QVector<int> &roles);
     static QVector<int> viewRoles();
+    void onAvatar(const QString &jid);      // ui1
+    void touchAlbumLead(int row);           // ui1: строка альбома сменилась - перестроить первую
 
     QVector<MessageRow> rows_;
     bool group_;
+    AvatarCache *avatars_;                  // ui1: может не быть (тесты)
 };
 
 } // namespace wa

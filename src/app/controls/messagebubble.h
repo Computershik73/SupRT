@@ -48,6 +48,26 @@
 // Обработчики событий элементов не держат сам пузырь (ссылки в C++/CX
 // считаются, и кольцо пузырь → элемент → обработчик → пузырь не умерло бы
 // никогда): они знают только id, а пузырь - через WeakReference.
+//
+// ===== ui1 (перенос из Sup: messageview.cpp) =====
+//   * альбом: первая строка рисует сетку (2 рядом, 1 + 2, 2 × 2 и «+N» на
+//     последней), остальные строки альбома - пустые (высота 0); нажатие на
+//     клетку - её сообщение; подпись - первая непустая среди строк альбома;
+//   * вспышка строки, к которой перешли (Flash): полоса цветом выделения на
+//     30 % под пузырём, 1,2 с, потом гаснет за 1 с;
+//   * вложение без файла: круглая кнопка ⤓ и размер (у видео - рядом с
+//     длиной), не скачалось (Failed) - ⟳; документ - «⤓ 2,3 МБ»;
+//   * голосовое в проигрывателе: сыгранные полоски - сплошные, остальные -
+//     на 40 % (VoicePos), «0:12 / 0:45» (VoiceTime); нажатие на полоски
+//     играющего - перемотка туда (обработчик seek страницы);
+//   * группа: аватарка автора (Avatar) у последнего пузыря подряд от него,
+//     чужие пузыри - с отступом под неё;
+//   * скрытое от связанных устройств (placeholder) - «Откройте WhatsApp на
+//     телефоне…»; отказ сервера (sendError) - «не отправлено (463)»;
+//   * цитата - «Вы» только для своей (quoteAuthor), неназванный в группе -
+//     без строки автора;
+//   * телефон 8.1: смайлы, которых нет в Segoe UI Emoji, - шрифтом Noto
+//     Emoji из пакета (core/text/emoji.h).
 
 #include <functional>
 #include <memory>
@@ -83,6 +103,27 @@ namespace WhatsApp
         {
             Windows::UI::Xaml::DependencyProperty ^get();
         }
+        // ui1
+        static property Windows::UI::Xaml::DependencyProperty ^FailedProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
+        static property Windows::UI::Xaml::DependencyProperty ^FlashProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
+        static property Windows::UI::Xaml::DependencyProperty ^VoicePosProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
+        static property Windows::UI::Xaml::DependencyProperty ^VoiceTimeProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
+        static property Windows::UI::Xaml::DependencyProperty ^AvatarProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
 
         // Строка модели (QModelItem).
         property Platform::Object ^Item
@@ -108,6 +149,32 @@ namespace WhatsApp
             Platform::Object ^get();
             void set(Platform::Object ^value);
         }
+        // ui1: роли failed, flash, voicePos, voiceTime, avatar.
+        property Platform::Object ^Failed
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
+        property Platform::Object ^Flash
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
+        property Platform::Object ^VoicePos
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
+        property Platform::Object ^VoiceTime
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
+        property Platform::Object ^Avatar
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
 
     internal:
         typedef std::function<void (const QString &id)> IdHandler;
@@ -123,6 +190,9 @@ namespace WhatsApp
         // Наибольшая ширина пузыря: страница задаёт по ширине окна.
         static void setMaxBubbleWidth(double width);
         static double maxBubbleWidth();
+        // ui1: нажали на полоски играющего голосового - перемотать на fraction (0…1).
+        typedef std::function<void (const QString &id, double fraction)> SeekHandler;
+        static void setSeekHandler(const SeekHandler &seek);
 
     private:
         static void OnItemChanged(Windows::UI::Xaml::DependencyObject ^d,
@@ -133,6 +203,23 @@ namespace WhatsApp
                                   Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
         static void OnPlayingChanged(Windows::UI::Xaml::DependencyObject ^d,
                                      Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        // ui1
+        static void OnFailedChanged(Windows::UI::Xaml::DependencyObject ^d,
+                                    Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        static void OnFlashChanged(Windows::UI::Xaml::DependencyObject ^d,
+                                   Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        static void OnVoiceChanged(Windows::UI::Xaml::DependencyObject ^d,
+                                   Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        static void OnAvatarChanged(Windows::UI::Xaml::DependencyObject ^d,
+                                    Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        void showFailed();
+        void showFlash();
+        void showVoice();
+        void showAvatar();
+        Windows::UI::Xaml::FrameworkElement ^album(const wa::MessageRow &m);
+        Windows::UI::Xaml::FrameworkElement ^albumCell(const wa::MessageRow &cell, double w, double h, int more);
+        Windows::UI::Xaml::FrameworkElement ^mediaControl(const wa::MessageRow &m);
+        Windows::UI::Xaml::FrameworkElement ^withAvatar(const wa::MessageRow &m, Windows::UI::Xaml::FrameworkElement ^holder);
 
         void refresh();
         void build(const wa::MessageRow &m);
@@ -164,6 +251,12 @@ namespace WhatsApp
         static Windows::UI::Xaml::DependencyProperty ^s_versionProperty;
         static Windows::UI::Xaml::DependencyProperty ^s_busyProperty;
         static Windows::UI::Xaml::DependencyProperty ^s_playingProperty;
+        // ui1
+        static Windows::UI::Xaml::DependencyProperty ^s_failedProperty;
+        static Windows::UI::Xaml::DependencyProperty ^s_flashProperty;
+        static Windows::UI::Xaml::DependencyProperty ^s_voicePosProperty;
+        static Windows::UI::Xaml::DependencyProperty ^s_voiceTimeProperty;
+        static Windows::UI::Xaml::DependencyProperty ^s_avatarProperty;
 
         QPointer<wa::MessageModel> model_;  // чья строка (по Item)
         QString shownId_;                   // что показано сейчас
@@ -173,5 +266,17 @@ namespace WhatsApp
         std::shared_ptr<StickerClip> clip_; // движущийся стикер, пока показан
         Windows::UI::Xaml::Controls::TextBlock ^playGlyph_;
         Windows::UI::Xaml::Controls::ProgressRing ^busyRing_;
+        // ui1: части, которые меняются без перестройки
+        Windows::UI::Xaml::Controls::TextBlock ^controlGlyph_;      // ⤓ / ⟳ на картинке
+        Windows::UI::Xaml::FrameworkElement ^controlPlate_;          // её кружок
+        Windows::UI::Xaml::Controls::TextBlock ^documentDetails_;   // «⤓ 2,3 МБ» документа
+        Windows::UI::Xaml::Shapes::Rectangle ^flashRect_;
+        Windows::UI::Xaml::FrameworkElement ^waveFront_;            // сыгранные полоски
+        Windows::UI::Xaml::Media::RectangleGeometry ^waveClip_;
+        Windows::UI::Xaml::Controls::TextBlock ^voiceLength_;
+        Windows::UI::Xaml::Controls::Image ^avatarImage_;
+        QString voiceDuration_;     // длина голосового, пока оно не в проигрывателе
+        QString documentSize_;      // размер документа для строки под именем
+        QStringList wantedIds_;     // фото альбома без файла: сказать странице после сборки
     };
 }

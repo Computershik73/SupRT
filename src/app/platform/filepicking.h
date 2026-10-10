@@ -59,6 +59,18 @@ void pickFile(const Picked &done);
 // «Документы» у приложения 8.1 нет, это единственный путь наружу.
 void saveText(Platform::String ^suggestedName, Platform::String ^text, const Saved &done);
 
+// ===== ui1: несколько файлов разом, сохранить копию =====
+// Пусто - ничего не выбрали. На 8.1 - PickMultipleFilesAndContinue (ответ -
+// той же активацией, complete()), на Windows 10 и Windows 10 Mobile -
+// PickMultipleFilesAsync (Sup: AttachSheet выбирает сколько угодно).
+typedef std::function<void (const std::vector<Windows::Storage::StorageFile ^> &files)> PickedMany;
+void pickMediaMany(const PickedMany &done);
+void pickFilesMany(const PickedMany &done);
+// Копию файла (просмотр: «сохранить») - туда, куда укажет человек; тип -
+// по расширению suggestedName. На 8.1 - PickSaveFileAndContinue.
+void saveCopy(Platform::String ^sourcePath, Platform::String ^suggestedName, const Saved &done);
+// ===== /ui1 =====
+
 // WP8.1: приложение вернулось из выбора. true - это было продолжение
 // выбора (и оно разобрано). На Windows 10 - всегда false.
 bool complete(Windows::ApplicationModel::Activation::IActivatedEventArgs ^args);

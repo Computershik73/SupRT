@@ -189,6 +189,61 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   «приложение не на экране» на свёрнутом окне не выйдет.
 - `MessageDialog` второй, пока открыт первый, бросает AccessDenied — ловить.
 
+## Перенос интерфейса из Sup (ui1)
+
+Новое на вызовах C API, что уже есть (`wa_search_messages`,
+`wa_get_chat_media`, `wa_get_receipts`, `wa_get_messages` с `aroundId` и
+`afterTs`; события `chat_delete` с `mergedInto` и `storage`):
+
+```
+src/core/text/  emoji (группы панели смайлов из Sup emojidata.h, недавние;
+                что из смайлов нет в шрифтах WP8.1 - needsEmojiFont/withEmojiFont)
+src/client/   searchview (MessageSearchPage: SearchModel, пауза 300 мс, недавние),
+              chatmediamodel (медиа чата одного вида страницами по 60),
+              chatmediaview (ChatMediaPage: медиа | документы | ссылки | аудио),
+              messageinfoview (MessageInfoPage: прочитано / доставлено),
+              attachmentmodel (полоса выбранных файлов в ChatPage)
+src/app/      pages/MessageSearchPage, ChatMediaPage, MessageInfoPage;
+              controls/mediacell (плитка галереи); Assets/Fonts/NotoEmoji.ttf
+              (подмножество Noto Emoji из Sup, OFL; только в пакете WP8.1)
+```
+
+- **Окно переписки** (`ChatSession`) больше не всегда «последние 40»:
+  `jumpTo(id)` / `openAt(id)` читают окно вокруг сообщения (20 старше, 40
+  новее); пока новее не дочитано (`hasNewer`, кнопка «↓»), живые сообщения в
+  окно не вставляются (между ними дыра), новее - страницами снизу
+  (`scrolledNearEnd`), своя отправка возвращает к последним. Ответ любого
+  чтения сверяется с поколением окна. Старшие из хранилища - за экран до верха
+  (`scrolledNearTop(intermediate, veryTop)`), у телефона - только у самого
+  верха и когда палец отпущен.
+- **Порядок строк** - как в хранилище: `ts`, при равном - `id`
+  (`messageBefore`). Альбом (`albumIds`) рисует первая строка, остальные -
+  пустые строки списка (`albumFollower`), чтобы мост не двигал строки.
+- **Роли без перестройки пузыря** (`failed`, `flash`, `voicePos`,
+  `voiceTime`, `avatar`) меняют только свою часть: `version` у них не
+  растёт.
+- **Чат LID**: номер (`text::shownNumber`) пуст - «номер скрыт», в шапке
+  ничего; цифры LID остаются только запасным названием. Слияние LID в номер
+  (`WaClient::chatMerged`) - `reopenAs(jid)` у чата и сведений: страница
+  открывается заново под номером, старая уходит из стека «назад».
+- Выбор нескольких файлов: 8.1 - `PickMultipleFilesAsync`, а где его нет -
+  `PickMultipleFilesAndContinue`; «сохранить» фото - `PickSaveFileAndContinue`
+  (`platform/filepicking`).
+
+Найдено при этом переносе:
+
+- В классе-наследнике `ContentControl` имя `FontFamily` - свойство, а не тип:
+  `ref new FontFamily(...)` - C2061; писать
+  `Windows::UI::Xaml::Media::FontFamily`.
+- `StackPanel.Padding` на WP8.1 нет - отступы через `Border`.
+- `QStringList ==` в коде, который собирает VS2022 для UWP (Qt 5.9 +
+  `std::equal`), даёт C4996 про `stdext::checked_array_iterator` -
+  сравнивать вручную.
+- Метод `public` у `ref class` не может принимать `QString` - `internal`.
+- Параметр `const QString &` может оказаться ссылкой на поле, которое функция
+  сама чистит (`sendAttachments(text, replyToId_)` и `closeReply()`): брать
+  копию в начале.
+
 ## Справочные отчёты
 
 Подготовлены при разборе (в папке сессии, вне репозитория):

@@ -11,16 +11,68 @@
         картинку, разобранную не крупнее 1600 точек, ставит код страницы.
         Сама картинка - размером с видимую часть (код страницы), иначе в
         ScrollViewer она встала бы в свой полный размер, а не по экрану.
+
+        ui1 (Sup MediaPage.qml): ходит по фото и видео чата - «старше» и
+        «новее» на нижней панели (как стрелки Sup), сверху - кто прислал,
+        когда и «3 из 57»; пока фото нет - превью из сообщения; не скачано
+        или не вышло - большая кнопка (⤓ / ⟳); видео - превью и «смотреть»
+        (VideoPage). Нажатие на картинку прячет и показывает верх и подпись.
     -->
     <Grid>
         <ScrollViewer x:Name="Zoomer" ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="5"
                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                      DoubleTapped="OnDoubleTapped" SizeChanged="OnZoomerSizeChanged">
+                      DoubleTapped="OnDoubleTapped" Tapped="OnPictureTapped" SizeChanged="OnZoomerSizeChanged">
             <Image x:Name="Picture" Stretch="Uniform" />
         </ScrollViewer>
         <ProgressRing IsActive="{Binding waiting}" Width="60" Height="60" Foreground="White"
                       Visibility="{Binding waiting, Converter={StaticResource BoolToVisibility}}" />
-        <TextBlock Text="{Binding caption}" VerticalAlignment="Bottom" Margin="19,12" Foreground="White"
-                   FontSize="16" TextWrapping="Wrap" />
+
+        <!-- ui1: не скачано / не вышло - большая кнопка (Sup: 120 точек, down / refresh). -->
+        <Button HorizontalAlignment="Center" VerticalAlignment="Center" Command="{Binding retry}"
+                Foreground="White" BorderThickness="0" Background="#99000000" MinWidth="0" MinHeight="0"
+                Padding="24,12" Visibility="{Binding stateGlyph, Converter={StaticResource StringToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="{Binding stateGlyph}" FontFamily="Segoe UI Symbol" FontSize="40"
+                           HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding stateText}" FontSize="15" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Button>
+        <!-- ui1: видео - смотреть в проигрывателе. -->
+        <Button HorizontalAlignment="Center" VerticalAlignment="Center" Click="OnWatchVideo"
+                Foreground="White" BorderThickness="0" Background="#99000000" MinWidth="0" MinHeight="0"
+                Padding="28,12" Visibility="{Binding videoShown, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="&#xE102;" FontFamily="Segoe UI Symbol" FontSize="40" HorizontalAlignment="Center" />
+                <TextBlock Text="смотреть" FontSize="15" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Button>
+
+        <!-- ui1: кто прислал, когда, «3 из 57» (Sup: верхняя панель просмотра). -->
+        <Border x:Name="Overlay" VerticalAlignment="Top" Background="#99000000" Padding="19,8,19,8"
+                Visibility="{Binding headerShown, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="{Binding who}" Foreground="White" FontSize="17" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding stamp}" Foreground="White" Opacity="0.7" FontSize="14" />
+                    <TextBlock Text="{Binding counter}" Foreground="White" Opacity="0.7" FontSize="14" Margin="12,0,0,0" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="CaptionText" Text="{Binding caption}" VerticalAlignment="Bottom" Margin="19,12"
+                   Foreground="White" FontSize="16" TextWrapping="Wrap" />
     </Grid>
+
+    <!-- ui1: шаги, сохранить, показать в чате, открыть в приложении. -->
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar" Opacity="0.85">
+            <AppBarButton Icon="Back" Label="старше" Command="{Binding stepOlder}" />
+            <AppBarButton Icon="Save" Label="сохранить" Click="OnSave" />
+            <AppBarButton Icon="Forward" Label="новее" Command="{Binding stepNewer}" />
+            <CommandBar.SecondaryCommands>
+                <AppBarButton x:Name="ShowInChatButton" Label="показать в чате" Click="OnShowInChat" />
+                <AppBarButton Label="открыть в приложении" Click="OnOpenWith" />
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+    </Page.BottomAppBar>
 </Page>

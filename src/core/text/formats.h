@@ -56,4 +56,19 @@ QString quotePreview(const QString &kind, const QString &text);
 // текстов iOS и офисных программ) - один пробел.
 QString oneLine(const QString &text);
 
+// ===== ui1 =====
+// Номер, который можно показать человеку: у чата LID (…@lid) номера нет
+// (Sup, ChatInfoPage.phone(): «a @lid chat has no number to show») - пусто;
+// иначе - phone(). Названия по-прежнему берут phone() запасным.
+QString shownNumber(const QString &jid);
+// Своё сообщение, которое WhatsApp ещё позволяет менять: правка - 15 минут
+// (Sup kEditMs), «удалить у всех» - 60 часов (Sup kRevokeMs: 2 суток 12 часов,
+// как у WhatsApp). age - секунды с отправки.
+enum { kEditSeconds = 15 * 60, kRevokeSeconds = 60 * 3600 };
+// Текст сообщения, скрытого от связанных устройств (kind placeholder).
+QString placeholderText();
+// «12.03.2026, 14:05» - когда отправлено (просмотр медиа, сведения о сообщении).
+QString stamp(qint64 seconds);
+// ===== /ui1 =====
+
 }} // namespace wa::text

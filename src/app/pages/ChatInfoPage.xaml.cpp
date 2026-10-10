@@ -1,7 +1,10 @@
 ﻿#include "pch.h"
 #include "pages/ChatInfoPage.xaml.h"
 
+#include "pages/ChatMediaPage.xaml.h"
+#include "pages/ChatPage.xaml.h"
 #include "pages/MainPage.xaml.h"
+#include "pages/PhotoPage.xaml.h"
 #include "platform/back.h"
 #include "platform/dialogs.h"
 
@@ -11,6 +14,8 @@
 using namespace WhatsApp;
 using namespace Platform;
 using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Input;
 using namespace Windows::UI::Xaml::Interop;
 using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Navigation;
@@ -40,6 +45,11 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs ^e)
     QObject::connect(view, &wa::ChatInfoView::deleted, view, [weak]() {
         if (ChatInfoPage ^page = weak.Resolve<ChatInfoPage>())
             page->toChats();
+    });
+    // ui1: чат LID слит в номер - сведения номера.
+    QObject::connect(view, &wa::ChatInfoView::reopenAs, view, [weak](const QString &jid) {
+        if (ChatInfoPage ^page = weak.Resolve<ChatInfoPage>())
+            page->reopenAs(qx::str(jid));
     });
     DataContext = qx::wrap(view);
 }
@@ -80,5 +90,42 @@ void ChatInfoPage::toChats()
         return;
     frame->Navigate(TypeName(MainPage::typeid));
     frame->BackStack->Clear();
+    Back::update();
+}
+
+// ===== ui1 =====
+
+void ChatInfoPage::OnAvatarTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    // Sup: большая - на весь экран (маленькую из списка - нет смысла).
+    wa::ChatInfoView *view = qx::unwrap<wa::ChatInfoView>(DataContext);
+    if (view != nullptr && view->fullAvatar() && !view->avatar().isEmpty())
+        this->Frame->Navigate(TypeName(PhotoPage::typeid), qx::str(QStringLiteral("file\n") + view->avatar()));
+}
+
+void ChatInfoPage::OnMedia(Object ^, RoutedEventArgs ^)
+{
+    if (wa::ChatInfoView *view = qx::unwrap<wa::ChatInfoView>(DataContext))
+        this->Frame->Navigate(TypeName(ChatMediaPage::typeid), qx::str(view->jid()));
+}
+
+void ChatInfoPage::OnMemberClick(Object ^, ItemClickEventArgs ^e)
+{
+    // Sup: участник - его чат (мы сами - никуда).
+    wa::ChatInfoView *view = qx::unwrap<wa::ChatInfoView>(DataContext);
+    const QString jid = view != nullptr ? view->memberChat(qx::rowOf(e->ClickedItem)) : QString();
+    if (!jid.isEmpty())
+        this->Frame->Navigate(TypeName(ChatPage::typeid), qx::str(jid));
+}
+
+void ChatInfoPage::reopenAs(String ^jid)
+{
+    Windows::UI::Xaml::Controls::Frame ^frame = this->Frame;
+    if (frame == nullptr || frame->Content != static_cast<Object ^>(this))
+        return;
+    frame->Navigate(TypeName(ChatInfoPage::typeid), jid);
+    auto stack = frame->BackStack;
+    if (stack->Size > 0)
+        stack->RemoveAt(stack->Size - 1);
     Back::update();
 }

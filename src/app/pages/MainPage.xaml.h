@@ -44,5 +44,7 @@ namespace WhatsApp
 
         void showRowMenu(Platform::Object ^list, Windows::UI::Xaml::FrameworkElement ^source);
         bool closeSearch();
+        // ui1: поиск по сообщениям (MessageSearchPage) - с текстом поиска чатов.
+        void OnSearchMessages(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
     };
 }
