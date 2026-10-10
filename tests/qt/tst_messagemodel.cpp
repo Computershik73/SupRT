@@ -5,6 +5,8 @@
 // последнего пузыря подряд и ширина пузыря под неё, роли без смены version
 // (вспышка, «не скачалось», сыгранная часть голосового), новые страницы
 // снизу, строка неотправленного.
+// ui2: ход передачи вложения (роль progress без смены version; у альбома - в
+// первой строке, всех его передач), что останавливать по «✕».
 //
 // Каждый шаг - под зеркалом списка (support/listmirror): то, что увидел бы
 // XAML через мост, сверяется с data() по всем ролям, и считается, сбросил бы
@@ -110,6 +112,9 @@ private Q_SLOTS:
     void pageLocalRolesKeepVersion();
     void appendNewerInChunks();
     void placeholderAndSendError();
+    // ui2
+    void transferProgressRole();
+    void albumProgressInLead();
 };
 
 void TestMessageModel::initTestCase()
@@ -499,3 +504,99 @@ void TestMessageModel::placeholderAndSendError()
 
 QTEST_GUILESS_MAIN(TestMessageModel)
 #include "tst_messagemodel.moc"
+
+// ----- ui2: ход передачи вложения -----
+
+void TestMessageModel::transferProgressRole()
+{
+    // Событие progress ядра: роль progress 0…1, version тот же (пузырь
+    // двигает полосу на месте); готово (done == total) и остановилась
+    // (done -1) - полосы нет.
+    MessageModel m;
+    ListMirror mirror(&m, MessageModel::IdRole);
+    m.reset(newestFirst(QList<QJsonObject>() << photo(QStringLiteral("P"), 200, QString())
+                                             << msg(QStringLiteral("T"), 300)));
+    const int version = m.at(0).version;
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), -1.0);
+    QVERIFY(m.transfersOf(QStringLiteral("P")).isEmpty());
+    QSignalSpy data(&m, SIGNAL(dataChanged(QModelIndex,QModelIndex,QVector<int>)));
+    m.setProgress(QStringLiteral("P"), 30000, 120000);
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), 0.25);
+    QVERIFY(m.at(0).transferring());
+    QCOMPARE(m.transfersOf(QStringLiteral("P")), QStringList() << QStringLiteral("P"));
+    QCOMPARE(mirror.verify(), QString());
+    // То же ещё раз - ни сигнала.
+    const int signals_ = data.count();
+    m.setProgress(QStringLiteral("P"), 30000, 120000);
+    QCOMPARE(data.count(), signals_);
+    m.setProgress(QStringLiteral("P"), 90000, 120000);
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), 0.75);
+    m.setProgress(QStringLiteral("P"), 120000, 120000);     // готово
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), -1.0);
+    QVERIFY(!m.at(0).transferring());
+    m.setProgress(QStringLiteral("P"), 1000, 120000);
+    m.setProgress(QStringLiteral("P"), -1, 120000);         // остановилась
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), -1.0);
+    QCOMPARE(m.at(0).version, version);
+    for (int i = 0; i < data.size(); ++i) {
+        const QVector<int> roles = data.at(i).at(2).value<QVector<int> >();
+        QVERIFY(!roles.contains(MessageModel::VersionRole));
+        QVERIFY(roles.contains(MessageModel::ProgressRole));
+    }
+    // Новые данные ядра полосу не снимают; скачанный файл - снимает.
+    m.setProgress(QStringLiteral("P"), 1000, 120000);
+    QJsonObject again = photo(QStringLiteral("P"), 200, QString());
+    again.insert(QStringLiteral("text"), QStringLiteral("подпись"));
+    m.update(again);
+    QVERIFY(m.at(0).transferring());
+    m.setMediaPath(QStringLiteral("P"), QStringLiteral("C:\\x\\p.jpg"));
+    QVERIFY(!m.at(0).transferring());
+    QCOMPARE(mirror.verify(), QString());
+    // Своё: выгрузка идёт, пока «ещё не ушло» (status 1); сервер принял - нет.
+    QJsonObject own = photo(QStringLiteral("O"), 400, QString(), true);
+    own.insert(QStringLiteral("status"), 1);
+    m.upsert(own);
+    m.setProgress(QStringLiteral("O"), 10, 100);
+    QVERIFY(m.find(QStringLiteral("O"))->transferring());
+    own.insert(QStringLiteral("status"), 2);
+    m.upsert(own);
+    QVERIFY(!m.find(QStringLiteral("O"))->transferring());
+    QCOMPARE(m.data(m.index(m.indexOf(QStringLiteral("O"))), MessageModel::ProgressRole).toDouble(), -1.0);
+    // Своё, пришедшее с телефона (уже не «ещё не ушло»), качается: квитанции
+    // загрузку не прерывают.
+    QJsonObject phone = photo(QStringLiteral("F"), 500, QString(), true);
+    phone.insert(QStringLiteral("status"), 3);
+    m.upsert(phone);
+    m.setProgress(QStringLiteral("F"), 10, 100);
+    phone.insert(QStringLiteral("status"), 4);
+    m.upsert(phone);
+    QVERIFY(m.find(QStringLiteral("F"))->transferring());
+    // Неизвестное сообщение - ничего.
+    m.setProgress(QStringLiteral("NOPE"), 1, 2);
+    QCOMPARE(mirror.verify(), QString());
+}
+
+void TestMessageModel::albumProgressInLead()
+{
+    // Альбом рисует первая строка: её роль progress - все его передачи
+    // вместе; «✕» на ней останавливает каждую.
+    MessageModel m;
+    ListMirror mirror(&m, MessageModel::IdRole);
+    const qint64 t = 1727280000;
+    m.reset(newestFirst(QList<QJsonObject>() << photo(QStringLiteral("P1"), t + 1, QStringLiteral("ALB"))
+                                             << photo(QStringLiteral("P2"), t + 2, QStringLiteral("ALB"))
+                                             << photo(QStringLiteral("P3"), t + 3, QStringLiteral("ALB"))));
+    QVERIFY(m.at(0).albumLead());
+    m.setProgress(QStringLiteral("P2"), 50, 100);
+    QCOMPARE(mirror.verify(), QString());
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), 0.5);
+    m.setProgress(QStringLiteral("P3"), 0, 100);
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), 0.25);
+    QCOMPARE(m.transfersOf(QStringLiteral("P1")), QStringList() << QStringLiteral("P2") << QStringLiteral("P3"));
+    QCOMPARE(mirror.verify(), QString());
+    m.setProgress(QStringLiteral("P2"), 100, 100);
+    m.setProgress(QStringLiteral("P3"), -1, 100);
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), -1.0);
+    QVERIFY(m.transfersOf(QStringLiteral("P1")).isEmpty());
+    QCOMPARE(mirror.verify(), QString());
+}

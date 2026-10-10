@@ -10,12 +10,21 @@
 //   * client/messageinfoview - «прочитано (N)» / «доставлено (N)», время
 //     квитанции «сегодня, 14:05» / «вчера» / дата, «прослушано», пусто -
 //     «Пока никто не получил это сообщение.», квитанция - перечитать.
+//   * ui2 (Sup ChatInfoPage, fetchProfile): «сведения» человека - сразу
+//     сохранённые, потом свежие с WhatsApp с датой («изменено 12 марта
+//     2026»), без связи - когда она появится; большая картинка - сразу
+//     сохранённая (уже открывается на весь экран), потом свежая (тот же файл,
+//     перекачан - выброшен из кэша картинок и поставлен заново); номер для
+//     звонка («+79001234567»; у группы и LID - нет; можно ли звонить - решает
+//     страница); общие группы с названиями, нажатие - чат группы.
 
 #include <QtTest/QtTest>
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QTemporaryDir>
 
+#include "avatarcache.h"
 #include "chatinfoview.h"
 #include "json/jsonread.h"
 #include "log/log.h"
@@ -90,6 +99,13 @@ private Q_SLOTS:
     void lidChatHidesDigits();
     void smallAvatarUntilFull();
     void mergedChatReopens();
+    // ui2
+    void aboutLiveWithDate();
+    void aboutWaitsForConnection();
+    void keptPictureFirst();
+    void sameFileReloaded();
+    void groupsInCommon();
+    void callNumber();
 
     void receiptsSplit();
     void receiptTime();
@@ -415,6 +431,230 @@ void TestChatInfo::receiptReloads()
     QTest::qWait(MessageInfoView::kReloadMs + 100);
     QCOMPARE(fake::count("wa_get_receipts"), 2);
     QCOMPARE(view->emptyText(), QString());
+}
+
+// ----- ui2: сведения человека, большая картинка, звонок, общие группы -----
+
+void TestChatInfo::aboutLiveWithDate()
+{
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    push(testutil::stateEvent(QStringLiteral("open"), 0, QString()));
+    QJsonObject c;
+    c.insert(QStringLiteral("jid"), anna);
+    c.insert(QStringLiteral("notify"), QStringLiteral("Аня"));
+    c.insert(QStringLiteral("status"), QStringLiteral("старое"));
+    fake::answer("wa_get_contact", anna, c);
+    ::fake_hold("wa_get_about", 1);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    // Сразу - сохранённое в карточке.
+    QTRY_COMPARE(view->about(), QStringLiteral("~Аня\nстарое"));
+    QVERIFY(view->hasAbout());
+    QCOMPARE(view->aboutDate(), QString());
+    QTRY_COMPARE(::fake_held_calls("wa_get_about"), 1);
+    // Потом - свежее с WhatsApp и когда задано.
+    QJsonObject a;
+    a.insert(QStringLiteral("about"), QStringLiteral("На работе"));
+    a.insert(QStringLiteral("setAt"), double(testutil::localSecs(QDate(2026, 3, 12), 12, 0)));
+    fake::answer("wa_get_about", anna, a);
+    QSignalSpy changed(view.data(), SIGNAL(aboutChanged()));
+    ::fake_hold("wa_get_about", 0);
+    QTRY_COMPARE(view->about(), QStringLiteral("~Аня\nНа работе"));
+    QCOMPARE(view->aboutDate(), QStringLiteral("изменено 12 марта 2026"));
+    QVERIFY(changed.count() >= 1);
+    QCOMPARE(fake::lastCall("wa_get_about"), anna);
+    QCOMPARE(fake::count("wa_get_about"), 1);
+
+    // Свежий ответ пуст (нет сведений или скрыты) - сохранённое не показывается.
+    QJsonObject none;
+    none.insert(QStringLiteral("about"), QString());
+    none.insert(QStringLiteral("setAt"), 0);
+    fake::answer("wa_get_about", anna, none);
+    QScopedPointer<ChatInfoView> hidden(session_->createChatInfoView(anna));
+    QTRY_COMPARE(fake::count("wa_get_about"), 2);
+    QTRY_COMPARE(hidden->about(), QStringLiteral("~Аня"));
+    QCOMPARE(hidden->aboutDate(), QString());
+
+    // Группа - не спрашивает (описание и дата - из wa_get_group).
+    ::fake_clear_calls();
+    QScopedPointer<ChatInfoView> g(session_->createChatInfoView(group()));
+    QTest::qWait(100);
+    QCOMPARE(fake::count("wa_get_about"), 0);
+}
+
+void TestChatInfo::aboutWaitsForConnection()
+{
+    // Без связи ядро отвечает ошибкой: спрашиваем, когда она появится.
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    QJsonObject c;
+    c.insert(QStringLiteral("jid"), anna);
+    c.insert(QStringLiteral("status"), QStringLiteral("сохранённое"));
+    fake::answer("wa_get_contact", anna, c);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    QTRY_COMPARE(view->about(), QStringLiteral("сохранённое"));
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_get_about"), 0);
+
+    // Связь есть, но запрос не удался (408) - сохранённое остаётся, и при
+    // следующем открытии соединения - снова.
+    fake::fail("wa_get_about", QString(), QStringLiteral("timed out (408)"));
+    push(testutil::stateEvent(QStringLiteral("open"), 0, QString()));
+    QTRY_COMPARE(fake::count("wa_get_about"), 1);
+    QTest::qWait(50);
+    QCOMPARE(view->about(), QStringLiteral("сохранённое"));
+    QJsonObject a;
+    a.insert(QStringLiteral("about"), QStringLiteral("свежее"));
+    a.insert(QStringLiteral("setAt"), 1700000000.0);
+    fake::answer("wa_get_about", anna, a);
+    push(testutil::stateEvent(QStringLiteral("connecting"), 0, QString()));
+    push(testutil::stateEvent(QStringLiteral("open"), 0, QString()));
+    QTRY_COMPARE(view->about(), QStringLiteral("свежее"));
+    QVERIFY(!view->aboutDate().isEmpty());
+    // Пришло - больше не спрашивает.
+    const int asked = fake::count("wa_get_about");
+    push(testutil::stateEvent(QStringLiteral("connecting"), 0, QString()));
+    push(testutil::stateEvent(QStringLiteral("open"), 0, QString()));
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_get_about"), asked);
+}
+
+void TestChatInfo::keptPictureFirst()
+{
+    // Sup fetchProfile: сохранённая большая - сразу (и уже открывается на весь
+    // экран), свежая - когда придёт.
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    fake::answer("wa_profile_picture_ex", anna + QStringLiteral("\t3"), QByteArray("C:\\wa\\kept_full.jpg"));
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), QByteArray("C:\\wa\\fresh_full.jpg"));
+    ::fake_hold("wa_profile_picture", 1);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    QTRY_COMPARE(view->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    QVERIFY(view->fullAvatar());
+    ::fake_hold("wa_profile_picture", 0);
+    QTRY_COMPARE(view->avatar(), QStringLiteral("C:\\wa\\fresh_full.jpg"));
+    // Флаги запроса сохранённой: WA_PIC_CACHED | WA_PIC_FULL.
+    QCOMPARE(fake::lastCall("wa_profile_picture_ex"), anna + QStringLiteral("\t3"));
+
+    // Свежая пришла раньше сохранённой - сохранённая её не сменяет.
+    ::fake_hold("wa_profile_picture_ex", 1);
+    QScopedPointer<ChatInfoView> second(session_->createChatInfoView(anna));
+    QTRY_COMPARE(second->avatar(), QStringLiteral("C:\\wa\\fresh_full.jpg"));
+    ::fake_hold("wa_profile_picture_ex", 0);
+    QTest::qWait(100);
+    QCOMPARE(second->avatar(), QStringLiteral("C:\\wa\\fresh_full.jpg"));
+
+    // Свежей нет (скрыта, нет сети) - сохранённая остаётся.
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), QByteArray(""));
+    QScopedPointer<ChatInfoView> third(session_->createChatInfoView(anna));
+    QTRY_COMPARE(third->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    QTest::qWait(100);
+    QCOMPARE(third->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+}
+
+void TestChatInfo::sameFileReloaded()
+{
+    // Ядро держит большую в одном файле: свежая - тот же путь. Перекачана
+    // (файл новее показанного) - картинку из кэша загрузчика прочь и путь
+    // заново; не перекачана - ничего.
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    const QString path = QDir::toNativeSeparators(dir_->path() + QStringLiteral("/anna_full.jpg"));
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("old");
+    }
+    fake::answer("wa_profile_picture_ex", anna, path.toUtf8());
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), path.toUtf8());
+    QSignalSpy forgotten(session_->avatars(), SIGNAL(forgotten(QString)));
+
+    // Не перекачана.
+    QScopedPointer<ChatInfoView> same(session_->createChatInfoView(anna));
+    QTRY_COMPARE(same->avatar(), path);
+    QTRY_VERIFY(fake::calls("wa_profile_picture").contains(anna + QStringLiteral("\t1")));
+    QTest::qWait(100);
+    QCOMPARE(forgotten.count(), 0);
+
+    // Перекачана, пока шёл запрос.
+    ::fake_hold("wa_profile_picture", 1);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    QTRY_COMPARE(view->avatar(), path);
+    QTRY_VERIFY(::fake_held_calls("wa_profile_picture") >= 1);
+    QTest::qWait(30);
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("fresh picture");
+    }
+    QSignalSpy changes(view.data(), SIGNAL(avatarChanged()));
+    ::fake_hold("wa_profile_picture", 0);
+    QTRY_COMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), path);
+    QTRY_VERIFY(changes.count() >= 2);
+    QCOMPARE(view->avatar(), path);
+}
+
+void TestChatInfo::groupsInCommon()
+{
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    QJsonObject c;
+    c.insert(QStringLiteral("jid"), anna);
+    QJsonArray groups;
+    QJsonObject g1;
+    g1.insert(QStringLiteral("jid"), QStringLiteral("120363000000000010@g.us"));
+    g1.insert(QStringLiteral("title"), QStringLiteral("Дача"));
+    QJsonObject g2;
+    g2.insert(QStringLiteral("jid"), QStringLiteral("120363000000000011@g.us"));
+    g2.insert(QStringLiteral("title"), QStringLiteral("Работа"));
+    groups << g1 << g2;
+    c.insert(QStringLiteral("groups"), groups);
+    fake::answer("wa_get_contact", anna, c);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    QSignalSpy header(view.data(), SIGNAL(commonGroupsChanged()));
+    QTRY_COMPARE(view->commonGroupsHeader(), QStringLiteral("общие группы (2)"));
+    MemberModel *m = view->commonGroups();
+    QCOMPARE(m->count(), 2);
+    QCOMPARE(m->at(0).name, QStringLiteral("Дача"));
+    QCOMPARE(m->at(1).name, QStringLiteral("Работа"));
+    // Значок под аватаркой - группа; аватарка - у кэша (роль avatar).
+    QCOMPARE(m->data(m->index(0), MemberModel::PlaceholderRole).toString(), QString(QChar(0xE125)));
+    QCOMPARE(view->groupChat(1), QStringLiteral("120363000000000011@g.us"));
+    QCOMPARE(view->groupChat(5), QString());
+    // Участники у человека пусты, у группы общих групп нет.
+    QCOMPARE(view->members()->count(), 0);
+
+    // Общих нет - ни строк, ни заголовка.
+    const QString boris = QStringLiteral("79005550002@s.whatsapp.net");
+    QJsonObject b;
+    b.insert(QStringLiteral("jid"), boris);
+    fake::answer("wa_get_contact", boris, b);
+    QScopedPointer<ChatInfoView> none(session_->createChatInfoView(boris));
+    QTRY_COMPARE(fake::count("wa_get_contact"), 2);
+    QTest::qWait(50);
+    QCOMPARE(none->commonGroups()->count(), 0);
+    QCOMPARE(none->commonGroupsHeader(), QString());
+}
+
+void TestChatInfo::callNumber()
+{
+    QCOMPARE(ChatInfoView::callNumberOf(QStringLiteral("79001234567@s.whatsapp.net")), QStringLiteral("+79001234567"));
+    QCOMPARE(ChatInfoView::callNumberOf(QStringLiteral("79001234567:12@s.whatsapp.net")), QStringLiteral("+79001234567"));
+    QCOMPARE(ChatInfoView::callNumberOf(QStringLiteral("33333333333333@lid")), QString());
+    QCOMPARE(ChatInfoView::callNumberOf(group()), QString());
+    QCOMPARE(ChatInfoView::callNumberOf(QStringLiteral("status@broadcast")), QString());
+
+    QScopedPointer<ChatInfoView> person(session_->createChatInfoView(QStringLiteral("79001234567@s.whatsapp.net")));
+    QCOMPARE(person->callNumber(), QStringLiteral("+79001234567"));
+    QVERIFY(!person->callable());      // стол: звонить нечем
+    QSignalSpy callable(person.data(), SIGNAL(callableChanged()));
+    person->setCanCall(true);
+    QVERIFY(person->callable());
+    person->setCanCall(true);
+    QCOMPARE(callable.count(), 1);
+
+    QScopedPointer<ChatInfoView> lid(session_->createChatInfoView(QStringLiteral("33333333333333@lid")));
+    lid->setCanCall(true);
+    QVERIFY(!lid->callable());
+    QScopedPointer<ChatInfoView> g(session_->createChatInfoView(group()));
+    g->setCanCall(true);
+    QVERIFY(!g->callable());
 }
 
 QTEST_GUILESS_MAIN(TestChatInfo)

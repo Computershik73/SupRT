@@ -13,6 +13,7 @@
 #include "messageinfoview.h"
 #include "newchatview.h"
 #include "newgroupview.h"
+#include "profileview.h"
 #include "searchview.h"
 #include "settingsview.h"
 #include "json/jsonread.h"
@@ -362,6 +363,11 @@ SearchView *WaSession::createSearchView(const QString &query)
 ChatMediaView *WaSession::createChatMediaView(const QString &chat)
 {
     return new ChatMediaView(this, chatFor(chat), this);
+}
+
+ProfileView *WaSession::createProfileView()
+{
+    return new ProfileView(this, this);
 }
 
 bool WaSession::contactsHint() const

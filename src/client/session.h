@@ -116,6 +116,7 @@ class MessageInfoView;
 class SearchView;
 class NewChatView;
 class NewGroupView;
+class ProfileView;
 class Settings;
 class SettingsView;
 class WaClient;
@@ -265,6 +266,8 @@ public:
     // Медиа, документы, ссылки и аудио чата (ChatMediaPage).
     ChatMediaView *createChatMediaView(const QString &chat);
     // ===== /ui1 =====
+    // ui2: свой профиль - имя, сведения, фото (ProfilePage).
+    ProfileView *createProfileView();
 
     // ----- что на экране (из app/): уведомления, «в сети», «прочитано» -----
     // Окно видно (VisibilityChanged) и активно (Activated: на столе окно

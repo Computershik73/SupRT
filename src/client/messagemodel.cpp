@@ -169,6 +169,8 @@ MessageRow::MessageRow()
     , voicePos(-1.0)
     , albumFollower(false)
     , showAvatar(false)
+    , transferDone(0)
+    , transferTotal(0)
 {
 }
 
@@ -262,6 +264,14 @@ void MessageRow::update(const QJsonObject &o)
     fresh.albumFollower = albumFollower;
     fresh.albumIds = albumIds;
     fresh.showAvatar = showAvatar;
+    // ui2: передача идёт дальше - кроме своего, которое перестало быть «ещё
+    // не ушло» (status 1 -> другой: выгружать больше нечего), и скачанного
+    // (файл уже есть). Квитанции своего, пришедшего с телефона, загрузку его
+    // вложения не прерывают.
+    const bool sent = fresh.fromMe && status == 1 && fresh.status != 1;
+    const bool over = sent || (fresh.mediaPath != mediaPath && !fresh.mediaPath.isEmpty());
+    fresh.transferDone = over ? 0 : transferDone;
+    fresh.transferTotal = over ? 0 : transferTotal;
     *this = fresh;
 }
 
@@ -416,6 +426,9 @@ QVariant MessageModel::data(const QModelIndex &index, int role) const
     case AvatarRole:
         // Чтение роли и есть запрос аватарки (как в списке чатов).
         return m.showAvatar && avatars_ ? avatars_->path(m.sender) : QString();
+    // ui2
+    case ProgressRole:
+        return progressAt(index.row());
     default:
         return QVariant();
     }
@@ -445,6 +458,7 @@ QHash<int, QByteArray> MessageModel::roleNames() const
     roles.insert(VoicePosRole, "voicePos");
     roles.insert(VoiceTimeRole, "voiceTime");
     roles.insert(AvatarRole, "avatar");
+    roles.insert(ProgressRole, "progress");     // ui2
     return roles;
 }
 
@@ -538,8 +552,11 @@ int MessageModel::upsert(const QJsonObject &message)
     if (known >= 0) {
         if (rows_.at(known).raw == message)
             return known;       // ответ на отправку и событие о нём - одно и то же
+        const bool moving = rows_.at(known).transferring();     // ui2
         rows_[known].update(message);
         changed(known, viewRoles());
+        if (moving != rows_.at(known).transferring())
+            progressChanged(known);
         refreshAround(known);
         touchAlbumLead(known);
         return known;
@@ -567,8 +584,11 @@ bool MessageModel::update(const QJsonObject &message)
         return false;
     if (rows_.at(i).raw == message)
         return true;
+    const bool moving = rows_.at(i).transferring();     // ui2
     rows_[i].update(message);
     changed(i, viewRoles());
+    if (moving != rows_.at(i).transferring())
+        progressChanged(i);
     refreshAround(i);
     touchAlbumLead(i);
     return true;
@@ -615,7 +635,13 @@ void MessageModel::setMediaPath(const QString &id, const QString &path)
     rows_[i].mediaPath = path;
     rows_[i].failed = false;    // ui1: скачалось - «повторить» не нужно
     rows_[i].version = nextVersion();
+    // ui2: скачано - передачи больше нет (её конец мог и не дойти).
+    const bool moving = rows_.at(i).transferring();
+    rows_[i].transferDone = 0;
+    rows_[i].transferTotal = 0;
     changed(i, QVector<int>() << VersionRole << FailedRole);
+    if (moving)
+        progressChanged(i);
     touchAlbumLead(i);          // ui1: фото альбома рисует его первая строка
 }
 
@@ -629,12 +655,15 @@ void MessageModel::refresh(int from, int count)
         if (sameFlags(m, f))
             continue;
         const bool avatar = m.showAvatar != f.avatar;
+        const bool album = !sameIds(m.albumIds, f.album);   // ui2: ход альбома - его строк
         applyFlags(&m, f);
         m.version = nextVersion();
         QVector<int> roles;
         roles << Qt::DisplayRole << DayRole << SenderRole << VersionRole;
         if (avatar)
             roles << AvatarRole;
+        if (album)
+            roles << ProgressRole;
         changed(i, roles);
     }
 }
@@ -781,6 +810,80 @@ void MessageModel::onAvatar(const QString &jid)
 }
 
 // ===== /ui1 =====
+
+// ===== ui2: ход передачи вложения =====
+
+void MessageModel::setProgress(const QString &id, qint64 done, qint64 total)
+{
+    const int i = indexOf(id);
+    if (i < 0)
+        return;
+    // Готово или остановилась - полосы больше нет.
+    const bool over = done < 0 || total <= 0 || done >= total;
+    const qint64 d = over ? 0 : done;
+    const qint64 t = over ? 0 : total;
+    MessageRow &m = rows_[i];
+    if (m.transferDone == d && m.transferTotal == t)
+        return;
+    m.transferDone = d;
+    m.transferTotal = t;
+    progressChanged(i);
+}
+
+double MessageModel::progressAt(int row) const
+{
+    if (row < 0 || row >= rows_.size())
+        return -1.0;
+    const MessageRow &m = rows_.at(row);
+    qint64 done = m.transferDone;
+    qint64 total = m.transferTotal;
+    // Первая строка альбома рисует всю сетку: ход - всех его строк, что
+    // передаются (ведомые - пустые строки высотой 0, их полосы не видно).
+    if (m.albumLead()) {
+        for (int k = 1; k < m.albumIds.size(); ++k) {
+            const MessageRow *r = find(m.albumIds.at(k));
+            if (r && r->transferring()) {
+                done += r->transferDone;
+                total += r->transferTotal;
+            }
+        }
+    }
+    if (total <= 0)
+        return -1.0;
+    return qBound(0.0, double(done) / double(total), 1.0);
+}
+
+QStringList MessageModel::transfersOf(const QString &id) const
+{
+    QStringList out;
+    const MessageRow *m = find(id);
+    if (!m)
+        return out;
+    if (m->transferring())
+        out << m->id;
+    if (m->albumLead()) {
+        for (int k = 1; k < m->albumIds.size(); ++k) {
+            const MessageRow *r = find(m->albumIds.at(k));
+            if (r && r->transferring())
+                out << r->id;
+        }
+    }
+    return out;
+}
+
+void MessageModel::progressChanged(int row)
+{
+    changed(row, QVector<int>() << ProgressRole);
+    // Ведомая строка альбома: её ход показывает первая.
+    if (row < 0 || row >= rows_.size() || !rows_.at(row).albumFollower)
+        return;
+    int lead = row;
+    while (lead > 0 && rows_.at(lead).albumFollower)
+        --lead;
+    changed(lead, QVector<int>() << ProgressRole);
+}
+
+// ===== /ui2 =====
 
 void MessageModel::changed(int row, const QVector<int> &roles)
 {

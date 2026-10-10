@@ -1,0 +1,86 @@
+<Page
+    x:Class="WhatsApp.ProfilePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:WhatsApp">
+
+    <!--
+        ui2: свой профиль (Sup MyProfilePage.qml), в виде страниц
+        официального клиента WP: «WHATSAPP» и «профиль», квадрат фото
+        (нажатие - меню: изменить, посмотреть, удалить), имя и «сведения» -
+        поля, «сохранить» - на нижней панели, номер. DataContext -
+        ProfileView (client/profileview.h), свой на каждое открытие; его же
+        код страницы ставит и нижней панели.
+    -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock Text="WHATSAPP" Style="{StaticResource AppTitleStyle}" />
+            <TextBlock Text="профиль" Style="{StaticResource PageTitleStyle}" Margin="19,4,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="19,12,19,32">
+                <!--
+                    Фото поверх букв: пока грузится или если его нет, видны
+                    буквы на сером. Карандаш в углу - фото можно сменить
+                    нажатием (Sup: icon-m-toolbar-edit). Пока изменение в
+                    пути - кольцо поверх.
+                -->
+                <Grid x:Name="PhotoBox" Width="200" Height="200" HorizontalAlignment="Left"
+                      Background="{StaticResource AvatarPlaceholderBrush}" Tapped="OnPhotoTapped">
+                    <TextBlock Text="{Binding initials}" FontSize="64" Foreground="White"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image app:Pic.Side="400" app:Pic.Path="{Binding photo}" Stretch="UniformToFill" />
+                    <Border Background="#99000000" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Padding="8,6">
+                        <TextBlock Text="&#xE104;" FontFamily="Segoe UI Symbol" FontSize="18" Foreground="White" />
+                    </Border>
+                    <ProgressRing Width="56" Height="56" Foreground="White" IsActive="{Binding busy}"
+                                  Visibility="{Binding busy, Converter={StaticResource BoolToVisibility}}" />
+                </Grid>
+                <TextBlock Text="{Binding busyText}" Style="{StaticResource HintStyle}" Margin="0,8,0,0"
+                           Visibility="{Binding busyText, Converter={StaticResource StringToVisibility}}" />
+
+                <TextBlock Text="имя" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBox PlaceholderText="ваше имя" MaxLength="25" InputScope="PersonalFullName"
+                         Text="{Binding name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock Style="{StaticResource HintStyle}" Margin="0,4,0,0"
+                           Text="Это имя видят те, у кого вас нет в контактах." />
+
+                <TextBlock Text="сведения" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBox PlaceholderText="расскажите о себе" MaxLength="139" TextWrapping="Wrap"
+                         InputScope="Chat"
+                         Text="{Binding about, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding aboutDate}" Style="{StaticResource HintStyle}" />
+                    <TextBlock Grid.Column="1" Text="{Binding aboutLeft}" Style="{StaticResource HintStyle}"
+                               Margin="8,0,0,0" />
+                </Grid>
+
+                <TextBlock Text="телефон" Style="{StaticResource SectionHeaderStyle}" />
+                <TextBlock Text="{Binding phone}" FontSize="22" IsTextSelectionEnabled="True" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+
+    <!--
+        «сохранить» - командой (её включает canSave: что-то изменилось, имя не
+        пустое, ничего не в пути). DataContext панели ставит код страницы:
+        наследуется ли он в Page.BottomAppBar, на 8.1 не проверено.
+    -->
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar">
+            <AppBarButton Icon="Save" Label="сохранить" Command="{Binding save}" />
+            <AppBarButton Icon="Camera" Label="фото" Click="OnPhotoClick" />
+        </CommandBar>
+    </Page.BottomAppBar>
+</Page>

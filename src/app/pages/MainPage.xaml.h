@@ -38,6 +38,7 @@ namespace WhatsApp
         void OnNewChat(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnNewGroup(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnSettings(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnProfile(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);    // ui2
         void OnRefresh(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnLog(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnAbout(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);

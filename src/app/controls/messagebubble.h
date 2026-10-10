@@ -74,6 +74,12 @@
 //     без строки автора;
 //   * телефон 8.1: смайлы, которых нет в Segoe UI Emoji, - шрифтом Noto
 //     Emoji из пакета (core/text/emoji.h).
+//
+// ===== ui2 (Sup messageview: полоса загрузки) =====
+//   * ход загрузки или выгрузки вложения (роль progress, без перестройки):
+//     под вложением полоса, «42 %» и «✕» - остановить (обработчик cancel
+//     страницы, по id: ChatSession::cancelTransfer); передачи нет - полосы
+//     не видно. У альбома - в первой строке, ход всего альбома.
 
 #include <functional>
 #include <memory>
@@ -130,6 +136,11 @@ namespace WhatsApp
         {
             Windows::UI::Xaml::DependencyProperty ^get();
         }
+        // ui2
+        static property Windows::UI::Xaml::DependencyProperty ^ProgressProperty
+        {
+            Windows::UI::Xaml::DependencyProperty ^get();
+        }
 
         // Строка модели (QModelItem).
         property Platform::Object ^Item
@@ -181,6 +192,12 @@ namespace WhatsApp
             Platform::Object ^get();
             void set(Platform::Object ^value);
         }
+        // ui2: роль progress - ход передачи вложения (0…1, -1 - не идёт).
+        property Platform::Object ^Progress
+        {
+            Platform::Object ^get();
+            void set(Platform::Object ^value);
+        }
 
     internal:
         typedef std::function<void (const QString &id)> IdHandler;
@@ -199,6 +216,8 @@ namespace WhatsApp
         // ui1: нажали на полоски играющего голосового - перемотать на fraction (0…1).
         typedef std::function<void (const QString &id, double fraction)> SeekHandler;
         static void setSeekHandler(const SeekHandler &seek);
+        // ui2: нажали «✕» на полосе передачи - остановить (снимает clearHandlers).
+        static void setCancelHandler(const IdHandler &cancel);
 
     private:
         static void OnItemChanged(Windows::UI::Xaml::DependencyObject ^d,
@@ -218,6 +237,11 @@ namespace WhatsApp
                                    Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
         static void OnAvatarChanged(Windows::UI::Xaml::DependencyObject ^d,
                                     Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        // ui2
+        static void OnProgressChanged(Windows::UI::Xaml::DependencyObject ^d,
+                                      Windows::UI::Xaml::DependencyPropertyChangedEventArgs ^e);
+        void showProgress();
+        Windows::UI::Xaml::FrameworkElement ^transferStrip(const wa::MessageRow &m, Windows::UI::Xaml::Media::Brush ^text);
         void showFailed();
         void showFlash();
         void showVoice();
@@ -263,6 +287,7 @@ namespace WhatsApp
         static Windows::UI::Xaml::DependencyProperty ^s_voicePosProperty;
         static Windows::UI::Xaml::DependencyProperty ^s_voiceTimeProperty;
         static Windows::UI::Xaml::DependencyProperty ^s_avatarProperty;
+        static Windows::UI::Xaml::DependencyProperty ^s_progressProperty;    // ui2
 
         QPointer<wa::MessageModel> model_;  // чья строка (по Item)
         QString shownId_;                   // что показано сейчас
@@ -286,5 +311,9 @@ namespace WhatsApp
         QString voiceDuration_;     // длина голосового, пока оно не в проигрывателе
         QString documentSize_;      // размер документа для строки под именем
         QStringList wantedIds_;     // фото альбома без файла: сказать странице после сборки
+        // ui2: полоса передачи вложения
+        Windows::UI::Xaml::FrameworkElement ^transferStrip_;
+        Windows::UI::Xaml::Controls::ProgressBar ^transferBar_;
+        Windows::UI::Xaml::Controls::TextBlock ^transferText_;
     };
 }

@@ -56,6 +56,13 @@
 //
 // Новые страницы снизу (переход к сообщению: окно не до конца) -
 // appendNewer, кусками меньше 24 строк.
+//
+// ===== ui2 =====
+// Ход загрузки или выгрузки вложения (событие progress ядра, около четырёх
+// раз в секунду) - роль progress, без смены version: пузырь двигает полосу
+// и «42 %» на месте. Конец передачи (готово, остановилась) снимает её; новые
+// данные ядра её не трогают, кроме своего, переставшего быть «ещё не ушло»
+// (status 1 -> другой: выгрузка кончилась), и скачанного файла.
 
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QByteArray>
@@ -141,6 +148,10 @@ struct MessageRow {
     QStringList albumIds;   // первая строка альбома: id всех его строк по порядку
     bool showAvatar;        // группа: последний пузырь подряд от автора - аватарка
     // ===== /ui1 =====
+    // ===== ui2: ход загрузки или выгрузки вложения (событие progress ядра),
+    // страничное, без смены version; transferTotal 0 - передачи нет =====
+    qint64 transferDone;
+    qint64 transferTotal;
 
     MessageRow();
     static MessageRow fromJson(const QJsonObject &o);
@@ -174,6 +185,8 @@ struct MessageRow {
     // (463 до очереди), у своих из истории с ошибкой, у файла, которого нет
     // («file»: снова не уйдёт) - wa_resend отказал бы каждый раз.
     bool canResend() const { return sendFailed() && resendable; }
+    // ui2: идёт загрузка или выгрузка вложения (событие progress ядра).
+    bool transferring() const { return transferTotal > 0; }
 };
 
 // ui1: порядок строк - как у хранилища ядра (ts, потом seq - по приходу);
@@ -209,7 +222,9 @@ public:
         FlashRole,          // вспышка строки, к которой перешли
         VoicePosRole,       // сыгранная часть голосового (double)
         VoiceTimeRole,      // «0:12 / 0:45»
-        AvatarRole          // аватарка автора у последнего пузыря подряд (группы)
+        AvatarRole,         // аватарка автора у последнего пузыря подряд (группы)
+        // ui2
+        ProgressRole        // ход передачи вложения 0…1 (double); -1 - не идёт
     };
     enum { kBulkChangeThreshold = 24, kChunkRows = kBulkChangeThreshold - 1 };
 
@@ -286,6 +301,20 @@ public:
     };
     // ===== /ui1 =====
 
+    // ===== ui2: ход передачи вложения (событие progress ядра) =====
+    // done из total байт; done < 0 (остановилась: ошибка, отмена, обрыв) или
+    // done >= total (готово) - передачи больше нет. Меняется только роль
+    // progress (пузырь двигает полосу на месте), у ведомой строки альбома -
+    // и у первой: она рисует сетку и показывает ход всего альбома.
+    void setProgress(const QString &id, qint64 done, qint64 total);
+    // Роль progress строки row: 0…1, у первой строки альбома - всех его
+    // строк, что передаются; -1 - ничего не передаётся.
+    double progressAt(int row) const;
+    // Что останавливать по «✕» пузыря id: само сообщение, у первой строки
+    // альбома - все его строки, что передаются сейчас.
+    QStringList transfersOf(const QString &id) const;
+    // ===== /ui2 =====
+
 Q_SIGNALS:
     void countChanged();
 
@@ -294,6 +323,7 @@ private:
     static QVector<int> viewRoles();
     void onAvatar(const QString &jid);      // ui1
     void touchAlbumLead(int row);           // ui1: строка альбома сменилась - перестроить первую
+    void progressChanged(int row);          // ui2: роль progress строки (и первой строки её альбома)
 
     QVector<MessageRow> rows_;
     bool group_;

@@ -585,6 +585,12 @@ void ChatPage::OnEmojiToggle(Object ^, RoutedEventArgs ^)
     // Клавиатуру убирает уход фокуса со строки ввода - на сами смайлы.
     EmojiBox->Visibility = Windows::UI::Xaml::Visibility::Visible;
     EmojiPanel->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+    // ui2: на вкладке стикеров - перечитать (пока панели не было, могли прийти новые).
+    if (chat_) {
+        chat_->stickerPanelShown();
+        if (chat_->stickerTab())
+            StickerPanel->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+    }
 }
 
 void ChatPage::OnInputFocus(Object ^, RoutedEventArgs ^)
@@ -966,6 +972,12 @@ void ChatPage::hookUi1(wa::ChatSession *chat)
         if (ChatPage ^page = weak.Resolve<ChatPage>())
             page->seekVoice(id, fraction);
     });
+    // ui2: «✕» на полосе передачи вложения - остановить.
+    MessageBubble::setCancelHandler([weak](const QString &id) {
+        ChatPage ^page = weak.Resolve<ChatPage>();
+        if (page != nullptr && page->chat_)
+            page->chat_->cancelTransfer(id);
+    });
 }
 
 void ChatPage::scrollToJumped(const QString &id)
@@ -1101,6 +1113,28 @@ void ChatPage::reopenAs(const QString &jid)
     if (stack->Size > 0 && stack->GetAt(stack->Size - 1)->SourcePageType.Name == TypeName(ChatPage::typeid).Name)
         stack->RemoveAt(stack->Size - 1);
     Back::update();
+}
+
+// ===================================================== ui2
+
+void ChatPage::OnEmojiTabTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    if (chat_)
+        chat_->setStickerTab(false);
+}
+
+void ChatPage::OnStickerTabTapped(Object ^, TappedRoutedEventArgs ^)
+{
+    if (chat_)
+        chat_->setStickerTab(true);
+}
+
+void ChatPage::OnStickerClick(Object ^, ItemClickEventArgs ^e)
+{
+    // Номер строки - живой (qx::rowOf); путь берёт чат. Панель остаётся:
+    // можно отправить ещё (Sup: панель не закрывается).
+    if (chat_)
+        chat_->sendStickerAt(qx::rowOf(e->ClickedItem));
 }
 
 void ChatPage::show(Windows::UI::Xaml::Controls::Frame ^frame, const QString &jid, const QString &id)

@@ -22,6 +22,8 @@ namespace WhatsApp
         void OnLog(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnAbout(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
         void OnLogout(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        // ui2: блок «учётная запись» - свой профиль.
+        void OnAccountTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
         void toLogin();
     };
 }

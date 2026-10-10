@@ -20,6 +20,15 @@
 // приходит потом событием - пузырь «не отправлено» и «повторить отправку»
 // (ревью: только когда ядро может - resendable; его отказ - по-русски);
 // правка - первой, файлы полосы ждут; правка не держит строку ввода.
+//
+// ui2 (Sup EmojiStickerPanel, ConversationPage sendSticker, messageview
+// progress): вкладка стикеров панели - wa_get_stickers при открытии, снова
+// по событию stickers (пока открыта), подсказка, когда пусто; стикер -
+// wa_send_sticker {"chat","path","quotedId"}, строка «ещё не ушло» сразу,
+// цитата - у стикера, отказ ядра - диалог и цитата обратно; ход передачи -
+// роль progress по событию progress, «✕» - wa_cancel_transfer, остановленная
+// загрузка - «повторить» без диалога, остановленная выгрузка - «отправка
+// отменена» и «повторить отправку».
 
 #include <QtTest/QtTest>
 
@@ -38,8 +47,10 @@
 #include "media/outbox.h"
 #include "messagemodel.h"
 #include "session.h"
+#include "stickermodel.h"
 #include "support/fake.h"
 #include "support/testutil.h"
+#include "text/formats.h"
 #include "wa/coreapi.h"
 #include "wa/waclient.h"
 
@@ -97,6 +108,12 @@ private Q_SLOTS:
     void editDoesNotHoldComposer();
     void batchOrderWithVoiceBetween();
     void textFailureKeepsNewDraft();
+    // ui2: стикеры, ход передач и «✕»
+    void stickerPanelLoads();
+    void stickerRequest();
+    void stickerRefused();
+    void downloadProgressAndCancel();
+    void uploadCancelled();
 
 private:
     ChatSession *openChat();
@@ -1335,3 +1352,263 @@ void TestChatSend::textFailureKeepsNewDraft()
 
 QTEST_GUILESS_MAIN(TestChatSend)
 #include "tst_chatsend.moc"
+
+// ===================================================== ui2
+
+namespace {
+
+QJsonObject stickerRow(const QString &path, bool favorite)
+{
+    QJsonObject o;
+    o.insert(QStringLiteral("path"), path);
+    o.insert(QStringLiteral("width"), 512);
+    o.insert(QStringLiteral("height"), 512);
+    o.insert(QStringLiteral("animated"), false);
+    if (favorite) {
+        o.insert(QStringLiteral("favorite"), true);
+        o.insert(QStringLiteral("key"), QStringLiteral("AAA"));
+    } else {
+        o.insert(QStringLiteral("chat"), QLatin1String(kChat));
+        o.insert(QStringLiteral("id"), QStringLiteral("ST1"));
+    }
+    return o;
+}
+
+} // namespace
+
+void TestChatSend::stickerPanelLoads()
+{
+    ChatSession *c = openChat();
+    QVERIFY(!c->stickerTab());
+    QCOMPARE(c->emojiTabOpacity(), 1.0);
+    QCOMPARE(c->stickerTabOpacity(), 0.5);
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_get_stickers"), 0);     // вкладку не открывали - не читаем
+
+    // Избранные с телефона, потом увиденные в чатах - как отдало ядро.
+    QJsonArray rows;
+    rows << stickerRow(QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"), true)
+         << stickerRow(QStringLiteral("C:\\wa\\media\\chat\\ST1.webp"), false);
+    fake::answer("wa_get_stickers", QString(), rows);
+    QSignalSpy tab(c, SIGNAL(stickerTabChanged()));
+    c->setStickerTab(true);
+    QCOMPARE(tab.count(), 1);
+    QVERIFY(c->stickerTab());
+    QCOMPARE(c->stickerTabOpacity(), 1.0);
+    QCOMPARE(c->emojiTabOpacity(), 0.5);
+    QTRY_COMPARE(c->stickers()->count(), 2);
+    QCOMPARE(fake::lastCall("wa_get_stickers"), QStringLiteral("{\"limit\":60}"));
+    QVERIFY(c->stickers()->at(0).favorite);
+    QCOMPARE(c->stickers()->pathAt(1), QStringLiteral("C:\\wa\\media\\chat\\ST1.webp"));
+    QCOMPARE(c->stickers()->pathAt(7), QString());
+    QVERIFY(!c->stickersHint());
+    StickerModel *m = c->stickers();
+    QCOMPARE(m->data(m->index(0), StickerModel::PathRole).toString(),
+             QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"));
+
+    // Избранное на телефоне сменилось - перечитать (пока вкладка открыта).
+    QJsonObject e = testutil::event(QStringLiteral("stickers"));
+    fake::push(e);
+    QTRY_COMPARE(fake::count("wa_get_stickers"), 2);
+    // Панель снова показана - тоже (могли прийти новые в чатах).
+    c->stickerPanelShown();
+    QTRY_COMPARE(fake::count("wa_get_stickers"), 3);
+    // Вкладка смайлов - события стикеров не читают ничего.
+    c->setStickerTab(false);
+    c->stickerPanelShown();
+    fake::push(e);
+    QTest::qWait(150);
+    QCOMPARE(fake::count("wa_get_stickers"), 3);
+
+    // Пусто - подсказка.
+    fake::answer("wa_get_stickers", QString(), QJsonArray());
+    c->setStickerTab(true);
+    QTRY_VERIFY(c->stickersHint());
+    QCOMPARE(c->stickers()->count(), 0);
+}
+
+void TestChatSend::stickerRequest()
+{
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("Q1"), QStringLiteral("вопрос")));
+    c->startReply(QStringLiteral("Q1"));
+    QVERIFY(c->replying());
+    QJsonObject pending = sentMessage(QStringLiteral("S1"), QStringLiteral("sticker"), QString());
+    pending.insert(QStringLiteral("ts"), double(QDateTime::currentMSecsSinceEpoch() / 1000 + 5));
+    QJsonObject media;
+    media.insert(QStringLiteral("path"), QStringLiteral("C:\\wa\\media\\chat\\S1.webp"));
+    media.insert(QStringLiteral("mime"), QStringLiteral("image/webp"));
+    pending.insert(QStringLiteral("media"), media);
+    fake::answer("wa_send_sticker", QString(), pending);
+    QJsonArray rows;
+    rows << stickerRow(QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"), true);
+    fake::answer("wa_get_stickers", QString(), rows);
+    c->setStickerTab(true);
+    QTRY_COMPARE(c->stickers()->count(), 1);
+
+    c->sendStickerAt(0);
+    QVERIFY(!c->replying());        // цитата ушла со стикером
+    QTRY_COMPARE(fake::count("wa_send_sticker"), 1);
+    const QJsonObject q = fake::lastRequest("wa_send_sticker");
+    QCOMPARE(json::str(q, "chat"), chatJid());
+    QCOMPARE(json::str(q, "path"), QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"));
+    QCOMPARE(json::str(q, "quotedId"), QStringLiteral("Q1"));
+    // Строка «ещё не ушло» - сразу, с часами.
+    QTRY_VERIFY(c->messages()->find(QStringLiteral("S1")) != nullptr);
+    MessageModel *m = c->messages();
+    const int row = m->indexOf(QStringLiteral("S1"));
+    QCOMPARE(m->data(m->index(row), MessageModel::TicksRole).toString(), QString(QChar(0x25F7)));
+
+    // Без ответа - quotedId пуст; путь строки - и пустой путь никуда не уходит.
+    c->sendSticker(QStringLiteral("C:\\wa\\stickers\\fav-BBB.webp"));
+    QTRY_COMPARE(fake::count("wa_send_sticker"), 2);
+    QCOMPARE(json::str(fake::lastRequest("wa_send_sticker"), "quotedId"), QString());
+    c->sendSticker(QString());
+    c->sendStickerAt(9);
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_send_sticker"), 2);
+}
+
+void TestChatSend::stickerRefused()
+{
+    // Ядро не взяло (не WebP, файла нет): диалог, цитата - обратно.
+    ChatSession *c = openChat();
+    QVERIFY(addOwnText(c, QStringLiteral("Q1"), QStringLiteral("вопрос")));
+    c->startReply(QStringLiteral("Q1"));
+    QSignalSpy failed(c, SIGNAL(failed(QString,QString)));
+    fake::fail("wa_send_sticker", QString(), QStringLiteral("not a WebP sticker"));
+    c->sendSticker(QStringLiteral("C:\\wa\\x.was"));
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Стикер не отправился"));
+    QVERIFY(c->replying());
+    // Чат только для админов - не отправляет вовсе.
+    QJsonObject chat = testutil::Chat(chatJid(), QStringLiteral("Анна"), 1727280000).readOnly().json();
+    QSignalSpy readOnly(c, SIGNAL(readOnlyChanged()));
+    fake::push(testutil::chatEvent(chat));
+    QTRY_COMPARE(readOnly.count(), 1);
+    const int sent = fake::count("wa_send_sticker");
+    c->sendSticker(QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"));
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_send_sticker"), sent);
+}
+
+void TestChatSend::downloadProgressAndCancel()
+{
+    // Документ качается по нажатию: события progress - полоса в пузыре (роль
+    // progress), «✕» - wa_cancel_transfer; ядро обрывает загрузку ошибкой
+    // 499 - это не неудача: без диалога, в пузыре «повторить».
+    ChatSession *c = openChat();
+    QJsonObject doc;
+    doc.insert(QStringLiteral("chat"), chatJid());
+    doc.insert(QStringLiteral("id"), QStringLiteral("D1"));
+    doc.insert(QStringLiteral("ts"), 1727280000.0);
+    doc.insert(QStringLiteral("kind"), QStringLiteral("document"));
+    QJsonObject media;
+    media.insert(QStringLiteral("mime"), QStringLiteral("application/pdf"));
+    media.insert(QStringLiteral("size"), 1000);
+    media.insert(QStringLiteral("fileName"), QStringLiteral("a.pdf"));
+    doc.insert(QStringLiteral("media"), media);
+    QVERIFY(pushMessage(QStringLiteral("message"), doc));
+    QTRY_VERIFY(c->messages()->find(QStringLiteral("D1")) != nullptr);
+    MessageModel *m = c->messages();
+    QSignalSpy failed(c, SIGNAL(failed(QString,QString)));
+
+    ::fake_hold("wa_download_media", 1);
+    c->openMedia(QStringLiteral("D1"));
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 1);
+    QVERIFY(m->find(QStringLiteral("D1"))->busy);
+
+    auto progress = [this](const QString &chat, const QString &id, double done, double total) {
+        QJsonObject e = testutil::event(QStringLiteral("progress"));
+        e.insert(QStringLiteral("chat"), chat);
+        e.insert(QStringLiteral("id"), id);
+        e.insert(QStringLiteral("done"), done);
+        e.insert(QStringLiteral("total"), total);
+        QSignalSpy batch(session_->client(), SIGNAL(batchDone()));
+        fake::push(e);
+        QTRY_VERIFY(batch.count() >= 1);
+    };
+    progress(chatJid(), QStringLiteral("D1"), 500, 1000);
+    const int row = m->indexOf(QStringLiteral("D1"));
+    QCOMPARE(m->data(m->index(row), MessageModel::ProgressRole).toDouble(), 0.5);
+    // Другой чат с тем же id - мимо.
+    progress(QStringLiteral("79009999999@s.whatsapp.net"), QStringLiteral("D1"), 900, 1000);
+    QCOMPARE(m->data(m->index(row), MessageModel::ProgressRole).toDouble(), 0.5);
+
+    fake::answerInt("wa_cancel_transfer", QString(), 1);
+    c->cancelTransfer(QStringLiteral("D1"));
+    QTRY_COMPARE(fake::count("wa_cancel_transfer"), 1);
+    QCOMPARE(fake::lastCall("wa_cancel_transfer"), chatJid() + QStringLiteral("\tD1"));
+    // Ядро: остановилась (done -1), загрузка - ошибкой 499.
+    progress(chatJid(), QStringLiteral("D1"), -1, 1000);
+    QCOMPARE(m->data(m->index(row), MessageModel::ProgressRole).toDouble(), -1.0);
+    fake::fail("wa_download_media", QString(), QStringLiteral("download cancelled (499)"));
+    ::fake_hold("wa_download_media", 0);
+    QTRY_VERIFY(!m->find(QStringLiteral("D1"))->busy);
+    QTRY_VERIFY(m->find(QStringLiteral("D1"))->failed);
+    QTest::qWait(50);
+    QCOMPARE(failed.count(), 0);
+
+    // Нечего было останавливать - ничего и не меняется (а неудача потом -
+    // снова диалогом: пометка «остановлено» снята).
+    fake::answerInt("wa_cancel_transfer", QString(), 0);
+    ::fake_hold("wa_download_media", 1);
+    c->openMedia(QStringLiteral("D1"));
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 1);
+    progress(chatJid(), QStringLiteral("D1"), 100, 1000);
+    c->cancelTransfer(QStringLiteral("D1"));
+    QTRY_COMPARE(fake::count("wa_cancel_transfer"), 2);
+    QTest::qWait(50);
+    fake::fail("wa_download_media", QString(), QStringLiteral("connection reset"));
+    ::fake_hold("wa_download_media", 0);
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Документ не открыть"));
+
+    // Без передачи «✕» не зовёт ядро.
+    progress(chatJid(), QStringLiteral("D1"), 1000, 1000);
+    c->cancelTransfer(QStringLiteral("D1"));
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_cancel_transfer"), 2);
+}
+
+void TestChatSend::uploadCancelled()
+{
+    // Своё вложение выгружается: полоса; «✕» - ядро отменяет (status 0,
+    // sendError cancelled): «отправка отменена» и «повторить отправку».
+    ChatSession *c = openChat();
+    QJsonObject own = sentMessage(QStringLiteral("U1"), QStringLiteral("image"), QString());
+    own.insert(QStringLiteral("ts"), double(QDateTime::currentMSecsSinceEpoch() / 1000));
+    QJsonObject media;
+    media.insert(QStringLiteral("path"), QStringLiteral("C:\\wa\\outbox\\0123456789ab.jpg"));
+    media.insert(QStringLiteral("size"), 4000000);
+    own.insert(QStringLiteral("media"), media);
+    QVERIFY(pushMessage(QStringLiteral("message"), own));
+    QTRY_VERIFY(c->messages()->find(QStringLiteral("U1")) != nullptr);
+    MessageModel *m = c->messages();
+    QJsonObject e = testutil::event(QStringLiteral("progress"));
+    e.insert(QStringLiteral("chat"), chatJid());
+    e.insert(QStringLiteral("id"), QStringLiteral("U1"));
+    e.insert(QStringLiteral("done"), 1000000.0);
+    e.insert(QStringLiteral("total"), 4000000.0);
+    QSignalSpy batch(session_->client(), SIGNAL(batchDone()));
+    fake::push(e);
+    QTRY_VERIFY(batch.count() >= 1);
+    QCOMPARE(m->data(m->index(m->indexOf(QStringLiteral("U1"))), MessageModel::ProgressRole).toDouble(), 0.25);
+
+    QSignalSpy failed(c, SIGNAL(failed(QString,QString)));
+    fake::answerInt("wa_cancel_transfer", QString(), 1);
+    c->cancelTransfer(QStringLiteral("U1"));
+    QTRY_COMPARE(fake::count("wa_cancel_transfer"), 1);
+    QJsonObject cancelled = own;
+    cancelled.insert(QStringLiteral("status"), 0);
+    cancelled.insert(QStringLiteral("sendError"), QStringLiteral("cancelled"));
+    cancelled.insert(QStringLiteral("resendable"), true);
+    QVERIFY(pushMessage(QStringLiteral("message_update"), cancelled));
+    const MessageRow *row = m->find(QStringLiteral("U1"));
+    QVERIFY(row->sendFailed());
+    QVERIFY(!row->transferring());      // выгрузка кончилась - полосы нет
+    QCOMPARE(text::sendFailedText(row->sendError), QStringLiteral("отправка отменена"));
+    QCOMPARE(c->menuActions(QStringLiteral("U1")).value(0), QStringLiteral("resend"));
+    QTest::qWait(50);
+    QCOMPARE(failed.count(), 0);
+}

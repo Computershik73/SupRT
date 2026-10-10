@@ -37,7 +37,25 @@
 //   * «медиа, ссылки и документы» - строка, открывающая ChatMediaPage.
 //   * чат LID слит в номер (WaClient::chatMerged) - сигнал reopenAs вместо
 //     deleted: страница открывает сведения номера.
+//
+// ===== ui2 (перенос из Sup: ChatInfoPage.qml, Messenger::fetchProfile) =====
+//   * «сведения» человека - с WhatsApp, а не только сохранённые: сразу -
+//     что в карточке (wa_get_contact status), потом свежие с датой
+//     (wa_get_about: «изменено 12 марта 2026»); без связи - когда она
+//     появится (пока страница открыта). Пусто в свежем ответе - сведений нет
+//     или они скрыты: сохранённые больше не показываются;
+//   * большая картинка: сразу сохранённая (WA_PIC_CACHED, любой давности -
+//     её уже можно открыть на весь экран), потом обычный запрос (свежая;
+//     ядро держит её в том же файле: перекачана - картинка перечитывается,
+//     AvatarCache::forgetFile, и путь ставится заново);
+//   * номер нажимается - звонок (callNumber «+79001234567»; можно ли звонить,
+//     решает страница: setCanCall - на 8.1 и Windows 10 Mobile да, на столе
+//     нет); у группы и у чата LID номера нет;
+//   * общие группы человека (wa_get_contact groups) - список с аватарками
+//     групп, нажатие - чат группы.
 
+#include <QtCore/QDateTime>
+#include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtCore/QObject>
@@ -67,6 +85,12 @@ class ChatInfoView : public QObject
     Q_PROPERTY(MemberModel *members READ members CONSTANT)
     // ui1
     Q_PROPERTY(QString mediaText READ mediaText CONSTANT)
+    // ui2
+    Q_PROPERTY(QString aboutDate READ aboutDate NOTIFY aboutChanged)
+    Q_PROPERTY(QString callNumber READ callNumber CONSTANT)
+    Q_PROPERTY(bool callable READ callable NOTIFY callableChanged)
+    Q_PROPERTY(MemberModel *commonGroups READ commonGroups CONSTANT)
+    Q_PROPERTY(QString commonGroupsHeader READ commonGroupsHeader NOTIFY commonGroupsChanged)
 
 public:
     enum { kMuteHours = 8, kAvatarSide = 480 };
@@ -105,6 +129,22 @@ public:
     static void sortMembers(QVector<MemberRow> *rows, const QString &me, const QString &meLid);
     // ===== /ui1 =====
 
+    // ===== ui2 =====
+    // Когда заданы «сведения» человека (свежие, с WhatsApp): «изменено 12
+    // марта 2026»; пусто - не знаем или сведений нет.
+    QString aboutDate() const { return aboutDate_; }
+    // Номер для звонка: «+79001234567»; у группы и у чата LID - пусто.
+    QString callNumber() const { return callNumber_; }
+    static QString callNumberOf(const QString &jid);
+    // Можно ли звонить с этого устройства (страница: телефон - да, стол - нет).
+    void setCanCall(bool on);
+    bool callable() const { return canCall_ && !callNumber_.isEmpty(); }
+    MemberModel *commonGroups() const { return commonGroups_; }
+    QString commonGroupsHeader() const { return commonGroupsHeader_; }
+    // Строка общих групп нажата: чат группы.
+    QString groupChat(int row) const;
+    // ===== /ui2 =====
+
 Q_SIGNALS:
     void titleChanged();
     void avatarChanged();
@@ -119,6 +159,9 @@ Q_SIGNALS:
     void deleted();
     // ui1: чат LID слит в чат номера - сведения о нём.
     void reopenAs(const QString &jid);
+    // ui2
+    void callableChanged();
+    void commonGroupsChanged();
 
 private:
     void applyChat(const QJsonObject &chat);
@@ -146,6 +189,26 @@ private:
     MemberModel *members_;
     bool gone_;         // deleted() уже сказан
     bool fullAvatar_;   // ui1: avatar_ - большая картинка (иначе маленькая из кэша)
+
+    // ===== ui2 =====
+    void loadAbout();
+    void composeAbout();
+    void setCommonGroups(const QJsonArray &groups);
+    void showFull(const QString &path);
+
+    QString notifyLine_;        // «~имя из профиля», если отличается от названия
+    QString businessLine_;      // «Бизнес: …»
+    QString status_;            // «сведения» (сохранённые, потом свежие)
+    QString aboutDate_;
+    bool aboutAsked_;           // свежие сведения спрошены (или уже пришли)
+    bool aboutFresh_;           // свежие пришли: сохранённые больше не ставятся
+    QString callNumber_;
+    bool canCall_;
+    MemberModel *commonGroups_;
+    QString commonGroupsHeader_;
+    bool freshAvatar_;          // обычный запрос большой картинки ответил
+    QDateTime avatarStamp_;     // когда записан файл большой картинки, что показан
+    // ===== /ui2 =====
 };
 
 } // namespace wa

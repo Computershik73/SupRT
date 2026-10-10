@@ -12,6 +12,9 @@
 // ui1: нажатие на участника - чат с ним; «медиа, ссылки и документы» -
 // ChatMediaPage; большая аватарка - на весь экран (PhotoPage «file\n…»);
 // чат LID слит в номер - сведения номера (эта страница из «назад» уходит).
+//
+// ui2: номер - звонок (platform/calls: можно ли звонить, решает система -
+// ChatInfoView::setCanCall), общие группы - нажатие открывает чат группы.
 
 #include "pages/ChatInfoPage.g.h"
 
@@ -36,5 +39,9 @@ namespace WhatsApp
         void OnMemberClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
         void reopenAs(Platform::String ^jid);
         // ===== /ui1 =====
+        // ===== ui2 =====
+        void OnCall(Platform::Object ^sender, Windows::UI::Xaml::RoutedEventArgs ^e);
+        void OnGroupClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
+        // ===== /ui2 =====
     };
 }

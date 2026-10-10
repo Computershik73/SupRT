@@ -53,6 +53,9 @@ public:
     void dropQueued(const QStringList &jids);
     void forget(const QString &jid);
     void retryFailed();
+    // ui2: файл картинки по этому пути сменился (большая аватарка: ядро
+    // перекачало её в тот же файл) - выбросить её из кэша загрузчика.
+    void forgetFile(const QString &path);
 
 Q_SIGNALS:
     // Путь для jid стал известен (или пропал) - перечитать.

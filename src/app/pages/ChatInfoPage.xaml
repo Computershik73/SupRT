@@ -10,6 +10,10 @@
         действия, участники. DataContext - ChatInfoView
         (client/chatinfoview.h), свой на каждое открытие; цвет квадрата
         ставит код страницы (кисть привязкой не передать).
+
+        ui2 (Sup ChatInfoPage.qml): «сведения» с WhatsApp и когда заданы;
+        номер нажимается - звонок (на телефоне; на столе - просто текст);
+        общие группы человека с аватарками, нажатие - чат группы.
     -->
     <Grid>
         <Grid.RowDefinitions>
@@ -35,10 +39,23 @@
                     <Image app:Pic.Side="480" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
                 </Grid>
 
-                <TextBlock Text="{Binding phoneText}" FontSize="20" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding phoneText}" FontSize="20" Margin="0,12,0,0"
+                           Visibility="{Binding callable, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}" />
+                <!-- ui2 (Sup: строка «Phone» - tel:): номер - звонок. -->
+                <HyperlinkButton Padding="0" Margin="0,12,0,0" Click="OnCall"
+                                 Visibility="{Binding callable, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding phoneText}" FontSize="20" />
+                        <TextBlock Text="&#xE13A;" FontFamily="Segoe UI Symbol" FontSize="18" Margin="12,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </HyperlinkButton>
                 <TextBlock Text="сведения" Style="{StaticResource SectionHeaderStyle}"
                            Visibility="{Binding hasAbout, Converter={StaticResource BoolToVisibility}}" />
                 <TextBlock Text="{Binding about}" FontSize="16" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <!-- ui2: когда заданы «сведения» (с WhatsApp). -->
+                <TextBlock Text="{Binding aboutDate}" Style="{StaticResource HintStyle}" Margin="0,4,0,0"
+                           Visibility="{Binding aboutDate, Converter={StaticResource StringToVisibility}}" />
 
                 <!-- ui1: медиа чата (ChatMediaPage), как в официальном клиенте WP. -->
                 <HyperlinkButton Content="{Binding mediaText}" Padding="0" Margin="0,16,0,4" FontSize="20"
@@ -84,6 +101,36 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding roleText}" FontSize="15" Margin="0,4,0,0"
                                            Foreground="{ThemeResource PhoneAccentBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <!-- ui2 (Sup: «Groups in common»): общие группы человека; нажатие - чат группы. -->
+                <TextBlock Text="{Binding commonGroupsHeader}" Style="{StaticResource SectionHeaderStyle}"
+                           Visibility="{Binding commonGroupsHeader, Converter={StaticResource StringToVisibility}}" />
+                <ListView x:Name="GroupList" ItemsSource="{Binding commonGroups}" SelectionMode="None"
+                          IsItemClickEnabled="True" ItemClick="OnGroupClick"
+                          ScrollViewer.VerticalScrollMode="Disabled">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,12" Background="Transparent">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="58" Height="58" Background="{StaticResource AvatarPlaceholderBrush}" VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding placeholder}" FontFamily="Segoe UI Symbol" FontSize="30" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image app:Pic.Side="116" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
+                                </Grid>
+                                <TextBlock Grid.Column="1" Text="{Binding name}" Style="{StaticResource ListTitleStyle}"
+                                           Margin="12,8,8,0" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>

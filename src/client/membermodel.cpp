@@ -8,12 +8,14 @@ namespace wa {
 MemberModel::MemberModel(QObject *parent)
     : QAbstractListModel(parent)
     , avatars_(nullptr)
+    , placeholder_(0xE13D)
 {
 }
 
 MemberModel::MemberModel(AvatarCache *avatars, QObject *parent)
     : QAbstractListModel(parent)
     , avatars_(avatars)
+    , placeholder_(0xE13D)
 {
     if (avatars_)
         connect(avatars_.data(), &AvatarCache::changed, this, &MemberModel::onAvatar);
@@ -60,7 +62,7 @@ QVariant MemberModel::data(const QModelIndex &index, int role) const
             asked_.insert(r.jid);
         return avatars_->path(r.jid);
     case PlaceholderRole:
-        return QString(QChar(0xE13D));      // Segoe UI Symbol: человек
+        return QString(QChar(placeholder_));    // Segoe UI Symbol: человек (ui2: или группа)
     case RoleTextRole:
         return r.role;
     default:

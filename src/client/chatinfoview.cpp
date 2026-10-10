@@ -2,6 +2,7 @@
 #include "chatinfoview.h"
 
 #include <QtCore/QDateTime>
+#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QStringList>
 
@@ -53,7 +54,15 @@ ChatInfoView::ChatInfoView(WaSession *session, const QString &jid, QObject *pare
     , members_(new MemberModel(session->avatars(), this))
     , gone_(false)
     , fullAvatar_(false)
+    , aboutAsked_(false)
+    , aboutFresh_(false)
+    , callNumber_(callNumberOf(jid))
+    , canCall_(false)
+    , commonGroups_(new MemberModel(session->avatars(), this))
+    , freshAvatar_(false)
 {
+    // ui2: общие группы - со значком группы под аватаркой.
+    commonGroups_->setPlaceholder(0xE125);
     // Пока ядро не ответило - то, что знает список чатов.
     title_ = session_->chatTitle(jid_);
     if (const ChatRow *row = session_->findChat(jid_)) {
@@ -91,6 +100,8 @@ ChatInfoView::ChatInfoView(WaSession *session, const QString &jid, QObject *pare
         if (jid == jid_)
             markDeleted();
     });
+    // ui2: связь появилась, пока страница открыта, - свежие «сведения».
+    connect(client, &WaClient::stateChanged, this, [this](const QString &) { loadAbout(); });
 
     ChatInfoView *self = this;
     client->getChat(jid_, this, [self](const Reply &r) {
@@ -157,24 +168,127 @@ void ChatInfoView::loadContact()
     session_->client()->getContact(jid_, this, [self](const Reply &r) {
         if (!r.ok) {
             Log::write(QStringLiteral("chat"), QStringLiteral("карточка контакта: ") + r.error);
+        } else {
+            const QJsonObject c = r.object();
+            const QString notify = json::str(c, "notify");
+            self->notifyLine_ = !notify.isEmpty() && notify != self->title_ ? QLatin1Char('~') + notify : QString();
+            const QString business = json::str(c, "verifiedName");
+            self->businessLine_ = business.isEmpty() ? QString() : QStringLiteral("Бизнес: ") + business;
+            // ui2: сохранённое - пока не пришло свежее с WhatsApp.
+            if (!self->aboutFresh_)
+                self->status_ = json::str(c, "status");
+            self->composeAbout();
+            // ui2: общие группы (ядро: участник - по номеру или по его LID).
+            self->setCommonGroups(json::arr(c, "groups"));
+        }
+        // ui2 (Sup fetchProfile): «сведения» - свежие, с датой.
+        self->loadAbout();
+    });
+}
+
+// ----- ui2: «сведения» с WhatsApp, общие группы, большая картинка -----
+
+void ChatInfoView::loadAbout()
+{
+    // Только человек и только при связи: ядро без неё отвечает ошибкой.
+    if (group_ || aboutAsked_ || gone_ || !session_->client()->isOpen())
+        return;
+    aboutAsked_ = true;
+    ChatInfoView *self = this;
+    session_->client()->getAbout(jid_, this, [self](const Reply &r) {
+        if (!r.ok) {
+            // Не ответили (408) или связь пропала: спросим, когда она снова будет.
+            self->aboutAsked_ = false;
+            Log::write(QStringLiteral("chat"), QStringLiteral("сведения с WhatsApp: ") + r.error);
             return;
         }
-        const QJsonObject c = r.object();
-        if (c.isEmpty())
-            return;
-        QStringList lines;
-        const QString notify = json::str(c, "notify");
-        if (!notify.isEmpty() && notify != self->title_)
-            lines.append(QLatin1Char('~') + notify);
-        const QString business = json::str(c, "verifiedName");
-        if (!business.isEmpty())
-            lines.append(QStringLiteral("Бизнес: ") + business);
-        const QString status = json::str(c, "status");
-        if (!status.isEmpty())
-            lines.append(status);
-        if (!lines.isEmpty())
-            self->setAbout(true, lines.join(QLatin1Char('\n')));
+        const QJsonObject a = r.object();
+        self->aboutFresh_ = true;
+        // Пусто - сведений нет или они скрыты: сохранённое не показываем.
+        self->status_ = json::str(a, "about");
+        const qint64 setAt = json::num(a, "setAt");
+        self->aboutDate_ = setAt > 0 && !self->status_.isEmpty()
+            ? QStringLiteral("изменено ") + text::longDate(text::fromUnix(setAt).date()) : QString();
+        self->composeAbout();
     });
+}
+
+void ChatInfoView::composeAbout()
+{
+    QStringList lines;
+    if (!notifyLine_.isEmpty())
+        lines.append(notifyLine_);
+    if (!businessLine_.isEmpty())
+        lines.append(businessLine_);
+    if (!status_.isEmpty())
+        lines.append(status_);
+    // Тот же текст - всё равно сигнал: дата могла смениться.
+    hasAbout_ = !lines.isEmpty();
+    about_ = lines.join(QLatin1Char('\n'));
+    Q_EMIT aboutChanged();
+}
+
+void ChatInfoView::setCommonGroups(const QJsonArray &groups)
+{
+    QVector<MemberRow> rows;
+    for (int i = 0; i < groups.size(); ++i) {
+        const QJsonObject g = groups.at(i).toObject();
+        MemberRow row;
+        row.jid = json::str(g, "jid");
+        if (row.jid.isEmpty())
+            continue;
+        const QString title = json::str(g, "title");
+        row.name = title.isEmpty() ? session_->chatTitle(row.jid) : title;
+        rows.append(row);
+    }
+    commonGroups_->setRows(rows);
+    const QString header = rows.isEmpty() ? QString()
+        : QStringLiteral("общие группы (") + QString::number(rows.size()) + QLatin1Char(')');
+    if (header == commonGroupsHeader_)
+        return;
+    commonGroupsHeader_ = header;
+    Q_EMIT commonGroupsChanged();
+}
+
+QString ChatInfoView::groupChat(int row) const
+{
+    return commonGroups_->jidAt(row);
+}
+
+QString ChatInfoView::callNumberOf(const QString &jid)
+{
+    // Только номер человека: у группы и у LID (цифры не номер) звонить некуда.
+    if (!jid.endsWith(QLatin1String("@s.whatsapp.net")))
+        return QString();
+    QString user = jid.left(jid.indexOf(QLatin1Char('@')));
+    const int colon = user.indexOf(QLatin1Char(':'));
+    if (colon >= 0)
+        user = user.left(colon);
+    for (int i = 0; i < user.size(); ++i) {
+        if (!user.at(i).isDigit())
+            return QString();
+    }
+    return user.isEmpty() ? QString() : QLatin1Char('+') + user;
+}
+
+void ChatInfoView::setCanCall(bool on)
+{
+    if (on == canCall_)
+        return;
+    const bool before = callable();
+    canCall_ = on;
+    if (before != callable())
+        Q_EMIT callableChanged();
+}
+
+void ChatInfoView::showFull(const QString &path)
+{
+    fullAvatar_ = true;
+    avatarStamp_ = QFileInfo(path).lastModified();
+    if (path == avatar_)
+        return;
+    avatar_ = path;
+    Q_EMIT avatarChanged();
 }
 
 void ChatInfoView::loadGroup()
@@ -235,16 +349,38 @@ void ChatInfoView::loadGroup()
 void ChatInfoView::loadAvatar()
 {
     ChatInfoView *self = this;
-    session_->client()->profilePicture(jid_, true, this, [self](const Reply &r) {
-        // Скрыта или нет сети - остаются буквы (ui1: или маленькая картинка).
+    WaClient *client = session_->client();
+    // ui2 (Sup fetchProfile): сохранённая большая - сразу, без сети (её уже
+    // можно открыть на весь экран), пока обычный запрос спрашивает свежую.
+    client->cachedProfilePicture(jid_, true, this, [self](const Reply &r) {
+        const QString path = r.ok ? r.text() : QString();
+        if (path.isEmpty() || self->freshAvatar_)
+            return;     // нет сохранённой или свежая уже пришла
+        self->showFull(path);
+    });
+    client->profilePicture(jid_, true, this, [self](const Reply &r) {
+        // Скрыта или нет сети - остаются буквы (ui1: или маленькая картинка;
+        // ui2: или сохранённая большая).
         const QString path = r.ok ? r.text() : QString();
         if (path.isEmpty())
             return;
-        self->fullAvatar_ = true;
-        if (path == self->avatar_)
+        self->freshAvatar_ = true;
+        if (self->fullAvatar_ && path == self->avatar_) {
+            // ui2: ядро держит большую в том же файле. Перекачана (файл новее
+            // показанного) - разобранная картинка устарела: выбросить её из
+            // кэша загрузчика и поставить путь заново.
+            const QDateTime stamp = QFileInfo(path).lastModified();
+            if (stamp == self->avatarStamp_)
+                return;
+            self->avatarStamp_ = stamp;
+            self->session_->avatars()->forgetFile(path);
+            self->avatar_.clear();
+            Q_EMIT self->avatarChanged();
+            self->avatar_ = path;
+            Q_EMIT self->avatarChanged();
             return;
-        self->avatar_ = path;
-        Q_EMIT self->avatarChanged();
+        }
+        self->showFull(path);
     });
 }
 

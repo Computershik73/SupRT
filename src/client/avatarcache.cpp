@@ -59,6 +59,12 @@ void AvatarCache::forget(const QString &jid)
     Q_EMIT changed(jid);
 }
 
+void AvatarCache::forgetFile(const QString &path)
+{
+    if (!path.isEmpty())
+        Q_EMIT forgotten(path);
+}
+
 void AvatarCache::retryFailed()
 {
     QStringList failed;
