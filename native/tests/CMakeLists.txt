@@ -228,3 +228,16 @@ target_link_libraries(wacore_media_tests PRIVATE wacore_static ixwebsocket mbedt
   GTest::gtest_main)
 add_test(NAME wacore_media COMMAND wacore_media_tests)
 set_tests_properties(wacore_media PROPERTIES TIMEOUT 300)
+
+# ---- actions (Sup's Messenger ported: the outbox, receipts, keys, transfers,
+# profile, stickers). The rules and the store's v6 in wacore_tests; a real
+# Client against the fake WhatsApp server and a fake media CDN in a program
+# of its own.
+target_sources(wacore_tests PRIVATE wacore_actions_tests.cpp)
+add_executable(wacore_actions_tests wacore_actions_e2e_tests.cpp ${CMAKE_CURRENT_SOURCE_DIR}/mbedtls_threads_init.cpp)
+target_include_directories(wacore_actions_tests PRIVATE ${BAILEYS}/tests)
+target_link_libraries(wacore_actions_tests PRIVATE wacore_static ixwebsocket mbedtls mbedx509 mbedcrypto wa_zlib
+  GTest::gtest_main)
+add_test(NAME wacore_actions COMMAND wacore_actions_tests)
+set_tests_properties(wacore_actions PROPERTIES TIMEOUT 300)
+

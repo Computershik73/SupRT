@@ -208,6 +208,38 @@ public:
     // (closeSource()); если получателя к ответу уже нет - закрывается сам.
     void openStream(const QString &chat, const QString &id, QObject *ctx, const StreamHandler &done);
 
+    // ----- действия (actions): очередь отправки, передачи, профиль, стикеры -----
+    //
+    // С ядром этого этапа wa_send_text / wa_send_media отвечают сразу -
+    // строкой «ещё не ушло» (status 1, часы): сообщение сначала ложится в
+    // хранилище, а отправляет его само ядро (сейчас или при следующем
+    // соединении). Неудача при связи - status 0 и sendError в
+    // messageUpdated; resend() отправляет такое снова. Ход загрузок и
+    // выгрузок - transferProgress (done -1: остановилось, done == total:
+    // готово). docs/core-api.md, «Действия».
+
+    // Наше неотправленное (status 0) - снова, тем же id (очередь действий).
+    void resend(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
+    // Остановить загрузку или выгрузку вложения (ждущая очереди выгрузка не
+    // уйдёт); value ответа: 1 - остановлена, 0 - ничего не шло.
+    void cancelTransfer(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
+    // Стикер (файл WebP: избранный с телефона или увиденный в чате) - нашим;
+    // ответ - строка «ещё не ушло», как у sendMedia.
+    void sendSticker(const QString &chat, const QString &path, const QString &quotedId,
+                     QObject *ctx, const ReplyHandler &done);
+    // Панель стикеров: избранные с телефона, затем стикеры чатов (по одному
+    // на файл, новые первыми). Очередь хранилища.
+    void getStickers(int limit, QObject *ctx, const ReplyHandler &done);
+    // «Сведения» человека с WhatsApp (или описание группы):
+    // {"about","setAt"} (setAt - unix-секунды). Очередь аватарок.
+    void getAbout(const QString &jid, QObject *ctx, const ReplyHandler &done);
+    // Свой профиль: {"name"} | {"about"} | {"photo":путь} | {"removePhoto":true}.
+    // Своя очередь выгрузок: фото уходит на сервер внутри вызова.
+    void updateProfile(const QJsonObject &request, QObject *ctx, const ReplyHandler &done);
+    // Сохранённая аватарка любой давности, без сети ("" - нет): показать
+    // сразу, пока profilePicture спрашивает свежую. Очередь хранилища.
+    void cachedProfilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
+
 Q_SIGNALS:
     void stateChanged(const QString &state);
     void qrReceived(const QString &code);
@@ -228,7 +260,20 @@ Q_SIGNALS:
     // Пачка событий разобрана - для того, что достаточно пересчитать раз на пачку.
     void batchDone();
 
+    // ----- действия (actions) -----
+    // Ход загрузки или выгрузки вложения сообщения: done из total байт (около
+    // четырёх раз в секунду); done -1 - остановилась (ошибка, отмена, обрыв:
+    // выгрузка потом пойдёт снова), done == total - готово.
+    void transferProgress(const QString &chat, const QString &id, qint64 done, qint64 total);
+    // Избранные стикеры телефона изменились (getStickers - заново).
+    void stickersChanged();
+    // Сколько участников группы в сети (событие presence с "online").
+    void groupOnlineChanged(const QString &chat, int online);
+
 private:
+    // События этапа «действия»: progress, stickers, online у presence.
+    void deliverActions(const QString &type, const QJsonObject &e);
+
     enum LaneId { QueryLane, ActionLane, UploadLane, MediaLane, PrefetchLane, AvatarLane, LaneCount };
     typedef std::function<char *(wa_client *, int *)> BufferCall;
     typedef std::function<int (wa_client *)> IntCall;

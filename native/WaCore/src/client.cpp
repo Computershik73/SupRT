@@ -4,6 +4,7 @@
 
 #include "net_config.h"
 #include "policy.h"
+#include "utils/http.h"   // actions: closeIdleConnections
 #include "utils/media.h"  // getMediaContent: a messages.update carrying re-uploaded media
 
 #include <cstdlib>
@@ -67,6 +68,27 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
     }
     for (const std::string& c : chats) events_.push(std::string(R"({"type":"chat","chat":)") + c + "}");
   });
+
+  // ---- actions: a wipe a previous run began and did not finish (the app
+  // was killed, or store.db could not be emptied) is done now, before
+  // anything connects; one that still cannot be done is owed to the loop,
+  // which does it first (runOnce).
+  if (const std::optional<act::WipeMarker> m = act::readWipeMarker(wipeMarkerFile())) {
+    Wipe w;
+    w.logout = m->logout;
+    w.told = m->told;
+    w.reason = m->reason;
+    w.error = m->error;
+    wa::log::info("a wipe of the account that began earlier is finished now");
+    try {
+      wipeAndSay(w);
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("the wipe did not finish yet (") + e.what() + "); tried again before connecting");
+    }
+  } else {
+    std::error_code ec;
+    fs::remove(wipeMarkerFile(), ec);  // a torn marker: no wipe began behind it
+  }
 }
 
 Client::~Client() {
@@ -74,6 +96,7 @@ Client::~Client() {
   // stopped before any member it uses goes.
   if (store_) store_->stopBackfill();
   stop();
+  stopOutbox();  // actions: the senders, after the socket (a send in flight ends with it)
   wa::log::setSink({});
   events_.close();
 }
@@ -116,6 +139,10 @@ void Client::stop() {
   }
   qrCv_.notify_all();
   if (runner_.joinable() && runner_.get_id() != std::this_thread::get_id()) runner_.join();
+  // actions: transfers running stop (an upload stays queued for the next
+  // start), and the HTTP connections kept for reuse go.
+  cancelAllTransfers(kCancelStop);
+  wa::utils::closeIdleConnections();
 }
 
 void Client::reconnectNow() {
@@ -136,6 +163,29 @@ void Client::reconnectNow() {
 }
 
 void Client::networkUp() {
+  // ---- actions: after a resume or a network switch the kept HTTP
+  // connections are likely dead (they go), and so may be the WebSocket that
+  // still looks open: a ping now, which ends it within 10 s when nothing
+  // answers (BaileysCPP probeConnection: 408, reconnected at once), rather
+  // than the keep-alive's 30-35 s. On its own thread: this never blocks.
+  wa::utils::closeIdleConnections();
+  {
+    std::shared_ptr<Socket> open;
+    {
+      std::lock_guard<std::mutex> lk(sockMtx_);
+      if (sock_ && open_) open = sock_;
+    }
+    if (open && !probing_.exchange(true)) {
+      background([this, open] {
+        struct Done {
+          std::atomic<bool>& flag;
+          ~Done() { flag = false; }
+        } done{probing_};
+        if (!open->probeConnection(std::chrono::seconds(10)))
+          wa::log::info("the connection did not answer after a resume or a network change: connecting again");
+      });
+    }
+  }
   {
     std::lock_guard<std::mutex> lk(runMtx_);
     // Only a pending retry ("only ever a shortcut", Sup's networkUp()), and
@@ -564,7 +614,19 @@ void Client::wipeAndSay(Wipe w) {
     std::lock_guard<std::mutex> lk(runMtx_);
     wipe_ = w;
   }
+  // actions: owed across restarts too - the marker goes only once it is done
+  // (the next run's constructor finishes it otherwise).
+  act::WipeMarker marker;
+  marker.logout = w.logout;
+  marker.told = w.told;
+  marker.reason = w.reason;
+  marker.error = w.error;
+  if (!act::writeWipeMarker(wipeMarkerFile(), marker)) wa::log::warn("wipe: its marker could not be written");
   wipeAll();  // throws when store.db could not be emptied: still owed
+  {
+    std::error_code ec;
+    fs::remove(wipeMarkerFile(), ec);
+  }
   {
     std::lock_guard<std::mutex> lk(runMtx_);
     wipe_ = Wipe{};
@@ -587,6 +649,7 @@ void Client::wipeAll() {
     std::error_code ec;
     fs::remove_all(dataDir_ / "media", ec);
     fs::remove_all(dataDir_ / "avatars", ec);
+    fs::remove_all(dataDir_ / "stickers", ec);  // actions: the favorites' files
     // Unreadable stores moved aside (Store::Store) hold the whole history of
     // this account: they go with it.
     std::vector<fs::path> aside;
@@ -597,14 +660,32 @@ void Client::wipeAll() {
       fs::remove_all(p, rm);
       if (rm) wa::log::warn("store: a moved-aside copy not removed: " + rm.message());
     }
-    if (options_.beforeStoreWipe) options_.beforeStoreWipe();  // tests
-    store_->wipe();
+    try {
+      if (options_.beforeStoreWipe) options_.beforeStoreWipe();  // tests
+      store_->wipe();
+    } catch (const StoreError& e) {
+      if (e.full()) throw;  // a full disk: the loop tries again after its backoff
+      replaceStore(e.what());
+    } catch (const std::exception& e) {
+      replaceStore(e.what());
+    }
   }
   // What was held for the store in memory is the old account's too: events
   // kept while the disk was full, acks before their rows, LID merges, the
   // LIDs known and those asked in vain. None is written into (or decides
   // for) the next account's store.
   clearIngestState();
+}
+
+void Client::replaceStore(const std::string& why) {
+  wa::log::warn("store: the wipe could not empty store.db (" + why + "): it is replaced by a new one");
+  store_->recreate();
+  // What could not be removed was moved aside under the name the wipe removes.
+  std::error_code ec;
+  std::vector<fs::path> aside;
+  for (fs::directory_iterator it(dataDir_, ec), end; !ec && it != end; it.increment(ec))
+    if (it->path().filename().wstring().rfind(L"store.db.corrupt-", 0) == 0) aside.push_back(it->path());
+  for (const fs::path& p : aside) fs::remove_all(p, ec);
 }
 
 bool Client::logoutExpired() {
@@ -825,6 +906,7 @@ void Client::hook(Socket& s) {
     for (const auto& id : ids) {
       const std::string jid = normalize(id);
       store_->deleteChat(jid);
+      removeChatMedia(jid);  // actions: its downloads with it
       Json j;
       j.obj().kv("type", "chat_delete").kv("chat", jid).end();
       events_.push(j.take());
@@ -875,6 +957,9 @@ void Client::hook(Socket& s) {
   // what we send (one tick; a nack comes as messages.update ERROR).
   s.ev.on<MessageReceiptUpdate>([this](const MessageReceiptUpdate& u) { onReceipts(u); });
   s.onNode("CB:ack,class:message", [this](const binary::BinaryNode& n) { onAck(n); });
+
+  // ---- actions: the phone's favorite stickers (app state, patch 0021).
+  s.ev.on<StickerActionUpdate>([this](const StickerActionUpdate& u) { onSticker(u); });
 }
 
 void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
@@ -969,6 +1054,10 @@ void Client::afterOpen(Socket& s) {
   }
   // What old messages kept inside, with the LIDs known now.
   enableEmbeddedReplay();
+
+  // ---- actions: what did not go out (outbox, read receipts), favorite
+  // stickers, partial files.
+  afterOpenActions(s);
 }
 
 // ------------------------------------------------------------------- JIDs
@@ -1281,20 +1370,24 @@ void Client::ingestDelete(const wa::MessagesDelete& u) {
   if (u.all && u.jid) {
     const std::string chat = normalize(*u.jid);
     store_->clearChat(chat);
+    removeChatMedia(chat);  // actions: its downloads with it
     emitChat(chat);
     return;
   }
   std::vector<std::pair<std::string, std::string>> gone;
+  std::vector<std::string> files;  // actions: their downloads (deleteMedia, as the phone does)
   {
     Store::Batch batch(*store_);
     for (const auto& k : u.keys) {
       const std::string chat = chatOf(k);
       if (chat.empty()) continue;
+      files.push_back(store_->mediaPath(chat, k.id));
       store_->deleteMessage(chat, k.id);  // and a re-delivered copy stays gone
       gone.emplace_back(chat, k.id);
     }
     batch.commit();
   }
+  for (const std::string& f : files) removeCachedMedia(f);
   std::set<std::string> chats;
   for (const auto& [chat, id] : gone) {
     Json j;
@@ -1772,12 +1865,19 @@ void Client::clearIngestState() {
 void Client::onPresence(const wa::PresenceUpdate& p) {
   Json j;
   j.obj().kv("type", "presence").kv("chat", normalize(p.id)).key("presences").arr();
+  std::optional<int> online;  // actions: a group's members online (Sup Presence.online)
   for (const auto& [who, d] : p.presences) {
     j.obj().kv("jid", normalize(who)).kv("state", d.lastKnownPresence);
     if (d.lastSeen) j.kv("lastSeen", *d.lastSeen);
+    if (d.groupOnlineCount) {
+      j.kv("online", *d.groupOnlineCount);
+      online = d.groupOnlineCount;
+    }
     j.end();
   }
-  j.end().end();
+  j.end();
+  if (online) j.kv("online", *online);
+  j.end();
   events_.push(j.take());
 }
 
@@ -1804,8 +1904,9 @@ void Client::storeOwn(const wa::WAMessage& msg) {
   const std::string chat = chatOf(msg.key);
   MessageRow row = makeRow(msg, chat, {});
   fixRow(row);
-  // BaileysCPP stamps a new message with this device's clock.
-  if (row.fromMe && std::llabs(row.ts - nowSeconds()) < 120) row.ts = serverNow();
+  // Every send of ours carries the server's clock already (timestampSec:
+  // the outbox, forwards): the message, its echo and this row agree, so the
+  // echo stored first no longer keeps this device's time.
   const bool isNew = store_->upsertMessage(row, false);
   try {
     applyEarlyAck(chat, row.id);  // the server's ack may have come first

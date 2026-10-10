@@ -53,9 +53,17 @@ namespace wa {
     X(wa_stream_open) X(wa_stream_info) X(wa_stream_read) X(wa_stream_close) \
     X(wa_qr_encode)
 
+// Действия (actions, docs/core-api.md «Действия»): очередь отправки,
+// передачи, профиль, стикеры. Отдельным списком - тот же порядок загрузки и
+// проверки, что у основного.
+#define WA_CORE_ACTIONS_FUNCTIONS(X) \
+    X(wa_download_media_ex) X(wa_profile_picture_ex) X(wa_send_sticker) X(wa_resend) \
+    X(wa_cancel_transfer) X(wa_get_about) X(wa_update_profile) X(wa_get_stickers)
+
 struct CoreApi {
 #define WA_CORE_MEMBER(name) decltype(&::name) name;
     WA_CORE_FUNCTIONS(WA_CORE_MEMBER)
+    WA_CORE_ACTIONS_FUNCTIONS(WA_CORE_MEMBER)
 #undef WA_CORE_MEMBER
 };
 

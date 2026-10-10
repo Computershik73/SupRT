@@ -446,6 +446,56 @@ int WA_CALL wa_stream_read(wa_stream* st, long long offset, unsigned char* buffe
 
 void WA_CALL wa_stream_close(wa_stream* st) { delete st; }
 
+// ---------------------------------------------------------------- actions
+
+char* WA_CALL wa_download_media_ex(wa_client* c, const char* chat, const char* id, int flags, int* len) {
+  return guardStr(len, [&] {
+    return c->impl->downloadMedia(s(chat), s(id), (flags & WA_DL_NO_REUPLOAD) ? Client::kNoReupload : 0);
+  });
+}
+
+char* WA_CALL wa_profile_picture_ex(wa_client* c, const char* jid, int flags, int* len) {
+  return guardStr(len, [&] {
+    const int f = ((flags & WA_PIC_FULL) ? Client::kPicFull : 0) | ((flags & WA_PIC_CACHED) ? Client::kPicCached : 0);
+    return c->impl->profilePicture(s(jid), f);
+  });
+}
+
+char* WA_CALL wa_send_sticker(wa_client* c, const char* request_json, int* len) {
+  return guardStr(len, [&] {
+    JsonIn r(request_json);
+    return c->impl->sendSticker(r);
+  });
+}
+
+int WA_CALL wa_resend(wa_client* c, const char* chat, const char* id) {
+  return guardInt([&] { c->impl->resend(s(chat), s(id)); });
+}
+
+int WA_CALL wa_cancel_transfer(wa_client* c, const char* chat, const char* id) {
+  bool stopped = false;
+  if (guardInt([&] { stopped = c->impl->cancelTransfer(s(chat), s(id)); }) != 0) return -1;
+  return stopped ? 1 : 0;
+}
+
+char* WA_CALL wa_get_about(wa_client* c, const char* jid, int* len) {
+  return guardStr(len, [&] { return c->impl->about(s(jid)); });
+}
+
+int WA_CALL wa_update_profile(wa_client* c, const char* request_json) {
+  return guardInt([&] {
+    JsonIn r(request_json);
+    c->impl->updateProfile(r);
+  });
+}
+
+char* WA_CALL wa_get_stickers(wa_client* c, const char* query_json, int* len) {
+  return guardStr(len, [&] {
+    JsonIn q(query_json ? query_json : "{}");
+    return c->impl->stickers(static_cast<int>(q.num("limit", 60)));
+  });
+}
+
 // ------------------------------------------------------------------- misc
 
 unsigned char* WA_CALL wa_qr_encode(const char* text, int* size) {

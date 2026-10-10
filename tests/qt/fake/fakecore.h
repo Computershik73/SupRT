@@ -29,6 +29,10 @@
 // проверяется порядок ответов (поиск, набранный быстрее ответа ядра).
 //
 // Всё потокобезопасно: функции ядра зовутся с рабочих потоков приложения.
+//
+// wa_download_media_ex (действия) - та же wa_download_media с флагами: её
+// вызовы, правила и задержки - под именем wa_download_media, а флаги
+// записываются ещё и под wa_download_media_ex ("chat\tid\tflags").
 
 #ifdef WACORE_BUILD
 #define FAKE_API __declspec(dllexport)

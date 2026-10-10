@@ -302,6 +302,7 @@ CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 )sql";
 
 Store::Store(const std::filesystem::path& file, int64_t maxPages) : maxPages_(maxPages) {
+  file_ = file;  // actions: recreate() opens a new one here
   std::filesystem::create_directories(file.parent_path());
   // The Win32 VFS (SQLite 3.53 has no WinRT one) asks GetTempPathW for its
   // temporary files, and an app container has no business writing there:
@@ -343,7 +344,7 @@ Store::Store(const std::filesystem::path& file, int64_t maxPages) : maxPages_(ma
   }
 }
 
-void Store::open(const std::filesystem::path& file, bool walWanted) {
+void Store::open(const std::filesystem::path& file, bool walWanted, bool repair) {
   if (sqlite3_open_v2(pathToUtf8(file).c_str(), &db_, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX,
                       nullptr) != SQLITE_OK) {
     std::string err = db_ ? sqlite3_errmsg(db_) : "out of memory";
@@ -396,7 +397,7 @@ void Store::open(const std::filesystem::path& file, bool walWanted) {
     close();
     throw;
   }
-  repairLastMessages();
+  if (repair) repairLastMessages();
 }
 
 void Store::close() {
@@ -535,7 +536,8 @@ void Store::migrate() {
     int to;
     void (Store::*run)();
   };
-  static const Step kSteps[] = {{2, &Store::toV2}, {3, &Store::toV3}, {4, &Store::toV4}, {5, &Store::toV5}};
+  static const Step kSteps[] = {{2, &Store::toV2}, {3, &Store::toV3}, {4, &Store::toV4}, {5, &Store::toV5},
+                                {6, &Store::toV6}};
   int failedAt = 0;
   try {
     failedAt = 1;
@@ -757,6 +759,8 @@ void Store::wipe() {
     ~AnySchema() { flag = false; }
   } any{anySchema_};
   const bool receipts = hasTable("receipts"), gone = hasTable("gone"), fts = hasTable("messages_fts");
+  // actions (v6): what was to be sent, receipts owed, favorite stickers.
+  const bool outbox = hasTable("outbox"), owed = hasTable("read_owed"), stickers = hasTable("stickers");
   Batch tx(*this);
   int64_t top = 0;
   {
@@ -774,6 +778,9 @@ void Store::wipe() {
   if (receipts) sql += "DELETE FROM receipts;";
   if (gone) sql += "DELETE FROM gone;";
   if (fts) sql += "INSERT INTO messages_fts(messages_fts) VALUES('delete-all');";
+  if (outbox) sql += "DELETE FROM outbox;";
+  if (owed) sql += "DELETE FROM read_owed;";
+  if (stickers) sql += "DELETE FROM stickers;";
   // The account's things go; the WA Web version and the store's own markers
   // (repairs, schema steps) are not the account's.
   sql += "DELETE FROM kv WHERE k NOT IN ('waVersion', 'waVersionAt', 'lastRule') AND k NOT LIKE 'store.%';";
@@ -1205,6 +1212,11 @@ void Store::deleteMessage(const std::string& chat, const std::string& id) {
     Stmt st(db_, sql);
     st.bind(1, chat).bind(2, id).run();
   }
+  if (hasActionTables()) {
+    // actions: a message deleted before it went out is not sent any more.
+    Stmt o(db_, "DELETE FROM outbox WHERE chat=? AND id=?");
+    o.bind(1, chat).bind(2, id).run();
+  }
   refreshLast(chat);
   tx.commit();
 }
@@ -1215,6 +1227,13 @@ void Store::clearChat(const std::string& chat) {
                           "DELETE FROM receipts WHERE chat=?"}) {
     Stmt st(db_, sql);
     st.bind(1, chat).run();
+  }
+  if (hasActionTables()) {
+    // actions: nothing of the chat is sent (or owed) any more.
+    for (const char* sql : {"DELETE FROM outbox WHERE chat=?", "DELETE FROM read_owed WHERE chat=?"}) {
+      Stmt st(db_, sql);
+      st.bind(1, chat).run();
+    }
   }
   refreshLast(chat);
   tx.commit();
@@ -1288,8 +1307,14 @@ WHERE jid=?1
   st.bind(1, p.jid).bindOpt(2, p.name).bindOpt(3, p.unread).bindOpt(4, p.archived).bindOpt(5, p.pinned);
   st.bindOpt(6, p.mutedUntil).bindOpt(7, p.ephemeral).bindOpt(8, p.ts).bindOpt(9, p.readOnly).run();
   if (p.unread && *p.unread == 0) {
-    Stmt m(db_, "UPDATE messages SET unread=0 WHERE chat=? AND unread=1");
+    // Read on the phone: it sent the receipts - ours owed (2, actions)
+    // are owed no more either.
+    Stmt m(db_, "UPDATE messages SET unread=0 WHERE chat=? AND unread IN (1, 2)");
     m.bind(1, p.jid).run();
+    if (hasActionTables()) {
+      Stmt o(db_, "DELETE FROM read_owed WHERE chat=?");
+      o.bind(1, p.jid).run();
+    }
   }
   if (p.markedUnread) {
     // -1 = "marked unread" (no number): the next message makes it a real
@@ -1307,6 +1332,12 @@ void Store::deleteChat(const std::string& jid) {
                           "DELETE FROM gone WHERE chat=?"}) {
     Stmt st(db_, sql);
     st.bind(1, jid).run();
+  }
+  if (hasActionTables()) {
+    for (const char* sql : {"DELETE FROM outbox WHERE chat=?", "DELETE FROM read_owed WHERE chat=?"}) {
+      Stmt st(db_, sql);
+      st.bind(1, jid).run();
+    }
   }
   tx.commit();
 }
@@ -1527,6 +1558,15 @@ UNION ALL SELECT 1 FROM receipts WHERE participant=?1 AND participant LIKE '%@li
                           "DELETE FROM chats WHERE jid=?1"}) {
     Stmt st(db_, sql);
     st.bind(1, lid).bind(2, pn).run();
+  }
+  if (hasActionTables()) {
+    // actions: what the LID chat had to send, or owed, goes with its messages.
+    for (const char* sql : {"UPDATE OR IGNORE outbox SET chat=?2 WHERE chat=?1", "DELETE FROM outbox WHERE chat=?1",
+                            "UPDATE OR IGNORE read_owed SET chat=?2 WHERE chat=?1",
+                            "DELETE FROM read_owed WHERE chat=?1"}) {
+      Stmt st(db_, sql);
+      st.bind(1, lid).bind(2, pn).run();
+    }
   }
   refreshLast(pn);
   out.chatMerged = true;
@@ -2038,6 +2078,8 @@ bool Store::backfillLidIndexes(std::vector<std::string>&) {
       {"messages_lid_quoted",
        "CREATE INDEX IF NOT EXISTS messages_lid_quoted ON messages(quoted_sender) WHERE quoted_sender LIKE '%@lid'"},
       {"reactions_lid", "CREATE INDEX IF NOT EXISTS reactions_lid ON reactions(sender) WHERE sender LIKE '%@lid'"},
+      // actions (v6): the stickers of the chats for the sticker panel (stickersJson).
+      {"messages_stickers", "CREATE INDEX IF NOT EXISTS messages_stickers ON messages(ts) WHERE kind='sticker'"},
   };
   for (const auto& ix : kIndexes) {
     {
@@ -2410,6 +2452,7 @@ bool Store::backfillChunk(std::vector<std::string>* changedChats) {
 void Store::startBackfill(
     std::function<void(const std::vector<std::string>& chatJson, const std::vector<std::string>& gone)> onChats) {
   stopBackfill();
+  backfillChats_ = onChats;  // actions: recreate() starts it again on the new store
   {
     std::lock_guard<std::mutex> lk(backfillMtx_);
     backfillStop_ = false;
@@ -2458,6 +2501,420 @@ void Store::stopBackfill() {
   }
   backfillCv_.notify_all();
   if (backfill_.joinable()) backfill_.join();
+}
+
+// ======================================================== actions (v6)
+
+// v6: the outbox (our messages until they went out), the read receipts owed
+// (chats whose receipts did not go out yet), the phone's favorite stickers.
+// New tables only (O(1)); the index of the chats' stickers over existing
+// messages is the backfill's (backfillLidIndexes), over an empty table it is
+// made now.
+void Store::toV6() {
+  exec(R"sql(
+CREATE TABLE IF NOT EXISTS outbox(
+  chat TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, request TEXT NOT NULL,
+  ts INTEGER NOT NULL DEFAULT 0, state INTEGER NOT NULL DEFAULT 0, error TEXT,
+  PRIMARY KEY(chat, id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS outbox_queued ON outbox(state, ts);
+CREATE TABLE IF NOT EXISTS read_owed(chat TEXT PRIMARY KEY, app_state INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS stickers(
+  key TEXT PRIMARY KEY, direct_path TEXT, url TEXT, media_key BLOB, mime TEXT,
+  width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0, size INTEGER NOT NULL DEFAULT 0,
+  lottie INTEGER NOT NULL DEFAULT 0, animated INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL DEFAULT 0,
+  state INTEGER NOT NULL DEFAULT 0, path TEXT) WITHOUT ROWID;
+)sql");
+  Stmt q(db_, "SELECT 1 FROM messages LIMIT 1");
+  if (!q.step()) exec("CREATE INDEX IF NOT EXISTS messages_stickers ON messages(ts) WHERE kind='sticker'");
+}
+
+// ---------------------------------------------------------------- outbox
+
+void Store::putPending(const MessageRow& row, const std::string& mediaPath, const OutboxRow& out) {
+  Batch tx(*this);
+  {
+    Stmt q(db_, "SELECT 1 FROM messages WHERE chat=? AND id=?");
+    q.bind(1, row.chat).bind(2, row.id);
+    if (q.step()) throw StoreError(SQLITE_CONSTRAINT, "the message " + row.id + " is stored already");
+  }
+  putMessage(row, false);
+  if (!mediaPath.empty()) {
+    Stmt m(db_, "UPDATE messages SET media_path=? WHERE chat=? AND id=?");
+    m.bind(1, mediaPath).bind(2, row.chat).bind(3, row.id).run();
+  }
+  Stmt o(db_, "INSERT OR REPLACE INTO outbox(chat,id,kind,request,ts,state,error) VALUES(?,?,?,?,?,?,?)");
+  o.bind(1, out.chat).bind(2, out.id).bind(3, out.kind).bind(4, out.request).bind(5, out.ts).bind(6, out.state);
+  o.bindText(7, out.error).run();
+  tx.commit();
+}
+
+namespace {
+
+Store::OutboxRow outboxFrom(Stmt& q) {
+  Store::OutboxRow r;
+  r.chat = q.text(0);
+  r.id = q.text(1);
+  r.kind = q.text(2);
+  r.request = q.text(3);
+  r.ts = q.num(4);
+  r.state = static_cast<int>(q.num(5));
+  r.error = q.text(6);
+  return r;
+}
+
+}  // namespace
+
+std::optional<Store::OutboxRow> Store::outboxRow(const std::string& chat, const std::string& id) {
+  if (!hasActionTables()) return std::nullopt;
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT chat, id, kind, request, ts, state, error FROM outbox WHERE chat=? AND id=?");
+  q.bind(1, chat).bind(2, id);
+  if (!q.step()) return std::nullopt;
+  return outboxFrom(q);
+}
+
+std::vector<Store::OutboxRow> Store::outboxQueued(bool media, int limit) {
+  std::vector<OutboxRow> out;
+  if (!hasActionTables()) return out;
+  Read rd(*this);
+  Stmt q(rd.db(), media ? "SELECT chat, id, kind, request, ts, state, error FROM outbox WHERE state=0 AND kind<>'text'"
+                          " ORDER BY ts, id LIMIT ?"
+                        : "SELECT chat, id, kind, request, ts, state, error FROM outbox WHERE state=0 AND kind='text'"
+                          " ORDER BY ts, id LIMIT ?");
+  q.bind(1, limit > 0 ? limit : 50);
+  while (q.step()) out.push_back(outboxFrom(q));
+  return out;
+}
+
+void Store::setOutboxState(const std::string& chat, const std::string& id, int state, const std::string& error) {
+  Batch tx(*this);
+  Stmt st(db_, "UPDATE outbox SET state=?3, error=?4 WHERE chat=?1 AND id=?2");
+  st.bind(1, chat).bind(2, id).bind(3, state).bindText(4, error).run();
+  tx.commit();
+}
+
+void Store::removeOutbox(const std::string& chat, const std::string& id) {
+  Batch tx(*this);
+  Stmt st(db_, "DELETE FROM outbox WHERE chat=? AND id=?");
+  st.bind(1, chat).bind(2, id).run();
+  tx.commit();
+}
+
+void Store::pruneOutbox(int64_t nowSeconds) {
+  Batch tx(*this);
+  Stmt gone(db_, "DELETE FROM outbox WHERE NOT EXISTS"
+                 " (SELECT 1 FROM messages m WHERE m.chat=outbox.chat AND m.id=outbox.id)");
+  gone.run();
+  // Sent and taken by the server (or a week old): nothing to send again. A
+  // sent one the server then refused (status 0) stays for a resend.
+  Stmt sent(db_, "DELETE FROM outbox WHERE state=1 AND (ts < ?1 OR EXISTS"
+                 " (SELECT 1 FROM messages m WHERE m.chat=outbox.chat AND m.id=outbox.id AND m.status >= 2))");
+  sent.bind(1, nowSeconds - 7 * 86400).run();
+  tx.commit();
+}
+
+bool Store::retryOwn(const std::string& chat, const std::string& id) {
+  Batch tx(*this);
+  Stmt st(db_, "UPDATE messages SET status=1, send_error=NULL WHERE chat=? AND id=? AND from_me=1 AND status=0");
+  st.bind(1, chat).bind(2, id).run();
+  const bool changed = sqlite3_changes(db_) > 0;
+  if (changed) {
+    Stmt c(db_, "UPDATE chats SET last_status=1 WHERE jid=? AND last_id=?");
+    c.bind(1, chat).bind(2, id).run();
+  }
+  tx.commit();
+  return changed;
+}
+
+// ------------------------------------------------------- receipts owed
+
+bool Store::clearUnread(const std::string& chat) {
+  Batch tx(*this);
+  int64_t count = 0;
+  {
+    Stmt c(db_, "SELECT unread FROM chats WHERE jid=?");
+    c.bind(1, chat);
+    if (c.step()) count = c.num(0);
+  }
+  int64_t flagged = 0;
+  {
+    Stmt f(db_, "SELECT COUNT(*) FROM messages WHERE chat=? AND unread IN (1, 2) AND from_me=0");
+    f.bind(1, chat);
+    if (f.step()) flagged = f.num(0);
+  }
+  Stmt mark(db_, "UPDATE messages SET unread=2 WHERE chat=? AND unread=1 AND from_me=0");
+  mark.bind(1, chat).run();
+  const int marked = sqlite3_changes(db_);
+  int extra = 0;
+  if (count > flagged) {
+    // A count from history (or the phone) above the messages marked: the
+    // newest incoming messages are the unread ones (Sup sends receipts for
+    // every incoming message newer than the chat's read mark).
+    Stmt more(db_, "UPDATE messages SET unread=2 WHERE rowid IN (SELECT rowid FROM messages WHERE chat=?1 AND"
+                   " from_me=0 AND unread=0 AND kind NOT IN ('system', 'deleted') ORDER BY ts DESC, id DESC LIMIT ?2)");
+    more.bind(1, chat).bind(2, std::min<int64_t>(count - flagged, 200)).run();
+    extra = sqlite3_changes(db_);
+  }
+  // "Marked unread" (-1) is the phone's own mark: only the app-state read
+  // takes it back. So is a count with no message here to send receipts for.
+  const bool appState = count < 0 || (count > 0 && flagged + extra == 0);
+  if (flagged + extra > 0 || appState) {
+    Stmt o(db_, "INSERT INTO read_owed(chat, app_state) VALUES(?1, ?2) ON CONFLICT(chat) DO UPDATE SET"
+                " app_state=MAX(app_state, excluded.app_state)");
+    o.bind(1, chat).bind(2, appState).run();
+  }
+  Stmt z(db_, "UPDATE chats SET unread=0 WHERE jid=? AND unread<>0");
+  z.bind(1, chat).run();
+  tx.commit();
+  return count != 0 || marked > 0 || extra > 0;
+}
+
+std::vector<Store::Owed> Store::owedReceipts(const std::string& chat, int limit) {
+  std::vector<Owed> out;
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT id, sender, ts, proto FROM messages WHERE chat=? AND unread=2 AND from_me=0"
+                  " ORDER BY ts DESC, id DESC LIMIT ?");
+  q.bind(1, chat).bind(2, limit > 0 ? limit : 200);
+  while (q.step()) {
+    Owed o;
+    o.id = q.text(0);
+    o.sender = q.text(1);
+    o.ts = q.num(2);
+    if (!q.isNull(3)) {
+      const wa::Bytes b = q.blob(3);
+      o.proto = std::string(b.begin(), b.end());
+    }
+    out.push_back(std::move(o));
+  }
+  return out;
+}
+
+void Store::receiptsSent(const std::string& chat, const std::vector<std::string>& ids) {
+  Batch tx(*this);
+  {
+    Stmt st(db_, "UPDATE messages SET unread=0 WHERE chat=? AND id=? AND unread=2");
+    for (const std::string& id : ids) {
+      st.reset();
+      st.bind(1, chat).bind(2, id).run();
+    }
+  }
+  Stmt left(db_, "SELECT 1 FROM messages WHERE chat=? AND unread=2 LIMIT 1");
+  left.bind(1, chat);
+  if (!left.step()) {
+    Stmt d(db_, "DELETE FROM read_owed WHERE chat=? AND app_state=0");
+    d.bind(1, chat).run();
+  }
+  tx.commit();
+}
+
+std::vector<Store::OwedChat> Store::owedChats() {
+  std::vector<OwedChat> out;
+  if (!hasActionTables()) return out;
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT chat, app_state FROM read_owed");
+  while (q.step()) out.push_back(OwedChat{q.text(0), q.num(1) != 0});
+  return out;
+}
+
+void Store::appStateReadSent(const std::string& chat) {
+  Batch tx(*this);
+  Stmt left(db_, "SELECT 1 FROM messages WHERE chat=? AND unread=2 LIMIT 1");
+  left.bind(1, chat);
+  if (left.step()) {
+    Stmt u(db_, "UPDATE read_owed SET app_state=0 WHERE chat=?");
+    u.bind(1, chat).run();
+  } else {
+    Stmt d(db_, "DELETE FROM read_owed WHERE chat=?");
+    d.bind(1, chat).run();
+  }
+  tx.commit();
+}
+
+// -------------------------------------------------------------- stickers
+
+void Store::putSticker(const StickerRow& s) {
+  Batch tx(*this);
+  Stmt st(db_, R"sql(
+INSERT INTO stickers(key,direct_path,url,media_key,mime,width,height,size,lottie,animated,ts,state)
+VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,0)
+ON CONFLICT(key) DO UPDATE SET
+  state=CASE WHEN media_key IS excluded.media_key THEN state ELSE 0 END,
+  direct_path=excluded.direct_path, url=excluded.url, media_key=excluded.media_key, mime=excluded.mime,
+  width=excluded.width, height=excluded.height, size=excluded.size, lottie=excluded.lottie,
+  animated=excluded.animated, ts=excluded.ts
+)sql");
+  st.bind(1, s.key).bindText(2, s.directPath).bindText(3, s.url).bindBlob(4, s.mediaKey.data(), s.mediaKey.size());
+  st.bindText(5, s.mime).bind(6, static_cast<int64_t>(s.width)).bind(7, static_cast<int64_t>(s.height));
+  st.bind(8, static_cast<int64_t>(s.size)).bind(9, s.lottie).bind(10, s.animated).bind(11, s.ts).run();
+  tx.commit();
+}
+
+std::string Store::removeSticker(const std::string& key) {
+  Batch tx(*this);
+  std::string path;
+  {
+    Stmt q(db_, "SELECT path FROM stickers WHERE key=?");
+    q.bind(1, key);
+    if (q.step()) path = q.text(0);
+  }
+  Stmt d(db_, "DELETE FROM stickers WHERE key=?");
+  d.bind(1, key).run();
+  tx.commit();
+  return path;
+}
+
+std::vector<Store::StickerRow> Store::stickersToFetch(bool withFailed) {
+  std::vector<StickerRow> out;
+  if (!hasActionTables()) return out;
+  Read rd(*this);
+  Stmt q(rd.db(), "SELECT key, COALESCE(direct_path,''), COALESCE(url,''), media_key, COALESCE(mime,''), width,"
+                  " height, size, animated, ts FROM stickers WHERE (state=0 OR (?1 AND state=2)) AND lottie=0 AND"
+                  " media_key IS NOT NULL ORDER BY ts DESC");
+  q.bind(1, withFailed);
+  while (q.step()) {
+    StickerRow s;
+    s.key = q.text(0);
+    s.directPath = q.text(1);
+    s.url = q.text(2);
+    s.mediaKey = q.blob(3);
+    s.mime = q.text(4);
+    s.width = static_cast<uint32_t>(q.num(5));
+    s.height = static_cast<uint32_t>(q.num(6));
+    s.size = static_cast<uint64_t>(q.num(7));
+    s.animated = q.num(8) != 0;
+    s.ts = q.num(9);
+    out.push_back(std::move(s));
+  }
+  return out;
+}
+
+void Store::setStickerFile(const std::string& key, int state, const std::string& path, int animated) {
+  Batch tx(*this);
+  // A failed fetch keeps a file an earlier one left (a new media key).
+  Stmt st(db_, "UPDATE stickers SET state=?2, path=CASE WHEN ?3 = '' THEN path ELSE ?3 END,"
+               " animated=CASE WHEN ?4 < 0 THEN animated ELSE ?4 END WHERE key=?1");
+  st.bind(1, key).bind(2, state).bind(3, path).bind(4, animated).run();
+  tx.commit();
+}
+
+std::string Store::stickersJson(int limit) {
+  if (limit <= 0) limit = 60;
+  auto usable = [](const std::string& p) {
+    if (p.empty()) return false;
+    const std::filesystem::path f = pathFromUtf8(p);
+    std::error_code ec;
+    return !hasParentRef(f) && std::filesystem::is_regular_file(f, ec);
+  };
+  Json j;
+  j.arr();
+  int n = 0;
+  std::set<std::tuple<int64_t, int64_t, int64_t>> seen;  // size, width, height
+  Read rd(*this);
+  if (hasActionTables()) {
+    Stmt f(rd.db(), "SELECT key, path, width, height, animated, size FROM stickers WHERE path IS NOT NULL AND"
+                    " lottie=0 ORDER BY ts DESC");
+    while (n < limit && f.step()) {
+      const std::string path = f.text(1);
+      if (!usable(path)) continue;
+      seen.emplace(f.num(5), f.num(2), f.num(3));
+      j.obj().kv("path", path).kv("width", f.num(2)).kv("height", f.num(3)).optb("animated", f.num(4) != 0);
+      j.kvb("favorite", true).kv("key", f.text(0)).end();
+      ++n;
+    }
+  }
+  // One per file (same size, width and height), newest first; Lottie ones
+  // (.was archives) cannot be sent as a sticker of ours.
+  Stmt r(rd.db(), "SELECT chat, id, media_path, COALESCE(width,0), COALESCE(height,0), animated, COALESCE(size,0)"
+                  " FROM messages WHERE kind='sticker' AND lottie=0 AND media_path IS NOT NULL ORDER BY ts DESC");
+  while (n < limit && r.step()) {
+    const std::string path = r.text(2);
+    if (!seen.emplace(r.num(6), r.num(3), r.num(4)).second || !usable(path)) continue;
+    j.obj().kv("path", path).kv("width", r.num(3)).kv("height", r.num(4)).optb("animated", r.num(5) != 0);
+    j.kv("chat", r.text(0)).kv("id", r.text(1)).end();
+    ++n;
+  }
+  j.end();
+  return j.take();
+}
+
+// ------------------------------------------------------- groups in common
+
+std::string Store::commonGroupsJson(const std::string& jid) {
+  Read rd(*this);
+  std::string lid;
+  if (wa::binary::isLidUser(jid)) {
+    lid = jid;
+  } else {
+    Stmt l(rd.db(), "SELECT COALESCE(lid,'') FROM contacts WHERE jid=?");
+    l.bind(1, jid);
+    if (l.step()) lid = l.text(0);
+  }
+  // Members are kept as the group fetch named them (Client::groupToJson): a
+  // phone number when known, else the LID - looked for both ways.
+  Stmt q(rd.db(), R"sql(
+SELECT g.jid, COALESCE(NULLIF(c.name,''), NULLIF(g.subject,''), g.jid) FROM groups_meta g
+LEFT JOIN chats c ON c.jid = g.jid
+WHERE json_valid(g.json) AND EXISTS (SELECT 1 FROM json_each(g.json, '$.participants') p
+  WHERE json_extract(p.value, '$.jid') IN (?1, ?2))
+ORDER BY COALESCE(c.last_ts, 0) DESC, g.jid
+)sql");
+  q.bind(1, jid).bind(2, lid.empty() ? jid : lid);
+  Json j;
+  j.arr();
+  while (q.step()) j.obj().kv("jid", q.text(0)).kv("title", q.text(1)).end();
+  j.end();
+  return j.take();
+}
+
+// --------------------------------------------------------------- recreate
+
+void Store::recreate() {
+  stopBackfill();
+  {
+    std::lock_guard<std::recursive_mutex> lk(mtx_);
+    // Readers of the read-only connection wait too, through the whole swap:
+    // none may find it closed.
+    std::lock_guard<std::mutex> rl(rmtx_);
+    if (depth_ != 0) throw StoreError(SQLITE_MISUSE, "store: recreate() inside a transaction");
+    close();
+    const std::string stamp = std::to_string(nowSeconds());
+    for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
+      std::filesystem::path f = file_;
+      f += suffix;
+      std::error_code ec;
+      if (!std::filesystem::exists(f, ec)) continue;
+      std::filesystem::remove(f, ec);
+      if (!ec) continue;
+      // Not removed (held open elsewhere?): out of the way at least, under the
+      // name the wipe paths remove.
+      std::filesystem::path aside = file_;
+      aside += std::string(".corrupt-") + stamp + suffix;
+      std::filesystem::rename(f, aside, ec);
+    }
+    skippedJobs_.clear();
+    version_ = 0;
+    problem_ = 0;
+    try {
+      try {
+        open(file_, true, false);
+      } catch (const StoreError& e) {
+        if (e.corrupt()) throw;
+        close();
+        open(file_, false, false);
+      }
+    } catch (const std::exception& e) {
+      // No file could be made: an empty store in memory for this session, so
+      // that nothing uses a closed connection; the file is tried at the next
+      // start.
+      close();
+      wa::log::warn(std::string("store.db could not be made again: ") + e.what() + "; in memory until the next start");
+      open(":memory:", false, false);
+      throw;
+    }
+    wa::log::warn("store.db replaced by a new, empty one");
+  }
+  repairLastMessages();
+  if (backfillChats_) startBackfill(backfillChats_);
 }
 
 }  // namespace wacore

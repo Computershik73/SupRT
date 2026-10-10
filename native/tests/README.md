@@ -73,6 +73,7 @@ MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 21/21 ctest entries pass:
 | wacore    | wacore_tests             |    81 | 81 passed                    |
 | wacore_session | wacore_session_tests |  29 | 29 passed (~28 s)            |
 | wacore_media | wacore_media_tests    |     5 | 5 passed (< 1 s)             |
+| wacore_actions | wacore_actions_tests |   24 | 24 passed (~30 s)            |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
 | curve     | test_curve               |     5 | 5 passed                     |
@@ -443,3 +444,94 @@ the fake WhatsApp server as `wacore_session_tests` does. All on 127.0.0.1.
 Each case fails on the code before this change (checked by turning the
 change off: the cut read failed whole, nothing was retried, the device's
 clock decided, the `.part` stayed).
+
+## WaCore actions (wacore_actions_tests.cpp, wacore_actions_e2e_tests.cpp)
+
+Sup's Messenger ported (docs/core-api.md "Действия"): the outbox, read
+receipts owed, actions by the stored key, transfers, profile, stickers, the
+owed wipe across restarts.
+
+**In wacore_tests** (24 tests, `--gtest_filter=Actions*`):
+
+- **ActionsRules** - `actions_rules.{h,cpp}`: the stored key of a message (a
+  LID chat stays the LID, a group's participant as it came, a history group
+  author from `WebMessageInfo.participant`, the fallback without a proto);
+  pending rows (text with mentions and quote, media kinds - a GIF video,
+  documents named by the file, stickers - mimetypes by Sup's table); what a
+  failed send leaves (428/408/not connected/connection gone: queued; any
+  other error while connected: failed; the person's cancel: failed for good;
+  the client's stop: queued); favorite-sticker actions (a SET favorite, a
+  REMOVE still carrying its sticker, isFavorite false, no value, the key from
+  the index or the file hash in hex, another index ignored); WebP headers
+  (VP8X with the animation flag, VP8, VP8L, not a WebP, cut short); a media
+  link's `oe` (directPath, then url, inside an envelope, none); the progress
+  throttle; stale `.part` files (old ones go, fresh ones and real files
+  stay); the owed-wipe marker (round trip, a torn or foreign one refused);
+  stage 1's re-upload keeping a Lottie sticker's envelope.
+- **ActionsStore** - a v5 store as stage 1 left it migrated to v6 in place
+  (data and kv kept, the three tables, again changes nothing); the pending
+  row and its outbox entry through the echo (one row), sent, a nack, a
+  resend and the prune (acked or a week old); a file's pending row keeping
+  its local path through the echo; deletes, a cleared and a deleted chat
+  taking their entries, the wipe all; receipts owed until sent (newest
+  first, with the proto, nothing lost reading twice); a count from history
+  owing the newest incoming (not ours, not service lines); "marked unread"
+  owing the app-state read; a read on the phone taking what was owed;
+  favorites and the panel (Lottie never fetched, the same media key keeps
+  the file, a new one fetches again, a failed fetch keeps the old file and
+  is tried at an open; the chats' stickers one per file, the favorite's twin
+  and Lottie and vanished files left out); groups in common by number and by
+  LID, newest activity first; `recreate()`.
+
+**wacore_actions** (a program of its own, a real `wacore::Client` against
+BaileysCPP's fake WhatsApp server, a fake media CDN (IXWebSocket's
+HttpServer) and scripted TCP servers; private parts through
+`wacore::ActionsTestAccess`, a friend of Client):
+
+- **Outbox** - a text sent offline is a pending row at once (and a
+  `message` event) and goes out at the open, once, with its id, decrypted by
+  the peer; with the server's clock a week ahead the row, the message and
+  its stored proto carry the server's time; the connection dropped on the
+  device lookup of the send: one message after the reconnect; a lookup
+  answered with an error: failed with "406", `resend` sends it (the same
+  id); a document shows at once with its path and size, uploads with
+  rising progress ending whole, the peer gets its name and mimetype, the
+  echo leaves the local path; a queued upload cancelled is failed
+  ("cancelled") and never uploaded, a file deleted meanwhile fails ("file").
+- **Receipts** - read offline, the receipts go at the open to the LID the
+  messages came from, both ids, and nothing stays owed; a count from history
+  gets receipts for the newest two.
+- **Keys** - a reaction to a message that came from a LID goes to that LID
+  with the stored key; "delete for me" with the app-state key: the patch the
+  server got decodes to `deleteMessageForMe` with `deleteMedia` and the
+  LID's index.
+- **Prefetch** - an automatic download of an expired link (by the server's
+  clock) fails with 410 without a request to the CDN; one gone from the CDN
+  fails with 404 without a re-upload request; the same download asked for
+  asks the phone (one `server-error` receipt).
+- **Transfers** - download progress ending whole; a cancel at the first
+  report of a slow download stops it (499, a "stopped" progress, no file).
+- **Profile** - a picture whose body broke off is not kept (no file, no
+  `.part`) and the next request keeps it whole; the cached flag answers
+  without a query; an unanswered picture query gives the old face after
+  ~10 s; the about from a usync status (text and time) kept on the card.
+- **Presence** - a group's presence with `count` carries `online`.
+- **Probe** - `networkUp` on an answering connection changes nothing; on
+  one whose pings go unanswered it ends within ~10 s and the next opens.
+- **Stickers** - a favorite kept, fetched to `stickers\fav-<key>.webp`,
+  listed, taken back (file gone), sent as ours (copied, a still sticker for
+  the peer), a Lottie archive refused; the snapshots read at the open,
+  once: only BBB (AAA removed again) - a `deleteChat` and an `archive` in
+  the same collection leave the chat as it is, and the collection's
+  version is not touched.
+- **Wipe** - a marker a killed run left is finished by the next one's
+  constructor (logged_out, store empty, auth reset, media gone, marker
+  gone); a torn marker wipes nothing; a wipe that failed on a full disk
+  keeps its marker and the next run finishes it; a store that cannot be
+  emptied (a damaged page) is replaced and logged_out comes.
+- **CApi** - the new exports through the flat C API: a text and a sticker
+  sent offline come back as pending rows, the panel lists the sticker, the
+  cached picture is empty without a query, a cancel with nothing running
+  gives 0, a resend of a message not in the outbox, the about and a profile
+  change while not connected, a download of an unknown message are refused
+  with their errors.

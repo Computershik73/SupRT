@@ -146,3 +146,5 @@ wa_test(tst_chatsend)
 # соединение: уведомления, присутствие и «прочитано»
 wa_test(tst_notify)
 wa_test(tst_presence)
+# действия: обёртки ядра (очередь отправки, передачи, профиль, стикеры)
+wa_test(tst_coreactions)

@@ -638,4 +638,51 @@ WA_API char *WA_CALL wa_get_receipts(wa_client *, const char *chat, const char *
     return buffer("wa_get_receipts", join(str(chat), str(id)), len, "[]", nullptr);
 }
 
+// ----- действия (actions): очередь отправки, передачи, профиль, стикеры -----
+
+// Та же функция, что wa_download_media, с флагами: её вызовы, правила и
+// задержки - у wa_download_media (тесты очередей считают их там), а флаги
+// пишутся ещё и под своим именем.
+WA_API char *WA_CALL wa_download_media_ex(wa_client *client, const char *chat, const char *id, int flags, int *len)
+{
+    record("wa_download_media_ex", join(join(str(chat), str(id)), num(flags)));
+    return wa_download_media(client, chat, id, len);
+}
+
+WA_API char *WA_CALL wa_profile_picture_ex(wa_client *, const char *jid, int flags, int *len)
+{
+    // Без правила - «аватарки нет», как у wa_profile_picture.
+    return buffer("wa_profile_picture_ex", join(str(jid), num(flags)), len, "", nullptr);
+}
+
+WA_API char *WA_CALL wa_send_sticker(wa_client *, const char *request_json, int *len)
+{
+    return buffer("wa_send_sticker", str(request_json), len, "{}", nullptr);
+}
+
+WA_API int WA_CALL wa_resend(wa_client *, const char *chat, const char *id)
+{
+    return integer("wa_resend", join(str(chat), str(id)), 0);
+}
+
+WA_API int WA_CALL wa_cancel_transfer(wa_client *, const char *chat, const char *id)
+{
+    return integer("wa_cancel_transfer", join(str(chat), str(id)), 0);
+}
+
+WA_API char *WA_CALL wa_get_about(wa_client *, const char *jid, int *len)
+{
+    return buffer("wa_get_about", str(jid), len, "{}", nullptr);
+}
+
+WA_API int WA_CALL wa_update_profile(wa_client *, const char *request_json)
+{
+    return integer("wa_update_profile", str(request_json), 0);
+}
+
+WA_API char *WA_CALL wa_get_stickers(wa_client *, const char *query_json, int *len)
+{
+    return buffer("wa_get_stickers", str(query_json), len, "[]", nullptr);
+}
+
 } // extern "C"

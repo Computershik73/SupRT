@@ -7,6 +7,7 @@
 #include "net_config.h"
 #include "utils/http.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -69,7 +70,11 @@ bool writeFile(const fs::path& path, const std::string& data) {
 
 }  // namespace
 
-std::string Client::downloadMedia(const std::string& chat, const std::string& id) {
+std::string Client::downloadMedia(const std::string& chat, const std::string& id) { return downloadMedia(chat, id, 0); }
+
+// actions: `flags` kNoReupload (an automatic download: no re-upload asked of
+// the phone), progress events while it runs, a cancel (cancelTransfer).
+std::string Client::downloadMedia(const std::string& chat, const std::string& id, int flags) {
   {
     const std::string cached = store_->mediaPath(chat, id);
     if (usableCached(cached)) return cached;
@@ -125,15 +130,58 @@ std::string Client::downloadMedia(const std::string& chat, const std::string& id
   } dropPart{tmp};
 
   auto s = socket();
-  {
+  const bool automatic = (flags & kNoReupload) != 0;
+  // An automatic download (a photo or a sticker shown in the chat) never asks
+  // the phone to upload expired media again: history photos mostly never
+  // are, and each request held a worker for the 60 s wait (Sup thumbnail():
+  // only a tap asks the phone). An expired link fails at once.
+  if (automatic && target.hasMessage() && act::mediaLinkExpired(target.message(), s->serverNowSeconds()))
+    throw wa::WaError("media link expired: only a download asked for asks the phone for it again", 410);
+
+  // Progress about four times a second (Sup downloadMedia: the bytes off the
+  // network), and the cancel: thrown from here, it stops the download.
+  const std::shared_ptr<Transfer> transfer = beginTransfer(chat, id);
+  struct EndTransfer {
+    Client& c;
+    const std::string& chat;
+    const std::string& id;
+    const std::shared_ptr<Transfer>& t;
+    ~EndTransfer() { c.endTransfer(chat, id, t); }
+  } endTransfer{*this, chat, id, transfer};
+  act::ProgressThrottle throttle(std::chrono::steady_clock::now(), std::chrono::milliseconds(options_.progressEveryMs));
+  const int64_t total = static_cast<int64_t>(row.size);
+  wa::utils::MediaDownloadOptions o;
+  o.onReceived = [&](uint64_t received) {
+    if (transfer->cancel.load()) throw wa::WaError("download cancelled", 499);
+    const int64_t done = total > 0 ? std::min<int64_t>(static_cast<int64_t>(received), total) : static_cast<int64_t>(received);
+    if (throttle.due(std::chrono::steady_clock::now(), static_cast<uint64_t>(done))) progressEvent(chat, id, done, total);
+  };
+  try {
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
     if (!out) throw std::runtime_error("cannot write " + pathToUtf8(tmp));
-    s->downloadMediaMessage(target, [&](const uint8_t* d, size_t n) {
+    auto sink = [&](const uint8_t* d, size_t n) {
       out.write(reinterpret_cast<const char*>(d), static_cast<std::streamsize>(n));
-    });
+    };
+    if (automatic) {
+      // As downloadMediaMessage does it, without its re-upload on a link
+      // gone from the CDN.
+      const wa::utils::MediaContent media = wa::utils::assertMediaContent(target.message());
+      const wa::auth::Config& cfg = s->config();
+      o.tlsCaFile = cfg.tlsCaFile;
+      o.proxy = cfg.fetchAgent;
+      o.headers = cfg.options.headers;
+      o.scheme = cfg.mediaUrlScheme;
+      wa::utils::downloadContentFromMessage(media.downloadable, media.mediaType, sink, o);
+    } else {
+      s->downloadMediaMessage(target, sink, o);
+    }
     out.close();
     if (!out) throw std::runtime_error("cannot write " + pathToUtf8(tmp));
+  } catch (...) {
+    if (throttle.any()) progressEvent(chat, id, -1, total);
+    throw;
   }
+  if (throttle.any()) progressEvent(chat, id, total, total);
   std::error_code ec;
   fs::rename(tmp, file, ec);
   if (ec) {
@@ -157,7 +205,15 @@ std::string Client::voiceWav(const std::string& chat, const std::string& id) {
   return out;
 }
 
-std::string Client::profilePicture(const std::string& jid, bool full) {
+std::string Client::profilePicture(const std::string& jid, bool full) { return profilePicture(jid, full ? kPicFull : 0); }
+
+// actions: kPicCached - only the kept picture, at once (Sup fetchProfile
+// shows it first); the query waits 10 s at most (an unanswered one held an
+// avatar worker for the 60 s default), and on no answer (408/428) the kept
+// picture stays the face; a body cut short is not kept (it was cached for
+// 24 h, half gray).
+std::string Client::profilePicture(const std::string& jid, int flags) {
+  const bool full = (flags & kPicFull) != 0;
   const fs::path dir = dataDir_ / "avatars";
   fs::create_directories(dir);
   const std::string base = safeFileName(jid) + (full ? "_full" : "");
@@ -171,6 +227,7 @@ std::string Client::profilePicture(const std::string& jid, bool full) {
     return std::chrono::duration<double, std::ratio<3600>>(fs::file_time_type::clock::now() - t).count();
   };
   std::error_code ec;
+  if (flags & kPicCached) return fs::exists(file, ec) ? pathToUtf8(file) : std::string();
   if (fs::exists(file, ec) && ageHours(file) < 24) return pathToUtf8(file);
   if (fs::exists(none, ec) && ageHours(none) < 6) return {};
 
@@ -183,8 +240,11 @@ std::string Client::profilePicture(const std::string& jid, bool full) {
   }
   std::optional<std::string> url;
   try {
-    url = s->profilePictureUrl(jid, full ? "image" : "preview");
+    url = s->profilePictureUrl(jid, full ? "image" : "preview", std::chrono::milliseconds(10000));
   } catch (const wa::WaError& e) {
+    // No answer: what is kept stays the face (asked again once it is a day
+    // old); with nothing kept, the error - the app asks again later.
+    if ((e.statusCode == 408 || e.statusCode == 428) && fs::exists(file, ec)) return pathToUtf8(file);
     // 401/404: hidden by privacy settings or no picture at all.
     if (e.statusCode != 401 && e.statusCode != 404 && e.statusCode != 403) throw;
   }
@@ -196,15 +256,51 @@ std::string Client::profilePicture(const std::string& jid, bool full) {
   wa::utils::HttpOptions opts;
   opts.proxy = net::proxyFor(*url);  // tlsCaFile empty: the embedded roots
   opts.timeoutSecs = 30;
+  opts.keepAlive = true;  // one handshake for a screenful of avatars
   const wa::utils::HttpResult r = wa::utils::httpRequest("GET", *url, "", opts);
-  if (r.status != 200 || r.body.empty())
+  // A 200 whose body broke off (a dropped connection, a timeout) carries the
+  // network error: nothing is kept, the next request fetches it again.
+  if (r.status != 200 || r.body.empty() || !r.error.empty())
     throw std::runtime_error("profile picture: HTTP " + std::to_string(r.status) + " " + r.error);
   fs::path tmp = file;
   tmp += ".part";
-  if (!writeFile(tmp, r.body)) throw std::runtime_error("cannot store the profile picture");
+  if (!writeFile(tmp, r.body)) {
+    fs::remove(tmp, ec);
+    throw std::runtime_error("cannot store the profile picture");
+  }
   fs::rename(tmp, file, ec);
+  if (ec) {
+    fs::remove(tmp, ec);
+    throw std::runtime_error("cannot store the profile picture");
+  }
   fs::remove(none, ec);
   return pathToUtf8(file);
+}
+
+// ---------------------------------------------- downloads of what is deleted
+
+void Client::removeCachedMedia(const std::string& path) {
+  if (path.empty()) return;
+  const fs::path file = pathFromUtf8(path);
+  if (hasParentRef(file)) return;
+  // Only the download cache: a file of ours we sent is the app's (outbox).
+  const fs::path root = (dataDir_ / "media").lexically_normal();
+  const fs::path dir = file.parent_path().lexically_normal();
+  if (dir.parent_path() != root) return;
+  std::error_code ec;
+  fs::remove(file, ec);
+  fs::path wav = dir / file.stem();
+  wav += ".wav";
+  fs::remove(wav, ec);
+}
+
+void Client::removeChatMedia(const std::string& chat) {
+  try {
+    std::error_code ec;
+    fs::remove_all(fileIn(dataDir_ / "media", safeFileName(chat)), ec);
+  } catch (const std::exception&) {
+    // not a name of ours: nothing to remove
+  }
 }
 
 // ---------------------------------------------------------------- streams
