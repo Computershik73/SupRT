@@ -100,6 +100,12 @@ QString participantsText(int n)
     return QString::number(n) + QLatin1Char(' ') + word;
 }
 
+// ui3: чат с человеком - номер или LID (не группа, не канал, не рассылка).
+bool personJid(const QString &jid)
+{
+    return jid.endsWith(QLatin1String("@s.whatsapp.net")) || jid.endsWith(QLatin1String("@lid"));
+}
+
 } // namespace
 
 ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent)
@@ -110,6 +116,7 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , messages_(new MessageModel(this))
     , jid_(jid)
     , group_(jid.endsWith(QLatin1String("@g.us")))
+    , lastSeen_(0)
     , participants_(0)
     , readOnly_(false)
     , emptyHint_(false)
@@ -509,8 +516,13 @@ void ChatSession::updateSubtitle()
              + QString::number(online_) + QStringLiteral(" в сети");
     else if (group_)
         text = participants_ > 0 ? participantsText(participants_) : QStringLiteral("группа");
+    else if (personJid(jid_))
+        // ui3 (Sup ConversationPage: «Unavailable, or nothing heard yet»): не
+        // в сети или ещё ничего не слышно - «был(а) …», если время известно,
+        // иначе «не в сети» (и когда оно скрыто). text::lastSeen(0) - «не в сети».
+        text = text::lastSeen(lastSeen_);
     else
-        text = text::shownNumber(jid_);     // ui1: у чата LID номера нет - и цифр LID не показываем
+        text = text::shownNumber(jid_);     // канал, рассылка - как было (ui1)
     if (text == subtitle_)
         return;
     subtitle_ = text;
@@ -804,6 +816,12 @@ void ChatSession::onPresence(const QString &chat, const QJsonArray &presences)
             }
             continue;
         }
+        // ui3 (Sup onPresence: «if (lastSeen > 0) page.lastSeen = lastSeen»):
+        // время помнится, пока чат открыт; присутствие без него (скрыто, «в
+        // сети») прежнего не стирает.
+        const qint64 lastSeen = json::num(p, "lastSeen");
+        if (lastSeen > 0)
+            lastSeen_ = lastSeen;
         if (state == QLatin1String("composing")) {
             presence_ = QStringLiteral("печатает…");
         } else if (state == QLatin1String("recording")) {
@@ -811,8 +829,7 @@ void ChatSession::onPresence(const QString &chat, const QJsonArray &presences)
         } else if (state == QLatin1String("available") || state == QLatin1String("paused")) {
             presence_ = QStringLiteral("в сети");
         } else if (state == QLatin1String("unavailable")) {
-            const qint64 lastSeen = json::num(p, "lastSeen");
-            presence_ = lastSeen > 0 ? text::lastSeen(lastSeen) : QString();
+            presence_.clear();      // ui3: «был(а) …» или «не в сети» - updateSubtitle
         }
     }
     if (group_)

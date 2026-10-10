@@ -9,13 +9,41 @@
         Кисти и шрифты Phone* (PhoneAccentBrush, PhoneFontFamilySemiLight и
         остальные) - системные: тема и цвет выделения телефона меняются
         вслед за настройками. Приложение, рисующее своё поверх, выглядит на
-        Windows Phone чужим.
+        Windows Phone чужим. Шрифты Phone* ниже заведены заново, но это те же
+        системные Segoe WP - только с запасными для смайлов (ui3).
 
         Подключается из App.xaml.cpp: у Windows 10 свой словарь
         (DesktopTheme.xaml) - с кистями Phone*, которых там нет, и
         размерами помельче. Один App.xaml на обе системы, а различие - в
         словаре, который выбирает WINAPI_FAMILY.
     -->
+
+    <!--
+        ui3 (Sup main.cpp: Noto Emoji - подстановка для всех семейств
+        интерфейса). Segoe UI Emoji телефона 8.1 знает смайлы Unicode 6.x,
+        новые он рисовал квадратиками (core/text/emoji.h). Здесь системные
+        семейства заведены заново - те же шрифты Segoe WP, но со списком
+        запасных (FontFamily 8.1: «primary preferred font family with one or
+        more fallback font families»): знак, которого нет в Segoe WP, берётся
+        из Segoe UI Emoji (цветной, как раньше), а чего нет и там - из Noto
+        Emoji пакета (одноцветный; ASCII в нём нет, кириллицы тоже). Порядок
+        важен: Noto раньше Segoe UI Emoji сделал бы одноцветными все смайлы.
+        Так их получают и шаблоны самой системы (TextBox, ListViewItem через
+        ContentControlThemeFontFamily), и наши начертания ниже; текст без
+        своего шрифта наследует его от кадра (App.xaml.cpp, ensureFrame) и
+        пузыря (controls/messagebubble). Разбивки строк по знакам в
+        привязанных TextBlock нет (Run.Text мост не привязывает).
+        SymbolFontFamily - буквы-заглушки аватарок: Segoe UI Symbol, как было
+        (значки групп), но смайл в начале имени - тоже не квадратик. На
+        Windows 10 Segoe UI Emoji свежий: DesktopTheme.xaml не меняется
+        (SymbolFontFamily там - просто Segoe UI Symbol).
+    -->
+    <FontFamily x:Key="PhoneFontFamilyNormal">Segoe WP, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilyLight">Segoe WP Light, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilySemiLight">Segoe WP SemiLight, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilySemiBold">Segoe WP Semibold, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="ContentControlThemeFontFamily">Segoe WP, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="SymbolFontFamily">Segoe UI Symbol, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
 
     <Style x:Key="ListTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="24" />
@@ -24,8 +52,10 @@
         <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
 
+    <!-- ui3: шрифт - явно (превью, статусы - в ListViewItem): со смайлами Noto. -->
     <Style x:Key="ListSubtitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontFamily" Value="{ThemeResource PhoneFontFamilyNormal}" />
         <Setter Property="Opacity" Value="0.6" />
         <Setter Property="TextWrapping" Value="NoWrap" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -57,6 +87,7 @@
 
     <Style x:Key="HintStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontFamily" Value="{ThemeResource PhoneFontFamilyNormal}" />
         <Setter Property="Opacity" Value="0.6" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>

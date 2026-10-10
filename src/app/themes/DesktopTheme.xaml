@@ -18,6 +18,8 @@
     <SolidColorBrush x:Key="PhoneBackgroundBrush" Color="{ThemeResource SystemAltHighColor}" />
     <SolidColorBrush x:Key="PhoneChromeBrush" Color="{ThemeResource SystemChromeMediumColor}" />
     <FontFamily x:Key="PhoneFontFamilySemiLight">Segoe UI Light</FontFamily>
+    <!-- Буквы-заглушки аватарок; у телефона - с запасным Noto Emoji (PhoneTheme.xaml, ui3). -->
+    <FontFamily x:Key="SymbolFontFamily">Segoe UI Symbol</FontFamily>
 
     <Style x:Key="ListTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="21" />

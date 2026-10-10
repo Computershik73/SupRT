@@ -230,7 +230,8 @@ src/app/      pages/MessageSearchPage, ChatMediaPage, MessageInfoPage;
   `voiceTime`, `avatar`) меняют только свою часть: `version` у них не
   растёт.
 - **Чат LID**: номер (`text::shownNumber`) пуст - «номер скрыт», в шапке
-  ничего; цифры LID остаются только запасным названием. Слияние LID в номер
+  его нет (ui3: там, как у любого человека, «не в сети» / «был(а) …»);
+  цифры LID остаются только запасным названием. Слияние LID в номер
   (`WaClient::chatMerged`) - `reopenAs(jid)` у чата и сведений: страница
   открывается заново под номером, старая уходит из стека «назад». Слит в
   открытый номер - последняя страница перечитывается по правилу
@@ -377,6 +378,50 @@ src/app/      pages/ProfilePage; platform/calls (звонок по номеру)
   только участники.
 - **Уже было**: своя строка «ещё не ушло» с часами сразу, «не отправлено» и
   «повторить отправку» (ревью этапа 2), плашка хранилища на главной (ui1).
+
+## Перенос интерфейса из Sup, часть 3 (ui3): последние пробелы
+
+```
+src/app/      platform/emojifont (шрифт со смайлами Noto - кадру и пузырю);
+              themes/PhoneTheme.xaml (семейства Segoe WP со списком запасных,
+              SymbolFontFamily); platform/systemtray setViewerShown
+```
+
+- **Noto Emoji во всём тексте телефона** (Sup `main.cpp`:
+  `QFont::insertSubstitution` для всех семейств интерфейса). Не нарезкой
+  строк (привязанный `Run.Text` мост не держит), а списком запасных
+  шрифтов, который `FontFamily` 8.1 понимает: в словаре телефона
+  заведены заново `PhoneFontFamilyNormal`, `…Light`, `…SemiLight`,
+  `…SemiBold` и `ContentControlThemeFontFamily` - те же Segoe WP, затем
+  «Segoe UI Emoji» (цветные смайлы, что телефон знает), затем
+  `ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji` (новее Unicode 6.1).
+  Порядок важен: Noto раньше Segoe UI Emoji сделал бы все смайлы
+  одноцветными. Их берут шаблоны системы (TextBox, ListViewItem), наши
+  начертания (`ListTitleStyle`, `PageTitleStyle`; `ListSubtitleStyle` и
+  `HintStyle` - явным сеттером) и `EmojiFont::apply` - кадру (текст страниц
+  без своего шрифта: шапка чата, строка ответа, сведения, просмотр) и пузырю
+  (имя автора, цитата, подписи: не от ListViewItem). Буквы-заглушки
+  аватарок - `{StaticResource SymbolFontFamily}` (телефон: Segoe UI Symbol,
+  затем те же запасные; стол: просто Segoe UI Symbol). Нарезка абзацев
+  пузыря (`withEmojiFont`) осталась. Windows 10 не меняется (Segoe UI
+  Emoji там свежий). Тосты рисует система - туда шрифт не поставить.
+  На телефоне не проверено (его здесь нет): что 8.1 берёт запасные по
+  знаку и URI в списке - по документации SDK 8.1 к `TextBlock.FontFamily`.
+- **«не в сети» в шапке человека** (Sup `ConversationPage.qml` subtitle,
+  0.0.25/0.0.26): пока связь есть и человек не «в сети» и не печатает -
+  «был(а) …», если время известно, иначе «не в сети»: и когда от него ещё
+  ничего не слышно, и когда время скрыто (`unavailable` без `lastSeen`).
+  Время помнится, пока чат открыт (и через разрыв): присутствие без него
+  прежнего не стирает (Sup: `if (lastSeen > 0) page.lastSeen = lastSeen`).
+  Номер из шапки ушёл (он - в сведениях), у LID - не пусто. Человек - jid
+  `@s.whatsapp.net` или `@lid`; группа, канал и рассылка - как были.
+- **Просмотр без системной строки** (Sup: «Status bar hidden while it is on
+  top»): PhotoPage и VideoPage прячут её в `OnNavigatedTo`
+  (`StatusBar::HideAsync`), уход - показывает, кроме перехода между ними
+  (видео из просмотра, «назад» к нему). 8.1 - всегда; Windows 10 - только
+  где есть тип `Windows.UI.ViewManagement.StatusBar` (Windows 10 Mobile,
+  `ApiInformation::IsTypePresent`; метаданные - из UnionMetadata SDK), на
+  столе - ничего.
 
 ## Справочные отчёты
 

@@ -147,6 +147,13 @@
       <SubType>Designer</SubType>
     </Page>
     <Image Include="Assets\*.scale-100.png;Assets\*.scale-200.png;Assets\*.targetsize-*.png" />
+    <!--
+      ui3: «Windows Mobile Extensions for the UWP» - только метаданные (тип
+      StatusBar: просмотр медиа прячет системную строку). Вызов - лишь где
+      ApiInformation::IsTypePresent его видит (Windows 10 Mobile), на столе -
+      нет (platform/systemtray.cpp).
+    -->
+    <SDKReference Include="WindowsMobile, Version=$(WindowsTargetPlatformVersion)" />
   </ItemGroup>
 
   <!-- Родные библиотеки под Windows 10 (VCLibs 14). Под ARM OpenSSL для

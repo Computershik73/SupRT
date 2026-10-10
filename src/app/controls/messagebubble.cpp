@@ -7,6 +7,7 @@
 #include "media/stickerplayer.h"
 
 #include "controls/pic.h"
+#include "platform/emojifont.h"
 
 #include "messagemodel.h"
 #include "session.h"
@@ -719,6 +720,10 @@ MessageBubble::MessageBubble()
 
     HorizontalContentAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
     HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
+    // ui3 (Sup: Noto Emoji - запасной шрифт всего интерфейса): имя автора,
+    // цитата, подписи и прочий текст пузыря наследуют Segoe WP со смайлами
+    // Noto от него самого, а не от ListViewItem. Только телефон 8.1.
+    EmojiFont::apply(this);
     // Движение стикера - только пока пузырь в дереве. Обработчики не держат
     // сам пузырь (кольцо пузырь -> событие -> обработчик -> пузырь).
     WeakReference weak(this);

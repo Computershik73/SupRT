@@ -13,6 +13,9 @@
 // Сроки в тестах короче (setTypingTimeout), секунда «прочитано» - настоящая.
 // ui2: шапка группы - «N участников, M в сети» (presence ядра с online); без
 // связи - снова только участники; «печатает…» главнее.
+// ui3 (Sup ConversationPage subtitle, 0.0.25/0.0.26): у человека, от которого
+// ещё ничего не слышно или чьё время скрыто, - «не в сети», а не номер (у LID -
+// не пусто); пришедшее время помнится, пока чат открыт (Sup: lastSeen > 0).
 
 #include <QtTest/QtTest>
 
@@ -26,6 +29,7 @@
 #include "session.h"
 #include "support/fake.h"
 #include "support/testutil.h"
+#include "text/formats.h"
 #include "text/names.h"
 #include "wa/coreapi.h"
 #include "wa/waclient.h"
@@ -49,6 +53,7 @@ private Q_SLOTS:
     void typingEndsWithTheMessage();
     void groupTypingPerParticipant();
     void groupOnlineCount();
+    void personOfflineSubtitle();
     void markReadOnlyOnScreen();
     void markReadWaitsForActivation();
     void markReadClearsNotification();
@@ -61,7 +66,7 @@ private:
     ChatSession *openChat(const QString &jid);
     void push(const QJsonObject &event);
     void pushState(const QString &state);
-    void presence(const QString &chat, const QString &who, const QString &state);
+    void presence(const QString &chat, const QString &who, const QString &state, qint64 lastSeen = 0);
     void message(const QString &chat, const QString &id, const QString &sender);
 
     QScopedPointer<QTemporaryDir> dir_;
@@ -156,11 +161,13 @@ void TestPresence::pushState(const QString &state)
     push(testutil::stateEvent(state, 0, QString()));
 }
 
-void TestPresence::presence(const QString &chat, const QString &who, const QString &state)
+void TestPresence::presence(const QString &chat, const QString &who, const QString &state, qint64 lastSeen)
 {
     QJsonObject p;
     p.insert(QStringLiteral("jid"), who);
     p.insert(QStringLiteral("state"), state);
+    if (lastSeen > 0)
+        p.insert(QStringLiteral("lastSeen"), double(lastSeen));
     QJsonObject e = testutil::event(QStringLiteral("presence"));
     e.insert(QStringLiteral("chat"), chat);
     e.insert(QStringLiteral("presences"), QJsonArray() << p);
@@ -199,7 +206,7 @@ void TestPresence::subscribedAgainAfterReconnect()
     QCOMPARE(c->subtitle(), QStringLiteral("нет соединения"));
     pushState(QStringLiteral("connecting"));
     pushState(QStringLiteral("open"));
-    QCOMPARE(c->subtitle(), QStringLiteral("+7 900 000-00-01"));
+    QCOMPARE(c->subtitle(), QStringLiteral("не в сети"));    // ui3: не номер
     QTRY_COMPARE(subscriptions(jid(1)), 2);              // подписались снова
     pushState(QStringLiteral("open"));                    // повтор того же - без новой подписки
     QTest::qWait(50);
@@ -347,6 +354,57 @@ void TestPresence::groupOnlineCount()
     ChatSession *person = openChat(jid(1));
     online(jid(1), 1);
     QCOMPARE(person->onlineCount(), 0);
+}
+
+void TestPresence::personOfflineSubtitle()
+{
+    startSession();
+    pushState(QStringLiteral("open"));
+    ChatSession *c = openChat(jid(1));
+    c->setTypingTimeout(60000);
+    // Ещё ничего не слышно - «не в сети», а не номер.
+    QCOMPARE(c->subtitle(), QStringLiteral("не в сети"));
+    // Время скрыто: «не в сети» без времени.
+    presence(jid(1), jid(1), QStringLiteral("unavailable"));
+    QCOMPARE(c->subtitle(), QStringLiteral("не в сети"));
+    // «в сети», «печатает…», «был(а) …» - как были.
+    presence(jid(1), jid(1), QStringLiteral("available"));
+    QCOMPARE(c->subtitle(), QStringLiteral("в сети"));
+    const qint64 seen = QDateTime::currentMSecsSinceEpoch() / 1000 - 3600;
+    presence(jid(1), jid(1), QStringLiteral("unavailable"), seen);
+    QCOMPARE(c->subtitle(), text::lastSeen(seen));
+    QVERIFY(c->subtitle().startsWith(QStringLiteral("был(а) ")));
+    presence(jid(1), jid(1), QStringLiteral("composing"));
+    QCOMPARE(c->subtitle(), QStringLiteral("печатает…"));
+    // Потом время скрыли - прежнее помнится (Sup: lastSeen > 0).
+    presence(jid(1), jid(1), QStringLiteral("unavailable"));
+    QCOMPARE(c->subtitle(), text::lastSeen(seen));
+    // Время чужого чата - мимо.
+    presence(jid(2), jid(2), QStringLiteral("unavailable"), seen - 7200);
+    QCOMPARE(c->subtitle(), text::lastSeen(seen));
+    // Разрыв: «нет соединения»; связь снова, сервер ещё не ответил - то же время.
+    pushState(QStringLiteral("waiting"));
+    QCOMPARE(c->subtitle(), QStringLiteral("нет соединения"));
+    pushState(QStringLiteral("open"));
+    QCOMPARE(c->subtitle(), text::lastSeen(seen));
+
+    // Чат LID: номера нет - и не пусто, а «не в сети»; время - своё.
+    delete chat_.data();
+    const QString lid = QStringLiteral("5550001@lid");
+    ChatSession *hidden = openChat(lid);
+    hidden->setTypingTimeout(60000);
+    QCOMPARE(hidden->subtitle(), QStringLiteral("не в сети"));
+    presence(lid, lid, QStringLiteral("available"));
+    QCOMPARE(hidden->subtitle(), QStringLiteral("в сети"));
+    presence(lid, lid, QStringLiteral("unavailable"));
+    QCOMPARE(hidden->subtitle(), QStringLiteral("не в сети"));
+
+    // Группа - как была: участники, без «не в сети».
+    delete chat_.data();
+    ChatSession *g = openChat(group());
+    QCOMPARE(g->subtitle(), QStringLiteral("группа"));
+    presence(group(), jid(5), QStringLiteral("unavailable"), seen);
+    QCOMPARE(g->subtitle(), QStringLiteral("группа"));
 }
 
 // ----- «прочитано» -----

@@ -6,6 +6,7 @@
 #include "pages/VideoPage.xaml.h"
 #include "platform/dialogs.h"
 #include "platform/filepicking.h"
+#include "platform/systemtray.h"
 
 #include "log/log.h"
 #include "mediaview.h"
@@ -27,6 +28,13 @@ namespace
     // Больше экрану показать негде, а память телефона не резиновая.
     const int kPhotoSide = 1600;
     const float kZoomed = 2.5f;
+
+    // ui3: переход на страницу просмотра же (видео из просмотра, «назад» к
+    // нему) - системная строка остаётся спрятанной.
+    bool viewerPage(TypeName page)
+    {
+        return page.Name == TypeName(PhotoPage::typeid).Name || page.Name == TypeName(VideoPage::typeid).Name;
+    }
 }
 
 PhotoPage::PhotoPage()
@@ -38,6 +46,8 @@ PhotoPage::PhotoPage()
 void PhotoPage::OnNavigatedTo(NavigationEventArgs ^e)
 {
     Page::OnNavigatedTo(e);
+    // ui3 (Sup: строка состояния спрятана, пока поверх просмотр).
+    SystemTray::setViewerShown(true);
     wa::WaSession *s = App::session();
     // «чат\nid» - как в C#; ui1: «file\n<путь>» - один файл без чата.
     const QString parameter = qx::str(dynamic_cast<String ^>(e->Parameter));
@@ -84,6 +94,7 @@ void PhotoPage::OnNavigatedFrom(NavigationEventArgs ^e)
         view->deleteLater();
     }
     Picture->Source = nullptr;
+    SystemTray::setViewerShown(viewerPage(e->SourcePageType));     // ui3
     Page::OnNavigatedFrom(e);
 }
 

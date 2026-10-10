@@ -6,6 +6,7 @@
 #include "pages/MainPage.xaml.h"
 #include "media/imageloader.h"
 #include "platform/back.h"
+#include "platform/emojifont.h"
 #include "platform/filepicking.h"
 #include "platform/settingsmigration.h"
 #include "platform/systemtray.h"
@@ -280,6 +281,10 @@ Frame ^App::ensureFrame()
         return frame;
     frame = ref new Frame();
     frame->CacheSize = 2;
+    // ui3 (Sup: Noto Emoji - запасной шрифт всего интерфейса): текст страниц
+    // без своего шрифта (шапка и строка ответа чата, сведения, просмотр)
+    // наследует от кадра Segoe WP со смайлами Noto. Только телефон 8.1.
+    EmojiFont::apply(frame);
     frame->NavigationFailed += ref new NavigationFailedEventHandler([](Object ^, NavigationFailedEventArgs ^e) {
         wa::Log::fail(QStringLiteral("app"), QStringLiteral("переход на ") + qx::str(e->SourcePageType.Name),
                       QStringLiteral("0x") + QString::number(quint32(e->Exception.Value), 16));

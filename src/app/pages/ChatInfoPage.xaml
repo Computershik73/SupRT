@@ -91,7 +91,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Grid Width="58" Height="58" Background="{StaticResource AvatarPlaceholderBrush}" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding placeholder}" FontFamily="Segoe UI Symbol" FontSize="30" Foreground="White"
+                                    <TextBlock Text="{Binding placeholder}" FontFamily="{StaticResource SymbolFontFamily}" FontSize="30" Foreground="White"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image app:Pic.Side="116" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
                                 </Grid>
@@ -125,7 +125,7 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <Grid Width="58" Height="58" Background="{StaticResource AvatarPlaceholderBrush}" VerticalAlignment="Top">
-                                    <TextBlock Text="{Binding placeholder}" FontFamily="Segoe UI Symbol" FontSize="30" Foreground="White"
+                                    <TextBlock Text="{Binding placeholder}" FontFamily="{StaticResource SymbolFontFamily}" FontSize="30" Foreground="White"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image app:Pic.Side="116" app:Pic.Path="{Binding avatar}" Stretch="UniformToFill" />
                                 </Grid>

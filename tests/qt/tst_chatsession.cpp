@@ -634,10 +634,10 @@ void TestChatSession::mergedChatReopens()
     e.insert(QStringLiteral("chat"), QStringLiteral("5550002@lid"));
     push(e);
     QCOMPARE(reopen.count(), 1);
-    // У LID-чата номера нет - и в шапке цифр LID нет.
+    // У LID-чата номера нет - и в шапке цифр LID нет: ui3 (Sup) - «не в сети».
     QCOMPARE(chat_->subtitle(), QStringLiteral("нет соединения"));
     goOnline();
-    QCOMPARE(chat_->subtitle(), QString());
+    QCOMPARE(chat_->subtitle(), QStringLiteral("не в сети"));
 }
 
 // ----- ревью ui1 и этап «действия» -----

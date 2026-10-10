@@ -31,7 +31,42 @@ void update(wa::WaSession *session)
 }
 #endif
 
+// ui3: строка сейчас спрятана просмотром (только поток окна).
+bool g_hiddenByViewer = false;
+
+// Есть ли у этого устройства системная строка: 8.1 - всегда, Windows 10 -
+// Windows 10 Mobile (тип из расширения для телефонов), стол - нет.
+bool hasStatusBar()
+{
+#if WINAPI_FAMILY == WINAPI_FAMILY_PHONE_APP
+    return true;
+#else
+    try {
+        return Windows::Foundation::Metadata::ApiInformation::IsTypePresent(L"Windows.UI.ViewManagement.StatusBar");
+    } catch (Exception ^) {
+        return false;
+    }
+#endif
+}
+
 } // namespace
+
+void setViewerShown(bool shown)
+{
+    if (shown == g_hiddenByViewer || !hasStatusBar())
+        return;
+    g_hiddenByViewer = shown;
+    using namespace Windows::UI::ViewManagement;
+    try {
+        StatusBar ^bar = StatusBar::GetForCurrentView();
+        if (shown)
+            bar->HideAsync();
+        else
+            bar->ShowAsync();
+    } catch (Exception ^e) {
+        wa::Log::write(QStringLiteral("app"), QStringLiteral("системная строка: ") + qx::str(e->Message));
+    }
+}
 
 void attach(wa::WaSession *session)
 {

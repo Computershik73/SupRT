@@ -2,6 +2,8 @@
 #include "pages/VideoPage.xaml.h"
 
 #include "media/remotestream.h"
+#include "pages/PhotoPage.xaml.h"
+#include "platform/systemtray.h"
 
 #include "mediaview.h"
 #include "session.h"
@@ -18,6 +20,7 @@ using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Controls::Primitives;
 using namespace Windows::UI::Xaml::Input;
+using namespace Windows::UI::Xaml::Interop;
 using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Navigation;
 
@@ -46,6 +49,13 @@ namespace
     {
         return hasLength(d) ? d.TimeSpan.Duration / kTicksPerSecond : 0.0;
     }
+
+    // ui3: «назад» к просмотру (или снова видео) - системная строка остаётся
+    // спрятанной.
+    bool viewerPage(TypeName page)
+    {
+        return page.Name == TypeName(PhotoPage::typeid).Name || page.Name == TypeName(VideoPage::typeid).Name;
+    }
 }
 
 VideoPage::VideoPage()
@@ -64,6 +74,8 @@ void VideoPage::OnNavigatedTo(NavigationEventArgs ^e)
 {
     Page::OnNavigatedTo(e);
     left_ = false;
+    // ui3 (Sup: строка состояния спрятана, пока поверх просмотр).
+    SystemTray::setViewerShown(true);
     wa::WaSession *s = App::session();
     // «чат\nid» - как в C#.
     const QString parameter = qx::str(dynamic_cast<String ^>(e->Parameter));
@@ -101,6 +113,7 @@ void VideoPage::OnNavigatedFrom(NavigationEventArgs ^e)
         media->close();
         media->deleteLater();
     }
+    SystemTray::setViewerShown(viewerPage(e->SourcePageType));     // ui3
     Page::OnNavigatedFrom(e);
 }
 
