@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "actions_rules.h"
 #include "baileys.h"
 #include "ingest.h"
 #include "store.h"
@@ -57,6 +58,8 @@ struct ClientOptions {
   int64_t storeMaxPages = 0;
   // How often events kept on a full disk (or the disk itself) are tried again.
   int storageRetryMs = 10'000;
+  // actions: the least time between two progress events of a transfer.
+  int progressEveryMs = 250;
 };
 
 class Client {
@@ -131,6 +134,120 @@ class Client {
   };
   std::unique_ptr<Stream> openStream(const std::string& chat, const std::string& id);
   int readStream(Stream& s, uint64_t offset, uint8_t* buffer, int count);
+
+  // ============================================================ actions
+  // (Sup's Messenger: the outbox, transfers, receipts, profile, stickers;
+  // docs/core-api.md "Действия".)
+  //
+  // sendText / sendMedia store our message first, as a pending row (status
+  // 1) with its outbox entry, tell the app ("message") and return that row;
+  // the core's sender sends it - texts in order on one thread, files on
+  // another - now when connected, else at the next open, until it went out.
+  // A send interrupted mid-way (the connection lost, the app killed) goes
+  // again with the same id: once for WhatsApp, never a second message.
+  //
+  // `flags` of downloadMedia: kNoReupload - an automatic download (photo,
+  // sticker prefetch): never asks the phone to upload expired media again
+  // (an expired link fails at once, 410, with no request), only a download
+  // the person asked for does.
+  static constexpr int kNoReupload = 1;
+  std::string downloadMedia(const std::string& chat, const std::string& id, int flags);
+  // `flags` of profilePicture: kPicFull - the large picture; kPicCached -
+  // only what is kept, whatever its age, without the network ("" none).
+  static constexpr int kPicFull = 1, kPicCached = 2;
+  std::string profilePicture(const std::string& jid, int flags);
+  // {"chat","path","quotedId"}: a WebP sticker (a favorite's file, one seen
+  // in a chat) sent as ours - copied into media\<chat>\ first, its size and
+  // animation read from the file.
+  std::string sendSticker(const JsonIn& req);
+  // A failed message of ours (status 0) sent again from its outbox entry.
+  void resend(const std::string& chat, const std::string& id);
+  // Stops a running download or upload (or a queued upload) of a message:
+  // the upload fails as "cancelled" (499) and is not sent again by itself.
+  // False when nothing was running or queued for it.
+  bool cancelTransfer(const std::string& chat, const std::string& id);
+  // A person's about (WhatsApp's status text) and when it was set, or a
+  // group's description and creation: {"about","setAt"}. Kept for the
+  // contact card (contacts.status).
+  std::string about(const std::string& jid);
+  // Our own profile: {"name"} | {"about"} | {"photo":path} | {"removePhoto":true}.
+  void updateProfile(const JsonIn& req);
+  // The sticker panel (Store::stickersJson).
+  std::string stickers(int limit);
+
+ private:
+  friend class ActionsTestAccess;  // native/tests/wacore_actions_e2e_tests.cpp
+
+  // ---- actions: the outbox
+  std::string newMessageId();
+  // The quote of a reply as stored ("" when not stored); fromMe: ours.
+  std::string quoteOf(const std::string& chat, const std::string& quotedId, bool& fromMe);
+  std::string queueMedia(const std::string& chat, const std::string& id, act::MediaAsk ask,
+                         const std::string& quotedId, bool quotedFromMe);
+  void wakeOutbox(bool texts, bool media);
+  void outboxLoop(bool media);
+  void drainOutbox(bool media);
+  enum class Sent { Ok, Keep, Failed };
+  Sent sendFromOutbox(const Store::OutboxRow& row);
+  void failOutbox(const std::string& chat, const std::string& id, const std::string& error);
+  void stopOutbox();
+  bool connected();
+  std::mutex outMtx_;
+  std::condition_variable outCv_;
+  std::thread textSender_, mediaSender_;
+  bool outStop_ = false, textWake_ = false, mediaWake_ = false;  // outMtx_
+
+  // ---- actions: transfers (progress, cancel)
+  struct Transfer {
+    std::atomic<int> cancel{0};  // kCancelPerson, kCancelStop
+  };
+  static constexpr int kCancelPerson = 1, kCancelStop = 2;
+  std::shared_ptr<Transfer> beginTransfer(const std::string& chat, const std::string& id);
+  void endTransfer(const std::string& chat, const std::string& id, const std::shared_ptr<Transfer>& t);
+  void cancelAllTransfers(int why);
+  // {"type":"progress","chat","id","done","total"}; done -1: it stopped.
+  void progressEvent(const std::string& chat, const std::string& id, int64_t done, int64_t total);
+  std::mutex transferMtx_;
+  std::map<std::string, std::shared_ptr<Transfer>> transfers_;
+
+  // ---- actions: keys, receipts
+  // The key the message came with (act::storedKey), `fallback` without one.
+  wa::WAMessageKey keyOf(const std::string& chat, const std::string& id, const wa::WAMessageKey& fallback);
+  // Sends what the chat owes (receipts, the app-state read). Throws when
+  // they could not go (they stay owed).
+  void sendOwed(Socket& s, const std::string& chat);
+  // At every open: everything owed, the outbox, stale partial files, the
+  // favorite stickers.
+  void afterOpenActions(Socket& s);
+
+  // ---- actions: stickers
+  void onSticker(const wa::StickerActionUpdate& u);
+  void fetchStickers(bool withFailed);
+  // Once per store (kv "stickers.synced"): the favorites in the app state's
+  // snapshots that went by before they were kept - read from the snapshots
+  // themselves, nothing else in them applied again.
+  void readFavoriteSnapshots(Socket& s);
+  std::atomic<bool> fetchingStickers_{false}, stickersAgain_{false};
+
+  // ---- actions: downloads that go with what is deleted
+  // A file of the download cache (<data>\media\...), and the WAV made of a
+  // voice note beside it; anything else (the app's own files) stays.
+  void removeCachedMedia(const std::string& path);
+  // A chat's folder of downloads (<data>\media\<chat>\).
+  void removeChatMedia(const std::string& chat);
+
+  // ---- actions: our profile, the probe after a resume
+  std::string ownName_;  // selfMtx_: the name we set, until the creds say it too
+  std::atomic<bool> probing_{false};
+  std::atomic<bool> partsSwept_{false};
+
+  // ---- actions: the owed wipe across restarts (<data>\wipe.owed)
+  std::filesystem::path wipeMarkerFile() const { return dataDir_ / "wipe.owed"; }
+  // A wipe whose store.db cannot be emptied for a reason that stays (a
+  // damaged page; a full disk is only waited out): the file is replaced by a
+  // new, empty store (Store::recreate) - the account's data goes all the
+  // same, and the wipe does not try for ever. Throws when not even that worked.
+  void replaceStore(const std::string& why);
 
  private:
   // connection

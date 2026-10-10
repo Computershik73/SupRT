@@ -153,7 +153,8 @@ WA_API char *WA_CALL wa_get_chat_media(wa_client *client, const char *query_json
 WA_API char *WA_CALL wa_get_receipts(wa_client *client, const char *chat, const char *id, int *len);
 
 /* ---------------------------------------------------------------- actions */
-/* {"chat","text","quotedId","mentions":[...]} -> the stored message */
+/* {"chat","text","quotedId","mentions":[...]} -> the stored message, pending
+ * (status 1): the core sends it, now or at the next open ("actions" below) */
 WA_API char *WA_CALL wa_send_text(wa_client *client, const char *request_json, int *len);
 /*
  * {"chat","kind":"image|video|audio|ptt|document|sticker","path","caption",
@@ -169,7 +170,9 @@ WA_API int WA_CALL wa_delete_message(wa_client *client, const char *request_json
 WA_API int WA_CALL wa_edit_message(wa_client *client, const char *request_json);
 /* {"chat","ids":[...],"to":jid} */
 WA_API int WA_CALL wa_forward_messages(wa_client *client, const char *request_json);
-/* Sends read receipts for the unread messages of a chat. */
+/* The chat is read here at once; its read receipts go now when connected,
+ * with the keys the messages came with, else they stay owed and go at the
+ * next open (or the next read of the chat). */
 WA_API int WA_CALL wa_mark_read(wa_client *client, const char *chat);
 /* "composing" | "recording" | "paused" | "available" | "unavailable" */
 WA_API int WA_CALL wa_send_presence(wa_client *client, const char *chat, const char *state);
@@ -215,6 +218,47 @@ WA_API void WA_CALL wa_stream_close(wa_stream *stream);
 /* ------------------------------------------------------------------ misc */
 /* QR code modules for `text`: returns size*size bytes (1 = dark). */
 WA_API unsigned char *WA_CALL wa_qr_encode(const char *text, int *size);
+
+/* ---------------------------------------------------------------- actions
+ * (docs/core-api.md "Действия": the outbox, transfers, receipts, profile,
+ * stickers.)
+ *
+ * wa_send_text / wa_send_media store our message first - a pending row
+ * (status 1), shown at once (event "message") and returned - and the core
+ * sends it: now when connected, else at the next open, until it went out;
+ * one interrupted mid-way goes again with the same id (once for WhatsApp).
+ * A failure while connected leaves it failed (status 0, "sendError").
+ * Transfers report {"type":"progress","chat","id","done","total"} about four
+ * times a second (done -1: stopped; done == total: finished).
+ */
+/* wa_download_media with flags: WA_DL_NO_REUPLOAD - an automatic download
+ * (prefetch): never asks the phone to upload expired media again; an expired
+ * link fails at once (410) without a request. */
+#define WA_DL_NO_REUPLOAD 1
+WA_API char *WA_CALL wa_download_media_ex(wa_client *client, const char *chat, const char *id, int flags, int *len);
+/* wa_profile_picture with flags: WA_PIC_FULL - the large picture;
+ * WA_PIC_CACHED - only the kept file, whatever its age, never the network
+ * ("" when none). */
+#define WA_PIC_FULL 1
+#define WA_PIC_CACHED 2
+WA_API char *WA_CALL wa_profile_picture_ex(wa_client *client, const char *jid, int flags, int *len);
+/* {"chat","path","quotedId"}: a WebP file sent as a sticker of ours (copied
+ * into media\<chat>\ first) -> the pending row. */
+WA_API char *WA_CALL wa_send_sticker(wa_client *client, const char *request_json, int *len);
+/* A failed message of ours (status 0) sent again, the same id. */
+WA_API int WA_CALL wa_resend(wa_client *client, const char *chat, const char *id);
+/* Stops the download or upload of a message (an upload fails as
+ * "cancelled" and is not sent again by itself): 1 stopped, 0 nothing ran. */
+WA_API int WA_CALL wa_cancel_transfer(wa_client *client, const char *chat, const char *id);
+/* A person's about (or a group's description) from WhatsApp:
+ * {"about","setAt"} (setAt: unix seconds, 0 unknown). */
+WA_API char *WA_CALL wa_get_about(wa_client *client, const char *jid, int *len);
+/* Our profile: {"name"} | {"about"} | {"photo":path} | {"removePhoto":true}. */
+WA_API int WA_CALL wa_update_profile(wa_client *client, const char *request_json);
+/* The sticker panel: {"limit":60} -> favorites from the phone first, then the
+ * stickers of the chats (one per file, newest first):
+ * [{"path","width","height","animated","favorite","key"} | {..., "chat","id"}] */
+WA_API char *WA_CALL wa_get_stickers(wa_client *client, const char *query_json, int *len);
 
 #ifdef __cplusplus
 }

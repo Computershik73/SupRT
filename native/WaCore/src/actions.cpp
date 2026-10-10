@@ -1,21 +1,18 @@
-// What the app asks the account to do: send, react, delete, edit, forward,
-// read receipts, presence, chat changes, and account/contact queries.
+// What the app asks the account to do: react, delete, edit, forward, read
+// receipts, presence, chat changes, our profile, and account/contact
+// queries. Sending (the outbox) is outbox.cpp's.
+//
+// An action on a stored message names it by the key it came with
+// (act::storedKey: LID or phone number as WhatsApp addressed it, Sup's
+// targetOf) and goes to that key's chat; the key made from the store's
+// normalized ids is only the fallback (ours, not echoed yet).
 #include "client.h"
 
-#include <fstream>
+#include "utils/http.h"
 
 namespace wacore {
 
-namespace {
-
-wa::Bytes readFileBytes(const std::string& path) {
-  if (path.empty()) return {};
-  std::ifstream in(pathFromUtf8(path), std::ios::binary);
-  if (!in) return {};
-  return wa::Bytes(std::istreambuf_iterator<char>(in), {});
-}
-
-}  // namespace
+namespace fs = std::filesystem;
 
 // ---------------------------------------------------------------- queries
 
@@ -35,13 +32,31 @@ std::string Client::me() {
   Json j;
   if (!me) return "null";
   const std::string jid = wa::binary::jidNormalizedUser(me->id);
+  std::string name = me->name.value_or(me->notify.value_or(""));
+  {
+    // actions: the name we just set, until the creds say it too (Sup's
+    // ownName_: they lag behind the app-state patch).
+    std::lock_guard<std::mutex> lk(selfMtx_);
+    if (!ownName_.empty()) {
+      if (ownName_ == name) ownName_.clear();
+      else name = ownName_;
+    }
+  }
   j.obj().kv("jid", jid).opt("lid", me->lid ? wa::binary::jidNormalizedUser(*me->lid) : std::string());
-  j.opt("name", me->name.value_or(me->notify.value_or("")));
+  j.opt("name", name);
   j.kv("phone", "+" + jid.substr(0, jid.find('@'))).end();
   return j.take();
 }
 
-std::string Client::contact(const std::string& jid) { return store_->contactJson(jid); }
+std::string Client::contact(const std::string& jid) {
+  std::string c = store_->contactJson(jid);
+  // actions: the groups we share with the person (Sup queries::groupInfo).
+  if (wa::binary::isJidGroup(jid) || c.size() < 2 || c.back() != '}') return c;
+  const std::string groups = store_->commonGroupsJson(jid);
+  if (groups == "[]") return c;
+  c.pop_back();
+  return c + ",\"groups\":" + groups + "}";
+}
 
 std::string Client::group(const std::string& jid) {
   auto cached = store_->groupJson(jid);
@@ -66,73 +81,7 @@ std::string Client::onWhatsApp(const std::vector<std::string>& phones) {
   return j.take();
 }
 
-// ---------------------------------------------------------------- sending
-
-static void quoteIfAny(Client& c, Store& store, const std::string& chat, const std::string& quotedId,
-                       wa::socket::SendMessageOptions& o) {
-  if (quotedId.empty()) return;
-  auto blob = store.messageProto(chat, quotedId);
-  if (!blob) return;
-  proto::WebMessageInfo info;
-  if (info.ParseFromString(*blob)) o.quoted = wa::WAMessage::fromProto(info);
-  (void)c;
-}
-
-std::string Client::sendText(const JsonIn& req) {
-  auto s = socket();
-  const std::string chat = req.str("chat");
-  wa::utils::AnyMessageContent content;
-  content.text = req.str("text");
-  content.mentions = req.strings("mentions");
-  wa::socket::SendMessageOptions o;
-  quoteIfAny(*this, *store_, chat, req.str("quotedId"), o);
-  const wa::WAMessage sent = s->sendMessage(chat, content, o);
-  storeOwn(sent);
-  return store_->messageJson(chatOf(sent.key), sent.key.id);
-}
-
-std::string Client::sendMedia(const JsonIn& req) {
-  auto s = socket();
-  const std::string chat = req.str("chat");
-  const std::string kindName = req.str("kind");
-
-  wa::utils::MediaMessageInput m;
-  m.media = wa::utils::MediaInput::fromFile(pathToUtf8(pathFromUtf8(req.str("path"))));
-  m.caption = req.str("caption");
-  m.mimetype = req.str("mime");
-  m.fileName = req.str("fileName");
-  if (const wa::Bytes thumb = readFileBytes(req.str("thumbPath")); !thumb.empty()) m.jpegThumbnail = thumb;
-  if (req.num("width")) m.width = static_cast<uint32_t>(req.num("width"));
-  if (req.num("height")) m.height = static_cast<uint32_t>(req.num("height"));
-  if (req.num("seconds")) m.seconds = static_cast<uint32_t>(req.num("seconds"));
-  m.gifPlayback = req.boolean("gif");
-  if (const std::string w = req.str("waveform"); !w.empty()) m.waveform = wa::base64Decode(w);
-
-  wa::utils::AnyMessageContent content;
-  if (kindName == "image") {
-    content.image = m;
-  } else if (kindName == "video" || kindName == "ptv") {
-    m.ptv = kindName == "ptv";
-    content.video = m;
-  } else if (kindName == "audio" || kindName == "ptt") {
-    m.ptt = kindName == "ptt";
-    if (m.ptt && m.mimetype.empty()) m.mimetype = "audio/ogg; codecs=opus";
-    content.audio = m;
-  } else if (kindName == "sticker") {
-    content.sticker = m;
-  } else {
-    if (m.fileName.empty()) m.fileName = pathToUtf8(pathFromUtf8(req.str("path")).filename());
-    content.document = m;
-  }
-  wa::socket::SendMessageOptions o;
-  quoteIfAny(*this, *store_, chat, req.str("quotedId"), o);
-  const wa::WAMessage sent = s->sendMessage(chat, content, o);
-  storeOwn(sent);
-  // The file we sent is the media: no need to download it back.
-  const std::string sentChat = chatOf(sent.key);
-  store_->setMediaPath(sentChat, sent.key.id, req.str("path"));
-  return store_->messageJson(sentChat, sent.key.id);
-}
+// ---------------------------------------------------------------- actions
 
 static wa::WAMessageKey keyFor(const JsonIn& req, const std::string& chat) {
   wa::WAMessageKey k;
@@ -143,12 +92,28 @@ static wa::WAMessageKey keyFor(const JsonIn& req, const std::string& chat) {
   return k;
 }
 
+// The key a message was stored with ...; `fallback` from the app's ids.
+wa::WAMessageKey Client::keyOf(const std::string& chat, const std::string& id, const wa::WAMessageKey& fallback) {
+  return act::storedKey(store_->messageProto(chat, id), fallback);
+}
+
+// A built key for the store's last message of a chat (fallback of keyOf).
+static wa::WAMessageKey lastKey(const std::string& chat, const MessageRef& last) {
+  wa::WAMessageKey k;
+  k.remoteJid = chat;
+  k.id = last.id;
+  k.fromMe = last.fromMe;
+  if (!last.fromMe && chat.find("@g.us") != std::string::npos) k.participant = last.sender;
+  return k;
+}
+
 void Client::sendReaction(const JsonIn& req) {
   auto s = socket();
   const std::string chat = req.str("chat");
+  const wa::WAMessageKey key = keyOf(chat, req.str("id"), keyFor(req, chat));
   wa::utils::AnyMessageContent content;
   proto::Message_ReactionMessage react;
-  *react.mutable_key() = keyFor(req, chat).toProto();
+  *react.mutable_key() = key.toProto();
   react.set_text(req.str("emoji"));
   // The server's clock: the store keeps the newest reaction by this stamp,
   // and a device clock running ahead would hide a later change made on the
@@ -156,7 +121,7 @@ void Client::sendReaction(const JsonIn& req) {
   const int64_t ts = nowMs() + serverOffsetMs_.load();
   react.set_sendertimestampms(ts);
   content.react = react;
-  s->sendMessage(chat, content);
+  s->sendMessage(key.remoteJid.empty() ? chat : key.remoteJid, content);
   store_->setReaction(chat, req.str("id"), "", req.str("emoji"), ts);
   emitMessage(chat, req.str("id"), false, false);
 }
@@ -164,27 +129,43 @@ void Client::sendReaction(const JsonIn& req) {
 void Client::deleteMessage(const JsonIn& req) {
   const std::string chat = req.str("chat");
   const std::string id = req.str("id");
-  if (req.boolean("forEveryone")) {
+  // Ours, still in the outbox and not sent: nothing of it reached anyone -
+  // whichever delete it is, it only goes here (and its upload stops).
+  bool unsent = false;
+  if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
+    unsent = true;
+    cancelTransfer(chat, id);
+  }
+  const wa::WAMessageKey key = keyOf(chat, id, keyFor(req, chat));
+  const std::string to = key.remoteJid.empty() ? chat : key.remoteJid;
+  if (req.boolean("forEveryone") && !unsent) {
     auto s = socket();
     wa::utils::AnyMessageContent content;
-    content.deleteKey = keyFor(req, chat);
-    s->sendMessage(chat, content);
+    content.deleteKey = key;
+    s->sendMessage(to, content);
     store_->markDeleted(chat, id);
     emitMessage(chat, id, false, false);
   } else {
-    // "Delete for me": synced to our other devices through app state.
-    try {
-      auto s = socket();
-      wa::utils::ChatModification mod;
-      wa::utils::ChatModification::DeleteForMe d;
-      d.key = keyFor(req, chat);
-      d.timestamp = req.num("ts");
-      mod.deleteForMe = d;
-      s->chatModify(mod, chat);
-    } catch (const std::exception& e) {
-      wa::log::warn(std::string("delete for me not synced: ") + e.what());
+    // "Delete for me": synced to our other devices through app state - and
+    // the media with it (Sup: deleteMedia = true, as WhatsApp's own).
+    if (!unsent) {
+      try {
+        auto s = socket();
+        wa::utils::ChatModification mod;
+        wa::utils::ChatModification::DeleteForMe d;
+        d.key = key;
+        d.timestamp = req.num("ts");
+        d.deleteMedia = true;
+        mod.deleteForMe = d;
+        s->chatModify(mod, to);
+      } catch (const std::exception& e) {
+        wa::log::warn(std::string("delete for me not synced: ") + e.what());
+      }
     }
+    // The file downloaded for it goes too (not the app's own: a file it sent).
+    const std::string path = store_->mediaPath(chat, id);
     store_->deleteMessage(chat, id);
+    removeCachedMedia(path);
     Json j;
     j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", id).end();
     events_.push(j.take());
@@ -197,10 +178,12 @@ void Client::editMessage(const JsonIn& req) {
   const std::string chat = req.str("chat");
   wa::utils::AnyMessageContent content;
   content.text = req.str("text");
-  wa::WAMessageKey k = keyFor(req, chat);
+  wa::WAMessageKey fallback = keyFor(req, chat);
+  fallback.fromMe = true;
+  wa::WAMessageKey k = keyOf(chat, req.str("id"), fallback);
   k.fromMe = true;
   content.edit = k;
-  s->sendMessage(chat, content);
+  s->sendMessage(k.remoteJid.empty() ? chat : k.remoteJid, content);
   std::vector<std::string> replies;  // they quote the new text now
   store_->editMessage(chat, req.str("id"), kind::Text, req.str("text"), &replies);
   emitMessage(chat, req.str("id"), false, false);
@@ -217,46 +200,72 @@ void Client::forwardMessages(const JsonIn& req) {
     if (!msg) continue;
     wa::utils::AnyMessageContent content;
     content.forward = *msg;
-    storeOwn(s->sendMessage(to, content));
+    // The server's clock, as every send of ours (Sup sendNow): stored first
+    // by the echo or by storeOwn, the time is the same.
+    wa::socket::SendMessageOptions o;
+    o.timestampSec = serverNow();
+    storeOwn(s->sendMessage(to, content, o));
   }
 }
 
+// Read here at once; the receipts go now when connected, and are owed
+// otherwise (or when they could not go): sent at the next open, or with the
+// next read of the chat (Sup Messenger::markRead: read_ts advances only
+// once readMessages worked). They go with the keys the messages came with -
+// LID or phone number as the sender addressed them.
 void Client::markRead(const std::string& chat) {
-  const int count = store_->unreadCount(chat);
-  const std::vector<MessageRef> unread = store_->takeUnread(chat, 200);
+  store_->clearUnread(chat);
   emitChat(chat);
-  if (unread.empty()) {
-    if (count == 0) return;
-    // Unread by the count from history (or "marked unread" on the phone),
-    // without messages of ours to send receipts for: mark the chat read
-    // through app state, which the phone follows too.
-    auto s = socket();
+  std::shared_ptr<Socket> s;
+  {
+    std::lock_guard<std::mutex> lk(sockMtx_);
+    if (sock_ && open_) s = sock_;
+  }
+  if (!s) return;
+  try {
+    sendOwed(*s, chat);
+  } catch (const std::exception& e) {
+    wa::log::warn(std::string("read receipts kept for later: ") + e.what());
+  }
+}
+
+void Client::sendOwed(Socket& s, const std::string& chat) {
+  bool appState = false;
+  for (const Store::OwedChat& o : store_->owedChats())
+    if (o.chat == chat) appState = o.appState;
+  const std::vector<Store::Owed> owed = store_->owedReceipts(chat, 200);
+  if (!owed.empty()) {
+    const bool group = wa::binary::isJidGroup(chat);
+    std::vector<wa::WAMessageKey> keys;
+    std::vector<std::string> ids;
+    for (const Store::Owed& o : owed) {
+      wa::WAMessageKey fallback;
+      fallback.remoteJid = chat;
+      fallback.id = o.id;
+      if (group) fallback.participant = o.sender;
+      wa::WAMessageKey k = act::storedKey(o.proto, fallback);
+      k.fromMe = false;
+      keys.push_back(std::move(k));
+      ids.push_back(o.id);
+    }
+    s.readMessages(keys);
+    store_->receiptsSent(chat, ids);
+  }
+  if (appState) {
+    // Unread by the count from history with no message here, or "marked
+    // unread" on the phone: the chat is read through app state, which the
+    // phone follows too.
     wa::utils::ChatModification mod;
     mod.markRead = true;
     if (auto last = store_->lastMessage(chat)) {
       wa::utils::LastMessage lm;
-      lm.key.remoteJid = chat;
-      lm.key.id = last->id;
-      lm.key.fromMe = last->fromMe;
-      if (!last->fromMe && chat.find("@g.us") != std::string::npos) lm.key.participant = last->sender;
+      lm.key = keyOf(chat, last->id, lastKey(chat, *last));
       lm.messageTimestamp = last->ts;
       mod.lastMessages.push_back(lm);
     }
-    s->chatModify(mod, chat);
-    return;
+    s.chatModify(mod, chat);
+    store_->appStateReadSent(chat);
   }
-  auto s = socket();
-  std::vector<wa::WAMessageKey> keys;
-  const bool group = chat.find("@g.us") != std::string::npos;
-  for (const MessageRef& r : unread) {
-    wa::WAMessageKey k;
-    k.remoteJid = chat;
-    k.id = r.id;
-    k.fromMe = false;
-    if (group) k.participant = r.sender;
-    keys.push_back(std::move(k));
-  }
-  s->readMessages(keys);
 }
 
 void Client::sendPresence(const std::string& chat, const std::string& state) {
@@ -299,10 +308,7 @@ void Client::modifyChat(const JsonIn& req) {
   wa::utils::ChatModification mod;
   if (auto last = store_->lastMessage(chat)) {
     wa::utils::LastMessage lm;
-    lm.key.remoteJid = chat;
-    lm.key.id = last->id;
-    lm.key.fromMe = last->fromMe;
-    if (!last->fromMe && chat.find("@g.us") != std::string::npos) lm.key.participant = last->sender;
+    lm.key = keyOf(chat, last->id, lastKey(chat, *last));
     lm.messageTimestamp = last->ts;
     mod.lastMessages.push_back(lm);
   }
@@ -330,14 +336,95 @@ void Client::modifyChat(const JsonIn& req) {
   s->chatModify(mod, chat);
   if (mod.deleteChat) {
     store_->deleteChat(chat);
+    removeChatMedia(chat);  // actions: the chat's downloads go with it
     Json j;
     j.obj().kv("type", "chat_delete").kv("chat", chat).end();
     events_.push(j.take());
     return;
   }
-  if (mod.clear) store_->clearChat(chat);
+  if (mod.clear) {
+    store_->clearChat(chat);
+    removeChatMedia(chat);
+  }
   store_->upsertChat(p);
   emitChat(chat);
 }
+
+// ============================================================ actions
+
+// A person's about (fetchStatus: WhatsApp's status text and when it was
+// set), or a group's description and creation (Sup Messenger::fetchProfile).
+std::string Client::about(const std::string& jid) {
+  auto s = socket();
+  std::string text;
+  int64_t setAt = 0;
+  if (wa::binary::isJidGroup(jid)) {
+    const wa::GroupMetadata g = s->groupMetadata(jid);
+    text = g.desc.value_or("");
+    setAt = g.creation.value_or(0);
+  } else {
+    const std::vector<wa::socket::USyncResultItem> r = s->fetchStatus({jid});
+    if (!r.empty() && r[0].status) {
+      // "" when hidden by the person's privacy settings.
+      text = r[0].status->status.value_or("");
+      setAt = r[0].status->setAt;
+      ContactPatch c;
+      c.jid = normalize(jid);
+      c.status = text;  // the contact card shows it next time without asking
+      store_->upsertContact(c);
+    }
+  }
+  Json j;
+  j.obj().kv("about", text).kv("setAt", setAt).end();
+  return j.take();
+}
+
+// Our own profile (Sup Messenger::updateProfile): the name (an app-state
+// push-name patch), the about, the picture (centre-cropped to 640x640 by
+// BaileysCPP) or none. The app hears of it as for anyone: "me" with the new
+// name, "avatar" for our picture.
+void Client::updateProfile(const JsonIn& req) {
+  auto s = socket();
+  const std::optional<wa::auth::Me> me = s->user();
+  if (!me) throw std::runtime_error("not logged in");
+  const std::string jid = wa::binary::jidNormalizedUser(me->id);
+  auto pictureChanged = [&] {
+    std::error_code ec;
+    for (const char* suffix : {".jpg", "_full.jpg", ".none"}) fs::remove(fileIn(dataDir_ / "avatars", safeFileName(jid) + suffix), ec);
+    Json j;
+    j.obj().kv("type", "avatar").kv("jid", jid).end();
+    events_.push(j.take());
+  };
+  if (req.has("name")) {
+    const std::string name = req.str("name");
+    if (name.empty()) throw std::runtime_error("the name cannot be empty");
+    s->updateProfileName(name);
+    {
+      std::lock_guard<std::mutex> lk(selfMtx_);
+      ownName_ = name;
+    }
+    events_.push(std::string(R"({"type":"me","me":)") + this->me() + "}");
+  } else if (req.has("about")) {
+    const std::string text = req.str("about");
+    s->updateProfileStatus(text);
+    ContactPatch c;
+    c.jid = jid;
+    c.status = text;
+    store_->upsertContact(c);
+  } else if (req.has("photo")) {
+    const std::string path = pathToUtf8(pathFromUtf8(req.str("photo")));
+    std::error_code ec;
+    if (!fs::is_regular_file(pathFromUtf8(path), ec)) throw std::runtime_error("cannot read the picture");
+    s->updateProfilePicture(jid, wa::utils::MediaInput::fromFile(path));
+    pictureChanged();
+  } else if (req.boolean("removePhoto")) {
+    s->removeProfilePicture(jid);
+    pictureChanged();
+  } else {
+    throw std::runtime_error("nothing to change: name, about, photo or removePhoto");
+  }
+}
+
+std::string Client::stickers(int limit) { return store_->stickersJson(limit); }
 
 }  // namespace wacore

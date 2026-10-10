@@ -251,6 +251,21 @@ void WaClient::deliver(const QJsonObject &e)
                                                : QString()));
         Q_EMIT historySynced(e);
     }
+    deliverActions(type, e);
+}
+
+// ----- события этапа «действия» -----
+
+void WaClient::deliverActions(const QString &type, const QJsonObject &e)
+{
+    if (type == QLatin1String("progress")) {
+        Q_EMIT transferProgress(json::str(e, "chat"), json::str(e, "id"), json::num(e, "done"), json::num(e, "total"));
+    } else if (type == QLatin1String("stickers")) {
+        Q_EMIT stickersChanged();
+    } else if (type == QLatin1String("presence") && json::has(e, "online")) {
+        // В дополнение к presenceChanged: сколько участников группы в сети.
+        Q_EMIT groupOnlineChanged(json::str(e, "chat"), int(json::num(e, "online")));
+    }
 }
 
 // ----- вызовы: общая часть -----
@@ -594,8 +609,10 @@ void WaClient::prefetchMedia(const QString &chat, const QString &id, const Alive
 {
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
+    // Само качающееся телефон о повторной выгрузке не просит (Sup): истёкшая
+    // ссылка - отказ сразу, без запроса; просит только нажатие (downloadMedia).
     post(PrefetchLane, ctx, done, alive, bufferJob([ch, i](wa_client *c, int *len) {
-        return core().wa_download_media(c, ch.constData(), i.constData(), len);
+        return core().wa_download_media_ex(c, ch.constData(), i.constData(), WA_DL_NO_REUPLOAD, len);
     }));
 }
 
@@ -661,6 +678,68 @@ void WaClient::openStream(const QString &chat, const QString &id, QObject *ctx, 
             else
                 closeSource(source);
         });
+    });
+}
+
+// ----- действия (actions): очередь отправки, передачи, профиль, стикеры -----
+
+void WaClient::resend(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callInt(ActionLane, ctx, done, [ch, i](wa_client *c) { return core().wa_resend(c, ch.constData(), i.constData()); });
+}
+
+void WaClient::cancelTransfer(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray ch = chat.toUtf8();
+    const QByteArray i = id.toUtf8();
+    callInt(ActionLane, ctx, done, [ch, i](wa_client *c) {
+        return core().wa_cancel_transfer(c, ch.constData(), i.constData());
+    });
+}
+
+void WaClient::sendSticker(const QString &chat, const QString &path, const QString &quotedId,
+                           QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("chat"), chat);
+    q.insert(QStringLiteral("path"), path);
+    q.insert(QStringLiteral("quotedId"), quotedId);
+    const QByteArray r = json::compact(q);
+    // Копия файла и строка «ещё не ушло» - быстро; выгружает ядро само.
+    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_sticker(c, r.constData(), len); });
+}
+
+void WaClient::getStickers(int limit, QObject *ctx, const ReplyHandler &done)
+{
+    QJsonObject q;
+    q.insert(QStringLiteral("limit"), limit);
+    const QByteArray query = json::compact(q);
+    callBuffer(QueryLane, ctx, done, [query](wa_client *c, int *len) {
+        return core().wa_get_stickers(c, query.constData(), len);
+    });
+}
+
+void WaClient::getAbout(const QString &jid, QObject *ctx, const ReplyHandler &done)
+{
+    // Запрос к серверу, как у аватарок (Sup: тот же поток профилей).
+    const QByteArray j = jid.toUtf8();
+    callBuffer(AvatarLane, ctx, done, [j](wa_client *c, int *len) { return core().wa_get_about(c, j.constData(), len); });
+}
+
+void WaClient::updateProfile(const QJsonObject &request, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray r = json::compact(request);
+    callInt(UploadLane, ctx, done, [r](wa_client *c) { return core().wa_update_profile(c, r.constData()); });
+}
+
+void WaClient::cachedProfilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done)
+{
+    const QByteArray j = jid.toUtf8();
+    const int flags = WA_PIC_CACHED | (full ? WA_PIC_FULL : 0);
+    callBuffer(QueryLane, ctx, done, [j, flags](wa_client *c, int *len) {
+        return core().wa_profile_picture_ex(c, j.constData(), flags, len);
     });
 }
 

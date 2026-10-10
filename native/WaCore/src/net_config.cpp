@@ -7,6 +7,7 @@
 #include <mutex>
 
 #include "threading_alt.h"  // native/mbedtls: wa_mbedtls_threading_init
+#include "utils/http.h"     // closeIdleConnections
 #include "wa_roots_pem.h"
 
 namespace wacore::net {
@@ -67,8 +68,12 @@ const std::string& embeddedRootsPem() {
 }
 
 void setProxyUrl(std::string url) {
-  std::lock_guard<std::mutex> lk(gMutex);
-  gProxyUrl = std::move(url);
+  {
+    std::lock_guard<std::mutex> lk(gMutex);
+    gProxyUrl = std::move(url);
+  }
+  // actions: the HTTP connections kept for reuse went through the old proxy.
+  wa::utils::closeIdleConnections();
 }
 
 std::string proxyUrl() {
@@ -120,7 +125,11 @@ std::string makeProxyUrl(const std::string& scheme, const std::string& host, int
   return url + ":" + std::to_string(port);
 }
 
-void setTlsBackend(TlsBackend backend) { gBackend = backend; }
+void setTlsBackend(TlsBackend backend) {
+  gBackend = backend;
+  // actions: the kept connections are the other TLS stack's.
+  wa::utils::closeIdleConnections();
+}
 TlsBackend tlsBackend() { return gBackend; }
 
 std::string lastTlsSession() {

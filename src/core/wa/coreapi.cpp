@@ -24,6 +24,7 @@ bool loadCore(QString *error)
 #ifdef WA_CORE_IMPORT
 #define WA_CORE_BIND(name) g_api.name = &::name;
     WA_CORE_FUNCTIONS(WA_CORE_BIND)
+    WA_CORE_ACTIONS_FUNCTIONS(WA_CORE_BIND)
 #undef WA_CORE_BIND
     Q_UNUSED(error);
 #else
@@ -43,6 +44,7 @@ bool loadCore(QString *error)
     g_api.name = reinterpret_cast<decltype(&::name)>(GetProcAddress(module, #name)); \
     if (!g_api.name) missing.append(QLatin1String(#name));
     WA_CORE_FUNCTIONS(WA_CORE_BIND)
+    WA_CORE_ACTIONS_FUNCTIONS(WA_CORE_BIND)
 #undef WA_CORE_BIND
     if (!missing.isEmpty()) {
         // Старое ядро в пакете: без любой из функций половина приложения
