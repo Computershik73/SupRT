@@ -81,7 +81,9 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   `/installlaunch` и окно средства развёртывания, которое ничего другого не
   умеет, — сначала удаляет установленное приложение с тем же
   PhoneProductId, а с ним и `LocalState` (`DeployApplication` в
-  `Microsoft.Phone.Tools.Deploy.dll`).
+  `Microsoft.Phone.Tools.Deploy.dll`), и лишь потом ставит зависимости,
+  прогоняет crossgen и ставит пакет: не удалось что-то из этого — на
+  телефоне нет ни приложения, ни данных.
 - Пакет для Windows 10 подписан `WhatsApp_TemporaryKey.pfx` (CN=Computershik),
   пакет для 8.1 — **нарочно не подписан** (как у EchoHelper и как по
   умолчанию для Windows Phone). Средство развёртывания 8.1 (окно AppDeploy и
@@ -98,9 +100,10 @@ pimpl), определение в `app` (пример EchoHelper: `core/net/sock
   средство распаковывает пакет (`makeappx unpack`), прогоняет crossgen и
   ставит свою перепаковку (`makeappx pack`, без подписи). Ещё два его
   обычая: зависимость (VCLibs) — первый `*.appx` с её именем и версией не
-  ниже в папке пакета и её подпапках, без оглядки на архитектуру, а не
-  найденная тихо выпадает (телефон потом отказывает); crossgen берёт
-  настройки из `WindowsPhoneApp\v8.1\Tools\MDILXapCompile`.
+  ниже, без оглядки на архитектуру: в папке пакета и её подпапках, потом во
+  всём SDK `WindowsPhoneApp\v8.1`; не найденная нигде тихо выпадает
+  (телефон потом отказывает); crossgen берёт настройки из
+  `WindowsPhoneApp\v8.1\Tools\MDILXapCompile`.
   `tools\check-wp81-deploy.ps1` повторяет без телефона всё, что средство
   делает на компьютере: манифест, подпись тем же вызовом, зависимости,
   crossgen и перепаковку; `build-all.cmd` запускает его после сборки для 8.1.

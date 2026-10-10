@@ -19,9 +19,9 @@
 
   Пакет - тот же, что у C#-приложения (ru.computershik.whatsappwp,
   PhoneProductId 7b3e6a12-...), с версией выше: обновление на месте
-  (AppDeployCmd /update) сохраняет LocalState\wa - вход и переписку.
-  Установка (/install, /installlaunch и окно средства развёртывания)
-  сначала удаляет прежнее приложение - вместе с ними.
+  (AppDeployCmd /update, /updatelaunch) сохраняет LocalState\wa - вход
+  и переписку. Установка (/install, /installlaunch и окно средства
+  развёртывания) сначала удаляет прежнее приложение - вместе с ними.
 -->
 <Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
