@@ -232,7 +232,13 @@ public:
     void loginShown();
     void reloadChats();
     // Чат для страницы чата; отпускает её код (close() и deleteLater()).
+    // Чат LID, слитый в номер, открывается номером (chatFor).
     ChatSession *openChat(const QString &jid);
+    // ui1: чат, которым стал jid (LID, слитый в номер: WaClient::chatMerged),
+    // или сам jid. Страницы, оставшиеся в «назад» с LID (сведения, фото,
+    // медиа чата над чатом LID), при возврате открывают номер, а не пустой
+    // чат с цифрами LID.
+    QString chatFor(const QString &jid) const;
     // Фото, которое само не скачалось (старое: с CDN удалено, телефон заново
     // не выложил), до перезапуска само больше не качается - иначе каждый
     // вход в чат снова просит телефон о каждом. Нажатие на фото - пробует.
@@ -267,7 +273,10 @@ public:
     void setActive(bool active);
     // Приложение впереди: видно и активно.
     bool foreground() const { return visible_ && active_; }
-    void setActiveChat(const QString &jid);
+    // Чат на экране - параметр перехода страницы чата как есть: «jid» или
+    // «jid\nid» (открыт у сообщения); запоминается сам чат (и LID, слитый в
+    // номер, - номером), иначе чат перед глазами не узнавался бы.
+    void setActiveChat(const QString &parameter);
     QString activeChat() const { return activeChat_; }
     // Ядру - впереди ли приложение и можно ли показывать «в сети» (после
     // смены настройки - сразу).
@@ -454,6 +463,7 @@ private:
     // ===== ui1 =====
     void onStorage(const QString &error);
     QString storageText_;
+    QHash<QString, QString> merged_;    // чат LID -> номер, в который слит
     // ===== /ui1 =====
 };
 

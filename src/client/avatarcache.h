@@ -43,6 +43,14 @@ public:
     // Путь к файлу аватарки или пусто, пока он не известен (или его нет).
     // Первый вызов для jid ставит его в очередь.
     QString path(const QString &jid);
+    // ui1: путь, если уже известен, - без запроса (строки, для которых
+    // спрашивать не стоит: тысячный участник большой группы).
+    QString known(const QString &jid) const;
+    // ui1: о jid уже спрашивали (в очереди, в пути, известен или не вышло).
+    bool contains(const QString &jid) const { return entries_.contains(jid); }
+    // ui1: ещё не начатые запросы этих jid - прочь (страница, которой они
+    // были нужны, ушла); спросятся снова при следующем path().
+    void dropQueued(const QStringList &jids);
     void forget(const QString &jid);
     void retryFailed();
 

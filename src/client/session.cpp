@@ -154,6 +154,10 @@ WaSession::WaSession(QObject *parent)
     connect(client_, &WaClient::messageReceived, this, &WaSession::onMessage);
     // ui1
     connect(client_, &WaClient::storageChanged, this, &WaSession::onStorage);
+    connect(client_, &WaClient::chatMerged, this, [this](const QString &chat, const QString &into) {
+        if (!chat.isEmpty() && !into.isEmpty() && chat != into)
+            merged_.insert(chat, into);
+    });
 }
 
 WaSession::~WaSession()
@@ -347,7 +351,7 @@ void WaSession::clearPhotoFailed(const QString &chat, const QString &id)
 
 MessageInfoView *WaSession::createMessageInfoView(const QString &chat, const QString &id)
 {
-    return new MessageInfoView(this, chat, id, this);
+    return new MessageInfoView(this, chatFor(chat), id, this);
 }
 
 SearchView *WaSession::createSearchView(const QString &query)
@@ -357,7 +361,7 @@ SearchView *WaSession::createSearchView(const QString &query)
 
 ChatMediaView *WaSession::createChatMediaView(const QString &chat)
 {
-    return new ChatMediaView(this, chat, this);
+    return new ChatMediaView(this, chatFor(chat), this);
 }
 
 bool WaSession::contactsHint() const
@@ -439,7 +443,20 @@ ChatSession *WaSession::openChat(const QString &jid)
 {
     // Ребёнок сессии - чтобы не пережить выход, если страница не успела
     // отпустить; обычно его удаляет страница (deleteLater).
-    return new ChatSession(this, jid, this);
+    return new ChatSession(this, chatFor(jid), this);
+}
+
+QString WaSession::chatFor(const QString &jid) const
+{
+    // Цепочка короткая (LID -> номер); предел - на случай петли в данных.
+    QString at = jid;
+    for (int i = 0; i < 4; ++i) {
+        const QHash<QString, QString>::const_iterator it = merged_.constFind(at);
+        if (it == merged_.constEnd())
+            break;
+        at = it.value();
+    }
+    return at;
 }
 
 bool WaSession::photoFailed(const QString &chat, const QString &id) const
@@ -517,7 +534,7 @@ SettingsView *WaSession::createSettingsView()
 
 ChatInfoView *WaSession::createChatInfoView(const QString &jid)
 {
-    return new ChatInfoView(this, jid, this);
+    return new ChatInfoView(this, chatFor(jid), this);
 }
 
 NewChatView *WaSession::createNewChatView()
@@ -537,7 +554,7 @@ LogView *WaSession::createLogView()
 
 MediaView *WaSession::createMediaView(const QString &chat, const QString &id)
 {
-    return new MediaView(client_, chat, id, this);
+    return new MediaView(client_, chat.isEmpty() ? chat : chatFor(chat), id, this);
 }
 
 // ----- что на экране: уведомления, «в сети», «прочитано» -----
@@ -577,9 +594,12 @@ void WaSession::networkUp()
     client_->networkUp();
 }
 
-void WaSession::setActiveChat(const QString &jid)
+void WaSession::setActiveChat(const QString &parameter)
 {
-    activeChat_ = jid;
+    // ui1: «jid\nid» - открыт у сообщения; на экране - сам чат.
+    const int split = parameter.indexOf(QLatin1Char('\n'));
+    const QString jid = split >= 0 ? parameter.left(split) : parameter;
+    activeChat_ = jid.isEmpty() ? jid : chatFor(jid);
 }
 
 void WaSession::setTypingTimeout(int ms)
@@ -1072,6 +1092,7 @@ void WaSession::onLoggedOut()
     pendingOrder_.clear();
     notified_.clear();
     known_.clear();
+    merged_.clear();        // ui1: слияния LID - той учётной записи
     Q_EMIT notificationsCleared();
     clearTyping();
     photosFailed_.clear();

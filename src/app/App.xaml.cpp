@@ -292,7 +292,9 @@ Frame ^App::ensureFrame()
 
     // Что на экране - для решения об уведомлениях (App.ActiveChat и _visible
     // в C#): открытый чат по переходам кадра (уход со страницы чата, в том
-    // числе в его сведения, - уже не «открыт»), видимость - по окну.
+    // числе в его сведения, - уже не «открыт»), видимость - по окну. ui1:
+    // параметр страницы чата - «jid» или «jid\nid» (открыт у сообщения), чат
+    // из него берёт сессия (setActiveChat).
     frame->Navigated += ref new NavigatedEventHandler([](Object ^, NavigationEventArgs ^e) {
         wa::WaSession *s = session();
         if (s == nullptr)

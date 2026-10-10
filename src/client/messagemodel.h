@@ -35,9 +35,12 @@
 // чата - честный сброс: её и так показывают с конца.
 //
 // ===== ui1 (перенос из Sup: messagemodel.cpp, messageview.cpp) =====
-// Порядок - как у хранилища ядра: по времени, при равном - по id
-// (ORDER BY ts, id; Sup before()): живое сообщение встаёт туда же, где оно
-// окажется после перечитывания, и соседи одной секунды не меняются местами.
+// Порядок - как у хранилища ядра: по времени, при равном - по приходу (seq
+// ядра - rowid строки хранилища; ORDER BY ts, rowid, как у Sup ORDER BY
+// m.ts, m.id с целым id): живое сообщение встаёт туда же, где оно окажется
+// после перечитывания, и соседи одной секунды стоят в том порядке, в каком
+// пришли, а не по случайному id WhatsApp. Строка без seq (неизвестно, когда
+// пришла) встаёт после соседей своей секунды - как живое новое.
 //
 // Альбом (поле album ядра): подряд идущие строки с одним album и одним
 // fromMe - один пузырь в первой (albumIds - её и следующих, сетка до 4 и
@@ -126,6 +129,7 @@ struct MessageRow {
     QString sendError;      // код отказа сервера («463»), status тогда 0
     bool quotedFromMe;      // цитата нашего сообщения (quoted.fromMe ядра)
     QString quotedSender;   // jid автора цитаты (пусто - не назван)
+    qint64 seq;             // порядок прихода в хранилище (rowid); 0 - не сказан
     // страничное, без смены version
     bool failed;            // вложение не скачалось - «повторить»
     bool flash;             // к этой строке перешли - вспышка
@@ -161,12 +165,17 @@ struct MessageRow {
     QString quoteAuthor() const;
     // ui1: альбом в несколько строк, первая (рисует сетку).
     bool albumLead() const { return albumIds.size() > 1; }
-    // ui1: отправка отклонена сервером.
-    bool sendFailed() const { return fromMe && status == 0 && !isSystem(); }
+    // ui1: отправка не удалась (отказ сервера или ядро не смогло отправить:
+    // status 0, sendError) - пузырь «не отправлено», в меню «повторить».
+    bool sendFailed() const { return fromMe && status == 0 && !isSystem() && kind != QLatin1String("deleted"); }
 };
 
-// ui1: порядок строк - как у хранилища ядра (ts, потом id).
+// ui1: порядок строк - как у хранилища ядра (ts, потом seq - по приходу);
+// строка без seq - после строк своей секунды.
 bool messageBefore(const MessageRow &a, const MessageRow &b);
+// Голосовое или аудио Opus (ptt, ogg): системный проигрыватель ни на 8.1, ни
+// на «десятке» его не играет - играется WAV ядра (wa_voice_wav).
+bool opusAudio(const QString &kind, const QString &mime);
 
 class MessageModel : public QAbstractListModel
 {
@@ -248,6 +257,27 @@ public:
     void setAvatars(AvatarCache *avatars);
     // Признаки соседства вокруг строки row (альбом, день, имя, аватарка).
     void refreshAround(int row);
+    // Строка, которая рисует сообщение id: у альбома - его первая (ведомые -
+    // пустые строки высотой 0, к ним не прокрутить и не мигнуть). Пусто - нет.
+    QString leadOf(const QString &id) const;
+
+    // Ширина пузыря (Sup messageview: maxText = w*3/4 - pad - indent).
+    // Пузырь не шире четырёх пятых окна, на телефоне ~300 точек, на широком
+    // окне стола - не больше kMaxBubble.
+    static double maxBubbleWidth(double pageWidth);
+    // Чужой пузырь группы стоит правее, за колонкой аватарки автора: на её
+    // отступ (kAvatarIndent) он и уже, иначе фото и альбомы шириной в пузырь
+    // обрезало бы справа (400 точек телефона - место под пузырь 296).
+    static double bubbleWidth(double maxWidth, bool groupOther);
+    enum {
+        kMinBubble = 240,
+        kMaxBubble = 520,
+        kSideMargin = 12,       // пузырь от края окна
+        kFarMargin = 48,        // и от другого края
+        kAvatarColumn = 52,     // колонка аватарки чужих пузырей группы
+        kAvatarGap = 4,         // пузырь от колонки аватарки
+        kAvatarIndent = kAvatarColumn + kAvatarGap - kSideMargin
+    };
     // ===== /ui1 =====
 
 Q_SIGNALS:

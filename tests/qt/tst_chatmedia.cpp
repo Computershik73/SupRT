@@ -5,7 +5,9 @@
 //     loadUntil / loadAll;
 //   * client/chatmediaview - вкладка читается, когда её показали; нажатие:
 //     фото и видео - просмотр, ссылка - браузер, документ - скачать (кольцо,
-//     «не скачалось») и открыть;
+//     «не скачалось») и открыть, голосовое Opus - WAV ядра (система Opus не
+//     играет), музыка - файлом;
+//   * одна секунда - по приходу (seq, как хранилище ядра): альбом по порядку;
 //   * client/mediaview, просмотр медиа чата - кто и когда, «2 из 3», шаги,
 //     видео - превью и «смотреть», «повторить», ответ для ушедшего с экрана
 //     не показывается; один файл без чата; имя для «сохранить».
@@ -98,10 +100,12 @@ private Q_SLOTS:
     void liveEvents();
     void loadUntilAndAll();
     void emptyThenFilled();
+    void liveSameSecondBySeq();
 
     void viewTabsLoadWhenShown();
     void viewOpens();
     void viewDocumentFails();
+    void viewVoiceAsWav();
 
     void galleryStepsAndCounter();
     void galleryRetry();
@@ -461,6 +465,31 @@ void TestChatMedia::viewOpens()
     QCOMPARE(fake::count("wa_download_media"), 1);
 }
 
+void TestChatMedia::liveSameSecondBySeq()
+{
+    // Строки от новых к старым: в одной секунде новее - то, что пришло позже
+    // (seq), а не «больший» случайный id; без seq - новее всех своей секунды.
+    ChatMediaModel model(session_->client(), chat(), QStringLiteral("photos"));
+    QJsonObject a = item(QStringLiteral("3EB0FF"), QStringLiteral("image"), kBase + 5);
+    a.insert(QStringLiteral("seq"), 10.0);
+    QJsonObject old = item(QStringLiteral("ZZOLD"), QStringLiteral("image"), kBase);
+    old.insert(QStringLiteral("seq"), 2.0);
+    fake::answer("wa_get_chat_media", QString(), QJsonArray() << a << old);
+    model.load();
+    QTRY_COMPARE(model.count(), 2);
+    QJsonObject b = item(QStringLiteral("3EB000"), QStringLiteral("image"), kBase + 5);
+    b.insert(QStringLiteral("seq"), 11.0);
+    push(messageEvent(QStringLiteral("message"), b));
+    QCOMPARE(model.at(0).id, QStringLiteral("3EB000"));       // пришло позже - выше
+    QJsonObject early = item(QStringLiteral("BAE5FF"), QStringLiteral("image"), kBase + 5);
+    early.insert(QStringLiteral("seq"), 9.0);
+    push(messageEvent(QStringLiteral("message"), early));
+    QCOMPARE(model.at(2).id, QStringLiteral("BAE5FF"));       // раньше 3EB0FF - ниже его
+    push(messageEvent(QStringLiteral("message"), item(QStringLiteral("000000"), QStringLiteral("image"), kBase + 5)));
+    QCOMPARE(model.at(0).id, QStringLiteral("000000"));
+    QCOMPARE(model.at(4).id, QStringLiteral("ZZOLD"));
+}
+
 void TestChatMedia::viewDocumentFails()
 {
     QScopedPointer<ChatMediaView> view(session_->createChatMediaView(chat()));
@@ -481,6 +510,44 @@ void TestChatMedia::viewDocumentFails()
     view->open(ChatMediaView::FilesTab, QStringLiteral("D1"));
     QVERIFY(!view->files()->at(0).failed);
     QTRY_COMPARE(view->files()->at(0).path, QStringLiteral("C:\\wa\\d1.pdf"));
+}
+
+void TestChatMedia::viewVoiceAsWav()
+{
+    // «аудио»: голосовое (ptt, Ogg/Opus) системе не отдать - ни 8.1, ни
+    // «десятка» его не играют: отдаётся WAV ядра (wa_voice_wav), как
+    // проигрывателю чата; строка - по-прежнему без файла (WAV - не он).
+    QScopedPointer<ChatMediaView> view(session_->createChatMediaView(chat()));
+    QJsonObject voiceMedia;
+    voiceMedia.insert(QStringLiteral("mime"), QStringLiteral("audio/ogg; codecs=opus"));
+    QJsonObject musicMedia;
+    musicMedia.insert(QStringLiteral("mime"), QStringLiteral("audio/mpeg"));
+    fake::answer("wa_get_chat_media", QString(),
+                 QJsonArray() << withMedia(item(QStringLiteral("V1"), QStringLiteral("ptt"), kBase + 1), voiceMedia)
+                              << withMedia(item(QStringLiteral("A1"), QStringLiteral("audio"), kBase), musicMedia));
+    view->activate(ChatMediaView::AudioTab);
+    QTRY_COMPARE(view->audio()->count(), 2);
+    QSignalSpy document(view.data(), SIGNAL(documentReady(QString)));
+    fake::answer("wa_voice_wav", QString(), QByteArray("C:\\wa\\media\\v1.wav"));
+    view->open(ChatMediaView::AudioTab, QStringLiteral("V1"));
+    QTRY_COMPARE(document.count(), 1);
+    QCOMPARE(document.at(0).at(0).toString(), QStringLiteral("C:\\wa\\media\\v1.wav"));
+    QCOMPARE(fake::lastCall("wa_voice_wav"), chat() + QStringLiteral("	V1"));
+    QCOMPARE(fake::count("wa_download_media"), 0);
+    QCOMPARE(view->audio()->find(QStringLiteral("V1"))->path, QString());
+    // Музыка (mp3) - файлом, как документ.
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\a1.mp3"));
+    view->open(ChatMediaView::AudioTab, QStringLiteral("A1"));
+    QTRY_COMPARE(document.count(), 2);
+    QCOMPARE(document.at(1).at(0).toString(), QStringLiteral("C:\\wa\\media\\a1.mp3"));
+    QCOMPARE(fake::count("wa_voice_wav"), 1);
+    // WAV не вышел - «Не воспроизвести».
+    QSignalSpy failed(view.data(), SIGNAL(failed(QString,QString)));
+    fake::fail("wa_voice_wav", QString(), QStringLiteral("not an opus file"));
+    view->open(ChatMediaView::AudioTab, QStringLiteral("V1"));
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Не воспроизвести"));
+    QVERIFY(view->audio()->find(QStringLiteral("V1"))->failed);
 }
 
 // ----- просмотр медиа чата -----
@@ -516,9 +583,12 @@ void TestChatMedia::galleryStepsAndCounter()
     QVERIFY(!view->canRetry());
 
     // Видео: превью и «смотреть», не качается.
+    QCOMPARE(view->backParameter(), chat() + QStringLiteral("\nP3"));
     view->stepOlder();
     QCOMPARE(shown.count(), 1);
     QCOMPARE(view->id(), QStringLiteral("V2"));
+    // «смотреть» -> VideoPage -> «назад»: просмотр открывается здесь же, у V2.
+    QCOMPARE(view->backParameter(), chat() + QStringLiteral("\nV2"));
     QVERIFY(view->videoShown());
     QVERIFY(!view->waiting());
     QCOMPARE(view->stateGlyph(), QString());
@@ -639,6 +709,7 @@ void TestChatMedia::singleFile()
     QVERIFY(!view->canStepOlder());
     QVERIFY(!view->canStepNewer());
     QCOMPARE(view->counter(), QString());
+    QCOMPARE(view->backParameter(), QString());
     QCOMPARE(view->state(), int(MediaView::Done));
     QVERIFY(!view->canRetry());
     view->retry();

@@ -578,6 +578,47 @@ TEST(ActionsStore, PendingRowAndItsOutboxEntry) {
   EXPECT_FALSE(s.outboxRow(kA, "OUT2"));
 }
 
+// Files picked together (and quick texts) queued in one second go out in the
+// order they were queued, not in the order of their random ids.
+TEST(ActionsStore, OutboxGoesInTheOrderQueued) {
+  const fs::path dir = testDir();
+  Store s(dir / "store.db");
+  const fs::path file = dir / "photo.jpg";
+  writeBytes(file, "jpeg");
+  wacore::JsonIn req(R"({"kind":"image"})");
+  act::MediaAsk ask = act::mediaAsk(req);
+  ask.path = wacore::pathToUtf8(file);
+  auto queue = [&](const std::string& id, bool text) {
+    Store::OutboxRow out;
+    out.chat = kA;
+    out.id = id;
+    out.kind = text ? "text" : "image";
+    out.ts = 1800000000;
+    out.request = "{}";
+    if (text) s.putPending(act::pendingText(kA, id, 1800000000, "t", {}, "", false), "", out);
+    else s.putPending(act::pendingMedia(kA, id, 1800000000, ask, 4, "", false), ask.path, out);
+  };
+  for (const char* id : {"3EB0FF", "3EB000", "3EB0AA", "BAE500"}) queue(id, false);
+  queue("TZZ", true);
+  queue("TAA", true);
+  auto ids = [&](bool media) {
+    std::vector<std::string> out;
+    for (const Store::OutboxRow& r : s.outboxQueued(media, 10)) out.push_back(r.id);
+    return out;
+  };
+  EXPECT_EQ(ids(true), (std::vector<std::string>{"3EB0FF", "3EB000", "3EB0AA", "BAE500"}));
+  EXPECT_EQ(ids(false), (std::vector<std::string>{"TZZ", "TAA"}));
+  // Older seconds still first.
+  Store::OutboxRow early;
+  early.chat = kA;
+  early.id = "ZZZOLD";
+  early.kind = "image";
+  early.ts = 1700000000;
+  early.request = "{}";
+  s.putPending(act::pendingMedia(kA, "ZZZOLD", 1700000000, ask, 4, "", false), ask.path, early);
+  EXPECT_EQ(ids(true).front(), "ZZZOLD");
+}
+
 // A file of ours shows at once with its local file, which the echo does not
 // take away.
 TEST(ActionsStore, PendingMediaKeepsItsLocalFile) {

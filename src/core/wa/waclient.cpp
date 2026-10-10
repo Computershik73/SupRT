@@ -67,6 +67,7 @@ WaClient::WaClient(QObject *parent)
     lanes_[MediaLane] = new CallLane(QStringLiteral("wa-media"), 2);
     lanes_[PrefetchLane] = new CallLane(QStringLiteral("wa-prefetch"), 2);
     lanes_[AvatarLane] = new CallLane(QStringLiteral("wa-avatar"), 2);
+    lanes_[SendLane] = new CallLane(QStringLiteral("wa-send"), 1);
 }
 
 WaClient::~WaClient()
@@ -481,16 +482,18 @@ void WaClient::sendText(const QString &chat, const QString &text, const QString 
     q.insert(QStringLiteral("text"), text);
     q.insert(QStringLiteral("quotedId"), quotedId);
     const QByteArray request = json::compact(q);
-    callBuffer(ActionLane, ctx, done, [request](wa_client *c, int *len) {
+    // Строка «ещё не ушло» - и ответ (очередь отправки: по порядку, без сети).
+    callBuffer(SendLane, ctx, done, [request](wa_client *c, int *len) {
         return core().wa_send_text(c, request.constData(), len);
     });
 }
 
 void WaClient::sendMedia(const QJsonObject &request, QObject *ctx, const ReplyHandler &done)
 {
-    // Файл уходит на сервер внутри вызова: своя очередь, текст её не ждёт.
+    // Выгружает ядро само, потом: здесь - только строка «ещё не ушло», в
+    // очереди отправки по порядку с текстами.
     const QByteArray r = json::compact(request);
-    callBuffer(UploadLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_media(c, r.constData(), len); });
+    callBuffer(SendLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_media(c, r.constData(), len); });
 }
 
 void WaClient::react(const QString &chat, const QString &id, bool fromMe, const QString &sender,
@@ -698,7 +701,7 @@ void WaClient::resend(const QString &chat, const QString &id, QObject *ctx, cons
 {
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
-    callInt(ActionLane, ctx, done, [ch, i](wa_client *c) { return core().wa_resend(c, ch.constData(), i.constData()); });
+    callInt(SendLane, ctx, done, [ch, i](wa_client *c) { return core().wa_resend(c, ch.constData(), i.constData()); });
 }
 
 void WaClient::cancelTransfer(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
@@ -719,7 +722,8 @@ void WaClient::sendSticker(const QString &chat, const QString &path, const QStri
     q.insert(QStringLiteral("quotedId"), quotedId);
     const QByteArray r = json::compact(q);
     // Копия файла и строка «ещё не ушло» - быстро; выгружает ядро само.
-    callBuffer(ActionLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_sticker(c, r.constData(), len); });
+    // Очередь отправки: по порядку с текстами и вложениями.
+    callBuffer(SendLane, ctx, done, [r](wa_client *c, int *len) { return core().wa_send_sticker(c, r.constData(), len); });
 }
 
 void WaClient::getStickers(int limit, QObject *ctx, const ReplyHandler &done)

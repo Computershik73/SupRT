@@ -123,6 +123,10 @@ public:
     bool canStepNewer() const;
     // На экране видео: превью и «смотреть» (VideoPage).
     bool videoShown() const { return video_; }
+    // Параметр перехода PhotoPage, открывающий просмотр там, где он сейчас
+    // («чат\nid» того, что на экране): страница пишет его в свою запись
+    // «назад», уходя вперёд (VideoPage), - возврат не начинает с первого фото.
+    QString backParameter() const { return chat_.isEmpty() ? QString() : chat_ + QLatin1Char('\n') + id_; }
     int state() const { return state_; }
     bool canRetry() const { return state_ == Failed || state_ == NotLoaded; }
     QString stateGlyph() const;

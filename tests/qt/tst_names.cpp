@@ -21,7 +21,9 @@ private Q_SLOTS:
     void phoneIsNotAName();
     void me();
     void rememberedBeatsMe();
-    void lidDigitsAreNotAName();    // ui1
+    void lidDigitsAreNotAName();
+    void digitNamesAreNames();
+   // ui1
 };
 
 void TestNames::unknownIsPhone()
@@ -82,13 +84,34 @@ void TestNames::lidDigitsAreNotAName()
     text::Names::remember(lid, QStringLiteral("123456789012345"));
     QCOMPARE(text::Names::get(lid), QStringLiteral("123456789012345"));     // phone(), а не запомненное
     text::Names::remember(lid, QStringLiteral("Вера"));
-    text::Names::remember(lid, QStringLiteral("123 456-789"));
+    text::Names::remember(lid, QStringLiteral("123 456-789 012 345"));      // те же цифры, с пробелами
     QCOMPARE(text::Names::get(lid), QStringLiteral("Вера"));
-    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("+7 900")));
-    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("79001234567")));
-    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("Вера 2")));
-    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("  ")));
-    QVERIFY(!text::Names::looksLikeNumber(QString()));
+    const QString pn = QStringLiteral("79001234567@s.whatsapp.net");
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("+7 900"), pn));
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("79001234567"), pn));
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("79001234567"), QStringLiteral("79001234567:12@s.whatsapp.net")));
+    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("Вера 2"), pn));
+    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("  "), pn));
+    QVERIFY(!text::Names::looksLikeNumber(QString(), pn));
+}
+
+void TestNames::digitNamesAreNames()
+{
+    // Одни цифры - ещё не цифры LID: контакт «112», группа «2024» - имена
+    // (ревью ui1). Не имя - только цифры самого jid.
+    const QString contact = QStringLiteral("79005550112@s.whatsapp.net");
+    text::Names::remember(contact, QStringLiteral("112"));
+    QCOMPARE(text::Names::get(contact), QStringLiteral("112"));
+    const QString group = QStringLiteral("120363000000002024@g.us");
+    text::Names::remember(group, QStringLiteral("2024"));
+    QCOMPARE(text::Names::get(group), QStringLiteral("2024"));
+    text::Names::remember(group, QStringLiteral("120363000000002024"));    // id группы цифрами - не имя
+    QCOMPARE(text::Names::get(group), QStringLiteral("2024"));
+    const QString lid = QStringLiteral("98765432101234@lid");
+    text::Names::remember(lid, QStringLiteral("1414"));
+    QCOMPARE(text::Names::get(lid), QStringLiteral("1414"));
+    QVERIFY(!text::Names::looksLikeNumber(QStringLiteral("112"), contact));
+    QVERIFY(text::Names::looksLikeNumber(QStringLiteral("98765432101234"), lid));
 }
 
 QTEST_GUILESS_MAIN(TestNames)

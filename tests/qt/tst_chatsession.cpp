@@ -15,7 +15,11 @@
 //     обычно; устаревший ответ на старшие после перехода не вставляется;
 //   * вложение, которое не скачалось, - «повторить» в строке и снова по
 //     нажатию; голосовое - сыгранное и «0:12 / 0:45»; смайлы по группам и
-//     недавние; чат LID слит в номер - открыть заново.
+//     недавние; чат LID слит в номер - открыть заново;
+//   * ревью: отставшее окно не отмечает чат прочитанным (до последних);
+//     слитый в открытый номер LID - перечитать; переход к фото альбома - к
+//     его первой строке; «назад» к открытому у сообщения - последние;
+//     нажатие на стикер - загрузка с просьбой к телефону.
 //
 // Каждый шаг - под зеркалом списка: мост не сбрасывал бы список кроме
 // честных сбросов (первая страница, переход, дыра).
@@ -140,6 +144,12 @@ private Q_SLOTS:
     void voicePosition();
     void emojiGroupsAndRecent();
     void mergedChatReopens();
+    // ревью ui1 и этап «действия»
+    void detachedWindowNotRead();
+    void mergedIntoOpenChatReloads();
+    void jumpToAlbumPhotoFlashesLead();
+    void pageTarget();
+    void stickerTapAsksPhone();
 
 private:
     ChatSession *openChat(const QJsonArray &latest);
@@ -624,6 +634,151 @@ void TestChatSession::mergedChatReopens()
     QCOMPARE(chat_->subtitle(), QStringLiteral("нет соединения"));
     goOnline();
     QCOMPARE(chat_->subtitle(), QString());
+}
+
+// ----- ревью ui1 и этап «действия» -----
+
+void TestChatSession::detachedWindowNotRead()
+{
+    // Окно у давнего сообщения (новее не загружено) - «прочитано» не уходит:
+    // ни при переходе, ни за живое, которое в окно не вставлено. Дошли до
+    // последних - уходит.
+    ChatSession *c = openChat(page(161, 200));
+    QTRY_COMPARE(c->messages()->count(), 40);
+    QTRY_COMPARE_WITH_TIMEOUT(fake::count("wa_mark_read"), 1, 3000);    // последние на экране
+    fake::answer("wa_get_messages", aroundRule(50), page(30, 90));
+    c->jumpTo(idOf(50));
+    QTRY_VERIFY(c->hasNewer());
+    push(messageEvent(QStringLiteral("message"), msg(201)));
+    QTest::qWait(1400);                                 // дольше секунды «прочитано»
+    QCOMPARE(fake::count("wa_mark_read"), 1);
+    fake::answer("wa_get_messages", afterRule(90), page(91, 100));
+    c->scrolledNearEnd();
+    QTRY_VERIFY(!c->hasNewer());
+    QTRY_COMPARE_WITH_TIMEOUT(fake::count("wa_mark_read"), 2, 3000);
+    delete chat_.data();
+
+    // Открыли сразу у давнего (поиск): не отмечается вовсе, пока не «↓».
+    ::fake_clear_calls();
+    fake::answer("wa_get_messages", aroundRule(50), page(30, 90));
+    chat_ = session_->openChat(chat());
+    chat_->openAt(idOf(50));
+    QTRY_VERIFY(chat_->hasNewer());
+    QTest::qWait(1400);
+    QCOMPARE(fake::count("wa_mark_read"), 0);
+    fake::answer("wa_get_messages", latestRule(), page(161, 200));
+    chat_->toLatest();
+    QTRY_VERIFY(!chat_->hasNewer());
+    QTRY_COMPARE_WITH_TIMEOUT(fake::count("wa_mark_read"), 1, 3000);
+}
+
+void TestChatSession::mergedIntoOpenChatReloads()
+{
+    // Открыт чат номера, в него слит чат LID: его сообщения теперь здесь, а
+    // событий о них нет - последняя страница перечитывается и сливается.
+    ChatSession *c = openChat(page(61, 100));
+    QTRY_COMPARE(c->messages()->count(), 40);
+    ListMirror mirror(c->messages(), MessageModel::IdRole);
+    const int asked = fake::count("wa_get_messages");
+    fake::answer("wa_get_messages", latestRule(), page(63, 102));
+    QJsonObject e = testutil::event(QStringLiteral("chat_delete"));
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550001@lid"));
+    e.insert(QStringLiteral("mergedInto"), chat());
+    QSignalSpy reopen(c, SIGNAL(reopenAs(QString)));
+    push(e);
+    QTRY_COMPARE(c->messages()->count(), 42);
+    QCOMPARE(fake::count("wa_get_messages"), asked + 1);
+    QCOMPARE(reopen.count(), 0);                        // открыт сам номер - не переоткрывать
+    QCOMPARE(mirror.stats().bridgeResets(), 0);
+    QCOMPARE(mirror.verify(), QString());
+
+    // Окно отстало - не трогаем (дыра до последних).
+    fake::answer("wa_get_messages", aroundRule(20), page(1, 60));
+    c->jumpTo(idOf(20));
+    QTRY_VERIFY(c->hasNewer());
+    const int detached = fake::count("wa_get_messages");
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550002@lid"));
+    push(e);
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_get_messages"), detached);
+}
+
+void TestChatSession::jumpToAlbumPhotoFlashesLead()
+{
+    // К 3-му фото альбома («показать в чате»): его строка пуста (высота 0) -
+    // прокрутка и вспышка у первой строки альбома (Sup: leader(row)).
+    QJsonArray latest;
+    for (int i = 4; i >= 1; --i) {
+        QJsonObject p = msg(100 + i);
+        p.insert(QStringLiteral("kind"), QStringLiteral("image"));
+        p.insert(QStringLiteral("album"), QStringLiteral("ALB"));
+        latest.append(p);
+    }
+    latest.append(msg(100));
+    ChatSession *c = openChat(latest);
+    QTRY_COMPARE(c->messages()->count(), 5);
+    MessageModel *m = c->messages();
+    QVERIFY(m->find(idOf(103))->albumFollower);
+    QSignalSpy jumped(c, SIGNAL(jumped(QString)));
+    c->jumpTo(idOf(103));
+    QCOMPARE(jumped.count(), 1);
+    QCOMPARE(jumped.at(0).at(0).toString(), idOf(101));
+    QCOMPARE(m->data(m->index(m->indexOf(idOf(101))), MessageModel::FlashRole).toBool(), true);
+    QCOMPARE(m->data(m->index(m->indexOf(idOf(103))), MessageModel::FlashRole).toBool(), false);
+
+    // Вне окна - окно вокруг, и там - к первой строке альбома.
+    delete chat_.data();
+    fake::answer("wa_get_messages", aroundRule(103), latest);
+    chat_ = session_->openChat(chat());
+    QSignalSpy jumpedAround(chat_.data(), SIGNAL(jumped(QString)));
+    chat_->openAt(idOf(103));
+    QTRY_COMPARE(jumpedAround.count(), 1);
+    QCOMPARE(jumpedAround.at(0).at(0).toString(), idOf(101));
+}
+
+void TestChatSession::pageTarget()
+{
+    // «jid\nid» - открыть у сообщения; «назад» к такой странице - последние
+    // (окно у давнего и его вспышка там уже были).
+    QString jid;
+    QCOMPARE(ChatSession::pageTarget(chat() + QStringLiteral("\n3EB0AA"), false, &jid), QStringLiteral("3EB0AA"));
+    QCOMPARE(jid, chat());
+    QCOMPARE(ChatSession::pageTarget(chat() + QStringLiteral("\n3EB0AA"), true, &jid), QString());
+    QCOMPARE(jid, chat());
+    QCOMPARE(ChatSession::pageTarget(chat(), false, &jid), QString());
+    QCOMPARE(jid, chat());
+    QCOMPARE(ChatSession::pageTarget(QString(), false, &jid), QString());
+    QCOMPARE(jid, QString());
+}
+
+void TestChatSession::stickerTapAsksPhone()
+{
+    // Само качающееся телефон не просит (WA_DL_NO_REUPLOAD): стикер с
+    // истёкшей ссылкой сам не придёт. Нажатие - просьба человека: обычная
+    // загрузка (с повторной выгрузкой телефоном), не дожидаясь неудачи.
+    QJsonObject s = msg(100);
+    s.insert(QStringLiteral("kind"), QStringLiteral("sticker"));
+    QJsonObject media;
+    media.insert(QStringLiteral("mime"), QStringLiteral("image/webp"));
+    s.insert(QStringLiteral("media"), media);
+    QJsonObject t = s;
+    t.insert(QStringLiteral("id"), idOf(101));
+    ChatSession *c = openChat(QJsonArray() << t << s);
+    QTRY_COMPARE(c->messages()->count(), 2);
+    goOnline();
+    fake::fail("wa_download_media", QString(), QStringLiteral("media link expired (410)"));
+    c->wantSticker(idOf(100));                          // сам: без просьбы к телефону
+    QTRY_VERIFY(c->messages()->find(idOf(100))->failed);
+    QCOMPARE(fake::lastCall("wa_download_media_ex"), chat() + QStringLiteral("\t") + idOf(100) + QStringLiteral("\t1"));
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\x\\s.webp"));
+    const int automatic = fake::count("wa_download_media_ex");
+    c->openMedia(idOf(100));                            // ⟳ - нажатие
+    QTRY_COMPARE(c->messages()->find(idOf(100))->mediaPath, QStringLiteral("C:\\x\\s.webp"));
+    QCOMPARE(fake::count("wa_download_media_ex"), automatic);   // нажатое - обычная загрузка
+    // Ещё не качался (и не неудачный) - нажатие тоже качает.
+    c->openMedia(idOf(101));
+    QTRY_COMPARE(c->messages()->find(idOf(101))->mediaPath, QStringLiteral("C:\\x\\s.webp"));
+    QCOMPARE(fake::count("wa_download_media_ex"), automatic);
 }
 
 QTEST_GUILESS_MAIN(TestChatSession)

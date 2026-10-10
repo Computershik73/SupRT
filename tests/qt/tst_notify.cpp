@@ -25,6 +25,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QTemporaryDir>
 
+#include "chatsession.h"
 #include "json/jsonread.h"
 #include "log/log.h"
 #include "session.h"
@@ -55,6 +56,7 @@ private Q_SLOTS:
     void systemLinesAndEmptyBodies();
     void groupSender();
     void chatOnScreen();
+    void chatOpenedAtMessageIsOnScreen();
     void onePerChatWithCount();
     void newContactTitledWithItsName();
     void lastFromMeIsQuiet();
@@ -371,6 +373,39 @@ void TestNotify::chatOnScreen()
     s->setVisible(false);
     pushAll(events);
     QCOMPARE(settle(notify), 2);
+}
+
+void TestNotify::chatOpenedAtMessageIsOnScreen()
+{
+    // ui1: страница чата, открытая у сообщения (поиск, «показать в чате»), -
+    // параметр «jid\nid»; перед глазами - сам чат: без уведомления (раньше
+    // запоминался весь параметр, и чат на экране не узнавался).
+    WaSession *s = start(QJsonArray() << Chat(jid(1), QStringLiteral("Анна"), kBase - 60).json());
+    QVERIFY(s);
+    s->setActiveChat(jid(1) + QStringLiteral("\n3EB0AA11"));
+    QCOMPARE(s->activeChat(), jid(1));
+    QSignalSpy notify(s, SIGNAL(notifyMessage(QString,QString,QString)));
+    QList<QJsonObject> events;
+    events << messageEvent(jid(1), textMessage(QStringLiteral("m1"), QStringLiteral("эй")), true)
+           << testutil::chatEvent(Chat(jid(1), QStringLiteral("Анна"), kBase).unread(1));
+    pushAll(events);
+    QCOMPARE(settle(notify), 0);
+
+    // Чат LID слит в этот номер: страница (или запись «назад») с LID - тот
+    // же чат, и открывается он номером.
+    QJsonObject merged = testutil::event(QStringLiteral("chat_delete"));
+    merged.insert(QStringLiteral("chat"), QStringLiteral("5550001@lid"));
+    merged.insert(QStringLiteral("mergedInto"), jid(1));
+    pushAll(QList<QJsonObject>() << merged);
+    QCOMPARE(s->chatFor(QStringLiteral("5550001@lid")), jid(1));
+    QCOMPARE(s->chatFor(jid(2)), jid(2));
+    s->setActiveChat(QStringLiteral("5550001@lid\n3EB0AA11"));
+    QCOMPARE(s->activeChat(), jid(1));
+    ChatSession *c = s->openChat(QStringLiteral("5550001@lid"));
+    QCOMPARE(c->jid(), jid(1));
+    delete c;
+    s->setActiveChat(QString());
+    QCOMPARE(s->activeChat(), QString());
 }
 
 void TestNotify::onePerChatWithCount()

@@ -100,7 +100,7 @@ void MessageInfoView::loadReceipts()
             const QString known = text::Names::get(row.jid);
             // Цифры LID - не номер (как у участников в сведениях о группе).
             const bool bareLid = row.jid.endsWith(QLatin1String("@lid")) && known == text::phone(row.jid);
-            row.name = !name.isEmpty() && !text::Names::looksLikeNumber(name) ? name
+            row.name = !name.isEmpty() && !text::Names::looksLikeNumber(name, row.jid) ? name
                      : bareLid ? QStringLiteral("участник без номера") : known;
             const int status = int(json::num(o, "status"));
             row.detail = receiptTime(json::num(o, "ts"));

@@ -1698,6 +1698,75 @@ TEST(StoreV2, MessagesAroundAndAfter) {
   EXPECT_EQ(column(after.root(), "id"), (Strings{"M8", "M7"}));
 }
 
+// Messages of one second in the order they arrived (Sup: ORDER BY m.ts, m.id
+// with an INTEGER id), not by the random WhatsApp id: pages, their edges,
+// windows, the chat's media, the chat's last message and the outbox's order
+// all agree, and "seq" says it to the app.
+TEST(StoreV2, SameSecondInArrivalOrder) {
+  Store s(dbFile());
+  s.upsertMessage(row(kA, "A0", 90), false);
+  // Arrival order BAE5, 3EB0F1, 3EB01A - every one "smaller" than the last.
+  s.upsertMessage(row(kA, "BAE5", 100, "first"), false);
+  s.upsertMessage(row(kA, "3EB0F1", 100, "second"), false);
+  s.upsertMessage(row(kA, "3EB01A", 100, "third"), false);
+  {
+    Doc c(s.chatJson(kA));
+    EXPECT_EQ(str(c.root(), "lastId"), "3EB01A");  // the last to arrive
+  }
+  s.upsertMessage(row(kA, "Z9", 110), false);
+  auto page = [&](int64_t beforeTs, const std::string& beforeId) {
+    Doc d(s.messagesJson(kA, beforeTs, beforeId, 10));
+    return column(d.root(), "id");
+  };
+  EXPECT_EQ(page(0, ""), (Strings{"Z9", "3EB01A", "3EB0F1", "BAE5", "A0"}));
+  EXPECT_EQ(page(100, "3EB0F1"), (Strings{"BAE5", "A0"}));
+  {
+    Doc d(s.messagesJson(kA, 0, "", 10));
+    int64_t prev = INT64_MAX;
+    for (size_t i = 0; i < count(d.root()); ++i) {  // seq falls from newest to oldest
+      const int64_t seq = num(at(d.root(), i), "seq");
+      EXPECT_GT(seq, 0);
+      EXPECT_LT(seq, prev);
+      prev = seq;
+    }
+  }
+  // An edge deleted meanwhile takes in its whole second (the app drops the
+  // rows it shows already).
+  EXPECT_EQ(page(100, "gone"), (Strings{"3EB01A", "3EB0F1", "BAE5", "A0"}));
+  {
+    Doc after(s.messagesAfterJson(kA, 100, "BAE5", 10));
+    EXPECT_EQ(column(after.root(), "id"), (Strings{"Z9", "3EB01A", "3EB0F1"}));
+    Doc around(s.messagesAroundJson(kA, "3EB0F1", 1, 1));
+    EXPECT_EQ(column(around.root(), "id"), (Strings{"3EB01A", "3EB0F1", "BAE5"}));
+  }
+  // The echo, a status, an edit: the message stays where it arrived.
+  MessageRow again = row(kA, "BAE5", 100, "first, edited");
+  again.status = 3;
+  s.upsertMessage(again, false);
+  EXPECT_EQ(page(0, ""), (Strings{"Z9", "3EB01A", "3EB0F1", "BAE5", "A0"}));
+  // The last one deleted: the chat's last is the one that arrived before it.
+  s.deleteMessage(kA, "Z9");
+  s.deleteMessage(kA, "3EB01A");
+  {
+    Doc c(s.chatJson(kA));
+    EXPECT_EQ(str(c.root(), "lastId"), "3EB0F1");
+  }
+  // A chat's media too: an album of one second in the order sent.
+  auto photo = [&](const std::string& id) {
+    MessageRow r = row(kA, id, 200, "");
+    r.kind = "image";
+    r.mime = "image/jpeg";
+    s.upsertMessage(r, false);
+  };
+  photo("P_C");
+  photo("P_A");
+  photo("P_B");
+  Doc media(s.chatMediaJson(kA, "photos", 0, "", 10));
+  EXPECT_EQ(column(media.root(), "id"), (Strings{"P_B", "P_A", "P_C"}));
+  Doc older(s.chatMediaJson(kA, "photos", 200, "P_A", 10));
+  EXPECT_EQ(column(older.root(), "id"), (Strings{"P_C"}));
+}
+
 // Sup tst_models chatMediaByKind.
 TEST(StoreV2, ChatMediaByKind) {
   Store s(dbFile());

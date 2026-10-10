@@ -5,7 +5,8 @@
 //     (ни номером участника, ни номером чата: «номер скрыт»); нажатие на
 //     участника - чат с ним (не с собой); маленькая аватарка, пока большая
 //     не пришла, и большая не сменяется маленькой; чат LID слит в номер -
-//     сведения о нём, а не «чат удалён»;
+//     сведения о нём, а не «чат удалён»; аватарки участников большой группы -
+//     только первых kAvatarRows, и не начатые - прочь со страницей;
 //   * client/messageinfoview - «прочитано (N)» / «доставлено (N)», время
 //     квитанции «сегодня, 14:05» / «вчера» / дата, «прослушано», пусто -
 //     «Пока никто не получил это сообщение.», квитанция - перечитать.
@@ -85,6 +86,7 @@ private Q_SLOTS:
 
     void sortMembers();
     void groupMembers();
+    void bigGroupAvatarsCapped();
     void lidChatHidesDigits();
     void smallAvatarUntilFull();
     void mergedChatReopens();
@@ -216,6 +218,57 @@ void TestChatInfo::groupMembers()
     QCOMPARE(view->memberChat(5), QStringLiteral("22222222222222@lid"));
     QCOMPARE(view->memberChat(6), QString());
     QCOMPARE(view->mediaText(), QStringLiteral("медиа, ссылки и документы"));
+}
+
+void TestChatInfo::bigGroupAvatarsCapped()
+{
+    // Список участников не виртуальный: XAML читает роль avatar у всех строк
+    // сразу. Спрашиваются только первые MemberModel::kAvatarRows, а ушла
+    // страница - ещё не начатые запросы её участников отменяются (группа на
+    // тысячу человек не шлёт тысячу запросов с учётной записи человека).
+    setMe();
+    auto bigGroup = [](const QString &prefix, int n) -> QJsonObject {
+        QJsonObject g;
+        QJsonArray ps;
+        for (int i = 0; i < n; ++i)
+            ps << participant(prefix + QStringLiteral("%1@s.whatsapp.net").arg(i, 7, 10, QLatin1Char('0')),
+                              QStringLiteral("Участник %1").arg(i));
+        g.insert(QStringLiteral("participants"), ps);
+        return g;
+    };
+    auto asked = [](const QString &prefix) -> int {
+        const QStringList calls = fake::calls("wa_profile_picture");
+        int n = 0;
+        for (int i = 0; i < calls.size(); ++i)
+            n += calls.at(i).startsWith(prefix) ? 1 : 0;
+        return n;
+    };
+    fake::answer("wa_get_group", QString(), bigGroup(QStringLiteral("7911"), 200));
+    {
+        QScopedPointer<ChatInfoView> view(session_->createChatInfoView(group()));
+        MemberModel *m = view->members();
+        QTRY_COMPARE(m->count(), 200);
+        for (int i = 0; i < m->count(); ++i)
+            m->data(m->index(i), MemberModel::AvatarRole);
+        QTRY_COMPARE(asked(QStringLiteral("7911")), int(MemberModel::kAvatarRows));
+        QTest::qWait(200);
+        QCOMPARE(asked(QStringLiteral("7911")), int(MemberModel::kAvatarRows));
+    }
+
+    // Ушли со страницы, пока запросы ждали очереди: не начатые - не идут.
+    fake::answer("wa_get_group", QString(), bigGroup(QStringLiteral("7922"), 100));
+    ::fake_hold("wa_profile_picture", 1);
+    {
+        QScopedPointer<ChatInfoView> view(session_->createChatInfoView(group()));
+        MemberModel *m = view->members();
+        QTRY_COMPARE(m->count(), 100);
+        for (int i = 0; i < m->count(); ++i)
+            m->data(m->index(i), MemberModel::AvatarRole);
+        QTRY_COMPARE(::fake_held_calls("wa_profile_picture"), 2);
+    }
+    ::fake_hold("wa_profile_picture", 0);
+    QTest::qWait(300);
+    QVERIFY2(asked(QStringLiteral("7922")) <= 2, qPrintable(QString::number(asked(QStringLiteral("7922")))));
 }
 
 void TestChatInfo::lidChatHidesDigits()

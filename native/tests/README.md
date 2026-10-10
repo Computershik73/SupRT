@@ -292,8 +292,11 @@ reason), so they are tested without a socket.
   newest reaction winning; quotes from the stored message; Cyrillic,
   ё/е and literal `%` `_` in chat and contact search; full-text search
   (prefixes, every word, Cyrillic case, ё, typed syntax harmless, paging,
-  edits, revokes, deletes); windows around a message; a chat's media by
-  kind; the wipe (settings kept, every table empty, the index too and
+  edits, revokes, deletes); windows around a message; messages of one
+  second in the order they arrived (rowid, "seq": pages, their edges, a
+  deleted edge taking in its second, windows, an edit keeping the place,
+  the chat's last message, the chat's media) rather than by the random id;
+  a chat's media by kind; the wipe (settings kept, every table empty, the index too and
   working again); reactions gone with a deleted chat; an empty subject
   keeping a group's name; contact renames reported; reads during a batch
   of 2000 rows on another thread answered before its commit.
@@ -471,7 +474,9 @@ owed wipe across restarts.
 - **ActionsStore** - a v5 store as stage 1 left it migrated to v6 in place
   (data and kv kept, the three tables, again changes nothing); the pending
   row and its outbox entry through the echo (one row), sent, a nack, a
-  resend and the prune (acked or a week old); a file's pending row keeping
+  resend and the prune (acked or a week old); the outbox drained in the
+  order queued within a second (files picked together, quick texts), older
+  seconds first; a file's pending row keeping
   its local path through the echo; deletes, a cleared and a deleted chat
   taking their entries, the wipe all; receipts owed until sent (newest
   first, with the proto, nothing lost reading twice); a count from history

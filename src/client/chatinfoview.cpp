@@ -216,7 +216,7 @@ void ChatInfoView::loadGroup()
             if (itsMe) {
                 m.name = QStringLiteral("Вы");
                 m.detail = number;
-            } else if (!name.isEmpty() && !text::Names::looksLikeNumber(name)) {
+            } else if (!name.isEmpty() && !text::Names::looksLikeNumber(name, m.jid)) {
                 m.name = name;
                 m.detail = number;
             } else {
@@ -283,7 +283,7 @@ struct MemberLess {
     }
     static bool unnamed(const MemberRow &r)
     {
-        return text::Names::looksLikeNumber(r.name) || r.name == unnamedText();
+        return text::Names::looksLikeNumber(r.name, r.jid) || r.name == unnamedText();
     }
     bool operator()(const MemberRow &a, const MemberRow &b) const
     {

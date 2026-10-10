@@ -673,6 +673,7 @@ MessageBubble::MessageBubble()
     : shownVersion_(0)
     , mediaWanted_(false)
     , restartOnLoad_(false)
+    , width_(300)
 {
     // Свойства - до первой привязки на этом элементе (регистрация ленивая,
     // как у app:Pic).
@@ -789,6 +790,7 @@ void MessageBubble::refresh()
             waveClip_ = nullptr;
             voiceLength_ = nullptr;
             avatarImage_ = nullptr;
+            stickerRetry_ = nullptr;
             Content = nullptr;
         }
         return;
@@ -854,6 +856,9 @@ void MessageBubble::showFailed()
         controlGlyph_->Text = str(QString(QChar(failed ? kRetryGlyph : kDownloadGlyph)));
     if (documentDetails_ != nullptr)
         documentLine(documentDetails_, false, failed, documentSize_);
+    if (stickerRetry_ != nullptr)
+        stickerRetry_->Visibility = failed ? Windows::UI::Xaml::Visibility::Visible
+                                           : Windows::UI::Xaml::Visibility::Collapsed;
 }
 
 void MessageBubble::showFlash()
@@ -931,6 +936,7 @@ void MessageBubble::build(const wa::MessageRow &m)
     waveClip_ = nullptr;
     voiceLength_ = nullptr;
     avatarImage_ = nullptr;
+    stickerRetry_ = nullptr;
     voiceDuration_.clear();
     documentSize_.clear();
     wantedIds_.clear();
@@ -938,6 +944,10 @@ void MessageBubble::build(const wa::MessageRow &m)
     shownId_ = m.id;
     shownVersion_ = m.version;
     Shared &s = shared();
+    // ui1: чужой пузырь группы - за колонкой аватарки, на её отступ уже (и
+    // всё, что в нём шириной в пузырь: фото, видео, альбом).
+    wa::MessageModel *owner = model_.data();
+    width_ = wa::MessageModel::bubbleWidth(s.maxWidth, owner != nullptr && owner->isGroup() && !m.fromMe);
 
     // ui1: не первая строка альбома - пусто (высота 0), сетку рисует первая.
     if (m.albumFollower) {
@@ -981,10 +991,11 @@ void MessageBubble::build(const wa::MessageRow &m)
 
     // Пузырь с хвостиком: одна стопка, её и прижимаем к краю.
     StackPanel ^holder = ref new StackPanel();
-    holder->MaxWidth = s.maxWidth;
+    holder->MaxWidth = width_;
     holder->HorizontalAlignment = m.fromMe ? Windows::UI::Xaml::HorizontalAlignment::Right
                                            : Windows::UI::Xaml::HorizontalAlignment::Left;
-    holder->Margin = m.fromMe ? Thickness(48, 4, 12, 4) : Thickness(12, 4, 48, 4);
+    holder->Margin = m.fromMe ? Thickness(wa::MessageModel::kFarMargin, 4, wa::MessageModel::kSideMargin, 4)
+                              : Thickness(wa::MessageModel::kSideMargin, 4, wa::MessageModel::kFarMargin, 4);
     holder->Background = s.transparent;
     if (!isSticker && !m.fromMe)
         holder->Children->Append(tail(false, fill));
@@ -1030,12 +1041,10 @@ void MessageBubble::build(const wa::MessageRow &m)
         body->Children->Append(quote(m, text));
 
     addContent(m, body, text);
-    // ui1: сервер отказал - так и сказать (повтор - следующим этапом).
+    // ui1: не отправилось (отказ сервера, выгрузка) - так и сказать;
+    // «повторить отправку» - в меню сообщения (ChatSession::resend).
     if (m.sendFailed()) {
-        TextBlock ^refused = smallText(m.sendError.isEmpty()
-                                           ? QStringLiteral("не отправлено")
-                                           : QStringLiteral("не отправлено (") + m.sendError + QLatin1Char(')'),
-                                       text);
+        TextBlock ^refused = smallText(wa::text::sendFailedText(m.sendError), text);
         refused->Opacity = 1;
         refused->FontWeight = FontWeights::SemiBold;
         refused->Margin = Thickness(0, 2, 0, 0);
@@ -1075,10 +1084,11 @@ FrameworkElement ^MessageBubble::withAvatar(const wa::MessageRow &m, FrameworkEl
     wa::MessageModel *model = model_.data();
     if (model == nullptr || !model->isGroup() || m.fromMe)
         return holder;
-    holder->Margin = Thickness(4, 4, 48, 4);
+    // Отступ - kAvatarIndent шире обычного; build уже сузил пузырь на него.
+    holder->Margin = Thickness(wa::MessageModel::kAvatarGap, 4, wa::MessageModel::kFarMargin, 4);
     Grid ^grid = ref new Grid();
     ColumnDefinition ^left = ref new ColumnDefinition();
-    left->Width = GridLength(52);
+    left->Width = GridLength(wa::MessageModel::kAvatarColumn);
     ColumnDefinition ^right = ref new ColumnDefinition();
     right->Width = GridLength(1, GridUnitType::Star);
     grid->ColumnDefinitions->Append(left);
@@ -1229,7 +1239,7 @@ FrameworkElement ^MessageBubble::picture(const wa::MessageRow &m, bool video)
 {
     Shared &s = shared();
     const bool round = m.kind == QLatin1String("ptv");
-    const Size size = round ? Size(200, 200) : fit(m.width, m.height, s.maxWidth - 20, 320);
+    const Size size = round ? Size(200, 200) : fit(m.width, m.height, width_ - 20, 320);
     Grid ^grid = ref new Grid();
     grid->Width = size.Width;
     grid->Height = size.Height;
@@ -1343,7 +1353,6 @@ FrameworkElement ^MessageBubble::album(const wa::MessageRow &m)
 {
     // Sup messageview layout(): 2 - рядом, 3 - одна широкая над двумя,
     // 4 и больше - 2 × 2, на последней - «+N» (сколько ещё, включая её).
-    Shared &s = shared();
     wa::MessageModel *model = model_.data();
     QVector<const wa::MessageRow *> cells;
     for (int i = 0; i < m.albumIds.size() && model; ++i) {
@@ -1351,7 +1360,7 @@ FrameworkElement ^MessageBubble::album(const wa::MessageRow &m)
             cells.append(r);
     }
     const int n = cells.size();
-    const double bw = qMin(s.maxWidth - 20, 300.0);
+    const double bw = qMin(width_ - 20, 300.0);
     const double gap = 4;
     const double c = (bw - gap) / 2;
     Grid ^grid = ref new Grid();
@@ -1533,7 +1542,28 @@ FrameworkElement ^MessageBubble::sticker(const wa::MessageRow &m)
         // Качать ли - решает страница (связь); скачанное придёт новой версией
         // строки. Сказать - когда пузырь собран (build).
         mediaWanted_ = true;
-        return image;
+        // Нажатие - скачать здесь же, с просьбой к телефону выложить заново
+        // (ChatSession::openMedia): само качающееся о ней не просит, и стикер
+        // с истёкшей ссылкой иначе не получить. Не скачался - ⟳ поверх.
+        Grid ^grid = ref new Grid();
+        grid->Background = shared().transparent;
+        grid->Children->Append(image);
+        TextBlock ^glyph = symbol(kRetryGlyph, 18, shared().white);
+        Border ^plate = ref new Border();
+        plate->Width = 40;
+        plate->Height = 40;
+        plate->CornerRadius = Windows::UI::Xaml::CornerRadius(20);
+        plate->Background = shared().dim;
+        plate->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+        plate->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+        plate->Child = glyph;
+        plate->Visibility = m.failed ? Windows::UI::Xaml::Visibility::Visible
+                                     : Windows::UI::Xaml::Visibility::Collapsed;
+        grid->Children->Append(plate);
+        grid->Children->Append(busyRing(m, 40, fore(), false));
+        stickerRetry_ = plate;
+        onTapMedia(grid, m.id);
+        return grid;
     }
     // Движение - только если включено в настройках: на слабом телефоне
     // десяток кружащихся стикеров заметно греет его.
