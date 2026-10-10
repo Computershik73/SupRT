@@ -20,14 +20,18 @@
 
     <!--
         ui3 (Sup main.cpp: Noto Emoji - подстановка для всех семейств
-        интерфейса). Segoe UI Emoji телефона 8.1 знает смайлы Unicode 6.x,
+        интерфейса). Цветной шрифт смайлов телефона 8.1 - Segoe WP Emoji
+        (карта шрифтов SDK 8.1, PortableUserInterface.CompositeFont) - знает
+        смайлы Unicode 6.x,
         новые он рисовал квадратиками (core/text/emoji.h). Здесь системные
         семейства заведены заново - те же шрифты Segoe WP, но со списком
         запасных (FontFamily 8.1: «primary preferred font family with one or
         more fallback font families»): знак, которого нет в Segoe WP, берётся
-        из Segoe UI Emoji (цветной, как раньше), а чего нет и там - из Noto
+        из Segoe WP Emoji (цветной, как раньше; Segoe UI Emoji следом - на
+        случай другого имени: отсутствующее семейство пропускается), а чего
+        нет и там - из Noto
         Emoji пакета (одноцветный; ASCII в нём нет, кириллицы тоже). Порядок
-        важен: Noto раньше Segoe UI Emoji сделал бы одноцветными все смайлы.
+        важен: Noto раньше Segoe WP Emoji сделал бы одноцветными все смайлы.
         Так их получают и шаблоны самой системы (TextBox, ListViewItem через
         ContentControlThemeFontFamily), и наши начертания ниже; текст без
         своего шрифта наследует его от кадра (App.xaml.cpp, ensureFrame) и
@@ -38,12 +42,12 @@
         Windows 10 Segoe UI Emoji свежий: DesktopTheme.xaml не меняется
         (SymbolFontFamily там - просто Segoe UI Symbol).
     -->
-    <FontFamily x:Key="PhoneFontFamilyNormal">Segoe WP, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
-    <FontFamily x:Key="PhoneFontFamilyLight">Segoe WP Light, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
-    <FontFamily x:Key="PhoneFontFamilySemiLight">Segoe WP SemiLight, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
-    <FontFamily x:Key="PhoneFontFamilySemiBold">Segoe WP Semibold, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
-    <FontFamily x:Key="ContentControlThemeFontFamily">Segoe WP, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
-    <FontFamily x:Key="SymbolFontFamily">Segoe UI Symbol, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilyNormal">Segoe WP, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilyLight">Segoe WP Light, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilySemiLight">Segoe WP SemiLight, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="PhoneFontFamilySemiBold">Segoe WP Semibold, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="ContentControlThemeFontFamily">Segoe WP, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
+    <FontFamily x:Key="SymbolFontFamily">Segoe UI Symbol, Segoe WP Emoji, Segoe UI Emoji, ms-appx:///Assets/Fonts/NotoEmoji.ttf#Noto Emoji</FontFamily>
 
     <Style x:Key="ListTitleStyle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="24" />

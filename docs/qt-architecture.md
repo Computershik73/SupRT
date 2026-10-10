@@ -420,7 +420,8 @@ src/app/      platform/emojifont (шрифт со смайлами Noto - кад
   (`StatusBar::HideAsync`), уход - показывает, кроме перехода между ними
   (видео из просмотра, «назад» к нему). 8.1 - всегда; Windows 10 - только
   где есть тип `Windows.UI.ViewManagement.StatusBar` (Windows 10 Mobile,
-  `ApiInformation::IsTypePresent`; метаданные - из UnionMetadata SDK), на
+  `ApiInformation::IsTypePresent`; метаданные - из ссылки на Windows Mobile Extensions for the UWP в
+  WhatsApp.Qt.Uwp.vcxproj: только описания типов, манифест не меняется), на
   столе - ничего.
 
 ## Справочные отчёты
