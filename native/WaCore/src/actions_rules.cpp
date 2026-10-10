@@ -184,8 +184,6 @@ std::string revisedRequest(const std::string& kindName, const std::string& reque
   return mediaRequest(req.str("chat"), m, req.str("quotedId"));
 }
 
-bool maybeSent(const Store::OutboxRow& row) { return row.state == Store::OutboxQueued && row.error == kMaybeSent; }
-
 // --------------------------------------------------------- send failures
 
 SendOutcome sendOutcome(int waStatus, bool stillOpen, bool cancelledByPerson, bool stopping) {

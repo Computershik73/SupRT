@@ -151,15 +151,16 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     connect(&flashTimer_, &QTimer::timeout, this, [this]() { messages_->setFlash(QString()); });
     // ui1: слитый в номер чат LID - тот же разговор под номером. Открыт сам
     // номер - сообщения LID теперь его (событий о них нет): последняя
-    // страница перечитывается и сливается с показанной; отставшее окно (между
-    // ним и последними дыра) не трогаем.
+    // страница перечитывается и сливается с показанной (reloadMerged: как
+    // historyReload_ - не сбрасывая чтения выше и идущей загрузки); отставшее
+    // окно (между ним и последними дыра) не трогаем.
     connect(client_, &WaClient::chatMerged, this, [this](const QString &chat, const QString &into) {
         if (into.isEmpty() || closed_)
             return;
         if (chat == jid_)
             Q_EMIT reopenAs(into);
         else if (into == jid_ && !hasNewer_)
-            loadLatest(true);
+            reloadMerged();
     });
 
     // Часы записи голосового - четыре раза в секунду.
@@ -541,17 +542,23 @@ void ChatSession::loadLatest(bool merge)
     });
 }
 
+bool ChatSession::latestGap(const QJsonArray &page) const
+{
+    if (messages_->isEmpty())
+        return true;
+    if (page.size() < int(kPageSize))
+        return false;
+    const QJsonObject oldest = page.at(page.size() - 1).toObject();
+    const MessageRow &last = messages_->at(messages_->count() - 1);
+    return json::num(oldest, "ts") > last.ts && messages_->indexOf(json::str(oldest, "id")) < 0;
+}
+
 void ChatSession::applyLatest(const QJsonArray &page, bool merge)
 {
     // Слить можно, только если между показанным и пришедшим нет дыры:
     // страница целиком новее последнего показанного - значит, между ними
     // могли быть ещё сообщения, и список читается заново.
-    bool gap = messages_->isEmpty();
-    if (!gap && page.size() >= int(kPageSize)) {
-        const QJsonObject oldest = page.at(page.size() - 1).toObject();
-        const MessageRow &last = messages_->at(messages_->count() - 1);
-        gap = json::num(oldest, "ts") > last.ts && messages_->indexOf(json::str(oldest, "id")) < 0;
-    }
+    const bool gap = latestGap(page);
     if (!merge || gap) {
         messages_->reset(page);
         noMoreOlder_ = page.size() < int(kPageSize);
@@ -561,6 +568,50 @@ void ChatSession::applyLatest(const QJsonArray &page, bool merge)
     }
     setEmptyHint(messages_->isEmpty());
     scrollToEnd();
+}
+
+void ChatSession::reloadMerged()
+{
+    // Как historyReload_: человек внизу и ничего не листает - перечитать и
+    // к последним.
+    if (nearEnd() && !loadingOlder_) {
+        loadLatest(true);
+        return;
+    }
+    // Читает выше или старшие в пути: generation_ не трогаем (иначе ответ
+    // идущей загрузки старших или перехода к цитате выбросился бы), и вниз не
+    // прокручиваем - слитое встаёт на своё место.
+    const int generation = generation_;
+    beginLoading();
+    ChatSession *self = this;
+    client_->getMessages(jid_, 0, QString(), kPageSize, this, [self, generation](const Reply &r) {
+        self->endLoading();
+        if (!r.ok) {
+            Log::fail(QStringLiteral("chat"), QStringLiteral("переписка ") + self->jid_, r.error);
+            return;
+        }
+        if (generation != self->generation_ || self->hasNewer_)
+            return;     // окно сменилось, пока ждали (переход, перечитано): оно и так из хранилища
+        self->mergeLatestInPlace(r.array());
+    });
+}
+
+void ChatSession::mergeLatestInPlace(const QJsonArray &page)
+{
+    if (messages_->isEmpty()) {
+        applyLatest(page, false);
+        return;
+    }
+    if (latestGap(page)) {
+        // Слитого больше страницы, и всё новее показанного: сброс увёл бы
+        // список из-под пальца - окно теперь отстало, новее - страницами
+        // снизу (loadNewer), как после перехода к сообщению.
+        setHasNewer(true);
+        return;
+    }
+    for (int i = page.size() - 1; i >= 0; --i)
+        messages_->upsert(page.at(i).toObject());
+    setEmptyHint(messages_->isEmpty());
 }
 
 void ChatSession::loadOlder()
@@ -911,7 +962,7 @@ void ChatSession::showSent(const QJsonObject &sent)
 void ChatSession::resend(const QString &id)
 {
     const MessageRow *m = messages_->find(id);
-    if (!m || !m->sendFailed())
+    if (!m || !m->canResend())
         return;
     const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
     // Снова в очередь ядра тем же id: строка станет «ещё не ушло» событием
@@ -919,8 +970,12 @@ void ChatSession::resend(const QString &id)
     beginCall();
     ChatSession *self = this;
     client_->resend(chat, id, this, [self](const Reply &r) {
-        if (!r.ok)
-            self->say(QStringLiteral("Не отправилось"), r);
+        if (!r.ok) {
+            // Ответ ядра - по-русски, где он известен (text::resendFailedText).
+            Log::fail(QStringLiteral("chat"), QStringLiteral("повторная отправка"), r.error);
+            self->report(QStringLiteral("Не отправилось"), r.notConnected() ? QStringLiteral("Нет соединения с WhatsApp.")
+                                                                            : text::resendFailedText(r.error));
+        }
         self->endCall();
     });
 }
@@ -932,9 +987,10 @@ QStringList ChatSession::menuActions(const QString &id) const
     if (!m || m->isSystem())
         return out;
     // Неотправленное у собеседника не появилось: ни ответа на него, ни
-    // реакции, ни пересылки, ни сведений - «повторить отправку» первым.
+    // реакции, ни пересылки, ни сведений - «повторить отправку» первым, если
+    // ядро может отправить его снова (canResend: запись в очереди).
     const bool failed = m->sendFailed();
-    if (failed)
+    if (m->canResend())
         out << QStringLiteral("resend");
     if (m->canReply() && !failed)
         out << QStringLiteral("reply") << QStringLiteral("react");
@@ -1121,9 +1177,12 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
             done(path);
     };
     // Само - в своей очереди и только пока чат открыт; нажатое - в очереди
-    // того, о чём попросил человек.
+    // того, о чём попросил человек. Само телефон о повторной выгрузке не
+    // просит - и стикер тоже: его теперь скачивает нажатие (openMedia, с
+    // просьбой к телефону), как фото; иначе каждый истёкший стикер давней
+    // переписки, мелькнувший на экране, был бы просьбой к телефону.
     if (automatic)
-        client_->prefetchMedia(chat, id, alive_, this, handler, sticker);
+        client_->prefetchMedia(chat, id, alive_, this, handler);
     else
         client_->downloadMedia(chat, id, this, handler);
 }

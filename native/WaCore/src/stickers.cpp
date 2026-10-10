@@ -182,7 +182,11 @@ void Client::readFavoriteSnapshots(Socket& s) {
     // The query itself, or a snapshot's blob, that fails (an error answer,
     // a media host out of reach) counts as a try as well: read again at the
     // next open, the third try the last - not every open for ever, each
-    // with every collection's snapshot again.
+    // with every collection's snapshot again. Not the connection going
+    // (428, or not open any more: the app suspended, the link dropped right
+    // after the open): that is no read at all, and three short connections
+    // would have ended the import for good - read again at the next open,
+    // nothing written.
     std::vector<wa::utils::CollectionPatches> colls;
     try {
       const wa::binary::BinaryNode result = s.query(
@@ -190,6 +194,12 @@ void Client::readFavoriteSnapshots(Socket& s) {
                            std::vector<wa::binary::BinaryNode>{wa::binary::node("sync", {}, std::move(nodes))}));
       colls = wa::utils::extractSyncdPatches(result, download);
     } catch (const std::exception& e) {
+      const auto* wae = dynamic_cast<const wa::WaError*>(&e);
+      if ((wae && wae->statusCode == wa::socket::kConnectionClosed) || !connected()) {
+        wa::log::warn(std::string("favorite stickers: the connection went before the app state's snapshots came (") +
+                      e.what() + "): again at the next open");
+        return;
+      }
       wa::log::warn(std::string("favorite stickers: the app state's snapshots not read: ") + e.what());
       complete = false;
       break;

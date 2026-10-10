@@ -17,7 +17,9 @@
 //     нажатию; голосовое - сыгранное и «0:12 / 0:45»; смайлы по группам и
 //     недавние; чат LID слит в номер - открыть заново;
 //   * ревью: отставшее окно не отмечает чат прочитанным (до последних);
-//     слитый в открытый номер LID - перечитать; переход к фото альбома - к
+//     слитый в открытый номер LID - перечитать (читают выше или старшие в
+//     пути - слить на месте, без прокрутки и не сбрасывая загрузку; больше
+//     страницы новее - окно отстало); переход к фото альбома - к
 //     его первой строке; «назад» к открытому у сообщения - последние;
 //     нажатие на стикер - загрузка с просьбой к телефону.
 //
@@ -147,6 +149,7 @@ private Q_SLOTS:
     // ревью ui1 и этап «действия»
     void detachedWindowNotRead();
     void mergedIntoOpenChatReloads();
+    void mergedWhileReadingAboveStaysInPlace();
     void jumpToAlbumPhotoFlashesLead();
     void pageTarget();
     void stickerTapAsksPhone();
@@ -701,6 +704,62 @@ void TestChatSession::mergedIntoOpenChatReloads()
     push(e);
     QTest::qWait(50);
     QCOMPARE(fake::count("wa_get_messages"), detached);
+}
+
+void TestChatSession::mergedWhileReadingAboveStaysInPlace()
+{
+    // Ревью: слияние в открытый номер - по правилу historyReload_. Человек
+    // читает выше (не у нижнего края): слитое встаёт на место, вниз не
+    // прокручивает и список не сбрасывает.
+    ChatSession *c = openChat(page(61, 100));
+    QTRY_COMPARE(c->messages()->count(), 40);
+    bool atEnd = false;
+    c->setNearEndProbe([&atEnd]() { return atEnd; });
+    ListMirror mirror(c->messages(), MessageModel::IdRole);
+    QSignalSpy toEnd(c, SIGNAL(scrollToEndRequested()));
+    QJsonObject e = testutil::event(QStringLiteral("chat_delete"));
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550001@lid"));
+    e.insert(QStringLiteral("mergedInto"), chat());
+    fake::answer("wa_get_messages", latestRule(), page(63, 102));
+    push(e);
+    QTRY_COMPARE(c->messages()->count(), 42);
+    QCOMPARE(c->messages()->at(41).id, idOf(102));
+    QCOMPARE(toEnd.count(), 0);
+    QCOMPARE(mirror.stats().bridgeResets(), 0);
+
+    // Внизу, но старшие в пути (прокрутили к верху короткого списка): их
+    // ответ не выбрасывается (поколение то же), и вниз - не прокручивает.
+    atEnd = true;
+    fake::answer("wa_get_messages", olderRule(61), page(21, 60));
+    fake::answer("wa_get_messages", latestRule(), page(65, 104));
+    ::fake_hold("wa_get_messages", 1);
+    c->scrolledNearTop(true, false);
+    QTRY_COMPARE(::fake_held_calls("wa_get_messages"), 1);
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550002@lid"));
+    push(e);
+    ::fake_hold("wa_get_messages", 0);
+    QTRY_COMPARE(c->messages()->count(), 84);
+    QCOMPARE(c->messages()->at(0).id, idOf(21));
+    QCOMPARE(c->messages()->at(83).id, idOf(104));
+    QCOMPARE(toEnd.count(), 0);
+    QCOMPARE(mirror.stats().bridgeResets(), 0);
+    QCOMPARE(mirror.verify(), QString());
+
+    // Слитого больше страницы, и всё новее показанного - не сброс под
+    // пальцем: окно теперь отстало, новее - страницами снизу.
+    atEnd = false;
+    fake::answer("wa_get_messages", latestRule(), page(201, 240));
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550003@lid"));
+    push(e);
+    QTRY_VERIFY(c->hasNewer());
+    QCOMPARE(c->messages()->count(), 84);
+    QCOMPARE(toEnd.count(), 0);
+    QCOMPARE(mirror.stats().bridgeResets(), 0);
+    fake::answer("wa_get_messages", afterRule(104), page(201, 240));
+    c->scrolledNearEnd();
+    QTRY_COMPARE(c->messages()->count(), 124);
+    QCOMPARE(mirror.verify(), QString());
+    c->setNearEndProbe(std::function<bool ()>());      // atEnd - локальная
 }
 
 void TestChatSession::jumpToAlbumPhotoFlashesLead()

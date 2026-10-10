@@ -1566,23 +1566,41 @@ void Client::ingestHistory(const wa::MessagingHistorySet& h) {
       if (p.jid.empty() || wa::binary::isJidStatusBroadcast(p.jid)) continue;
       store_->upsertChat(p);
     }
+    // A chunk lists each conversation's messages newest first (BaileysCPP
+    // history.cpp keeps the first as the chat's latest and takes the
+    // newest incoming time from the first incoming; Baileys' own store
+    // prepends them one by one) - the initial sync and an ON_DEMAND chunk
+    // (older messages from the phone, wa_fetch_history) alike. They are
+    // stored oldest first: messages of one second are ordered by their
+    // rowid (their arrival, Store::messagesJson), so a forwarded batch or an
+    // album of one second keeps the order it was sent in, and the chat's
+    // last message is the newest of that second, not the oldest.
+    //
+    // Push names first, newest first (the chunk's order): they name people
+    // the address book does not - a missing name is filled, with the newest
+    // message's, and an older message's never replaces it.
     std::set<std::string> named;
     for (const wa::WAMessage& m : h.messages) {
+      if (m.key.fromMe || !isDisplayable(m)) continue;
+      const std::string chat = chatOf(m.key);
+      if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
+      const std::string push = m.info.pushname();
+      if (push.empty()) continue;
+      // A group author from history is in WebMessageInfo.participant.
+      const std::string sender = ingest::authorOf(m, chat, canon());
+      if (!sender.empty() && named.insert(sender).second) store_->fillNotify(sender, push);
+    }
+    for (auto it = h.messages.rbegin(); it != h.messages.rend(); ++it) {
+      const wa::WAMessage& m = *it;
       const bool show = isDisplayable(m);
       const bool carried = m.info.reactions_size() > 0 || m.info.userreceipt_size() > 0;
       if (!show && !carried) continue;
       const std::string chat = chatOf(m.key);
       if (chat.empty() || wa::binary::isJidStatusBroadcast(chat)) continue;
       if (show) {
-        // A group author from history is in WebMessageInfo.participant.
         const std::string sender = ingest::authorOf(m, chat, canon());
         MessageRow row = makeRow(m, chat, sender);
         fixRow(row);
-        // Push names name people the address book does not: a missing name
-        // is filled, a newer one is not replaced by an old message's.
-        if (!m.key.fromMe && !row.pushName.empty() && !sender.empty() &&
-            named.insert(sender).second)
-          store_->fillNotify(sender, row.pushName);
         if (store_->putMessage(row, false).stored) stored++;
       }
       // Reactions and receipts WhatsApp keeps inside history messages.

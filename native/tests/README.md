@@ -70,10 +70,10 @@ MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 22/22 ctest entries pass:
 
 | ctest     | program                  | tests | result                       |
 |-----------|--------------------------|------:|------------------------------|
-| wacore    | wacore_tests             |   116 | 116 passed                   |
+| wacore    | wacore_tests             |   119 | 119 passed                   |
 | wacore_session | wacore_session_tests |  29 | 29 passed (~28 s)            |
 | wacore_media | wacore_media_tests    |     5 | 5 passed (< 1 s)             |
-| wacore_actions | wacore_actions_tests |   33 | 33 passed (~37 s)            |
+| wacore_actions | wacore_actions_tests |   37 | 37 passed (~42 s)            |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
 | curve     | test_curve               |     5 | 5 passed                     |
@@ -454,7 +454,7 @@ Sup's Messenger ported (docs/core-api.md "Действия"): the outbox, read
 receipts owed, actions by the stored key, transfers, profile, stickers, the
 owed wipe across restarts.
 
-**In wacore_tests** (29 tests, `--gtest_filter=Actions*`):
+**In wacore_tests** (31 tests, `--gtest_filter=Actions*`):
 
 - **ActionsRules** - `actions_rules.{h,cpp}`: the stored key of a message (a
   LID chat stays the LID, a group's participant as it came, a history group
@@ -473,12 +473,15 @@ owed wipe across restarts.
   stage 1's re-upload keeping a Lottie sticker's envelope; the review's: a
   message of someone's broadcast list named in the chat it is stored in
   (`actionKey`; ours, the status broadcast, groups and LIDs keep their
-  key), an edit's request (the new text or caption, all else kept),
-  "maybe sent".
+  key), an edit's request (the new text or caption, all else kept).
 - **ActionsStore** - a v5 store as stage 1 left it migrated to v6 in place
   (data and kv kept, the three tables, again changes nothing); the pending
   row and its outbox entry through the echo (one row), sent, a nack, a
-  resend and the prune (acked or a week old); the outbox drained in the
+  resend and the prune (acked or a week old); `resendable` in the message
+  JSON only for our failed message with an outbox entry (failed while
+  sent, refused after it went; not "file", not an earlier core's 463 with
+  no entry, not our history message with ERROR, never someone else's), in
+  pages too; the outbox drained in the
   order queued within a second (files picked together, quick texts), older
   seconds first; a file's pending row keeping
   its local path through the echo; deletes, a cleared and a deleted chat
@@ -519,10 +522,17 @@ HttpServer) and scripted TCP servers; private parts through
   waits for the send, the message goes and the revoke after it (decrypted
   by the peer: REVOKE of that id), the row "deleted"; an edit of a failed
   message sends nothing, the row shows the new text unmarked, the resend
-  carries it (one message stanza in all); the connection dropped in the
-  send's lookup leaves it queued "maybe sent" - offline, "delete for
-  everyone" and an edit throw and change nothing, "delete for me" takes it
-  and the next open sends nothing.
+  carries it (one message stanza in all). Stage 2's review: every device
+  lookup of the peer dropped - the send stays queued with no mark (a throw
+  sent nothing: BaileysCPP writes the stanza last); offline an edit
+  rewrites the entry and "delete for everyone" (also of an entry an earlier
+  core marked "maybe-sent") takes it here, and the next open sends nothing
+  at all (no message, edit or revoke); "delete for everyone" of a document
+  whose upload waits on an unanswered media_conn query returns within 2 s
+  (not at the query's 60 s timeout), the row and entry gone, the app's file
+  kept, and after the stop no message and no upload; a cancel of such an
+  upload, then the stop's mark on the transfers (`stopTransfers`), then the
+  stop: failed "cancelled" (not queued), and the next open sends nothing.
 - **Receipts** - read offline, the receipts go at the open to the LID the
   messages came from, both ids, and nothing stays owed; a count from history
   gets receipts for the newest two; the review's: an app-state read owed
@@ -561,7 +571,15 @@ HttpServer) and scripted TCP servers; private parts through
   version is not touched; BBB's fetch (404 from the fake CDN) leaves it
   gone, not to be fetched again; the review's: the snapshots' query
   answered with an error counts as a try (`stickers.tries` 1, 2, 3, then
-  `stickers.synced`).
+  `stickers.synced`); stage 2's review: the query cut off by the
+  connection three opens in a row (the server closes on it) is no try -
+  the fourth open's error answer is try 1, `stickers.synced` not set.
+- **History** - a chunk handed to `onHistory` (newest first, as WhatsApp
+  sends it) is stored oldest first: three messages of one second come out
+  in the order sent, the chat's `lastId` is the newest of them, the newest
+  message's push name names the sender (not an older one's), another
+  chat's run likewise; an ON_DEMAND chunk of older messages goes below
+  them in its own order, `lastId` and the name unchanged.
 - **Wipe** - a marker a killed run left: the next one's constructor only
   notes it (nothing wiped, not registered, `me` null), its loop finishes it
   at the start before any connection (logged_out, store empty, auth reset,

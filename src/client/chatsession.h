@@ -107,7 +107,8 @@
 //     учётной записи, файла, хранилище): диалог, текст - обратно в строку
 //     ввода, если она свободна; неудача выгрузки или отказ сервера приходят
 //     потом - message_update со status 0 и sendError: пузырь «не отправлено»,
-//     в меню сообщения «повторить отправку» (resend -> WaClient::resend);
+//     в меню сообщения «повторить отправку» (resend -> WaClient::resend) -
+//     только когда ядро может (resendable, MessageRow::canResend);
 //   * правка уходит на сервер в самом вызове: строка ввода не ждёт её, а
 //     неудачная правка возвращается в строку ввода правкой же;
 //   * release() ждёт теперь только того, чтобы ядро взяло начатое (ответ
@@ -166,7 +167,8 @@
 // недавний.
 //
 // Чат LID слит в чат номера (WaClient::chatMerged): сигнал reopenAs -
-// страница открывает тот же разговор под номером.
+// страница открывает тот же разговор под номером. Слит в открытый номер -
+// reloadMerged (правило historyReload_).
 
 #include <QtCore/QAtomicInt>
 #include <QtCore/QElapsedTimer>
@@ -479,6 +481,15 @@ private:
     void loadGroup();
     void loadLatest(bool merge);
     void applyLatest(const QJsonArray &page, bool merge);
+    // Последняя страница целиком новее последнего показанного: между ними
+    // могла быть дыра.
+    bool latestGap(const QJsonArray &page) const;
+    // Ревью: в открытый чат номера слит чат LID - перечитать последнюю
+    // страницу по правилу historyReload_: сразу (и вниз) - только у нижнего
+    // края, пока старшие не грузятся; иначе - слить на месте
+    // (mergeLatestInPlace): без прокрутки и без нового поколения.
+    void reloadMerged();
+    void mergeLatestInPlace(const QJsonArray &page);
     void scrollToEnd();
 
     void onMessage(const QString &chat, const QJsonObject &message);

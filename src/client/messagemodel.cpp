@@ -161,6 +161,7 @@ MessageRow::MessageRow()
     , playing(false)
     , busy(false)
     , version(0)
+    , resendable(false)
     , quotedFromMe(false)
     , seq(0)
     , failed(false)
@@ -205,6 +206,7 @@ MessageRow MessageRow::fromJson(const QJsonObject &o)
     // ui1: альбом и отказ сервера (docs/core-api.md, «Хранилище»).
     r.album = json::str(o, "album");
     r.sendError = json::str(o, "sendError");
+    r.resendable = json::flag(o, "resendable");
 
     if (json::has(o, "media")) {
         const QJsonObject m = json::obj(o, "media");

@@ -86,12 +86,6 @@ std::string mediaRequest(const std::string& chat, const MediaAsk& m, const std::
 // has not gone out yet changes what goes.
 std::string revisedRequest(const std::string& kind, const std::string& request, const std::string& text);
 
-// An outbox entry whose last send was cut off once the message had begun
-// to go out (a text in its relay, a file whose upload was done) and that
-// stays queued: it may have reached them. Kept in the entry's error.
-inline constexpr const char* kMaybeSent = "maybe-sent";
-bool maybeSent(const Store::OutboxRow& row);
-
 // --------------------------------------------------------- send failures
 
 // What a failed send leaves (Sup messenger.cpp connectionError and fail):

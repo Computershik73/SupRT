@@ -1703,6 +1703,10 @@ std::string Store::chatJson(const std::string& jid) {
 // edit mark, the quote marked ours. A store behind its schema (openProblem)
 // has NULL for what it does not have yet, and plain statuses. Column 43: the
 // rowid - the order messages of one second arrived in ("seq", see edgeSeq).
+// Column 44: wa_resend can send it again ("resendable"): our failed message
+// (status 0) with an outbox entry to send it from - not one whose file is
+// gone ("file": it would fail the same way). A failure an earlier core
+// stored (a 463 before the outbox) or history's own ERROR status has none.
 std::string Store::messageSelect() const {
   const int v = version_;
   std::string s = R"sql(
@@ -1719,7 +1723,11 @@ SELECT m.chat, m.id, m.from_me, m.sender, m.push_name, m.ts, m.kind, m.text, m.s
   s += v >= 5 ? WA_GROUP_STATUS("m", "m.status") : "m.status";
   s += ", qm.edited, ";
   s += v >= 5 ? "m.quoted_from_me" : "NULL";
-  s += R"sql(, m.rowid
+  s += ", m.rowid, ";
+  s += v >= 6 ? "(m.from_me = 1 AND m.status = 0 AND COALESCE(m.send_error, '') <> 'file' AND"
+                " EXISTS (SELECT 1 FROM outbox o WHERE o.chat = m.chat AND o.id = m.id))"
+              : "0";
+  s += R"sql(
 FROM messages m
 LEFT JOIN messages qm ON qm.chat = m.chat AND qm.id = m.quoted_id
 )sql";
@@ -1789,7 +1797,7 @@ void Store::writeMessage(sqlite3* db, Stmt& q, Json& j) {
   if (!extra.empty()) j.key("extra").raw(extra);
   const std::string mentions = q.text(28);
   if (!mentions.empty()) j.key("mentions").raw(mentions);
-  j.opt("album", q.text(38)).opt("sendError", q.text(39));
+  j.opt("album", q.text(38)).opt("sendError", q.text(39)).optb("resendable", q.num(44) != 0);
 
   // reactions: emoji -> count, and ours
   Stmt r(db, "SELECT emoji, COUNT(*), MAX(sender='') FROM reactions WHERE chat=? AND id=? GROUP BY emoji "

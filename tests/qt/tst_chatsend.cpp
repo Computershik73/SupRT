@@ -17,7 +17,8 @@
 //
 // Этап «действия» (ядро отвечает строкой «ещё не ушло», отправляет само):
 // строка ввода свободна сразу, порядок держит очередь отправки, неудача
-// приходит потом событием - пузырь «не отправлено» и «повторить отправку»;
+// приходит потом событием - пузырь «не отправлено» и «повторить отправку»
+// (ревью: только когда ядро может - resendable; его отказ - по-русски);
 // правка - первой, файлы полосы ждут; правка не держит строку ввода.
 
 #include <QtTest/QtTest>
@@ -1126,6 +1127,7 @@ void TestChatSend::laterFailureAndResend()
     refused.insert(QStringLiteral("ts"), double(QDateTime::currentMSecsSinceEpoch() / 1000));
     refused.insert(QStringLiteral("status"), 0);
     refused.insert(QStringLiteral("sendError"), QStringLiteral("479"));
+    refused.insert(QStringLiteral("resendable"), true);     // ядро: запись в очереди есть
     QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
     const MessageRow *row = c->messages()->find(QStringLiteral("F1"));
     QVERIFY(row->sendFailed());
@@ -1140,21 +1142,42 @@ void TestChatSend::laterFailureAndResend()
     // Ядро снова поставило в очередь: строка «ещё не ушло», «повторить» пропало.
     refused.insert(QStringLiteral("status"), 1);
     refused.remove(QStringLiteral("sendError"));
+    refused.remove(QStringLiteral("resendable"));
     QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
     QVERIFY(!c->menuActions(QStringLiteral("F1")).contains(QStringLiteral("resend")));
     c->resend(QStringLiteral("F1"));                 // не неудачное - ничего
     QTest::qWait(30);
     QCOMPARE(fake::count("wa_resend"), 1);
 
-    // Ядро не взяло повтор - диалог.
+    // Ядро не взяло повтор (записи в очереди уже нет) - диалог по-русски.
     refused.insert(QStringLiteral("status"), 0);
-    refused.insert(QStringLiteral("sendError"), QStringLiteral("file"));
+    refused.insert(QStringLiteral("sendError"), QStringLiteral("479"));
+    refused.insert(QStringLiteral("resendable"), true);
     QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
     QSignalSpy failed(c, SIGNAL(failed(QString, QString)));
     fake::fail("wa_resend", QString(), QStringLiteral("nothing to send again: the message is not in the outbox"));
     c->resend(QStringLiteral("F1"));
     QTRY_COMPARE(failed.count(), 1);
     QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Не отправилось"));
+    QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Это сообщение уже нельзя отправить снова."));
+    const int resends = fake::count("wa_resend");
+
+    // Ревью: ядро снова отправить не может - «повторить» не предлагается, и
+    // в ядро ничего не идёт: файла нет («file»: resendable ядро не ставит)…
+    refused.insert(QStringLiteral("sendError"), QStringLiteral("file"));
+    refused.remove(QStringLiteral("resendable"));
+    QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
+    QVERIFY(c->messages()->find(QStringLiteral("F1"))->sendFailed());
+    QCOMPARE(c->menuActions(QStringLiteral("F1")), QStringList() << QStringLiteral("copy") << QStringLiteral("delete"));
+    c->resend(QStringLiteral("F1"));
+    // …и отказ, сохранённый прежней версией ядра (463 до очереди), - тоже.
+    refused.insert(QStringLiteral("sendError"), QStringLiteral("463"));
+    QVERIFY(pushMessage(QStringLiteral("message_update"), refused));
+    QCOMPARE(c->menuActions(QStringLiteral("F1")), QStringList() << QStringLiteral("copy") << QStringLiteral("delete"));
+    c->resend(QStringLiteral("F1"));
+    QTest::qWait(30);
+    QCOMPARE(fake::count("wa_resend"), resends);
+    QCOMPARE(failed.count(), 1);
 }
 
 void TestChatSend::menuActionsByState()

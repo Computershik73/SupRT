@@ -11,7 +11,9 @@
 //                 owed-wipe marker.
 //   ActionsStore  a v5 store (as stage 1 wrote it) migrated to v6 in place;
 //                 the pending row and its outbox entry through echo, sent,
-//                 failed, resend and prune; receipts owed until sent (counts
+//                 failed, resend and prune; "resendable" only with an outbox
+//                 entry (not an earlier core's 463, not "file"); receipts
+//                 owed until sent (counts
 //                 from history, "marked unread", a read on the phone); the
 //                 stickers table and the sticker panel, failed favorites
 //                 tried a few times; groups in common by number and by LID;
@@ -276,14 +278,6 @@ TEST(ActionsRules, RevisedRequestKeepsAllButTheText) {
   EXPECT_EQ(m.waveform, (wa::Bytes{1, 2, 3}));
   EXPECT_EQ(after.str("quotedId"), "Q2");
   EXPECT_EQ(after.str("chat"), kA);
-
-  Store::OutboxRow row;
-  row.state = Store::OutboxQueued;
-  EXPECT_FALSE(act::maybeSent(row));
-  row.error = act::kMaybeSent;
-  EXPECT_TRUE(act::maybeSent(row));
-  row.state = Store::OutboxFailed;
-  EXPECT_FALSE(act::maybeSent(row));
 }
 
 TEST(ActionsRules, PendingRows) {
@@ -652,6 +646,64 @@ TEST(ActionsStore, PendingRowAndItsOutboxEntry) {
   EXPECT_TRUE(s.outboxRow(kA, "OUT2"));
   s.pruneOutbox(1800000000 + 8 * 86400);
   EXPECT_FALSE(s.outboxRow(kA, "OUT2"));
+}
+
+// Review (stage 2): "resendable" says wa_resend can send it again - our
+// failed message with an outbox entry (failed while sent, or refused by the
+// server after it went), not one whose file is gone ("file"). A failure an
+// earlier core stored (a 463 before the outbox) and our history message
+// with WhatsApp's ERROR status have no entry: not resendable.
+TEST(ActionsStore, ResendableOnlyWithAnOutboxEntry) {
+  Store s(testDir() / "store.db");
+  auto resendable = [&](const std::string& id) {
+    Doc m(s.messageJson(kA, id));
+    return flag(m.root(), "resendable");
+  };
+  Store::OutboxRow out;
+  out.chat = kA;
+  out.id = "R1";
+  out.kind = "text";
+  out.ts = 1800000000;
+  out.request = R"({"chat":"x","text":"t"})";
+  s.putPending(act::pendingText(kA, "R1", 1800000000, "t", {}, "", false), "", out);
+  EXPECT_FALSE(resendable("R1"));  // pending: going out
+  s.setOutboxState(kA, "R1", Store::OutboxFailed, "406");
+  ASSERT_TRUE(s.failOwn(kA, "R1", "406"));
+  EXPECT_TRUE(resendable("R1"));
+  {
+    Doc page(s.messagesJson(kA, 0, "", 10));  // pages say it too
+    ASSERT_EQ(count(page.root()), 1u);
+    EXPECT_TRUE(flag(at(page.root(), 0), "resendable"));
+  }
+  ASSERT_TRUE(s.retryOwn(kA, "R1"));
+  EXPECT_FALSE(resendable("R1"));
+  // Refused by the server after it went (the entry stays, state sent).
+  s.setOutboxState(kA, "R1", Store::OutboxSent);
+  ASSERT_TRUE(s.failOwn(kA, "R1", "463"));
+  EXPECT_TRUE(resendable("R1"));
+  // The file gone: it would fail the same way.
+  ASSERT_TRUE(s.retryOwn(kA, "R1"));
+  ASSERT_TRUE(s.failOwn(kA, "R1", "file"));
+  EXPECT_FALSE(resendable("R1"));
+
+  // An earlier core's 463: status 0, no outbox entry.
+  MessageRow old = act::pendingText(kA, "OLD463", 1700000000, "old", {}, "", false);
+  s.putMessage(old, false);
+  ASSERT_TRUE(s.failOwn(kA, "OLD463", "463"));
+  {
+    Doc m(s.messageJson(kA, "OLD463"));
+    EXPECT_EQ(num(m.root(), "status"), 0);
+    EXPECT_EQ(str(m.root(), "sendError"), "463");
+    EXPECT_FALSE(flag(m.root(), "resendable"));
+  }
+  // Ours from history with WhatsApp's ERROR status (0): no entry either.
+  MessageRow hist = act::pendingText(kA, "HIST", 1700000001, "from the phone", {}, "", false);
+  hist.status = 0;
+  s.putMessage(hist, false);
+  EXPECT_FALSE(resendable("HIST"));
+  // Someone else's: never.
+  s.putMessage(incoming(kA, "IN1", 1700000002, kA), false);
+  EXPECT_FALSE(resendable("IN1"));
 }
 
 // Files picked together (and quick texts) queued in one second go out in the

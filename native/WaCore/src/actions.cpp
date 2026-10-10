@@ -142,34 +142,27 @@ void Client::deleteMessage(const JsonIn& req) {
   const bool forEveryone = req.boolean("forEveryone");
   // Ours, in the outbox and not gone out: nothing of it reached anyone -
   // whichever delete it is, it only goes here. Decided with no send of it
-  // running (one that can still be stopped is: before it goes, or in its
-  // upload; one that cannot - a text in its relay, a file whose upload is
-  // done - is waited for, and is then a sent message: revoked, or deleted
-  // for me on our devices too), under the lock its sender registers under:
-  // none starts it meanwhile, and the entry goes with the row.
+  // that can still go out (one that can be stopped is, at once: before it
+  // goes, or in its upload; one that cannot - a text in its relay, a file
+  // whose upload is done - is waited for, and is then a sent message:
+  // revoked, or deleted for me on our devices too - or, its send having
+  // thrown, still one nobody has), under the lock its sender registers
+  // under: none starts it meanwhile, and the entry goes with the row. (An
+  // entry an earlier core marked "maybe-sent" is one of these too: such a
+  // send had thrown, and BaileysCPP writes the stanza last.)
   {
     std::unique_lock<std::mutex> lk(transferMtx_);
     settleSend(lk, chat, id, true);
     if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
-      if (!act::maybeSent(*out)) {
-        const std::string path = store_->mediaPath(chat, id);
-        store_->deleteMessage(chat, id);
-        lk.unlock();
-        removeCachedMedia(path);  // (the app's own file it was sending stays)
-        Json j;
-        j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", id).end();
-        events_.push(j.take());
-        emitChat(chat);
-        return;
-      }
-      // Its send was cut off once it was going out: it may have reached
-      // them. Deleted as a sent one; for everyone only with the connection
-      // the revoke needs (else nothing changes: it goes at the next open,
-      // and is deleted then), and never sent again after it.
-      if (forEveryone) {
-        if (!connected()) throw std::runtime_error("not connected");
-        store_->setOutboxState(chat, id, Store::OutboxSent);
-      }
+      const std::string path = store_->mediaPath(chat, id);
+      store_->deleteMessage(chat, id);
+      lk.unlock();
+      removeCachedMedia(path);  // (the app's own file it was sending stays)
+      Json j;
+      j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", id).end();
+      events_.push(j.take());
+      emitChat(chat);
+      return;
     }
   }
   const wa::WAMessageKey key = keyOf(chat, id, keyFor(req, chat));
@@ -221,10 +214,8 @@ void Client::editMessage(const JsonIn& req) {
   // goes out (by itself, or by wa_resend) is the new text: its outbox entry
   // is rewritten, and no edit is sent (Sup resends the row's text). Decided
   // as a delete is (settleSend): a text being sent is waited for (then it
-  // is a sent one); a file still uploading cannot take a new caption now.
-  // One whose send was cut off as it went out may have reached them: both -
-  // the entry rewritten, and the edit for those who have it.
-  bool maybe = false;
+  // is a sent one, or - its send having thrown - still one nobody has); a
+  // file still uploading cannot take a new caption now.
   {
     std::unique_lock<std::mutex> lk(transferMtx_);
     if (const auto it = transfers_.find(transferKey(chat, id));
@@ -232,19 +223,14 @@ void Client::editMessage(const JsonIn& req) {
       throw std::runtime_error("the file is still being sent: edit it once it has gone out");
     settleSend(lk, chat, id, false);
     if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
-      maybe = act::maybeSent(*out);
-      if (maybe && !connected()) throw std::runtime_error("not connected");
       store_->reviseOutbox(chat, id, act::revisedRequest(out->kind, out->request, text));
-      // The row says what goes out (the edit below may still fail).
+      // The row says what goes out.
       store_->editMessage(chat, id, kind::Text, text, &replies, /*markEdited=*/false);
-      if (!maybe) {
-        lk.unlock();
-        told();
-        return;
-      }
+      lk.unlock();
+      told();
+      return;
     }
   }
-  replies.clear();
   auto s = socket();
   wa::utils::AnyMessageContent content;
   content.text = text;

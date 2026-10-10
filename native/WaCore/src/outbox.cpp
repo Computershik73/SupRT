@@ -365,16 +365,13 @@ Client::Sent Client::sendFromOutbox(const Store::OutboxRow& queued) {
                 (outcome == act::SendOutcome::Keep ? "again at the next open" : "failed"));
   switch (outcome) {
     case act::SendOutcome::Keep:
-      // Cut off once it was going out: it goes again (the same id), and
-      // until then it may have reached them - a delete for everyone sends
-      // the revoke rather than taking it for unsent.
-      if (transfer->committed.load()) {
-        try {
-          store_->setOutboxState(chat, id, Store::OutboxQueued, act::kMaybeSent);
-        } catch (const std::exception& e) {
-          wa::log::warn(std::string("outbox: ") + e.what());
-        }
-      }
+      // Queued as it was: it goes again at the next open (the same id). A
+      // sendMessage that throws has sent nothing, even one cut off in its
+      // relay or after its upload: BaileysCPP writes the stanza last (after
+      // the device lookups and the pre-keys) and only queues it there
+      // (WsClient::send never throws; sendFrameLocked throws before it
+      // writes). So it is still a message nobody has - a delete takes it
+      // here, an edit rewrites what goes (actions.cpp).
       return Sent::Keep;
     case act::SendOutcome::Cancel:
       failOutbox(chat, id, "cancelled");
@@ -428,7 +425,10 @@ void Client::endTransfer(const std::string& chat, const std::string& id, const s
 
 void Client::cancelAllTransfers(int why) {
   std::lock_guard<std::mutex> lk(transferMtx_);
-  for (auto& [key, t] : transfers_) t->cancel = why;
+  // A person's cancel (or delete) stays one: the client stopping meanwhile
+  // would have left a cancelled send queued, to go at the next open.
+  for (auto& [key, t] : transfers_)
+    if (t->cancel.load() != kCancelPerson) t->cancel = why;
 }
 
 void Client::settleSend(std::unique_lock<std::mutex>& lk, const std::string& chat, const std::string& id, bool stop) {
@@ -441,7 +441,17 @@ void Client::settleSend(std::unique_lock<std::mutex>& lk, const std::string& cha
       if (stop) t.cancel = kCancelPerson;  // a download of what goes: no file for it
       return;
     }
-    if (stop && !t.committed.load()) t.cancel = kCancelPerson;
+    if (stop && !t.committed.load()) {
+      // Stopped, and not waited for: its commit point reads the cancel
+      // under this lock, so it never goes now - and an upload notices only
+      // at its next piece (after the file's encryption, a media_conn query,
+      // a connect: up to a minute on a stalled link), holding the caller (an
+      // ActionLane worker) all that time for nothing. What its sender does
+      // once it notices (failOutbox, failOwn) finds the entry and the row
+      // gone.
+      t.cancel = kCancelPerson;
+      return;
+    }
     transferCv_.wait(lk);
   }
 }

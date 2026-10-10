@@ -11,8 +11,10 @@
 //             cancelled never goes; a file gone fails; "delete for
 //             everyone" while the text is being sent waits for it and
 //             revokes it (a cancel says it cannot stop it); an edit before
-//             it went out changes what goes; a send cut off as it went out
-//             may have reached them.
+//             it went out changes what goes; a send cut off in its relay is
+//             still unsent (an offline edit and delete take it, nothing goes
+//             out); a delete during an upload is done at once; a cancel
+//             stays one when the client stops.
 //   Receipts  read while offline: the receipts go at the open, to the key
 //             the message came with (a LID); a count from history gets its
 //             receipts; an owed app-state read waits for what came since.
@@ -35,7 +37,10 @@
 //   Stickers  a favorite kept, fetched, listed, taken back; the snapshots
 //             read once: the favorites only - a "delete chat" and an
 //             "archive" in them change nothing; a failed snapshot query
-//             counts as a try.
+//             counts as a try, one the connection cut off does not.
+//   History   a chunk (newest first) is stored oldest first: messages of
+//             one second in the order sent, the chat's last the newest, the
+//             newest push name; an ON_DEMAND chunk alike.
 //   Wipe      an owed wipe left by a killed run is finished by the loop of
 //             the next one, before it connects (not in its constructor); a
 //             marker that cannot be removed keeps the wipe owed; a
@@ -98,6 +103,10 @@ class ActionsTestAccess {
   }
   static void rememberSelf(Client& c, const std::optional<wa::auth::Me>& me) { c.rememberSelf(me); }
   static void clearIngestState(Client& c) { c.clearIngestState(); }
+  static void onHistory(Client& c, const wa::MessagingHistorySet& h) { c.onHistory(h); }
+  // What Client::stop does to the transfers running, at a moment of the
+  // test's choosing.
+  static void stopTransfers(Client& c) { c.cancelAllTransfers(Client::kCancelStop); }
 };
 
 }  // namespace wacore
@@ -831,46 +840,151 @@ TEST(Outbox, AnEditBeforeItWentOutChangesWhatGoes) {
             1);  // the message, no edit
 }
 
-// Review: a send cut off once it was going out (the connection dropped in
-// its relay) may have reached them: "delete for everyone" and an edit then
-// need the connection (the revoke, the edit) - offline they change nothing,
-// it goes at the next open. "Delete for me" takes it: never sent again.
-TEST(Outbox, ASendCutOffAsItWentOutMayHaveReachedThem) {
+// The <message> stanzas the server got, of any id.
+static int allMessages(Rig& rig) {
+  std::lock_guard<std::mutex> lk(rig.server.mtx_);
+  return static_cast<int>(std::count_if(rig.server.received.begin(), rig.server.received.end(),
+                                        [](const BinaryNode& n) { return n.tag == "message"; }));
+}
+
+// The media_conn query an upload begins with (BaileysCPP refreshMediaConn).
+static bool isMediaConn(const BinaryNode& n) {
+  return n.tag == "iq" && binary::attrOr(n, "xmlns") == "w:m" && binary::getChild(n, "media_conn");
+}
+
+// Review (stage 2): a send cut off in its relay (the connection dropped at
+// the peer's device lookup) sent nothing - BaileysCPP writes the stanza
+// last, so a sendMessage that throws has written none. It stays queued as
+// unsent, with no "maybe-sent" mark: offline an edit rewrites what goes and
+// "delete for everyone" takes it here (an entry an earlier core marked
+// "maybe-sent" too), and nothing goes out at the next open - neither the
+// message nor a revoke. Before, the delete was refused offline ("not
+// connected") and the message went out at the next open anyway.
+TEST(Outbox, ASendCutOffInItsRelayIsStillUnsent) {
   Rig rig;
-  std::atomic<int> lookups{0};
-  rig.server.closeHook = [&](const BinaryNode& n) { return asksAbout(n, kPeer) && ++lookups == 1; };
+  std::atomic<bool> drop{true};
+  rig.server.closeHook = [&](const BinaryNode& n) { return drop.load() && asksAbout(n, kPeer); };
   wacore::Client c(rig.dir, rig.opts);
   Watcher w(c);
   c.start();
   ASSERT_GE(w.state("open"), 0);
   Doc sent(c.sendText(In(R"({"chat":")" + kPeer + R"(","text":"maybe"})")));
   const std::string id = str(sent.root(), "id");
-  ASSERT_TRUE(waitUntil([&] {
-    const auto row = c.store().outboxRow(kPeer, id);
-    return row && wacore::act::maybeSent(*row);
-  }, 10s));
-  c.stop();  // offline from here (before the next connection's open)
-  EXPECT_THROW(
-      c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"forEveryone":true})")),
-      std::runtime_error);
-  EXPECT_THROW(c.editMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","text":"x"})")),
-               std::runtime_error);
+  ASSERT_GE(w.find([&](const Event& e) {
+    return e.type == "log" && e.text.find("outbox: " + id + " not sent") != std::string::npos;
+  }), 0);
+  c.stop();  // offline from here (every lookup of the peer dropped until now)
+  drop = false;
   {
     const auto row = c.store().outboxRow(kPeer, id);
     ASSERT_TRUE(row);
-    EXPECT_TRUE(wacore::act::maybeSent(*row));
-    EXPECT_EQ(wacore::JsonIn(row->request.c_str()).str("text"), "maybe");
-    Doc m(msgJson(c, kPeer, id));
-    EXPECT_EQ(str(m.root(), "text"), "maybe");
+    EXPECT_EQ(row->state, wacore::Store::OutboxQueued);
+    EXPECT_EQ(row->error, "");
   }
-  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"ts":1})"));
+  c.editMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","text":"edited"})"));
+  {
+    const auto row = c.store().outboxRow(kPeer, id);
+    ASSERT_TRUE(row);
+    EXPECT_EQ(wacore::JsonIn(row->request.c_str()).str("text"), "edited");
+    Doc m(msgJson(c, kPeer, id));
+    EXPECT_EQ(str(m.root(), "text"), "edited");
+  }
+  // As the earlier core left such an entry.
+  c.store().setOutboxState(kPeer, id, wacore::Store::OutboxQueued, "maybe-sent");
+  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"forEveryone":true})"));
   EXPECT_EQ(msgJson(c, kPeer, id), "null");
   EXPECT_FALSE(c.store().outboxRow(kPeer, id));
   const size_t m = w.mark();
   c.start();
   ASSERT_GE(w.state("open", m), 0);
   std::this_thread::sleep_for(1s);
+  EXPECT_EQ(allMessages(rig), 0);  // not the message, an edit or a revoke
+  c.stop();
+}
+
+// Review (stage 2): a delete of a file whose upload has not committed is
+// done at once - not when the upload notices (at its next piece: here it
+// waits for a media_conn answer that never comes, up to a minute, as on a
+// stalled link), which held an ActionLane worker all that time for nothing:
+// the commit point reads the cancel under the lock the delete decides
+// under, so it never goes. Its sender, once it notices, finds nothing.
+TEST(Outbox, ADeleteDuringAnUploadIsDoneAtOnce) {
+  Rig rig;
+  std::atomic<bool> asked{false};
+  rig.server.ignoreHook = [&](const BinaryNode& n) {
+    if (!isMediaConn(n)) return false;
+    asked = true;
+    return true;
+  };
+  const fs::path file = rig.dir / "clip.bin";
+  const Bytes body = patterned(200'000, 5);
+  writeFile(file, std::string(body.begin(), body.end()));
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  Doc sent(c.sendMedia(wacore::JsonIn(mediaRequest(kPeer, "document", file, "clip.bin").c_str())));
+  const std::string id = str(sent.root(), "id");
+  ASSERT_TRUE(waitUntil([&] { return asked.load(); }, 10s));
+  const auto began = std::chrono::steady_clock::now();
+  c.deleteMessage(In(R"({"chat":")" + kPeer + R"(","id":")" + id + R"(","fromMe":true,"forEveryone":true})"));
+  EXPECT_LT(std::chrono::steady_clock::now() - began, 2s);
+  EXPECT_EQ(msgJson(c, kPeer, id), "null");
+  EXPECT_FALSE(c.store().outboxRow(kPeer, id));
+  EXPECT_GE(w.find([&](const Event& e) { return e.type == "message_delete" && e.id == id; }, 0, 5s), 0);
+  EXPECT_TRUE(fs::exists(file));  // the app's own file stays
+  c.stop();  // the media_conn query ends with the connection: the upload ends
+  std::this_thread::sleep_for(500ms);
+  EXPECT_EQ(msgJson(c, kPeer, id), "null");
+  EXPECT_FALSE(c.store().outboxRow(kPeer, id));
+  EXPECT_EQ(allMessages(rig), 0);
+  std::lock_guard<std::mutex> lk(rig.media.mtx);
+  EXPECT_EQ(rig.media.uploads, 0);
+}
+
+// A person's cancel of an upload that has not noticed it yet, then the
+// client stopping (the app suspended): the cancel stays one - failed
+// "cancelled", never sent by itself. Before, the stop's mark replaced it:
+// queued, and the file went at the next open.
+TEST(Outbox, ACancelStaysOneWhenTheClientStops) {
+  Rig rig;
+  std::atomic<bool> hold{true}, asked{false};
+  rig.server.ignoreHook = [&](const BinaryNode& n) {
+    if (!hold.load() || !isMediaConn(n)) return false;
+    asked = true;
+    return true;
+  };
+  const fs::path file = rig.dir / "photo.jpg";
+  writeFile(file, "jpeg body");
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  ASSERT_GE(w.state("open"), 0);
+  Doc sent(c.sendMedia(wacore::JsonIn(mediaRequest(kPeer, "image", file).c_str())));
+  const std::string id = str(sent.root(), "id");
+  ASSERT_TRUE(waitUntil([&] { return asked.load(); }, 10s));
+  EXPECT_TRUE(c.cancelTransfer(kPeer, id));
+  ActionsTestAccess::stopTransfers(c);  // the stop's mark, before the upload noticed
+  c.stop();
+  ASSERT_TRUE(waitUntil([&] {
+    Doc m(msgJson(c, kPeer, id));
+    return num(m.root(), "status") == 0;
+  }, 10s));
+  {
+    Doc m(msgJson(c, kPeer, id));
+    EXPECT_EQ(str(m.root(), "sendError"), "cancelled");
+    EXPECT_EQ(c.store().outboxRow(kPeer, id)->state, wacore::Store::OutboxFailed);
+  }
+  hold = false;
+  const size_t m = w.mark();
+  c.start();
+  ASSERT_GE(w.state("open", m), 0);
+  std::this_thread::sleep_for(1s);
   EXPECT_EQ(rig.messages(id), 0);
+  {
+    std::lock_guard<std::mutex> lk(rig.media.mtx);
+    EXPECT_EQ(rig.media.uploads, 0);
+  }
   c.stop();
 }
 
@@ -1662,6 +1776,98 @@ TEST(Stickers, ASnapshotReadThatFailsCountsAsATry) {
   EXPECT_EQ(c.store().kvGet("stickers.synced"), "1");
   EXPECT_EQ(reads, 3);
   c.stop();
+}
+
+// Review (stage 2): the snapshots' query cut off by the connection (428:
+// the app suspended, the link dropped right after the open) is no read at
+// all, and no try - three such opens used to end the import for good
+// without one real read. Read again at the next open; a real failure
+// counts.
+TEST(Stickers, ASnapshotReadCutOffByTheConnectionIsNoTry) {
+  Rig rig;
+  std::atomic<int> drops{0}, reads{0};
+  rig.server.closeHook = [&](const BinaryNode& n) {
+    return binary::attrOr(n, "xmlns") == "w:sync:app:state" && binary::getChild(n, "sync") && ++drops <= 3;
+  };
+  rig.extra = [&](const BinaryNode& n) -> std::optional<std::vector<BinaryNode>> {
+    if (binary::attrOr(n, "xmlns") != "w:sync:app:state" || !binary::getChild(n, "sync")) return std::nullopt;
+    ++reads;
+    return std::vector<BinaryNode>{binary::node("error", {{"code", "500"}, {"text", "internal-server-error"}})};
+  };
+  wacore::Client c(rig.dir, rig.opts);
+  Watcher w(c);
+  c.start();
+  // Three opens whose read the connection cut off, then the fourth's answered.
+  ASSERT_TRUE(waitUntil([&] { return c.store().kvGet("stickers.tries") == "1"; }, 45s));
+  EXPECT_EQ(drops.load(), 4);
+  EXPECT_EQ(reads.load(), 1);
+  EXPECT_NE(c.store().kvGet("stickers.synced"), "1");
+  EXPECT_GE(w.find([](const Event& e) {
+    return e.type == "log" && e.text.find("the connection went before the app state's snapshots came") !=
+                                  std::string::npos;
+  }, 0, 1s), 0);
+  c.stop();
+}
+
+// =================================================================== History
+
+// A history message as a chunk carries it.
+static wa::WAMessage historyMessage(const std::string& chat, const std::string& id, int64_t ts,
+                                    const std::string& pushName = {}) {
+  proto::WebMessageInfo info;
+  info.mutable_key()->set_remotejid(chat);
+  info.mutable_key()->set_id(id);
+  info.mutable_key()->set_fromme(false);
+  info.mutable_message()->set_conversation("text " + id);
+  info.set_messagetimestamp(static_cast<uint64_t>(ts));
+  if (!pushName.empty()) info.set_pushname(pushName);
+  return wa::WAMessage::fromProto(info);
+}
+
+static std::vector<std::string> pageIds(wacore::Client& c, const std::string& chat) {
+  Doc d(c.store().messagesJson(chat, 0, "", 20));
+  std::vector<std::string> ids;
+  for (size_t i = 0; i < yyjson_arr_size(d.root()); ++i) ids.push_back(str(yyjson_arr_get(d.root(), i), "id"));
+  return ids;
+}
+
+// Review (stage 2): a history chunk lists each conversation's messages
+// newest first; they are stored oldest first, so messages of one second (a
+// forwarded batch, an album) keep the order they were sent in - the store
+// orders a second by arrival - and the chat's last message is the newest of
+// them, not the oldest. The newest message's push name names the sender.
+// An ON_DEMAND chunk (older messages from the phone) the same way.
+TEST(History, AChunkIsStoredOldestFirst) {
+  Rig rig;
+  wacore::Client c(rig.dir, rig.opts);  // not started: the chunk is handed in
+  const std::string kOther = "15550001111@s.whatsapp.net";
+  const int64_t t = 1700000100;
+  wa::MessagingHistorySet h;
+  h.syncType = proto::HistorySync_HistorySyncType_INITIAL_BOOTSTRAP;
+  h.messages = {historyMessage(kPeer, "M3", t, "Иван Новый"), historyMessage(kPeer, "M2", t),
+                historyMessage(kPeer, "M1", t), historyMessage(kPeer, "M0", t - 10, "Иван Старый"),
+                historyMessage(kOther, "X2", t + 100), historyMessage(kOther, "X1", t + 100)};
+  ActionsTestAccess::onHistory(c, h);
+  EXPECT_EQ(pageIds(c, kPeer), (std::vector<std::string>{"M3", "M2", "M1", "M0"}));
+  EXPECT_EQ(pageIds(c, kOther), (std::vector<std::string>{"X2", "X1"}));
+  {
+    Doc chat(c.store().chatJson(kPeer));
+    EXPECT_EQ(str(chat.root(), "lastId"), "M3");
+    Doc other(c.store().chatJson(kOther));
+    EXPECT_EQ(str(other.root(), "lastId"), "X2");
+  }
+  EXPECT_EQ(c.store().displayName(kPeer), "Иван Новый");
+  // Older messages from the phone, newest first as well; one of the same
+  // second as the oldest shown would go after it (its rowid is higher) - a
+  // second at the edge of a page the phone sent, nothing else.
+  wa::MessagingHistorySet older;
+  older.syncType = proto::HistorySync_HistorySyncType_ON_DEMAND;
+  older.messages = {historyMessage(kPeer, "O2", t - 50), historyMessage(kPeer, "O1", t - 50, "Иван Давний")};
+  ActionsTestAccess::onHistory(c, older);
+  EXPECT_EQ(pageIds(c, kPeer), (std::vector<std::string>{"M3", "M2", "M1", "M0", "O2", "O1"}));
+  Doc chat(c.store().chatJson(kPeer));
+  EXPECT_EQ(str(chat.root(), "lastId"), "M3");
+  EXPECT_EQ(c.store().displayName(kPeer), "Иван Новый");
 }
 
 // ====================================================================== Wipe

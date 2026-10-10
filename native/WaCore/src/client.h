@@ -209,9 +209,11 @@ class Client {
   // again, and passes its point of no return under transferMtx_: a text
   // right before it goes, a file once its whole body is up. A cancel, a
   // delete or an edit decides under the same lock - with no send of the
-  // message running (it waits for one that cannot be stopped any more), or
-  // by the entry a sender reads only after registering - so none of them
-  // takes a message for unsent while it is going out.
+  // message running that can still go out (it stops one that can be
+  // stopped and waits for one that cannot any more), or by the entry a
+  // sender reads only after registering - so none of them takes a message
+  // for unsent while it is going out. A send that throws has sent nothing
+  // (BaileysCPP writes the stanza last): it stays a message nobody has.
   struct Transfer {
     std::atomic<int> cancel{0};  // kCancelPerson, kCancelStop
     bool send = false;           // an outbox send (else a download); set before it is registered
@@ -224,10 +226,12 @@ class Client {
                                           bool upload = false);
   void endTransfer(const std::string& chat, const std::string& id, const std::shared_ptr<Transfer>& t);
   void cancelAllTransfers(int why);
-  // `lk` holds transferMtx_: returns once no send of the message runs. With
-  // `stop`, one that can still be stopped is (and a download of it); one
-  // that cannot is waited for (a text in its relay, a file whose upload is
-  // done: seconds).
+  // `lk` holds transferMtx_: returns once no send of the message can still
+  // go out. With `stop`, one that can still be stopped is, at once - it
+  // never goes now, though its sender may run on until it notices (and a
+  // download of it); one that cannot is waited for (a text in its relay, a
+  // file whose upload is done: seconds). Without `stop`, any send of it is
+  // waited for.
   void settleSend(std::unique_lock<std::mutex>& lk, const std::string& chat, const std::string& id, bool stop);
   // {"type":"progress","chat","id","done","total"}; done -1: it stopped.
   void progressEvent(const std::string& chat, const std::string& id, int64_t done, int64_t total);

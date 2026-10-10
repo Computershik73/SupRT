@@ -203,8 +203,8 @@ public:
     // Вложение, которое качается само (фото, стикер в ленте): своя очередь.
     // Если к началу задания alive погашен - в ядро не идёт, ответа нет.
     // Телефон о повторной выгрузке не просит (WA_DL_NO_REUPLOAD: истёкшая
-    // ссылка - сразу 410) - фото скачает нажатие. mayAskPhone (стикер: его
-    // ничем другим не скачать) - просит, как downloadMedia.
+    // ссылка - сразу 410) - фото и стикер скачает нажатие. mayAskPhone (то,
+    // что ничем другим не скачать) - просит, как downloadMedia.
     void prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
                        QObject *ctx, const ReplyHandler &done, bool mayAskPhone = false);
     void voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);

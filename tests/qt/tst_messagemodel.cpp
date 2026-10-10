@@ -464,11 +464,32 @@ void TestMessageModel::placeholderAndSendError()
     QCOMPARE(m.at(1).sendError, QStringLiteral("463"));
     QVERIFY(m.at(1).sendFailed());
     QCOMPARE(m.data(m.index(1), MessageModel::TicksRole).toString(), QStringLiteral("!"));
+    // Ревью: отказ без записи в очереди (463 прежнего ядра) - снова не
+    // отправить; resendable ядра - можно.
+    QVERIFY(!m.at(1).resendable);
+    QVERIFY(!m.at(1).canResend());
+    refused.insert(QStringLiteral("resendable"), true);
+    QVERIFY(MessageRow::fromJson(refused).canResend());
+    MessageRow again = MessageRow::fromJson(refused);
+    refused.insert(QStringLiteral("status"), 1);            // снова в очереди: флага у ядра нет
+    refused.remove(QStringLiteral("resendable"));
+    refused.remove(QStringLiteral("sendError"));
+    again.update(refused);
+    QVERIFY(!again.resendable);
+    QVERIFY(!again.canResend());
     // Строка пузыря по sendError ядра этапа «действия».
     QCOMPARE(text::sendFailedText(QStringLiteral("463")), QStringLiteral("не отправлено (463)"));
     QCOMPARE(text::sendFailedText(QString()), QStringLiteral("не отправлено"));
     QCOMPARE(text::sendFailedText(QStringLiteral("file")), QStringLiteral("не отправлено: файла больше нет"));
     QCOMPARE(text::sendFailedText(QStringLiteral("cancelled")), QStringLiteral("отправка отменена"));
+    // Ревью: "error" ядра (отказ без кода) - без английского слова.
+    QCOMPARE(text::sendFailedText(QStringLiteral("error")), QStringLiteral("не отправлено"));
+    // Ответы wa_resend - по-русски, где известны; прочее - как есть.
+    QCOMPARE(text::resendFailedText(QStringLiteral("nothing to send again: the message is not in the outbox")),
+             QStringLiteral("Это сообщение уже нельзя отправить снова."));
+    QCOMPARE(text::resendFailedText(QStringLiteral("not a failed message of ours")),
+             QStringLiteral("Сообщение уже отправляется."));
+    QCOMPARE(text::resendFailedText(QStringLiteral("store: disk full")), QStringLiteral("store: disk full"));
     // Удалённое у всех и служебное - не «неотправленное».
     QJsonObject gone = msg(QStringLiteral("G"), 300, true);
     gone.insert(QStringLiteral("status"), 0);

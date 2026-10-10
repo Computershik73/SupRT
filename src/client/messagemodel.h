@@ -127,6 +127,7 @@ struct MessageRow {
     // ===== ui1 =====
     QString album;          // id сообщения-альбома (фото и видео одного альбома)
     QString sendError;      // код отказа сервера («463»), status тогда 0
+    bool resendable;        // ядро может отправить снова (resendable: запись в очереди)
     bool quotedFromMe;      // цитата нашего сообщения (quoted.fromMe ядра)
     QString quotedSender;   // jid автора цитаты (пусто - не назван)
     qint64 seq;             // порядок прихода в хранилище (rowid); 0 - не сказан
@@ -166,8 +167,13 @@ struct MessageRow {
     // ui1: альбом в несколько строк, первая (рисует сетку).
     bool albumLead() const { return albumIds.size() > 1; }
     // ui1: отправка не удалась (отказ сервера или ядро не смогло отправить:
-    // status 0, sendError) - пузырь «не отправлено», в меню «повторить».
+    // status 0, sendError) - пузырь «не отправлено».
     bool sendFailed() const { return fromMe && status == 0 && !isSystem() && kind != QLatin1String("deleted"); }
+    // «повторить отправку» - только когда ядро может: у сообщения есть запись
+    // в очереди отправки (resendable). Нет её у отказов прежней версии ядра
+    // (463 до очереди), у своих из истории с ошибкой, у файла, которого нет
+    // («file»: снова не уйдёт) - wa_resend отказал бы каждый раз.
+    bool canResend() const { return sendFailed() && resendable; }
 };
 
 // ui1: порядок строк - как у хранилища ядра (ts, потом seq - по приходу);

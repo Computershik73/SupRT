@@ -366,13 +366,25 @@ QString stamp(qint64 seconds)
 
 QString sendFailedText(const QString &code)
 {
-    if (code.isEmpty())
+    // "error" - отказ без кода (outbox.cpp: сбой не WhatsApp, nack без кода):
+    // английское слово в скобках ничего не скажет.
+    if (code.isEmpty() || code == QLatin1String("error"))
         return QStringLiteral("не отправлено");
     if (code == QLatin1String("file"))
         return QStringLiteral("не отправлено: файла больше нет");
     if (code == QLatin1String("cancelled"))
         return QStringLiteral("отправка отменена");
     return QStringLiteral("не отправлено (") + code + QLatin1Char(')');
+}
+
+QString resendFailedText(const QString &coreError)
+{
+    // Client::resend (native/WaCore/src/outbox.cpp).
+    if (coreError.contains(QLatin1String("not in the outbox")))
+        return QStringLiteral("Это сообщение уже нельзя отправить снова.");
+    if (coreError.contains(QLatin1String("not a failed message")))
+        return QStringLiteral("Сообщение уже отправляется.");
+    return coreError;
 }
 
 // ===== /ui1 =====
