@@ -11,6 +11,8 @@
 //   - «прочитано» - только пока чат перед глазами: окно видно и активно;
 //     пришедшее без нас - когда окно вернут; прочитано - уведомление чата прочь.
 // Сроки в тестах короче (setTypingTimeout), секунда «прочитано» - настоящая.
+// ui2: шапка группы - «N участников, M в сети» (presence ядра с online); без
+// связи - снова только участники; «печатает…» главнее.
 
 #include <QtTest/QtTest>
 
@@ -46,6 +48,7 @@ private Q_SLOTS:
     void typingTimesOut();
     void typingEndsWithTheMessage();
     void groupTypingPerParticipant();
+    void groupOnlineCount();
     void markReadOnlyOnScreen();
     void markReadWaitsForActivation();
     void markReadClearsNotification();
@@ -286,6 +289,64 @@ void TestPresence::groupTypingPerParticipant()
     presence(group(), jid(5), QStringLiteral("composing"));
     QCOMPARE(c->subtitle(), QStringLiteral("Иван печатает…"));
     QTRY_COMPARE(c->subtitle(), QStringLiteral("группа"));
+}
+
+void TestPresence::groupOnlineCount()
+{
+    startSession();
+    QJsonObject g;
+    QJsonArray ps;
+    for (int i = 1; i <= 12; ++i) {
+        QJsonObject p;
+        p.insert(QStringLiteral("jid"), jid(10 + i));
+        ps << p;
+    }
+    g.insert(QStringLiteral("participants"), ps);
+    fake::answer("wa_get_group", QString(), g);
+    pushState(QStringLiteral("open"));
+    ChatSession *c = openChat(group());
+    c->setTypingTimeout(60000);
+    QTRY_COMPARE(c->subtitle(), QStringLiteral("12 участников"));
+    // Ядро: presence группы с числом в сети.
+    auto online = [this](const QString &chat, int n) {
+        QJsonObject e = testutil::event(QStringLiteral("presence"));
+        e.insert(QStringLiteral("chat"), chat);
+        e.insert(QStringLiteral("online"), n);
+        QJsonObject p;
+        p.insert(QStringLiteral("jid"), jid(11));
+        p.insert(QStringLiteral("state"), QStringLiteral("available"));
+        p.insert(QStringLiteral("online"), n);
+        e.insert(QStringLiteral("presences"), QJsonArray() << p);
+        push(e);
+    };
+    online(group(), 3);
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников, 3 в сети"));
+    QCOMPARE(c->onlineCount(), 3);
+    // Чужая группа - мимо.
+    online(QStringLiteral("120364@g.us"), 7);
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников, 3 в сети"));
+    // «печатает…» главнее; кончилось - снова число.
+    presence(group(), jid(5), QStringLiteral("composing"));
+    QCOMPARE(c->subtitle(), QStringLiteral("Иван печатает…"));
+    presence(group(), jid(5), QStringLiteral("paused"));
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников, 3 в сети"));
+    // Никого - только участники.
+    online(group(), 0);
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников"));
+    online(group(), 2);
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников, 2 в сети"));
+    // Разрыв: «в сети» больше не знаем.
+    pushState(QStringLiteral("waiting"));
+    QCOMPARE(c->subtitle(), QStringLiteral("нет соединения"));
+    pushState(QStringLiteral("open"));
+    QCOMPARE(c->subtitle(), QStringLiteral("12 участников"));
+    QCOMPARE(c->onlineCount(), 0);
+
+    // Чат с человеком числа не показывает.
+    delete chat_.data();
+    ChatSession *person = openChat(jid(1));
+    online(jid(1), 1);
+    QCOMPARE(person->onlineCount(), 0);
 }
 
 // ----- «прочитано» -----

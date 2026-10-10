@@ -155,3 +155,7 @@ wa_test(tst_chatsession)
 wa_test(tst_chatmedia)
 wa_test(tst_searchview)
 wa_test(tst_chatinfo)
+
+# ui2: свой профиль (стикеры, ход передач, звонок и общие группы - в
+# tst_chatsend, tst_messagemodel, tst_chatinfo, tst_presence)
+wa_test(tst_profileview)

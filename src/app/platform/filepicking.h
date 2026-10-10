@@ -71,6 +71,12 @@ void pickFilesMany(const PickedMany &done);
 void saveCopy(Platform::String ^sourcePath, Platform::String ^suggestedName, const Saved &done);
 // ===== /ui1 =====
 
+// ===== ui2: фото профиля =====
+// Только JPEG и PNG (их берёт wa_update_profile: BaileysCPP режет по центру
+// до 640×640); один файл, на 8.1 - AndContinue, как pickPhoto.
+void pickStill(const Picked &done);
+// ===== /ui2 =====
+
 // WP8.1: приложение вернулось из выбора. true - это было продолжение
 // выбора (и оно разобрано). На Windows 10 - всегда false.
 bool complete(Windows::ApplicationModel::Activation::IActivatedEventArgs ^args);

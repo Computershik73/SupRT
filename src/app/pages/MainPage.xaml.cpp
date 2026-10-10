@@ -7,6 +7,7 @@
 #include "pages/MessageSearchPage.xaml.h"
 #include "pages/NewChatPage.xaml.h"
 #include "pages/NewGroupPage.xaml.h"
+#include "pages/ProfilePage.xaml.h"
 #include "pages/SettingsPage.xaml.h"
 #include "platform/back.h"
 
@@ -191,6 +192,12 @@ void MainPage::OnNewChat(Object ^, RoutedEventArgs ^)
 void MainPage::OnNewGroup(Object ^, RoutedEventArgs ^)
 {
     this->Frame->Navigate(TypeName(NewGroupPage::typeid));
+}
+
+void MainPage::OnProfile(Object ^, RoutedEventArgs ^)
+{
+    // ui2: свой профиль (Sup MyProfilePage).
+    this->Frame->Navigate(TypeName(ProfilePage::typeid));
 }
 
 void MainPage::OnSettings(Object ^, RoutedEventArgs ^)

@@ -30,6 +30,8 @@ OpenRequest request(PickerLocationId start, PickerViewMode view, const wchar_t *
 }
 
 const wchar_t *const kPhotoExtensions[] = { L".jpg", L".jpeg", L".png", L".gif" };
+// ui2: фото профиля - без GIF.
+const wchar_t *const kStillExtensions[] = { L".jpg", L".jpeg", L".png" };
 const wchar_t *const kMediaExtensions[] = {
     L".jpg", L".jpeg", L".png", L".gif", L".mp4", L".mov", L".3gp", L".avi", L".wmv"
 };
@@ -252,6 +254,12 @@ void pickPhoto(const Picked &done)
 {
     pick(request(PickerLocationId::PicturesLibrary, PickerViewMode::Thumbnail, kPhotoExtensions,
                  int(sizeof(kPhotoExtensions) / sizeof(kPhotoExtensions[0]))), done);
+}
+
+void pickStill(const Picked &done)
+{
+    pick(request(PickerLocationId::PicturesLibrary, PickerViewMode::Thumbnail, kStillExtensions,
+                 int(sizeof(kStillExtensions) / sizeof(kStillExtensions[0]))), done);
 }
 
 void pickMedia(const Picked &done)

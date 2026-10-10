@@ -4,6 +4,7 @@
 #include "pages/AboutPage.xaml.h"
 #include "pages/LogPage.xaml.h"
 #include "pages/LoginPage.xaml.h"
+#include "pages/ProfilePage.xaml.h"
 #include "platform/back.h"
 #include "platform/dialogs.h"
 
@@ -44,6 +45,14 @@ void SettingsPage::OnNavigatedFrom(NavigationEventArgs ^e)
     if (QObject *view = qx::unwrap(DataContext))
         view->deleteLater();
     Page::OnNavigatedFrom(e);
+}
+
+void SettingsPage::OnAccountTapped(Object ^, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^)
+{
+    // ui2: свой профиль - только когда учётная запись есть.
+    wa::WaSession *s = App::session();
+    if (s != nullptr && !s->mePhone().isEmpty())
+        this->Frame->Navigate(TypeName(ProfilePage::typeid));
 }
 
 void SettingsPage::OnLog(Object ^, RoutedEventArgs ^)

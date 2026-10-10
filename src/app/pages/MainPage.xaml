@@ -187,6 +187,8 @@
             <AppBarButton Icon="Add" Label="новый чат" Click="OnNewChat" />
             <AppBarButton Icon="People" Label="новая группа" Click="OnNewGroup" />
             <CommandBar.SecondaryCommands>
+                <!-- ui2: свой профиль - имя, сведения, фото (Sup: значок справа на панели списка). -->
+                <AppBarButton Label="профиль" Click="OnProfile" />
                 <AppBarButton Label="настройки" Click="OnSettings" />
                 <AppBarButton Label="обновить" Click="OnRefresh" />
                 <AppBarButton Label="журнал" Click="OnLog" />

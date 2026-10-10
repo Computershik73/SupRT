@@ -84,7 +84,7 @@
                                            Busy="{Binding busy}" Playing="{Binding playing}"
                                            Failed="{Binding failed}" Flash="{Binding flash}"
                                            VoicePos="{Binding voicePos}" VoiceTime="{Binding voiceTime}"
-                                           Avatar="{Binding avatar}" />
+                                           Avatar="{Binding avatar}" Progress="{Binding progress}" />
                     </DataTemplate>
                 </ListView.ItemTemplate>
                 <ListView.Footer>
@@ -221,14 +221,27 @@
             Смайлы: вместо клавиатуры, по кнопке на нижней панели. ui1: по
             группам (Sup EmojiGrid), как вкладки клавиатуры WP: сверху -
             недавние и первые смайлы групп, ниже - смайлы открытой.
+            ui2 (Sup EmojiStickerPanel): «смайлы | стикеры», как заголовки
+            пивота - открытая ярче; стикеры - избранные с телефона, потом
+            увиденные в чатах, по четыре в ряд; нажатие - отправить.
         -->
         <Grid x:Name="EmojiBox" Grid.Row="4" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <ListView x:Name="EmojiTabs" Height="48" Margin="8,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+            <StackPanel Orientation="Horizontal" Margin="11,2,0,0">
+                <Border Background="Transparent" Padding="8,4" Tapped="OnEmojiTabTapped">
+                    <TextBlock Text="смайлы" FontSize="20" Opacity="{Binding emojiTabOpacity}" />
+                </Border>
+                <Border Background="Transparent" Padding="8,4" Tapped="OnStickerTabTapped">
+                    <TextBlock Text="стикеры" FontSize="20" Opacity="{Binding stickerTabOpacity}" />
+                </Border>
+            </StackPanel>
+            <ListView x:Name="EmojiTabs" Grid.Row="1" Height="48" Margin="8,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
                       ItemsSource="{Binding emojiTabs}" ItemClick="OnEmojiTabClick"
+                      Visibility="{Binding stickerTab, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}"
                       ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                       ScrollViewer.VerticalScrollMode="Disabled">
                 <ListView.ItemsPanel>
@@ -245,9 +258,10 @@
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
-            <GridView x:Name="EmojiPanel" Grid.Row="1" Height="236"
+            <GridView x:Name="EmojiPanel" Grid.Row="2" Height="236"
                       Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemsSource="{Binding emoji}" ItemClick="OnEmojiClick">
+                      ItemsSource="{Binding emoji}" ItemClick="OnEmojiClick"
+                      Visibility="{Binding stickerTab, Converter={StaticResource BoolToVisibility}, ConverterParameter=invert}">
                 <GridView.ItemTemplate>
                     <DataTemplate>
                         <Border Width="52" Height="52">
@@ -257,6 +271,24 @@
                     </DataTemplate>
                 </GridView.ItemTemplate>
             </GridView>
+            <!-- ui2: стикеры - вместо вкладок и смайлов, той же высоты. -->
+            <GridView x:Name="StickerPanel" Grid.Row="1" Grid.RowSpan="2" Height="284"
+                      Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+                      ItemsSource="{Binding stickers}" ItemClick="OnStickerClick"
+                      Visibility="{Binding stickerTab, Converter={StaticResource BoolToVisibility}}">
+                <GridView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="84" Height="84" Background="Transparent">
+                            <Image Width="68" Height="68" app:Pic.Side="136" app:Pic.Path="{Binding path}"
+                                   Stretch="Uniform" />
+                        </Border>
+                    </DataTemplate>
+                </GridView.ItemTemplate>
+            </GridView>
+            <TextBlock Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource HintStyle}" Margin="19,12"
+                       TextAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding stickersHint, Converter={StaticResource BoolToVisibility}}"
+                       Text="Здесь будут стикеры, которые вы получаете и отправляете, и избранные с телефона." />
         </Grid>
 
         <!--

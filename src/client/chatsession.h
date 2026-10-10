@@ -169,6 +169,28 @@
 // Чат LID слит в чат номера (WaClient::chatMerged): сигнал reopenAs -
 // страница открывает тот же разговор под номером. Слит в открытый номер -
 // reloadMerged (правило historyReload_).
+//
+// ===== ui2 (перенос из Sup: EmojiStickerPanel.qml, ConversationPage.qml,
+// messageview.cpp progress) =====
+// Стикеры - вкладка панели смайлов («смайлы | стикеры», stickerTab):
+// избранные с телефона, потом увиденные в чатах (StickerModel, ядро -
+// wa_get_stickers, kLimit). Читаются, когда вкладку открыли (и панель -
+// с ней), и снова, когда избранное на телефоне сменилось (stickersChanged),
+// пока вкладка открыта; ответ на устаревшее чтение не ставится (поколение).
+// Нажатие - sendSticker(path): ядру (wa_send_sticker, очередь отправки -
+// по порядку с текстами и файлами), ответ - строка «ещё не ушло», как у
+// текста; ответ на сообщение - цитатой у стикера. Ядро не взяло - диалог,
+// цитата - обратно, если строка ввода свободна.
+//
+// Ход загрузки и выгрузки вложения (событие progress ядра) - роль progress
+// строки (MessageModel::setProgress): пузырь показывает полосу, «42 %» и
+// «✕». «✕» - cancelTransfer(id): ядро останавливает (у первой строки
+// альбома - все его передачи); остановленная загрузка - «повторить» в
+// пузыре без диалога (её остановил сам человек), остановленная выгрузка -
+// «отправка отменена» и «повторить отправку» (ядро: status 0, cancelled).
+//
+// Группа: «12 участников, 3 в сети» - presence ядра с online
+// (WaClient::groupOnlineChanged); без связи - снова только участники.
 
 #include <QtCore/QAtomicInt>
 #include <QtCore/QElapsedTimer>
@@ -186,6 +208,7 @@
 
 #include "attachmentmodel.h"
 #include "messagemodel.h"
+#include "stickermodel.h"
 
 namespace wa {
 
@@ -249,6 +272,13 @@ class ChatSession : public QObject
     Q_PROPERTY(bool attachmentsShown READ attachmentsShown NOTIFY attachmentsChanged)
     Q_PROPERTY(QString inputPlaceholder READ inputPlaceholder NOTIFY attachmentsChanged)
     // ===== /ui1 =====
+    // ===== ui2: вкладка стикеров панели смайлов =====
+    Q_PROPERTY(StickerModel *stickers READ stickers CONSTANT)
+    Q_PROPERTY(bool stickerTab READ stickerTab NOTIFY stickerTabChanged)
+    Q_PROPERTY(double emojiTabOpacity READ emojiTabOpacity NOTIFY stickerTabChanged)
+    Q_PROPERTY(double stickerTabOpacity READ stickerTabOpacity NOTIFY stickerTabChanged)
+    Q_PROPERTY(bool stickersHint READ stickersHint NOTIFY stickersStateChanged)
+    // ===== /ui2 =====
     // запись голосового: панель вместо строки ввода, часы, подсказка;
     // recordActive - палец на микрофоне (значок цветом выделения)
     Q_PROPERTY(bool recordShown READ recordShown NOTIFY recordChanged)
@@ -439,6 +469,27 @@ public:
     void setPhoneTimeout(int ms);
     // ===== /ui1 =====
 
+    // ===== ui2 =====
+    StickerModel *stickers() const { return stickers_; }
+    bool stickerTab() const { return stickerTab_; }
+    // Вкладка панели: подписи «смайлы» и «стикеры» - открытая ярче.
+    double emojiTabOpacity() const { return stickerTab_ ? 0.5 : 1.0; }
+    double stickerTabOpacity() const { return stickerTab_ ? 1.0 : 0.5; }
+    // Стикеров нет (прочитано, пусто): подсказка вместо сетки.
+    bool stickersHint() const { return stickerTab_ && stickersLoaded_ && stickers_->isEmpty(); }
+    // Вкладка «стикеры» (true) или «смайлы»; открыли стикеры - читаются.
+    void setStickerTab(bool on);
+    // Панель показана (на вкладке стикеров - перечитать: могли прийти новые).
+    void stickerPanelShown();
+    // Отправить стикер (файл WebP из панели).
+    void sendSticker(const QString &path);
+    void sendStickerAt(int row);
+    // «✕» на полосе передачи пузыря id: остановить загрузку или выгрузку.
+    void cancelTransfer(const QString &id);
+    // Сколько участников группы в сети (0 - не знаем или никого).
+    int onlineCount() const { return online_; }
+    // ===== /ui2 =====
+
 Q_SIGNALS:
     void titleChanged();
     void subtitleChanged();
@@ -475,6 +526,10 @@ Q_SIGNALS:
     // Чат LID слит в чат номера: открыть тот же разговор под jid.
     void reopenAs(const QString &jid);
     // ===== /ui1 =====
+    // ===== ui2 =====
+    void stickerTabChanged();
+    void stickersStateChanged();
+    // ===== /ui2 =====
 
 private:
     void loadHeader();
@@ -632,6 +687,18 @@ private:
     int attachmentSerial_;
     int emojiGroup_;                    // 0 - недавние
     // ===== /ui1 =====
+
+    // ===== ui2 =====
+    void loadStickers();
+    void onProgress(const QString &chat, const QString &id, qint64 done, qint64 total);
+
+    StickerModel *stickers_;
+    bool stickerTab_;
+    bool stickersLoaded_;               // ответ ядра на чтение стикеров уже был
+    int stickersGeneration_;            // номер последнего чтения стикеров
+    QSet<QString> cancelled_;           // загрузки, остановленные «✕»: их неудача - без диалога
+    int online_;                        // группа: участников в сети
+    // ===== /ui2 =====
 };
 
 } // namespace wa

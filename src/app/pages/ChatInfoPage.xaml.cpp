@@ -6,6 +6,7 @@
 #include "pages/MainPage.xaml.h"
 #include "pages/PhotoPage.xaml.h"
 #include "platform/back.h"
+#include "platform/calls.h"
 #include "platform/dialogs.h"
 
 #include "chatinfoview.h"
@@ -33,6 +34,8 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs ^e)
     if (s == nullptr || jid.isEmpty())
         return;
     wa::ChatInfoView *view = s->createChatInfoView(jid);
+    // ui2: звонить можно с телефона (8.1, Windows 10 Mobile), со стола - нет.
+    view->setCanCall(Calls::available());
 
     const quint32 argb = view->avatarColor();
     AvatarBox->Background = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(
@@ -117,6 +120,27 @@ void ChatInfoPage::OnMemberClick(Object ^, ItemClickEventArgs ^e)
     if (!jid.isEmpty())
         this->Frame->Navigate(TypeName(ChatPage::typeid), qx::str(jid));
 }
+
+// ===== ui2 =====
+
+void ChatInfoPage::OnCall(Object ^, RoutedEventArgs ^)
+{
+    // Sup: строка номера - tel:. Звонит человек сам, на экране звонка системы.
+    wa::ChatInfoView *view = qx::unwrap<wa::ChatInfoView>(DataContext);
+    if (view != nullptr && view->callable())
+        Calls::call(view->callNumber(), view->title());
+}
+
+void ChatInfoPage::OnGroupClick(Object ^, ItemClickEventArgs ^e)
+{
+    // Sup: общая группа - её чат.
+    wa::ChatInfoView *view = qx::unwrap<wa::ChatInfoView>(DataContext);
+    const QString jid = view != nullptr ? view->groupChat(qx::rowOf(e->ClickedItem)) : QString();
+    if (!jid.isEmpty())
+        this->Frame->Navigate(TypeName(ChatPage::typeid), qx::str(jid));
+}
+
+// ===== /ui2 =====
 
 void ChatInfoPage::reopenAs(String ^jid)
 {

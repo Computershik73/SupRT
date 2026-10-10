@@ -70,6 +70,13 @@
 //     открывают номер (WaSession::chatFor);
 //   * «назад» к странице, открытой у сообщения, открывает последние
 //     (ChatSession::pageTarget), а не снова окно у него со вспышкой.
+//
+// ===== ui2 (Sup EmojiStickerPanel, messageview progress) =====
+//   * панель смайлов - «смайлы | стикеры»: вкладку ставит чат
+//     (ChatSession::setStickerTab), панель снова показана - стикеры
+//     перечитываются (stickerPanelShown); нажатие на стикер - отправить
+//     (sendStickerAt по номеру строки), панель остаётся;
+//   * «✕» на полосе передачи пузыря - ChatSession::cancelTransfer.
 // Пункты меню сообщения решает чат (ChatSession::menuActions); у
 // неотправленного - «повторить отправку» (ChatSession::resend).
 
@@ -170,6 +177,10 @@ namespace WhatsApp
         void tickVoice();
         void openMessageInfo(const QString &id);
         void reopenAs(const QString &jid);
+        // ui2: вкладки панели смайлов и стикеры
+        void OnEmojiTabTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
+        void OnStickerTabTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
+        void OnStickerClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
     internal:
         // Открыть чат (у сообщения id, если не пусто) и убрать из «назад» всё
         // после списка чатов (Sup appWindow.showChat): «показать в чате».

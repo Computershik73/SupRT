@@ -42,6 +42,7 @@ namespace
         MessageBubble::IdHandler quote;
         MessageBubble::IdHandler mediaShown;
         MessageBubble::SeekHandler seek;    // ui1
+        MessageBubble::IdHandler cancel;    // ui2: «✕» на полосе передачи
         FontFamily ^emoji;                  // ui1: Noto Emoji из пакета (телефон)
         FontFamily ^symbol;                 // ui1: Segoe UI Symbol (значки)
         double maxWidth;
@@ -527,6 +528,7 @@ DependencyProperty ^MessageBubble::s_flashProperty = nullptr;
 DependencyProperty ^MessageBubble::s_voicePosProperty = nullptr;
 DependencyProperty ^MessageBubble::s_voiceTimeProperty = nullptr;
 DependencyProperty ^MessageBubble::s_avatarProperty = nullptr;
+DependencyProperty ^MessageBubble::s_progressProperty = nullptr;    // ui2
 
 DependencyProperty ^MessageBubble::ItemProperty::get()
 {
@@ -620,6 +622,31 @@ DependencyProperty ^MessageBubble::AvatarProperty::get()
     return s_avatarProperty;
 }
 
+// ui2
+DependencyProperty ^MessageBubble::ProgressProperty::get()
+{
+    if (!s_progressProperty) {
+        s_progressProperty = DependencyProperty::Register(
+            L"Progress", TypeName(Object::typeid), TypeName(MessageBubble::typeid),
+            ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MessageBubble::OnProgressChanged)));
+    }
+    return s_progressProperty;
+}
+
+Object ^MessageBubble::Progress::get() { return GetValue(ProgressProperty); }
+void MessageBubble::Progress::set(Object ^value) { SetValue(ProgressProperty, value); }
+
+void MessageBubble::OnProgressChanged(DependencyObject ^d, DependencyPropertyChangedEventArgs ^)
+{
+    if (MessageBubble ^self = dynamic_cast<MessageBubble ^>(d))
+        self->showProgress();
+}
+
+void MessageBubble::setCancelHandler(const IdHandler &cancel)
+{
+    g_shared->cancel = cancel;
+}
+
 Object ^MessageBubble::Failed::get() { return GetValue(FailedProperty); }
 void MessageBubble::Failed::set(Object ^value) { SetValue(FailedProperty, value); }
 Object ^MessageBubble::Flash::get() { return GetValue(FlashProperty); }
@@ -687,6 +714,7 @@ MessageBubble::MessageBubble()
     registered = VoicePosProperty;
     registered = VoiceTimeProperty;
     registered = AvatarProperty;
+    registered = ProgressProperty;      // ui2
     (void)registered;
 
     HorizontalContentAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
@@ -720,6 +748,7 @@ void MessageBubble::clearHandlers()
     g_shared->quote = IdHandler();
     g_shared->mediaShown = IdHandler();
     g_shared->seek = SeekHandler();     // ui1
+    g_shared->cancel = IdHandler();     // ui2
 }
 
 void MessageBubble::setMaxBubbleWidth(double width)
@@ -791,6 +820,9 @@ void MessageBubble::refresh()
             voiceLength_ = nullptr;
             avatarImage_ = nullptr;
             stickerRetry_ = nullptr;
+            transferStrip_ = nullptr;   // ui2
+            transferBar_ = nullptr;
+            transferText_ = nullptr;
             Content = nullptr;
         }
         return;
@@ -914,6 +946,80 @@ void MessageBubble::showAvatar()
         Pic::SetPath(avatarImage_, str(boxedString(Avatar)));
 }
 
+// ----- ui2: полоса передачи вложения -----
+
+void MessageBubble::showProgress()
+{
+    if (transferStrip_ == nullptr)
+        return;
+    const double pos = boxedDouble(Progress, -1.0);
+    if (pos < 0) {
+        transferStrip_->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+        return;
+    }
+    transferStrip_->Visibility = Windows::UI::Xaml::Visibility::Visible;
+    const double clamped = qBound(0.0, pos, 1.0);
+    if (transferBar_ != nullptr)
+        transferBar_->Value = clamped * 100.0;
+    if (transferText_ != nullptr)
+        transferText_->Text = str(QString::number(qRound(clamped * 100.0)) + QStringLiteral(" %"));
+}
+
+FrameworkElement ^MessageBubble::transferStrip(const wa::MessageRow &m, Brush ^text)
+{
+    // Sup messageview: полоса под вложением, пока оно качается или
+    // выгружается; здесь ещё «42 %» и «✕» - остановить (ядро: загрузка -
+    // ошибкой 499, выгрузка - «отправка отменена»).
+    Shared &s = shared();
+    Grid ^strip = ref new Grid();
+    strip->Margin = Thickness(0, 4, 0, 2);
+    ColumnDefinition ^barColumn = ref new ColumnDefinition();
+    barColumn->Width = GridLength(1, GridUnitType::Star);
+    ColumnDefinition ^textColumn = ref new ColumnDefinition();
+    textColumn->Width = GridLength::Auto;
+    ColumnDefinition ^cancelColumn = ref new ColumnDefinition();
+    cancelColumn->Width = GridLength::Auto;
+    strip->ColumnDefinitions->Append(barColumn);
+    strip->ColumnDefinitions->Append(textColumn);
+    strip->ColumnDefinitions->Append(cancelColumn);
+
+    ProgressBar ^bar = ref new ProgressBar();
+    bar->Minimum = 0;
+    bar->Maximum = 100;
+    bar->Foreground = text;
+    bar->Background = s.shade;
+    bar->MinWidth = 80;
+    bar->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+    strip->Children->Append(bar);
+
+    TextBlock ^percent = smallText(QString(), text);
+    percent->Opacity = 1;
+    percent->Margin = Thickness(8, 0, 4, 0);
+    percent->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+    Grid::SetColumn(percent, 1);
+    strip->Children->Append(percent);
+
+    Border ^cancel = ref new Border();
+    cancel->Width = 36;
+    cancel->Height = 36;
+    cancel->Background = s.transparent;
+    cancel->Child = symbol(0x2715, 16, text);
+    Grid::SetColumn(cancel, 2);
+    const QString id = m.id;
+    cancel->Tapped += ref new TappedEventHandler([id](Object ^, TappedRoutedEventArgs ^e) {
+        e->Handled = true;
+        if (g_shared->cancel)
+            g_shared->cancel(id);
+    });
+    strip->Children->Append(cancel);
+
+    strip->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+    transferStrip_ = strip;
+    transferBar_ = bar;
+    transferText_ = percent;
+    return strip;
+}
+
 void MessageBubble::showPlaying()
 {
     if (playGlyph_ != nullptr)
@@ -937,6 +1043,9 @@ void MessageBubble::build(const wa::MessageRow &m)
     voiceLength_ = nullptr;
     avatarImage_ = nullptr;
     stickerRetry_ = nullptr;
+    transferStrip_ = nullptr;   // ui2
+    transferBar_ = nullptr;
+    transferText_ = nullptr;
     voiceDuration_.clear();
     documentSize_.clear();
     wantedIds_.clear();
@@ -1041,6 +1150,9 @@ void MessageBubble::build(const wa::MessageRow &m)
         body->Children->Append(quote(m, text));
 
     addContent(m, body, text);
+    // ui2: ход передачи вложения - полоса под ним (видна, пока идёт).
+    if (m.hasMedia || m.albumLead())
+        body->Children->Append(transferStrip(m, text));
     // ui1: не отправилось (отказ сервера, выгрузка) - так и сказать;
     // «повторить отправку» - в меню сообщения (ChatSession::resend).
     if (m.sendFailed()) {
@@ -1062,6 +1174,7 @@ void MessageBubble::build(const wa::MessageRow &m)
     showFailed();
     showVoice();
     showAvatar();
+    showProgress();     // ui2
 
     if (mediaWanted_) {
         mediaWanted_ = false;

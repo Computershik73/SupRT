@@ -19,6 +19,9 @@
 // остальных - только уже известные; ушла страница (модель удалена) - ещё не
 // начатые запросы её участников отменяются: группа на тысячу человек не
 // шлёт тысячу запросов аватарок с учётной записи человека.
+//
+// ui2: та же модель - общие группы на странице сведений о человеке (строка -
+// группа: её название и аватарка, значок-заглушка - группа, setPlaceholder).
 
 #include <QtCore/QAbstractListModel>
 #include <QtCore/QPointer>
@@ -67,6 +70,9 @@ public:
     QString jidAt(int row) const;
     const MemberRow &at(int row) const { return rows_.at(row); }
     void setRows(const QVector<MemberRow> &rows);
+    // ui2: значок-заглушка под аватаркой (Segoe UI Symbol): человек (по
+    // умолчанию) или группа - для списка общих групп.
+    void setPlaceholder(ushort glyph) { placeholder_ = glyph; }
 
 Q_SIGNALS:
     void countChanged();
@@ -77,6 +83,7 @@ private:
     QVector<MemberRow> rows_;
     QPointer<AvatarCache> avatars_;         // ui1: может не быть (и уйти раньше)
     mutable QSet<QString> asked_;           // ui1: кого спросила эта модель первой
+    ushort placeholder_;                    // ui2: значок под аватаркой
 };
 
 } // namespace wa

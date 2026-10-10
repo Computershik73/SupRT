@@ -23,8 +23,13 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="19,0,19,32">
                 <TextBlock Text="учётная запись" Style="{StaticResource SectionHeaderStyle}" />
-                <TextBlock Text="{Binding meName}" FontSize="22" />
-                <TextBlock Text="{Binding mePhone}" FontSize="16" Opacity="0.6" />
+                <!-- ui2: нажатие - свой профиль (имя, сведения, фото). -->
+                <StackPanel Background="Transparent" Tapped="OnAccountTapped">
+                    <TextBlock Text="{Binding meName}" FontSize="22" />
+                    <TextBlock Text="{Binding mePhone}" FontSize="16" Opacity="0.6" />
+                    <TextBlock Text="изменить имя, сведения и фото" FontSize="15" Margin="0,2,0,0"
+                               Foreground="{ThemeResource PhoneAccentBrush}" />
+                </StackPanel>
 
                 <TextBlock Text="прокси" Style="{StaticResource SectionHeaderStyle}" />
                 <TextBlock Style="{StaticResource HintStyle}"

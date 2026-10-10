@@ -141,6 +141,11 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , attachments_(new AttachmentModel(this))
     , attachmentSerial_(0)
     , emojiGroup_(0)
+    , stickers_(new StickerModel(this))
+    , stickerTab_(false)
+    , stickersLoaded_(false)
+    , stickersGeneration_(0)
+    , online_(0)
 {
     messages_->setGroup(group_);
     // ui1: аватарки авторов у пузырей группы.
@@ -243,6 +248,18 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     connect(client_, &WaClient::stateChanged, this, [this](const QString &) { onState(); });
     connect(client_, &WaClient::historySynced, this, [this](const QJsonObject &) { onHistory(); });
     connect(avatars_, &AvatarCache::changed, this, &ChatSession::onAvatar);
+    // ui2: ход передач вложений, избранные стикеры, «N в сети» группы.
+    connect(client_, &WaClient::transferProgress, this, &ChatSession::onProgress);
+    connect(client_, &WaClient::stickersChanged, this, [this]() {
+        if (stickerTab_ && !closed_)
+            loadStickers();
+    });
+    connect(client_, &WaClient::groupOnlineChanged, this, [this](const QString &chat, int online) {
+        if (!group_ || chat != jid_ || online == online_)
+            return;
+        online_ = qMax(0, online);
+        updateSubtitle();
+    });
 
     // Название - сразу из списка чатов (если он его знает), уточнит ядро.
     setTitle(session_->chatTitle(jid_));
@@ -288,6 +305,7 @@ void ChatSession::clearPresence()
     typingBy_.clear();
     typingOrder_.clear();
     typingTimeout_.stop();
+    online_ = 0;        // ui2: без связи «в сети» в группе не знаем
 }
 
 QString ChatSession::groupTyping() const
@@ -485,6 +503,10 @@ void ChatSession::updateSubtitle()
                                                                : QStringLiteral("нет соединения");
     else if (!presence_.isEmpty())
         text = presence_;
+    else if (group_ && online_ > 0)
+        // ui2: «12 участников, 3 в сети» (presence группы с online).
+        text = (participants_ > 0 ? participantsText(participants_) + QStringLiteral(", ") : QString())
+             + QString::number(online_) + QStringLiteral(" в сети");
     else if (group_)
         text = participants_ > 0 ? participantsText(participants_) : QStringLiteral("группа");
     else
@@ -1162,6 +1184,14 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     const bool shown = sticker || m->kind == QLatin1String("image");
     const ReplyHandler handler = [self, chat, id, shown, sticker, done, failure](const Reply &r) {
         self->messages_->setBusy(id, false);
+        // ui2: остановили «✕» - не неудача: без диалога и без отметки «не
+        // скачалось» до перезапуска, в пузыре - «повторить».
+        const bool cancelled = self->cancelled_.remove(id);
+        if ((!r.ok || r.text().isEmpty()) && cancelled) {
+            self->messages_->setFailed(id, true);
+            Log::write(QStringLiteral("chat"), QStringLiteral("загрузка остановлена"));
+            return;
+        }
         if (!r.ok || r.text().isEmpty()) {
             // ui1: в пузыре - «повторить» вместо «скачать».
             self->messages_->setFailed(id, true);
@@ -1963,6 +1993,120 @@ void ChatSession::emojiPicked(const QString &emoji)
 void ChatSession::setPhoneTimeout(int ms)
 {
     phoneTimeout_.setInterval(ms);
+}
+
+// ===================================================== ui2: стикеры
+
+void ChatSession::setStickerTab(bool on)
+{
+    if (on == stickerTab_)
+        return;
+    stickerTab_ = on;
+    Q_EMIT stickerTabChanged();
+    Q_EMIT stickersStateChanged();
+    if (on)
+        loadStickers();
+}
+
+void ChatSession::stickerPanelShown()
+{
+    // Панель снова на экране: пока её не было, в чатах могли прийти стикеры.
+    if (stickerTab_)
+        loadStickers();
+}
+
+void ChatSession::loadStickers()
+{
+    if (closed_)
+        return;
+    const int generation = ++stickersGeneration_;
+    ChatSession *self = this;
+    client_->getStickers(StickerModel::kLimit, this, [self, generation](const Reply &r) {
+        if (generation != self->stickersGeneration_)
+            return;     // перечитали, пока ждали: это уже не последнее
+        if (!r.ok) {
+            Log::fail(QStringLiteral("chat"), QStringLiteral("стикеры панели"), r.error);
+            return;
+        }
+        self->stickers_->setRows(r.array());
+        const bool first = !self->stickersLoaded_;
+        self->stickersLoaded_ = true;
+        if (first || self->stickers_->isEmpty())
+            Q_EMIT self->stickersStateChanged();
+    });
+}
+
+void ChatSession::sendStickerAt(int row)
+{
+    sendSticker(stickers_->pathAt(row));
+}
+
+void ChatSession::sendSticker(const QString &path)
+{
+    if (readOnly_ || path.isEmpty() || closed_)
+        return;
+    // Ответ на сообщение - цитатой у стикера (Sup: sendMedia с quotedId);
+    // при правке стикер уходит сам по себе, правка остаётся.
+    const QString replyTo = replyToId_;
+    if (!replyTo.isEmpty())
+        closeReply();
+    beginCall();
+    ChatSession *self = this;
+    client_->sendSticker(jid_, path, replyTo, this, [self, replyTo](const Reply &r) {
+        if (!r.ok) {
+            // Ядро не взяло (файла нет, не WebP): цитата - обратно, если свободно.
+            if (!self->closed_ && !replyTo.isEmpty() && !self->replying_ && self->draft_.isEmpty())
+                self->startReply(replyTo);
+            self->say(QStringLiteral("Стикер не отправился"), r);
+        } else {
+            self->showSent(r.object());
+        }
+        self->endCall();
+    });
+}
+
+// ===================================================== ui2: ход передач
+
+void ChatSession::onProgress(const QString &chat, const QString &id, qint64 done, qint64 total)
+{
+    const MessageRow *m = messages_->find(id);
+    if (!m || (chat != jid_ && m->chat != chat))
+        return;
+    messages_->setProgress(id, done, total);
+}
+
+void ChatSession::cancelTransfer(const QString &id)
+{
+    const MessageRow *m = messages_->find(id);
+    if (!m)
+        return;
+    const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
+    const QStringList ids = messages_->transfersOf(id);
+    for (int i = 0; i < ids.size(); ++i) {
+        const QString target = ids.at(i);
+        // Загрузку ядро обрывает ошибкой 499: её неудача - не для диалога.
+        cancelled_.insert(target);
+        ChatSession *self = this;
+        client_->cancelTransfer(chat, target, this, [self, target](const Reply &r) {
+            if (!r.ok) {
+                self->cancelled_.remove(target);
+                Log::fail(QStringLiteral("chat"), QStringLiteral("остановить передачу"), r.error);
+                return;
+            }
+            if (r.value != 1) {
+                // Уже не остановить (файл выгружен, сообщение уходит) или
+                // ничего не шло: ждём конца передачи как обычно.
+                self->cancelled_.remove(target);
+                Log::write(QStringLiteral("chat"), QStringLiteral("передачу уже не остановить"));
+                return;
+            }
+            // Остановлена выгрузка (не загрузка - её ответа ждать нечего):
+            // её конец скажет ядро строкой «отправка отменена».
+            const MessageRow *row = self->messages_->find(target);
+            if (!row || !row->busy)
+                self->cancelled_.remove(target);
+        });
+    }
 }
 
 } // namespace wa
