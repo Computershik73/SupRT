@@ -143,6 +143,9 @@ wa_test(tst_imagesize)
 wa_test(tst_mediastream)
 wa_test(tst_mediaview)
 wa_test(tst_chatsend)
+# Ревью ui2: панель стикеров отправляет только касанием - проверяется
+# разметка src/app/pages/ChatPage.xaml (XAML здесь не запустить).
+target_compile_definitions(tst_chatsend PRIVATE "WA_SRC_DIR=\"${WA_SRC}\"")
 # соединение: уведомления, присутствие и «прочитано»
 wa_test(tst_notify)
 wa_test(tst_presence)

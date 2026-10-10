@@ -14,7 +14,10 @@
 //     сохранённые, потом свежие с WhatsApp с датой («изменено 12 марта
 //     2026»), без связи - когда она появится; большая картинка - сразу
 //     сохранённая (уже открывается на весь экран), потом свежая (тот же файл,
-//     перекачан - выброшен из кэша картинок и поставлен заново); номер для
+//     перекачан - выброшен из кэша картинок и поставлен заново; ревью: и
+//     между открытиями страницы, и при смене аватарки без страницы); свежий
+//     ответ «нет картинки» (убрана, скрыта) - сохранённая прочь, снова
+//     маленькая; ошибка (нет сети) - сохранённая остаётся; номер для
 //     звонка («+79001234567»; у группы и LID - нет; можно ли звонить - решает
 //     страница); общие группы с названиями, нажатие - чат группы.
 
@@ -104,6 +107,8 @@ private Q_SLOTS:
     void aboutWaitsForConnection();
     void keptPictureFirst();
     void sameFileReloaded();
+    void removedPictureDropped();
+    void pictureChangedBetweenVisits();
     void groupsInCommon();
     void callNumber();
 
@@ -541,12 +546,14 @@ void TestChatInfo::keptPictureFirst()
     QTest::qWait(100);
     QCOMPARE(second->avatar(), QStringLiteral("C:\\wa\\fresh_full.jpg"));
 
-    // Свежей нет (скрыта, нет сети) - сохранённая остаётся.
-    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), QByteArray(""));
+    // Свежей не получить (нет сети, сервер не ответил) - сохранённая остаётся.
+    fake::fail("wa_profile_picture", anna + QStringLiteral("\t1"), QStringLiteral("not connected"));
     QScopedPointer<ChatInfoView> third(session_->createChatInfoView(anna));
     QTRY_COMPARE(third->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    QTRY_VERIFY(fake::calls("wa_profile_picture").filter(anna + QStringLiteral("\t1")).size() >= 3);
     QTest::qWait(100);
     QCOMPARE(third->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    QVERIFY(third->fullAvatar());
 }
 
 void TestChatInfo::sameFileReloaded()
@@ -589,6 +596,92 @@ void TestChatInfo::sameFileReloaded()
     QCOMPARE(forgotten.at(0).at(0).toString(), path);
     QTRY_VERIFY(changes.count() >= 2);
     QCOMPARE(view->avatar(), path);
+}
+
+void TestChatInfo::removedPictureDropped()
+{
+    // Ревью ui2: человек убрал фото или скрыл его от нас. Сохранённая большая
+    // показана сразу, свежий ответ - «нет картинки» (ядро стёрло файл):
+    // убранная фотография не висит на странице и не открывается на весь
+    // экран (стёртый файл) - снова маленькая из кэша аватарок, а большая -
+    // прочь и из кэша картинок.
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t0"), QByteArray("C:\\wa\\small.jpg"));
+    fake::answer("wa_profile_picture_ex", anna + QStringLiteral("\t3"), QByteArray("C:\\wa\\kept_full.jpg"));
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), QByteArray(""));
+    QSignalSpy forgotten(session_->avatars(), SIGNAL(forgotten(QString)));
+    ::fake_hold("wa_profile_picture", 1);
+    QScopedPointer<ChatInfoView> view(session_->createChatInfoView(anna));
+    QTRY_COMPARE(view->avatar(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    QVERIFY(view->fullAvatar());
+    ::fake_hold("wa_profile_picture", 0);
+    QTRY_VERIFY(!view->fullAvatar());
+    QTRY_COMPARE(view->avatar(), QStringLiteral("C:\\wa\\small.jpg"));
+    QVERIFY(forgotten.count() >= 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), QStringLiteral("C:\\wa\\kept_full.jpg"));
+    // И так и остаётся.
+    QTest::qWait(100);
+    QCOMPARE(view->avatar(), QStringLiteral("C:\\wa\\small.jpg"));
+
+    // Большой не было (сохранённой нет) - ответ «нет» ничего не трогает.
+    fake::answer("wa_profile_picture_ex", anna + QStringLiteral("\t3"), QByteArray(""));
+    QScopedPointer<ChatInfoView> second(session_->createChatInfoView(anna));
+    QTRY_VERIFY(fake::calls("wa_profile_picture").filter(anna + QStringLiteral("\t1")).size() >= 2);
+    QTest::qWait(100);
+    QVERIFY(!second->fullAvatar());
+    QCOMPARE(second->avatar(), QStringLiteral("C:\\wa\\small.jpg"));
+}
+
+void TestChatInfo::pictureChangedBetweenVisits()
+{
+    // Ревью ui2: ImageLoader держит разобранную большую по пути, а ядро кладёт
+    // новую в тот же файл. Аватарка сменилась, пока страницы не было (событие
+    // avatar), - большая выброшена из кэша картинок тоже; перекачана через
+    // сутки без события - выбрасывается при следующем открытии, и путь
+    // ставится заново.
+    const QString anna = QStringLiteral("79001234567@s.whatsapp.net");
+    const QString path = QDir::toNativeSeparators(dir_->path() + QStringLiteral("/anna_full.jpg"));
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("old");
+    }
+    fake::answer("wa_profile_picture_ex", anna, path.toUtf8());
+    fake::answer("wa_profile_picture", anna + QStringLiteral("\t1"), path.toUtf8());
+    QSignalSpy forgotten(session_->avatars(), SIGNAL(forgotten(QString)));
+    {
+        QScopedPointer<ChatInfoView> first(session_->createChatInfoView(anna));
+        QTRY_COMPARE(first->avatar(), path);
+        QTRY_VERIFY(fake::calls("wa_profile_picture").contains(anna + QStringLiteral("\t1")));
+        QTest::qWait(50);
+    }
+    QCOMPARE(forgotten.count(), 0);
+    QJsonObject e = testutil::event(QStringLiteral("avatar"));
+    e.insert(QStringLiteral("jid"), anna);
+    push(e);
+    QCOMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), path);
+
+    // Снова открыли (путь запомнен заново), закрыли; файл перекачан.
+    {
+        QScopedPointer<ChatInfoView> second(session_->createChatInfoView(anna));
+        QTRY_COMPARE(second->avatar(), path);
+        QTRY_VERIFY(fake::calls("wa_profile_picture").filter(anna + QStringLiteral("\t1")).size() >= 2);
+        QTest::qWait(50);
+    }
+    QCOMPARE(forgotten.count(), 1);
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("fresh picture");
+    }
+    QScopedPointer<ChatInfoView> third(session_->createChatInfoView(anna));
+    QTRY_COMPARE(forgotten.count(), 2);
+    QCOMPARE(forgotten.at(1).at(0).toString(), path);
+    QTRY_COMPARE(third->avatar(), path);
+    QTRY_VERIFY(fake::calls("wa_profile_picture").filter(anna + QStringLiteral("\t1")).size() >= 3);
+    QTest::qWait(50);
+    QCOMPARE(forgotten.count(), 2);     // свежий ответ - тот же файл, уже показанный
 }
 
 void TestChatInfo::groupsInCommon()

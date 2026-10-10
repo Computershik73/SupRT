@@ -1183,6 +1183,7 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     // Фото и стикеры качаются сами: их неудача запоминается (photoFailed).
     const bool shown = sticker || m->kind == QLatin1String("image");
     const ReplyHandler handler = [self, chat, id, shown, sticker, done, failure](const Reply &r) {
+        self->queued_.remove(id);
         self->messages_->setBusy(id, false);
         // ui2: остановили «✕» - не неудача: без диалога и без отметки «не
         // скачалось» до перезапуска, в пузыре - «повторить».
@@ -1215,10 +1216,14 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     // просит - и стикер тоже: его теперь скачивает нажатие (openMedia, с
     // просьбой к телефону), как фото; иначе каждый истёкший стикер давней
     // переписки, мелькнувший на экране, был бы просьбой к телефону.
-    if (automatic)
-        client_->prefetchMedia(chat, id, alive_, this, handler);
-    else
+    if (automatic) {
+        // ui2: пока ждёт очереди - отзывается «✕» альбома (cancelTransfer).
+        const JobTicket ticket = makeJobTicket();
+        queued_.insert(id, ticket);
+        client_->prefetchMedia(chat, id, alive_, this, handler, false, ticket);
+    } else {
         client_->downloadMedia(chat, id, this, handler);
+    }
 }
 
 void ChatSession::openMedia(const QString &id)
@@ -1340,11 +1345,15 @@ void ChatSession::prepareVoice(const QString &id)
         self->messages_->setBusy(id, false);
         // Пока качалось, нажали другое (или ушли) - это уже не нужно.
         const bool wanted = self->voiceWanted_ == id;
+        // ui2: загрузку остановили «✕» пузыря (cancelTransfer) - не неудача.
+        const bool cancelled = self->cancelled_.remove(id);
         if (!r.ok || r.text().isEmpty()) {
-            if (wanted) {
+            if (wanted)
                 self->voiceWanted_.clear();
+            if (cancelled)
+                Log::write(QStringLiteral("chat"), QStringLiteral("загрузка голосового остановлена"));
+            else if (wanted)
                 self->say(QStringLiteral("Не воспроизвести"), r);
-            }
             return;
         }
         if (!wanted)
@@ -2028,10 +2037,13 @@ void ChatSession::loadStickers()
             Log::fail(QStringLiteral("chat"), QStringLiteral("стикеры панели"), r.error);
             return;
         }
+        // Подсказка «пусто» лежит поверх сетки: сказать о ней при каждой
+        // смене - и когда список из пустого стал непустым (иначе текст так и
+        // висел бы над стикерами и ловил нажатия).
+        const bool hint = self->stickersHint();
         self->stickers_->setRows(r.array());
-        const bool first = !self->stickersLoaded_;
         self->stickersLoaded_ = true;
-        if (first || self->stickers_->isEmpty())
+        if (self->stickersHint() != hint)
             Q_EMIT self->stickersStateChanged();
     });
 }
@@ -2081,9 +2093,22 @@ void ChatSession::cancelTransfer(const QString &id)
     if (!m)
         return;
     const QString chat = m->chat.isEmpty() ? jid_ : m->chat;
+    // Что идёт или ждёт: у первой строки альбома - все его фото.
     const QStringList ids = messages_->transfersOf(id);
+    int withdrawn = 0;
     for (int i = 0; i < ids.size(); ++i) {
         const QString target = ids.at(i);
+        // Само качающееся, ещё ждущее очереди: ядро о нём не знает (его
+        // отмена ответила бы 0, и фото скачалось бы потом). Отзывается здесь:
+        // в ядро не пойдёт и ответа не будет - пузырь сразу как у
+        // остановленной загрузки, «повторить».
+        if (withdrawJob(queued_.value(target))) {
+            queued_.remove(target);
+            messages_->setBusy(target, false);
+            messages_->setFailed(target, true);
+            ++withdrawn;
+            continue;
+        }
         // Загрузку ядро обрывает ошибкой 499: её неудача - не для диалога.
         cancelled_.insert(target);
         ChatSession *self = this;
@@ -2107,6 +2132,8 @@ void ChatSession::cancelTransfer(const QString &id)
                 self->cancelled_.remove(target);
         });
     }
+    if (withdrawn > 0)
+        Log::write(QStringLiteral("chat"), QStringLiteral("не начатые загрузки отозваны: ") + QString::number(withdrawn));
 }
 
 } // namespace wa

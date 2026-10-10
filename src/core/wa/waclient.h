@@ -42,9 +42,15 @@
 //   * фото и стикеры, которые качаются сами (prefetchMedia), - свои два:
 //     двадцать таких в новом чате не задерживают нажатое голосовое. Задание,
 //     чей поставивший ушёл (флаг alive погашен - чат закрыт), пока ждало
-//     очереди, в ядро уже не идёт;
+//     очереди, в ядро уже не идёт; так же - отозванное («✕» альбома,
+//     withdrawJob);
 //   * аватарки - свои два (не больше двух запросов разом, как семафор
-//     Avatars в C#: иначе список из сотни чатов открыл бы сотню соединений).
+//     Avatars в C#: иначе список из сотни чатов открыл бы сотню соединений);
+//   * «✕» передачи (cancelTransfer) - свой поток. Ядро только ставит отметку
+//     под своим замком передач, но не начатую выгрузку ещё и отмечает
+//     неудачей в хранилище - на потоке окна это ждало бы замка хранилища
+//     (запись истории); а в очереди действий «✕» ждал бы до минуты за
+//     запросами к серверу на плохой связи - как раз тогда, когда он нужен.
 // Потоков всего - по одному-два на очередь: на телефоне с 512 МБ каждый
 // поток - это и его стек.
 //
@@ -98,6 +104,15 @@ typedef std::function<void (const Reply &)> ReplyHandler;
 // и задание, ещё не начатое, в ядро не идёт. С любого потока.
 typedef std::shared_ptr<QAtomicInt> AliveFlag;
 inline AliveFlag makeAliveFlag() { return std::make_shared<QAtomicInt>(1); }
+// ui2: одно задание, которое можно отозвать, пока оно ждёт очереди («✕»
+// альбома: его фото, ещё не начатые, не должны качаться потом). 1 - ждёт,
+// 2 - начато (ставит рабочий поток), 0 - отозвано. withdrawJob - с потока
+// владельца: true - задание не начиналось и уже не начнётся (в ядро не идёт,
+// ответа не будет - прибрать за ним надо самому), false - уже идёт (ответ
+// придёт, остановить его может только ядро).
+typedef std::shared_ptr<QAtomicInt> JobTicket;
+inline JobTicket makeJobTicket() { return std::make_shared<QAtomicInt>(1); }
+inline bool withdrawJob(const JobTicket &ticket) { return ticket && ticket->testAndSetOrdered(1, 0); }
 // Открытый поток вложения (размер и тип уже спрошены) или ошибка.
 typedef std::function<void (const std::shared_ptr<StreamSource> &source, const QString &error)> StreamHandler;
 
@@ -204,9 +219,11 @@ public:
     // Если к началу задания alive погашен - в ядро не идёт, ответа нет.
     // Телефон о повторной выгрузке не просит (WA_DL_NO_REUPLOAD: истёкшая
     // ссылка - сразу 410) - фото и стикер скачает нажатие. mayAskPhone (то,
-    // что ничем другим не скачать) - просит, как downloadMedia.
+    // что ничем другим не скачать) - просит, как downloadMedia. ticket -
+    // это задание можно отозвать, пока оно ждёт (withdrawJob).
     void prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
-                       QObject *ctx, const ReplyHandler &done, bool mayAskPhone = false);
+                       QObject *ctx, const ReplyHandler &done, bool mayAskPhone = false,
+                       const JobTicket &ticket = JobTicket());
     void voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Путь к аватарке или "" - если её нет или она скрыта. Очередь аватарок.
     void profilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
@@ -233,7 +250,8 @@ public:
     void resend(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Остановить загрузку или выгрузку вложения (ждущая очереди выгрузка не
     // уйдёт); value ответа: 1 - остановлена, 0 - ничего не шло или уже не
-    // остановить (текст уходит, файл выгружен - сообщение уходит).
+    // остановить (текст уходит, файл выгружен - сообщение уходит). Своя
+    // очередь: не ждёт ни запросов к серверу, ни потока окна.
     void cancelTransfer(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Стикер (файл WebP: избранный с телефона или увиденный в чате) - нашим;
     // ответ - строка «ещё не ушло», как у sendMedia.
@@ -315,7 +333,8 @@ private:
     // События этапа «действия»: progress, stickers, online у presence.
     void deliverActions(const QString &type, const QJsonObject &e);
 
-    enum LaneId { QueryLane, ActionLane, UploadLane, MediaLane, PrefetchLane, AvatarLane, SendLane, LaneCount };
+    enum LaneId { QueryLane, ActionLane, UploadLane, MediaLane, PrefetchLane, AvatarLane, SendLane, CancelLane,
+                  LaneCount };
     typedef std::function<char *(wa_client *, int *)> BufferCall;
     typedef std::function<int (wa_client *)> IntCall;
     typedef std::function<Reply (wa_client *)> Job;
@@ -323,8 +342,10 @@ private:
     static Job bufferJob(const BufferCall &call);
     void callBuffer(LaneId lane, QObject *ctx, const ReplyHandler &done, const BufferCall &call);
     void callInt(LaneId lane, QObject *ctx, const ReplyHandler &done, const IntCall &call);
-    // alive пуст - задание выполняется всегда.
-    void post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job);
+    // alive пуст - задание выполняется всегда. ticket - его можно отозвать,
+    // пока оно ждёт очереди (withdrawJob).
+    void post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job,
+              const JobTicket &ticket = JobTicket());
     void deliverBatch(const QVector<QJsonObject> &events);
     void deliver(const QJsonObject &e);
 

@@ -68,6 +68,7 @@ WaClient::WaClient(QObject *parent)
     lanes_[PrefetchLane] = new CallLane(QStringLiteral("wa-prefetch"), 2);
     lanes_[AvatarLane] = new CallLane(QStringLiteral("wa-avatar"), 2);
     lanes_[SendLane] = new CallLane(QStringLiteral("wa-send"), 1);
+    lanes_[CancelLane] = new CallLane(QStringLiteral("wa-cancel"), 1);
 }
 
 WaClient::~WaClient()
@@ -282,7 +283,8 @@ void WaClient::deliverActions(const QString &type, const QJsonObject &e)
 
 // ----- вызовы: общая часть -----
 
-void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job)
+void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done, const AliveFlag &alive, const Job &job,
+                    const JobTicket &ticket)
 {
     const QPointer<QObject> guard(ctx ? ctx : this);
     CallHome *home = home_;
@@ -294,10 +296,14 @@ void WaClient::post(LaneId lane, QObject *ctx, const ReplyHandler &done, const A
         return;
     }
     wa_client *client = client_;
-    lanes_[lane]->post([client, home, guard, done, alive, job]() {
+    lanes_[lane]->post([client, home, guard, done, alive, job, ticket]() {
         // Поставивший ушёл, пока задание ждало очереди: в ядро не идём, и
         // отвечать некому.
         if (alive && alive->loadAcquire() == 0)
+            return;
+        // ui2: отозвано, пока ждало (withdrawJob), - тоже; иначе - «начато»,
+        // и отозвать его владелец уже не сможет.
+        if (ticket && !ticket->testAndSetOrdered(1, 2))
             return;
         const Reply r = job(client);
         if (done)
@@ -619,7 +625,7 @@ void WaClient::downloadMedia(const QString &chat, const QString &id, const Alive
 }
 
 void WaClient::prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
-                             QObject *ctx, const ReplyHandler &done, bool mayAskPhone)
+                             QObject *ctx, const ReplyHandler &done, bool mayAskPhone, const JobTicket &ticket)
 {
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
@@ -630,7 +636,7 @@ void WaClient::prefetchMedia(const QString &chat, const QString &id, const Alive
     const int flags = mayAskPhone ? 0 : WA_DL_NO_REUPLOAD;
     post(PrefetchLane, ctx, done, alive, bufferJob([ch, i, flags](wa_client *c, int *len) {
         return core().wa_download_media_ex(c, ch.constData(), i.constData(), flags, len);
-    }));
+    }), ticket);
 }
 
 void WaClient::voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done)
@@ -711,7 +717,10 @@ void WaClient::cancelTransfer(const QString &chat, const QString &id, QObject *c
 {
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
-    callInt(ActionLane, ctx, done, [ch, i](wa_client *c) {
+    // Своя очередь (waclient.h): в очереди действий «✕» ждал бы запросов к
+    // серверу, а на потоке окна - замка хранилища ядра (не начатая выгрузка
+    // отмечается неудачей там).
+    callInt(CancelLane, ctx, done, [ch, i](wa_client *c) {
         return core().wa_cancel_transfer(c, ch.constData(), i.constData());
     });
 }

@@ -29,6 +29,13 @@
 // роль progress по событию progress, «✕» - wa_cancel_transfer, остановленная
 // загрузка - «повторить» без диалога, остановленная выгрузка - «отправка
 // отменена» и «повторить отправку».
+//
+// Ревью ui2: подсказка «пусто» уходит, когда список стикеров стал непустым;
+// стикер уходит только касанием (у сетки нет ItemClick - Enter и пробел на
+// панели с фокусом ничего не отправляют: проверяется по ChatPage.xaml);
+// остановленная загрузка голосового - без диалога, и пометка «остановлено»
+// не остаётся; «✕» альбома останавливает и его фото, что ещё ждут очереди
+// (отозваны - в ядро не идут).
 
 #include <QtTest/QtTest>
 
@@ -39,6 +46,7 @@
 #include <QtCore/QRegularExpression>
 #include <QtCore/QSet>
 #include <QtCore/QTemporaryDir>
+#include <QtCore/QXmlStreamReader>
 
 #include "attachmentmodel.h"
 #include "chatsession.h"
@@ -114,6 +122,11 @@ private Q_SLOTS:
     void stickerRefused();
     void downloadProgressAndCancel();
     void uploadCancelled();
+    // ревью ui2
+    void stickerHintGoesWhenFilled();
+    void stickerPanelPointerOnly();
+    void voiceDownloadCancelled();
+    void albumCancelStopsQueued();
 
 private:
     ChatSession *openChat();
@@ -122,6 +135,9 @@ private:
     QJsonObject sentMessage(const QString &id, const QString &kind, const QString &text) const;
     // Событие ядра о сообщении открытого чата - и дождаться его пачки.
     bool pushMessage(const QString &type, const QJsonObject &m);
+    // Событие ядра (progress, state, …) - и дождаться его пачки.
+    bool pushEvent(const QJsonObject &e);
+    bool pushProgress(const QString &id, double done, double total);
     QString outbox() const;
     QString touch(const QString &name) const;
 
@@ -1086,6 +1102,27 @@ bool TestChatSend::pushMessage(const QString &type, const QJsonObject &m)
     return batch.count() > 0;
 }
 
+bool TestChatSend::pushEvent(const QJsonObject &e)
+{
+    QSignalSpy batch(session_->client(), SIGNAL(batchDone()));
+    fake::push(e);
+    QElapsedTimer clock;
+    clock.start();
+    while (batch.count() == 0 && clock.elapsed() < 5000)
+        QTest::qWait(10);
+    return batch.count() > 0;
+}
+
+bool TestChatSend::pushProgress(const QString &id, double done, double total)
+{
+    QJsonObject e = testutil::event(QStringLiteral("progress"));
+    e.insert(QStringLiteral("chat"), chatJid());
+    e.insert(QStringLiteral("id"), id);
+    e.insert(QStringLiteral("done"), done);
+    e.insert(QStringLiteral("total"), total);
+    return pushEvent(e);
+}
+
 void TestChatSend::pendingRowAtOnce()
 {
     // Ответ ядра - строка «ещё не ушло» (часы), и то же сообщение событием:
@@ -1611,4 +1648,198 @@ void TestChatSend::uploadCancelled()
     QCOMPARE(c->menuActions(QStringLiteral("U1")).value(0), QStringLiteral("resend"));
     QTest::qWait(50);
     QCOMPARE(failed.count(), 0);
+}
+
+// ===================================================== ревью ui2
+
+void TestChatSend::stickerHintGoesWhenFilled()
+{
+    // Подсказка «пусто» лежит поверх сетки: список из пустого стал непустым
+    // (избранное на телефоне докачалось, в чате пришёл стикер) - подсказка
+    // уходит (stickersStateChanged), а не висит над стикерами.
+    ChatSession *c = openChat();
+    fake::answer("wa_get_stickers", QString(), QJsonArray());
+    QSignalSpy state(c, SIGNAL(stickersStateChanged()));
+    c->setStickerTab(true);
+    QTRY_VERIFY(c->stickersHint());
+    const int empty = state.count();
+
+    QJsonArray rows;
+    rows << stickerRow(QStringLiteral("C:\\wa\\stickers\\fav-AAA.webp"), true);
+    fake::answer("wa_get_stickers", QString(), rows);
+    QVERIFY(pushEvent(testutil::event(QStringLiteral("stickers"))));
+    QTRY_COMPARE(c->stickers()->count(), 1);
+    QVERIFY(!c->stickersHint());
+    QCOMPARE(state.count(), empty + 1);
+
+    // Непустой снова непустой - подсказка не менялась, сигнала нет.
+    c->stickerPanelShown();
+    QTRY_COMPARE(fake::count("wa_get_stickers"), 3);
+    QTest::qWait(50);
+    QCOMPARE(state.count(), empty + 1);
+    // Опустел - подсказка снова.
+    fake::answer("wa_get_stickers", QString(), QJsonArray());
+    c->stickerPanelShown();
+    QTRY_VERIFY(c->stickersHint());
+    QCOMPARE(state.count(), empty + 2);
+}
+
+void TestChatSend::stickerPanelPointerOnly()
+{
+    // Открытая панель стикеров держит фокус клавиатуры (так прячется
+    // экранная), и ItemClick сетки отправлял стикер по Enter или пробелу. У
+    // сетки ItemClick нет: стикер уходит только Tapped плитки, а Tapped с
+    // клавиатуры не приходит. XAML здесь не запустить - проверяется разметка.
+    QFile file(QString::fromUtf8(WA_SRC_DIR) + QStringLiteral("/app/pages/ChatPage.xaml"));
+    QVERIFY2(file.open(QIODevice::ReadOnly), qPrintable(file.fileName()));
+    QXmlStreamReader xml(&file);
+    int depth = 0;
+    int panelDepth = -1;        // -1 - ещё не нашли, -2 - уже прошли
+    bool found = false;
+    QString clickEnabled;
+    QString itemClick;
+    QStringList tapped;
+    while (!xml.atEnd()) {
+        xml.readNext();
+        if (xml.isStartElement()) {
+            ++depth;
+            const QXmlStreamAttributes a = xml.attributes();
+            if (panelDepth == -1 && xml.name() == QLatin1String("GridView")) {
+                for (int i = 0; i < a.size(); ++i) {
+                    if (a.at(i).qualifiedName() == QLatin1String("x:Name")
+                        && a.at(i).value() == QLatin1String("StickerPanel"))
+                        found = true;
+                }
+                if (found) {
+                    panelDepth = depth;
+                    clickEnabled = a.value(QLatin1String("IsItemClickEnabled")).toString();
+                    itemClick = a.value(QLatin1String("ItemClick")).toString();
+                }
+            } else if (panelDepth > 0 && a.hasAttribute(QLatin1String("Tapped"))) {
+                tapped << a.value(QLatin1String("Tapped")).toString();
+            }
+        } else if (xml.isEndElement()) {
+            if (depth == panelDepth)
+                panelDepth = -2;
+            --depth;
+        }
+    }
+    QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+    QVERIFY(found);
+    QCOMPARE(clickEnabled, QStringLiteral("False"));
+    QCOMPARE(itemClick, QString());
+    QCOMPARE(tapped, QStringList() << QStringLiteral("OnStickerTapped"));
+}
+
+void TestChatSend::voiceDownloadCancelled()
+{
+    // Голосовое для проигрывателя качает prepareVoice (wa_voice_wav), у
+    // пузыря - те же полоса и «✕». Остановленное - не неудача: без диалога
+    // «Не воспроизвести»; и пометка «остановлено» не остаётся - настоящая
+    // неудача потом снова диалогом.
+    ChatSession *c = openChat();
+    QJsonObject voice;
+    voice.insert(QStringLiteral("chat"), chatJid());
+    voice.insert(QStringLiteral("id"), QStringLiteral("V1"));
+    voice.insert(QStringLiteral("ts"), 1727280000.0);
+    voice.insert(QStringLiteral("kind"), QStringLiteral("ptt"));
+    QJsonObject media;
+    media.insert(QStringLiteral("mime"), QStringLiteral("audio/ogg; codecs=opus"));
+    media.insert(QStringLiteral("size"), 50000);
+    voice.insert(QStringLiteral("media"), media);
+    QVERIFY(pushMessage(QStringLiteral("message"), voice));
+    QTRY_VERIFY(c->messages()->find(QStringLiteral("V1")) != nullptr);
+    MessageModel *m = c->messages();
+    QSignalSpy failed(c, SIGNAL(failed(QString,QString)));
+    QSignalSpy ready(c, SIGNAL(voiceReady(QString,QString,QString)));
+
+    ::fake_hold("wa_voice_wav", 1);
+    c->prepareVoice(QStringLiteral("V1"));
+    QTRY_COMPARE(::fake_held_calls("wa_voice_wav"), 1);
+    QVERIFY(pushProgress(QStringLiteral("V1"), 500, 1000));
+    QCOMPARE(m->data(m->index(m->indexOf(QStringLiteral("V1"))), MessageModel::ProgressRole).toDouble(), 0.5);
+    fake::answerInt("wa_cancel_transfer", QString(), 1);
+    c->cancelTransfer(QStringLiteral("V1"));
+    QTRY_COMPARE(fake::count("wa_cancel_transfer"), 1);
+    QCOMPARE(fake::lastCall("wa_cancel_transfer"), chatJid() + QStringLiteral("\tV1"));
+    QTest::qWait(50);       // ответ «остановлена» - пока голосовое ещё качается
+    fake::fail("wa_voice_wav", QString(), QStringLiteral("download cancelled (499)"));
+    ::fake_hold("wa_voice_wav", 0);
+    QTRY_VERIFY(!m->find(QStringLiteral("V1"))->busy);
+    QTest::qWait(50);
+    QCOMPARE(failed.count(), 0);
+    QCOMPARE(ready.count(), 0);
+    QCOMPARE(c->voiceWanted(), QString());
+
+    // Настоящая неудача потом - снова диалогом.
+    fake::fail("wa_voice_wav", QString(), QStringLiteral("connection reset"));
+    c->prepareVoice(QStringLiteral("V1"));
+    QTRY_COMPARE(failed.count(), 1);
+    QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Не воспроизвести"));
+}
+
+void TestChatSend::albumCancelStopsQueued()
+{
+    // Альбом из четырёх фото качается сам: очередь само качающегося - два
+    // потока, два фото идут, два ждут. «✕» первого пузыря останавливает все:
+    // идущие - ядро (обрыв 499 без диалога), ждущие ядро не знает - они
+    // отзываются здесь (в ядро не идут) и сразу ждут «повторить». Ни одно не
+    // помечено «не скачалось» до перезапуска.
+    ChatSession *c = openChat();
+    QVERIFY(pushEvent(testutil::stateEvent(QStringLiteral("open"), 0, QString())));
+    QVERIFY(session_->client()->isOpen());
+    const qint64 ts = QDateTime::currentMSecsSinceEpoch() / 1000;
+    QStringList ids;
+    for (int i = 1; i <= 4; ++i) {
+        const QString id = QStringLiteral("P") + QString::number(i);
+        QJsonObject p;
+        p.insert(QStringLiteral("chat"), chatJid());
+        p.insert(QStringLiteral("id"), id);
+        p.insert(QStringLiteral("ts"), double(ts + i));
+        p.insert(QStringLiteral("kind"), QStringLiteral("image"));
+        p.insert(QStringLiteral("album"), QStringLiteral("ALB"));
+        QJsonObject media;
+        media.insert(QStringLiteral("mime"), QStringLiteral("image/jpeg"));
+        media.insert(QStringLiteral("size"), 120000);
+        p.insert(QStringLiteral("media"), media);
+        QVERIFY(pushMessage(QStringLiteral("message"), p));
+        ids << id;
+    }
+    MessageModel *m = c->messages();
+    QTRY_VERIFY(m->find(QStringLiteral("P4")) != nullptr);
+    QVERIFY(m->find(QStringLiteral("P1"))->albumLead());
+    QCOMPARE(m->find(QStringLiteral("P1"))->albumIds, ids);
+
+    ::fake_hold("wa_download_media", 1);
+    for (int i = 0; i < ids.size(); ++i)
+        c->wantMedia(ids.at(i));
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 2);
+    for (int i = 0; i < ids.size(); ++i)
+        QVERIFY(m->find(ids.at(i))->busy);
+    QVERIFY(pushProgress(QStringLiteral("P1"), 30000, 120000));
+
+    QSignalSpy failed(c, SIGNAL(failed(QString,QString)));
+    fake::answerInt("wa_cancel_transfer", QString(), 1);
+    c->cancelTransfer(QStringLiteral("P1"));
+    // Ждущие отозваны сразу: не заняты, в пузыре «повторить».
+    QVERIFY(!m->find(QStringLiteral("P3"))->busy);
+    QVERIFY(m->find(QStringLiteral("P3"))->failed);
+    QVERIFY(!m->find(QStringLiteral("P4"))->busy);
+    QVERIFY(m->find(QStringLiteral("P4"))->failed);
+    // Идущие - ядру.
+    QTRY_COMPARE(fake::count("wa_cancel_transfer"), 2);
+    QStringList stopped = fake::calls("wa_cancel_transfer");
+    stopped.sort();
+    QCOMPARE(stopped, QStringList() << chatJid() + QStringLiteral("\tP1") << chatJid() + QStringLiteral("\tP2"));
+    QTest::qWait(50);
+    fake::fail("wa_download_media", QString(), QStringLiteral("download cancelled (499)"));
+    ::fake_hold("wa_download_media", 0);
+    QTRY_VERIFY(!m->find(QStringLiteral("P1"))->busy && !m->find(QStringLiteral("P2"))->busy);
+    QVERIFY(m->find(QStringLiteral("P1"))->failed);
+    QVERIFY(m->find(QStringLiteral("P2"))->failed);
+    QTest::qWait(150);
+    QCOMPARE(fake::count("wa_download_media"), 2);      // отозванные в ядро не пошли
+    QCOMPARE(failed.count(), 0);
+    for (int i = 0; i < ids.size(); ++i)
+        QVERIFY(!session_->photoFailed(chatJid(), ids.at(i)));
 }

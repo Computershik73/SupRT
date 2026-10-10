@@ -7,6 +7,9 @@
 // очереди: само качающееся фото идёт в ядро с WA_DL_NO_REUPLOAD (стикер - без
 // него: его нажатием не скачать), свой профиль не
 // держит короткие действия, сохранённая аватарка не ждёт сетевых аватарок.
+// Ревью ui2: «✕» (wa_cancel_transfer) - своя очередь, не ждёт запросов к
+// серверу в очереди действий; само качающееся, ещё ждущее очереди,
+// отзывается (withdrawJob) - в ядро не идёт и ответа нет, начатое - нет.
 
 #include <QtTest/QtTest>
 
@@ -32,6 +35,8 @@ private Q_SLOTS:
     void events();
     void profileDoesNotHoldActions();
     void cachedPictureDoesNotWaitForTheNetwork();
+    void cancelDoesNotWaitForActions();
+    void withdrawnPrefetchNeverRuns();
 
 private:
     QTemporaryDir dir_;
@@ -279,6 +284,63 @@ void TestCoreActions::cachedPictureDoesNotWaitForTheNetwork()
     QVERIFY(!a1.done && !a2.done);
     ::fake_hold("wa_profile_picture", 0);
     QTRY_VERIFY(a1.done && a2.done);
+}
+
+void TestCoreActions::cancelDoesNotWaitForActions()
+{
+    // Плохая связь: два запроса к серверу держат оба потока очереди действий
+    // (без звука, архив - app-state). «✕» видео всё равно доходит до ядра
+    // сразу - своя очередь, а не до минуты за ними.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    ::fake_hold("wa_modify_chat", 1);
+    QJsonObject mute;
+    mute.insert(QStringLiteral("chat"), chat());
+    mute.insert(QStringLiteral("muteUntilMs"), 1.0);
+    Answer m1, m2;
+    c->modifyChat(mute, c.data(), m1.handler());
+    c->modifyChat(mute, c.data(), m2.handler());
+    QTRY_COMPARE(::fake_held_calls("wa_modify_chat"), 2);
+    fake::answerInt("wa_cancel_transfer", QString(), 1);
+    Answer cancel;
+    c->cancelTransfer(chat(), QStringLiteral("VID1"), c.data(), cancel.handler());
+    QTRY_VERIFY(cancel.done);
+    QCOMPARE(cancel.reply.value, 1);
+    QCOMPARE(fake::lastCall("wa_cancel_transfer"), chat() + QStringLiteral("\tVID1"));
+    QVERIFY(!m1.done && !m2.done);
+    ::fake_hold("wa_modify_chat", 0);
+    QTRY_VERIFY(m1.done && m2.done);
+}
+
+void TestCoreActions::withdrawnPrefetchNeverRuns()
+{
+    // «✕» альбома: само качающееся фото, ещё ждущее очереди (два потока
+    // заняты), отзывается - в ядро не идёт, ответа нет; начатое отозвать
+    // нельзя (его останавливает ядро), второй раз - тоже нечего.
+    QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
+    QVERIFY(c);
+    fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\p.jpg"));
+    ::fake_hold("wa_download_media", 1);
+    const AliveFlag alive = makeAliveFlag();
+    const JobTicket t1 = makeJobTicket();
+    const JobTicket t2 = makeJobTicket();
+    const JobTicket t3 = makeJobTicket();
+    Answer a1, a2, a3;
+    c->prefetchMedia(chat(), QStringLiteral("P1"), alive, c.data(), a1.handler(), false, t1);
+    c->prefetchMedia(chat(), QStringLiteral("P2"), alive, c.data(), a2.handler(), false, t2);
+    c->prefetchMedia(chat(), QStringLiteral("P3"), alive, c.data(), a3.handler(), false, t3);
+    QTRY_COMPARE(::fake_held_calls("wa_download_media"), 2);
+    QVERIFY(!withdrawJob(t1));      // уже идёт
+    QVERIFY(withdrawJob(t3));       // ждёт - отозвано
+    QVERIFY(!withdrawJob(t3));
+    QVERIFY(!withdrawJob(JobTicket()));
+    ::fake_hold("wa_download_media", 0);
+    QTRY_VERIFY(a1.done && a2.done);
+    QCOMPARE(a1.reply.text(), QStringLiteral("C:\\wa\\media\\p.jpg"));
+    QTest::qWait(150);
+    QVERIFY(!a3.done);
+    QCOMPARE(fake::count("wa_download_media_ex"), 2);
+    QVERIFY(!fake::calls("wa_download_media_ex").join(QLatin1Char('\n')).contains(QStringLiteral("P3")));
 }
 
 QTEST_GUILESS_MAIN(TestCoreActions)

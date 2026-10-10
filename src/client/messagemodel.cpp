@@ -859,12 +859,14 @@ QStringList MessageModel::transfersOf(const QString &id) const
     const MessageRow *m = find(id);
     if (!m)
         return out;
-    if (m->transferring())
+    if (m->transferring() || m->busy)
         out << m->id;
+    // Альбом: и те его фото, что ещё ждут очереди загрузок (busy без хода) -
+    // иначе одно «✕» останавливало бы только идущие, а ждущие шли бы следом.
     if (m->albumLead()) {
         for (int k = 1; k < m->albumIds.size(); ++k) {
             const MessageRow *r = find(m->albumIds.at(k));
-            if (r && r->transferring())
+            if (r && (r->transferring() || r->busy))
                 out << r->id;
         }
     }

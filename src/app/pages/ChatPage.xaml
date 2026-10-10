@@ -271,14 +271,20 @@
                     </DataTemplate>
                 </GridView.ItemTemplate>
             </GridView>
-            <!-- ui2: стикеры - вместо вкладок и смайлов, той же высоты. -->
+            <!--
+                ui2: стикеры - вместо вкладок и смайлов, той же высоты.
+                Отправка - только касанием или щелчком (Tapped у плитки), не
+                ItemClick: открытая панель держит фокус клавиатуры (так
+                прячется экранная клавиатура), и Enter или пробел на столе
+                отправили бы стикер, которого никто не выбирал.
+            -->
             <GridView x:Name="StickerPanel" Grid.Row="1" Grid.RowSpan="2" Height="284"
-                      Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
-                      ItemsSource="{Binding stickers}" ItemClick="OnStickerClick"
+                      Margin="12,0,0,0" SelectionMode="None" IsItemClickEnabled="False"
+                      ItemsSource="{Binding stickers}"
                       Visibility="{Binding stickerTab, Converter={StaticResource BoolToVisibility}}">
                 <GridView.ItemTemplate>
                     <DataTemplate>
-                        <Border Width="84" Height="84" Background="Transparent">
+                        <Border Width="84" Height="84" Background="Transparent" Tapped="OnStickerTapped">
                             <Image Width="68" Height="68" app:Pic.Side="136" app:Pic.Path="{Binding path}"
                                    Stretch="Uniform" />
                         </Border>

@@ -47,14 +47,16 @@
 //   * большая картинка: сразу сохранённая (WA_PIC_CACHED, любой давности -
 //     её уже можно открыть на весь экран), потом обычный запрос (свежая;
 //     ядро держит её в том же файле: перекачана - картинка перечитывается,
-//     AvatarCache::forgetFile, и путь ставится заново);
+//     AvatarCache::showFull, и путь ставится заново). Свежий ответ «нет
+//     картинки» (убрана или скрыта от нас; ядро стёрло файл) - сохранённая
+//     прочь, снова маленькая или буквы; ошибка (нет сети) - что есть, то и
+//     остаётся;
 //   * номер нажимается - звонок (callNumber «+79001234567»; можно ли звонить,
 //     решает страница: setCanCall - на 8.1 и Windows 10 Mobile да, на столе
 //     нет); у группы и у чата LID номера нет;
 //   * общие группы человека (wa_get_contact groups) - список с аватарками
 //     групп, нажатие - чат группы.
 
-#include <QtCore/QDateTime>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
@@ -195,6 +197,7 @@ private:
     void composeAbout();
     void setCommonGroups(const QJsonArray &groups);
     void showFull(const QString &path);
+    void dropFull();
 
     QString notifyLine_;        // «~имя из профиля», если отличается от названия
     QString businessLine_;      // «Бизнес: …»
@@ -207,7 +210,6 @@ private:
     MemberModel *commonGroups_;
     QString commonGroupsHeader_;
     bool freshAvatar_;          // обычный запрос большой картинки ответил
-    QDateTime avatarStamp_;     // когда записан файл большой картинки, что показан
     // ===== /ui2 =====
 };
 

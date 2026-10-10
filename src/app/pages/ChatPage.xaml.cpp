@@ -586,6 +586,8 @@ void ChatPage::OnEmojiToggle(Object ^, RoutedEventArgs ^)
     EmojiBox->Visibility = Windows::UI::Xaml::Visibility::Visible;
     EmojiPanel->Focus(Windows::UI::Xaml::FocusState::Programmatic);
     // ui2: на вкладке стикеров - перечитать (пока панели не было, могли прийти новые).
+    // Фокус на сетке стикеров только прячет клавиатуру: Enter и пробел
+    // стикер не отправляют (у плиток нет ItemClick - только OnStickerTapped).
     if (chat_) {
         chat_->stickerPanelShown();
         if (chat_->stickerTab())
@@ -1129,12 +1131,17 @@ void ChatPage::OnStickerTabTapped(Object ^, TappedRoutedEventArgs ^)
         chat_->setStickerTab(true);
 }
 
-void ChatPage::OnStickerClick(Object ^, ItemClickEventArgs ^e)
+void ChatPage::OnStickerTapped(Object ^sender, TappedRoutedEventArgs ^e)
 {
-    // Номер строки - живой (qx::rowOf); путь берёт чат. Панель остаётся:
-    // можно отправить ещё (Sup: панель не закрывается).
-    if (chat_)
-        chat_->sendStickerAt(qx::rowOf(e->ClickedItem));
+    // Только касание или щелчок (Tapped с клавиатуры не приходит): фокус
+    // клавиатуры на панели стикеров ничего не отправляет. Номер строки -
+    // живой (qx::rowOf); путь берёт чат. Панель остаётся: можно отправить
+    // ещё (Sup: панель не закрывается).
+    FrameworkElement ^tile = dynamic_cast<FrameworkElement ^>(sender);
+    if (!chat_ || tile == nullptr)
+        return;
+    e->Handled = true;
+    chat_->sendStickerAt(qx::rowOf(tile->DataContext));
 }
 
 void ChatPage::show(Windows::UI::Xaml::Controls::Frame ^frame, const QString &jid, const QString &id)

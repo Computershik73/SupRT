@@ -5,8 +5,16 @@
 // прокрутке первыми идут строки, видные сейчас), неудача не навсегда
 // (retryFailed при открытии соединения), смена аватарки - forget(): сначала
 // forgotten(path) для кэша картинок, потом changed(jid).
+//
+// Ревью ui2: большая картинка (сведения, свой профиль), показанная из файла
+// ядра (showFull), при смене аватарки тоже выбрасывается из кэша картинок -
+// и когда маленькой здесь нет (свой jid); файл, переписанный с прошлого
+// показа (перекачан через сутки, события avatar нет), - при следующем показе.
 
 #include <QtTest/QtTest>
+
+#include <QtCore/QFile>
+#include <QtCore/QTemporaryDir>
 
 #include "avatarcache.h"
 #include "support/fake.h"
@@ -28,6 +36,8 @@ private Q_SLOTS:
     void failedIsRetried();
     void forgetKnown();
     void forgetWhileFetching();
+    void fullForgottenWithAvatar();
+    void fullRewrittenBetweenShows();
 
 private:
     QTemporaryDir dir_;
@@ -160,6 +170,71 @@ void TestAvatarCache::forgetWhileFetching()
     QCOMPARE(changed.count(), 0);
     ::fake_hold("wa_profile_picture", 0);
     QTRY_COMPARE(::fake_held_calls("wa_profile_picture"), 0);
+}
+
+void TestAvatarCache::fullForgottenWithAvatar()
+{
+    // Профиль открыли и закрыли, фото сменили на телефоне: ядро стёрло файлы
+    // и прислало avatar. Новая ляжет в тот же файл - старая большая не должна
+    // вернуться из кэша картинок при следующем открытии.
+    QSignalSpy forgotten(cache_, SIGNAL(forgotten(QString)));
+    QVERIFY(!cache_->showFull(jid('m'), QStringLiteral("C:\\wa\\m_full.jpg")));
+    QCOMPARE(forgotten.count(), 0);
+    cache_->forget(jid('m'));                                  // маленькой здесь нет
+    QCOMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), QStringLiteral("C:\\wa\\m_full.jpg"));
+    cache_->forget(jid('m'));                                  // уже выброшена
+    QCOMPARE(forgotten.count(), 1);
+
+    // Маленькая известна - обе.
+    fake::answer("wa_profile_picture", jid('a'), QByteArray("C:\\a.jpg"));
+    cache_->path(jid('a'));
+    QTRY_COMPARE(cache_->path(jid('a')), QStringLiteral("C:\\a.jpg"));
+    cache_->showFull(jid('a'), QStringLiteral("C:\\a_full.jpg"));
+    cache_->forget(jid('a'));
+    QCOMPARE(forgotten.count(), 3);
+    QStringList paths;
+    paths << forgotten.at(1).at(0).toString() << forgotten.at(2).at(0).toString();
+    paths.sort();
+    QCOMPARE(paths, QStringList() << QStringLiteral("C:\\a.jpg") << QStringLiteral("C:\\a_full.jpg"));
+
+    // Большой больше нет (убрана, скрыта) - только она.
+    cache_->showFull(jid('b'), QStringLiteral("C:\\b_full.jpg"));
+    cache_->forgetFull(jid('b'));
+    QCOMPARE(forgotten.count(), 4);
+    QCOMPARE(forgotten.at(3).at(0).toString(), QStringLiteral("C:\\b_full.jpg"));
+    cache_->forgetFull(jid('b'));
+    QCOMPARE(forgotten.count(), 4);
+}
+
+void TestAvatarCache::fullRewrittenBetweenShows()
+{
+    // Ядро перекачало большую в тот же файл, а страница тем временем
+    // закрывалась: при следующем показе прежняя картинка - прочь из кэша, и
+    // путь надо поставить заново (true). Не переписан - ничего.
+    QTemporaryDir files;
+    QVERIFY(files.isValid());
+    const QString path = files.path() + QStringLiteral("/x_full.jpg");
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("old");
+    }
+    QSignalSpy forgotten(cache_, SIGNAL(forgotten(QString)));
+    QVERIFY(!cache_->showFull(jid('x'), path));
+    QVERIFY(!cache_->showFull(jid('x'), path));
+    QCOMPARE(forgotten.count(), 0);
+    QTest::qWait(50);
+    {
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("fresh picture");
+    }
+    QVERIFY(cache_->showFull(jid('x'), path));
+    QCOMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), path);
+    QVERIFY(!cache_->showFull(jid('x'), path));                // уже новая
+    QCOMPARE(forgotten.count(), 1);
 }
 
 QTEST_GUILESS_MAIN(TestAvatarCache)

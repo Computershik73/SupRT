@@ -12,6 +12,12 @@
 //   * поле, которого не трогали, следует за свежими данными, тронутое - нет;
 //   * фото: {"photo":путь}, копия удаляется после ответа, фото перечитывается
 //     (и по событию avatar своего jid); «удалить» - {"removePhoto":true}.
+// Ревью ui2: имя и «сведения», заданные на телефоне с пробелами по краям или
+// длиннее пределов (смайлы - две единицы UTF-16), - не изменение: «сохранить»
+// выключено, правка другого поля уходит одна, нетронутое не режется; лишнее
+// тронутого режется по границе знака; свежий ответ «фото нет» - буквы и
+// прочь из кэша картинок; фото сменили, пока страницы не было, - старое
+// выброшено из кэша картинок.
 
 #include <QtTest/QtTest>
 
@@ -41,6 +47,12 @@ QString me()
     return QLatin1String(kMe);
 }
 
+// Смайл U+1F600: две единицы UTF-16 (суррогатная пара).
+QString smile()
+{
+    return QString(QChar(0xD83D)) + QChar(0xDE00);
+}
+
 } // namespace
 
 class TestProfileView : public QObject
@@ -63,6 +75,11 @@ private Q_SLOTS:
     void changePhoto();
     void removePhoto();
     void photoOutlivesPage();
+    // ревью ui2
+    void untouchedNotSent();
+    void cutAtCharacterBoundary();
+    void photoGoneDropsCache();
+    void photoChangedWhileAway();
 
 private:
     void push(const QJsonObject &event);
@@ -453,6 +470,132 @@ void TestProfileView::photoOutlivesPage()
     QTRY_COMPARE(failed.count(), 1);
     QCOMPARE(failed.at(0).at(0).toString(), QStringLiteral("Фото не сменилось"));
     QCOMPARE(failed.at(0).at(1).toString(), QStringLiteral("Нет соединения с WhatsApp."));
+}
+
+// ===================================================== ревью ui2
+
+void TestProfileView::untouchedNotSent()
+{
+    // Имя с пробелами по краям и «сведения» длиннее 139 (125 букв, десять
+    // смайлов и перевод строки - так их задали на телефоне): открыли -
+    // «сохранить» выключено; правка одного поля уходит одна, другое - как
+    // было, не обрезанное.
+    const QString name = QStringLiteral(" Илья ");
+    QString about = QString(125, QLatin1Char('a'));
+    for (int i = 0; i < 10; ++i)
+        about += smile();
+    about += QLatin1Char('\n');
+    QCOMPARE(about.size(), 146);
+    setMe(name);
+    QJsonObject card;
+    card.insert(QStringLiteral("jid"), me());
+    card.insert(QStringLiteral("status"), about);
+    fake::answer("wa_get_contact", me(), card);
+    QScopedPointer<ProfileView> view(session_->createProfileView());
+    QTRY_COMPARE(view->about(), about);
+    QCOMPARE(view->name(), name);
+    QVERIFY(!view->canSave());
+    view->save();
+    QTest::qWait(50);
+    QCOMPARE(fake::count("wa_update_profile"), 0);
+
+    // Только «сведения»: имя не уходит.
+    view->setAbout(QStringLiteral("Свободен"));
+    QVERIFY(view->canSave());
+    view->save();
+    QTRY_COMPARE(fake::count("wa_update_profile"), 1);
+    QCOMPARE(updateRequest(0).keys(), QStringList() << QStringLiteral("about"));
+    QCOMPARE(json::str(updateRequest(0), "about"), QStringLiteral("Свободен"));
+    QTRY_VERIFY(!view->busy());
+    QCOMPARE(view->name(), name);
+    QVERIFY(!view->canSave());
+
+    // Имя на телефоне сменили на длинное (22 буквы и два смайла - 26
+    // единиц): нетронутое поле за ним, и «сохранить» от этого не включается.
+    QString longName = QString(22, QChar(0x0416));
+    longName += smile();
+    longName += smile();
+    setMe(longName);
+    QTRY_COMPARE(view->name(), longName);
+    QVERIFY(!view->canSave());
+    // Только «сведения» - имя не уходит и не режется.
+    view->setAbout(QStringLiteral("Занят"));
+    view->save();
+    QTRY_COMPARE(fake::count("wa_update_profile"), 2);
+    QCOMPARE(updateRequest(1).keys(), QStringList() << QStringLiteral("about"));
+    QTRY_VERIFY(!view->busy());
+    QCOMPARE(view->name(), longName);
+    // Пробел, добавленный к тому же значению, - не изменение.
+    view->setAbout(QStringLiteral("Занят "));
+    QVERIFY(!view->canSave());
+}
+
+void TestProfileView::cutAtCharacterBoundary()
+{
+    // Тронутое поле длиннее предела режется - но не посреди смайла: половина
+    // суррогатной пары ушла бы в WhatsApp знаком «?».
+    setMe(QStringLiteral("Илья"));
+    QScopedPointer<ProfileView> view(session_->createProfileView());
+    QTRY_COMPARE(view->name(), QStringLiteral("Илья"));
+    view->setName(QString(24, QLatin1Char('a')) + smile());       // 26 единиц
+    QString about = QString(138, QLatin1Char('b'));
+    about += smile();                                              // 140
+    view->setAbout(about);
+    view->save();
+    QTRY_COMPARE(fake::count("wa_update_profile"), 2);
+    QString sentName;
+    QString sentAbout;
+    for (int i = 0; i < 2; ++i) {
+        const QJsonObject q = updateRequest(i);
+        if (q.contains(QStringLiteral("name")))
+            sentName = json::str(q, "name");
+        else
+            sentAbout = json::str(q, "about");
+    }
+    QCOMPARE(sentName, QString(24, QLatin1Char('a')));
+    QCOMPARE(sentAbout, QString(138, QLatin1Char('b')));
+    // Смайл, который помещается целиком, остаётся.
+    QTRY_VERIFY(!view->busy());
+    view->setName(QString(23, QLatin1Char('c')) + smile());       // ровно 25
+    view->save();
+    QTRY_COMPARE(fake::count("wa_update_profile"), 3);
+    QCOMPARE(json::str(updateRequest(2), "name"), QString(23, QLatin1Char('c')) + smile());
+}
+
+void TestProfileView::photoGoneDropsCache()
+{
+    // Фото убрали на телефоне: показано сохранённое, свежий ответ «нет» (ядро
+    // стёрло файл) - буквы, и картинка - прочь из кэша загрузчика.
+    setMe(QStringLiteral("Илья"));
+    fake::answer("wa_profile_picture_ex", me() + QStringLiteral("\t3"), QByteArray("C:\\wa\\me_full.jpg"));
+    fake::answer("wa_profile_picture", me() + QStringLiteral("\t1"), QByteArray(""));
+    ::fake_hold("wa_profile_picture", 1);
+    QScopedPointer<ProfileView> view(session_->createProfileView());
+    QTRY_COMPARE(view->photo(), QStringLiteral("C:\\wa\\me_full.jpg"));
+    QSignalSpy forgotten(session_->avatars(), SIGNAL(forgotten(QString)));
+    ::fake_hold("wa_profile_picture", 0);
+    QTRY_VERIFY(!view->hasPhoto());
+    QCOMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), QStringLiteral("C:\\wa\\me_full.jpg"));
+}
+
+void TestProfileView::photoChangedWhileAway()
+{
+    // Профиль открыли и закрыли, фото сменили на телефоне (ядро стёрло файлы
+    // и прислало avatar, страницы нет): прежняя картинка выброшена из кэша
+    // загрузчика - новая ляжет в тот же файл, и следующее открытие покажет её.
+    setMe(QStringLiteral("Илья"));
+    fake::answer("wa_profile_picture", me() + QStringLiteral("\t1"), QByteArray("C:\\wa\\me_full.jpg"));
+    {
+        QScopedPointer<ProfileView> view(session_->createProfileView());
+        QTRY_COMPARE(view->photo(), QStringLiteral("C:\\wa\\me_full.jpg"));
+    }
+    QSignalSpy forgotten(session_->avatars(), SIGNAL(forgotten(QString)));
+    QJsonObject e = testutil::event(QStringLiteral("avatar"));
+    e.insert(QStringLiteral("jid"), me());
+    push(e);
+    QCOMPARE(forgotten.count(), 1);
+    QCOMPARE(forgotten.at(0).at(0).toString(), QStringLiteral("C:\\wa\\me_full.jpg"));
 }
 
 QTEST_GUILESS_MAIN(TestProfileView)

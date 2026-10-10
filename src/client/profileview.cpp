@@ -2,7 +2,6 @@
 #include "profileview.h"
 
 #include <QtCore/QFile>
-#include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
 
 #include "avatarcache.h"
@@ -65,14 +64,41 @@ QString ProfileView::aboutDate() const
     return QStringLiteral("изменено ") + text::longDate(text::fromUnix(aboutSetAt_).date());
 }
 
+QString ProfileView::outgoing(const QString &draft, int max)
+{
+    // Без пробелов по краям и не длиннее max - по границе знака: половина
+    // суррогатной пары (смайл) ушла бы в WhatsApp знаком «?».
+    QString text = draft.trimmed();
+    if (text.size() > max) {
+        int cut = max;
+        if (cut > 0 && text.at(cut - 1).isHighSurrogate())
+            --cut;
+        text = text.left(cut).trimmed();
+    }
+    return text;
+}
+
+bool ProfileView::nameEdited() const
+{
+    // Поле сравнивается с тем, что в нём показали, как есть: нетронутое имя
+    // с пробелом на конце или длиннее 25 (так его задали на телефоне) - не
+    // изменение: оно не уходит и не режется.
+    return name_ != savedName_ && outgoing(name_, kNameMax) != savedName_;
+}
+
+bool ProfileView::aboutEdited() const
+{
+    return about_ != savedAbout_ && outgoing(about_, kAboutMax) != savedAbout_;
+}
+
 bool ProfileView::canSave() const
 {
     if (busy() || jid_.isEmpty())
         return false;
-    const QString name = name_.trimmed();
-    if (name.isEmpty())
+    const bool name = nameEdited();
+    if (name && outgoing(name_, kNameMax).isEmpty())
         return false;   // WhatsApp не даёт пустого имени
-    return name.left(kNameMax) != savedName_ || about_.trimmed().left(kAboutMax) != savedAbout_;
+    return name || aboutEdited();
 }
 
 void ProfileView::setName(const QString &value)
@@ -102,8 +128,8 @@ void ProfileView::onMe()
     const QString jid = json::str(me, "jid");
     const QString name = json::str(me, "name");
     const bool newAccount = jid != jid_;
-    // Поле, которого не трогали, - за свежим именем.
-    const bool untouched = name_.trimmed() == savedName_;
+    // Поле, которого не трогали (в нём то, что показали), - за свежим именем.
+    const bool untouched = name_ == savedName_;
     jid_ = jid;
     phone_ = jid.isEmpty() ? QString() : text::phone(jid);
     savedName_ = name;
@@ -130,7 +156,7 @@ void ProfileView::onMe()
 
 void ProfileView::setSavedAbout(const QString &text, qint64 setAt)
 {
-    const bool untouched = about_.trimmed() == savedAbout_;
+    const bool untouched = about_ == savedAbout_;
     const QString before = aboutDate();
     savedAbout_ = text;
     aboutSetAt_ = setAt;
@@ -189,23 +215,16 @@ void ProfileView::loadPhoto()
         }
         self->freshPhoto_ = true;
         if (path.isEmpty()) {
-            // Фото нет (убрали здесь или на телефоне): буквы.
+            // Фото нет (убрали здесь или на телефоне; ядро стёрло файл):
+            // буквы, прежняя картинка - и из кэша загрузчика.
+            self->session_->avatars()->forgetFull(self->jid_);
             if (!self->photo_.isEmpty()) {
                 self->photo_.clear();
                 Q_EMIT self->photoChanged();
             }
             return;
         }
-        if (path == self->photo_) {
-            // Тот же файл: перекачан - разобранная картинка устарела.
-            const QDateTime stamp = QFileInfo(path).lastModified();
-            if (stamp == self->photoStamp_)
-                return;
-            self->photoStamp_ = stamp;
-            self->session_->avatars()->forgetFile(path);
-            self->photo_.clear();
-            Q_EMIT self->photoChanged();
-        }
+        // Тот же файл, перекачан, - showPhoto поставит путь заново.
         self->showPhoto(path);
     });
 }
@@ -216,20 +235,27 @@ void ProfileView::reloadPhoto()
     // загрузчика (новая ляжет в тот же файл), на фото пока буквы.
     if (jid_.isEmpty())
         return;
-    session_->avatars()->forgetFile(photo_);
+    session_->avatars()->forgetFull(jid_);
     if (!photo_.isEmpty()) {
         photo_.clear();
         Q_EMIT photoChanged();
     }
-    photoStamp_ = QDateTime();
     loadPhoto();
 }
 
 void ProfileView::showPhoto(const QString &path)
 {
-    photoStamp_ = QFileInfo(path).lastModified();
-    if (path == photo_)
-        return;
+    // Ядро держит фото в одном файле: перекачан с прошлого показа (здесь или
+    // на прошлом открытии страницы) - кэш загрузчика уже без прежней
+    // картинки (AvatarCache::showFull), путь - заново, чтобы Pic разобрал
+    // файл снова.
+    const bool stale = session_->avatars()->showFull(jid_, path);
+    if (path == photo_) {
+        if (!stale)
+            return;
+        photo_.clear();
+        Q_EMIT photoChanged();
+    }
     photo_ = path;
     Q_EMIT photoChanged();
 }
@@ -291,17 +317,22 @@ void ProfileView::save()
 {
     if (!canSave())
         return;
-    const QString name = name_.trimmed().left(kNameMax);
-    const QString about = about_.trimmed().left(kAboutMax);
+    // Только то, что человек изменил (nameEdited, aboutEdited): нетронутое
+    // поле не уходит - и не режется.
+    const bool sendName = nameEdited();
+    const bool sendAbout = aboutEdited();
+    const QString name = outgoing(name_, kNameMax);
+    const QString about = outgoing(about_, kAboutMax);
     ProfileView *self = this;
-    if (name != savedName_) {
+    if (sendName) {
         QJsonObject q;
         q.insert(QStringLiteral("name"), name);
         update(q, QStringLiteral("сохранение…"), QStringLiteral("Имя не сохранилось"), [self, name]() {
             // Событие me с новым именем ядро шлёт само; до него - то, что ушло.
-            const bool untouched = self->name_.trimmed().left(kNameMax) == name;
+            // Черновик с тех пор не меняли - в поле ушедшее, как есть.
+            const bool same = outgoing(self->name_, kNameMax) == name;
             self->savedName_ = name;
-            if (untouched && self->name_ != name) {
+            if (same && self->name_ != name) {
                 self->name_ = name;
                 Q_EMIT self->nameChanged();
             }
@@ -309,12 +340,18 @@ void ProfileView::save()
             Q_EMIT self->canSaveChanged();
         }, std::function<void ()>());
     }
-    if (about != savedAbout_) {
+    if (sendAbout) {
         QJsonObject q;
         q.insert(QStringLiteral("about"), about);
         update(q, QStringLiteral("сохранение…"), QStringLiteral("Сведения не сохранились"), [self, about]() {
+            const bool same = outgoing(self->about_, kAboutMax) == about;
             self->aboutFresh_ = true;
             self->setSavedAbout(about, QDateTime::currentMSecsSinceEpoch() / 1000);
+            if (same && self->about_ != about) {
+                self->about_ = about;
+                Q_EMIT self->aboutChanged();
+                Q_EMIT self->canSaveChanged();
+            }
         }, std::function<void ()>());
     }
 }
@@ -347,7 +384,7 @@ void ProfileView::removePhoto()
     q.insert(QStringLiteral("removePhoto"), true);
     ProfileView *self = this;
     update(q, QStringLiteral("фото удаляется…"), QStringLiteral("Фото не удалилось"), [self]() {
-        self->session_->avatars()->forgetFile(self->photo_);
+        self->session_->avatars()->forgetFull(self->jid_);
         ++self->photoGeneration_;   // запоздалый ответ прежнего чтения - не в счёт
         if (!self->photo_.isEmpty()) {
             self->photo_.clear();

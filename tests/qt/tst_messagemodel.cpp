@@ -599,4 +599,19 @@ void TestMessageModel::albumProgressInLead()
     QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), -1.0);
     QVERIFY(m.transfersOf(QStringLiteral("P1")).isEmpty());
     QCOMPARE(mirror.verify(), QString());
+
+    // Ревью ui2: и те фото альбома, что ещё ждут очереди загрузок (busy, хода
+    // нет), - иначе одно «✕» останавливало бы только идущие.
+    m.setProgress(QStringLiteral("P2"), 10, 100);
+    m.setBusy(QStringLiteral("P3"), true);
+    QCOMPARE(m.transfersOf(QStringLiteral("P1")), QStringList() << QStringLiteral("P2") << QStringLiteral("P3"));
+    m.setBusy(QStringLiteral("P1"), true);
+    QCOMPARE(m.transfersOf(QStringLiteral("P1")),
+             QStringList() << QStringLiteral("P1") << QStringLiteral("P2") << QStringLiteral("P3"));
+    QCOMPARE(m.data(m.index(0), MessageModel::ProgressRole).toDouble(), 0.1);     // ход - только идущих
+    m.setBusy(QStringLiteral("P1"), false);
+    m.setBusy(QStringLiteral("P3"), false);
+    m.setProgress(QStringLiteral("P2"), -1, 100);
+    QVERIFY(m.transfersOf(QStringLiteral("P1")).isEmpty());
+    QCOMPARE(mirror.verify(), QString());
 }

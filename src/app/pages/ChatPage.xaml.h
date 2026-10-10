@@ -180,7 +180,7 @@ namespace WhatsApp
         // ui2: вкладки панели смайлов и стикеры
         void OnEmojiTabTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
         void OnStickerTabTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
-        void OnStickerClick(Platform::Object ^sender, Windows::UI::Xaml::Controls::ItemClickEventArgs ^e);
+        void OnStickerTapped(Platform::Object ^sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs ^e);
     internal:
         // Открыть чат (у сообщения id, если не пусто) и убрать из «назад» всё
         // после списка чатов (Sup appWindow.showChat): «показать в чате».

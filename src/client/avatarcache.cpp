@@ -1,6 +1,7 @@
 ﻿#include "pch_qt.h"
 #include "avatarcache.h"
 
+#include <QtCore/QFileInfo>
 #include <QtCore/QTimer>
 
 #include "wa/waclient.h"
@@ -47,6 +48,9 @@ void AvatarCache::dropQueued(const QStringList &jids)
 
 void AvatarCache::forget(const QString &jid)
 {
+    // ui2: большая - тоже (ядро стёрло её файл вместе с маленькой), и когда
+    // маленькой здесь нет вовсе.
+    forgetFull(jid);
     QHash<QString, Entry>::iterator it = entries_.find(jid);
     if (it == entries_.end())
         return;
@@ -59,10 +63,28 @@ void AvatarCache::forget(const QString &jid)
     Q_EMIT changed(jid);
 }
 
-void AvatarCache::forgetFile(const QString &path)
+bool AvatarCache::showFull(const QString &jid, const QString &path)
 {
-    if (!path.isEmpty())
+    if (jid.isEmpty() || path.isEmpty())
+        return false;
+    const QDateTime stamp = QFileInfo(path).lastModified();
+    Full &shown = full_[jid];
+    const bool stale = shown.path == path && shown.stamp != stamp;
+    shown.path = path;
+    shown.stamp = stamp;
+    if (stale)
         Q_EMIT forgotten(path);
+    return stale;
+}
+
+void AvatarCache::forgetFull(const QString &jid)
+{
+    const QHash<QString, Full>::iterator it = full_.find(jid);
+    if (it == full_.end())
+        return;
+    const QString path = it->path;
+    full_.erase(it);
+    Q_EMIT forgotten(path);
 }
 
 void AvatarCache::retryFailed()

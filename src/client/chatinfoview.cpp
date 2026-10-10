@@ -2,7 +2,6 @@
 #include "chatinfoview.h"
 
 #include <QtCore/QDateTime>
-#include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
 #include <QtCore/QStringList>
 
@@ -284,10 +283,33 @@ void ChatInfoView::setCanCall(bool on)
 void ChatInfoView::showFull(const QString &path)
 {
     fullAvatar_ = true;
-    avatarStamp_ = QFileInfo(path).lastModified();
-    if (path == avatar_)
-        return;
+    // ui2: ядро держит большую в одном файле. Перекачана с прошлого показа
+    // (пока страница открыта или между открытиями) - кэш загрузчика уже без
+    // прежней картинки (AvatarCache::showFull), путь - заново, чтобы Pic
+    // разобрал файл снова.
+    const bool stale = session_->avatars()->showFull(jid_, path);
+    if (path == avatar_) {
+        if (!stale)
+            return;
+        avatar_.clear();
+        Q_EMIT avatarChanged();
+    }
     avatar_ = path;
+    Q_EMIT avatarChanged();
+}
+
+void ChatInfoView::dropFull()
+{
+    // ui2 (Sup fetchProfile: gone - photo.clear()): ответ без картинки -
+    // её убрали или скрыли от нас, ядро стёрло файл. Показанная из
+    // сохранённой - прочь (и из кэша загрузчика), иначе на странице висела бы
+    // убранная фотография, а нажатие открывало бы стёртый файл; вместо неё -
+    // маленькая из кэша аватарок или буквы.
+    session_->avatars()->forgetFull(jid_);
+    if (!fullAvatar_)
+        return;
+    fullAvatar_ = false;
+    avatar_ = session_->avatars()->path(jid_);
     Q_EMIT avatarChanged();
 }
 
@@ -359,28 +381,17 @@ void ChatInfoView::loadAvatar()
         self->showFull(path);
     });
     client->profilePicture(jid_, true, this, [self](const Reply &r) {
-        // Скрыта или нет сети - остаются буквы (ui1: или маленькая картинка;
-        // ui2: или сохранённая большая).
-        const QString path = r.ok ? r.text() : QString();
-        if (path.isEmpty())
+        // Нет сети или сервер не ответил - что показано, то и остаётся
+        // (ui1: маленькая картинка или буквы; ui2: или сохранённая большая -
+        // ядро и само отдаёт её без связи и при 408).
+        if (!r.ok)
             return;
         self->freshAvatar_ = true;
-        if (self->fullAvatar_ && path == self->avatar_) {
-            // ui2: ядро держит большую в том же файле. Перекачана (файл новее
-            // показанного) - разобранная картинка устарела: выбросить её из
-            // кэша загрузчика и поставить путь заново.
-            const QDateTime stamp = QFileInfo(path).lastModified();
-            if (stamp == self->avatarStamp_)
-                return;
-            self->avatarStamp_ = stamp;
-            self->session_->avatars()->forgetFile(path);
-            self->avatar_.clear();
-            Q_EMIT self->avatarChanged();
-            self->avatar_ = path;
-            Q_EMIT self->avatarChanged();
-            return;
-        }
-        self->showFull(path);
+        const QString path = r.text();
+        if (path.isEmpty())
+            self->dropFull();      // ui2: картинки нет или она скрыта
+        else
+            self->showFull(path);  // тот же файл, перекачан - путь заново
     });
 }
 
