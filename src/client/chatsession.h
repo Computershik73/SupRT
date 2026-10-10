@@ -555,6 +555,7 @@ private:
     int loadingCount_;
 
     bool loadingOlder_;
+    bool jumping_;              // переход к сообщению ждёт своего окна (jumpTo)
     bool noMoreOlder_;
     bool askedPhone_;
     bool olderShown_;

@@ -624,8 +624,9 @@ void WaClient::prefetchMedia(const QString &chat, const QString &id, const Alive
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
     // Само качающееся телефон о повторной выгрузке не просит (Sup): истёкшая
-    // ссылка - отказ сразу, без запроса; просит только нажатие (downloadMedia).
-    // Стикер ленты нажатием не скачать: ему - просит (как до этого этапа).
+    // ссылка - отказ сразу, без запроса; просит только нажатие (downloadMedia:
+    // фото и стикер ленты скачивает нажатие). mayAskPhone - для того, что иначе
+    // не скачать; сейчас его никто не передаёт.
     const int flags = mayAskPhone ? 0 : WA_DL_NO_REUPLOAD;
     post(PrefetchLane, ctx, done, alive, bufferJob([ch, i, flags](wa_client *c, int *len) {
         return core().wa_download_media_ex(c, ch.constData(), i.constData(), flags, len);

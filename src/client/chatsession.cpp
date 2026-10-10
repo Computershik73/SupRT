@@ -115,6 +115,7 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     , emptyHint_(false)
     , loadingCount_(0)
     , loadingOlder_(false)
+    , jumping_(false)
     , noMoreOlder_(false)
     , askedPhone_(false)
     , olderShown_(false)
@@ -193,7 +194,9 @@ ChatSession::ChatSession(WaSession *session, const QString &jid, QObject *parent
     connect(&historyReload_, &QTimer::timeout, this, [this]() {
         // ui1: отставшее окно (переход к сообщению) не перечитывается - дыра
         // между ним и последними сбросила бы его.
-        if (nearEnd() && !loadingOlder_ && !hasNewer_)
+        // Переход к сообщению в пути - тоже нет: перечитывание сменило бы
+        // поколение, и окно перехода не пришло бы (нажатие на цитату - впустую).
+        if (nearEnd() && !loadingOlder_ && !hasNewer_ && !jumping_)
             loadLatest(true);
     });
 
@@ -524,6 +527,7 @@ void ChatSession::scrollToEnd()
 void ChatSession::loadLatest(bool merge)
 {
     const int generation = ++generation_;
+    jumping_ = false;       // переход, если был, этим окном отменён
     beginLoading();
     ChatSession *self = this;
     client_->getMessages(jid_, 0, QString(), kPageSize, this, [self, generation, merge](const Reply &r) {
@@ -574,7 +578,7 @@ void ChatSession::reloadMerged()
 {
     // Как historyReload_: человек внизу и ничего не листает - перечитать и
     // к последним.
-    if (nearEnd() && !loadingOlder_) {
+    if (nearEnd() && !loadingOlder_ && !jumping_) {
         loadLatest(true);
         return;
     }
@@ -1634,12 +1638,14 @@ void ChatSession::jumpTo(const QString &id)
     }
     // Sup MessageModel::jumpTo: окно вокруг него, прежнее чтение - не в счёт.
     const int generation = ++generation_;
+    jumping_ = true;
     beginLoading();
     ChatSession *self = this;
     client_->getMessagesAround(jid_, id, kAroundBefore, kPageSize, this, [self, generation, id](const Reply &r) {
         self->endLoading();
         if (generation != self->generation_)
             return;
+        self->jumping_ = false;
         if (!r.ok) {
             Log::fail(QStringLiteral("chat"), QStringLiteral("переход к сообщению"), r.error);
             return;

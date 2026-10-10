@@ -150,6 +150,7 @@ private Q_SLOTS:
     void detachedWindowNotRead();
     void mergedIntoOpenChatReloads();
     void mergedWhileReadingAboveStaysInPlace();
+    void jumpInFlightSurvivesMergeAtEnd();
     void jumpToAlbumPhotoFlashesLead();
     void pageTarget();
     void stickerTapAsksPhone();
@@ -704,6 +705,31 @@ void TestChatSession::mergedIntoOpenChatReloads()
     push(e);
     QTest::qWait(50);
     QCOMPARE(fake::count("wa_get_messages"), detached);
+}
+
+void TestChatSession::jumpInFlightSurvivesMergeAtEnd()
+{
+    // Ревью: человек внизу нажал на цитату, и, пока окно перехода читается,
+    // в этот чат слился чат LID. Перечитывание не должно сменить поколение:
+    // переход доходит (окно вокруг, вспышка).
+    ChatSession *c = openChat(page(161, 200));
+    QTRY_COMPARE(c->messages()->count(), 40);
+    c->setNearEndProbe([]() { return true; });
+    QSignalSpy jumped(c, SIGNAL(jumped(QString)));
+    fake::answer("wa_get_messages", aroundRule(50), page(30, 90));
+    fake::answer("wa_get_messages", latestRule(), page(162, 201));
+    ::fake_hold("wa_get_messages", 1);
+    c->jumpTo(idOf(50));
+    QTRY_COMPARE(::fake_held_calls("wa_get_messages"), 1);
+    QJsonObject e = testutil::event(QStringLiteral("chat_delete"));
+    e.insert(QStringLiteral("chat"), QStringLiteral("5550009@lid"));
+    e.insert(QStringLiteral("mergedInto"), chat());
+    push(e);
+    ::fake_hold("wa_get_messages", 0);
+    QTRY_COMPARE(jumped.count(), 1);
+    QCOMPARE(jumped.at(0).at(0).toString(), idOf(50));
+    QTRY_VERIFY(c->hasNewer());
+    QVERIFY(c->messages()->find(idOf(50)) != nullptr);
 }
 
 void TestChatSession::mergedWhileReadingAboveStaysInPlace()
