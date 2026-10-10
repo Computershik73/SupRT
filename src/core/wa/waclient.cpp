@@ -616,14 +616,16 @@ void WaClient::downloadMedia(const QString &chat, const QString &id, const Alive
 }
 
 void WaClient::prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
-                             QObject *ctx, const ReplyHandler &done)
+                             QObject *ctx, const ReplyHandler &done, bool mayAskPhone)
 {
     const QByteArray ch = chat.toUtf8();
     const QByteArray i = id.toUtf8();
     // Само качающееся телефон о повторной выгрузке не просит (Sup): истёкшая
     // ссылка - отказ сразу, без запроса; просит только нажатие (downloadMedia).
-    post(PrefetchLane, ctx, done, alive, bufferJob([ch, i](wa_client *c, int *len) {
-        return core().wa_download_media_ex(c, ch.constData(), i.constData(), WA_DL_NO_REUPLOAD, len);
+    // Стикер ленты нажатием не скачать: ему - просит (как до этого этапа).
+    const int flags = mayAskPhone ? 0 : WA_DL_NO_REUPLOAD;
+    post(PrefetchLane, ctx, done, alive, bufferJob([ch, i, flags](wa_client *c, int *len) {
+        return core().wa_download_media_ex(c, ch.constData(), i.constData(), flags, len);
     }));
 }
 

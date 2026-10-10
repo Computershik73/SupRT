@@ -122,9 +122,16 @@ void Client::fetchStickers(bool withFailed) {
         store_->setStickerFile(r.key, Store::StickerDone, pathToUtf8(file), info ? (info->animated ? 1 : 0) : -1);
         changed = true;
       } catch (const std::exception& e) {
-        wa::log::warn("favorite sticker " + r.key + ": " + e.what());
+        // Gone from the CDN (404/410, a 403 past the link's expiry - by the
+        // server's clock): it never comes back by itself, only a new media
+        // key or link does (putSticker). Anything else is tried again at
+        // the next opens, a few times (Store::kStickerTries), not at every
+        // open for ever - each a request that may stall on a bad link.
+        const auto* wae = dynamic_cast<const wa::WaError*>(&e);
+        const bool gone = wae && wa::utils::mediaGoneFromCdn(wae->statusCode, wae->data, s->serverNowSeconds());
+        wa::log::warn("favorite sticker " + r.key + ": " + e.what() + (gone ? " (gone from the CDN)" : ""));
         try {
-          store_->setStickerFile(r.key, Store::StickerFailed, "");
+          store_->setStickerFile(r.key, gone ? Store::StickerGone : Store::StickerFailed, "");
         } catch (const std::exception&) {
         }
       }
@@ -172,11 +179,23 @@ void Client::readFavoriteSnapshots(Socket& s) {
                                                       {"version", first ? "0" : std::to_string(it->second.version)},
                                                       {"return_snapshot", first ? "true" : "false"}}));
     }
-    const wa::binary::BinaryNode result = s.query(
-        wa::binary::node("iq", {{"to", "s.whatsapp.net"}, {"xmlns", "w:sync:app:state"}, {"type", "set"}},
-                         std::vector<wa::binary::BinaryNode>{wa::binary::node("sync", {}, std::move(nodes))}));
+    // The query itself, or a snapshot's blob, that fails (an error answer,
+    // a media host out of reach) counts as a try as well: read again at the
+    // next open, the third try the last - not every open for ever, each
+    // with every collection's snapshot again.
+    std::vector<wa::utils::CollectionPatches> colls;
+    try {
+      const wa::binary::BinaryNode result = s.query(
+          wa::binary::node("iq", {{"to", "s.whatsapp.net"}, {"xmlns", "w:sync:app:state"}, {"type", "set"}},
+                           std::vector<wa::binary::BinaryNode>{wa::binary::node("sync", {}, std::move(nodes))}));
+      colls = wa::utils::extractSyncdPatches(result, download);
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("favorite stickers: the app state's snapshots not read: ") + e.what());
+      complete = false;
+      break;
+    }
     std::vector<std::string> next;
-    for (const wa::utils::CollectionPatches& coll : wa::utils::extractSyncdPatches(result, download)) {
+    for (const wa::utils::CollectionPatches& coll : colls) {
       try {
         if (coll.snapshot) {
           wa::utils::DecodedAppState r =

@@ -70,21 +70,20 @@ Client::Client(fs::path dataDir, ClientOptions options) : dataDir_(std::move(dat
   });
 
   // ---- actions: a wipe a previous run began and did not finish (the app
-  // was killed, or store.db could not be emptied) is done now, before
-  // anything connects; one that still cannot be done is owed to the loop,
-  // which does it first (runOnce).
+  // was killed, or store.db could not be emptied) is owed: the loop does it
+  // first (runOnce), before anything connects, and says logged_out - not
+  // here, on the app's window thread at launch (wa_client_create): a wipe
+  // is left over mostly because it was long, and WP8.1 kills an app whose
+  // launch runs past its deadline - at every launch again. Meanwhile the
+  // account is not registered (registered()): the app shows its login
+  // page, not the chats of the account that goes.
   if (const std::optional<act::WipeMarker> m = act::readWipeMarker(wipeMarkerFile())) {
-    Wipe w;
-    w.logout = m->logout;
-    w.told = m->told;
-    w.reason = m->reason;
-    w.error = m->error;
-    wa::log::info("a wipe of the account that began earlier is finished now");
-    try {
-      wipeAndSay(w);
-    } catch (const std::exception& e) {
-      wa::log::warn(std::string("the wipe did not finish yet (") + e.what() + "); tried again before connecting");
-    }
+    wipe_.owed = true;  // nothing runs yet: no lock to take
+    wipe_.logout = m->logout;
+    wipe_.told = m->told;
+    wipe_.reason = m->reason;
+    wipe_.error = m->error;
+    wa::log::info("a wipe of the account that began earlier is owed: done before connecting");
   } else {
     std::error_code ec;
     fs::remove(wipeMarkerFile(), ec);  // a torn marker: no wipe began behind it
@@ -623,10 +622,10 @@ void Client::wipeAndSay(Wipe w) {
   marker.error = w.error;
   if (!act::writeWipeMarker(wipeMarkerFile(), marker)) wa::log::warn("wipe: its marker could not be written");
   wipeAll();  // throws when store.db could not be emptied: still owed
-  {
-    std::error_code ec;
-    fs::remove(wipeMarkerFile(), ec);
-  }
+  // Done - once its marker is gone too: a marker left behind would wipe
+  // whichever account is linked by the next start. Still there, the wipe
+  // stays owed (done again after the backoff; nothing connects meanwhile).
+  if (!removeWipeMarker()) throw std::runtime_error("wipe: its marker could not be removed");
   {
     std::lock_guard<std::mutex> lk(runMtx_);
     wipe_ = Wipe{};
@@ -675,6 +674,19 @@ void Client::wipeAll() {
   // LIDs known and those asked in vain. None is written into (or decides
   // for) the next account's store.
   clearIngestState();
+}
+
+bool Client::removeWipeMarker() {
+  const fs::path marker = wipeMarkerFile();
+  for (int i = 0;; ++i) {
+    std::error_code ec;
+    fs::remove(marker, ec);
+    if (!fs::exists(marker, ec) && !ec) return true;
+    if (i == 4) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  wa::log::warn("wipe: its marker could not be removed (held by another program?)");
+  return false;
 }
 
 void Client::replaceStore(const std::string& why) {
@@ -740,6 +752,12 @@ void Client::joinBackground() {
 }
 
 bool Client::registered() {
+  {
+    // actions: a wipe owed (left by an earlier run, or begun and not done):
+    // its account goes - nobody is paired until the next pairing.
+    std::lock_guard<std::mutex> lk(runMtx_);
+    if (wipe_.owed) return false;
+  }
   {
     std::lock_guard<std::mutex> lk(sockMtx_);
     if (sock_) return policy::isPaired(*sock_->credsView());
@@ -973,7 +991,21 @@ void Client::onConnection(Socket& s, const wa::socket::ConnectionUpdate& u) {
     j.obj().kv("type", "qr").kv("code", *u.qr).end();
     events_.push(j.take());
   }
-  if (u.isNewLogin) events_.push(R"({"type":"paired"})");
+  if (u.isNewLogin) {
+    // actions: a new account is linked - a wipe marker still lying there
+    // (its removal failed) is not this account's to wipe at the next start.
+    // (Nothing connects while a wipe is owed: none can be pending here.)
+    bool owed = false;
+    {
+      std::lock_guard<std::mutex> lk(runMtx_);
+      owed = wipe_.owed;
+    }
+    if (!owed) {
+      std::error_code ec;
+      fs::remove(wipeMarkerFile(), ec);
+    }
+    events_.push(R"({"type":"paired"})");
+  }
   if (!u.connection) return;
   if (*u.connection == "open") {
     bool forLogout = false;
@@ -1091,7 +1123,14 @@ std::string Client::normalizeKnown(const std::string& jid) {
 
 void Client::rememberSelf(const std::optional<wa::auth::Me>& me) {
   std::lock_guard<std::mutex> lk(selfMtx_);
-  selfPn_ = me && !me->id.empty() ? wa::binary::jidNormalizedUser(me->id) : std::string();
+  const std::string pn = me && !me->id.empty() ? wa::binary::jidNormalizedUser(me->id) : std::string();
+  // actions: the name we set belongs to the account it was set on.
+  if (pn != selfPn_ || pn != ownNameOf_) {
+    ownName_.clear();
+    ownNameWas_.clear();
+    ownNameOf_.clear();
+  }
+  selfPn_ = pn;
   selfLid_ = me && me->lid && !me->lid->empty() ? wa::binary::jidNormalizedUser(*me->lid) : std::string();
 }
 
@@ -1849,6 +1888,7 @@ void Client::retryKept(Socket& s) {
 
 void Client::clearIngestState() {
   guard_.clear();
+  forgetOwnName();  // actions: the name set for the account that is gone
   {
     std::lock_guard<std::mutex> lk(ackMtx_);
     earlyAcks_.clear();

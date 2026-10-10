@@ -1018,7 +1018,7 @@ void ChatSession::downloadMedia(const QString &id, const std::function<void (con
     // Само - в своей очереди и только пока чат открыт; нажатое - в очереди
     // того, о чём попросил человек.
     if (automatic)
-        client_->prefetchMedia(chat, id, alive_, this, handler);
+        client_->prefetchMedia(chat, id, alive_, this, handler, sticker);
     else
         client_->downloadMedia(chat, id, this, handler);
 }

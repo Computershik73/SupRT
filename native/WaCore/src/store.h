@@ -148,8 +148,10 @@ class Store {
   void markDeleted(const std::string& chat, const std::string& id);
   // False when there is no such message to edit (unknown, revoked). The
   // replies quoting it get its new text: their ids go to `replies`.
+  // `markEdited` false (actions: ours, not gone out yet - it goes out with
+  // this text): not shown as edited.
   bool editMessage(const std::string& chat, const std::string& id, const std::string& kind, const std::string& text,
-                   std::vector<std::string>* replies = nullptr);
+                   std::vector<std::string>* replies = nullptr, bool markEdited = true);
   // The newest by senderTimestampMs wins; an empty emoji takes the sender's
   // reaction back (unless a newer one is stored). Only for messages we have.
   // True when the message's reactions changed.
@@ -312,6 +314,9 @@ class Store {
   // Queued rows, oldest first: texts (`media` false) or everything else.
   std::vector<OutboxRow> outboxQueued(bool media, int limit);
   void setOutboxState(const std::string& chat, const std::string& id, int state, const std::string& error = {});
+  // A new request for an entry that has not gone out (an edit before it
+  // went: the new text goes). False when there is no such entry.
+  bool reviseOutbox(const std::string& chat, const std::string& id, const std::string& request);
   void removeOutbox(const std::string& chat, const std::string& id);
   // Rows that went out and that WhatsApp has (status 2 and up), whose
   // message is gone, or a week old; failed ones whose message is gone.
@@ -345,7 +350,12 @@ class Store {
   void appStateReadSent(const std::string& chat);
 
   // ---- the phone's favorite stickers (app state StickerAction)
-  enum StickerState { StickerPending = 0, StickerDone = 1, StickerFailed = 2 };
+  // StickerFailed given to setStickerFile counts: the state is 2 after the
+  // first failure, 3 after the next... - tried again at an open while under
+  // 2 + kStickerTries; StickerGone (gone from the CDN) never by itself. A
+  // new media key or link (putSticker) starts over.
+  enum StickerState { StickerPending = 0, StickerDone = 1, StickerFailed = 2, StickerGone = 9 };
+  static constexpr int kStickerTries = 3;
   struct StickerRow {
     std::string key;  // the mutation's index (the file's hash)
     std::string directPath, url, mime;
@@ -362,7 +372,8 @@ class Store {
   // Gone: the file it had ("" for none), for the caller to remove.
   std::string removeSticker(const std::string& key);
   // Not fetched yet (Lottie ones are not shown: never fetched); `withFailed`:
-  // those that failed too (tried again at an open).
+  // those that failed too, fewer than kStickerTries times since (tried again
+  // at an open) - not those gone from the CDN.
   std::vector<StickerRow> stickersToFetch(bool withFailed = false);
   // `animated`: what the file says (an animated WebP), -1 unknown.
   void setStickerFile(const std::string& key, int state, const std::string& path, int animated = -1);
@@ -387,6 +398,10 @@ class Store {
   void toV6();
   bool hasActionTables() const { return version_ >= 6; }
   std::filesystem::path file_;
+  // recreate() did not get its new file (the old one held elsewhere): the
+  // store in use is an empty one in memory, and the next wipe() is that
+  // replacement again.
+  std::atomic<bool> replaceOwed_{false};
   std::function<void(const std::vector<std::string>&, const std::vector<std::string>&)> backfillChats_;
 
  private:

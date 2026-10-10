@@ -4,7 +4,8 @@
 // Что проверяется: JSON и аргументы, которые уходят в ядро (docs/core-api.md,
 // «Действия»), ответы - на поток окна, новые события в сигналы (progress,
 // stickers, online у presence - presenceChanged при этом как прежде), и
-// очереди: само качающееся идёт в ядро с WA_DL_NO_REUPLOAD, свой профиль не
+// очереди: само качающееся фото идёт в ядро с WA_DL_NO_REUPLOAD (стикер - без
+// него: его нажатием не скачать), свой профиль не
 // держит короткие действия, сохранённая аватарка не ждёт сетевых аватарок.
 
 #include <QtTest/QtTest>
@@ -178,8 +179,8 @@ void TestCoreActions::failures()
 
 void TestCoreActions::prefetchNeverAsksThePhone()
 {
-    // Само качающееся (фото, стикер ленты) - wa_download_media_ex с
-    // WA_DL_NO_REUPLOAD; нажатое - прежняя wa_download_media, без флагов.
+    // Само качающееся фото - wa_download_media_ex с WA_DL_NO_REUPLOAD;
+    // нажатое - прежняя wa_download_media, без флагов.
     QScopedPointer<WaClient> c(startClient(nullptr, dir_.path()));
     QVERIFY(c);
     fake::answer("wa_download_media", QString(), QByteArray("C:\\wa\\media\\p.jpg"));
@@ -195,6 +196,14 @@ void TestCoreActions::prefetchNeverAsksThePhone()
     QTRY_VERIFY(tapped.done);
     QCOMPARE(fake::count("wa_download_media"), 2);
     QCOMPARE(fake::count("wa_download_media_ex"), 1);
+
+    // Стикер ленты нажатием не скачать: его само качающееся телефон просит
+    // (флаги 0), в той же очереди.
+    Answer sticker;
+    c->prefetchMedia(chat(), QStringLiteral("S1"), makeAliveFlag(), c.data(), sticker.handler(), true);
+    QTRY_VERIFY(sticker.done);
+    QCOMPARE(fake::lastCall("wa_download_media_ex"), chat() + QStringLiteral("\tS1\t0"));
+    QCOMPARE(fake::count("wa_download_media_ex"), 2);
 }
 
 void TestCoreActions::events()

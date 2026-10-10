@@ -66,14 +66,14 @@ Two things the test programs need that WaCore.dll does for itself:
 
 ## Results
 
-MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 21/21 ctest entries pass:
+MSVC 19.44 (VS2022 17.14), Windows 11 x64, Release. 22/22 ctest entries pass:
 
 | ctest     | program                  | tests | result                       |
 |-----------|--------------------------|------:|------------------------------|
-| wacore    | wacore_tests             |    81 | 81 passed                    |
+| wacore    | wacore_tests             |   116 | 116 passed                   |
 | wacore_session | wacore_session_tests |  29 | 29 passed (~28 s)            |
 | wacore_media | wacore_media_tests    |     5 | 5 passed (< 1 s)             |
-| wacore_actions | wacore_actions_tests |   24 | 24 passed (~30 s)            |
+| wacore_actions | wacore_actions_tests |   33 | 33 passed (~37 s)            |
 | sockets   | test_sockets             |     3 | 3 passed                     |
 | files     | test_files               |     4 | 4 passed                     |
 | curve     | test_curve               |     5 | 5 passed                     |
@@ -451,7 +451,7 @@ Sup's Messenger ported (docs/core-api.md "Действия"): the outbox, read
 receipts owed, actions by the stored key, transfers, profile, stickers, the
 owed wipe across restarts.
 
-**In wacore_tests** (24 tests, `--gtest_filter=Actions*`):
+**In wacore_tests** (29 tests, `--gtest_filter=Actions*`):
 
 - **ActionsRules** - `actions_rules.{h,cpp}`: the stored key of a message (a
   LID chat stays the LID, a group's participant as it came, a history group
@@ -467,7 +467,11 @@ owed wipe across restarts.
   link's `oe` (directPath, then url, inside an envelope, none); the progress
   throttle; stale `.part` files (old ones go, fresh ones and real files
   stay); the owed-wipe marker (round trip, a torn or foreign one refused);
-  stage 1's re-upload keeping a Lottie sticker's envelope.
+  stage 1's re-upload keeping a Lottie sticker's envelope; the review's: a
+  message of someone's broadcast list named in the chat it is stored in
+  (`actionKey`; ours, the status broadcast, groups and LIDs keep their
+  key), an edit's request (the new text or caption, all else kept),
+  "maybe sent".
 - **ActionsStore** - a v5 store as stage 1 left it migrated to v6 in place
   (data and kv kept, the three tables, again changes nothing); the pending
   row and its outbox entry through the echo (one row), sent, a nack, a
@@ -481,7 +485,14 @@ owed wipe across restarts.
   the file, a new one fetches again, a failed fetch keeps the old file and
   is tried at an open; the chats' stickers one per file, the favorite's twin
   and Lottie and vanished files left out); groups in common by number and by
-  LID, newest activity first; `recreate()`.
+  LID, newest activity first; `recreate()`. The review's: a failed favorite
+  tried at three opens more, then no more; one gone from the CDN never; a
+  new media key starts both over; an unsent message's edit rewrites its
+  entry (not a sent one's) and is not marked edited; `recreate()` with
+  store.db held open elsewhere (no `FILE_SHARE_DELETE`) throws, uses an
+  empty store in memory (not the old rows), the next `wipe()` throws while
+  it is held and replaces the file once it is let go (the new rows in the
+  file).
 
 **wacore_actions** (a program of its own, a real `wacore::Client` against
 BaileysCPP's fake WhatsApp server, a fake media CDN (IXWebSocket's
@@ -498,13 +509,27 @@ HttpServer) and scripted TCP servers; private parts through
   rising progress ending whole, the peer gets its name and mimetype, the
   echo leaves the local path; a queued upload cancelled is failed
   ("cancelled") and never uploaded, a file deleted meanwhile fails ("file").
+  The review's: "delete for everyone" while the text is in its device
+  lookup (held 1.5 s by the server) - a cancel then says false, the delete
+  waits for the send, the message goes and the revoke after it (decrypted
+  by the peer: REVOKE of that id), the row "deleted"; an edit of a failed
+  message sends nothing, the row shows the new text unmarked, the resend
+  carries it (one message stanza in all); the connection dropped in the
+  send's lookup leaves it queued "maybe sent" - offline, "delete for
+  everyone" and an edit throw and change nothing, "delete for me" takes it
+  and the next open sends nothing.
 - **Receipts** - read offline, the receipts go at the open to the LID the
   messages came from, both ids, and nothing stays owed; a count from history
-  gets receipts for the newest two.
+  gets receipts for the newest two; the review's: an app-state read owed
+  from an offline read of a "marked unread" chat does not go at the open
+  while a message that came since is unread (no patch, still owed), and
+  goes with the next read - `markChatAsRead` up to that message.
 - **Keys** - a reaction to a message that came from a LID goes to that LID
   with the stored key; "delete for me" with the app-state key: the patch the
   server got decodes to `deleteMessageForMe` with `deleteMedia` and the
-  LID's index.
+  LID's index; the review's: a message of someone's broadcast list - the
+  reaction goes to the sender's chat with that chat in its key, and "delete
+  for me" names that chat.
 - **Prefetch** - an automatic download of an expired link (by the server's
   clock) fails with 410 without a request to the CDN; one gone from the CDN
   fails with 404 without a re-upload request; the same download asked for
@@ -514,7 +539,12 @@ HttpServer) and scripted TCP servers; private parts through
 - **Profile** - a picture whose body broke off is not kept (no file, no
   `.part`) and the next request keeps it whole; the cached flag answers
   without a query; an unanswered picture query gives the old face after
-  ~10 s; the about from a usync status (text and time) kept on the card.
+  ~10 s; the about from a usync status (text and time) kept on the card;
+  the review's: an unanswered about (a person's, a group's) is 408 after
+  `avatarQueryMs` (1.5 s here), not 60 s; the name we set stands in only
+  while the creds say what they said then (caught up trimmed, renamed on
+  the phone: theirs), and not after another account, a wipe, or for
+  another account.
 - **Presence** - a group's presence with `count` carries `online`.
 - **Probe** - `networkUp` on an answering connection changes nothing; on
   one whose pings go unanswered it ends within ~10 s and the next opens.
@@ -523,12 +553,19 @@ HttpServer) and scripted TCP servers; private parts through
   the peer), a Lottie archive refused; the snapshots read at the open,
   once: only BBB (AAA removed again) - a `deleteChat` and an `archive` in
   the same collection leave the chat as it is, and the collection's
-  version is not touched.
-- **Wipe** - a marker a killed run left is finished by the next one's
-  constructor (logged_out, store empty, auth reset, media gone, marker
-  gone); a torn marker wipes nothing; a wipe that failed on a full disk
-  keeps its marker and the next run finishes it; a store that cannot be
-  emptied (a damaged page) is replaced and logged_out comes.
+  version is not touched; BBB's fetch (404 from the fake CDN) leaves it
+  gone, not to be fetched again; the review's: the snapshots' query
+  answered with an error counts as a try (`stickers.tries` 1, 2, 3, then
+  `stickers.synced`).
+- **Wipe** - a marker a killed run left: the next one's constructor only
+  notes it (nothing wiped, not registered, `me` null), its loop finishes it
+  at the start before any connection (logged_out, store empty, auth reset,
+  media gone, marker gone, then a QR); a torn marker wipes nothing; a wipe
+  that failed on a full disk keeps its marker and the next run's loop
+  finishes it; a marker held by another program after the wipe keeps the
+  wipe owed (`waiting` with the error, no connection, no logged_out) until
+  it is let go; a store that cannot be emptied (a damaged page) is
+  replaced and logged_out comes.
 - **CApi** - the new exports through the flat C API: a text and a sticker
   sent offline come back as pending rows, the panel lists the sticker, the
   cached picture is empty without a query, a cancel with nothing running

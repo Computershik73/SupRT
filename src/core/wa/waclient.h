@@ -194,8 +194,11 @@ public:
                        QObject *ctx, const ReplyHandler &done);
     // Вложение, которое качается само (фото, стикер в ленте): своя очередь.
     // Если к началу задания alive погашен - в ядро не идёт, ответа нет.
+    // Телефон о повторной выгрузке не просит (WA_DL_NO_REUPLOAD: истёкшая
+    // ссылка - сразу 410) - фото скачает нажатие. mayAskPhone (стикер: его
+    // ничем другим не скачать) - просит, как downloadMedia.
     void prefetchMedia(const QString &chat, const QString &id, const AliveFlag &alive,
-                       QObject *ctx, const ReplyHandler &done);
+                       QObject *ctx, const ReplyHandler &done, bool mayAskPhone = false);
     void voiceWav(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Путь к аватарке или "" - если её нет или она скрыта. Очередь аватарок.
     void profilePicture(const QString &jid, bool full, QObject *ctx, const ReplyHandler &done);
@@ -221,7 +224,8 @@ public:
     // Наше неотправленное (status 0) - снова, тем же id (очередь действий).
     void resend(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Остановить загрузку или выгрузку вложения (ждущая очереди выгрузка не
-    // уйдёт); value ответа: 1 - остановлена, 0 - ничего не шло.
+    // уйдёт); value ответа: 1 - остановлена, 0 - ничего не шло или уже не
+    // остановить (текст уходит, файл выгружен - сообщение уходит).
     void cancelTransfer(const QString &chat, const QString &id, QObject *ctx, const ReplyHandler &done);
     // Стикер (файл WebP: избранный с телефона или увиденный в чате) - нашим;
     // ответ - строка «ещё не ушло», как у sendMedia.

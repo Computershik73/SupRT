@@ -8,6 +8,7 @@
 #include <cctype>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <iterator>
 #include <map>
@@ -750,6 +751,13 @@ Store::Batch::~Batch() {
 }
 
 void Store::wipe() {
+  // actions: a replacement that could not be done (recreate: the old file
+  // held by another program) - the store in use is a stand-in in memory,
+  // the old file still there: the wipe is that replacement, tried again.
+  if (replaceOwed_) {
+    recreate();
+    return;
+  }
   // The account's data goes whatever version the schema has reached (a
   // store behind its steps takes no other writes): only the tables it has.
   std::lock_guard<std::recursive_mutex> lk(mtx_);
@@ -1066,11 +1074,11 @@ void Store::markDeleted(const std::string& chat, const std::string& id) {
 }
 
 bool Store::editMessage(const std::string& chat, const std::string& id, const std::string& kind,
-                        const std::string& text, std::vector<std::string>* replies) {
+                        const std::string& text, std::vector<std::string>* replies, bool markEdited) {
   Batch tx(*this);
-  Stmt st(db_, "UPDATE messages SET text=?3, edited=1, kind=CASE WHEN ?4='' THEN kind ELSE kind END "
-               "WHERE chat=?1 AND id=?2 AND kind<>'deleted'");
-  st.bind(1, chat).bind(2, id).bind(3, text).bind(4, kind).run();
+  Stmt st(db_, "UPDATE messages SET text=?3, edited=CASE WHEN ?5 THEN 1 ELSE edited END,"
+               " kind=CASE WHEN ?4='' THEN kind ELSE kind END WHERE chat=?1 AND id=?2 AND kind<>'deleted'");
+  st.bind(1, chat).bind(2, id).bind(3, text).bind(4, kind).bind(5, markEdited).run();
   const bool changed = sqlite3_changes(db_) > 0;
   if (changed) {
     // Replies quoting it show the new text (Sup records.cpp requote).
@@ -2593,6 +2601,15 @@ void Store::setOutboxState(const std::string& chat, const std::string& id, int s
   tx.commit();
 }
 
+bool Store::reviseOutbox(const std::string& chat, const std::string& id, const std::string& request) {
+  Batch tx(*this);
+  Stmt st(db_, "UPDATE outbox SET request=?3 WHERE chat=?1 AND id=?2 AND state<>?4");
+  st.bind(1, chat).bind(2, id).bind(3, request).bind(4, static_cast<int>(OutboxSent)).run();
+  const bool changed = sqlite3_changes(db_) > 0;
+  tx.commit();
+  return changed;
+}
+
 void Store::removeOutbox(const std::string& chat, const std::string& id) {
   Batch tx(*this);
   Stmt st(db_, "DELETE FROM outbox WHERE chat=? AND id=?");
@@ -2768,9 +2785,9 @@ std::vector<Store::StickerRow> Store::stickersToFetch(bool withFailed) {
   if (!hasActionTables()) return out;
   Read rd(*this);
   Stmt q(rd.db(), "SELECT key, COALESCE(direct_path,''), COALESCE(url,''), media_key, COALESCE(mime,''), width,"
-                  " height, size, animated, ts FROM stickers WHERE (state=0 OR (?1 AND state=2)) AND lottie=0 AND"
-                  " media_key IS NOT NULL ORDER BY ts DESC");
-  q.bind(1, withFailed);
+                  " height, size, animated, ts FROM stickers WHERE (state=0 OR (?1 AND state>=?2 AND state<?3)) AND"
+                  " lottie=0 AND media_key IS NOT NULL ORDER BY ts DESC");
+  q.bind(1, withFailed).bind(2, static_cast<int>(StickerFailed)).bind(3, static_cast<int>(StickerFailed) + kStickerTries);
   while (q.step()) {
     StickerRow s;
     s.key = q.text(0);
@@ -2790,10 +2807,13 @@ std::vector<Store::StickerRow> Store::stickersToFetch(bool withFailed) {
 
 void Store::setStickerFile(const std::string& key, int state, const std::string& path, int animated) {
   Batch tx(*this);
-  // A failed fetch keeps a file an earlier one left (a new media key).
-  Stmt st(db_, "UPDATE stickers SET state=?2, path=CASE WHEN ?3 = '' THEN path ELSE ?3 END,"
+  // A failed fetch keeps a file an earlier one left (a new media key), and
+  // counts (2, 3, ...: stickersToFetch).
+  Stmt st(db_, "UPDATE stickers SET state=CASE WHEN ?2 <> ?5 THEN ?2 WHEN state >= ?5 AND state < ?6 THEN state + 1"
+               " ELSE ?5 END, path=CASE WHEN ?3 = '' THEN path ELSE ?3 END,"
                " animated=CASE WHEN ?4 < 0 THEN animated ELSE ?4 END WHERE key=?1");
-  st.bind(1, key).bind(2, state).bind(3, path).bind(4, animated).run();
+  st.bind(1, key).bind(2, state).bind(3, path).bind(4, animated).bind(5, static_cast<int>(StickerFailed));
+  st.bind(6, static_cast<int>(StickerGone)).run();
   tx.commit();
 }
 
@@ -2877,7 +2897,10 @@ void Store::recreate() {
     std::lock_guard<std::mutex> rl(rmtx_);
     if (depth_ != 0) throw StoreError(SQLITE_MISUSE, "store: recreate() inside a transaction");
     close();
+    // Owed until the new file is open: a wipe meanwhile tries this again.
+    replaceOwed_ = true;
     const std::string stamp = std::to_string(nowSeconds());
+    bool cleared = true;
     for (const char* suffix : {"", "-wal", "-shm", "-journal"}) {
       std::filesystem::path f = file_;
       f += suffix;
@@ -2890,11 +2913,18 @@ void Store::recreate() {
       std::filesystem::path aside = file_;
       aside += std::string(".corrupt-") + stamp + suffix;
       std::filesystem::rename(f, aside, ec);
+      // Still there: the old data (or, for its WAL or journal, pages SQLite
+      // would play into the new file). The shared-memory index alone is
+      // rebuilt by SQLite, not read as data.
+      if (std::strcmp(suffix, "-shm") != 0 && std::filesystem::exists(f, ec)) cleared = false;
     }
     skippedJobs_.clear();
     version_ = 0;
     problem_ = 0;
     try {
+      // The old file is never opened again as the new store: it holds the
+      // account that goes, and the wipe would report it gone.
+      if (!cleared) throw StoreError(SQLITE_CANTOPEN, "store.db could not be removed nor moved aside");
       try {
         open(file_, true, false);
       } catch (const StoreError& e) {
@@ -2903,14 +2933,15 @@ void Store::recreate() {
         open(file_, false, false);
       }
     } catch (const std::exception& e) {
-      // No file could be made: an empty store in memory for this session, so
-      // that nothing uses a closed connection; the file is tried at the next
-      // start.
+      // No new file: an empty store in memory for this session, so that
+      // nothing uses a closed connection (nor sees the old data); the next
+      // wipe() - the owed wipe, again - and the next start try the file.
       close();
-      wa::log::warn(std::string("store.db could not be made again: ") + e.what() + "; in memory until the next start");
+      wa::log::warn(std::string("store.db could not be made again: ") + e.what() + "; in memory for now");
       open(":memory:", false, false);
       throw;
     }
+    replaceOwed_ = false;
     wa::log::warn("store.db replaced by a new, empty one");
   }
   repairLastMessages();

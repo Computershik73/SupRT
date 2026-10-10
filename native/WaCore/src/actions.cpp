@@ -8,6 +8,8 @@
 // normalized ids is only the fallback (ours, not echoed yet).
 #include "client.h"
 
+#include "binary/node_utils.h"
+#include "utils/group_metadata.h"
 #include "utils/http.h"
 
 namespace wacore {
@@ -34,12 +36,19 @@ std::string Client::me() {
   const std::string jid = wa::binary::jidNormalizedUser(me->id);
   std::string name = me->name.value_or(me->notify.value_or(""));
   {
-    // actions: the name we just set, until the creds say it too (Sup's
-    // ownName_: they lag behind the app-state patch).
+    // actions: the name we just set, while the creds still say what they
+    // said then (Sup's ownName_: they lag behind the app-state patch). Any
+    // other name there is newer than ours - the creds caught up (as
+    // WhatsApp keeps it), or it was changed again elsewhere.
     std::lock_guard<std::mutex> lk(selfMtx_);
     if (!ownName_.empty()) {
-      if (ownName_ == name) ownName_.clear();
-      else name = ownName_;
+      if (ownNameOf_ != jid || name != ownNameWas_) {
+        ownName_.clear();
+        ownNameWas_.clear();
+        ownNameOf_.clear();
+      } else {
+        name = ownName_;
+      }
     }
   }
   j.obj().kv("jid", jid).opt("lid", me->lid ? wa::binary::jidNormalizedUser(*me->lid) : std::string());
@@ -92,9 +101,10 @@ static wa::WAMessageKey keyFor(const JsonIn& req, const std::string& chat) {
   return k;
 }
 
-// The key a message was stored with ...; `fallback` from the app's ids.
+// The key a message was stored with ...; `fallback` from the app's ids. One
+// from someone's broadcast list names the chat it is in (act::actionKey).
 wa::WAMessageKey Client::keyOf(const std::string& chat, const std::string& id, const wa::WAMessageKey& fallback) {
-  return act::storedKey(store_->messageProto(chat, id), fallback);
+  return act::actionKey(act::storedKey(store_->messageProto(chat, id), fallback), chat);
 }
 
 // A built key for the store's last message of a chat (fallback of keyOf).
@@ -129,16 +139,42 @@ void Client::sendReaction(const JsonIn& req) {
 void Client::deleteMessage(const JsonIn& req) {
   const std::string chat = req.str("chat");
   const std::string id = req.str("id");
-  // Ours, still in the outbox and not sent: nothing of it reached anyone -
-  // whichever delete it is, it only goes here (and its upload stops).
-  bool unsent = false;
-  if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
-    unsent = true;
-    cancelTransfer(chat, id);
+  const bool forEveryone = req.boolean("forEveryone");
+  // Ours, in the outbox and not gone out: nothing of it reached anyone -
+  // whichever delete it is, it only goes here. Decided with no send of it
+  // running (one that can still be stopped is: before it goes, or in its
+  // upload; one that cannot - a text in its relay, a file whose upload is
+  // done - is waited for, and is then a sent message: revoked, or deleted
+  // for me on our devices too), under the lock its sender registers under:
+  // none starts it meanwhile, and the entry goes with the row.
+  {
+    std::unique_lock<std::mutex> lk(transferMtx_);
+    settleSend(lk, chat, id, true);
+    if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
+      if (!act::maybeSent(*out)) {
+        const std::string path = store_->mediaPath(chat, id);
+        store_->deleteMessage(chat, id);
+        lk.unlock();
+        removeCachedMedia(path);  // (the app's own file it was sending stays)
+        Json j;
+        j.obj().kv("type", "message_delete").kv("chat", chat).kv("id", id).end();
+        events_.push(j.take());
+        emitChat(chat);
+        return;
+      }
+      // Its send was cut off once it was going out: it may have reached
+      // them. Deleted as a sent one; for everyone only with the connection
+      // the revoke needs (else nothing changes: it goes at the next open,
+      // and is deleted then), and never sent again after it.
+      if (forEveryone) {
+        if (!connected()) throw std::runtime_error("not connected");
+        store_->setOutboxState(chat, id, Store::OutboxSent);
+      }
+    }
   }
   const wa::WAMessageKey key = keyOf(chat, id, keyFor(req, chat));
   const std::string to = key.remoteJid.empty() ? chat : key.remoteJid;
-  if (req.boolean("forEveryone") && !unsent) {
+  if (forEveryone) {
     auto s = socket();
     wa::utils::AnyMessageContent content;
     content.deleteKey = key;
@@ -148,19 +184,17 @@ void Client::deleteMessage(const JsonIn& req) {
   } else {
     // "Delete for me": synced to our other devices through app state - and
     // the media with it (Sup: deleteMedia = true, as WhatsApp's own).
-    if (!unsent) {
-      try {
-        auto s = socket();
-        wa::utils::ChatModification mod;
-        wa::utils::ChatModification::DeleteForMe d;
-        d.key = key;
-        d.timestamp = req.num("ts");
-        d.deleteMedia = true;
-        mod.deleteForMe = d;
-        s->chatModify(mod, to);
-      } catch (const std::exception& e) {
-        wa::log::warn(std::string("delete for me not synced: ") + e.what());
-      }
+    try {
+      auto s = socket();
+      wa::utils::ChatModification mod;
+      wa::utils::ChatModification::DeleteForMe d;
+      d.key = key;
+      d.timestamp = req.num("ts");
+      d.deleteMedia = true;
+      mod.deleteForMe = d;
+      s->chatModify(mod, to);
+    } catch (const std::exception& e) {
+      wa::log::warn(std::string("delete for me not synced: ") + e.what());
     }
     // The file downloaded for it goes too (not the app's own: a file it sent).
     const std::string path = store_->mediaPath(chat, id);
@@ -174,21 +208,54 @@ void Client::deleteMessage(const JsonIn& req) {
 }
 
 void Client::editMessage(const JsonIn& req) {
-  auto s = socket();
   const std::string chat = req.str("chat");
+  const std::string id = req.str("id");
+  const std::string text = req.str("text");
+  std::vector<std::string> replies;  // they quote the new text now
+  auto told = [&] {
+    emitMessage(chat, id, false, false);
+    for (const std::string& r : replies) emitMessage(chat, r, false, false);
+    emitChat(chat);
+  };
+  // Ours and not gone out (queued, failed): nobody has it to edit - what
+  // goes out (by itself, or by wa_resend) is the new text: its outbox entry
+  // is rewritten, and no edit is sent (Sup resends the row's text). Decided
+  // as a delete is (settleSend): a text being sent is waited for (then it
+  // is a sent one); a file still uploading cannot take a new caption now.
+  // One whose send was cut off as it went out may have reached them: both -
+  // the entry rewritten, and the edit for those who have it.
+  bool maybe = false;
+  {
+    std::unique_lock<std::mutex> lk(transferMtx_);
+    if (const auto it = transfers_.find(transferKey(chat, id));
+        it != transfers_.end() && it->second->send && it->second->upload && !it->second->committed.load())
+      throw std::runtime_error("the file is still being sent: edit it once it has gone out");
+    settleSend(lk, chat, id, false);
+    if (const auto out = store_->outboxRow(chat, id); out && out->state != Store::OutboxSent) {
+      maybe = act::maybeSent(*out);
+      if (maybe && !connected()) throw std::runtime_error("not connected");
+      store_->reviseOutbox(chat, id, act::revisedRequest(out->kind, out->request, text));
+      // The row says what goes out (the edit below may still fail).
+      store_->editMessage(chat, id, kind::Text, text, &replies, /*markEdited=*/false);
+      if (!maybe) {
+        lk.unlock();
+        told();
+        return;
+      }
+    }
+  }
+  replies.clear();
+  auto s = socket();
   wa::utils::AnyMessageContent content;
-  content.text = req.str("text");
+  content.text = text;
   wa::WAMessageKey fallback = keyFor(req, chat);
   fallback.fromMe = true;
-  wa::WAMessageKey k = keyOf(chat, req.str("id"), fallback);
+  wa::WAMessageKey k = keyOf(chat, id, fallback);
   k.fromMe = true;
   content.edit = k;
   s->sendMessage(k.remoteJid.empty() ? chat : k.remoteJid, content);
-  std::vector<std::string> replies;  // they quote the new text now
-  store_->editMessage(chat, req.str("id"), kind::Text, req.str("text"), &replies);
-  emitMessage(chat, req.str("id"), false, false);
-  for (const std::string& r : replies) emitMessage(chat, r, false, false);
-  emitChat(chat);
+  store_->editMessage(chat, id, kind::Text, text, &replies);
+  told();
 }
 
 void Client::forwardMessages(const JsonIn& req) {
@@ -251,10 +318,19 @@ void Client::sendOwed(Socket& s, const std::string& chat) {
     s.readMessages(keys);
     store_->receiptsSent(chat, ids);
   }
+  // Unread by the count from history with no message here, or "marked
+  // unread" on the phone: the chat is read through app state, which the
+  // phone follows too - up to the chat's last message now. Owed since a read
+  // made offline, it waits while the chat has something unread again (new
+  // messages came, or the phone marked it unread since): those were never
+  // seen, and the read - with its echo, which BaileysCPP applies here too -
+  // would take them as read on the phone and here. It goes with the next
+  // read of the chat.
+  if (appState && store_->unreadCount(chat) != 0) {
+    wa::log::info("the chat's read through app state waits: something came unread since it was read");
+    appState = false;
+  }
   if (appState) {
-    // Unread by the count from history with no message here, or "marked
-    // unread" on the phone: the chat is read through app state, which the
-    // phone follows too.
     wa::utils::ChatModification mod;
     mod.markRead = true;
     if (auto last = store_->lastMessage(chat)) {
@@ -354,16 +430,29 @@ void Client::modifyChat(const JsonIn& req) {
 
 // A person's about (fetchStatus: WhatsApp's status text and when it was
 // set), or a group's description and creation (Sup Messenger::fetchProfile).
+// The queries are fetchStatus's and groupMetadata's, with a short timeout:
+// they run on an avatar worker (WaClient's AvatarLane, two of them), and an
+// unanswered one held it for BaileysCPP's 60 s default - as the picture's
+// address did (profilePicture).
 std::string Client::about(const std::string& jid) {
   auto s = socket();
+  const std::chrono::milliseconds wait(options_.avatarQueryMs);
   std::string text;
   int64_t setAt = 0;
   if (wa::binary::isJidGroup(jid)) {
-    const wa::GroupMetadata g = s->groupMetadata(jid);
+    const wa::GroupMetadata g = wa::utils::extractGroupMetadata(
+        s->query(wa::binary::node("iq", {{"type", "get"}, {"xmlns", "w:g2"}, {"to", jid}},
+                                  std::vector<wa::binary::BinaryNode>{
+                                      wa::binary::node("query", {{"request", "interactive"}})}),
+                 wait));
     text = g.desc.value_or("");
     setAt = g.creation.value_or(0);
   } else {
-    const std::vector<wa::socket::USyncResultItem> r = s->fetchStatus({jid});
+    wa::socket::USyncQuery q;
+    q.withStatusProtocol();
+    q.withUser(wa::socket::USyncUser().withId(jid));
+    const std::optional<wa::socket::USyncQueryResult> res = q.parseResult(s->query(q.toNode(s->generateMessageTag()), wait));
+    const std::vector<wa::socket::USyncResultItem> r = res ? res->list : std::vector<wa::socket::USyncResultItem>{};
     if (!r.empty() && r[0].status) {
       // "" when hidden by the person's privacy settings.
       text = r[0].status->status.value_or("");
@@ -402,6 +491,8 @@ void Client::updateProfile(const JsonIn& req) {
     {
       std::lock_guard<std::mutex> lk(selfMtx_);
       ownName_ = name;
+      ownNameWas_ = me->name.value_or(me->notify.value_or(""));  // what the creds say until they catch up
+      ownNameOf_ = jid;
     }
     events_.push(std::string(R"({"type":"me","me":)") + this->me() + "}");
   } else if (req.has("about")) {
@@ -423,6 +514,13 @@ void Client::updateProfile(const JsonIn& req) {
   } else {
     throw std::runtime_error("nothing to change: name, about, photo or removePhoto");
   }
+}
+
+void Client::forgetOwnName() {
+  std::lock_guard<std::mutex> lk(selfMtx_);
+  ownName_.clear();
+  ownNameWas_.clear();
+  ownNameOf_.clear();
 }
 
 std::string Client::stickers(int limit) { return store_->stickersJson(limit); }

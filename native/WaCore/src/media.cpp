@@ -240,7 +240,7 @@ std::string Client::profilePicture(const std::string& jid, int flags) {
   }
   std::optional<std::string> url;
   try {
-    url = s->profilePictureUrl(jid, full ? "image" : "preview", std::chrono::milliseconds(10000));
+    url = s->profilePictureUrl(jid, full ? "image" : "preview", std::chrono::milliseconds(options_.avatarQueryMs));
   } catch (const wa::WaError& e) {
     // No answer: what is kept stays the face (asked again once it is a day
     // old); with nothing kept, the error - the app asks again later.

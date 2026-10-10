@@ -36,6 +36,15 @@ namespace wacore::act {
 // group key that names nobody.
 wa::WAMessageKey storedKey(const std::optional<std::string>& proto, const wa::WAMessageKey& fallback);
 
+// The key an action of ours (a reaction, an edit, a revoke, "delete for me",
+// the app state's last message) names a stored message by, and so the chat
+// it goes to: the stored key - except for a message someone sent us through
+// their broadcast list, whose key names the list (<list>@broadcast, the
+// sender as participant). The list is not a chat anyone answers in: the
+// action goes to the chat it is stored in, the sender's (ingest chatIdOf),
+// as it did before stored keys - and as the phone keeps it.
+wa::WAMessageKey actionKey(wa::WAMessageKey stored, const std::string& chat);
+
 // ----------------------------------------------------------- pending rows
 
 // Our text before it goes: status 1 (the clock), stamped `ts` (the server's
@@ -63,6 +72,25 @@ std::string mimeFor(const std::string& path, const std::string& kind);
 // app made (a video's) or none.
 MessageRow pendingMedia(const std::string& chat, const std::string& id, int64_t ts, const MediaAsk& m,
                         uint64_t fileSize, const std::string& quotedId, bool quotedFromMe);
+
+// ------------------------------------------------------------ the outbox
+
+// What the outbox keeps of a send (Store::OutboxRow::request): enough to
+// send it again - a text with its quote and mentions, a file as mediaAsk
+// reads it back (the preview read again from thumbPath).
+std::string textRequest(const std::string& chat, const std::string& text, const std::string& quotedId,
+                        const std::vector<std::string>& mentions);
+std::string mediaRequest(const std::string& chat, const MediaAsk& m, const std::string& quotedId);
+// The request of an entry of `kind` ("text", or a media kind) with a new
+// text (a file's caption), all else as it was: an edit of a message that
+// has not gone out yet changes what goes.
+std::string revisedRequest(const std::string& kind, const std::string& request, const std::string& text);
+
+// An outbox entry whose last send was cut off once the message had begun
+// to go out (a text in its relay, a file whose upload was done) and that
+// stays queued: it may have reached them. Kept in the entry's error.
+inline constexpr const char* kMaybeSent = "maybe-sent";
+bool maybeSent(const Store::OutboxRow& row);
 
 // --------------------------------------------------------- send failures
 

@@ -30,6 +30,17 @@ wa::WAMessageKey storedKey(const std::optional<std::string>& proto, const wa::WA
   return k;
 }
 
+wa::WAMessageKey actionKey(wa::WAMessageKey k, const std::string& chat) {
+  if (k.fromMe || chat.empty() || !wa::binary::isJidBroadcast(k.remoteJid) ||
+      wa::binary::isJidStatusBroadcast(k.remoteJid))
+    return k;
+  k.remoteJid = chat;
+  k.remoteJidAlt.clear();
+  k.participant.clear();  // a chat with one person names nobody inside it
+  k.participantAlt.clear();
+  return k;
+}
+
 // ----------------------------------------------------------- pending rows
 
 namespace {
@@ -138,6 +149,42 @@ MessageRow pendingMedia(const std::string& chat, const std::string& id, int64_t 
   r.quotedFromMe = !quotedId.empty() && quotedFromMe;
   return r;
 }
+
+// ------------------------------------------------------------ the outbox
+
+std::string textRequest(const std::string& chat, const std::string& text, const std::string& quotedId,
+                        const std::vector<std::string>& mentions) {
+  Json j;
+  j.obj().kv("chat", chat).kv("text", text).opt("quotedId", quotedId);
+  if (!mentions.empty()) {
+    j.key("mentions").arr();
+    for (const std::string& m : mentions) j.str(m);
+    j.end();
+  }
+  j.end();
+  return j.take();
+}
+
+std::string mediaRequest(const std::string& chat, const MediaAsk& m, const std::string& quotedId) {
+  Json j;
+  j.obj().kv("chat", chat).kv("kind", m.kind).kv("path", m.path).opt("caption", m.caption).opt("mime", m.mime);
+  j.opt("fileName", m.fileName).opt("thumbPath", m.thumbPath).opt("width", static_cast<int64_t>(m.width));
+  j.opt("height", static_cast<int64_t>(m.height)).opt("seconds", static_cast<int64_t>(m.seconds));
+  j.optb("gif", m.gif).optb("animated", m.animated).opt("quotedId", quotedId);
+  if (!m.waveform.empty()) j.kv("waveform", wa::base64Encode(m.waveform));
+  j.end();
+  return j.take();
+}
+
+std::string revisedRequest(const std::string& kindName, const std::string& request, const std::string& text) {
+  const JsonIn req(request.c_str());
+  if (kindName == "text") return textRequest(req.str("chat"), text, req.str("quotedId"), req.strings("mentions"));
+  MediaAsk m = mediaAsk(req);
+  m.caption = text;
+  return mediaRequest(req.str("chat"), m, req.str("quotedId"));
+}
+
+bool maybeSent(const Store::OutboxRow& row) { return row.state == Store::OutboxQueued && row.error == kMaybeSent; }
 
 // --------------------------------------------------------- send failures
 
