@@ -50,6 +50,7 @@ core_test(tst_threads tst_threads.cpp)
 core_test(tst_store tst_store.cpp)
 core_test(tst_records tst_records.cpp)
 core_test(tst_keystore tst_keystore.cpp)
+core_test(tst_ingest tst_ingest.cpp)
 
 # The core's self-test, but its network checks (those run on the device).
 core_test(tst_selftest tst_selftest.cpp)

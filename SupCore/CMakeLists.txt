@@ -70,6 +70,7 @@ add_library(supcore STATIC
   common/threading/thread.cpp
   auth/authstore.cpp
   ops/lane.cpp
+  ingest/ingest.cpp
   store/records.cpp
   store/schema.cpp
   store/writer.cpp

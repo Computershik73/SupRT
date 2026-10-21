@@ -75,6 +75,8 @@
     <ClCompile Include="auth\authstore.cpp" />
     <ClInclude Include="ops\lane.h" />
     <ClCompile Include="ops\lane.cpp" />
+    <ClInclude Include="ingest\ingest.h" />
+    <ClCompile Include="ingest\ingest.cpp" />
     <ClInclude Include="host\corehost.h" />
     <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />
