@@ -7,18 +7,36 @@ missing - with nothing on the console to say which. lib/phone/exports_index.tsv
 lists what the device's DLLs export (symbol <TAB> dll, taken from the phone), so
 an image can be checked here, before it is copied anywhere.
 
+How an import is judged, first match wins:
+
+  --local DLLs       a DLL shipped in the app package (SupCore.dll, sqlite3.dll):
+                     against that DLL's own exports.
+  --framework appx   a DLL of a framework package (VCLibs: vccorlib120_app.dll,
+                     msvcp120_app.dll, msvcr120_app.dll and their d variants):
+                     against the DLLs inside that .appx.
+  api-ms-win-*.dll   an API set: the phone resolves it through its schema to a
+                     host DLL (API_SET_HOSTS, Windows 8.1's schema); the symbol
+                     must be exported by one of the hosts in the index.
+  anything else      a DLL of the phone: it must be in the index and export
+                     the name.
+
 Imports by ordinal are reported, not checked: the index has names only.
 
-    python tools/check_imports.py path/to/supd.exe [more.exe ...]
+    python tools/check_imports.py [--local DLL_OR_DIR ...] [--framework APPX ...]
+                                  image [more ...]
 
 Exit status 0 when every import resolves. For a symbol that is missing from the
 DLL named, the DLLs that do export it are listed: a KERNEL32.dll import found in
 KERNELBASE.DLL is a link-line fix, not a dead end.
 """
 
+import argparse
+import glob
 import os
 import subprocess
 import sys
+import tempfile
+import zipfile
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,6 +45,18 @@ READOBJ_CANDIDATES = [
     os.environ.get("LLVM_READOBJ", ""),
     os.path.join(os.environ.get("LLVM_MINGW", ""), "bin", "llvm-readobj.exe"),
     "llvm-readobj",
+]
+
+# API-set prefix -> host DLLs (Windows 8.1's apisetschema), first match wins.
+API_SET_HOSTS = [
+    ("api-ms-win-core-com-", ["combase.dll"]),
+    ("api-ms-win-core-winrt-", ["combase.dll"]),
+    ("api-ms-win-core-rtlsupport-", ["ntdll.dll", "kernelbase.dll"]),
+    ("api-ms-win-security-sddl-", ["sechost.dll"]),
+    ("api-ms-win-security-lsalookup-", ["sechost.dll"]),
+    ("api-ms-win-security-", ["kernelbase.dll", "sechost.dll"]),
+    ("api-ms-win-core-", ["kernelbase.dll"]),
+    ("api-ms-win-", ["kernelbase.dll"]),
 ]
 
 
@@ -72,37 +102,85 @@ def imports_of(readobj, image):
     return result
 
 
+def exports_of(readobj, dll_path):
+    out = subprocess.run([readobj, "--coff-exports", dll_path],
+                         capture_output=True, text=True, check=True).stdout
+    return {line.split(":", 1)[1].strip() for line in out.splitlines()
+            if line.strip().startswith("Name:")}
+
+
+def local_exports(readobj, paths):
+    result = {}
+    for p in paths:
+        dlls = glob.glob(os.path.join(p, "*.dll")) if os.path.isdir(p) else [p]
+        for d in dlls:
+            result[os.path.basename(d).lower()] = exports_of(readobj, d)
+    return result
+
+
+def framework_exports(readobj, appxs):
+    result = {}
+    for appx in appxs:
+        with zipfile.ZipFile(appx) as z, tempfile.TemporaryDirectory() as tmp:
+            for n in z.namelist():
+                if n.lower().endswith(".dll") and "/" not in n:
+                    z.extract(n, tmp)
+                    result[n.lower()] = exports_of(readobj, os.path.join(tmp, n))
+    return result
+
+
+def api_set_hosts(dll):
+    for prefix, hosts in API_SET_HOSTS:
+        if dll.startswith(prefix):
+            return hosts
+    return None
+
+
+def resolve(dll, name, by_dll, local, framework):
+    """(ok, note) for one import: dll as the image names it, name '' when by ordinal."""
+    d = dll.lower()
+    if not name:
+        return True, "by ordinal, not checked"
+    if d in local:
+        return name in local[d], "package DLL"
+    if d in framework:
+        return name in framework[d], "framework DLL"
+    hosts = api_set_hosts(d)
+    if hosts is not None:
+        for h in hosts:
+            if name in by_dll.get(h, ()):
+                return True, "API set -> " + h
+        return False, "API set, not in " + ", ".join(hosts)
+    exported = by_dll.get(d)
+    if exported is None:
+        return False, "DLL not on the device"
+    return name in exported, ""
+
+
 def main(argv):
-    if len(argv) < 2:
-        print(__doc__.strip().splitlines()[0])
-        print("usage: check_imports.py image.exe [...]")
-        return 2
+    ap = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    ap.add_argument("--local", action="append", default=[], help="package DLL or folder of them")
+    ap.add_argument("--framework", action="append", default=[], help="framework package .appx")
+    ap.add_argument("images", nargs="+")
+    args = ap.parse_args(argv[1:])
+
     by_dll, by_symbol = load_index()
     readobj = find_readobj()
+    local = local_exports(readobj, args.local)
+    framework = framework_exports(readobj, args.framework)
     failed = False
-    for image in argv[1:]:
+    for image in args.images:
         imports = imports_of(readobj, image)
-        missing_dlls = defaultdict(list)
-        missing = []
-        for dll, name in imports:
-            exported = by_dll.get(dll.lower())
-            if exported is None:
-                missing_dlls[dll].append(name)
-            elif name and name not in exported:
-                missing.append((dll, name))
+        bad = [(dll, name, note) for dll, name in imports
+               for ok, note in [resolve(dll, name, by_dll, local, framework)] if not ok]
         dlls = sorted({d for d, _ in imports}, key=str.lower)
         print("%s: %d imports from %s" % (image, len(imports), ", ".join(dlls)))
-        for dll, names in sorted(missing_dlls.items()):
+        for dll, name, note in sorted(bad, key=lambda b: (b[0].lower(), b[1])):
             failed = True
-            print("  DLL not on the device: %s (%d symbols)" % (dll, len(names)))
-            for n in sorted(names):
-                where = sorted(by_symbol.get(n, ()))
-                print("    %-40s %s" % (n, ("found in " + ", ".join(where)) if where else "NOWHERE"))
-        for dll, n in sorted(missing):
-            failed = True
-            where = sorted(by_symbol.get(n, ()))
-            print("  missing %s!%s %s" % (dll, n, ("- found in " + ", ".join(where)) if where else "- NOWHERE"))
-        if not missing_dlls and not missing:
+            where = sorted(by_symbol.get(name, ()))
+            print("  missing %s!%s (%s) %s" % (dll, name, note,
+                                               ("- found in " + ", ".join(where)) if where else "- NOWHERE"))
+        if not bad:
             print("  all imports resolve on the device")
     return 1 if failed else 0
 

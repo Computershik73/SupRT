@@ -69,6 +69,19 @@
   <PropertyGroup Label="UserMacros">
     <SupRoot>$(MSBuildThisFileDirectory)..\</SupRoot>
     <SupCoreOut>$(SupRoot)SupCore\out\$(Platform)\$(Configuration)\</SupCoreOut>
+    <!-- check_imports (post-build): the VCLibs framework package the app runs
+         against, as the SDK ships it, and the tools it needs. -->
+    <SupVcArch Condition="'$(Platform)'=='ARM'">arm</SupVcArch>
+    <SupVcArch Condition="'$(Platform)'=='Win32'">x86</SupVcArch>
+    <SupVcDir Condition="'$(Platform)'=='ARM'">ARM</SupVcDir>
+    <SupVcDir Condition="'$(Platform)'=='Win32'">x86</SupVcDir>
+    <SupVcKind Condition="'$(Configuration)'=='Debug'">Debug</SupVcKind>
+    <SupVcKind Condition="'$(Configuration)'!='Debug'">Retail</SupVcKind>
+    <SupVcSuffix Condition="'$(Configuration)'=='Debug'">.Debug</SupVcSuffix>
+    <SupVcLibsAppx>$(MSBuildProgramFiles32)\Microsoft SDKs\Windows Phone\v8.1\ExtensionSDKs\Microsoft.VCLibs\12.0\AppX\$(SupVcKind)\$(SupVcDir)\Microsoft.VCLibs.$(SupVcArch)$(SupVcSuffix).12.00.Phone.appx</SupVcLibsAppx>
+    <SupPython Condition="'$(SupPython)'==''">python</SupPython>
+    <SupLlvmMingw Condition="'$(LLVM_MINGW)'!=''">$(LLVM_MINGW)</SupLlvmMingw>
+    <SupLlvmMingw Condition="'$(LLVM_MINGW)'==''">C:\tools\llvm-mingw-20261006-msvcrt-x86_64</SupLlvmMingw>
   </PropertyGroup>
 
   <ItemDefinitionGroup>
@@ -82,6 +95,13 @@
       <AdditionalLibraryDirectories>$(SupCoreOut);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>SupCore.lib;sqlite3.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
+    <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
+         the loader refuses an image with one missing and says nothing. -->
+    <PostBuildEvent>
+      <Command>set LLVM_MINGW=$(SupLlvmMingw)
+"$(SupPython)" "$(SupRoot)tools\check_imports.py" --local "$(SupCoreOut)." --framework "$(SupVcLibsAppx)" "$(TargetPath)"</Command>
+      <Message>check_imports: Sup.exe</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
 
   <ItemGroup>
