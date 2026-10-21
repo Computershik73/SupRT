@@ -21,8 +21,10 @@ BundleArtifacts/
 *.appx
 *.appxupload
 
-# Core build output
+# Core build output (and the Makefile project's per-configuration folders)
 /SupCore/out/
+/SupCore/Debug-*/
+/SupCore/Release-*/
 /build-*/
 
 # Tooling
