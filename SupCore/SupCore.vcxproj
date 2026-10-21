@@ -48,10 +48,23 @@
     <NMakeReBuildCommandLine>cmd /c "$(SupBuild) clean &amp;&amp; $(SupBuild)"</NMakeReBuildCommandLine>
     <NMakeCleanCommandLine>cmd /c "$(SupBuild) clean"</NMakeCleanCommandLine>
     <NMakeOutput>$(MSBuildThisFileDirectory)out\$(SupPlatform)\$(SupConfig)\SupCore.dll</NMakeOutput>
-    <NMakeIncludeSearchPath>$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..\Shared</NMakeIncludeSearchPath>
+    <NMakeIncludeSearchPath>$(MSBuildThisFileDirectory)common;$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..\Shared</NMakeIncludeSearchPath>
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="api.cpp" />
+    <ClInclude Include="common\db\db.h" />
+    <ClCompile Include="common\db\db.cpp" />
+    <ClInclude Include="common\db\types.h" />
+    <ClInclude Include="common\db\display.h" />
+    <ClCompile Include="common\db\display.cpp" />
+    <ClInclude Include="common\log\log.h" />
+    <ClCompile Include="common\log\log.cpp" />
+    <ClInclude Include="common\paths.h" />
+    <ClCompile Include="common\paths.cpp" />
+    <ClInclude Include="common\threading\blockingqueue.h" />
+    <ClInclude Include="common\threading\job.h" />
+    <ClInclude Include="common\threading\thread.h" />
+    <ClCompile Include="common\threading\thread.cpp" />
     <ClInclude Include="host\corehost.h" />
     <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />

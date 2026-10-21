@@ -29,6 +29,8 @@ add_subdirectory(${SUP_ROOT}/deps deps)
 # so llvm-dlltool's leading underscore is exactly MSVC's decoration.
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86")
   set(SUP_DLLTOOL_MACHINE i386)
+elseif(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")  # the host tests' tree
+  set(SUP_DLLTOOL_MACHINE i386:x86-64)
 else()
   set(SUP_DLLTOOL_MACHINE arm)
 endif()
@@ -56,22 +58,35 @@ target_compile_options(sqlite3 PRIVATE -w)
 import_lib(sqlite3)
 phone_link(sqlite3)
 
-# ---- SupCore.dll
-add_library(SupCore SHARED
-  api.cpp
+# ---- supcore: every source of the core but the C ABI - Sup's common and core,
+# its daemon as host/ - one static library that SupCore.dll and the host tests
+# (tests/) both link. Include roots are Sup's: common/ ("db/db.h"), the core's
+# own folder ("store/writer.h"), Shared/ ("wire/protocol.h").
+add_library(supcore STATIC
+  common/db/db.cpp
+  common/db/display.cpp
+  common/log/log.cpp
+  common/paths.cpp
+  common/threading/thread.cpp
   host/corehost.cpp
   host/dispatcher.cpp
   host/selftest.cpp
   host/selftest_net.cpp
   ${SUP_ROOT}/Shared/wire/wire.cpp
   ${SUP_ROOT}/Shared/wire/protocol.cpp)
+target_include_directories(supcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
+target_compile_definitions(supcore PUBLIC SUP_CORE_BUILD)
+target_compile_options(supcore PRIVATE -Wall -Wextra)
+target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3)
+
+# ---- SupCore.dll
+add_library(SupCore SHARED api.cpp)
 set_target_properties(SupCore PROPERTIES PREFIX "")
-target_include_directories(SupCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
-target_compile_definitions(SupCore PRIVATE SUP_CORE_BUILD)
 target_compile_options(SupCore PRIVATE -Wall -Wextra)
-# shortcut: the whole of baileys-cpp is linked in until phase 1 calls it, so
-# every one of its imports is checked against the phone from the first build.
-target_link_libraries(SupCore PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,baileys::baileys-cpp> sqlite3)
+# shortcut: the whole of baileys-cpp is linked in until the core calls it
+# (CoreHost's session, phase 1), so every one of its imports is checked
+# against the phone from the first build.
+target_link_libraries(SupCore PRIVATE supcore $<LINK_LIBRARY:WHOLE_ARCHIVE,baileys::baileys-cpp>)
 import_lib(SupCore)
 phone_link(SupCore)
 

@@ -34,6 +34,20 @@ endfunction()
 sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
 add_dependencies(tst_wire wire_cxx11)
 
+# The core as SupCore.dll has it (supcore, with its deps built for this PC by
+# the same tree): the suites ported from Sup link it.
+# Its sqlite3.dll lands beside the test executables, which load it.
+set(SUP_OUT ${CMAKE_BINARY_DIR} CACHE PATH "Where the core's products go" FORCE)
+add_subdirectory(${SUP_ROOT}/SupCore supcore)
+function(core_test name)
+  sup_test(${name} ${ARGN})
+  target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(${name} PRIVATE supcore)
+endfunction()
+
+core_test(tst_common tst_common.cpp)
+core_test(tst_threads tst_threads.cpp)
+
 # The core's self-test without its network check (selftest_net.cpp needs
 # baileys-cpp, which the host tree does not build yet).
 sup_test(tst_selftest tst_selftest.cpp ${SUP_ROOT}/SupCore/host/selftest.cpp)
