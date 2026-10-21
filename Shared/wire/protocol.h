@@ -2,9 +2,9 @@
 
 // Control messages on top of wire.h: one struct per frame type with
 // encode()/decode(), Sup's (sup/src/common/wire/protocol.h) in field order and
-// meaning. Only the frames SupRT's first version speaks (spec §5.4) are here;
-// the rest of Sup's set is added with the feature that needs it, at Sup's
-// number and with Sup's field order.
+// meaning: the whole of Sup's protocol 14. Frames the first UI does not send
+// (media, reactions, edits, profiles; spec §5.4) are here all the same - the
+// core is Sup's, and Sup's tests cover them.
 //
 // MSVC 2013 forces the same changes as in wire.h: const instead of constexpr,
 // std::string instead of std::string_view, nested namespaces long-hand.
@@ -94,6 +94,39 @@ struct SendText {
     int64_t quotedMsgId = 0;  // a reply to this message (sup.db id); 0: none
 };
 
+// A local file to send (shown at once as pending with the file, uploaded on the
+// media lane with Progress). type: db::MsgType Image, Video, Audio, Document or
+// Sticker (a WebP).
+struct SendMedia {
+    static const Type kType = Type::SendMedia;
+    std::string jid;
+    std::string path;
+    int32_t type = 0;
+    std::string caption;
+};
+
+// Our reaction to a message ("" removes it).
+struct React {
+    static const Type kType = Type::React;
+    int64_t msgId = 0;
+    std::string emoji;
+};
+
+// A new text for one of our messages (WhatsApp takes edits for 15 minutes).
+struct EditMessage {
+    static const Type kType = Type::EditMessage;
+    int64_t msgId = 0;
+    std::string text;
+};
+
+// A message gone: for everyone (ours: revoked for the chat) or only here (and
+// on our other devices, through app state).
+struct DeleteMessage {
+    static const Type kType = Type::DeleteMessage;
+    int64_t msgId = 0;
+    bool forEveryone = false;
+};
+
 // Everything in the chat is read: clears its unread count, sends read receipts.
 struct MarkRead {
     static const Type kType = Type::MarkRead;
@@ -116,6 +149,69 @@ struct SetForeground {
 struct FetchHistory {
     static const Type kType = Type::FetchHistory;
     std::string jid;
+};
+
+// Download a media message (sup.db message id) into the media folder; the
+// bubble follows media.state.
+struct DownloadMedia {
+    static const Type kType = Type::DownloadMedia;
+    int64_t msgId = 0;
+};
+
+// A media message's preview, never stored: the core answers with ThumbData
+// (the embedded JPEG, or one made from a temporary download).
+struct Thumbnail {
+    static const Type kType = Type::Thumbnail;
+    int64_t msgId = 0;
+};
+
+// The preview for msgId; empty bytes = none to be had.
+struct ThumbData {
+    static const Type kType = Type::ThumbData;
+    int64_t msgId = 0;
+    std::string jpeg;
+};
+
+// A download or an upload under way (msgId): bytes done of total (0 =
+// unknown); done < 0: it stopped (an upload waiting for the connection).
+struct Progress {
+    static const Type kType = Type::Progress;
+    int64_t msgId = 0;
+    int64_t done = 0;
+    int64_t total = 0;
+};
+
+// The profile picture of a person or group, once per session.
+struct FetchAvatar {
+    static const Type kType = Type::FetchAvatar;
+    std::string jid;
+};
+
+// A chat's info page: its full-size picture and about text -> Profile (once
+// with what is kept, again when fetched).
+struct FetchProfile {
+    static const Type kType = Type::FetchProfile;
+    std::string jid;
+};
+
+// photo: a local file ("" none known); about: a person's status or a group's
+// description; since: when it was set (a group: created), unix seconds, 0
+// unknown; name: ours only, the name we show others (push name).
+struct Profile {
+    static const Type kType = Type::Profile;
+    std::string jid;
+    std::string photo;
+    std::string about;
+    int64_t since = 0;
+    std::string name;
+};
+
+// Our own profile changed: then Profile for our jid again (failed: as it was).
+struct UpdateProfile {
+    static const Type kType = Type::UpdateProfile;
+    enum Field : uint8_t { Name = 0, About = 1, Photo = 2, RemovePhoto = 3 };
+    uint8_t field = Name;
+    std::string value;  // the text, or the picture's file
 };
 
 // Someone's presence in the watched chat (SetActiveChat).
@@ -164,10 +260,22 @@ std::string encode(uint32_t reqId, const Login &m);
 std::string encode(uint32_t reqId, const Logout &m);
 std::string encode(uint32_t reqId, const RequestPairingCode &m);
 std::string encode(uint32_t reqId, const SendText &m);
+std::string encode(uint32_t reqId, const SendMedia &m);
+std::string encode(uint32_t reqId, const React &m);
+std::string encode(uint32_t reqId, const EditMessage &m);
+std::string encode(uint32_t reqId, const DeleteMessage &m);
 std::string encode(uint32_t reqId, const MarkRead &m);
 std::string encode(uint32_t reqId, const SetActiveChat &m);
 std::string encode(uint32_t reqId, const SetForeground &m);
 std::string encode(uint32_t reqId, const FetchHistory &m);
+std::string encode(uint32_t reqId, const DownloadMedia &m);
+std::string encode(uint32_t reqId, const Thumbnail &m);
+std::string encode(uint32_t reqId, const ThumbData &m);
+std::string encode(uint32_t reqId, const Progress &m);
+std::string encode(uint32_t reqId, const FetchAvatar &m);
+std::string encode(uint32_t reqId, const FetchProfile &m);
+std::string encode(uint32_t reqId, const Profile &m);
+std::string encode(uint32_t reqId, const UpdateProfile &m);
 std::string encode(uint32_t reqId, const Presence &m);
 std::string encode(uint32_t reqId, const NetworkChanged &m);
 std::string encode(uint32_t reqId, const Suspend &m);
@@ -182,10 +290,22 @@ void decode(const std::string &body, State &m);
 void decode(const std::string &body, Changed &m);
 void decode(const std::string &body, RequestPairingCode &m);
 void decode(const std::string &body, SendText &m);
+void decode(const std::string &body, SendMedia &m);
+void decode(const std::string &body, React &m);
+void decode(const std::string &body, EditMessage &m);
+void decode(const std::string &body, DeleteMessage &m);
 void decode(const std::string &body, MarkRead &m);
 void decode(const std::string &body, SetActiveChat &m);
 void decode(const std::string &body, SetForeground &m);
 void decode(const std::string &body, FetchHistory &m);
+void decode(const std::string &body, DownloadMedia &m);
+void decode(const std::string &body, Thumbnail &m);
+void decode(const std::string &body, ThumbData &m);
+void decode(const std::string &body, Progress &m);
+void decode(const std::string &body, FetchAvatar &m);
+void decode(const std::string &body, FetchProfile &m);
+void decode(const std::string &body, Profile &m);
+void decode(const std::string &body, UpdateProfile &m);
 void decode(const std::string &body, Presence &m);
 void decode(const std::string &body, NetworkChanged &m);
 void decode(const std::string &body, SelfTestReport &m);

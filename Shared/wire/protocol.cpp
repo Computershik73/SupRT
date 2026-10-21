@@ -61,6 +61,26 @@ std::string encode(uint32_t reqId, const SendText &m)
     return Writer(SendText::kType, reqId).str(m.jid).str(m.text).i64(m.quotedMsgId).finish();
 }
 
+std::string encode(uint32_t reqId, const SendMedia &m)
+{
+    return Writer(SendMedia::kType, reqId).str(m.jid).str(m.path).u32(uint32_t(m.type)).str(m.caption).finish();
+}
+
+std::string encode(uint32_t reqId, const React &m)
+{
+    return Writer(React::kType, reqId).i64(m.msgId).str(m.emoji).finish();
+}
+
+std::string encode(uint32_t reqId, const EditMessage &m)
+{
+    return Writer(EditMessage::kType, reqId).i64(m.msgId).str(m.text).finish();
+}
+
+std::string encode(uint32_t reqId, const DeleteMessage &m)
+{
+    return Writer(DeleteMessage::kType, reqId).i64(m.msgId).u8(m.forEveryone ? 1 : 0).finish();
+}
+
 std::string encode(uint32_t reqId, const MarkRead &m)
 {
     return Writer(MarkRead::kType, reqId).str(m.jid).finish();
@@ -79,6 +99,46 @@ std::string encode(uint32_t reqId, const SetForeground &m)
 std::string encode(uint32_t reqId, const FetchHistory &m)
 {
     return Writer(FetchHistory::kType, reqId).str(m.jid).finish();
+}
+
+std::string encode(uint32_t reqId, const DownloadMedia &m)
+{
+    return Writer(DownloadMedia::kType, reqId).i64(m.msgId).finish();
+}
+
+std::string encode(uint32_t reqId, const Thumbnail &m)
+{
+    return Writer(Thumbnail::kType, reqId).i64(m.msgId).finish();
+}
+
+std::string encode(uint32_t reqId, const ThumbData &m)
+{
+    return Writer(ThumbData::kType, reqId).i64(m.msgId).str(m.jpeg).finish();
+}
+
+std::string encode(uint32_t reqId, const Progress &m)
+{
+    return Writer(Progress::kType, reqId).i64(m.msgId).i64(m.done).i64(m.total).finish();
+}
+
+std::string encode(uint32_t reqId, const FetchAvatar &m)
+{
+    return Writer(FetchAvatar::kType, reqId).str(m.jid).finish();
+}
+
+std::string encode(uint32_t reqId, const FetchProfile &m)
+{
+    return Writer(FetchProfile::kType, reqId).str(m.jid).finish();
+}
+
+std::string encode(uint32_t reqId, const Profile &m)
+{
+    return Writer(Profile::kType, reqId).str(m.jid).str(m.photo).str(m.about).i64(m.since).str(m.name).finish();
+}
+
+std::string encode(uint32_t reqId, const UpdateProfile &m)
+{
+    return Writer(UpdateProfile::kType, reqId).u8(m.field).str(m.value).finish();
 }
 
 std::string encode(uint32_t reqId, const Presence &m)
@@ -165,6 +225,40 @@ void decode(const std::string &body, SendText &m)
     done(r);
 }
 
+void decode(const std::string &body, SendMedia &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.path = r.str();
+    m.type = static_cast<int32_t>(r.u32());
+    m.caption = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, React &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.emoji = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, EditMessage &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.text = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, DeleteMessage &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.forEveryone = r.u8() != 0;
+    done(r);
+}
+
 void decode(const std::string &body, MarkRead &m)
 {
     Reader r(body);
@@ -190,6 +284,70 @@ void decode(const std::string &body, FetchHistory &m)
 {
     Reader r(body);
     m.jid = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, DownloadMedia &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    done(r);
+}
+
+void decode(const std::string &body, Thumbnail &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    done(r);
+}
+
+void decode(const std::string &body, ThumbData &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.jpeg = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, Progress &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.done = r.i64();
+    m.total = r.i64();
+    done(r);
+}
+
+void decode(const std::string &body, FetchAvatar &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, FetchProfile &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, Profile &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.photo = r.str();
+    m.about = r.str();
+    m.since = r.i64();
+    m.name = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, UpdateProfile &m)
+{
+    Reader r(body);
+    m.field = r.u8();
+    m.value = r.str();
     done(r);
 }
 
