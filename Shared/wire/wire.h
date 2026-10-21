@@ -71,6 +71,10 @@ enum class Type : uint16_t {
     NetworkChanged = 0x100,
     Suspend,
     Resume,
+    // Phase 0's on-device checks, kept as a diagnostic: the emulator and the
+    // phone differ (the emulator refused 6.3 images the phone took).
+    SelfTest,        // UI -> core
+    SelfTestReport,  // core -> UI
 };
 
 struct Error : std::runtime_error {

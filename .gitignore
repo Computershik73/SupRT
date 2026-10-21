@@ -23,6 +23,8 @@ BundleArtifacts/
 
 # Core build output (and the Makefile project's per-configuration folders)
 /SupCore/out/
+/tests/out/
+/tests/out.lock
 /SupCore/Debug-*/
 /SupCore/Release-*/
 /build-*/

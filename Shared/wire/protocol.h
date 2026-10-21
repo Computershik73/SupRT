@@ -144,6 +144,17 @@ struct Suspend {
 struct Resume {
     static const Type kType = Type::Resume;
 };
+// Run the core's self-test. Answered by a Reply at once, then by one
+// SelfTestReport with the same reqId when the checks are done (the network
+// check may take seconds).
+struct SelfTest {
+    static const Type kType = Type::SelfTest;
+};
+// One line per check: "<name> ok <detail>" or "<name> FAIL <detail>".
+struct SelfTestReport {
+    static const Type kType = Type::SelfTestReport;
+    std::string text;
+};
 
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
@@ -161,6 +172,8 @@ std::string encode(uint32_t reqId, const Presence &m);
 std::string encode(uint32_t reqId, const NetworkChanged &m);
 std::string encode(uint32_t reqId, const Suspend &m);
 std::string encode(uint32_t reqId, const Resume &m);
+std::string encode(uint32_t reqId, const SelfTest &m);
+std::string encode(uint32_t reqId, const SelfTestReport &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -175,5 +188,6 @@ void decode(const std::string &body, SetForeground &m);
 void decode(const std::string &body, FetchHistory &m);
 void decode(const std::string &body, Presence &m);
 void decode(const std::string &body, NetworkChanged &m);
+void decode(const std::string &body, SelfTestReport &m);
 
 }} // namespace sup::wire

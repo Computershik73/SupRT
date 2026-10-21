@@ -30,6 +30,9 @@ MSBUILD="C:/Program Files (x86)/MSBuild/12.0/Bin/MSBuild.exe"
 # The core alone
 SupCore/build.cmd ARM Debug        # -> SupCore/out/ARM/Debug: SupCore.dll/.lib, sqlite3.dll/.lib, cacert.pem
 SupCore/build.cmd ARM Debug clean
+
+# Host tests (llvm-mingw x86_64 + googletest from deps/baileys-cpp) -> tests/out, then ctest
+tests/build.cmd
 ```
 
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is

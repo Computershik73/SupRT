@@ -99,6 +99,12 @@ std::string encode(uint32_t reqId, const NetworkChanged &m)
 
 std::string encode(uint32_t reqId, const Suspend &) { return empty(Suspend::kType, reqId); }
 std::string encode(uint32_t reqId, const Resume &) { return empty(Resume::kType, reqId); }
+std::string encode(uint32_t reqId, const SelfTest &) { return empty(SelfTest::kType, reqId); }
+
+std::string encode(uint32_t reqId, const SelfTestReport &m)
+{
+    return Writer(SelfTestReport::kType, reqId).str(m.text).finish();
+}
 
 // ----- decode ---------------------------------------------------------------
 
@@ -202,6 +208,13 @@ void decode(const std::string &body, NetworkChanged &m)
 {
     Reader r(body);
     m.up = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, SelfTestReport &m)
+{
+    Reader r(body);
+    m.text = r.str();
     done(r);
 }
 

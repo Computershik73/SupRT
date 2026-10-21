@@ -1,0 +1,35 @@
+# Host tests (spec §13): the code the phone runs, compiled for this PC by the
+# same compiler family (llvm-mingw x86_64, build/toolchain/llvm-mingw-x86_64.cmake),
+# so a pass here means something for the device. googletest is baileys-cpp's
+# submodule - no second copy. Run through tests/build.cmd.
+cmake_minimum_required(VERSION 3.24)
+project(SupTests C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+get_filename_component(SUP_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
+
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+add_subdirectory(${SUP_ROOT}/deps/baileys-cpp/third_party/googletest googletest EXCLUDE_FROM_ALL)
+include(GoogleTest)
+enable_testing()
+
+set(SUP_WIRE ${SUP_ROOT}/Shared/wire/wire.cpp ${SUP_ROOT}/Shared/wire/protocol.cpp)
+
+# Shared/wire is compiled by MSVC 2013 too: built here as C++11 as well, so
+# nothing newer slips into the code both sides share.
+add_library(wire_cxx11 STATIC ${SUP_WIRE})
+target_include_directories(wire_cxx11 PRIVATE ${SUP_ROOT}/Shared)
+set_target_properties(wire_cxx11 PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
+target_compile_options(wire_cxx11 PRIVATE -Werror=c++14-extensions -Werror=c++17-extensions)
+
+function(sup_test name)
+  add_executable(${name} ${ARGN})
+  target_include_directories(${name} PRIVATE ${SUP_ROOT}/Shared)
+  target_link_libraries(${name} PRIVATE GTest::gtest_main)
+  gtest_discover_tests(${name})
+endfunction()
+
+sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
+add_dependencies(tst_wire wire_cxx11)
