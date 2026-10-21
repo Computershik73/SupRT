@@ -6,13 +6,16 @@
 // thread. When the core moves into a daemon (spec §14) the pipe sits where the
 // callback is; nothing here changes.
 //
-// Skeleton: it answers Hello the way Sup's daemon does (Reply, then State) and
-// every other command with NotImplemented. Session, store, ingest and the
-// lanes are ported from Sup in phase 1 (spec §15).
+// Skeleton: it answers Hello the way Sup's daemon does (Reply, then State),
+// runs SelfTest (host/selftest.h) on a thread of its own - the network check
+// blocks for seconds, the dispatch thread never does - and answers every other
+// command with NotImplemented. Session, store, ingest and the lanes are ported
+// from Sup in phase 1 (spec §15).
 
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <thread>
 
 #include "host/dispatcher.h"
 #include "sup_core.h"
@@ -42,6 +45,7 @@ private:
     // dispatch thread only
     void onBytes(const std::string &bytes);
     void onFrame(const wire::Frame &frame);
+    void startSelfTest(uint32_t reqId);
     void emit(const std::string &frame);
 
     CoreConfig config_;
@@ -50,6 +54,10 @@ private:
     wire::FrameBuffer buffer_;
     bool greeted_ = false;
     wire::State state_;
+    bool selfTestRunning_ = false;  // dispatch thread only
+    // Started on the dispatch thread; stop() joins it after the dispatcher, so
+    // no frame can start another while it is joined.
+    std::thread selfTest_;
     Dispatcher dispatcher_;  // last: its thread starts after everything above exists
 };
 

@@ -61,6 +61,8 @@ add_library(SupCore SHARED
   api.cpp
   host/corehost.cpp
   host/dispatcher.cpp
+  host/selftest.cpp
+  host/selftest_net.cpp
   ${SUP_ROOT}/Shared/wire/wire.cpp
   ${SUP_ROOT}/Shared/wire/protocol.cpp)
 set_target_properties(SupCore PROPERTIES PREFIX "")

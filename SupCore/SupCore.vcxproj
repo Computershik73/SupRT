@@ -56,6 +56,9 @@
     <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />
     <ClCompile Include="host\dispatcher.cpp" />
+    <ClInclude Include="host\selftest.h" />
+    <ClCompile Include="host\selftest.cpp" />
+    <ClCompile Include="host\selftest_net.cpp" />
     <None Include="CMakeLists.txt" />
     <None Include="build.cmd" />
     <None Include="locked.cmake" />

@@ -33,3 +33,9 @@ endfunction()
 
 sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
 add_dependencies(tst_wire wire_cxx11)
+
+# The core's self-test without its network check (selftest_net.cpp needs
+# baileys-cpp, which the host tree does not build yet).
+sup_test(tst_selftest tst_selftest.cpp ${SUP_ROOT}/SupCore/host/selftest.cpp)
+target_include_directories(tst_selftest PRIVATE ${SUP_ROOT}/SupCore)
+target_link_libraries(tst_selftest PRIVATE bcrypt)
