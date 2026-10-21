@@ -58,6 +58,7 @@
     <ClCompile Include="host\dispatcher.cpp" />
     <None Include="CMakeLists.txt" />
     <None Include="build.cmd" />
+    <None Include="locked.cmake" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

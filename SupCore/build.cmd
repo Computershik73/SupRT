@@ -31,10 +31,14 @@ if /i "%~3"=="clean" (
   if exist "%OUT%" rmdir /s /q "%OUT%"
   exit /b 0
 )
+rem One build of a tree at a time (locked.cmake says why); the lock is beside
+rem the tree, so clean does not pull it from under a running build.
+if not exist "%OUT%" mkdir "%OUT%"
+set LOCKED="%CMAKE%" -DLOCK="%OUT%.lock" -P "%~dp0locked.cmake" --
 if not exist "%OUT%\build\build.ninja" (
-  "%CMAKE%" -S . -B "%OUT%\build" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" ^
+  %LOCKED% "%CMAKE%" -S . -B "%OUT%\build" -G Ninja -DCMAKE_MAKE_PROGRAM="%NINJA%" ^
     -DCMAKE_TOOLCHAIN_FILE="%~dp0..\build\toolchain\%TOOLCHAIN%" ^
     -DCMAKE_BUILD_TYPE=%BUILD_TYPE% -DSUP_OUT="%OUT%" || exit /b 1
 )
-"%CMAKE%" --build "%OUT%\build" || exit /b 1
+%LOCKED% "%CMAKE%" --build "%OUT%\build" || exit /b 1
 echo SupCore: %OUT%
