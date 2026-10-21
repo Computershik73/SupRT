@@ -47,9 +47,8 @@ endfunction()
 
 core_test(tst_common tst_common.cpp)
 core_test(tst_threads tst_threads.cpp)
+core_test(tst_store tst_store.cpp)
+core_test(tst_records tst_records.cpp)
 
-# The core's self-test without its network check (selftest_net.cpp needs
-# baileys-cpp, which the host tree does not build yet).
-sup_test(tst_selftest tst_selftest.cpp ${SUP_ROOT}/SupCore/host/selftest.cpp)
-target_include_directories(tst_selftest PRIVATE ${SUP_ROOT}/SupCore)
-target_link_libraries(tst_selftest PRIVATE bcrypt)
+# The core's self-test, but its network checks (those run on the device).
+core_test(tst_selftest tst_selftest.cpp)

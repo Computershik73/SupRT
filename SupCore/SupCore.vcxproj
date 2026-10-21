@@ -65,6 +65,12 @@
     <ClInclude Include="common\threading\job.h" />
     <ClInclude Include="common\threading\thread.h" />
     <ClCompile Include="common\threading\thread.cpp" />
+    <ClInclude Include="store\records.h" />
+    <ClCompile Include="store\records.cpp" />
+    <ClInclude Include="store\schema.h" />
+    <ClCompile Include="store\schema.cpp" />
+    <ClInclude Include="store\writer.h" />
+    <ClCompile Include="store\writer.cpp" />
     <ClInclude Include="host\corehost.h" />
     <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />
