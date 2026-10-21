@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+**SupRT** is Sup — a WhatsApp client (linked device, like WhatsApp Web) — for **Windows Phone 8.1**,
+written in pure **C++/CX + XAML** (WinRT). No Qt, no C#. The protocol is
+[baileys-cpp](https://github.com/IarChep/BaileysCPP) (`master`); the logic is ported from Sup for
+MeeGo Harmattan (`F:\opt\projects\sup`); the UI comes from the official WhatsApp for WP.
+
+**Read the spec first:** [docs/superpowers/specs/2026-10-21-suprt-design.md](docs/superpowers/specs/2026-10-21-suprt-design.md)
+— structure, threads, the core seam, data, UI sources, localization, build, code rules, phases.
+It is the source of truth; when code and spec disagree, fix one of them in the same change.
+
+**Status:** spec only. No code yet. Next step: the implementation plan (phase 0 — skeleton and
+on-device checks, spec §15/§16).
+
+## Shape (spec §3)
+
+- **`Sup.exe`** — the app: MSVC 2013, `v120_wp81`, C++/CX + XAML. Pages, models, platform services.
+- **`SupCore.dll`** — the core: llvm-mingw (armv7 / i686, msvcrt, `-static`), C++20. baileys-cpp +
+  Sup's `common`/`core`/`daemon` logic, same file and class names as Sup.
+- **`sqlite3.dll`** — one SQLite per process, built like the core.
+- The seam is **Sup's control protocol** (`Shared/wire`: frames `Hello`, `Reply`, `State`,
+  `Changed`, commands) passed through a tiny C ABI (`Shared/sup_core.h`). The core is the only
+  writer of `sup.db`; the app reads it read-only and catches up by `seq`. A future daemon moves the
+  same DLL into a service exe and the same frames onto a pipe — the app does not change.
+
+## References (read-only — never edit them)
+
+| Path | What to take from it |
+|---|---|
+| `F:\opt\projects\sup` | the logic to port (core, protocol, schema), its CLAUDE.md and spec |
+| `..\EchoHelper` | llvm-mingw toolchain for the phone, `lib/phone` (import libs dumped from the device + `exports_index.tsv`), `tools/check_imports.py`, `lib/appimports` (per-symbol `.def` imports for the app), Sup's wire ported to MSVC 2013 |
+| `..\WhatsAppUWP` | **only the look** of the setup wizard and the Zune main page (`docs/superpowers/specs/2026-10-20-setup-flow-design.md`), `lib/phone-x86`. Do not copy its code or structure |
+| `..\WhatsAppDecompilated\WhatsApp` | WhatsApp 2.18.370 for WP (Silverlight 8.0): pages, controls, message panels, Metro main page |
+| `..\WhatsAppDecompilated\WhatsAppCommon` | `Loc/AppResources.resx` (1880 en-US strings), plurals, date/preview/system-message texts, rich text, emoji (spec §8.7) |
+| `C:\Users\yarch\Documents\Visual Studio 2013\Projects\CPPExample` | the project layout and `.vcxproj` form to follow; `Common/` comes from here |
+
+## Rules that bite
+
+- **MSVC 2013 is a partial C++11 compiler.** No `noexcept`, `constexpr`, `namespace a::b {`,
+  inheriting constructors; **no implicit move constructors**; **function-local statics are not
+  thread-safe**. MSBuild 12: no `NormalizeDirectory`, no `Update=`/`Remove=`.
+- **The UI thread never waits**: no SQL, file I/O, `task::get()`/`wait()`, or locks held across
+  work on it. Every object has one owning thread (UI or a worker); data crosses threads by value.
+- **Nothing C++ crosses `SupCore.dll`**: C ABI only, every export catches everything, no ownership
+  transfer, the callback never fires synchronously from `sup_core_post`.
+- **Layers are enforced by the build**: `Data/` and `Shared/` compile without WinRT
+  (`CompileAsWinRT=false`). Direct imports from phone DLLs outside the SDK live only in
+  `Sup/Platform/` (spec §7.6) — WinRT from the SDK first, phone DLLs when WinRT falls short.
+- **Every image is import-checked** (`check_imports.py` against `lib/phone/exports_index.tsv`):
+  the phone's loader refuses an image with one missing import and says nothing.
+- **WP8.1 is not Windows 10**: no `x:Bind`/`x:Phase`, no `KeepLastItemInView`. Check an API
+  against `Windows Phone Kits\8.1\References\CommonConfiguration\Neutral\Windows.winmd` before
+  relying on it.
+- **Strings use WhatsApp's keys and format** (plural values are separator-first arrays,
+  `|one|other`); Sup's own keys are prefixed `Sup`. Language switches live through `Loc.Key`, not
+  `x:Uid`.
+- **baileys-cpp changes go upstream** (`IarChep/BaileysCPP`, `master`), never as local patches.
+- **Divergence from Sup is justified in a comment.** Ported files keep Sup's names so a diff with
+  MeeGo stays readable.
+- **Every header opens with a comment saying why it is shaped this way** (platform bug,
+  invariant, what broke before). When behaviour changes, that comment changes with it.
+- Code comments in English; docs in Russian.

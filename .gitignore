@@ -1,0 +1,30 @@
+# Visual Studio 2013 (anchored: lib/appimports/ARM and Win32 are tracked)
+*.sdf
+*.suo
+*.user
+*.opensdf
+ipch/
+/ARM/
+/Debug/
+/Release/
+/Win32/
+/x86/
+/Sup/ARM/
+/Sup/Debug/
+/Sup/Release/
+/Sup/Win32/
+/Sup/x86/
+/Sup/bld/
+Generated Files/
+AppPackages/
+BundleArtifacts/
+*.appx
+*.appxupload
+
+# Core build output
+/SupCore/out/
+/build-*/
+
+# Tooling
+__pycache__/
+*.pyc
