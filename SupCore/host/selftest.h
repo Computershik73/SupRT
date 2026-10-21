@@ -7,8 +7,11 @@
 //   exception  libc++/libunwind throw and catch inside this DLL
 //   thread     std::thread over Win32 threads (winpthreads, static)
 //   entropy    BCryptGenRandom, mbedTLS's entropy source on Windows
-//   tls        DNS + Winsock + mbedTLS + cacert.pem up to web.whatsapp.com:
-//              baileys' own wa::net, so the path is the one phase 1 uses
+//   tcp        DNS + Winsock up to web.whatsapp.com:443
+//   tls        mbedTLS + cacert.pem: a handshake and a certificate check
+//              with a host reachable where WhatsApp is blocked
+//   wa         WhatsApp's WebSocket answering 101
+// The network ones go through baileys' own wa::net, the path phase 1 uses.
 // A check returns its detail or throws; runCheck turns either into a line, so
 // nothing escapes the thread that runs them. The network check lives in
 // selftest_net.cpp, with runSelfTest: the host tests build selftest.cpp
@@ -34,15 +37,19 @@ Check runCheck(const std::string &name, const std::function<std::string()> &fn);
 std::string checkException();
 std::string checkThread();
 std::string checkEntropy();
-std::string checkTls(const std::filesystem::path &caFile);  // selftest_net.cpp
+// selftest_net.cpp
+std::string checkTcp();
+std::string checkTls(const std::filesystem::path &caFile);
+std::string checkWhatsApp(const std::filesystem::path &caFile);
+std::string checkSelectModes();  // temporary: the emulator's Winsock provider
 
 // "<name> ok <detail>\n" or "<name> FAIL <detail>\n", one line per check.
 std::string formatReport(const std::vector<Check> &checks);
 
-// Every check above in order, formatted (selftest_net.cpp). Blocks for the
-// TLS deadline (15 s) plus name resolution, which wa::net does not bound
-// (getaddrinfo; seconds on a network with a dead DNS server): never on the
-// dispatch thread.
+// Every check above in order, formatted (selftest_net.cpp). Blocks for up to
+// three network deadlines (15 s each) plus name resolution, which wa::net does
+// not bound (getaddrinfo; seconds on a network with a dead DNS server): never
+// on the dispatch thread.
 std::string runSelfTest(const std::filesystem::path &caFile);
 
 }  // namespace sup::host
