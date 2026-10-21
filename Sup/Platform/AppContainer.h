@@ -12,7 +12,8 @@
 // The namespace is Sup::Native, not Sup::Platform: that would hide C++/CX's
 // ::Platform everywhere inside namespace Sup.
 //
-// Checked on: (phase 0, to be filled in from the device and the emulator).
+// Checked on: a WP8.1 phone (ARM, Snapdragon 8974) and the 8.1 emulator (x86,
+// NT 6.3.9651), 2026-10-21: answers, "yes" on both (spec §16.1).
 //
 
 #pragma once

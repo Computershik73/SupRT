@@ -794,6 +794,35 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 | Переводы строк WhatsApp (спутниковые сборки), картинки и `countries.tsv` — только в XAP, которого нет | найти XAP 2.18.370 | en-US из `AppResources.resx` есть; ru/de/es/tr — свой перевод используемых ключей; `SymbolIcon` и `Path`; номер без выбора страны |
 | Лимит памяти приложения WP8.1 на 512 МБ устройствах | замер на устройстве после этапа 4 | уменьшить окно сообщений, `mmap_size`, кеши |
 
+### 16.1 Итог этапа 0 (2026-10-21)
+
+Проверено кнопкой «Self-test» на MainPage (кадр `SelfTest`, ядро —
+`SupCore/host/selftest.h`, приложение — `Sup/Services/SelfTest.h`) на
+телефоне WP8.1 (ARM, Snapdragon 8974, Debug) и в эмуляторе 8.1 (x86, NT
+6.3.9651, Debug). Запасные пути §16 не понадобились.
+
+| Проверка | Телефон | Эмулятор |
+|---|---|---|
+| `SupCore.dll`, `sqlite3.dll` загружаются в AppContainer, `msvcrt.dll` телефона | да | да — после версии образов 6.2 (§10) |
+| исключение libc++/libunwind бросается и ловится внутри DLL (`exception`) | ok | ok |
+| `std::thread` ядра (`thread`) и приложения (`app-thread`) | ok | ok |
+| `BCryptGenRandom` — энтропия mbedTLS (`entropy`) | ok | ok |
+| Winsock + DNS до `web.whatsapp.com:443` (`tcp`) | ok | ok |
+| mbedTLS + `cacert.pem`, рукопожатие и проверка сертификата (`tls`, www.microsoft.com) | ok | ok |
+| WebSocket WhatsApp отвечает 101 (`wa`) | нет: сеть блокирует WhatsApp (TCP есть, TLS по SNI не проходит) — не код | ok |
+| импорт из `lib/appimports` в `Platform/` из AppContainer (`appcontainer`) | ok, `yes` | ok, `yes` |
+| `check_imports` для всех трёх образов | после каждой сборки | — |
+
+Найдено по дороге:
+
+- загрузчик эмулятора отвергает DLL пакета с версией ОС/подсистемы 6.3
+  (0xC000007B) — образы x86 собираются с 6.2 (§10);
+- провайдер Winsock эмулятора (`XdeWSP.dll`) отвечает `WSAEINVAL` на
+  `select()` с пустым, но не нулевым набором — исправлено в baileys-cpp
+  (`net: pass an empty fd_set to select() as nullptr`);
+- на телефоне в сети, где WhatsApp заблокирован, этап 1 сможет войти только
+  через VPN или прокси (`ConnectOptions::proxy` baileys).
+
 ## 17. Решения, принятые мной (не обсуждались отдельно)
 
 - Цель — WP8.1 (ARM + x86-эмулятор); W10M запускает его как приложение 8.1.

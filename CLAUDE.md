@@ -13,10 +13,10 @@ MeeGo Harmattan (`F:\opt\projects\sup`); the UI comes from the official WhatsApp
 — structure, threads, the core seam, data, UI sources, localization, build, code rules, phases.
 It is the source of truth; when code and spec disagree, fix one of them in the same change.
 
-**Status:** skeleton. The solution builds end to end: SupCore.dll (baileys-cpp linked in whole,
-answering Sup's `Hello` with `Reply` + `State`) and sqlite3.dll through llvm-mingw, the app through
-MSBuild 12, the core packaged into the appx. Nothing of Sup's logic is ported yet. Next: phase 0's
-on-device checks (spec §15/§16), then phase 1.
+**Status:** phase 0 done (spec §16.1): on the phone and the emulator the core and sqlite3.dll load,
+and libc++ exceptions, threads, BCrypt, Winsock, mbedTLS and lib/appimports work from the app's
+sandbox — MainPage's Self-test button (wire `SelfTest`) re-checks it all. Nothing of Sup's logic
+is ported yet. Next: phase 1 (the core).
 
 ## Build
 
