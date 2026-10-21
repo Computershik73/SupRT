@@ -45,6 +45,12 @@ class Resolve(unittest.TestCase):
     def test_unknown_dll(self):
         self.assertFalse(ok("KERNEL32.dll", "Sleep"))
 
+    def test_ordinal_from_unknown_dll(self):
+        self.assertFalse(ok("FOO.dll", ""))
+
+    def test_ordinal_from_known_dll(self):
+        self.assertTrue(ok("KERNELBASE.dll", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

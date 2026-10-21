@@ -71,14 +71,25 @@ void InProcCoreLink::Post(const std::string &frame)
 
 void SUP_CALL InProcCoreLink::OnFrame(void *ctx, const unsigned char *frame, unsigned len)
 {
-	// The core's dispatch thread: copy, hand over, return at once.
-	auto self = static_cast<InProcCoreLink *>(ctx);
-	std::string bytes(reinterpret_cast<const char *>(frame), len);
-	self->_dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([self, bytes]()
+	// The core's dispatch thread: copy, hand over, return at once. Nothing may
+	// escape into the core's frames - they are llvm-mingw's, an MSVC or WinRT
+	// exception there is undefined (the window is gone while the app shuts
+	// down, std::bad_alloc): the frame is dropped instead, as a closed pipe
+	// would drop it.
+	try
 	{
-		if (self->_sink)
+		auto self = static_cast<InProcCoreLink *>(ctx);
+		std::string bytes(reinterpret_cast<const char *>(frame), len);
+		self->_dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([self, bytes]()
 		{
-			self->_sink(bytes);
-		}
-	}));
+			if (self->_sink)
+			{
+				self->_sink(bytes);
+			}
+		}));
+	}
+	catch (...)
+	{
+		OutputDebugStringW(L"InProcCoreLink: a frame from the core was dropped\n");
+	}
 }

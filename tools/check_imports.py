@@ -15,12 +15,15 @@ How an import is judged, first match wins:
                      msvcp120_app.dll, msvcr120_app.dll and their d variants):
                      against the DLLs inside that .appx.
   api-ms-win-*.dll   an API set: the phone resolves it through its schema to a
-                     host DLL (API_SET_HOSTS, Windows 8.1's schema); the symbol
+                     host DLL. API_SET_HOSTS approximates that schema by
+                     prefix - the set's version suffix is not checked, and a
+                     set hosted outside its prefix's DLL may pass falsely or
+                     fail - until the device's schema is dumped. The symbol
                      must be exported by one of the hosts in the index.
   anything else      a DLL of the phone: it must be in the index and export
                      the name.
 
-Imports by ordinal are reported, not checked: the index has names only.
+An import by ordinal passes when its DLL is known: the index has names only.
 
     python tools/check_imports.py [--local DLL_OR_DIR ...] [--framework APPX ...]
                                   image [more ...]
@@ -47,7 +50,8 @@ READOBJ_CANDIDATES = [
     "llvm-readobj",
 ]
 
-# API-set prefix -> host DLLs (Windows 8.1's apisetschema), first match wins.
+# API-set prefix -> host DLLs, first match wins: an approximation of Windows
+# 8.1's apisetschema by prefix (see the docstring), not a dump of it.
 API_SET_HOSTS = [
     ("api-ms-win-core-com-", ["combase.dll"]),
     ("api-ms-win-core-winrt-", ["combase.dll"]),
@@ -138,23 +142,23 @@ def api_set_hosts(dll):
 
 def resolve(dll, name, by_dll, local, framework):
     """(ok, note) for one import: dll as the image names it, name '' when by ordinal."""
+    # An import by ordinal (no name) passes when its DLL is known: the index
+    # has names only, but a DLL that is nowhere is still a refused image.
     d = dll.lower()
-    if not name:
-        return True, "by ordinal, not checked"
     if d in local:
-        return name in local[d], "package DLL"
+        return (not name or name in local[d]), "package DLL"
     if d in framework:
-        return name in framework[d], "framework DLL"
+        return (not name or name in framework[d]), "framework DLL"
     hosts = api_set_hosts(d)
     if hosts is not None:
         for h in hosts:
-            if name in by_dll.get(h, ()):
+            if not name or name in by_dll.get(h, ()):
                 return True, "API set -> " + h
         return False, "API set, not in " + ", ".join(hosts)
     exported = by_dll.get(d)
     if exported is None:
         return False, "DLL not on the device"
-    return name in exported, ""
+    return (not name or name in exported), ("by ordinal, not checked" if not name else "")
 
 
 def main(argv):

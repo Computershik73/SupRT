@@ -39,8 +39,10 @@ std::string checkTls(const std::filesystem::path &caFile);  // selftest_net.cpp
 // "<name> ok <detail>\n" or "<name> FAIL <detail>\n", one line per check.
 std::string formatReport(const std::vector<Check> &checks);
 
-// Every check above in order, formatted (selftest_net.cpp). Blocks up to
-// ~15 s (the TLS deadline): never on the dispatch thread.
+// Every check above in order, formatted (selftest_net.cpp). Blocks for the
+// TLS deadline (15 s) plus name resolution, which wa::net does not bound
+// (getaddrinfo; seconds on a network with a dead DNS server): never on the
+// dispatch thread.
 std::string runSelfTest(const std::filesystem::path &caFile);
 
 }  // namespace sup::host
