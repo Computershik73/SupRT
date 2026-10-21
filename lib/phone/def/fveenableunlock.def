@@ -1,0 +1,9 @@
+LIBRARY FveEnableUnlock.dll
+EXPORTS
+    DeviceDecryptionState
+    DeviceEncryptionAddClearKeyProtector
+    DeviceEncryptionDisable
+    DeviceEncryptionEraseMetadata
+    DeviceEncryptionState
+    DeviceEncryptionUnlock
+    PrepareForSBCPUpdate

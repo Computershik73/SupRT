@@ -1,0 +1,8 @@
+LIBRARY OLE32_WP.DLL
+EXPORTS
+    CoFileTimeNow
+    CoGetObject
+    CoInitialize
+    CreateBindCtx
+    OleRun
+    ReleaseStgMedium

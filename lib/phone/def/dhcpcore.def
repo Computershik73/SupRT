@@ -1,0 +1,6 @@
+LIBRARY DHCPCORE.DLL
+EXPORTS
+    DhcpGlobalIsShuttingDown
+    DhcpGlobalServiceSyncEvent
+    DhcpGlobalTerminateEvent
+    ServiceMain

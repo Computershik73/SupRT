@@ -1,0 +1,4 @@
+LIBRARY PickerControlManager.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

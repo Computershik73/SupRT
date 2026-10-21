@@ -1,0 +1,4 @@
+LIBRARY POIMTFDataStore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

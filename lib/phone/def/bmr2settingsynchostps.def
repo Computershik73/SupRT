@@ -1,0 +1,4 @@
+LIBRARY Bmr2SettingSyncHostPs.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY AssistUXSettings.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,8 @@
+LIBRARY ProximitySvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvcProximityAddRef
+    SvcProximityRelease
+    SvchostPushServiceGlobals

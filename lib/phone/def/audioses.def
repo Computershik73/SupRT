@@ -1,0 +1,6 @@
+LIBRARY AUDIOSES.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

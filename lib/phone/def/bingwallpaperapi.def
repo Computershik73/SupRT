@@ -1,0 +1,8 @@
+LIBRARY BingWallpaperAPI.dll
+EXPORTS
+    InitializeBingWallpaper
+    RefreshBingWallpaperBWSchedule
+    StartBingWallpaperBWSchedule
+    StopBingWallpaperBWSchedule
+    UpdateBingWallpaper
+    VerifyBingWallpaper

@@ -1,0 +1,7 @@
+LIBRARY MSXML3.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

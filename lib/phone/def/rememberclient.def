@@ -1,0 +1,4 @@
+LIBRARY RememberClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

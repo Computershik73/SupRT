@@ -1,0 +1,142 @@
+//
+// App.xaml.cpp
+// Implementation of the App class: the template's launch and suspension, plus
+// AppHost (the core and the control client) started once per process.
+//
+
+#include "pch.h"
+#include "Pages\MainPage.xaml.h"
+#include "Services\AppHost.h"
+
+using namespace Sup;
+using namespace Sup::Common;
+
+using namespace concurrency;
+using namespace Platform;
+using namespace Windows::ApplicationModel;
+using namespace Windows::ApplicationModel::Activation;
+using namespace Windows::Foundation;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media::Animation;
+using namespace Windows::UI::Xaml::Navigation;
+
+App::App()
+{
+	InitializeComponent();
+	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
+	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);
+}
+
+void App::OnLaunched(LaunchActivatedEventArgs^ e)
+{
+#if _DEBUG
+	if (IsDebuggerPresent())
+	{
+		DebugSettings->EnableFrameRateCounter = true;
+	}
+#endif
+
+	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (rootFrame != nullptr)
+	{
+		Window::Current->Activate();
+		return;
+	}
+
+	// The window's dispatcher exists from here on: the services start now, and
+	// the core opens off the UI thread (AppHost::Start). The UI never waits for it.
+	Services::AppHost::Start(Window::Current->Dispatcher);
+
+	rootFrame = ref new Frame();
+	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
+	rootFrame->CacheSize = 1;
+
+	auto prerequisite = task<void>([](){});
+	if (e->PreviousExecutionState == ApplicationExecutionState::Terminated)
+	{
+		prerequisite = SuspensionManager::RestoreAsync();
+	}
+
+	prerequisite.then([=](task<void> restored)
+	{
+		try
+		{
+			restored.get();
+		}
+		catch (Exception^)
+		{
+			// No usable saved state: start from the first page.
+		}
+
+		if (rootFrame->Content == nullptr)
+		{
+			// No turnstile for the first page; restored after the first navigation.
+			if (rootFrame->ContentTransitions != nullptr)
+			{
+				_transitions = ref new TransitionCollection();
+				for (auto transition : rootFrame->ContentTransitions)
+				{
+					_transitions->Append(transition);
+				}
+			}
+			rootFrame->ContentTransitions = nullptr;
+			_firstNavigatedToken = rootFrame->Navigated += ref new NavigatedEventHandler(this, &App::RootFrame_FirstNavigated);
+
+			if (!rootFrame->Navigate(Pages::MainPage::typeid, e->Arguments))
+			{
+				throw ref new FailureException("Failed to create initial page");
+			}
+		}
+
+		Window::Current->Content = rootFrame;
+		Window::Current->Activate();
+	}, task_continuation_context::use_current());
+}
+
+void App::RootFrame_FirstNavigated(Object^ sender, NavigationEventArgs^ e)
+{
+	(void) e;
+	auto rootFrame = safe_cast<Frame^>(sender);
+
+	TransitionCollection^ newTransitions;
+	if (_transitions == nullptr)
+	{
+		newTransitions = ref new TransitionCollection();
+		newTransitions->Append(ref new NavigationThemeTransition());
+	}
+	else
+	{
+		newTransitions = _transitions;
+	}
+
+	rootFrame->ContentTransitions = newTransitions;
+	rootFrame->Navigated -= _firstNavigatedToken;
+}
+
+void App::OnSuspending(Object^ sender, SuspendingEventArgs^ e)
+{
+	(void) sender;
+
+	Services::AppHost::Current().Suspend();
+
+	auto deferral = e->SuspendingOperation->GetDeferral();
+	SuspensionManager::SaveAsync().then([=](task<void> saved)
+	{
+		try
+		{
+			saved.get();
+		}
+		catch (Exception^)
+		{
+		}
+		deferral->Complete();
+	});
+}
+
+void App::OnResuming(Object^ sender, Object^ e)
+{
+	(void) sender;
+	(void) e;
+	Services::AppHost::Current().Resume();
+}

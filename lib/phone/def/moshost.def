@@ -1,0 +1,4 @@
+LIBRARY moshost.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

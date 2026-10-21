@@ -1,0 +1,4 @@
+LIBRARY InputSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

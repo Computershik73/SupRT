@@ -1,0 +1,7 @@
+LIBRARY APPSRUPROV.DLL
+EXPORTS
+    DllMain
+    PsmQueryApplicationPerformanceInformation
+    PsmQueryQuotaInformation
+    SruInitializeProvider
+    SruUninitializeProvider

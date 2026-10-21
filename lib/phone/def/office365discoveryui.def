@@ -1,0 +1,8 @@
+LIBRARY Office365DiscoveryUI.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

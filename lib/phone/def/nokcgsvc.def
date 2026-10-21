@@ -1,0 +1,3 @@
+LIBRARY NokCgSvc.dll
+EXPORTS
+    GET_SVC

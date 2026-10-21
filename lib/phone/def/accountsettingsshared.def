@@ -1,0 +1,11 @@
+LIBRARY AccountSettingsShared.dll
+EXPORTS
+    CreateAccountNameServiceProvider
+    CreateErrorDataWrapper
+    CreateInvokeVerbCallbackWrapper
+    CreateUIXAccount
+    DllCanUnloadNow
+    DllGetClassObject
+    LoadUIXType
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

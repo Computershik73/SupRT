@@ -1,0 +1,4 @@
+LIBRARY AuthHostMsaWBCExt.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

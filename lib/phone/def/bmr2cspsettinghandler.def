@@ -1,0 +1,4 @@
+LIBRARY Bmr2CspSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.GLOBALIZATION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

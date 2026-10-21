@@ -1,0 +1,5 @@
+LIBRARY BtConnectionManagerClient.dll
+EXPORTS
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

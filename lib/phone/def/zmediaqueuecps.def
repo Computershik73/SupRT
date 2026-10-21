@@ -1,0 +1,7 @@
+LIBRARY ZMediaQueueCPS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetProxyDllInfo

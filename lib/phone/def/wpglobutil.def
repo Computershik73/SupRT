@@ -1,0 +1,27 @@
+LIBRARY wpglobutil.dll
+EXPORTS
+    GetLocaleInfoExWP
+    GetLocaleInfoWPW
+    GetMarketLanguageProperty
+    GetMarketLanguagePropertyEx
+    GetMarketLanguagePropertyValue
+    GetMarketLanguagePropertyValueEx
+    GetTZIDForGeoID
+    GetTimeFormatExWP
+    GetTimeFormatWPW
+    GetTimeZoneInformationID
+    GetTimeZoneList
+    GetUserProfileLanguagesWP
+    InitializeAppxScaleFactors
+    OnUserProfileChanged
+    ReplicateIntlSettingsToTargetAccounts
+    SetACP
+    SetLocaleInfoWP
+    SetOEMCP
+    SetSystemDefaultLCID
+    SetTimeZoneInformationByID
+    SetUserDefaultLCID
+    SetUserDefaultLocaleName
+    SetUserDefaultUILanguage
+    SetUserGeoIDWP
+    SetUserProfileLanguagesWP

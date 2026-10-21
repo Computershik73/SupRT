@@ -1,0 +1,12 @@
+LIBRARY ContactsTokenServiceClient.dll
+EXPORTS
+    CreateHistoryConnectTextClient
+    CreateHistorySupplierClientFromAggregate
+    CreateHistorySupplierClientFromAggregateId
+    CreateRoomContentManagerClient
+    DeleteDefaultFamilyToken
+    IsDefaultFamilyRoomPinned
+    RebuildPeopleToken
+    SetAggregateSetAsFavorite
+    SetDefaultFamilyRoomAsFavorite
+    SetFavorite

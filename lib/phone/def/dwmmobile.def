@@ -1,0 +1,7 @@
+LIBRARY DWMMOBILE.DLL
+EXPORTS
+    InitializeMinDWM
+    InitializeMinDWMEx
+    IsHwndForeground
+    SetForegroundHwnd
+    UninitializeMinDWM

@@ -1,0 +1,4 @@
+LIBRARY TaskSchedulerSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,5 @@
+LIBRARY QuickSettingsSvc.dll
+EXPORTS
+    DllMain
+    ServiceMain
+    SvchostPushServiceGlobals

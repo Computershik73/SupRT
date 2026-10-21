@@ -1,0 +1,7 @@
+LIBRARY QcCamPostProcPlugin8974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

@@ -1,0 +1,7 @@
+LIBRARY VAULTROAMING.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

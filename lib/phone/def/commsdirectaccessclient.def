@@ -1,0 +1,21 @@
+LIBRARY CommsDirectAccessClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    PoomDataServiceClient_EnableTestMode
+    PoomDataServiceClient_FreeEnumerator
+    PoomDataServiceClient_FreeObject
+    PoomDataServiceClient_FreeStream
+    PoomDataServiceClient_GetContactPictureStream
+    PoomDataServiceClient_GetObjectsEnumerator
+    PoomDataServiceClient_GetStreamLength
+    PoomDataServiceClient_Init
+    PoomDataServiceClient_MoveNext
+    PoomDataServiceClient_ReadStream
+    PoomDataServiceClient_SeekStream
+    QueryInstantMessagingStatus
+    RCSeLogRequestForState
+    RCSeRequestCapability
+    RCSeSetCallback
+    RCSeSetCapability

@@ -1,0 +1,4 @@
+LIBRARY BtsCli.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

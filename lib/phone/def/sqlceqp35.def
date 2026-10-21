@@ -1,0 +1,5 @@
+LIBRARY sqlceqp35.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

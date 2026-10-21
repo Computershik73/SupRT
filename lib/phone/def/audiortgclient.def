@@ -1,0 +1,18 @@
+LIBRARY AudioRtgClient.dll
+EXPORTS
+    EnableTuner
+    EndpointAccessCheck
+    GetDeviceIdFromPhoneAudioCategory
+    GetNumActiveStreams
+    GetNumOpenedStreams
+    GetNumStreamClasses
+    GetPhoneAudioCategoryNumActiveStreams
+    GetPhoneAudioCategoryProperties
+    GetStreamClassGain
+    GetStreamClassProperties
+    GetTunerEndpoint
+    IsTunerEnabled
+    OverrideEndpointJackState
+    SetStreamClassGain
+    SetTunerEndpoint
+    StreamClassToPhoneAudioCategory

@@ -1,0 +1,4 @@
+LIBRARY ChsPinyinRanker.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

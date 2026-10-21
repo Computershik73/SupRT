@@ -1,0 +1,8 @@
+LIBRARY SmartExtraction.dll
+EXPORTS
+    GetIfInterestExtractionAllowed
+    GetSmartExtractionManager
+    InitializeSmartExtractionManager
+    IsCapableToPerformInterestExtraction
+    ShutdownSmartExtractionManager
+    TryUpdateTEEModels

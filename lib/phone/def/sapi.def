@@ -1,0 +1,8 @@
+LIBRARY sapi.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetLocationData
+    StartLocationRetrieval

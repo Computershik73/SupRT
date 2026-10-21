@@ -1,0 +1,4 @@
+LIBRARY dmcsps.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

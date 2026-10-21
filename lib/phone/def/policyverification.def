@@ -1,0 +1,11 @@
+LIBRARY PolicyVerification.dll
+EXPORTS
+    ?SecurityPolicyParser_CommitDirectory@@YAJPAX@Z
+    ?SecurityPolicyParser_CommitDirectory@@YAJPAXHPBG@Z
+    ?SecurityPolicyParser_CommitFile@@YAJPAX@Z
+    ?SecurityPolicyParser_CommitRegistry@@YAJPAX@Z
+    ?SecurityPolicyParser_GetEstimatedWorkIncrements@@YAKPBG@Z
+    ?SecurityPolicyParser_Initialize@@YAJPBG00PAVIULogger@@PAPAX@Z
+    ?SecurityPolicyParser_Prepare@@YAJPAXAAV?$vector@V?$basic_string@GU?$char_traits@G@std@@V?$allocator@G@2@@std@@V?$allocator@V?$basic_string@GU?$char_traits@G@std@@V?$allocator@G@2@@std@@@2@@std@@1PBG@Z
+    ?SecurityPolicyParser_ReAclUserHiveRootKey@@YAJPAXPBG@Z
+    ?SecurityPolicyParser_Release@@YAJPAX@Z

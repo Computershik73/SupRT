@@ -1,0 +1,4 @@
+LIBRARY OnlineSuggestionsDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

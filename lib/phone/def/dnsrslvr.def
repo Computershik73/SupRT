@@ -1,0 +1,6 @@
+LIBRARY DNSRSLVR.DLL
+EXPORTS
+    LoadGPExtension
+    Reg_DoRegisterAdapter
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,5 @@
+LIBRARY KERNELTRACECONTROL.DLL
+EXPORTS
+    CreateMergedTraceFile
+    DllCanUnloadNow
+    StartKernelTrace

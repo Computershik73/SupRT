@@ -1,0 +1,4 @@
+LIBRARY MPSSVC.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

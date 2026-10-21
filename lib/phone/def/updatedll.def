@@ -1,0 +1,14 @@
+LIBRARY UpdateDLL.dll
+EXPORTS
+    ??0UpdateMain@@QAA@XZ
+    ??1UpdateMain@@UAA@XZ
+    ?Deinitialize@UpdateMain@@QAAXXZ
+    ?ExecuteUpdate@UpdateMain@@QAAJXZ
+    ?Initialize@UpdateMain@@QAAJUSTORE_ID@@ABV?$basic_string@GU?$char_traits@G@std@@V?$allocator@G@2@@std@@1@Z
+    ?PrepareUpdate@UpdateMain@@QAAJPA_K0@Z
+    CreateUpdateContext
+    Deinitialize
+    ExecuteUpdate
+    Initialize
+    PrepareUpdate
+    ReleaseUpdateContext

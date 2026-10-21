@@ -1,0 +1,25 @@
+LIBRARY PimIndexMaintenanceClient.dll
+EXPORTS
+    CreateEmailMessageSearchClient
+    CreateIndexedFilterClient
+    CreateMediaSearchClient
+    CreateMessagingSearchClient
+    CreatePOOMSortedAggregateDataSource
+    CreateRecipientInfoSearchClient
+    GetDefaultContactsFilterSupplierSortOrder
+    PimIMClient_AutoLink
+    PimIMClient_CacheAggregateCacheFileMapping
+    PimIMClient_Free
+    PimIMClient_LinkAggregate
+    PimIMClient_LoadAggregateCache
+    PimIMClient_MediaItem_ValueChanged
+    PimIMClient_MediaItem_ValueDeleted
+    PimIMClient_RebuildAggregateCache
+    PimIMClient_Resume
+    PimIMClient_Suspend
+    PimIMClient_UpdateItems
+    PimIMClient_UpdateStores
+    PimIM_RpcConnect
+    PimIM_RpcDisconnect
+    WaitForCookie
+    WaitForCookieValueToSet

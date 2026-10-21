@@ -1,0 +1,4 @@
+LIBRARY DataCollection.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,4 @@
+LIBRARY Ncsd.dll
+EXPORTS
+    Ncsd2_CreateInstance
+    Ncsd2_DeleteInstance

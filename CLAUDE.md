@@ -13,8 +13,34 @@ MeeGo Harmattan (`F:\opt\projects\sup`); the UI comes from the official WhatsApp
 — structure, threads, the core seam, data, UI sources, localization, build, code rules, phases.
 It is the source of truth; when code and spec disagree, fix one of them in the same change.
 
-**Status:** spec only. No code yet. Next step: the implementation plan (phase 0 — skeleton and
-on-device checks, spec §15/§16).
+**Status:** skeleton. The solution builds end to end: SupCore.dll (baileys-cpp linked in whole,
+answering Sup's `Hello` with `Reply` + `State`) and sqlite3.dll through llvm-mingw, the app through
+MSBuild 12, the core packaged into the appx. Nothing of Sup's logic is ported yet. Next: phase 0's
+on-device checks (spec §15/§16), then phase 1.
+
+## Build
+
+```sh
+git submodule update --init --recursive --depth 1
+
+# Everything (the solution builds SupCore first: a dependency in Sup.sln)
+MSBUILD="C:/Program Files (x86)/MSBuild/12.0/Bin/MSBuild.exe"
+"$MSBUILD" Sup.sln -p:Configuration=Debug -p:Platform=ARM     # or Platform=Win32 (emulator)
+
+# The core alone
+SupCore/build.cmd ARM Debug        # -> SupCore/out/ARM/Debug: SupCore.dll/.lib, sqlite3.dll/.lib, cacert.pem
+SupCore/build.cmd ARM Debug clean
+```
+
+- `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
+  in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`.
+- `build.cmd` configures once into `SupCore/out/<Platform>/<Config>/build` (CMake + Ninja from
+  `C:\msys64\ucrt64\bin`, llvm-mingw from `C:\tools\llvm-mingw-20261006-msvcrt-x86_64`;
+  `CMAKE`, `NINJA`, `LLVM_MINGW` override). Delete that folder after changing CMake options.
+- Import libraries for MSVC are made by `llvm-dlltool` from the `.def` lld writes (`import_lib()`
+  in `SupCore/CMakeLists.txt`); every image goes through `phone_link()` + `check_imports.py`
+  (`build/toolchain/phone.cmake`).
+- The first build compiles protoc (host), protobuf, zlib, mbedTLS and baileys-cpp: minutes.
 
 ## Shape (spec §3)
 

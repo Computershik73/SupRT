@@ -1,0 +1,6 @@
+LIBRARY windows.phone.notification.management.proxyStub.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

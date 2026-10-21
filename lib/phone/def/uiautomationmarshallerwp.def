@@ -1,0 +1,6 @@
+LIBRARY UIAutomationMarshallerWP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

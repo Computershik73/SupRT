@@ -1,0 +1,23 @@
+LIBRARY Winscard.dll
+EXPORTS
+    SCardAccessStartedEvent
+    SCardBeginTransaction
+    SCardCancel
+    SCardConnectW
+    SCardDisconnect
+    SCardEndTransaction
+    SCardEstablishContext
+    SCardFreeMemory
+    SCardGetCardTypeProviderNameW
+    SCardGetDeviceTypeIdW
+    SCardGetStatusChangeW
+    SCardGetVscChannel
+    SCardListCardsW
+    SCardListReadersW
+    SCardReconnect
+    SCardReleaseContext
+    SCardReleaseStartedEvent
+    SCardTransmit
+    g_rgSCardRawPci
+    g_rgSCardT0Pci
+    g_rgSCardT1Pci

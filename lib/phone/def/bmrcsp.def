@@ -1,0 +1,4 @@
+LIBRARY bmrcsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

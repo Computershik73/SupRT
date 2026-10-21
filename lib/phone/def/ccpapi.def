@@ -1,0 +1,6 @@
+LIBRARY ccpapi.dll
+EXPORTS
+    ChannelGetCommand
+    ChannelInsertCommand
+    CommandChannelListen
+    CommandChannelStopListening

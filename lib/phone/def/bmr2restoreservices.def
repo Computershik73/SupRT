@@ -1,0 +1,4 @@
+LIBRARY Bmr2RestoreServices.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

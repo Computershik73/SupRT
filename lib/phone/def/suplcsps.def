@@ -1,0 +1,4 @@
+LIBRARY SuplCsps.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,6 @@
+LIBRARY VisualSearchCM.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

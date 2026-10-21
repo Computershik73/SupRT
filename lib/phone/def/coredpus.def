@@ -1,0 +1,4 @@
+LIBRARY coredpus.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

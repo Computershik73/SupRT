@@ -1,0 +1,12 @@
+LIBRARY mvdatastore.dll
+EXPORTS
+    CleanupStorage
+    DllCanUnloadNow
+    DllGetClassObject
+    MvBackupUserData
+    MvDsGetInfoFromMcc
+    MvEraseUserData
+    MvGetMccFromGeoId
+    MvQueueFileForBackup
+    MvRestoreUserData
+    ValidateMnc

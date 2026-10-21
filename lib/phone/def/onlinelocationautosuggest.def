@@ -1,0 +1,4 @@
+LIBRARY OnlineLocationAutosuggest.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

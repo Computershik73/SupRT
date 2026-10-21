@@ -1,0 +1,9 @@
+LIBRARY enterpriseresourcemanager.dll
+EXPORTS
+    EnterpriseResourceManagerStore_CloseResourceHandle
+    EnterpriseResourceManagerStore_DeleteCurrentResource
+    EnterpriseResourceManagerStore_DeleteResource
+    EnterpriseResourceManagerStore_FindFirstResource
+    EnterpriseResourceManagerStore_FindNextResource
+    EnterpriseResourceManagerStore_IsNodePathAllowed
+    EnterpriseResourceManagerStore_WriteResourceNodePath

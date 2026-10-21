@@ -1,0 +1,4 @@
+LIBRARY AUDIOENDPOINTBUILDER.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

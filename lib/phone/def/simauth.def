@@ -1,0 +1,5 @@
+LIBRARY SIMAUTH.DLL
+EXPORTS
+    EapPeerFreeErrorMemory
+    EapPeerFreeMemory
+    EapPeerGetInfo

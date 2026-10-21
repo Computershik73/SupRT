@@ -1,0 +1,7 @@
+LIBRARY pacmanserver.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    PackageManagerInitialize
+    ServiceMain
+    SvchostPushServiceGlobals

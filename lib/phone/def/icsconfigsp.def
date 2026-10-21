@@ -1,0 +1,5 @@
+LIBRARY IcsConfigSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

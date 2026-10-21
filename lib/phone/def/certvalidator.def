@@ -1,0 +1,4 @@
+LIBRARY certvalidator.dll
+EXPORTS
+    IsServerCertChainTrusted
+    IsServerCertTrusted

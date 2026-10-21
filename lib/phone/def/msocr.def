@@ -1,0 +1,4 @@
+LIBRARY MsOcr.dll
+EXPORTS
+    ?CreateOcrEngine@@YAJPBDPAPAVOCREngine@@@Z
+    ?ReleaseOcrEngine@@YAXPAVOCREngine@@@Z

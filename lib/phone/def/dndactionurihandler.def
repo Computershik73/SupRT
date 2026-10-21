@@ -1,0 +1,6 @@
+LIBRARY DNDActionUriHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

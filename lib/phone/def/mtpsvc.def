@@ -1,0 +1,4 @@
+LIBRARY MtpSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

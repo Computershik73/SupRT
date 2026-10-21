@@ -1,0 +1,12 @@
+LIBRARY UserDataModelClient.dll
+EXPORTS
+    DoesCallHistoryItemMatchFilter
+    StringToUdmObjectId
+    UdmAreCallEventsEqual
+    UdmCancelAsyncTask
+    UdmCreateDataSession
+    UdmCreateSyncCallbackHandler
+    UdmDebugModifyNotifyState
+    UdmFreeCallHistoryItemSet
+    UdmGetPOOMListener
+    UdmObjectIdToString

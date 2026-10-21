@@ -1,0 +1,21 @@
+LIBRARY NxpNfcDriver.dll
+EXPORTS
+    CloseDevice
+    DeviceGetManufacturerData
+    DiagnoseDevice
+    InitializeDriver
+    OpenDevice
+    ProximityCloseHandle
+    ProximityDisable
+    ProximityEnable
+    ProximityGetMaxMessageBytes
+    ProximityGetTransmissionRateKilobytesPerSecond
+    ProximityPublishMessage
+    ProximitySubscribeForMessage
+    SecureElementDeinitEnum
+    SecureElementEnumNext
+    SecureElementInitEnum
+    SecureElementSetCardEmulationMode
+    SecureElementSubscribeForEvent
+    SecureElementUnsubscribeForEvent
+    UninitializeDriver

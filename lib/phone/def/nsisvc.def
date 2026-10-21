@@ -1,0 +1,4 @@
+LIBRARY NSISVC.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

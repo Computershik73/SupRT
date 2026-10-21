@@ -1,0 +1,4 @@
+LIBRARY UIXSpeech.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

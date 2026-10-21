@@ -1,0 +1,4 @@
+LIBRARY BthavctpSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

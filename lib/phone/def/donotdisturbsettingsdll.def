@@ -1,0 +1,4 @@
+LIBRARY DoNotDisturbSettingsDll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,3 @@
+LIBRARY CompServer.dll
+EXPORTS
+    InitializeCompositor

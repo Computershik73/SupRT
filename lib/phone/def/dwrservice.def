@@ -1,0 +1,3 @@
+LIBRARY DwrService.dll
+EXPORTS
+    GET_SVC

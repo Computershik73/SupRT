@@ -1,0 +1,6 @@
+LIBRARY CommsActionUriHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

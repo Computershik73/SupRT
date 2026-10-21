@@ -1,0 +1,5 @@
+LIBRARY bnsaimproxy.dll
+EXPORTS
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

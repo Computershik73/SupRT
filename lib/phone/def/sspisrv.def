@@ -1,0 +1,4 @@
+LIBRARY SSPISRV.DLL
+EXPORTS
+    SspiSrvClientCallback
+    SspiSrvInitialize

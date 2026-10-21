@@ -1,0 +1,3 @@
+LIBRARY DlnaPluginSvc.dll
+EXPORTS
+    GET_SVC

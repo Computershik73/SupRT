@@ -1,0 +1,4 @@
+LIBRARY AssignedAccessCsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

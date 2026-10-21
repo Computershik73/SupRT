@@ -1,0 +1,4 @@
+LIBRARY OPCSERVICES.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

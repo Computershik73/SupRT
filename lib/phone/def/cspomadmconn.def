@@ -1,0 +1,7 @@
+LIBRARY CspOmadmConn.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

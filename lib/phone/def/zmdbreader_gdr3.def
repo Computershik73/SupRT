@@ -1,0 +1,4 @@
+LIBRARY zmdbreader_gdr3.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

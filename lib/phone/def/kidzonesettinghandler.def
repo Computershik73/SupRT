@@ -1,0 +1,4 @@
+LIBRARY KidZoneSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

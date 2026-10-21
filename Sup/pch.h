@@ -1,0 +1,22 @@
+//
+// pch.h
+// The precompiled header of the C++/CX translation units. Data/ and Shared/
+// compile without it (CompileAsWinRT=false, spec §12.1).
+//
+
+#pragma once
+
+#include <collection.h>
+#include <ppltasks.h>
+
+#include <stdint.h>
+
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "Common\NavigationHelper.h"
+#include "Common\SuspensionManager.h"
+
+#include "App.xaml.h"

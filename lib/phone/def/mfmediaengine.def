@@ -1,0 +1,5 @@
+LIBRARY MFMEDIAENGINE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

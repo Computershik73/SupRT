@@ -1,0 +1,8 @@
+LIBRARY PCPKSP.DLL
+EXPORTS
+    DllInstall
+    DllMain
+    DllUnregisterServer
+    GetAsymmetricEncryptionInterface
+    GetKeyStorageInterface
+    GetRngInterface

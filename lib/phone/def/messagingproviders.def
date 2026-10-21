@@ -1,0 +1,18 @@
+LIBRARY MessagingProviders.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    FormatMessageHelper
+    GetCellMessagingHelper
+    GetCellularApiHelper
+    GetPresence
+    GetPresenceEx
+    InitMessagingProviderModule
+    IsAddressFoundInCollection
+    IsAddressFoundInCollectionAndGetContactType
+    IsMmsMessage
+    IsOfflinePresence
+    IsSingleSlot
+    Messaging_RestorePresence
+    Messaging_SerializeDraftMessage
+    UnInitMessagingProviderModule

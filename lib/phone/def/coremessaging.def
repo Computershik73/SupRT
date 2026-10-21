@@ -1,0 +1,19 @@
+LIBRARY CoreMessaging.dll
+EXPORTS
+    CoreUIConfigureTestHost
+    CoreUICreate
+    CoreUICreateAnonymousStream
+    CoreUICreateClientWindowIDManager
+    CoreUICreateSystemWindowIDManager
+    CoreUICreateWindowValidator
+    CoreUIFailFastOOM
+    CoreUIOpenExisting
+    MinUserGetPointerDeviceMaxInputs
+    MinUserGetPointerDeviceProperties
+    MinUserInputInitialize
+    MinUserNotifyGlobalHandleAllocated
+    MinUserNotifyGlobalHandleFreed
+    MinUserRegisterPointerInputTarget
+    MinUserUnregisterPointerInputTarget
+    ServiceMain
+    SvchostPushServiceGlobals

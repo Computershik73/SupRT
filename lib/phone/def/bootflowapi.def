@@ -1,0 +1,6 @@
+LIBRARY BootFlowAPI.dll
+EXPORTS
+    BfGetGlobal
+    BfGetScenario
+    BfSetGlobal
+    BfSetScenario

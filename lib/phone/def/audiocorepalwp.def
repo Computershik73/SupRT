@@ -1,0 +1,14 @@
+LIBRARY AudiocorePalWp.dll
+EXPORTS
+    ActivateAudioInterfacePal
+    CreateCameraSoundPlaybackWrapper
+    GetDefaultEndpointForCategory
+    IsAudioPlayerSupported
+    IsEndpointDeterminedByCategory
+    IsHardwareResourceManagedByAudioClient
+    IsMuxSelectionSupported
+    IsProtectedAudioOffloadSupported
+    IsUsingActivateAudioInterfacePal
+    LaunchAudioEffectsSettings
+    RegisterForCategoryEndpointChangeNotification
+    UnregisterForCategoryEndpointChangeNotification

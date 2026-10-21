@@ -1,0 +1,4 @@
+LIBRARY BROWSERSETTINGSYNC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

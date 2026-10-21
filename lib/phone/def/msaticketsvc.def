@@ -1,0 +1,4 @@
+LIBRARY MSATicketSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

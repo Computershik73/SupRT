@@ -1,0 +1,4 @@
+LIBRARY NxpPN544c3Fw.dll
+EXPORTS
+    GetFwImage
+    GetFwVer

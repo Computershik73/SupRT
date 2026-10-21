@@ -1,0 +1,3 @@
+LIBRARY LCBarcSvc.dll
+EXPORTS
+    GET_SVC

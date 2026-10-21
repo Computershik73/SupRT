@@ -1,0 +1,4 @@
+LIBRARY FBProv.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,27 @@
+LIBRARY CoreUIComponents.dll
+EXPORTS
+    CoreUIClientCreate
+    CoreUIClientTestCreate
+    CoreUIConfigureTestHost
+    CoreUICreateICoreWindowFactory
+    CoreUIFactoryCreate
+    CoreUIServerCreate
+    CoreUIServerTestCreate
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    MinUserGetPointerDeviceMaxInputs
+    MinUserGetPointerDeviceProperties
+    MinUserInputInitialize
+    MinUserNotifyGlobalHandleAllocated
+    MinUserNotifyGlobalHandleFreed
+    MinUserRegisterPointerInputTarget
+    MinUserUnregisterPointerInputTarget
+    MsgBlobCreateShared
+    MsgBlobCreateStack
+    MsgBufferShare
+    MsgRelease
+    MsgStringCreateShared
+    MsgStringCreateStack
+    ServiceMain
+    SvchostPushServiceGlobals

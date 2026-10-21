@@ -1,0 +1,5 @@
+LIBRARY PROXIMITYCOMMON.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    GetProxyDllInfo

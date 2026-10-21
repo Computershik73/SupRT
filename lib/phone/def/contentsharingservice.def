@@ -1,0 +1,4 @@
+LIBRARY ContentSharingService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

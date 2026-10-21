@@ -1,0 +1,6 @@
+LIBRARY RoomsApp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

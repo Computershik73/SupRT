@@ -1,0 +1,5 @@
+LIBRARY qcimssrc8974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY NRPSRV.DLL
+EXPORTS
+    NrpStartRpcServer
+    NrpStopRpcServer

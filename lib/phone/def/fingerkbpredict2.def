@@ -1,0 +1,4 @@
+LIBRARY fingerkbpredict2.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

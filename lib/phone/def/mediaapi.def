@@ -1,0 +1,7 @@
+LIBRARY MediaApi.dll
+EXPORTS
+    MediaApi_AddPlayHistory
+    MediaApi_DeleteSong
+    MediaApi_GetMediaType
+    MediaApi_SaveSong
+    MediaApi_SaveSongDS

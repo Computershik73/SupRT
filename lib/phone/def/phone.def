@@ -1,0 +1,4 @@
+LIBRARY Phone.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

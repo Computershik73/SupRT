@@ -1,0 +1,7 @@
+LIBRARY SyncPlugin.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    GetSyncPluginSettingsUri
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

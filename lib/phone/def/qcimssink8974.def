@@ -1,0 +1,5 @@
+LIBRARY qcimssink8974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

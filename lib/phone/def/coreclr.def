@@ -1,0 +1,4 @@
+LIBRARY CORECLR.DLL
+EXPORTS
+    GetCLRRuntimeHost
+    g_CLREngineMetrics

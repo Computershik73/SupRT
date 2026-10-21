@@ -1,0 +1,4 @@
+LIBRARY prauthproviders.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

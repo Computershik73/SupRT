@@ -1,0 +1,7 @@
+LIBRARY RASMANS.DLL
+EXPORTS
+    ServiceMain
+    ServiceRequestInProcess
+    SetEntryDialParams
+    VpnProfileMatchingNrpt
+    VpnProfileNrptHasExemptions

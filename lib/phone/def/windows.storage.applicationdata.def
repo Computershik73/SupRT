@@ -1,0 +1,6 @@
+LIBRARY WINDOWS.STORAGE.APPLICATIONDATA.DLL
+EXPORTS
+    CleanupTemporaryState
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

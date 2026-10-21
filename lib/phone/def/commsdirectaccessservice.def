@@ -1,0 +1,4 @@
+LIBRARY CommsDirectAccessService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,3 @@
+LIBRARY RulesService.dll
+EXPORTS
+    GetRulesServiceMgr

@@ -1,0 +1,9 @@
+LIBRARY PhotosServiceClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    PhotosServiceApi_CreatePhotosServiceFileLock
+    PhotosServiceApi_OnAddPhotoToSpecialFolder
+    PhotosServiceApi_OnDeletePhoto
+    PhotosServiceApi_OnEditPhotoInSpecialFolder

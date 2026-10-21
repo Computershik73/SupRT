@@ -1,0 +1,14 @@
+LIBRARY WINDOWS.UI.XAML.DLL
+EXPORTS
+    CreateString
+    CreateXamlUIPresenter
+    DeleteString
+    DisableDeferredInvoke
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllMain
+    FreeBinaryGenericXaml
+    GenerateBinaryGenericXaml
+    GetDependencyObjectAddress
+    GetStringLen
+    GetStringRawBuffer

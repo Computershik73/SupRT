@@ -1,0 +1,7 @@
+LIBRARY bthelpersvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    GetProxyDllInfo
+    InitializeBtHelperSvc
+    UninitializeBtHelperSvc

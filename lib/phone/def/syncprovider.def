@@ -1,0 +1,13 @@
+LIBRARY SyncProvider.dll
+EXPORTS
+    AccountsMgmtAdviseAccount
+    AccountsMgmtCreateAccount
+    AccountsMgmtDeleteAccount
+    AccountsMgmtEnumAccounts
+    AccountsMgmtGetNotifications
+    AccountsMgmtQueryAccountProperties
+    AccountsMgmtSaveAccountProperties
+    AccountsMgmtSyncAccount
+    AccountsMgmtUnadviseAccount
+    DllCanUnloadNow
+    DllGetClassObject

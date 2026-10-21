@@ -1,0 +1,4 @@
+LIBRARY keylocklap.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

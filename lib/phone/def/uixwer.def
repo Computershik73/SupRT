@@ -1,0 +1,4 @@
+LIBRARY uixwer.dll
+EXPORTS
+    OutOfProcessExceptionEventCallback
+    OutOfProcessExceptionEventSignatureCallback

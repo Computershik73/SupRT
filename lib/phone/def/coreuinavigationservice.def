@@ -1,0 +1,4 @@
+LIBRARY CoreUINavigationService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

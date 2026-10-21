@@ -1,0 +1,4 @@
+LIBRARY napdefnodeprocessor.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

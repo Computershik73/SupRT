@@ -620,20 +620,26 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 
 ## 10. Сборка
 
-- `Sup.sln`, платформы `ARM` и `x86`, конфигурации Debug/Release. Проекты:
+- `Sup.sln`, платформы `ARM` и `Win32` (эмулятор; как в `CPPExample.sln`),
+  конфигурации Debug/Release. Проекты:
   - **`Sup`** — `Sup.vcxproj`, `ApplicationType=Windows Phone`, `8.1`,
     `v120_wp81`, как `CPPExample.vcxproj` (те же `ItemGroup`, `/bigobj`,
     `DisableSpecificWarnings 4453;28204`, PCH через `pch.cpp`). Добавлено:
     include `..\Shared`, линковка `SupCore.lib`, `sqlite3.lib` из
-    `SupCore\out\$(Platform)` и `lib\appimports\$(Platform)\*.lib`, DLL —
+    `SupCore\out\$(Platform)\$(Configuration)` и `lib\appimports\$(Platform)\*.lib`, DLL —
     содержимым пакета (`DeploymentContent`), `Assets\cacert.pem`;
     пост-сборка — `check_imports.py` на `Sup.exe`. Зависит от `SupCore`.
-  - **`SupCore`** — Makefile-проект, `SupCore\build.cmd <arch> <config>`:
+  - **`SupCore`** — Makefile-проект, `SupCore\build.cmd <ARM|Win32> <Debug|Release>`:
     CMake + Ninja + llvm-mingw (`armv7-w64-mingw32` / `i686-w64-mingw32`),
     `-static` (libc++, libunwind, winpthreads внутри DLL), рантайм —
     `msvcrt.dll` телефона, `phone_link()` + `check_imports.py` для обеих DLL.
-    Import-библиотеки для MSVC — `llvm-dlltool` из `SupCore.def` /
-    `sqlite3.def` (на x86 — с `-k`).
+    У настольного Makefile-проекта есть только `Win32`, поэтому платформа
+    телефона — в имени конфигурации (`Debug-ARM`, `Debug-x86`…), `Sup.sln`
+    сопоставляет; порядок сборки — зависимость в решении, не
+    `ProjectReference`. Import-библиотеки для MSVC — `llvm-dlltool` из `.def`,
+    который пишет lld (`-Wl,--output-def`); все экспорты `__cdecl`, поэтому на
+    x86 `-k` не нужен. DWARF выносится в `<образ>.debug` рядом (VS его не
+    читает, в пакет не идёт).
   - MSBuild 12: без `NormalizeDirectory` и `Update=`/`Remove=` (VS2015+).
 - Манифест: `Identity Name` и `PhoneProductId` — новый GUID, `DisplayName`
   «Sup», `OSMinVersion` 6.3.1 (как шаблон); возможности v1 —

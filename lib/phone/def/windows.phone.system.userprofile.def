@@ -1,0 +1,5 @@
+LIBRARY Windows.Phone.System.UserProfile.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

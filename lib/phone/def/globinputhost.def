@@ -1,0 +1,16 @@
+LIBRARY globinputhost.dll
+EXPORTS
+    WGIEnsureLanguageProfileExists
+    WGIGetCompatibleInputMethodsForLanguage
+    WGIGetCurrentInputLanguage
+    WGIGetDefaultInputMethodForLanguage
+    WGIGetInputMethodDescription
+    WGIGetInputMethodProperties
+    WGIGetInputMethodTileName
+    WGIIsImeInputMethod
+    WGIIsImeScript
+    WGIIsImmersiveInputMethod
+    WGIIsTouchEnabledInputMethod
+    WGITransformInputMethodsForLanguage
+    WGITransformInputMethodsForLanguageId
+    WGIUpdateGlobalSpellerKey

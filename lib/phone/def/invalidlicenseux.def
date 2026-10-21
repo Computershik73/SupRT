@@ -1,0 +1,6 @@
+LIBRARY InvalidLicenseUX.dll
+EXPORTS
+    BuyFunc
+    LicenseInvalidDialog
+    ReviewFunc
+    UninstallFunc

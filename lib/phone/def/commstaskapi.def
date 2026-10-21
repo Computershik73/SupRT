@@ -1,0 +1,27 @@
+LIBRARY CommsTaskApi.dll
+EXPORTS
+    AppendPropertyBagAsQueryString
+    CreateChooseEmailPropertyOfExistingPerson
+    GetCoreWindowForCurrentThread
+    GetNavigationClientPhone
+    InsertBoolInToPropertyBag
+    InsertInt32InToPropertyBag
+    InsertStringIntoPropertyBag
+    LaunchCalendarAddAppointmentAsChild
+    LaunchCalendarViewAsSession
+    LaunchChildTask
+    LaunchChildTaskViaNavigationClientPhone
+    LaunchDeviceContactAsChild
+    LaunchDeviceContactAsSession
+    LaunchMapsSettingsAsSession
+    LaunchMessagingSettingsAsChild
+    LaunchSession
+    LaunchSessionViaNavigationClientPhone
+    LaunchSessionWithParametersInUri
+    LaunchSmsComposeAsChild
+    LaunchTodosAsSession
+    LaunchUnsavedEmailAsChild
+    LaunchUnsavedEmailAsSession
+    MailDisplayConversation
+    MailDisplayMessage
+    ShareContent

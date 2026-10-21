@@ -1,0 +1,5 @@
+LIBRARY PreAuthz.dll
+EXPORTS
+    AddTrustedExecutable
+    AddTrustedExecutableFromCatalog
+    AddTrustedPreInstalledExecutable

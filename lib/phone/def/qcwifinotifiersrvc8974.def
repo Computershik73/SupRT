@@ -1,0 +1,4 @@
+LIBRARY qcwifinotifiersrvc8974.dll
+EXPORTS
+    HandlerEx
+    ServiceMain

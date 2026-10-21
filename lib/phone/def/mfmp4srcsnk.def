@@ -1,0 +1,4 @@
+LIBRARY MFMP4SRCSNK.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

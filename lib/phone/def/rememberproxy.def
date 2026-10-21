@@ -1,0 +1,4 @@
+LIBRARY RememberProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

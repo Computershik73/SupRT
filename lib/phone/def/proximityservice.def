@@ -1,0 +1,7 @@
+LIBRARY PROXIMITYSERVICE.DLL
+EXPORTS
+    CleanupProximityService
+    GetProximityClientCount
+    InitProximityService
+    InitProximityServiceEx
+    SessionChangedEvent

@@ -1,0 +1,4 @@
+LIBRARY WPTimeSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

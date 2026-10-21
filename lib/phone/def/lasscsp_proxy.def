@@ -1,0 +1,15 @@
+LIBRARY lasscsp_proxy.dll
+EXPORTS
+    CloseChannelByProxy
+    CommitCSPTransaction
+    DllMain
+    GetAEConfig
+    GetAEState
+    GetLAPCustomConfig
+    RemoteLock
+    RenewChannelByProxy
+    ResetPin
+    RollbackCSPTransaction
+    SetAEConfig
+    SetLAPCustomConfig
+    StartCSPTransaction

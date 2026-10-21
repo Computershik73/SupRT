@@ -1,0 +1,4 @@
+LIBRARY Photos.Shared.dll
+EXPORTS
+    CleanupStorage
+    DllGetClassObject

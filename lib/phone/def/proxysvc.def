@@ -1,0 +1,4 @@
+LIBRARY ProxySvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,13 @@
+LIBRARY wehsvcapi.dll
+EXPORTS
+    WEHBfGetUpdateImageSrc
+    WEHBfSetScenario
+    WEHSvcApplyLockdownProfile
+    WEHSvcBackupEnterprisePersistedData
+    WEHSvcDeleteEnterprisePersistedBackupData
+    WEHSvcDeleteFile
+    WEHSvcIsEnterprisePersistedBackupDataExist
+    WEHSvcResetPhone
+    WEHSvcRestoreEnterprisePersistedData
+    WEHSvcSMBDownloadFile
+    WEHSvcSignalStartReady

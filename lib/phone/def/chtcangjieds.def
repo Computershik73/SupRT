@@ -1,0 +1,4 @@
+LIBRARY ChtCangjieDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

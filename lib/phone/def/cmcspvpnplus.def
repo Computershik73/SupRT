@@ -1,0 +1,6 @@
+LIBRARY CmCspVpnPlus.dll
+EXPORTS
+    CmCspVpnPlusInitialize
+    CmCspVpnPlusRpcInitialize
+    CmCspVpnPlusRpcUninitialize
+    CmCspVpnPlusUninitialize

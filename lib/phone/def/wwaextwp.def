@@ -1,0 +1,11 @@
+LIBRARY WwaExtWp.dll
+EXPORTS
+    CheckAllowDiagnosticsMode
+    DetermineCurrentDisplayRotationAngle
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    ProcessDisplayRotation
+    SetPhoneWerParameters
+    WWABehaviorEnabled

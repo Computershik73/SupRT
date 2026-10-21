@@ -1,0 +1,4 @@
+LIBRARY dcompm.dll
+EXPORTS
+    DCompositionCreateDevice
+    DCompositionSetKernelConnection

@@ -1,0 +1,6 @@
+LIBRARY mtf.dll
+EXPORTS
+    CreateInputTypeAttributes
+    CreateThreadMgr
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,5 @@
+LIBRARY VideoSinkOTA.dll
+EXPORTS
+    DllMain
+    MFVideoSinkCreateVideoOTA
+    VerifyApolloGenerationDisplayDriver

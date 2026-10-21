@@ -1,0 +1,3 @@
+LIBRARY KBDPL1.DLL
+EXPORTS
+    KbdLayerDescriptor

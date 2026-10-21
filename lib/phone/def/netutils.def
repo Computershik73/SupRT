@@ -1,0 +1,24 @@
+LIBRARY NETUTILS.DLL
+EXPORTS
+    NetApiBufferAllocate
+    NetApiBufferFree
+    NetApiBufferReallocate
+    NetApiBufferSize
+    NetRemoteComputerSupports
+    NetapipBufferAllocate
+    NetpIsComputerNameValid
+    NetpIsDomainNameValid
+    NetpIsGroupNameValid
+    NetpIsRemote
+    NetpIsRemoteNameValid
+    NetpIsShareNameValid
+    NetpIsUncComputerNameValid
+    NetpIsUserNameValid
+    NetpwListCanonicalize
+    NetpwListTraverse
+    NetpwNameCanonicalize
+    NetpwNameCompare
+    NetpwNameValidate
+    NetpwPathCanonicalize
+    NetpwPathCompare
+    NetpwPathType

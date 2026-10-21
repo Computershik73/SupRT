@@ -1,0 +1,17 @@
+LIBRARY ActionUriDll.dll
+EXPORTS
+    ActionUriChecker_CreateInstance
+    CloseDataFile
+    CreateSPVImageDataWriterInstance
+    ExtractUrlParam
+    FreeSPVImageDataWriter
+    GetFilePath
+    HostedTargetNavArgs_CreateInstance
+    InvokeActionUri
+    IsValidPhotoUrl
+    LaunchHostedSurface
+    PreProcessNavigateURL
+    SetUrlParam
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    WriteImageEntry

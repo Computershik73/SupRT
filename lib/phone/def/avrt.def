@@ -1,0 +1,16 @@
+LIBRARY AVRT.DLL
+EXPORTS
+    AvQuerySystemResponsiveness
+    AvRevertMmThreadCharacteristics
+    AvRtCreateThreadOrderingGroup
+    AvRtCreateThreadOrderingGroupExA
+    AvRtCreateThreadOrderingGroupExW
+    AvRtDeleteThreadOrderingGroup
+    AvRtJoinThreadOrderingGroup
+    AvRtLeaveThreadOrderingGroup
+    AvRtWaitOnThreadOrderingGroup
+    AvSetMmMaxThreadCharacteristicsA
+    AvSetMmMaxThreadCharacteristicsW
+    AvSetMmThreadCharacteristicsA
+    AvSetMmThreadCharacteristicsW
+    AvSetMmThreadPriority

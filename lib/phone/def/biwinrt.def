@@ -1,0 +1,6 @@
+LIBRARY BIWINRT.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain

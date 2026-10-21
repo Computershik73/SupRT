@@ -1,0 +1,7 @@
+LIBRARY CaptureNote.dll
+EXPORTS
+    CreateCaptureNoteResultCreator
+    DllGetClassObject
+    GetContentCreator
+    ParseCaptureNoteResult
+    ParseCapturedContent

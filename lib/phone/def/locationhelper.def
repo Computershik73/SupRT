@@ -1,0 +1,12 @@
+LIBRARY LocationHelper.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetLocationHelper
+    LocationHelper_AcquireLocation
+    LocationHelper_Cancel
+    LocationHelper_GetLocationInfo
+    LocationHelper_GetWaitHandle
+    LocationHelper_IsLocationAcquired

@@ -1,0 +1,21 @@
+LIBRARY qcdiaglogging8974.dll
+EXPORTS
+    msg_send
+    msg_send_1
+    msg_send_2
+    msg_send_3
+    msg_send_var
+    msg_sprintf
+    qcdiag_log_alloc_ext
+    qcdiag_log_commit_ext
+    qcdiag_log_free_ext
+    qcdiag_log_get_code
+    qcdiag_log_get_length
+    qcdiag_log_set_code_ext
+    qcdiag_log_set_length_ext
+    qcdiag_log_set_timestamp_ext
+    qcdiag_log_shorten_ext
+    qcdiag_log_status
+    qcdiag_log_submit_ext
+    qcdiaglogging_deinit
+    qcdiaglogging_init

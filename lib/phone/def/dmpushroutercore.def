@@ -1,0 +1,7 @@
+LIBRARY dmpushroutercore.dll
+EXPORTS
+    InitializePushRouter
+    RegisterRPCInterface
+    ShutDownPushRouter
+    ShutDownPushRouterSynchronously
+    UnregisterRPCInterface

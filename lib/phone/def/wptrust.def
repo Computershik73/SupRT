@@ -1,0 +1,24 @@
+LIBRARY WPTrust.dll
+EXPORTS
+    P7x_AppXSIPGetSignedDataMsg
+    P7x_AppXSIPVerifyIndirectData
+    PE_CryptSIPGetSignedDataMsg
+    PE_CryptSIPVerifyIndirectData
+    SV_AuthenticateAppXSignatureFile
+    SV_AuthenticateCatalogSignedFile
+    SV_AuthenticateEmbeddedSignedFile
+    SV_AuthenticateEmbeddedSignedFileEx
+    SV_AuthenticateV2HashTagCatalogSignedFile
+    SV_AuthenticateXAPFile
+    SV_CalculateFileHashTag
+    SV_DeallocateSignedFileInfoMember
+    SV_VerifyCatalogHashes
+    SV_VerifyFileCatalogHashes
+    WPTrustCertificateTrust
+    WPTrustLoadSignature
+    XAP_CryptSIPCreateIndirectData
+    XAP_CryptSIPGetSignedDataMsg
+    XAP_CryptSIPPutSignedDataMsg
+    XAP_CryptSIPRemoveSignedDataMsg
+    XAP_CryptSIPVerifyIndirectData
+    XAP_IsFileSupportedName

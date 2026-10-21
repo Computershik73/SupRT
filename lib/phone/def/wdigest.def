@@ -1,0 +1,11 @@
+LIBRARY WDIGEST.DLL
+EXPORTS
+    CredentialUpdateFree
+    CredentialUpdateNotify
+    CredentialUpdateRegister
+    SpInitialize
+    SpInstanceInit
+    SpLsaModeInitialize
+    SpUserModeInitialize
+    SsiCredentialsUpdateFree
+    SsiCredentialsUpdateNotify

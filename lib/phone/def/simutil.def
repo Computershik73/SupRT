@@ -1,0 +1,4 @@
+LIBRARY SIMUtil.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

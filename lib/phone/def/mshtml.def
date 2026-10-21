@@ -1,0 +1,7 @@
+LIBRARY MSHTML.DLL
+EXPORTS
+    CreateCoreWebView
+    DllCanUnloadNow
+    DllEnumClassObjects
+    DllGetClassObject
+    GetWebPlatformObject

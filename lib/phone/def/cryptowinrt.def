@@ -1,0 +1,5 @@
+LIBRARY CRYPTOWINRT.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

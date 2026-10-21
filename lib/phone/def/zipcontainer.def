@@ -1,0 +1,6 @@
+LIBRARY ZipContainer.dll
+EXPORTS
+    CreateFileStream
+    ZipContainerCreateArchiveOnFile
+    ZipContainerInitialize
+    ZipContainerUninitialize

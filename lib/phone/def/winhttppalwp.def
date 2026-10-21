@@ -1,0 +1,15 @@
+LIBRARY WinhttpPalWp.dll
+EXPORTS
+    WinHttpPalAcquireNextInterface
+    WinHttpPalAcquireNextInterfaceAsync
+    WinHttpPalCancelRequest
+    WinHttpPalCreateCmSessionReference
+    WinHttpPalCreateRequestCtx
+    WinHttpPalDllInit
+    WinHttpPalDllUnload
+    WinHttpPalFreeProxyInfo
+    WinHttpPalFreeRequestCtx
+    WinHttpPalGetProxyCreds
+    WinHttpPalGetProxyForCurrentInterface
+    WinHttpPalIsImplemented
+    WinHttpPalOnSendRequestComplete

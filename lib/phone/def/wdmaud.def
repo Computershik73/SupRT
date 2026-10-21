@@ -1,0 +1,5 @@
+LIBRARY WDMAUD.DLL
+EXPORTS
+    DriverProc
+    widMessage
+    wodMessage

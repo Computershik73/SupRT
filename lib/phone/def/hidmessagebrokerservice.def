@@ -1,0 +1,5 @@
+LIBRARY HidMessageBrokerService.dll
+EXPORTS
+    HMBRegisterService
+    HMBRemoveService
+    HMBSendMessage

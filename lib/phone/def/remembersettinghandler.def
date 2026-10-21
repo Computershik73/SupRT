@@ -1,0 +1,4 @@
+LIBRARY RememberSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

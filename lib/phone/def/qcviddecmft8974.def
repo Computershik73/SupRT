@@ -1,0 +1,6 @@
+LIBRARY qcviddecmft8974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

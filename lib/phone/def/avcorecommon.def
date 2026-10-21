@@ -1,0 +1,5 @@
+LIBRARY AVCoreCommon.dll
+EXPORTS
+    CreateAudioEndpointMonitor
+    DllCanUnloadNow
+    DllMain

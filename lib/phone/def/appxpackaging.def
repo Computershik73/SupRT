@@ -1,0 +1,4 @@
+LIBRARY APPXPACKAGING.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

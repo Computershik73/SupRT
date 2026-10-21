@@ -1,0 +1,27 @@
+LIBRARY BI.DLL
+EXPORTS
+    BiActivateDeferredWorkItem
+    BiActivateInBackground
+    BiActivateWorkItem
+    BiAssociateActivationProxy
+    BiAssociateApplicationExtensionClass
+    BiCancelWorkItem
+    BiCancelWorkItemEx
+    BiCreateEvent
+    BiCreateEventForPackageName
+    BiDeleteEvent
+    BiDisassociateWorkItem
+    BiDiscardPendingActivations
+    BiEnumerateBrokeredEvents
+    BiEnumerateUserSessions
+    BiEnumerateWorkItemsForPackageName
+    BiFreeMemory
+    BiQueryBrokeredEvent
+    BiQuerySystemStateBroadcastChannels
+    BiQueryUserSession
+    BiQueryWorkItem
+    BiSignalEvent
+    BiSignalMultipleEvents
+    BiSignalTriggerEvent
+    BiUpdateEventFlags
+    BiUpdateEventInformation

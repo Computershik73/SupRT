@@ -1,0 +1,21 @@
+LIBRARY UIAutomationCore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    UiaClientsAreListening
+    UiaCreateIAutomationInstance
+    UiaDisconnectAllProviders
+    UiaDisconnectProvider
+    UiaGetReservedMixedAttributeValue
+    UiaGetReservedNotSupportedValue
+    UiaHostProviderFromHwnd
+    UiaLookupId
+    UiaProviderFromIAccessible
+    UiaRaiseAsyncContentLoadedEvent
+    UiaRaiseAutomationEvent
+    UiaRaiseAutomationPropertyChangedEvent
+    UiaRaiseStructureChangedEvent
+    UiaRaiseTextEditTextChangedEvent
+    UiaReturnRawElementProvider

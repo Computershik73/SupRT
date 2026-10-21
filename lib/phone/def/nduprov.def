@@ -1,0 +1,4 @@
+LIBRARY NDUPROV.DLL
+EXPORTS
+    SruInitializeProvider
+    SruUninitializeProvider

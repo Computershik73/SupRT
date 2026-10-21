@@ -1,0 +1,4 @@
+LIBRARY CmService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,7 @@
+LIBRARY Windows.System.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

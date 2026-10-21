@@ -1,0 +1,4 @@
+LIBRARY Bmr2SettingMonitorSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

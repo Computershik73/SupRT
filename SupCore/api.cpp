@@ -1,0 +1,73 @@
+// The exports of SupCore.dll (Shared/sup_core.h). Each catches everything:
+// nothing C++ - no exception, no type, no allocation - crosses the DLL; a
+// failure is a code.
+
+#include <exception>
+#include <filesystem>
+#include <memory>
+#include <new>
+
+#include "host/corehost.h"
+#include "sup_core.h"
+
+struct sup_core {
+    std::unique_ptr<sup::host::CoreHost> host;
+};
+
+extern "C" {
+
+SUP_API unsigned SUP_CALL sup_core_abi(void)
+{
+    return SUP_CORE_ABI_VERSION;
+}
+
+SUP_API int SUP_CALL sup_core_open(const sup_core_config *config, sup_frame_fn fn, void *ctx,
+                                   sup_core **out)
+{
+    if (!out)
+        return SUP_E_ARG;
+    *out = nullptr;
+    if (!config || !fn || !config->data_dir)
+        return SUP_E_ARG;
+    if (config->size < sizeof(sup_core_config))
+        return SUP_E_ABI;
+    try {
+        sup::host::CoreConfig c;
+        c.dataDir = config->data_dir;
+        if (config->ca_file)
+            c.caFile = config->ca_file;
+        if (config->log_categories)
+            c.logCategories = config->log_categories;
+        std::error_code ec;
+        std::filesystem::create_directories(c.dataDir, ec);
+        if (ec)
+            return SUP_E_IO;
+        auto core = std::make_unique<sup_core>();
+        core->host = std::make_unique<sup::host::CoreHost>(std::move(c), fn, ctx);
+        *out = core.release();
+        return SUP_OK;
+    } catch (...) {
+        return SUP_E_INTERNAL;
+    }
+}
+
+SUP_API int SUP_CALL sup_core_post(sup_core *core, const unsigned char *frame, unsigned len)
+{
+    if (!core || !frame || len == 0)
+        return SUP_E_ARG;
+    try {
+        return core->host->post(frame, len) ? SUP_OK : SUP_E_STATE;
+    } catch (...) {
+        return SUP_E_INTERNAL;
+    }
+}
+
+SUP_API void SUP_CALL sup_core_close(sup_core *core)
+{
+    try {
+        delete core;  // ~CoreHost joins the dispatch thread
+    } catch (...) {
+    }
+}
+
+}  // extern "C"

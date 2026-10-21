@@ -1,0 +1,4 @@
+LIBRARY UMPOEXT.DLL
+EXPORTS
+    DllMain
+    ExtensionInit

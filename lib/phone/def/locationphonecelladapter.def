@@ -1,0 +1,6 @@
+LIBRARY LocationPhoneCellAdapter.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

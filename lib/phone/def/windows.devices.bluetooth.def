@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.DEVICES.BLUETOOTH.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

@@ -1,0 +1,6 @@
+LIBRARY EnterpriseAppMgmtSvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvchostPushServiceGlobals

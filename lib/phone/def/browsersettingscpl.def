@@ -1,0 +1,7 @@
+LIBRARY BrowserSettingsCPL.dll
+EXPORTS
+    CleanupRetailDemo
+    CleanupStorage
+    PrePopulateMixViewForRetailDemo
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

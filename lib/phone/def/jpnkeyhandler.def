@@ -1,0 +1,4 @@
+LIBRARY jpnKeyHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

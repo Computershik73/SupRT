@@ -1,0 +1,6 @@
+LIBRARY PHOTOMETADATAHANDLER.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

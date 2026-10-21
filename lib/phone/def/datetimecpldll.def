@@ -1,0 +1,4 @@
+LIBRARY DateTimeCPLdll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

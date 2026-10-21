@@ -1,0 +1,3 @@
+LIBRARY BTHSERV.DLL
+EXPORTS
+    ServiceMain

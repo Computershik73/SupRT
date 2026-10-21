@@ -1,0 +1,4 @@
+LIBRARY MetadataParser.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

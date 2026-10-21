@@ -1,0 +1,6 @@
+LIBRARY ContactsApp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

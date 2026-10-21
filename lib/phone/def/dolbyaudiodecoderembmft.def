@@ -1,0 +1,6 @@
+LIBRARY DolbyAudioDecoderEmbMFT.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

@@ -1,0 +1,7 @@
+LIBRARY NPCtrl.dll
+EXPORTS
+    AG_RenderToMemory
+    CreateXcpControl
+    DllCanUnloadNow
+    GetUiThreadId
+    InitializeXcpControl

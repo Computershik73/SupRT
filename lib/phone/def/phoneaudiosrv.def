@@ -1,0 +1,4 @@
+LIBRARY PhoneAudioSrv.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

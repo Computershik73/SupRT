@@ -1,0 +1,12 @@
+LIBRARY SDBrokerClient.dll
+EXPORTS
+    SDCreateBrokerClientInstance
+    SDCreateDssToken
+    SDDeleteBrokerClientInstance
+    SDGetFirstBatchFiles
+    SDGetFirstBatchFolders
+    SDGetItem
+    SDGetNextBatchFiles
+    SDGetNextBatchFolders
+    SDGetRootDirectory
+    SDGetStorageID

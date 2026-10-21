@@ -1,0 +1,12 @@
+LIBRARY th.dll
+EXPORTS
+    FindGWPCert
+    GWPCPC_ProvisionGWPCertificate
+    GetGWPCert
+    GetSharedCertificate
+    GwpCertProvisionClose
+    GwpCertProvisionCommit
+    GwpCertProvisionCreate
+    GwpCertProvisionPrepare
+    PackSharedCertificates
+    UnpackSharedCertificates

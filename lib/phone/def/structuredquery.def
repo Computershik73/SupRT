@@ -1,0 +1,6 @@
+LIBRARY STRUCTUREDQUERY.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

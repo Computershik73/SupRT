@@ -1,0 +1,6 @@
+LIBRARY CertInstallApis.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    SCEPDeleteCertFromBroker

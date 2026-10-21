@@ -1,0 +1,4 @@
+LIBRARY enterprisecsps.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

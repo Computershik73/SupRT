@@ -1,0 +1,4 @@
+LIBRARY ThemeSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY QcWicEncoder8974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

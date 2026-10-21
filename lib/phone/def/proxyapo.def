@@ -1,0 +1,6 @@
+LIBRARY ProxyAPO.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

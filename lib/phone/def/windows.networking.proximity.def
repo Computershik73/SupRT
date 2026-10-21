@@ -1,0 +1,6 @@
+LIBRARY WINDOWS.NETWORKING.PROXIMITY.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    ProximityConnect

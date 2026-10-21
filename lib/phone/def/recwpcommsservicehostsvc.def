@@ -1,0 +1,4 @@
+LIBRARY recWPCommsServicehostsvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

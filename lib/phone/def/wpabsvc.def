@@ -1,0 +1,4 @@
+LIBRARY wpabsvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

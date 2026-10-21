@@ -1,0 +1,9 @@
+LIBRARY MsoOrgId.dll
+EXPORTS
+    GetFederationProviderConfigServiceSync
+    GetFederationProviderSync
+    GetOffice365AccountOrgIdAsync
+    GetOffice365AccountOrgIdCache
+    GetOffice365AccountOrgIdSync
+    GetOrgIdToken
+    IsFederatedOrgId

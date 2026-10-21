@@ -1,0 +1,3 @@
+LIBRARY qcvidencum8974.dll
+EXPORTS
+    DxVidCreateVideoEncoder

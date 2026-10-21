@@ -1,0 +1,8 @@
+LIBRARY ReminderEvents.dll
+EXPORTS
+    AddReminderPublishStateName
+    InitializeReminderEvents
+    RemoveReminderPublishStateName
+    ShellDismissReminder
+    ShellSnoozeReminder
+    UninitializeReminderEvents

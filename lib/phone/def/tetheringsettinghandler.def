@@ -1,0 +1,4 @@
+LIBRARY TetheringSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,6 @@
+LIBRARY EEHost.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

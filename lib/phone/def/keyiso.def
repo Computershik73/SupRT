@@ -1,0 +1,4 @@
+LIBRARY KEYISO.DLL
+EXPORTS
+    KeyIsoServiceMain
+    KeyIsoSetAuditingInterface

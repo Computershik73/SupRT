@@ -1,0 +1,9 @@
+LIBRARY EmailDll.dll
+EXPORTS
+    AppInitializeEmail
+    AppInitializeMinimal
+    AppShutdownEmail
+    AppShutdownMinimal
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

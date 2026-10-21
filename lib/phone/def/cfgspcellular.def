@@ -1,0 +1,4 @@
+LIBRARY CfgSPCellular.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

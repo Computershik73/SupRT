@@ -1,0 +1,6 @@
+LIBRARY APPXSTREAMINGDATASOURCEPS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

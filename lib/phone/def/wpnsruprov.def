@@ -1,0 +1,6 @@
+LIBRARY WPNSRUPROV.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    SruInitializeProvider
+    SruUninitializeProvider

@@ -1,0 +1,4 @@
+LIBRARY NvManagerProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

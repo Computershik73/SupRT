@@ -1,0 +1,6 @@
+LIBRARY orientation.dll
+EXPORTS
+    DeviceOrientationDeinit
+    DeviceOrientationInit
+    DeviceOrientationStart
+    DeviceOrientationStop

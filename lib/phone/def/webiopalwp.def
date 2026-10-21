@@ -1,0 +1,13 @@
+LIBRARY WebioPalWp.dll
+EXPORTS
+    WebPalCanScavengeDnsCache
+    WebPalCancelTwTimer
+    WebPalCreateDnsCacheCtx
+    WebPalCreateSocketCtx
+    WebPalFreeDnsCacheCtx
+    WebPalFreeSocketCtx
+    WebPalInitializeTwTimer
+    WebPalIsImplemented
+    WebPalOverrideConnectResult
+    WebPalSetTwTimer
+    WebPalTerminateTwTimer

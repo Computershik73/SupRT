@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.APPLICATIONMODEL.BACKGROUND.TIMEBROKER.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

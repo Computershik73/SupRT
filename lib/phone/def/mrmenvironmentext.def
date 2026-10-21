@@ -1,0 +1,16 @@
+LIBRARY MrmEnvironmentExt.dll
+EXPORTS
+    MrtCompareQualifiers
+    MrtEvaluate
+    MrtGetBuildConfiguration
+    MrtGetDefaultPlatformVersion
+    MrtGetEnvironmentInfo
+    MrtGetPlatformVersionForVerString
+    MrtGetQualifierInfo
+    MrtGetQualifierValue
+    MrtGetQualifierValueChangeEventName
+    MrtIsSupportedFileMagicNumber
+    MrtIsSupportedPlatformVersion
+    MrtValidateQualfierValue
+    MrtValidateQualifierComparison
+    MrtValidateQualifierValue

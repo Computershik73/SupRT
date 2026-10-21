@@ -1,0 +1,7 @@
+LIBRARY MSHTMLED.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllEnumClassObjects
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

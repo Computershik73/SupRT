@@ -1,0 +1,3 @@
+LIBRARY PhoneBrokerServer.dll
+EXPORTS
+    CreatePhoneBroker

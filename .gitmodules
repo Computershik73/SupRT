@@ -1,0 +1,17 @@
+# Third-party for SupCore (spec §10). Fetch with:
+#   git submodule update --init --recursive --depth 1
+# baileys-cpp follows master; Windows changes go upstream, never as local patches.
+[submodule "deps/baileys-cpp"]
+	path = deps/baileys-cpp
+	url = https://github.com/IarChep/BaileysCPP.git
+	branch = master
+# protobuf 21.12: the last release without abseil (tag v21.12).
+[submodule "deps/protobuf"]
+	path = deps/protobuf
+	url = https://github.com/protocolbuffers/protobuf.git
+	shallow = true
+# zlib 1.3.1 (tag v1.3.1).
+[submodule "deps/zlib"]
+	path = deps/zlib
+	url = https://github.com/madler/zlib.git
+	ignore = dirty

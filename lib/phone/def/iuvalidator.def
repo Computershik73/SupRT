@@ -1,0 +1,8 @@
+LIBRARY IUValidator.dll
+EXPORTS
+    ??0RuleCalculatePath@@QAA@XZ
+    ??1IUValidator@@UAA@XZ
+    ??1RuleCalculatePath@@UAA@XZ
+    ?Create@IUValidator@@SAJPAVIUStore@@PAPAV1@@Z
+    ?Release@IUValidator@@SAXPBV1@@Z
+    ?Rule_CalculateUpdatePath@RuleCalculatePath@@QAAJPAVContextBase@@@Z

@@ -1,0 +1,4 @@
+LIBRARY recLocalSystemhostsvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

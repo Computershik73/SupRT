@@ -1,0 +1,3 @@
+LIBRARY WINSRV.DLL
+EXPORTS
+    UserServerDllInitialization

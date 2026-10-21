@@ -1,0 +1,4 @@
+LIBRARY NCBSERVICE.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

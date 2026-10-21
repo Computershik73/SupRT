@@ -1,0 +1,4 @@
+LIBRARY DeviceSearchSuggestionsDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

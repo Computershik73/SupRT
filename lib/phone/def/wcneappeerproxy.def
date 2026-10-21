@@ -1,0 +1,6 @@
+LIBRARY WCNEAPPEERPROXY.DLL
+EXPORTS
+    EapPeerFreeErrorMemory
+    EapPeerFreeMemory
+    EapPeerGetInfo
+    EapPeerGetMethodProperties

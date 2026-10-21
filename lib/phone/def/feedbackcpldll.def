@@ -1,0 +1,4 @@
+LIBRARY FeedbackCPLdll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

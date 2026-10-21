@@ -1,0 +1,8 @@
+LIBRARY IEUX.dll
+EXPORTS
+    DeleteCacheCookies
+    DeleteInternetCache
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

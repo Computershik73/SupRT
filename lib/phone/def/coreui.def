@@ -1,0 +1,4 @@
+LIBRARY CoreUI.dll
+EXPORTS
+    CoreUICreate
+    CoreUIFactoryCreate

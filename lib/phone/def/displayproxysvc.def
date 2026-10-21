@@ -1,0 +1,3 @@
+LIBRARY DisplayProxySvc.dll
+EXPORTS
+    GET_SVC

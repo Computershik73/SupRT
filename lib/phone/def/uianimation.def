@@ -1,0 +1,4 @@
+LIBRARY UIANIMATION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY TestDeploymentInfo.dll
+EXPORTS
+    GetTestDeployBinPath
+    GetTestDeployRootPath

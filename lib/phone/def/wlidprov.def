@@ -1,0 +1,6 @@
+LIBRARY WLIDPROV.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

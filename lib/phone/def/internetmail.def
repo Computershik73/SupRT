@@ -1,0 +1,6 @@
+LIBRARY InternetMail.dll
+EXPORTS
+    CreateInternetMailSyncServiceLayer
+    DllCanUnloadNow
+    DllGetClassObject
+    OneStopFactory

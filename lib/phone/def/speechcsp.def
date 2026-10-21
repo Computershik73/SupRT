@@ -1,0 +1,4 @@
+LIBRARY SpeechCSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

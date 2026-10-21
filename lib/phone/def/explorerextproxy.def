@@ -1,0 +1,6 @@
+LIBRARY ExplorerExtProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

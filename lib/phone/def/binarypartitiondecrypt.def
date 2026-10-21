@@ -1,0 +1,8 @@
+LIBRARY BinaryPartitionDecrypt.dll
+EXPORTS
+    BinaryPartitionDecrypt_DeInit
+    BinaryPartitionDecrypt_DecryptData
+    BinaryPartitionDecrypt_Init
+    BinaryPartitionDecrypt_ProtectKeyStore
+    BinaryPartitionDecrypt_ProvisionKeyStore
+    BinaryPartitionDecrypt_QueryFeatures

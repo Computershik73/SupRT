@@ -1,0 +1,23 @@
+LIBRARY dcpapi.dll
+EXPORTS
+    ??0CrowdsourcingDataSubmitter_t@@QAA@ABVCrowdsourcingProfile_t@@PBGH1@Z
+    ??0CrowdsourcingProfile_t@@QAA@XZ
+    ??0CrowdsourcingUploadResult@@QAA@XZ
+    ??1CrowdsourcingDataSubmitter_t@@QAA@XZ
+    ??1CrowdsourcingProfile_t@@QAA@XZ
+    ??1CrowdsourcingUploadResult@@QAA@XZ
+    ??4CrowdsourcingDataSubmitter_t@@QAAAAV0@ABV0@@Z
+    ??4CrowdsourcingProfile_t@@QAAAAV0@ABV0@@Z
+    ??4CrowdsourcingUploadResult@@QAAAAV0@ABV0@@Z
+    ?CanRetryIfError@CrowdsourcingDataSubmitter_t@@AAAHAAK0H@Z
+    ?CancelUpload@CrowdsourcingDataSubmitter_t@@QAAKABU_GUID@@@Z
+    ?Cleanup@CrowdsourcingDataSubmitter_t@@AAAXXZ
+    ?ConfigUploader@CrowdsourcingDataSubmitter_t@@AAAKXZ
+    ?ConstructorHelper@CrowdsourcingDataSubmitter_t@@AAAXABVCrowdsourcingProfile_t@@PBGH1@Z
+    ?DeleteAllPendingData@CrowdsourcingDataSubmitter_t@@QAAKXZ
+    ?GetRemainingQuota@CrowdsourcingDataSubmitter_t@@QAAKPAK@Z
+    ?Init@CrowdsourcingDataSubmitter_t@@QAAKXZ
+    ?QueryUploadResult@CrowdsourcingDataSubmitter_t@@QAAKABU_GUID@@PAPAVCrowdsourcingUploadResult@@@Z
+    ?QueryUploadResultAux@CrowdsourcingDataSubmitter_t@@AAAKABU_GUID@@PAVCrowdsourcingUploadResult@@@Z
+    ?SubmitData@CrowdsourcingDataSubmitter_t@@QAAKPBEKPAU_GUID@@@Z
+    ?SubmitData@CrowdsourcingDataSubmitter_t@@QAAKPBGPAU_GUID@@@Z

@@ -1,0 +1,4 @@
+LIBRARY NocontrolPS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

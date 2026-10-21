@@ -1,0 +1,12 @@
+LIBRARY ProxyDBS.dll
+EXPORTS
+    PsDeInit
+    PsDelProxy
+    PsFreeGetConnNameList
+    PsFreeGetProxy
+    PsFreeGetProxyList
+    PsGetConnNameList
+    PsGetProxy
+    PsGetProxyList
+    PsInit
+    PsSetProxy

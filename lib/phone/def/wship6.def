@@ -1,0 +1,17 @@
+LIBRARY WSHIP6.DLL
+EXPORTS
+    WSHAddressToString
+    WSHEnumProtocols
+    WSHGetProviderGuid
+    WSHGetSockaddrType
+    WSHGetSocketInformation
+    WSHGetWSAProtocolInfo
+    WSHGetWildcardSockaddr
+    WSHGetWinsockMapping
+    WSHIoctl
+    WSHJoinLeaf
+    WSHNotify
+    WSHOpenSocket
+    WSHOpenSocket2
+    WSHSetSocketInformation
+    WSHStringToAddress

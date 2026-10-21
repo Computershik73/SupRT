@@ -1,0 +1,4 @@
+LIBRARY WLIDSVC.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

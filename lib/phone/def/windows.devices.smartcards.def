@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.DEVICES.SMARTCARDS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

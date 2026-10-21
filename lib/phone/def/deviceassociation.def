@@ -1,0 +1,24 @@
+LIBRARY DEVICEASSOCIATION.DLL
+EXPORTS
+    DafAepExport
+    DafAepImport
+    DafChallengeDevicePresence
+    DafCloseAssociationContext
+    DafCloseChallengeContext
+    DafCloseImportExportContext
+    DafCreateAssociationContext
+    DafCreateAssociationContextFromOobBlob
+    DafCreateChallengeContext
+    DafCreateDeviceChallengeContext
+    DafCreateDeviceInterfaceChallengeContext
+    DafCreateImportExportContext
+    DafMemFree
+    DafSelectCeremony
+    DafStartAepExport
+    DafStartAepImport
+    DafStartDeviceStatusNotification
+    DafStartEnumCeremonies
+    DafStartFinalize
+    DafStartReadCeremonyData
+    DafStartRemoveAssociation
+    DafStartWriteCeremonyData

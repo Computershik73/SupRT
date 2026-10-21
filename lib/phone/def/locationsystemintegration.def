@@ -1,0 +1,6 @@
+LIBRARY LocationSystemIntegration.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

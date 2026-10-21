@@ -1,0 +1,12 @@
+LIBRARY TabPersistence.dll
+EXPORTS
+    DeleteStorage_TabStorageThreadDispatchItem_CreateAndPost
+    FreeGlobalTabStorageThread
+    GetGlobalTabStorageThread
+    InitGlobalTabStorageThread
+    InitializeStorage_TabStorageThreadDispatchItem_CreateAndPost
+    LoadAllStorage_TabStorageThreadDispatchItem_CreateAndPost
+    LoadStorage_TabStorageThreadDispatchItem_CreateAndPost
+    SaveStorage_TabStorageThreadDispatchItem_CreateAndPost
+    SaveTab_TabStorageThreadDispatchItem_CreateAndPost
+    Thumbnail_CreateInstance

@@ -1,0 +1,4 @@
+LIBRARY MessagingSmsTransport.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

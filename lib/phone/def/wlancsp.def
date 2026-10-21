@@ -1,0 +1,21 @@
+LIBRARY wlancsp.dll
+EXPORTS
+    CmCspAddConnectionConfig
+    CmCspCancelPendingConnect
+    CmCspClaimConnection
+    CmCspCompareConnectionConfig
+    CmCspConnect
+    CmCspConnectionConfigMigrateNeeded
+    CmCspDeinitialize
+    CmCspDeleteConnectionConfig
+    CmCspDisconnect
+    CmCspEnableConnection
+    CmCspGetConnectionConfig
+    CmCspGetConnectionInfo
+    CmCspGetResource
+    CmCspGetTypeSpecificInfo
+    CmCspInitialize
+    CmCspMigrateConnectionConfig
+    CmCspSetDataActivityState
+    CmCspSetNetworkQuietMode
+    CmCspUpdateConnectionConfig

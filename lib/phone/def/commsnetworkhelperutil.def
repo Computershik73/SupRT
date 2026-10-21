@@ -1,0 +1,9 @@
+LIBRARY CommsNetworkHelperUtil.dll
+EXPORTS
+    CHttpTransport_CreateInstance
+    CreateConnAPI
+    GetOrCreateNullPowerDependencyCoordinatorManager
+    GetSerializedAppMetadata
+    InitializePowerDependencyCoordinatorManager
+    IsDpuStateSatisfied
+    ReleasePowerDependencyCoordinatorManager

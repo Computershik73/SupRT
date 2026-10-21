@@ -1,0 +1,24 @@
+LIBRARY qccium8974.dll
+EXPORTS
+    DllMain
+    qmi_client_delete_async_txn
+    qmi_client_get_any_service
+    qmi_client_get_async_txn_id
+    qmi_client_get_instance_id
+    qmi_client_get_service_instance
+    qmi_client_get_service_list
+    qmi_client_init
+    qmi_client_init_instance
+    qmi_client_message_decode
+    qmi_client_message_encode
+    qmi_client_notifier_init
+    qmi_client_register_error_cb
+    qmi_client_release
+    qmi_client_send_msg_async
+    qmi_client_send_msg_sync
+    qmi_client_send_raw_msg_async
+    qmi_client_send_raw_msg_sync
+    qmi_idl_get_max_service_len
+    qmi_idl_get_message_c_struct_len
+    qmi_idl_message_decode
+    qmi_idl_message_encode

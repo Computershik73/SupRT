@@ -1,0 +1,7 @@
+LIBRARY ACTXPRXY.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetProxyDllInfo

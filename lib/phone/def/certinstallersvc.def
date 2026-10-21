@@ -1,0 +1,6 @@
+LIBRARY CertInstallerSvc.dll
+EXPORTS
+    CommsCertInstallerSvcMain
+    DacCertInstallerSvcMain
+    SvchostPushServiceGlobals
+    WPNetworkCertInstallerSvcMain

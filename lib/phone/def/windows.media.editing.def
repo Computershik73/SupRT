@@ -1,0 +1,5 @@
+LIBRARY Windows.Media.Editing.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

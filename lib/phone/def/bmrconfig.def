@@ -1,0 +1,7 @@
+LIBRARY bmrconfig.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

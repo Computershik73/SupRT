@@ -1,0 +1,7 @@
+LIBRARY NokiaActivityDetectionV2.dll
+EXPORTS
+    DllMain
+    SensorActivityDetectionGetData
+    SensorActivityDetectionGetSupportedClasses
+    SensorActivityDetectionStart
+    SensorActivityDetectionStop

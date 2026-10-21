@@ -1,0 +1,6 @@
+LIBRARY FBPlugin.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

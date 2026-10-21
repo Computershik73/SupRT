@@ -1,0 +1,4 @@
+LIBRARY WiFiConnSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

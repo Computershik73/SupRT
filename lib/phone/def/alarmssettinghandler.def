@@ -1,0 +1,4 @@
+LIBRARY AlarmsSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

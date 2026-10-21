@@ -1,0 +1,6 @@
+LIBRARY Windows.Phone.Cellular.RcsPresence.ProxyStub.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

@@ -1,0 +1,9 @@
+LIBRARY WINDOWS.UI.DLL
+EXPORTS
+    CreateControlInput
+    CreateControlInputEx
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

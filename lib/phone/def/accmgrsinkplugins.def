@@ -1,0 +1,5 @@
+LIBRARY AccMgrSinkPlugins.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

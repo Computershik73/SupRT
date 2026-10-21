@@ -1,0 +1,6 @@
+LIBRARY NetLogAPIWrapper.dll
+EXPORTS
+    DiagSvcNetLogInstallFilter
+    DiagSvcNetLogStartCapture
+    DiagSvcNetLogStopCapture
+    DiagSvcNetLogUninstallFilter

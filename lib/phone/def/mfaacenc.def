@@ -1,0 +1,4 @@
+LIBRARY MFAACENC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

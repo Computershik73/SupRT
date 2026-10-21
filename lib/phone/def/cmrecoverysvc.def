@@ -1,0 +1,4 @@
+LIBRARY cmrecoverysvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

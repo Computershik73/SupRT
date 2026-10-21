@@ -1,0 +1,6 @@
+LIBRARY startmenu.dll
+EXPORTS
+    StartMenuInitialize
+    StartMenuUninitialize
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

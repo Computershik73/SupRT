@@ -1,0 +1,3 @@
+LIBRARY PROFHOSTMC.DLL
+EXPORTS
+    GetProfileAndHivePathOverride

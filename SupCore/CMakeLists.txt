@@ -1,0 +1,78 @@
+# SupCore: everything llvm-mingw builds (spec §5, §10). The app is MSBuild - a
+# WP8.1 appx needs the XAML compiler, the manifest and signing - and MSVC 2013
+# cannot compile baileys-cpp (C++20), so the core is its own CMake tree, driven
+# from the solution by SupCore.vcxproj (a Makefile project) through build.cmd.
+#
+# Products, per platform, in ${SUP_OUT} (SupCore\out\<Platform>\<Config>):
+#   SupCore.dll  + SupCore.lib   the core; the .lib is an import library for
+#   sqlite3.dll  + sqlite3.lib   MSVC, made by llvm-dlltool from the .def lld
+#                                writes, as EchoHelper makes lib/appimports
+#   cacert.pem                   Mozilla's bundle, packaged by the app
+cmake_minimum_required(VERSION 3.24)
+project(SupCore LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+get_filename_component(SUP_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/.. ABSOLUTE)
+set(SUP_ROOT ${SUP_ROOT} CACHE INTERNAL "")
+include(${SUP_ROOT}/build/toolchain/phone.cmake)
+set(SUP_OUT ${CMAKE_BINARY_DIR}/bin CACHE PATH "Where the products are gathered")
+file(TO_CMAKE_PATH "${SUP_OUT}" SUP_OUT)   # cmd hands it over with backslashes
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${SUP_OUT})
+
+add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+
+add_subdirectory(${SUP_ROOT}/deps deps)
+
+# import_lib(<target>): <name>.lib for MSVC from the .def lld writes for the
+# DLL. x86 needs no -k: every export is __cdecl (SUP_CALL, SQLite's default),
+# so llvm-dlltool's leading underscore is exactly MSVC's decoration.
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "x86")
+  set(SUP_DLLTOOL_MACHINE i386)
+else()
+  set(SUP_DLLTOOL_MACHINE arm)
+endif()
+file(TO_CMAKE_PATH "$ENV{LLVM_MINGW}" _mingw)
+set(SUP_DLLTOOL ${_mingw}/bin/llvm-dlltool.exe)
+function(import_lib target)
+  set(_def ${CMAKE_BINARY_DIR}/${target}.def)
+  target_link_options(${target} PRIVATE -Wl,--output-def,${_def})
+  add_custom_command(TARGET ${target} POST_BUILD
+    COMMAND ${SUP_DLLTOOL} -m ${SUP_DLLTOOL_MACHINE} -d ${_def} -D ${target}.dll -l ${SUP_OUT}/${target}.lib
+    VERBATIM)
+endfunction()
+
+# ---- sqlite3.dll: one SQLite per process (spec §6), Sup's options. The plain
+# Win32 file layer: SQLITE_OS_WINRT is gone, and the phone exports what it uses
+# (check_imports proves it).
+add_library(sqlite3 SHARED ${SUP_ROOT}/deps/sqlite/sqlite3.c)
+set_target_properties(sqlite3 PROPERTIES PREFIX "")
+target_include_directories(sqlite3 PUBLIC ${SUP_ROOT}/deps/sqlite)
+target_compile_definitions(sqlite3 PRIVATE "SQLITE_API=__declspec(dllexport)"
+  SQLITE_THREADSAFE=2 SQLITE_DEFAULT_WAL_SYNCHRONOUS=1 SQLITE_DEFAULT_MEMSTATUS=0 SQLITE_DQS=0
+  SQLITE_OMIT_DEPRECATED SQLITE_OMIT_LOAD_EXTENSION SQLITE_OMIT_SHARED_CACHE
+  SQLITE_LIKE_DOESNT_MATCH_BLOBS SQLITE_USE_ALLOCA SQLITE_ENABLE_FTS5)
+target_compile_options(sqlite3 PRIVATE -w)
+import_lib(sqlite3)
+phone_link(sqlite3)
+
+# ---- SupCore.dll
+add_library(SupCore SHARED
+  api.cpp
+  host/corehost.cpp
+  host/dispatcher.cpp
+  ${SUP_ROOT}/Shared/wire/wire.cpp
+  ${SUP_ROOT}/Shared/wire/protocol.cpp)
+set_target_properties(SupCore PROPERTIES PREFIX "")
+target_include_directories(SupCore PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
+target_compile_definitions(SupCore PRIVATE SUP_CORE_BUILD)
+target_compile_options(SupCore PRIVATE -Wall -Wextra)
+# shortcut: the whole of baileys-cpp is linked in until phase 1 calls it, so
+# every one of its imports is checked against the phone from the first build.
+target_link_libraries(SupCore PRIVATE $<LINK_LIBRARY:WHOLE_ARCHIVE,baileys::baileys-cpp> sqlite3)
+import_lib(SupCore)
+phone_link(SupCore)
+
+add_custom_target(supcore_all ALL DEPENDS SupCore sqlite3
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SUP_CACERT_PEM} ${SUP_OUT}/cacert.pem
+  VERBATIM)

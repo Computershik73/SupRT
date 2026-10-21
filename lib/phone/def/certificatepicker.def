@@ -1,0 +1,9 @@
+LIBRARY CertificatePicker.dll
+EXPORTS
+    CertificateStoreHelpersGetEnhancedKeyUsage
+    CertificateStoreHelpersGetKeyUsage
+    CertificateStoreHelpersGetSubjectAltNames
+    CreateCertificate
+    CreateCertificateItemForPreSelection
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

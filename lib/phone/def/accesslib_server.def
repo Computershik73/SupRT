@@ -1,0 +1,3 @@
+LIBRARY accesslib_server.dll
+EXPORTS
+    GET_SVC

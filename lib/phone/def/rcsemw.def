@@ -1,0 +1,6 @@
+LIBRARY RcseMw.dll
+EXPORTS
+    ?NewInstance@RcseServiceFactory@@QAAPAVRcseServiceInterface@@XZ
+    CreateSemaphoreW
+    RCS_CreateServiceInstance
+    RCS_Version

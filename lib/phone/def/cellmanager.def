@@ -1,0 +1,4 @@
+LIBRARY CellManager.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

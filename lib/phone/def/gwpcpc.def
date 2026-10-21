@@ -1,0 +1,8 @@
+LIBRARY GwpCPC.dll
+EXPORTS
+    FindGWPCert
+    GetGWPCert
+    GwpCertProvisionClose
+    GwpCertProvisionCommit
+    GwpCertProvisionCreate
+    GwpCertProvisionPrepare

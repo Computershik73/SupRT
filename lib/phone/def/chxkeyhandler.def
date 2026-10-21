@@ -1,0 +1,4 @@
+LIBRARY chxKeyHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

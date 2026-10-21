@@ -1,0 +1,4 @@
+LIBRARY WCNCSVC.DLL
+EXPORTS
+    SvchostPushServiceGlobals
+    WcnServiceMain

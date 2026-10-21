@@ -1,0 +1,5 @@
+LIBRARY MFSVR.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    MFCreateMediaEngineVideoOTA
