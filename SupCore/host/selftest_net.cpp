@@ -3,14 +3,9 @@
 // takes - split by phase, so a FAIL says where it stopped: tcp (WhatsApp's
 // address and port), tls (a handshake and a certificate check against a host
 // reachable where WhatsApp is blocked), wa (WhatsApp's WebSocket answering
-// 101). select-x is a temporary probe of the emulator's Winsock provider.
-
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#include <windows.h>
+// 101).
 
 #include <cstdint>
-#include <cstdio>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -41,13 +36,6 @@ std::string statusLine(wa::net::Stream &stream, const std::string &request, wa::
         head.append(reinterpret_cast<const char *>(buf), n);
     }
     return head.substr(0, head.find("\r\n"));
-}
-
-std::string selectResult(int rc)
-{
-    char text[48];
-    std::snprintf(text, sizeof text, "rc %d err %d", rc, rc < 0 ? WSAGetLastError() : 0);
-    return text;
 }
 
 }  // namespace
@@ -95,47 +83,12 @@ std::string checkWhatsApp(const std::filesystem::path &caFile)
     return status;
 }
 
-// A temporary experiment: the emulator's Winsock provider
-// (XdeWSP.dll) answered baileys' select() with WSAEINVAL. Does it refuse a
-// socket in exceptfds, which baileys sets to see a failed connect on NT 6.3?
-std::string checkSelectModes()
-{
-    WSADATA wsa;
-    WSAStartup(MAKEWORD(2, 2), &wsa);
-    addrinfo hints = {};
-    hints.ai_family = AF_INET;
-    hints.ai_socktype = SOCK_STREAM;
-    addrinfo *ai = nullptr;
-    if (getaddrinfo(kTlsHost, "443", &hints, &ai) != 0 || !ai)
-        throw std::runtime_error("getaddrinfo " + std::to_string(WSAGetLastError()));
-    SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    u_long on = 1;
-    ioctlsocket(s, FIONBIO, &on);
-    int rc = connect(s, ai->ai_addr, static_cast<int>(ai->ai_addrlen));
-    std::string out = "connect " + selectResult(rc);
-    freeaddrinfo(ai);
-
-    fd_set w, e;
-    timeval tv = {3, 0};
-    FD_ZERO(&w);
-    FD_SET(s, &w);
-    out += "; w " + selectResult(select(0, nullptr, &w, nullptr, &tv));
-    FD_ZERO(&w);
-    FD_ZERO(&e);
-    FD_SET(s, &w);
-    FD_SET(s, &e);
-    out += "; we " + selectResult(select(0, nullptr, &w, &e, &tv));
-    closesocket(s);
-    return out;
-}
-
 std::string runSelfTest(const std::filesystem::path &caFile)
 {
     std::vector<Check> checks;
     checks.push_back(runCheck("exception", checkException));
     checks.push_back(runCheck("thread", checkThread));
     checks.push_back(runCheck("entropy", checkEntropy));
-    checks.push_back(runCheck("select-x", checkSelectModes));
     checks.push_back(runCheck("tcp", checkTcp));
     checks.push_back(runCheck("tls", [&caFile] { return checkTls(caFile); }));
     checks.push_back(runCheck("wa", [&caFile] { return checkWhatsApp(caFile); }));

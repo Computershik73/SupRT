@@ -41,7 +41,6 @@ std::string checkEntropy();
 std::string checkTcp();
 std::string checkTls(const std::filesystem::path &caFile);
 std::string checkWhatsApp(const std::filesystem::path &caFile);
-std::string checkSelectModes();  // temporary: the emulator's Winsock provider
 
 // "<name> ok <detail>\n" or "<name> FAIL <detail>\n", one line per check.
 std::string formatReport(const std::vector<Check> &checks);
