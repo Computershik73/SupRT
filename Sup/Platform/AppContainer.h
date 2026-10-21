@@ -1,0 +1,28 @@
+//
+// AppContainer.h
+// Whether this process runs in an AppContainer: the token says so
+// (TokenIsAppContainer). Not WinRT: SDK 8.1 has no way to read the process
+// token. GetTokenInformation is imported from the phone's KERNELBASE.DLL
+// through lib/appimports (spec §7.6) - the SDK leaves it out of the app
+// partition - so this file compiles in the desktop partition, without WinRT
+// and without the PCH (Sup.vcxproj). It is phase 0's check that such an import
+// loads and answers from inside the app's sandbox; the pipe of a future daemon
+// (spec §14) needs the token the same way.
+//
+// The namespace is Sup::Native, not Sup::Platform: that would hide C++/CX's
+// ::Platform everywhere inside namespace Sup.
+//
+// Checked on: (phase 0, to be filled in from the device and the emulator).
+//
+
+#pragma once
+
+namespace Sup
+{
+	namespace Native
+	{
+		// true and isAppContainer set when the token answered; false and error
+		// (GetLastError) when it did not.
+		bool QueryIsAppContainer(bool &isAppContainer, unsigned long &error);
+	}
+}

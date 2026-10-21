@@ -9,7 +9,7 @@ using namespace Sup::Services;
 namespace wire = sup::wire;
 
 ControlClient::ControlClient(CoreLink &link)
-	: _link(link), _nextReqId(0), _helloReqId(0), _ready(false)
+	: _link(link), _nextReqId(0), _helloReqId(0), _selfTestReqId(0), _ready(false)
 {
 	_link.SetSink([this](const std::string &bytes) { OnBytes(bytes); });
 }
@@ -36,6 +36,32 @@ void ControlClient::Suspend()
 void ControlClient::Resume()
 {
 	Send(wire::Resume());
+}
+
+void ControlClient::SelfTest(std::function<void(const std::string &report)> done)
+{
+	if (_selfTestReqId != 0)
+	{
+		done("core: self-test running\n");
+		return;
+	}
+	if (!_ready)
+	{
+		done("core: not ready\n");
+		return;
+	}
+	_selfTestReqId = NextReqId();
+	_selfTestDone = done;
+	_link.Post(wire::encode(_selfTestReqId, wire::SelfTest()));
+}
+
+void ControlClient::FinishSelfTest(const std::string &report)
+{
+	// Reset before the call: done may start the next self-test.
+	std::function<void(const std::string &)> done = _selfTestDone;
+	_selfTestDone = nullptr;
+	_selfTestReqId = 0;
+	done(report);
 }
 
 void ControlClient::Fail(const std::string &why)
@@ -89,8 +115,20 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 					Fail("handshake refused: " + reply.error);
 				}
 			}
+			else if (frame.reqId == _selfTestReqId && _selfTestReqId != 0 && !reply.ok())
+			{
+				FinishSelfTest("core: " + reply.error + "\n");
+			}
 			break;
 		}
+	case wire::Type::SelfTestReport:
+		if (frame.reqId == _selfTestReqId && _selfTestReqId != 0)
+		{
+			wire::SelfTestReport report;
+			wire::decode(frame.body, report);
+			FinishSelfTest(report.text);
+		}
+		break;
 	case wire::Type::State:
 		wire::decode(frame.body, _state);
 		Notify();

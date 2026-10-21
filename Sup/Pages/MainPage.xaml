@@ -27,6 +27,13 @@
             <TextBlock x:Name="StateText"
                        Style="{ThemeResource BodyTextBlockStyle}"
                        Margin="0,12,0,0"/>
+            <Button x:Name="SelfTestButton"
+                    Click="OnSelfTestClick"
+                    Margin="0,24,0,0"/>
+            <TextBlock x:Name="SelfTestText"
+                       Style="{ThemeResource BodyTextBlockStyle}"
+                       TextWrapping="Wrap"
+                       Margin="0,12,0,0"/>
         </StackPanel>
     </Grid>
 </Page>

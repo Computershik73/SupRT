@@ -123,4 +123,7 @@
   <data name="SupCoreStarting" xml:space="preserve">
     <value>starting the core...</value>
   </data>
+  <data name="SupSelfTest" xml:space="preserve">
+    <value>Self-test</value>
+  </data>
 </root>

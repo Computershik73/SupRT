@@ -88,12 +88,12 @@
     <ClCompile>
       <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
       <DisableSpecificWarnings>4453;28204</DisableSpecificWarnings>
-      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(SupRoot)Shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(SupRoot)Shared;$(SupRoot)deps\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalLibraryDirectories>$(SupCoreOut);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -119,6 +119,8 @@
     <ClInclude Include="Services\ControlClient.h" />
     <ClInclude Include="Services\CoreLink.h" />
     <ClInclude Include="Services\InProcCoreLink.h" />
+    <ClInclude Include="Services\SelfTest.h" />
+    <ClInclude Include="Platform\AppContainer.h" />
     <ClInclude Include="Data\utf.h" />
     <ClInclude Include="..\Shared\sup_core.h" />
     <ClInclude Include="..\Shared\wire\wire.h" />
@@ -179,6 +181,7 @@
     <ClCompile Include="Services\AppHost.cpp" />
     <ClCompile Include="Services\ControlClient.cpp" />
     <ClCompile Include="Services\InProcCoreLink.cpp" />
+    <ClCompile Include="Services\SelfTest.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
@@ -200,6 +203,20 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+  </ItemGroup>
+
+  <!-- Platform/: Win32 the SDK leaves out of the app partition, imported from
+       the phone's DLLs through lib/appimports (spec §7.6) - plain C++ in the
+       desktop partition: each file switches WINAPI_FAMILY itself (a /D here
+       loses to the phone's), with the desktop Windows 8.1 SDK's headers first
+       (the Phone kit's windows.h has no desktop half). -->
+  <ItemGroup>
+    <ClCompile Include="Platform\AppContainer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
   </ItemGroup>
 

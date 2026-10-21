@@ -439,8 +439,11 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 - Каждая такая возможность — один файл в `Sup/Platform/`
   (`Platform/<Feature>.h/.cpp`), наружу — обычный C++ или ref-класс,
   остальное приложение не знает, откуда функция.
-- Файл компилируется в нужном разделе API (`WINAPI_FAMILY=WINAPI_FAMILY_DESKTOP_APP`
-  только для этого файла, свойство `PreprocessorDefinitions` в `.vcxproj`);
+- Файл компилируется в нужном разделе API: `#undef WINAPI_FAMILY` /
+  `#define WINAPI_FAMILY WINAPI_FAMILY_DESKTOP_APP` в начале самого `.cpp`, до
+  заголовков (свойство `PreprocessorDefinitions` в `.vcxproj` не работает:
+  свойства платформы телефона добавляют `WINAPI_FAMILY_PHONE_APP` после него,
+  а `cl` берёт последнее `/D`); без PCH и WinRT;
   прототипы, которых нет в заголовках SDK, объявляются в самом файле с
   комментарием-источником (заголовок Windows SDK / документация / экспорт).
 - Импорт — поштучно: символ дописывается в `lib/appimports/<dll>_app.def`

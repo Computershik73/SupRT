@@ -1,7 +1,8 @@
 //
 // MainPage.xaml.h
-// The main page. Skeleton: the core's ABI and connection state; the Zune and
-// Metro views of the chat list replace this content in phase 3 (spec §8.4).
+// The main page. Skeleton: the core's ABI and connection state, and the
+// self-test button (Services/SelfTest.h, the core's host/selftest.h); the Zune
+// and Metro views of the chat list replace this content in phase 3 (spec §8.4).
 //
 
 #pragma once
@@ -23,6 +24,8 @@ namespace Sup
 
 		private:
 			void ShowState();
+			void OnSelfTestClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowSelfTest(const std::string &report);
 		};
 	}
 }

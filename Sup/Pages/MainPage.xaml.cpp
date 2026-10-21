@@ -6,6 +6,7 @@
 #include "Pages\MainPage.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\SelfTest.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -42,6 +43,7 @@ void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 	(void) e;
 	auto loader = ResourceLoader::GetForCurrentView(L"Resources");
 	CoreText->Text = loader->GetString(L"SupCoreStarting");
+	SelfTestButton->Content = loader->GetString(L"SupSelfTest");
 
 	// The handler holds the page; OnNavigatedFrom clears it, so AppHost never
 	// keeps a page alive past its time on screen.
@@ -80,4 +82,45 @@ void MainPage::ShowState()
 		text += L" - " + sup::data::utf16(state.error);
 	}
 	StateText->Text = ref new String(text.c_str());
+}
+
+void MainPage::OnSelfTestClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	SelfTestButton->IsEnabled = false;
+	SelfTestText->Text = L"...";
+	// Both halves answer on the UI thread, maybe after the page is gone: the
+	// callbacks hold it weakly. The app's checks first, then the core's.
+	WeakReference weak(this);
+	RunAppSelfTest([weak](const std::string &app)
+	{
+		AppHost::Current().Client().SelfTest([weak, app](const std::string &core)
+		{
+			std::string report = "app:\n" + app + "core:\n" + core;
+			size_t start = 0;
+			while (start < report.size())
+			{
+				size_t end = report.find('\n', start);
+				if (end == std::string::npos)
+				{
+					end = report.size();
+				}
+				std::wstring line = L"SELFTEST " + sup::data::utf16(report.substr(start, end - start)) + L"\n";
+				OutputDebugStringW(line.c_str());
+				start = end + 1;
+			}
+			MainPage ^page = weak.Resolve<MainPage>();
+			if (page != nullptr)
+			{
+				page->ShowSelfTest(report);
+			}
+		});
+	});
+}
+
+void MainPage::ShowSelfTest(const std::string &report)
+{
+	SelfTestText->Text = ref new String(sup::data::utf16(report).c_str());
+	SelfTestButton->IsEnabled = true;
 }

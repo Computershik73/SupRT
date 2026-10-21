@@ -7,8 +7,8 @@
 // UI thread only, every member: CoreLink delivers on the UI thread, so there
 // is no lock here, and none may be added.
 //
-// Skeleton: Hello, State, and the lifecycle frames (SetForeground, Suspend,
-// Resume). Commands come with their features.
+// Skeleton: Hello, State, the lifecycle frames (SetForeground, Suspend,
+// Resume) and SelfTest. Commands come with their features.
 //
 
 #pragma once
@@ -34,6 +34,11 @@ namespace Sup
 			void SetForeground(bool on);
 			void Suspend();
 			void Resume();
+			// The core's self-test (wire SelfTest). done runs once, on the UI
+			// thread: with the report, or with "core: <why>\n" when the core
+			// refused it or is not ready. One at a time: a second call while one
+			// runs gets "core: self-test running\n" at once.
+			void SelfTest(std::function<void(const std::string &report)> done);
 
 			// Hello answered with ok: the core and the UI agree on protocol and schema.
 			bool IsReady() const { return _ready; }
@@ -57,6 +62,7 @@ namespace Sup
 			void OnBytes(const std::string &bytes);
 			void OnFrame(const sup::wire::Frame &frame);
 			void Notify();
+			void FinishSelfTest(const std::string &report);
 
 			CoreLink &_link;
 			sup::wire::FrameBuffer _buffer;
@@ -64,6 +70,8 @@ namespace Sup
 			std::string _failure;
 			uint32_t _nextReqId;
 			uint32_t _helloReqId;
+			uint32_t _selfTestReqId;  // 0: none running
+			std::function<void(const std::string &)> _selfTestDone;
 			bool _ready;
 		};
 	}
