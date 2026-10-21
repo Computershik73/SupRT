@@ -2,6 +2,13 @@
 # no UCRT - hence msvcrt, not ucrt; there is no KERNEL32.dll either, which
 # phone.cmake handles at link time. Every image built with this file goes
 # through phone_link().
+#
+# Images say 6.2, not 6.3 (--subsystem sets both the OS and the subsystem
+# version): the emulator's loader refuses a package DLL that says 6.3 -
+# 0xC000007B, ERROR_BAD_EXE_FORMAT from LoadPackagedLibrary - although the
+# emulator is NT 6.3.9651; 6.2 and 6.0 load. Single-variable probe DLLs proved
+# it (the COFF symbol table and the APPCONTAINER flag made no difference).
+# 6.2 is what MSVC's v120_wp81 writes into Sup.exe. The ARM device takes 6.3.
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_VERSION 6.3)
 set(CMAKE_SYSTEM_PROCESSOR x86)
@@ -18,8 +25,8 @@ set(CMAKE_STRIP        ${SUP_LLVM_MINGW}/bin/llvm-strip.exe)
 set(CMAKE_C_FLAGS_INIT   "-D_WIN32_WINNT=0x0603 -DWINVER=0x0603")
 set(CMAKE_CXX_FLAGS_INIT "-D_WIN32_WINNT=0x0603 -DWINVER=0x0603")
 # -static: libc++, libunwind and winpthreads go into the image.
-set(CMAKE_EXE_LINKER_FLAGS_INIT    "-static -Wl,--subsystem,console:6.3")
-set(CMAKE_SHARED_LINKER_FLAGS_INIT "-static -Wl,--subsystem,windows:6.3")
+set(CMAKE_EXE_LINKER_FLAGS_INIT    "-static -Wl,--subsystem,console:6.2")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-static -Wl,--subsystem,windows:6.2")
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
 set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)

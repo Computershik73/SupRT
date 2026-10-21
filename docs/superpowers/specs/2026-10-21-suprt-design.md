@@ -639,7 +639,11 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
     `ProjectReference`. Import-библиотеки для MSVC — `llvm-dlltool` из `.def`,
     который пишет lld (`-Wl,--output-def`); все экспорты `__cdecl`, поэтому на
     x86 `-k` не нужен. DWARF выносится в `<образ>.debug` рядом (VS его не
-    читает, в пакет не идёт).
+    читает, в пакет не идёт). Версия ОС/подсистемы образов x86 — 6.2, как у
+    `v120_wp81`: загрузчик эмулятора отвергает DLL пакета с 6.3 (0xC000007B),
+    хотя сам он NT 6.3; ARM-устройство 6.3 принимает. Сборки одного дерева
+    не идут параллельно (`locked.cmake`): две ninja в одном каталоге ломают
+    `.ninja_deps` так, что каждая следующая сборка пересобирает всё.
   - MSBuild 12: без `NormalizeDirectory` и `Update=`/`Remove=` (VS2015+).
 - Манифест: `Identity Name` и `PhoneProductId` — новый GUID, `DisplayName`
   «Sup», `OSMinVersion` 6.3.1 (как шаблон); возможности v1 —

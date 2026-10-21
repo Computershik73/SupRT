@@ -78,6 +78,8 @@ SupCore/build.cmd ARM Debug clean
   `Sup/Platform/` (spec §7.6) — WinRT from the SDK first, phone DLLs when WinRT falls short.
 - **Every image is import-checked** (`check_imports.py` against `lib/phone/exports_index.tsv`):
   the phone's loader refuses an image with one missing import and says nothing.
+- **x86 images say version 6.2** (`llvm-mingw-i686.cmake`): the emulator's loader refuses a
+  package DLL marked 6.3 with 0xC000007B, though it is NT 6.3 itself.
 - **WP8.1 is not Windows 10**: no `x:Bind`/`x:Phase`, no `KeepLastItemInView`. Check an API
   against `Windows Phone Kits\8.1\References\CommonConfiguration\Neutral\Windows.winmd` before
   relying on it.
