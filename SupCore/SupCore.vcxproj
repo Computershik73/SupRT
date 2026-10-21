@@ -71,6 +71,10 @@
     <ClCompile Include="store\schema.cpp" />
     <ClInclude Include="store\writer.h" />
     <ClCompile Include="store\writer.cpp" />
+    <ClInclude Include="auth\authstore.h" />
+    <ClCompile Include="auth\authstore.cpp" />
+    <ClInclude Include="ops\lane.h" />
+    <ClCompile Include="ops\lane.cpp" />
     <ClInclude Include="host\corehost.h" />
     <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />

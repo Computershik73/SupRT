@@ -68,6 +68,8 @@ add_library(supcore STATIC
   common/log/log.cpp
   common/paths.cpp
   common/threading/thread.cpp
+  auth/authstore.cpp
+  ops/lane.cpp
   store/records.cpp
   store/schema.cpp
   store/writer.cpp
