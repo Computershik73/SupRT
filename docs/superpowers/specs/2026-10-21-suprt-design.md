@@ -532,7 +532,7 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 |---|---|---|
 | `NoiseBackground` | `SwapChainPanel`, D3D11 9_3 | шум Перлина в пиксельном шейдере (`ps_4_0_level_9_3`, байт-код заранее, `tools/build-shaders.cmd` → `Controls/NoisePs.h`), полразрешения + `SetMatrixTransform`, свой поток рендера 30 к/с; стоп на `Unloaded`/`Suspending` + `IDXGIDevice3::Trim`; пересоздание при `DEVICE_REMOVED`; нет устройства — сплошная заливка. Палитры Sup и «ошибка» — по спецификации мастера WhatsAppUWP. |
 | `SupTitle` | `Control` | общий для мастера и Zune |
-| `FlowButton` | подкласс `Button` | свойства `Icon` (символ или элемент) и `IconSide`; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
+| `FlowButton` | подкласс `Button` | свойства `Icon` (`IconElement`) и `IconSide`; круг значка, его нажатие и выключенное состояние — части шаблона `AppBarButton` 8.1 один в один (38.5, обводка 2.5): значки мастера и панели приложения одинаковы; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
 | `ChatItemControl` | `Control` | строка списка чатов WhatsApp: аватар-силуэт, имя, время, превью с галочками, счётчик |
 | `MessageListControl` | `UserControl` над `ListView` | §8.6 |
 | `Controls/Messages/*` | `Control` на каждый тип | `TextMessageView`, `SystemMessageView`, `RevokedMessageView`, `UnsupportedMessageView`, `MediaPlaceholderView` (фото/видео/аудио/документ/стикер — подпись и значок), `DateDividerView`, `UnreadDividerView`; общие части `QuotedMessageView`, `MessageFooter` (время, «изм.», галочки) |
