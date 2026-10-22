@@ -76,6 +76,7 @@ void ChatItemControl::Register()
 }
 
 ChatItemControl::ChatItemControl()
+	: _statusPath(nullptr), _mediaPath(nullptr)
 {
 	DefaultStyleKey = L"Sup.Controls.ChatItemControl";
 }
@@ -108,6 +109,7 @@ void ChatItemControl::OnApplyTemplate()
 	_pinned = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_Pinned"));
 	_unread = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Unread"));
 	_picture = nullptr;
+	_statusPath = _mediaPath = nullptr;
 	Show();
 }
 
@@ -216,7 +218,11 @@ void ChatItemControl::ShowStatus(ChatItem^ item)
 		: status == kPending ? L"dark/inline-clock.png"
 		: status == kServerAck ? L"dark/inline-check.png"
 		: L"dark/inline-double-check.png";
-	_statusIcon->UriSource = Asset(icon);
+	if (icon != _statusPath)
+	{
+		_statusIcon->UriSource = Asset(icon);
+		_statusPath = icon;
+	}
 	_statusIcon->Foreground = Resource(L"WaSubtleBrush");
 }
 
@@ -240,6 +246,11 @@ void ChatItemControl::ShowMedia(ChatItem^ item, Brush^ subtitle)
 			: L"notheme/inline-green-mic.png"));
 		return;
 	}
-	_mediaIcon->UriSource = Asset(MediaIcon(icon));
+	const wchar_t *path = MediaIcon(icon);
+	if (path != _mediaPath)
+	{
+		_mediaIcon->UriSource = Asset(path);
+		_mediaPath = path;
+	}
 	_mediaIcon->Foreground = icon == PreviewIcon::Mic ? Resource(L"WaSubtleBrush") : subtitle;
 }

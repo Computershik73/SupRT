@@ -67,6 +67,8 @@ namespace Sup
 			ViewModels::ChatItem^ _item;  // listened to
 			Windows::Foundation::EventRegistrationToken _token;
 			Platform::String^ _picture;   // what PART_Picture shows now
+			const wchar_t *_statusPath;   // what the status and media icons show now:
+			const wchar_t *_mediaPath;    // set again only when it changes (no reload, no flicker)
 
 			Windows::UI::Xaml::Shapes::Ellipse^ _pictureEllipse;
 			Windows::UI::Xaml::Controls::TextBlock^ _title;
