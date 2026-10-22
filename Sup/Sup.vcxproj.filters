@@ -54,6 +54,9 @@
     <ClCompile Include="Services\Localizer.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\Settings.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Controls\Loc.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Controls\NoiseRenderer.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\NoiseBackground.cpp"><Filter>Controls</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -79,6 +82,12 @@
     <ClInclude Include="Services\Localizer.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\Settings.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Data\noisemath.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\SrwLock.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseRenderer.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/languages.h"
+#include "Data/noisemath.h"
 #include "Data/qr.h"
 #include "Data/setupflow.h"
 #include "wire/protocol.h"
@@ -198,4 +199,41 @@ TEST(Qr, RasterIntegerModules)
     EXPECT_EQ(px[30 * 250 + 30], 0xFFFFFFFFu);  // module (1,1)
     rasterizeQr(q, 10, 2, &px, &side);
     EXPECT_EQ(side, 25);  // never below one pixel a module
+}
+
+TEST(Noise, ExpoEaseOut)
+{
+    EXPECT_DOUBLE_EQ(expoEaseOut(0, 6), 0);
+    EXPECT_DOUBLE_EQ(expoEaseOut(1, 6), 1);
+    EXPECT_NEAR(expoEaseOut(0.5, 6), 0.95257, 1e-4);
+    EXPECT_DOUBLE_EQ(expoEaseOut(2, 6), 1);   // clamped
+    EXPECT_DOUBLE_EQ(expoEaseOut(-1, 6), 0);
+}
+
+TEST(Noise, Reveal)
+{
+    EXPECT_NEAR(revealRadius(0.4, 100), 100 * expoEaseOut(0.5, 6), 1e-4);
+    EXPECT_FLOAT_EQ(revealRadius(5, 100), 100);
+    EXPECT_FLOAT_EQ(farCorner(0, 0, 3, 4), 5);
+    EXPECT_NEAR(farCorner(1, 1, 4, 4), 4.2426, 1e-3);  // sqrt(18)
+}
+
+TEST(Noise, FieldTimeWrapsSeamlessly)
+{
+    EXPECT_NEAR(fieldTime(5780 / 0.15 + 10), fieldTime(10), 1e-3);
+    EXPECT_LT(fieldTime(1e9), 5780);
+}
+
+TEST(Noise, Palettes)
+{
+    float f[16];
+    paletteFloats(kSupPalette, f);
+    EXPECT_FLOAT_EQ(f[0], 5 / 255.0f);
+    EXPECT_FLOAT_EQ(f[1], 76 / 255.0f);
+    EXPECT_FLOAT_EQ(f[2], 67 / 255.0f);
+    EXPECT_FLOAT_EQ(f[3], 1);
+    EXPECT_EQ(kErrorPalette[1], 0xB4300Du);
+    EXPECT_FLOAT_EQ(paletteMix(0.4), 0.5f);
+    EXPECT_FLOAT_EQ(paletteMix(2), 1);
+    EXPECT_FLOAT_EQ(paletteMix(-1), 0);
 }

@@ -93,7 +93,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -132,6 +132,12 @@
     <ClInclude Include="Services\Localizer.h" />
     <ClInclude Include="Services\Settings.h" />
     <ClInclude Include="Controls\Loc.h" />
+    <ClInclude Include="Data\noisemath.h" />
+    <ClInclude Include="Services\SrwLock.h" />
+    <ClInclude Include="Controls\NoiseRenderer.h" />
+    <ClInclude Include="Controls\NoiseBackground.h" />
+    <ClInclude Include="Controls\NoiseVs.h" />
+    <ClInclude Include="Controls\NoisePs.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -173,6 +179,7 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>cacert.pem</Link>
     </None>
+    <None Include="Controls\Noise.hlsl" />
   </ItemGroup>
 
   <ItemGroup>
@@ -195,6 +202,8 @@
     <ClCompile Include="Services\Localizer.cpp" />
     <ClCompile Include="Services\Settings.cpp" />
     <ClCompile Include="Controls\Loc.cpp" />
+    <ClCompile Include="Controls\NoiseRenderer.cpp" />
+    <ClCompile Include="Controls\NoiseBackground.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->
@@ -248,6 +257,11 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
       <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="Data\noisemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
   </ItemGroup>
 
