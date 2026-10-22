@@ -102,7 +102,8 @@ void ZuneMainView::Detach()
 	}
 	AppHost::Current().Client().Unsubscribe(_subscription);
 	_subscription = 0;
-	concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then(&Ignore);
+	// The status bar stays hidden: the next screen sets it in its Loaded,
+	// which may come before this Unloaded.
 }
 
 void ZuneMainView::RunIntro()

@@ -176,16 +176,9 @@ void SetupPage::Detach()
 	host.Network().Unsubscribe(_networkListener);
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _networkListener = 0;
-	concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then([](concurrency::task<void> t)
-	{
-		try
-		{
-			t.get();
-		}
-		catch (Exception^)
-		{
-		}
-	});
+	// The status bar is left as it is: the next screen sets it in its own
+	// Loaded, which may come before this Unloaded - a ShowAsync here put the
+	// bar back over the Zune main page and moved its "Sup" down.
 }
 
 // Intro: "Sup" flies in, then the ring shows while the network is checked.

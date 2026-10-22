@@ -15,6 +15,7 @@ using namespace Sup::Services;
 using namespace Platform;
 using namespace Windows::Foundation;
 using namespace Windows::Phone::UI::Input;
+using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 
@@ -100,6 +101,18 @@ void SettingsPage::Attach()
 		{
 			args->Handled = true;
 			self->Frame->GoBack();
+		}
+	});
+	// Each screen sets the status bar when it comes (Loaded), none restores
+	// it when it goes: the next one's Loaded may come first. Shown here.
+	concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then([](concurrency::task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
 		}
 	});
 	ShowCore();
