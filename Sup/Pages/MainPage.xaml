@@ -14,7 +14,7 @@
             <AppBarButton x:Name="NewChatButton" c:Loc.Key="NewConvo" IsEnabled="False">
                 <AppBarButton.Icon><SymbolIcon Symbol="Add"/></AppBarButton.Icon>
             </AppBarButton>
-            <AppBarButton x:Name="SettingsButton" c:Loc.Key="Settings" Click="OnSettingsClick" IsEnabled="False">
+            <AppBarButton x:Name="SettingsButton" c:Loc.Key="Settings" Click="OnSettingsClick">
                 <AppBarButton.Icon><SymbolIcon Symbol="Setting"/></AppBarButton.Icon>
             </AppBarButton>
         </CommandBar>

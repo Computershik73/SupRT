@@ -234,6 +234,12 @@
   <data name="SupSelfTest" xml:space="preserve">
     <value>Kendini sına</value>
   </data>
+  <data name="SupSettingsLogout" xml:space="preserve">
+    <value>çıkış yap</value>
+  </data>
+  <data name="SupSettingsLogoutConfirm" xml:space="preserve">
+    <value>Bu telefonda WhatsApp oturumu kapatılsın mı? Buradaki sohbetleriniz silinecek.</value>
+  </data>
   <data name="SupSetupBack" xml:space="preserve">
     <value>geri</value>
   </data>

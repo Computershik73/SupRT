@@ -5841,6 +5841,12 @@ Get it for free at {0}</value>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Self-test</value>
   </data>
+  <data name="SupSettingsLogout" xml:space="preserve">
+    <value>log out</value>
+  </data>
+  <data name="SupSettingsLogoutConfirm" xml:space="preserve">
+    <value>Log out of WhatsApp on this phone? Your chats here will be removed.</value>
+  </data>
   <data name="SupSetupBack" xml:space="preserve">
     <value>back</value>
   </data>

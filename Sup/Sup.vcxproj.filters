@@ -81,6 +81,9 @@
     <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ContactListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ZuneMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\TabHeader.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -136,6 +139,9 @@
     <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ContactListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ZuneMainView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\TabHeader.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -146,6 +152,8 @@
     <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ContactListPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ZuneMainView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

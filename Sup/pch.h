@@ -28,5 +28,6 @@
 #include "Controls\SupTitle.h"
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactItem.h"
+#include "Views\TabHeader.h"
 
 #include "App.xaml.h"

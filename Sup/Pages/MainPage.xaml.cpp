@@ -4,7 +4,9 @@
 
 #include "pch.h"
 #include "Pages\MainPage.xaml.h"
+#include "Pages\SettingsPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Views\MetroMainView.xaml.h"
 #include "Views\ZuneMainView.xaml.h"
 
 using namespace Sup::Pages;
@@ -39,18 +41,25 @@ void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 
 void MainPage::ShowStyle()
 {
-	// The Metro view comes in its own step; until then every style is Zune's.
-	const int style = 0;
+	const int style = AppHost::Current().Settings().MainStyle();
 	if (style == _style)
 	{
 		return;
 	}
 	_style = style;
-	Host->Content = ref new ZuneMainView();
+	if (style == 1)
+	{
+		Host->Content = ref new MetroMainView();
+	}
+	else
+	{
+		Host->Content = ref new ZuneMainView();
+	}
 }
 
 void MainPage::OnSettingsClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
+	Frame->Navigate(SettingsPage::typeid);
 }

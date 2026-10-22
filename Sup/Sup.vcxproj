@@ -196,6 +196,13 @@
     <ClInclude Include="Views\ZuneMainView.xaml.h">
       <DependentUpon>ZuneMainView.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\TabHeader.h" />
+    <ClInclude Include="Views\MetroMainView.xaml.h">
+      <DependentUpon>MetroMainView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\SettingsPage.xaml.h">
+      <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -221,6 +228,12 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\ZuneMainView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MetroMainView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SettingsPage.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -300,6 +313,13 @@
     </ClCompile>
     <ClCompile Include="Views\ZuneMainView.xaml.cpp">
       <DependentUpon>ZuneMainView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\TabHeader.cpp" />
+    <ClCompile Include="Views\MetroMainView.xaml.cpp">
+      <DependentUpon>MetroMainView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\SettingsPage.xaml.cpp">
+      <DependentUpon>SettingsPage.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 

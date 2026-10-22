@@ -234,6 +234,12 @@
   <data name="SupSelfTest" xml:space="preserve">
     <value>Selbsttest</value>
   </data>
+  <data name="SupSettingsLogout" xml:space="preserve">
+    <value>abmelden</value>
+  </data>
+  <data name="SupSettingsLogoutConfirm" xml:space="preserve">
+    <value>Auf diesem Telefon von WhatsApp abmelden? Deine Chats hier werden entfernt.</value>
+  </data>
   <data name="SupSetupBack" xml:space="preserve">
     <value>zurück</value>
   </data>

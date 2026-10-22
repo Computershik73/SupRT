@@ -1,0 +1,236 @@
+//
+// SettingsPage.xaml.cpp
+//
+
+#include "pch.h"
+#include "Pages\SettingsPage.xaml.h"
+#include "Data\languages.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+#include "Services\SelfTest.h"
+
+using namespace Sup::Pages;
+using namespace Sup::Services;
+
+using namespace Platform;
+using namespace Windows::Foundation;
+using namespace Windows::Phone::UI::Input;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+
+namespace
+{
+	String^ Utf16(const std::string &s)
+	{
+		const std::wstring w = sup::data::utf16(s);
+		return ref new String(w.c_str(), static_cast<unsigned>(w.size()));
+	}
+
+	std::string Utf8(String^ s)
+	{
+		return sup::data::utf8(s->Data(), s->Length());
+	}
+
+	const wchar_t *ConnName(sup::wire::Conn conn)
+	{
+		switch (conn)
+		{
+		case sup::wire::Conn::LoggedOut:  return L"logged out";
+		case sup::wire::Conn::Connecting: return L"connecting";
+		case sup::wire::Conn::Pairing:    return L"pairing";
+		case sup::wire::Conn::Open:       return L"open";
+		case sup::wire::Conn::Offline:    return L"offline";
+		}
+		return L"?";
+	}
+}
+
+SettingsPage::SettingsPage()
+	: _subscription(0), _filling(true)
+{
+	InitializeComponent();
+	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
+
+	// Names in their own language, never translated (as the wizard's).
+	for (int i = 0; i < sup::data::kLanguageCount; ++i)
+	{
+		LanguageBox->Items->Append(Utf16(sup::data::kLanguages[i].nativeName));
+	}
+	AppHost &host = AppHost::Current();
+	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
+	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
+	StyleBox->SelectedIndex = host.Settings().MainStyle();
+	_filling = false;
+
+	WeakReference weak(this);
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
+		{
+			self->Attach();
+		}
+	});
+	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
+		{
+			self->Detach();
+		}
+	});
+}
+
+void SettingsPage::Attach()
+{
+	if (_subscription != 0)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_subscription = AppHost::Current().Client().Subscribe([weak]()
+	{
+		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
+		{
+			self->ShowCore();
+		}
+	});
+	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
+	{
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+		{
+			args->Handled = true;
+			self->Frame->GoBack();
+		}
+	});
+	ShowCore();
+}
+
+void SettingsPage::Detach()
+{
+	if (_subscription == 0)
+	{
+		return;
+	}
+	AppHost::Current().Client().Unsubscribe(_subscription);
+	HardwareButtons::BackPressed -= _backToken;
+	_subscription = 0;
+}
+
+void SettingsPage::ShowCore()
+{
+	ControlClient &client = AppHost::Current().Client();
+	if (!client.Failure().empty())
+	{
+		CoreText->Text = Utf16(client.Failure());
+		return;
+	}
+	std::wstring text = L"SupCore ABI " + std::to_wstring(sup_core_abi()) +
+		L", protocol " + std::to_wstring(sup::wire::kProtocolVersion);
+	if (client.IsReady())
+	{
+		const sup::wire::State &state = client.CurrentState();
+		text += std::wstring(L"\nstate: ") + ConnName(state.conn);
+		if (!state.error.empty())
+		{
+			text += L" - " + sup::data::utf16(state.error);
+		}
+	}
+	CoreText->Text = ref new String(text.c_str());
+}
+
+void SettingsPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	const int index = LanguageBox->SelectedIndex;
+	if (_filling || index < 0 || index >= sup::data::kLanguageCount)
+	{
+		return;
+	}
+	AppHost &host = AppHost::Current();
+	String^ tag = Utf16(sup::data::kLanguages[index].tag);
+	if (tag != host.Localizer().Language())
+	{
+		host.Settings().SetLanguage(tag);
+		host.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
+	}
+}
+
+void SettingsPage::OnStyleChanged(Object^ sender, SelectionChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_filling || StyleBox->SelectedIndex < 0)
+	{
+		return;
+	}
+	AppHost::Current().Settings().SetMainStyle(StyleBox->SelectedIndex);  // the main page swaps on return
+}
+
+void SettingsPage::OnLogoutClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"SupSettingsLogout");
+	dialog->Content = loc.Get(L"SupSettingsLogoutConfirm");
+	dialog->PrimaryButtonText = loc.Get(L"SupSettingsLogout");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			if (t.get() == ContentDialogResult::Primary)
+			{
+				// The core wipes sup.db; its LoggedOut State takes the app to
+				// the wizard (AppHost), from "sign in".
+				AppHost::Current().Client().Logout();
+			}
+		}
+		catch (Exception^)
+		{
+			// The dialog could not be shown (another one is open): nothing done.
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void SettingsPage::OnSelfTestClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	SelfTestButton->IsEnabled = false;
+	SelfTestText->Text = L"...";
+	// Both halves answer on the UI thread, maybe after the page is gone: the
+	// callbacks hold it weakly. The app's checks first, then the core's.
+	WeakReference weak(this);
+	RunAppSelfTest([weak](const std::string &app)
+	{
+		AppHost::Current().Client().SelfTest([weak, app](const std::string &core)
+		{
+			std::string report = "app:\n" + app + "core:\n" + core;
+			size_t start = 0;
+			while (start < report.size())
+			{
+				size_t end = report.find('\n', start);
+				if (end == std::string::npos)
+				{
+					end = report.size();
+				}
+				std::wstring line = L"SELFTEST " + sup::data::utf16(report.substr(start, end - start)) + L"\n";
+				OutputDebugStringW(line.c_str());
+				start = end + 1;
+			}
+			if (SettingsPage^ page = weak.Resolve<SettingsPage>())
+			{
+				page->ShowSelfTest(report);
+			}
+		});
+	});
+}
+
+void SettingsPage::ShowSelfTest(const std::string &report)
+{
+	SelfTestText->Text = Utf16(report);
+	SelfTestButton->IsEnabled = true;
+}

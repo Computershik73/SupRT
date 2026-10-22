@@ -1,0 +1,47 @@
+<Page
+    x:Class="Sup.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- Settings (spec §8.3): the least that changes what the wizard chose -
+         the language, the main page's style - and logging out; under them the
+         core's self-test. The title is WhatsApp's PageTitlePanel times 0.8:
+         the small upper-case name (23 Medium, 24,12 in) over the page's name
+         (SemiLight 54, -2,-7 off, 28 under). -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="19.2,9.6,0,0">
+            <TextBlock Text="SUP" FontSize="18.4" FontWeight="Medium"/>
+            <TextBlock c:Loc.Key="SettingsTitle" FontFamily="{ThemeResource PhoneFontFamilySemiLight}"
+                       FontSize="43.2" Margin="-1.6,-5.6,0,22.4"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="19.2,0,19.2,19.2">
+                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupLanguageHeader"/>
+                <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguageChanged"/>
+
+                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupStyleHeader"
+                           Margin="0,9.6,0,0"/>
+                <ComboBox x:Name="StyleBox" SelectionChanged="OnStyleChanged">
+                    <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
+                    <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
+                </ComboBox>
+
+                <Button x:Name="LogoutButton" c:Loc.Key="SupSettingsLogout" Click="OnLogoutClick"
+                        HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+
+                <Button x:Name="SelfTestButton" c:Loc.Key="SupSelfTest" Click="OnSelfTestClick"
+                        HorizontalAlignment="Stretch" Margin="0,38.4,0,0"/>
+                <TextBlock x:Name="CoreText" Style="{StaticResource SupCaptionTextStyle}" Margin="0,9.6,0,0"/>
+                <TextBlock x:Name="SelfTestText" Style="{StaticResource SupCaptionTextStyle}" Margin="0,9.6,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>
