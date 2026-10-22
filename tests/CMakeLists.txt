@@ -39,7 +39,7 @@ add_dependencies(tst_wire wire_cxx11)
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
   ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp
-  ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp
+  ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/reader.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp
   ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})
 target_include_directories(app_data PUBLIC ${SUP_ROOT}/Sup ${SUP_ROOT}/Shared)
@@ -84,3 +84,5 @@ core_test(tst_selftest tst_selftest.cpp)
 # The app's queries of sup.db, on a database the core made.
 core_test(tst_queries tst_queries.cpp)
 target_link_libraries(tst_queries PRIVATE app_data)
+core_test(tst_reader tst_reader.cpp)
+target_link_libraries(tst_reader PRIVATE app_data)

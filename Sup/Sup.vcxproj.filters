@@ -72,6 +72,7 @@
     <ClCompile Include="Data\chattime.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\chatlistmerge.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -117,6 +118,7 @@
     <ClInclude Include="Data\chattime.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\chatlistmerge.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\queries.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\reader.h"><Filter>Data</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
