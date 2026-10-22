@@ -672,7 +672,11 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
     + `--gc-sections` (наружу — только C ABI, `SUP_API`), `--icf=safe`,
     `--strip-all` (DWARF — по-прежнему в `.debug` рядом). Без `-mcpu`: WP8.1
     идёт и на Krait, и на Cortex-A7; ARMv7 + NEON платформы — это и есть цель
-    тройки.
+    тройки. libopus на ARM — вне LTO: lld генерирует LTO для ARM COFF как PIC
+    (статика — только на i386), и защита стека opus превращается в
+    `movw/movt` «`__stack_chk_guard` − pc», для которого в ARM COFF нет
+    релокации («Cannot represent this expression» при линковке); обычной
+    компиляцией (статическая модель) он собирается и сохраняет защиту стека.
   - Приложение (MSVC 2013): `/GL` + `/LTCG`, `/O2` с `/Ot`, `/Ob2`, `/Oi`,
     `/GF`, `/Gy` + `/OPT:REF` + `/OPT:ICF`, `NDEBUG`; PDB — рядом с образом,
     не в пакете; `/GS` остаётся (приложение разбирает то, что пришло из сети).
