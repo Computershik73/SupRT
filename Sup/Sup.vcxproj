@@ -178,6 +178,7 @@
     <ClInclude Include="Data\rows.h" />
     <ClInclude Include="Data\preview.h" />
     <ClInclude Include="Data\chattime.h" />
+    <ClInclude Include="Data\chatlistmerge.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -340,6 +341,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\chattime.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\chatlistmerge.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

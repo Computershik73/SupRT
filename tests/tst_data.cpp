@@ -5,11 +5,14 @@
 
 #include <stdint.h>
 
+#include <algorithm>
+#include <random>
 #include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
 
+#include "Data/chatlistmerge.h"
 #include "Data/chattime.h"
 #include "Data/languages.h"
 #include "Data/noisemath.h"
@@ -493,4 +496,253 @@ TEST(ChatTime, Rules)
     EXPECT_EQ(chatTimeStyle(now + 2 * day, now, offset), ChatTimeStyle::FullDate);
     EXPECT_EQ(chatTimeStyle(now + hour, now, offset), ChatTimeStyle::Time);
     EXPECT_EQ(chatTimeStyle(0, now, offset), ChatTimeStyle::None);
+}
+
+// The chat list catching up by seq (spec §7.3): merged in place, never reset,
+// one query at a time however many Changed come.
+
+namespace {
+
+ChatRow chat(int64_t id, int64_t ts, bool pinned = false)
+{
+    ChatRow r;
+    r.id = id;
+    r.lastTs = ts;
+    r.pinned = pinned;
+    return r;
+}
+
+ChatsResult partial(const std::vector<ChatRow> &rows, const std::vector<int64_t> &gone = std::vector<int64_t>(),
+                    int64_t seq = 1, int64_t epoch = 1)
+{
+    ChatsResult r;
+    r.seq = seq;
+    r.epoch = epoch;
+    r.full = false;
+    r.rows = rows;
+    r.gone = gone;
+    return r;
+}
+
+ChatsResult full(int64_t seq, int64_t epoch)
+{
+    ChatsResult r = partial(std::vector<ChatRow>(), std::vector<int64_t>(), seq, epoch);
+    r.full = true;
+    return r;
+}
+
+std::vector<int64_t> idsOf(const std::vector<ChatRow> &rows)
+{
+    std::vector<int64_t> ids;
+    for (size_t i = 0; i < rows.size(); ++i)
+        ids.push_back(rows[i].id);
+    return ids;
+}
+
+// The ops applied to a list of ids, as ChatListModel applies them to its items.
+void replay(std::vector<int64_t> *ids, const std::vector<ListOp> &ops)
+{
+    for (size_t i = 0; i < ops.size(); ++i) {
+        const ListOp &op = ops[i];
+        switch (op.kind) {
+        case ListOp::Insert: ids->insert(ids->begin() + op.index, op.id); break;
+        case ListOp::Remove: ASSERT_EQ((*ids)[op.index], op.id); ids->erase(ids->begin() + op.index); break;
+        case ListOp::Move:
+            ASSERT_EQ((*ids)[op.index], op.id);
+            ids->erase(ids->begin() + op.index);
+            ids->insert(ids->begin() + op.to, op.id);
+            break;
+        case ListOp::Update: ASSERT_EQ((*ids)[op.index], op.id); break;
+        }
+    }
+}
+
+} // namespace
+
+TEST(ChatListMerge, InsertsInOrder)
+{
+    std::vector<ChatRow> rows;
+    rows.push_back(chat(1, 30));
+    rows.push_back(chat(2, 10));
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 20))));
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Insert);
+    EXPECT_EQ(ops[0].index, 1);
+    EXPECT_EQ(ops[0].id, 3);
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{1, 3, 2}));
+}
+
+TEST(ChatListMerge, NewMessageMovesUp)
+{
+    std::vector<ChatRow> rows;
+    rows.push_back(chat(1, 30));
+    rows.push_back(chat(2, 10));
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(2, 40))));
+    ASSERT_EQ(ops.size(), 2u);
+    EXPECT_EQ(ops[0].kind, ListOp::Move);
+    EXPECT_EQ(ops[0].index, 1);
+    EXPECT_EQ(ops[0].to, 0);
+    EXPECT_EQ(ops[1].kind, ListOp::Update);
+    EXPECT_EQ(ops[1].index, 0);
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{2, 1}));
+}
+
+TEST(ChatListMerge, UpdateInPlace)
+{
+    std::vector<ChatRow> rows;
+    rows.push_back(chat(1, 30));
+    rows.push_back(chat(2, 10));
+    ChatRow a = chat(1, 30);
+    a.unread = 3;
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)));
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Update);
+    EXPECT_EQ(ops[0].index, 0);
+    EXPECT_EQ(rows[0].unread, 3);
+}
+
+TEST(ChatListMerge, ArchivedAndGoneRemoved)
+{
+    std::vector<ChatRow> rows;
+    rows.push_back(chat(1, 30));
+    rows.push_back(chat(2, 10));
+    ChatRow a = chat(1, 30);
+    a.archived = true;
+    std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)));
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Remove);
+    EXPECT_EQ(ops[0].index, 0);
+    ops = mergeChats(&rows, partial(std::vector<ChatRow>(), std::vector<int64_t>(1, 2)));
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Remove);
+    EXPECT_EQ(ops[0].index, 0);
+    EXPECT_TRUE(rows.empty());
+}
+
+TEST(ChatListMerge, PinnedStayOnTop)
+{
+    std::vector<ChatRow> source;
+    source.push_back(chat(1, 30));
+    source.push_back(chat(9, 1, true));
+    source.push_back(chat(2, 0));  // no activity: not listed
+    std::vector<ChatRow> rows = listedSorted(source);
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{9, 1}));
+    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 50))));
+    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(1, 60))));
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{9, 1, 3}));
+}
+
+TEST(ChatListMerge, OpsReplayToSameOrder)
+{
+    std::mt19937 rng(1);
+    std::vector<ChatRow> rows;
+    std::vector<int64_t> ids;
+    for (int round = 0; round < 200; ++round) {
+        std::vector<ChatRow> changed;
+        std::vector<int64_t> used;
+        const int n = 1 + static_cast<int>(rng() % 5);
+        for (int i = 0; i < n; ++i) {
+            const int64_t id = 1 + static_cast<int64_t>(rng() % 30);
+            if (std::find(used.begin(), used.end(), id) != used.end())
+                continue;  // a query returns a chat once
+            used.push_back(id);
+            const int64_t ts = rng() % 20 == 0 ? 0 : 1 + static_cast<int64_t>(rng() % 1000);
+            ChatRow r = chat(id, ts, rng() % 10 == 0);
+            r.archived = rng() % 10 == 0;
+            changed.push_back(r);
+        }
+        std::vector<int64_t> gone;
+        if (rng() % 4 == 0) {
+            const int64_t id = 1 + static_cast<int64_t>(rng() % 30);
+            if (std::find(used.begin(), used.end(), id) == used.end())
+                gone.push_back(id);
+        }
+        replay(&ids, mergeChats(&rows, partial(changed, gone)));
+        ASSERT_EQ(ids, idsOf(rows)) << "round " << round;
+        for (size_t i = 1; i < rows.size(); ++i)
+            ASSERT_TRUE(chatBefore(rows[i - 1], rows[i])) << "round " << round;
+    }
+}
+
+TEST(RefreshGate, FirstIsFull)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_TRUE(q.full);
+    EXPECT_EQ(gate.finished(full(5, 1)), RefreshGate::Replace);
+    EXPECT_EQ(gate.seq(), 5);
+    EXPECT_EQ(gate.epoch(), 1);
+    EXPECT_FALSE(gate.take(&q));
+}
+
+TEST(RefreshGate, BurstWhileBusy)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    ASSERT_TRUE(gate.take(&q));
+    gate.finished(full(5, 1));
+    gate.onChanged(6, std::vector<int64_t>());
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_FALSE(q.full);
+    EXPECT_EQ(q.since, 5);
+    for (int64_t seq = 6; seq <= 15; ++seq)
+        gate.onChanged(seq, std::vector<int64_t>(1, 7));
+    EXPECT_FALSE(gate.take(&q));  // one query at a time
+    EXPECT_EQ(gate.finished(partial(std::vector<ChatRow>(), std::vector<int64_t>(), 6, 1)), RefreshGate::Merge);
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_FALSE(q.full);
+    EXPECT_EQ(q.since, 6);  // not 15: seq catches up by answers only
+    EXPECT_EQ(q.hints, std::vector<int64_t>(1, 7));
+    EXPECT_FALSE(gate.take(&q));
+}
+
+TEST(RefreshGate, EpochChangeDiscards)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    gate.take(&q);
+    gate.finished(full(5, 1));
+    gate.onChanged(6, std::vector<int64_t>());
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_EQ(gate.finished(partial(std::vector<ChatRow>(), std::vector<int64_t>(), 2, 2)), RefreshGate::Discard);
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_TRUE(q.full);
+}
+
+TEST(RefreshGate, StaleHintIgnored)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    gate.take(&q);
+    gate.finished(full(5, 1));
+    gate.onChanged(3, std::vector<int64_t>());
+    EXPECT_FALSE(gate.take(&q));
+}
+
+TEST(RefreshGate, FailedFreesTheGate)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    ASSERT_TRUE(gate.take(&q));
+    gate.failed();
+    EXPECT_FALSE(gate.take(&q));  // nothing new asked for
+    gate.onChanged(6, std::vector<int64_t>());
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_TRUE(q.full);  // the first load never arrived
+}
+
+TEST(RefreshGate, FailedKeepsItsHints)
+{
+    RefreshGate gate;
+    RefreshRequest q;
+    gate.take(&q);
+    gate.finished(full(5, 1));
+    gate.onChanged(6, std::vector<int64_t>(1, 7));
+    ASSERT_TRUE(gate.take(&q));
+    gate.failed();
+    gate.onChanged(7, std::vector<int64_t>());
+    ASSERT_TRUE(gate.take(&q));
+    EXPECT_EQ(q.since, 5);
+    EXPECT_EQ(q.hints, std::vector<int64_t>(1, 7));  // a deleted chat's hint is not lost
 }
