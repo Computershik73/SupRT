@@ -127,6 +127,8 @@
     <ClInclude Include="..\Shared\wire\protocol.h" />
     <ClInclude Include="Data\languages.h" />
     <ClInclude Include="Data\setupflow.h" />
+    <ClInclude Include="Data\qr.h" />
+    <ClInclude Include="..\Shared\qr\qrcodegen.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -229,6 +231,17 @@
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\qr.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="..\Shared\qr\qrcodegen.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
   </ItemGroup>
 

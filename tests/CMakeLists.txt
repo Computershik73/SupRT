@@ -38,11 +38,12 @@ add_dependencies(tst_wire wire_cxx11)
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
-  ${SUP_DATA}/languages.cpp ${SUP_DATA}/setupflow.cpp
+  ${SUP_DATA}/languages.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/setupflow.cpp
+  ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})
 target_include_directories(app_data PUBLIC ${SUP_ROOT}/Sup ${SUP_ROOT}/Shared)
 set_target_properties(app_data PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
-target_compile_options(app_data PRIVATE -Werror=c++14-extensions -Werror=c++17-extensions)
+target_compile_options(app_data PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Werror=c++14-extensions -Werror=c++17-extensions>)
 
 function(app_test name)
   sup_test(${name} ${ARGN})

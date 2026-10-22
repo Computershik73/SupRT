@@ -3,11 +3,15 @@
 // app_test). The setup wizard's decisions (spec §8.3) live here so they are
 // tested apart from XAML.
 
+#include <stdint.h>
+
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
 #include "Data/languages.h"
+#include "Data/qr.h"
 #include "Data/setupflow.h"
 #include "wire/protocol.h"
 
@@ -165,4 +169,33 @@ TEST(SetupFlow, OpenFinishes)
     LoginFlow f;
     f.onState(state(wire::Conn::Open));
     EXPECT_TRUE(f.view().finished);
+}
+
+TEST(Qr, EncodesWhatsAppRef)
+{
+    QrModules q;
+    ASSERT_TRUE(encodeQr("2@" + std::string(200, 'A'), &q));
+    EXPECT_EQ(q.size % 4, 1);
+    EXPECT_GE(q.size, 21);
+    ASSERT_EQ(q.dark.size(), size_t(q.size * q.size));
+    EXPECT_EQ(q.dark[0], 1);                // finder pattern corner
+    EXPECT_EQ(q.dark[7 * q.size + 7], 0);   // its separator
+}
+
+TEST(Qr, RasterIntegerModules)
+{
+    QrModules q;
+    q.size = 21;
+    q.dark.assign(21 * 21, 0);
+    q.dark[0] = 1;
+    std::vector<uint32_t> px;
+    int side = 0;
+    rasterizeQr(q, 260, 2, &px, &side);
+    EXPECT_EQ(side, 250);  // module 10 = 260 / 25
+    ASSERT_EQ(px.size(), size_t(250 * 250));
+    EXPECT_EQ(px[0], 0xFFFFFFFFu);              // quiet zone
+    EXPECT_EQ(px[20 * 250 + 20], 0xFF000000u);  // module (0,0)
+    EXPECT_EQ(px[30 * 250 + 30], 0xFFFFFFFFu);  // module (1,1)
+    rasterizeQr(q, 10, 2, &px, &side);
+    EXPECT_EQ(side, 25);  // never below one pixel a module
 }
