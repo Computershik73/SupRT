@@ -632,14 +632,15 @@ void SetupPage::OnPhoneChanged(Object^ sender, TextChangedEventArgs^ e)
 	size_t caret = size_t(PhoneBox->SelectionStart);
 	const std::string digits = sup::data::phoneDigitsAfterEdit(_phoneText, typed, &caret);
 	const sup::data::PhoneEntry entry = sup::data::formatPhone(digits, PhoneRegion());
-	if (entry.text != typed)
+	const std::string shown = entry.text.empty() ? std::string() : "+" + entry.text;  // "+" too drawn by the TextBox
+	if (shown != typed)
 	{
 		_formattingPhone = true;
-		PhoneBox->Text = Utf16(entry.text);
-		PhoneBox->SelectionStart = int(sup::data::caretAfterDigits(entry.text, caret));
+		PhoneBox->Text = Utf16(shown);
+		PhoneBox->SelectionStart = int(sup::data::caretAfterDigits(shown, caret));
 		_formattingPhone = false;
 	}
-	_phoneText = entry.text;
+	_phoneText = shown;
 	ShowGhost(entry);
 	GetCodeButton->IsEnabled = int(digits.size()) >= kPhoneDigits;
 }
@@ -653,37 +654,15 @@ std::string SetupPage::PhoneRegion()
 
 void SetupPage::ShowPhone()
 {
-	PhoneBox->PlaceholderText = Utf16(sup::data::phoneExample(PhoneRegion()));
 	ShowGhost(sup::data::formatPhone(_phoneText, PhoneRegion()));
 }
 
-// The template part PART_Ghost (Themes/Sup.xaml SupPhoneTextBoxStyle): the
-// text typed, transparent, to stand exactly where the field's own is, then
-// the rest of the example.
+// PhoneGhost, the grey read-only TextBox under the field: the example while
+// the field is empty, else the number typed (the field's white one covers
+// it) and the rest of the example.
 void SetupPage::ShowGhost(const sup::data::PhoneEntry &entry)
 {
-	if (_ghost == nullptr)
-	{
-		PhoneBox->ApplyTemplate();  // the step may not have been shown yet
-		_ghost = dynamic_cast<TextBlock^>(SupTitle::TemplatePart(PhoneBox, L"PART_Ghost"));
-		if (_ghost == nullptr)
-		{
-			return;
-		}
-	}
-	_ghost->Inlines->Clear();
-	if (entry.text.empty())
-	{
-		return;  // the placeholder's turn
-	}
-	auto typed = ref new Windows::UI::Xaml::Documents::Run();
-	typed->Text = Utf16(entry.text);
-	typed->Foreground = ref new SolidColorBrush(Windows::UI::Colors::Transparent);
-	auto rest = ref new Windows::UI::Xaml::Documents::Run();
-	rest->Text = Utf16(entry.ghost);
-	rest->Foreground = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x66, 0xFF, 0xFF, 0xFF));
-	_ghost->Inlines->Append(typed);
-	_ghost->Inlines->Append(rest);
+	PhoneGhost->Text = Utf16("+" + (entry.text.empty() ? sup::data::phoneExample(PhoneRegion()) : entry.text + entry.ghost));
 }
 
 void SetupPage::OnRetry(Object^ sender, RoutedEventArgs^ e)

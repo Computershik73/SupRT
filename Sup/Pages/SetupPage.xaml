@@ -168,8 +168,12 @@
                             <StackPanel>
                                 <StackPanel x:Name="NumberEntry">
                                     <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="SupSetupPhoneLabel"/>
-                                    <TextBox x:Name="PhoneBox" Style="{StaticResource SupPhoneTextBoxStyle}" Margin="19,4,19,0"
-                                             InputScope="TelephoneNumber" TextChanged="OnPhoneChanged"/>
+                                    <!-- The grey example under the field (Themes/Sup.xaml says why). -->
+                                    <Grid Margin="19,4,19,0">
+                                        <TextBox x:Name="PhoneGhost" Style="{StaticResource SupPhoneUnderlayStyle}"/>
+                                        <TextBox x:Name="PhoneBox" Style="{StaticResource SupPhoneTextBoxStyle}"
+                                                 InputScope="TelephoneNumber" TextChanged="OnPhoneChanged"/>
+                                    </Grid>
                                     <TextBlock Style="{StaticResource SupCaptionTextStyle}" Margin="19,12,19,0" c:Loc.Key="SupSetupPhoneNote"/>
                                     <c:FlowButton x:Name="GetCodeButton" Margin="0,20,0,0" IsEnabled="False"
                                                   c:Loc.Key="SupSetupGetCode" Click="OnGetCode">

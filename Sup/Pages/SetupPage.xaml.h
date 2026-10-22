@@ -99,7 +99,6 @@ namespace Sup
 			std::string _codeShown;
 			std::string _phoneText;  // the field as last formatted
 			bool _formattingPhone;
-			Windows::UI::Xaml::Controls::TextBlock^ _ghost;
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}
