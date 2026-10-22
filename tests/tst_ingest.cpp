@@ -1,13 +1,29 @@
 // Sup's tst_ingest (sup/tests/tst_ingest.cpp) on googletest: baileys events ->
-// store records, LID -> phone number. Its media file tests (names, link expiry,
-// stale downloads, previews) need chat/: they come with the messenger.
+// store records, LID -> phone number, and the messenger's media files (names,
+// link expiry, stale downloads, previews). SupRT: $SUP_HOME is paths::init();
+// utime() is std::filesystem::last_write_time; QTest::qWait is a sleep.
 
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
 #include <optional>
+#include <thread>
 
 #include <gtest/gtest.h>
 
 #include "testutil.h"
 
+#include "chat/files.h"
+#include "chat/messenger.h"
+#include "config.h"
+#include "db/db.h"
+#include "ops/lane.h"
+#include "paths.h"
+#include "store/schema.h"
+#include "store/writer.h"
 #include "db/types.h"
 #include "ingest/ingest.h"
 #include "types/events.h"
@@ -25,6 +41,13 @@ wa::WAMessage text(const std::string &chat, const std::string &id, const std::st
     m.info.mutable_message()->set_conversation(body);
     m.info.set_messagetimestamp(1700000000);
     return m;
+}
+
+// An empty file at a UTF-8 path.
+bool touch(const std::string &path)
+{
+    std::ofstream f(paths::fsPath(path), std::ios::binary);
+    return bool(f);
 }
 
 } // namespace
@@ -203,6 +226,22 @@ TEST(Ingest, albumAndVoiceLevels)
     ASSERT_TRUE(ingest::message(gif, canon)->gif);
     gif.info.mutable_message()->mutable_videomessage()->set_gifplayback(false);
     ASSERT_TRUE(!ingest::message(gif, canon)->gif);
+}
+
+TEST(Ingest, mediaFileNames)
+{
+    EXPECT_EQ(chat::mediaFileName(int(db::MsgType::Image), "ABC", "cat", "image/jpeg"), std::string("ABC.jpg"));
+    EXPECT_EQ(chat::mediaFileName(int(db::MsgType::Voice), "V", "", "audio/ogg; codecs=opus"), std::string("V.ogg"));
+    EXPECT_EQ(chat::mediaFileName(int(db::MsgType::Document), "D", "a/b:c.pdf", "application/pdf"),
+              std::string("D_a_b_c.pdf"));
+    EXPECT_EQ(chat::mediaFileName(int(db::MsgType::Video), "X", "", "video/x-weird+stuff"), std::string("X.x_weird_"));
+    EXPECT_EQ(chat::mediaSubdir(int(db::MsgType::Voice)), std::string("Audio"));
+    // Ids and names come from the sender: nothing may climb out of the folder.
+    const std::string evil = chat::mediaFileName(int(db::MsgType::Image), "../../../etc/x", "", "image/jpeg");
+    ASSERT_TRUE(evil.find('/') == std::string::npos);
+    EXPECT_EQ(evil, std::string(".._.._.._etc_x.jpg"));
+    EXPECT_EQ(chat::mediaFileName(int(db::MsgType::Document), "..", "..", "a/b"), std::string("_..__.."));
+    EXPECT_EQ(chat::safeName(".."), std::string("_.."));
 }
 
 TEST(Ingest, pictureChangeResetsAvatar)
@@ -417,4 +456,128 @@ TEST(Ingest, contactsBringMappings)
     ASSERT_EQ(out.lidToPn[0].second, std::string("79990000000@s.whatsapp.net"));
 }
 
+TEST(Ingest, staleMediaFilesRemovedAtStart)
+{
+    TempDir dir;
+    paths::init(paths::fsPath(dir.path()));
+    const std::string path = dir.file("sup.db");
+    {
+        db::Db db(path, db::Mode::Writer);
+        store::migrate(db);
+    }
+    std::filesystem::create_directories(paths::fsPath(dir.file("media/Images")));
+    const char *const names[] = {"media/Images/a.jpg.part", "media/Images/c.jpg"};
+    for (const char *n : names) {
+        ASSERT_TRUE(touch(dir.file(n)));
+        std::error_code ec;  // from an earlier run
+        std::filesystem::last_write_time(paths::fsPath(dir.file(n)),
+                                         std::filesystem::file_time_type::clock::now() - std::chrono::hours(1), ec);
+        ASSERT_TRUE(!ec);
+    }
+    ASSERT_TRUE(touch(dir.file("media/Images/d.jpg.part")));  // a download running right now
+    store::Writer writer(path, nullptr);
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    {
+        chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                          [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+        bulk.stop();  // runs what the messenger queued at start
+    }
+    ASSERT_TRUE(!std::filesystem::exists(paths::fsPath(dir.file("media/Images/a.jpg.part"))));
+    ASSERT_TRUE(std::filesystem::exists(paths::fsPath(dir.file("media/Images/c.jpg"))));
+    ASSERT_TRUE(std::filesystem::exists(paths::fsPath(dir.file("media/Images/d.jpg.part"))));
+}
 
+// A photo without an embedded preview is fetched once when first shown;
+// after a failure (expired, the phone never re-uploads) only a tap retries -
+// not every time the chat is opened.
+TEST(Ingest, failedPhotoNotRefetchedForPreview)
+{
+    TempDir dir;
+    paths::init(paths::fsPath(dir.path()));
+    const std::string path = dir.file("sup.db");
+    {
+        db::Db db(path, db::Mode::Writer);
+        store::migrate(db);
+        db.exec("INSERT INTO chats (id, jid) VALUES (1, '79001234567@s.whatsapp.net')");
+        db::Stmt msg = db.prepare("INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (?1, 1, ?2, 0, 1)");
+        db::Stmt raw = db.prepare("INSERT INTO message_raw (msg, proto) VALUES (?1, ?2)");
+        for (int64_t i = 1; i <= 2; ++i) {
+            wa::WAMessage m = text("79001234567@s.whatsapp.net", "P" + std::to_string(i), "");
+            m.info.mutable_message()->mutable_imagemessage()->set_directpath("/v/x");  // no jpegThumbnail
+            msg.bind(1, i).bind(2, "P" + std::to_string(i)).exec();
+            raw.bind(1, i).bindBlob(2, m.toProto().SerializeAsString()).exec();
+        }
+        db.exec("INSERT INTO media (msg, state) VALUES (1, 3), (2, 0)");  // 1 failed before, 2 never tried
+    }
+    std::atomic<int> commits(0);
+    store::Writer writer(path, [&](store::Committed) { ++commits; });
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    bulk.stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    const int before = commits;
+    m.thumbnail(1);
+    thumbs.stop();
+    media.stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    EXPECT_EQ(commits.load(), before);  // failed: left alone
+    writer.stop();
+    db::Db db(path, db::Mode::Reader);
+    db::Stmt s = db.prepare("SELECT state FROM media WHERE msg = 1");
+    ASSERT_TRUE(s.step());
+    EXPECT_EQ(s.i64(0), int64_t(db::MediaState::Failed));
+}
+
+// WhatsApp media links carry their expiry: oe=<hex Unix seconds>.
+TEST(Ingest, mediaLinkExpiryFromUrl)
+{
+    EXPECT_EQ(chat::mediaLinkExpiry("/o1/v/t24/f2/m233/AQN?ccb=9-4&oh=01_Q5&oe=6AE353D2&_nc_sid=e6ed6c"),
+              std::optional<int64_t>(0x6AE353D2));
+    EXPECT_EQ(chat::mediaLinkExpiry("https://mmg.whatsapp.net/v/t62/x?oe=6A2C1B00"), std::optional<int64_t>(0x6A2C1B00));
+    ASSERT_TRUE(!chat::mediaLinkExpiry("/v/t62/x?ccb=9-4").has_value());
+    ASSERT_TRUE(!chat::mediaLinkExpiry("/v/t62/x?shoe=12345678").has_value());  // not the oe parameter
+    ASSERT_TRUE(!chat::mediaLinkExpiry("").has_value());
+}
+
+// An expired link would only make the phone wait (re-upload request, 60 s):
+// such a photo is not fetched for its preview; a live one is.
+TEST(Ingest, expiredPhotoNotFetchedForPreview)
+{
+    TempDir dir;
+    paths::init(paths::fsPath(dir.path()));
+    const std::string path = dir.file("sup.db");
+    const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    {
+        db::Db db(path, db::Mode::Writer);
+        store::migrate(db);
+        db.exec("INSERT INTO chats (id, jid) VALUES (1, '79001234567@s.whatsapp.net')");
+        db::Stmt msg = db.prepare("INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (?1, 1, ?2, 0, 1)");
+        db::Stmt raw = db.prepare("INSERT INTO message_raw (msg, proto) VALUES (?1, ?2)");
+        const int64_t oe[] = {now - 86400, now + 86400};  // 1 expired, 2 still valid
+        for (int64_t i = 1; i <= 2; ++i) {
+            char hex[17];
+            std::snprintf(hex, sizeof hex, "%llX", static_cast<unsigned long long>(oe[i - 1]));
+            wa::WAMessage m = text("79001234567@s.whatsapp.net", "E" + std::to_string(i), "");
+            m.info.mutable_message()->mutable_imagemessage()->set_directpath(std::string("/v/x?ccb=9-4&oe=") + hex);
+            msg.bind(1, i).bind(2, "E" + std::to_string(i)).exec();
+            raw.bind(1, i).bindBlob(2, m.toProto().SerializeAsString()).exec();
+        }
+        db.exec("INSERT INTO media (msg, state) VALUES (1, 0), (2, 0)");
+    }
+    std::atomic<int> commits(0);
+    store::Writer writer(path, [&](store::Committed) { ++commits; });
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    bulk.stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    int before = commits;
+    m.thumbnail(1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    EXPECT_EQ(commits.load(), before);  // expired: left alone
+    m.thumbnail(2);
+    SUP_TRY_EXPECT(commits.load() > before, 2000);  // valid: fetched (fails here: no socket)
+    thumbs.stop();
+    media.stop();
+}

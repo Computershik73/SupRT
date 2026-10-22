@@ -1,0 +1,138 @@
+// Chats and messages in the daemon (spec §2, phase 2): feeds baileys' events to
+// the writer, sends texts (shown at once as pending, sent on the interactive
+// lane, re-sent after a reconnect), read receipts, presence, and answers
+// baileys' getMessage from sup.db.
+#pragma once
+#include <atomic>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "notify/alerts.h"
+
+namespace wa::auth {
+struct Config;
+}
+namespace wa::utils {
+struct ImageThumb;
+}
+namespace wa::socket {
+class CommunitiesSocket;
+}
+namespace sup::db {
+class Db;
+}
+namespace sup::store {
+class Writer;
+class Txn;
+}
+namespace sup::ops {
+class Lane;
+}
+
+namespace sup::chat {
+
+class Messenger {
+public:
+    using Socket = wa::socket::CommunitiesSocket;
+    using SocketFn = std::function<std::shared_ptr<Socket>()>;
+
+    // Separate lanes so nothing slow holds up what the person waits for.
+    struct Lanes {
+        ops::Lane &interactive;  // sends, receipts, presence, history requests
+        ops::Lane &bulk;         // group metadata, one-off scans
+        ops::Lane &media;        // downloads the person asked for
+        ops::Lane &thumbs;       // previews (Lifo: what is on screen first)
+        ops::Lane &avatars;      // profile pictures (Lifo; a 10 s query each must not delay groups)
+    };
+    // Called on lane / writer threads.
+    struct Hooks {
+        std::function<void(std::vector<notify::Alert>)> alerts;
+        std::function<void(int64_t msgId, int64_t done, int64_t total)> progress;
+        std::function<void(int64_t msgId, std::string jpeg)> thumb;
+        // Avatars lane: a chat's info page (photo "" none, since: unix seconds).
+        std::function<void(std::string jid, std::string photo, std::string about, int64_t since, std::string name)>
+            profile;
+        // Session thread: jid and participant canonical, state as baileys has it.
+        std::function<void(std::string jid, std::string participant, std::string state, int64_t lastSeen, int online)>
+            presence;
+    };
+
+    Messenger(const std::string &dbPath, store::Writer &writer, Lanes lanes, SocketFn socket, Hooks hooks = Hooks());
+    ~Messenger();
+
+    // Session hooks (session thread).
+    void configure(wa::auth::Config &cfg);  // getMessage from sup.db
+    void attach(Socket &sock);             // event batches + LID mappings -> the writer
+    void onOpen();                         // re-send the outbox, restore presence
+    void onClose();
+    void onWiped();                        // logged out: drop every chat
+    void stop();                           // shutting down: running downloads give up (any thread)
+
+    // Commands (main thread).
+    void sendText(const std::string &jid, const std::string &text, int64_t quotedMsgId = 0);  // a reply to it
+    // A local file (db::MsgType Image, Video, Audio, Document): pending row with
+    // the file at once, uploaded on the media lane.
+    void sendMedia(const std::string &jid, const std::string &path, int type, const std::string &caption);
+    void markRead(const std::string &jid);
+    void react(int64_t msgId, const std::string &emoji);  // interactive lane; "" removes ours
+    void editMessage(int64_t msgId, const std::string &text);       // ours; interactive lane
+    void deleteMessage(int64_t msgId, bool forEveryone);            // for everyone: ours only
+    void setForeground(bool on);
+    void watchPresence(const std::string &jid);  // the chat on screen ("" = none); again after a reconnect
+    void fetchHistory(const std::string &jid);  // the 50 messages before the oldest stored one
+    void downloadMedia(int64_t msgId);          // media lane -> ~/MyDocs/Sup; state + progress follow
+    void thumbnail(int64_t msgId);              // thumbs lane -> hooks.thumb (embedded preview; none: downloads photos)
+    void fetchAvatar(const std::string &jid);   // bulk lane -> ~/.sup/avatars (64x64), once per session
+    // Avatars lane -> hooks.profile: at once with the kept picture, then the
+    // fresh full-size one (~/.sup/avatars/full) and the about text / description.
+    void fetchProfile(const std::string &jid);
+    void downloadStickers();   // media lane: favorite stickers not fetched yet
+    // Ours (wire::UpdateProfile::Field): avatars lane, then fetchProfile(us).
+    void updateProfile(int field, const std::string &value);
+
+private:
+    void removeAbout(Socket &sock);
+    void sendNow(const std::string &jid, const std::string &waId, const std::string &text, int64_t ts,
+                 const std::string &quotedWaId);
+    void resendOutbox();
+    void sendMediaNow(const std::string &jid, const std::string &waId, int type, const std::string &caption,
+                      const std::string &path, int64_t ts, const std::optional<wa::utils::ImageThumb> &thumb);
+    void syncGroups();    // bulk lane: subjects + members of every group we are in
+    void resolveLids();   // bulk lane: LID contacts whose number is known now -> merged
+    void removeStaleMediaFiles();  // bulk lane, at start
+
+    store::Writer &writer_;
+    ops::Lane &lane_;
+    ops::Lane &bulk_;
+    ops::Lane &media_;
+    ops::Lane &thumbs_;
+    ops::Lane &avatars_;
+    SocketFn socket_;
+    Hooks hooks_;
+    db::Db &reader();                    // this thread's read connection (spec §2: R)
+    std::string dbPath_;
+    std::mutex readersMtx_;              // guards the map; each Db is used by its own thread only
+    std::map<std::thread::id, std::unique_ptr<db::Db>> readers_;
+    std::atomic<bool> foreground_{false};  // written on main, read on the session thread
+    std::atomic<bool> online_{false};      // logged in (not just the WebSocket up): lane reads
+    std::atomic<int64_t> serverOffsetMs_{0};  // server clock - ours, from each login
+    std::set<std::string> sentThisConn_; // lane thread only: not re-sent from the outbox
+    std::string watched_;                // lane thread only: the chat whose presence we follow
+    std::mutex dlMtx_;                   // the media lane's workers share these two:
+    std::set<int64_t> downloaded_;       // done this session (the DB may lag behind)
+    std::set<int64_t> inFlight_;         // being downloaded now
+    std::set<std::string> mediaSending_; // uploads in progress or done this session (wa ids)
+    std::set<std::string> avatarAsked_;  // avatars lane only: this session
+    std::string ownName_;                 // avatars lane only: our name as last set here (creds lag behind)
+    std::set<std::string> avatarWaiting_;  // avatars lane only: asked while offline, fetched on open
+    std::atomic<bool> stopping_{false};
+};
+
+} // namespace sup::chat

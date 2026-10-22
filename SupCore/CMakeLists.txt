@@ -69,6 +69,9 @@ add_library(supcore STATIC
   common/paths.cpp
   common/threading/thread.cpp
   auth/authstore.cpp
+  chat/files.cpp
+  chat/messenger.cpp
+  notify/alerts.cpp
   ops/lane.cpp
   ingest/ingest.cpp
   session/heartbeat.cpp
