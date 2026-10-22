@@ -1,0 +1,168 @@
+// Sup/Data on the host: the app's plain C++11 (no WinRT), built here with
+// -std=c++11 so nothing newer than MSVC 2013 slips in (tests/CMakeLists.txt,
+// app_test). The setup wizard's decisions (spec §8.3) live here so they are
+// tested apart from XAML.
+
+#include <string>
+
+#include <gtest/gtest.h>
+
+#include "Data/languages.h"
+#include "Data/setupflow.h"
+#include "wire/protocol.h"
+
+using namespace sup::data;
+namespace wire = sup::wire;
+
+namespace {
+
+wire::State state(wire::Conn conn, const std::string &qr = std::string(), const std::string &code = std::string(),
+                  const std::string &error = std::string())
+{
+    wire::State s;
+    s.conn = conn;
+    s.qr = qr;
+    s.pairingCode = code;
+    s.error = error;
+    return s;
+}
+
+wire::Reply reply(wire::ErrorCode code, const std::string &error)
+{
+    wire::Reply r;
+    r.code = code;
+    r.error = error;
+    return r;
+}
+
+std::string key(const LoginView &v)
+{
+    return v.statusKey ? v.statusKey : "";
+}
+
+} // namespace
+
+TEST(Languages, DefaultFromSystemTag)
+{
+    EXPECT_EQ(defaultLanguage("ru-RU"), "ru-RU");
+    EXPECT_EQ(defaultLanguage("de-AT"), "de-DE");
+    EXPECT_EQ(defaultLanguage("es-419"), "es-ES");
+    EXPECT_EQ(defaultLanguage("tr"), "tr-TR");
+    EXPECT_EQ(defaultLanguage("EN-gb"), "en-US");
+    EXPECT_EQ(defaultLanguage("fr-FR"), "en-US");
+    EXPECT_EQ(defaultLanguage(""), "en-US");
+    EXPECT_EQ(languageIndex("es-ES"), 3);
+    EXPECT_EQ(languageIndex("fr-FR"), -1);
+    EXPECT_EQ(std::string(kLanguages[0].tag), "ru-RU");
+    EXPECT_EQ(std::string(kLanguages[0].nativeName), "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9");  // Русский
+}
+
+TEST(SetupFlow, FirstStepAndBack)
+{
+    EXPECT_EQ(int(firstStep(false)), int(SetupStep::Language));
+    EXPECT_EQ(int(firstStep(true)), int(SetupStep::Signin));
+    EXPECT_EQ(backTarget(SetupStep::Language, false), -1);
+    EXPECT_EQ(backTarget(SetupStep::Style, false), 0);
+    EXPECT_EQ(backTarget(SetupStep::Signin, false), 1);
+    EXPECT_EQ(backTarget(SetupStep::Qr, false), 2);
+    EXPECT_EQ(backTarget(SetupStep::Phone, false), 2);
+    EXPECT_EQ(backTarget(SetupStep::Qr, true), -1);
+}
+
+TEST(SetupFlow, ConnectingThenQr)
+{
+    LoginFlow f;
+    f.onLoginSent();
+    f.onState(state(wire::Conn::Connecting));
+    EXPECT_TRUE(f.view().waiting);
+    EXPECT_EQ(key(f.view()), "SupLoginConnecting");
+    f.onState(state(wire::Conn::Pairing, "2@x"));
+    EXPECT_EQ(f.view().qr, "2@x");
+    EXPECT_EQ(key(f.view()), "SupLoginCodeRefresh");
+    EXPECT_FALSE(f.view().waiting);
+}
+
+TEST(SetupFlow, QrExpiredOffersRetry)
+{
+    LoginFlow f;
+    f.onLoginSent();
+    f.onState(state(wire::Conn::Pairing, "2@x"));
+    f.onState(state(wire::Conn::LoggedOut));
+    EXPECT_TRUE(f.view().tapToRetry);
+    EXPECT_EQ(key(f.view()), "SupLoginCodeExpired");
+    EXPECT_TRUE(f.shouldLoginOnEnter());  // by conn: LoggedOut
+    f.onLoginSent();
+    f.onState(state(wire::Conn::Connecting));
+    EXPECT_FALSE(f.view().tapToRetry);
+    EXPECT_FALSE(f.shouldLoginOnEnter());
+}
+
+TEST(SetupFlow, ClosedBeforeQrOffersRetry)
+{
+    LoginFlow f;
+    f.onState(state(wire::Conn::LoggedOut));  // before any Login: just waiting
+    EXPECT_TRUE(f.view().waiting);
+    EXPECT_TRUE(f.view().statusKey == nullptr);
+    f.onLoginSent();
+    f.onState(state(wire::Conn::Connecting));
+    f.onState(state(wire::Conn::LoggedOut));
+    EXPECT_TRUE(f.view().tapToRetry);
+    EXPECT_EQ(key(f.view()), "SupLoginClosed");
+}
+
+TEST(SetupFlow, PairingCode)
+{
+    LoginFlow f;
+    f.onState(state(wire::Conn::Pairing, "2@x", "ABCD-EFGH"));
+    EXPECT_EQ(f.view().pairingCode, "ABCD-EFGH");
+    EXPECT_EQ(key(f.view()), "SupLoginEnterCode");
+}
+
+TEST(SetupFlow, CoreErrorsTranslated)
+{
+    EXPECT_STREQ(coreErrorKey("Logged out on the phone"), "SupLoginUnlinkedPhone");
+    EXPECT_STREQ(coreErrorKey("WhatsApp refused this account"), "SupLoginRefused");
+    EXPECT_STREQ(coreErrorKey("The session is no longer valid"), "SupLoginSessionInvalid");
+    EXPECT_STREQ(coreErrorKey("The session was opened elsewhere"), "SupLoginReplaced");
+    EXPECT_STREQ(coreErrorKey("Enter the phone number with the country code"), "SupLoginPhoneFull");
+    EXPECT_STREQ(coreErrorKey("storage full"), "SupStorageFull");
+    EXPECT_STREQ(coreErrorKey("storage failed"), "SupStorageFailed");
+    EXPECT_TRUE(coreErrorKey("something else") == nullptr);
+
+    LoginFlow f;
+    f.onState(state(wire::Conn::LoggedOut, "", "", "Logged out on the phone"));
+    EXPECT_EQ(key(f.view()), "SupLoginUnlinkedPhone");
+
+    LoginFlow g;
+    g.onPairingReply(reply(wire::ErrorCode::BadRequest, "Enter the phone number with the country code"));
+    EXPECT_EQ(key(g.view()), "SupLoginPhoneFull");
+    g.onPairingReply(reply(wire::ErrorCode::Failed, "boom"));
+    EXPECT_EQ(key(g.view()), "SupLoginCodeFailed");
+    EXPECT_EQ(g.view().statusRaw, "boom");
+
+    LoginFlow h;
+    h.onState(state(wire::Conn::Offline, "", "", "xyz"));
+    EXPECT_TRUE(h.view().statusKey == nullptr);
+    EXPECT_EQ(h.view().statusRaw, "xyz");
+}
+
+TEST(SetupFlow, OfflineThenOnline)
+{
+    LoginFlow f;
+    EXPECT_FALSE(f.offline());
+    f.onNetwork(false);
+    EXPECT_TRUE(f.offline());
+    f.onNetwork(true);
+    EXPECT_FALSE(f.offline());
+
+    f.onState(state(wire::Conn::Offline));  // the core retries: no error of its own
+    EXPECT_TRUE(f.view().waiting);
+    EXPECT_EQ(key(f.view()), "SupLoginNoServer");
+}
+
+TEST(SetupFlow, OpenFinishes)
+{
+    LoginFlow f;
+    f.onState(state(wire::Conn::Open));
+    EXPECT_TRUE(f.view().finished);
+}

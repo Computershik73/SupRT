@@ -34,6 +34,23 @@ endfunction()
 sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
 add_dependencies(tst_wire wire_cxx11)
 
+# Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
+# like wire_cxx11. Only the library: googletest's own macros are not C++11.
+set(SUP_DATA ${SUP_ROOT}/Sup/Data)
+add_library(app_data STATIC
+  ${SUP_DATA}/languages.cpp ${SUP_DATA}/setupflow.cpp
+  ${SUP_WIRE})
+target_include_directories(app_data PUBLIC ${SUP_ROOT}/Sup ${SUP_ROOT}/Shared)
+set_target_properties(app_data PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
+target_compile_options(app_data PRIVATE -Werror=c++14-extensions -Werror=c++17-extensions)
+
+function(app_test name)
+  sup_test(${name} ${ARGN})
+  target_link_libraries(${name} PRIVATE app_data)
+endfunction()
+
+app_test(tst_data tst_data.cpp)
+
 # The core as SupCore.dll has it (supcore, with its deps built for this PC by
 # the same tree): the suites ported from Sup link it.
 # Its sqlite3.dll lands beside the test executables, which load it.

@@ -125,6 +125,8 @@
     <ClInclude Include="..\Shared\sup_core.h" />
     <ClInclude Include="..\Shared\wire\wire.h" />
     <ClInclude Include="..\Shared\wire\protocol.h" />
+    <ClInclude Include="Data\languages.h" />
+    <ClInclude Include="Data\setupflow.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -217,6 +219,16 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
       <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Data\languages.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\setupflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
   </ItemGroup>
 
