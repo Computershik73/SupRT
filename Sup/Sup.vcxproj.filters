@@ -73,6 +73,7 @@
     <ClCompile Include="Data\chatlistmerge.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Services\Format.cpp"><Filter>Services</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -119,6 +120,7 @@
     <ClInclude Include="Data\chatlistmerge.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\queries.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\reader.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

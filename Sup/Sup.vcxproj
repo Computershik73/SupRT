@@ -181,6 +181,7 @@
     <ClInclude Include="Data\chatlistmerge.h" />
     <ClInclude Include="Data\queries.h" />
     <ClInclude Include="Data\reader.h" />
+    <ClInclude Include="Services\Format.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -263,6 +264,7 @@
     <ClCompile Include="Pages\SetupPage.xaml.cpp">
       <DependentUpon>SetupPage.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="Services\Format.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->

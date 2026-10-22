@@ -7,9 +7,9 @@
 // UI thread only, every member: CoreLink delivers on the UI thread, so there
 // is no lock here, and none may be added.
 //
-// So far: Hello, State, Login, RequestPairingCode, NetworkChanged, the
-// lifecycle frames (SetForeground, Suspend, Resume) and SelfTest. Commands
-// come with their features.
+// So far: Hello, State, Changed, Login, Logout, RequestPairingCode,
+// NetworkChanged, the lifecycle frames (SetForeground, Suspend, Resume) and
+// SelfTest. Commands come with their features.
 //
 
 #pragma once
@@ -38,6 +38,9 @@ namespace Sup
 			// Connect to WhatsApp (QR flow when not paired); the answer is not
 			// waited for - the State that follows says how it goes.
 			void Login();
+			// Log out of WhatsApp and wipe sup.db; not waited for either: the
+			// core's State goes LoggedOut and AppHost leads back to the wizard.
+			void Logout();
 			void SetForeground(bool on);
 			void Suspend();
 			void Resume();
@@ -69,6 +72,12 @@ namespace Sup
 			int Subscribe(std::function<void()> fn);
 			void Unsubscribe(int id);
 
+			// fn runs on every Changed frame: a hint that sup.db moved to seq,
+			// with the chats it touched (spec §6; lost or merged hints are
+			// harmless - the models catch up by seq). Same rules as Subscribe.
+			int SubscribeChanged(std::function<void(int64_t seq, const std::vector<int64_t> &chats)> fn);
+			void UnsubscribeChanged(int id);
+
 		private:
 			ControlClient(const ControlClient &);
 			ControlClient &operator=(const ControlClient &);
@@ -92,6 +101,7 @@ namespace Sup
 			std::function<void(const std::string &)> _selfTestDone;
 			std::map<uint32_t, std::function<void(const sup::wire::Reply &)> > _pending;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
+			std::vector<std::pair<int, std::function<void(int64_t, const std::vector<int64_t> &)> > > _changedSubscribers;
 			int _nextSubscription;
 			bool _ready;
 		};

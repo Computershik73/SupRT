@@ -8,10 +8,16 @@
 // and the system's own parts (pickers, the keyboard) start in that language.
 //
 // A missing key reads as the key itself: visible at once, never a blank.
+// Texts made in code (chat previews, times) are not Loc.Key's: their owners
+// Subscribe and make them again after a switch.
 // UI thread only; one instance, owned by AppHost.
 //
 
 #pragma once
+
+#include <functional>
+#include <utility>
+#include <vector>
 
 namespace Sup
 {
@@ -27,6 +33,11 @@ namespace Sup
 			Platform::String^ Get(Platform::String^ key) const;
 			Platform::String^ Language() const { return _language; }
 
+			// fn runs after every SetLanguage, once Loc.Key strings are switched;
+			// it may unsubscribe from inside.
+			int Subscribe(std::function<void()> fn);
+			void Unsubscribe(int id);
+
 		private:
 			Localizer(const Localizer &);
 			Localizer &operator=(const Localizer &);
@@ -34,6 +45,8 @@ namespace Sup
 			Windows::ApplicationModel::Resources::Core::ResourceMap^ _map;
 			Windows::ApplicationModel::Resources::Core::ResourceContext^ _context;
 			Platform::String^ _language;
+			std::vector<std::pair<int, std::function<void()> > > _subscribers;
+			int _nextSubscription;
 		};
 	}
 }

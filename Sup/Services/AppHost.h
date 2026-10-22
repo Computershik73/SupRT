@@ -7,10 +7,15 @@
 // UI thread only. The instance is a plain static pointer set once in Start,
 // not a function-local static: MSVC 2013 does not make those thread-safe.
 //
+// The Reader is the one exception to "UI thread": its own thread reads
+// sup.db; what it posts back comes through the window's dispatcher.
+//
 
 #pragma once
 
+#include "Data\reader.h"
 #include "Services\ControlClient.h"
+#include "Services\Format.h"
 #include "Services\InProcCoreLink.h"
 #include "Services\Localizer.h"
 #include "Services\NetworkMonitor.h"
@@ -32,6 +37,8 @@ namespace Sup
 			Services::Settings &Settings() { return _settings; }
 			Services::Localizer &Localizer() { return _localizer; }
 			NetworkMonitor &Network() { return _network; }
+			Services::Format &Format() { return _format; }
+			sup::data::Reader &Reader() { return _reader; }
 
 			void Suspend();
 			void Resume();
@@ -45,9 +52,11 @@ namespace Sup
 
 			Services::Settings _settings;
 			Services::Localizer _localizer;  // in Settings' language from the start
+			Services::Format _format;
 			NetworkMonitor _network;
 			InProcCoreLink _link;
 			ControlClient _client;  // after _link: it registers itself as the link's sink
+			sup::data::Reader _reader;
 		};
 	}
 }

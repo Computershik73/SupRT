@@ -10,9 +10,21 @@
 using namespace Sup::Services;
 using namespace Platform;
 using namespace Windows::Globalization;
+using namespace Windows::Storage;
 using namespace Windows::UI::Core;
 
 AppHost *AppHost::s_current = nullptr;
+
+namespace
+{
+	// The core's sup.db (spec §6): LocalFolder\sup\sup.db, in UTF-8 for SQLite.
+	std::string DbPath()
+	{
+		std::wstring path = ApplicationData::Current->LocalFolder->Path->Data();
+		path += L"\\sup\\sup.db";
+		return sup::data::utf8(path);
+	}
+}
 
 void AppHost::Start(CoreDispatcher^ dispatcher)
 {
@@ -36,6 +48,7 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 			App::ShowSetup();
 		}
 	});
+	host->_reader.start();
 	host->_client.Hello();  // queued until the core is open
 	host->_link.Open([host](int result)
 	{
@@ -52,7 +65,12 @@ AppHost &AppHost::Current()
 }
 
 AppHost::AppHost(CoreDispatcher^ dispatcher)
-	: _network(dispatcher), _link(dispatcher), _client(_link)
+	: _format(_localizer), _network(dispatcher), _link(dispatcher), _client(_link),
+	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
+	  {
+		  // From the Reader's thread: CoreDispatcher is agile.
+		  dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([fn]() { fn(); }));
+	  })
 {
 	// The chosen language; before the wizard's first choice, the phone's own
 	// if Sup has it (not saved: the wizard saves what the person picks).

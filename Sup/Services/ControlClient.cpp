@@ -26,6 +26,11 @@ void ControlClient::Login()
 	Send(wire::Login());
 }
 
+void ControlClient::Logout()
+{
+	Send(wire::Logout());
+}
+
 void ControlClient::SetForeground(bool on)
 {
 	wire::SetForeground m;
@@ -94,6 +99,24 @@ void ControlClient::Unsubscribe(int id)
 		if (_subscribers[i].first == id)
 		{
 			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
+}
+
+int ControlClient::SubscribeChanged(std::function<void(int64_t, const std::vector<int64_t> &)> fn)
+{
+	_changedSubscribers.push_back(std::make_pair(++_nextSubscription, fn));
+	return _nextSubscription;
+}
+
+void ControlClient::UnsubscribeChanged(int id)
+{
+	for (size_t i = 0; i < _changedSubscribers.size(); ++i)
+	{
+		if (_changedSubscribers[i].first == id)
+		{
+			_changedSubscribers.erase(_changedSubscribers.begin() + i);
 			return;
 		}
 	}
@@ -190,6 +213,19 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 		wire::decode(frame.body, _state);
 		Notify();
 		break;
+	case wire::Type::Changed:
+		{
+			wire::Changed changed;
+			wire::decode(frame.body, changed);
+			// A copy: a subscriber may unsubscribe (or subscribe) from inside.
+			std::vector<std::pair<int, std::function<void(int64_t, const std::vector<int64_t> &)> > > subscribers =
+				_changedSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(changed.seq, changed.chats);
+			}
+			break;
+		}
 	default:
 		break;  // unknown frame types are ignored (Sup's rule)
 	}

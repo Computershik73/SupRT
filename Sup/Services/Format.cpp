@@ -1,0 +1,90 @@
+//
+// Format.cpp
+//
+
+#include "pch.h"
+#include "Services\Format.h"
+#include "Data\chattime.h"
+
+using namespace Sup::Services;
+using namespace sup::data;
+
+using namespace Platform;
+using namespace Platform::Collections;
+using namespace Windows::Foundation;
+using namespace Windows::Globalization::DateTimeFormatting;
+
+namespace
+{
+	// FILETIME's epoch (1601) to the Unix epoch, in 100 ns ticks.
+	const int64_t kUnixEpochTicks = 116444736000000000LL;
+
+	int64_t Ticks(const FILETIME &ft)
+	{
+		return (static_cast<int64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+	}
+}
+
+Format::Format(Localizer &localizer)
+	: _localizer(localizer)
+{
+}
+
+int64_t Format::NowMs()
+{
+	FILETIME ft;
+	GetSystemTimeAsFileTime(&ft);
+	return (Ticks(ft) - kUnixEpochTicks) / 10000;
+}
+
+int64_t Format::UtcOffsetMs()
+{
+	// The zone's rules applied to now (daylight saving included), as Win32
+	// gives them: WinRT 8.1 has no time zone offset of its own.
+	FILETIME utc;
+	GetSystemTimeAsFileTime(&utc);
+	SYSTEMTIME utcTime, localTime;
+	FILETIME local;
+	if (!FileTimeToSystemTime(&utc, &utcTime) || !SystemTimeToTzSpecificLocalTime(nullptr, &utcTime, &localTime) ||
+		!SystemTimeToFileTime(&localTime, &local))
+	{
+		return 0;
+	}
+	return (Ticks(local) - Ticks(utc)) / 10000;
+}
+
+void Format::Prepare()
+{
+	String^ language = _localizer.Language();
+	if (_time != nullptr && language == _language)
+	{
+		return;
+	}
+	auto languages = ref new Vector<String^>();
+	languages->Append(language);
+	_time = ref new DateTimeFormatter(L"shorttime", languages);
+	_weekday = ref new DateTimeFormatter(L"dayofweek.abbreviated", languages);
+	// Numeric, in the language's order: WhatsApp's CompactDateFormat (d.M / M/d).
+	_shortDate = ref new DateTimeFormatter(L"month.numeric day", languages);
+	_fullDate = ref new DateTimeFormatter(L"shortdate", languages);
+	_language = language;
+}
+
+String^ Format::ChatTime(int64_t tsMs)
+{
+	const ChatTimeStyle style = chatTimeStyle(tsMs, NowMs(), UtcOffsetMs());
+	if (style == ChatTimeStyle::None)
+	{
+		return L"";
+	}
+	Prepare();
+	DateTime when;
+	when.UniversalTime = tsMs * 10000 + kUnixEpochTicks;
+	switch (style)
+	{
+	case ChatTimeStyle::Time: return _time->Format(when);
+	case ChatTimeStyle::Weekday: return _weekday->Format(when);
+	case ChatTimeStyle::ShortDate: return _shortDate->Format(when);
+	default: return _fullDate->Format(when);
+	}
+}

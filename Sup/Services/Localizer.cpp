@@ -16,7 +16,8 @@ using namespace Windows::Globalization;
 Localizer::Localizer()
 	: _map(ResourceManager::Current->MainResourceMap->GetSubtree(L"Resources")),
 	  _context(ref new ResourceContext()),
-	  _language(L"")
+	  _language(L""),
+	  _nextSubscription(0)
 {
 }
 
@@ -28,6 +29,30 @@ void Localizer::SetLanguage(String^ tag)
 	_language = tag;
 	ApplicationLanguages::PrimaryLanguageOverride = tag;
 	Controls::Loc::Refresh();
+	// A copy: a subscriber may unsubscribe from inside.
+	std::vector<std::pair<int, std::function<void()> > > subscribers = _subscribers;
+	for (size_t i = 0; i < subscribers.size(); ++i)
+	{
+		subscribers[i].second();
+	}
+}
+
+int Localizer::Subscribe(std::function<void()> fn)
+{
+	_subscribers.push_back(std::make_pair(++_nextSubscription, fn));
+	return _nextSubscription;
+}
+
+void Localizer::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _subscribers.size(); ++i)
+	{
+		if (_subscribers[i].first == id)
+		{
+			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
 }
 
 String^ Localizer::Get(String^ key) const
