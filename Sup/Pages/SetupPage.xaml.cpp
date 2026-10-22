@@ -37,10 +37,10 @@ namespace
 {
 	const int kOffline = 5;            // the "no network" step
 	const double kCheckSeconds = 1.2;  // the ring turns at least this long
-	const double kStepSeconds = 0.4;   // a step slide: taps wait it out
-	const double kStepShift = 60;      // a step slides in from this far, DIPs
-	const double kLeaveSeconds = 0.2;  // the step left behind fades out meanwhile
-	const double kLeaveShift = 30;
+	const double kLeaveSeconds = 0.12; // a step change: the old step goes, then
+	const double kLeaveShift = 40;     // the new one comes in (taps wait it out)
+	const double kStepSeconds = 0.35;
+	const double kStepShift = 60;      // DIPs
 	const int kPhoneDigits = 7;        // "get code" waits for a number this long (Sup for MeeGo)
 	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
 	const double kEnterSeconds = 0.5;
@@ -214,7 +214,7 @@ void SetupPage::AfterCheck(bool up, bool retry)
 	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
 		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	Noise->Reveal(center, nullptr);
-	Show(_step, nullptr);
+	Show(_step);
 	Steps->Opacity = 1;  // the step itself fades in (Enter)
 	Enter(1, kEnterAt, kEnterSeconds);
 	Wizard->IsHitTestVisible = true;
@@ -235,37 +235,40 @@ FrameworkElement^ SetupPage::StepAt(int index)
 	return safe_cast<FrameworkElement^>(Steps->Children->GetAt(unsigned(index)));
 }
 
-// One step visible (and the one it replaces, while that fades), its header
-// on the pivot's one item.
-void SetupPage::Show(int index, FrameworkElement^ leaving)
+// One step visible, its header on the pivot's one item.
+void SetupPage::Show(int index)
 {
-	_step = index;
 	const unsigned n = Steps->Children->Size;
 	for (unsigned i = 0; i < n; ++i)
 	{
-		FrameworkElement^ step = StepAt(int(i));
-		const bool shown = int(i) == index || step == leaving;
-		step->Visibility = shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+		StepAt(int(i))->Visibility = int(i) == index ? Windows::UI::Xaml::Visibility::Visible
+			: Windows::UI::Xaml::Visibility::Collapsed;
 	}
 	Loc::SetKey(StepItem, safe_cast<String^>(StepAt(index)->Tag));
 }
 
-// The step left behind fades and slides away (direction 1: to the left)
-// instead of vanishing: the button just tapped is on it, and its tilt and
-// release would not be seen if the step went at the tap. Collapsed when done,
-// unless it is the step shown again by then.
+// A step change as a pivot's on 8.1, one step at a time: the old step and its
+// header speed away (direction 1: to the left) and fade, then the step now
+// in _step comes in (Enter). Not both at once: the two steps' texts crossed.
+// Not the old one gone at the tap either: the button just tapped is on it,
+// and its tilt and release were never seen. All in one handler, no frame
+// between the old step's last and the new one's first.
 void SetupPage::Leave(FrameworkElement^ step, int direction)
 {
 	auto board = ref new Storyboard();
 	Motion::AddFade(board, step, 1, 0, 0, kLeaveSeconds);
-	Motion::AddSlide(board, step->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, step](Object^ sender, Object^)
+	Motion::AddSlideAway(board, step->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
+	if (_header != nullptr)
 	{
-		SetupPage^ self = weak.Resolve<SetupPage>();
-		if (self != nullptr && self->StepAt(self->_step) != step)
+		Motion::AddFade(board, _header, 1, 0, 0, kLeaveSeconds);
+	}
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, direction](Object^ sender, Object^)
+	{
+		if (SetupPage^ self = weak.Resolve<SetupPage>())
 		{
-			step->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->Show(self->_step);
+			self->Enter(direction, 0, kStepSeconds);
 		}
 		safe_cast<Storyboard^>(sender)->Stop();  // its own values back: opaque, in place
 	});
@@ -273,7 +276,8 @@ void SetupPage::Leave(FrameworkElement^ step, int direction)
 }
 
 // The step slides in from the side it comes from (direction 1: from the
-// right) and fades in with its header, as a pivot item enters on 8.1. The
+// right) and fades in with its header in the first half of it, as a pivot
+// item enters on 8.1. The
 // header only fades: moving the pivot's own HeaderTranslateTransform hid the
 // header until the board stopped. The own values are the end values: the
 // board stops when done (the sender, not a capture: a board holding a
@@ -284,10 +288,10 @@ void SetupPage::Enter(int direction, double delay, double duration)
 	if (_header != nullptr)
 	{
 		_header->Opacity = 1;
-		Motion::AddFade(board, _header, 0, 1, delay, duration);
+		Motion::AddFade(board, _header, 0, 1, delay, duration / 2);
 	}
 	FrameworkElement^ step = StepAt(_step);
-	Motion::AddFade(board, step, 0, 1, delay, duration);
+	Motion::AddFade(board, step, 0, 1, delay, duration / 2);  // there early, as a pivot item; the slide eases on
 	Motion::AddSlide(board, step->RenderTransform, L"X", direction * kStepShift, 0, delay, duration);
 	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
 	{
@@ -305,10 +309,9 @@ void SetupPage::GoTo(int index)
 	_busy = true;
 	const int direction = index > Step() ? 1 : -1;
 	FrameworkElement^ leaving = StepAt(Step());
-	Show(index, leaving);
+	_step = index;
 	Leave(leaving, direction);
-	Enter(direction, 0, kStepSeconds);
-	After(kStepSeconds, [this]() { _busy = false; });
+	After(kLeaveSeconds + kStepSeconds, [this]() { _busy = false; });
 	if (index == int(sup::data::SetupStep::Qr) || index == int(sup::data::SetupStep::Phone))
 	{
 		EnterLoginStep();

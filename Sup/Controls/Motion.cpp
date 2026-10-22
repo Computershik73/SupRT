@@ -22,10 +22,10 @@ namespace
 		return frame;
 	}
 
-	EasingDoubleKeyFrame^ Ease(double at, double value, double exponent)
+	EasingDoubleKeyFrame^ Ease(double at, double value, double exponent, EasingMode mode = EasingMode::EaseOut)
 	{
 		auto ease = ref new ExponentialEase();
-		ease->EasingMode = EasingMode::EaseOut;
+		ease->EasingMode = mode;
 		ease->Exponent = exponent;
 		auto frame = ref new EasingDoubleKeyFrame();
 		frame->KeyTime = KeyTimeHelper::FromTimeSpan(Motion::Seconds(at));
@@ -78,5 +78,15 @@ void Motion::AddSlide(Storyboard^ board, DependencyObject^ target, String^ prope
 	a->KeyFrames->Append(Hold(0, fromX));
 	a->KeyFrames->Append(Hold(delay, fromX));
 	a->KeyFrames->Append(Ease(delay + duration, toX, 6));
+	Add(board, target, property, a);
+}
+
+void Motion::AddSlideAway(Storyboard^ board, DependencyObject^ target, String^ property, double fromX, double toX,
+	double delay, double duration)
+{
+	auto a = ref new DoubleAnimationUsingKeyFrames();
+	a->KeyFrames->Append(Hold(0, fromX));
+	a->KeyFrames->Append(Hold(delay, fromX));
+	a->KeyFrames->Append(Ease(delay + duration, toX, 6, EasingMode::EaseIn));
 	Add(board, target, property, a);
 }

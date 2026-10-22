@@ -33,6 +33,12 @@ namespace Sup
 			void AddSlide(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
+
+			// The same, speeding up as it goes (ExponentialEase 6 in): what leaves
+			// the screen, as a pivot item does on 8.1.
+			void AddSlideAway(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
+				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
+				double fromX, double toX, double delay, double duration);
 		}
 	}
 }
