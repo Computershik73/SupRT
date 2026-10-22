@@ -4,6 +4,58 @@
 
     <!-- Sup's colours, brushes and text styles (spec §4), merged into App.xaml. -->
 
+    <!-- Sup's accent, UI.COLOR_ACCENT of Sup for MeeGo (the header's middle
+         green), in place of the phone's. Every brush of SDK 8.1 made of
+         SystemColorControlAccentColor (themeresources.xaml, Default) is
+         redefined here with it: the system's brushes resolve that colour in
+         their own dictionary, so redefining only the colour would change
+         nothing. The app is always dark (App.xaml RequestedTheme), so the
+         Default dictionary is the only one; its brushes spell the colour out
+         (a theme dictionary is looked up on its own: no StaticResource out). -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="PhoneHighContrastSelectedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="JumpListDefaultEnabledBackground" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListPickerFlyoutPresenterSelectedItemForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarBackgroundThemeBrush" Color="#FF086458" Opacity="0.16"/>
+            <SolidColorBrush x:Key="PhoneAccentBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="PhoneRadioCheckBoxPressedBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="TextSelectionHighlightColorThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ButtonPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="CheckBoxPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxHighlightedBorderThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxItemSelectedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="HyperlinkPressedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListBoxItemSelectedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListBoxItemSelectedPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemCheckHintThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemCheckSelectingThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemDragBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBorderThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarIndeterminateForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreaseBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreasePointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreasePressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="LoopingSelectorSelectionBackgroundThemeBrush" Color="#FF086458"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <Color x:Key="SupAccentColor">#FF086458</Color>
+    <SolidColorBrush x:Key="SupAccentBrush" Color="{StaticResource SupAccentColor}"/>
+
+    <!-- ProgressRing paints PhoneBackgroundBrush (black) under its dots while it
+         turns (generic.xaml: Background, BackgroundOverlay): a black square on
+         Sup's backgrounds and on the QR code's white. -->
+    <Style TargetType="ProgressRing">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
     <SolidColorBrush x:Key="SupEmeraldBrush" Color="#FF0D8271"/>
     <SolidColorBrush x:Key="SupHintBrush" Color="#CCFFFFFF"/>
 

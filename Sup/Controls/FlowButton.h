@@ -2,10 +2,11 @@
 // FlowButton.h
 // The setup wizard's buttons (spec §8.5): a full-width row, the text at one
 // edge in lower case, a round icon at the other. The circle - its size, its
-// stroke, how it fills when pressed, how it greys when disabled - is
-// AppBarButton's of SDK 8.1 part for part (Themes/Generic.xaml), and the icon
-// is an IconElement as there, so the wizard's icons look exactly like the app
-// bar's.
+// stroke, how it greys when disabled - is AppBarButton's of SDK 8.1 part for
+// part (Themes/Generic.xaml), and the icon is an IconElement as there, so the
+// wizard's icons look exactly like the app bar's. A press is a plain Button's
+// of 8.1 without the plate: the row tilts, the circle does not fill and the
+// icon keeps its colour (the app bar's fill read as a toggled state here).
 //
 //   <c:FlowButton c:Loc.Key="SupSetupNext"><c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon></c:FlowButton>
 //

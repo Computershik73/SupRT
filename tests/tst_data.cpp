@@ -239,6 +239,59 @@ TEST(Noise, Palettes)
     EXPECT_FLOAT_EQ(paletteMix(-1), 0);
 }
 
+namespace {
+// Feeds `frames` intervals of `seconds` each; the sync interval after the last.
+int feed(FramePacer *pacer, int frames, double seconds)
+{
+    int sync = pacer->interval();
+    for (int i = 0; i < frames; ++i)
+        sync = pacer->frame(seconds);
+    return sync;
+}
+}
+
+TEST(Noise, PacerKeepsUpAtEveryBlank)
+{
+    FramePacer pacer;
+    EXPECT_EQ(pacer.interval(), 1);
+    EXPECT_EQ(feed(&pacer, 10 * 60, 1 / 60.0), 1);
+}
+
+TEST(Noise, PacerSlowStartIsIgnored)
+{
+    FramePacer pacer;
+    EXPECT_EQ(feed(&pacer, kPaceWarmup, 0.1), 1);  // first frames are slow everywhere
+    EXPECT_EQ(feed(&pacer, 10 * 60, 1 / 60.0), 1);
+}
+
+TEST(Noise, PacerHalvesWhenBehind)
+{
+    FramePacer pacer;
+    feed(&pacer, kPaceWarmup, 1 / 60.0);
+    EXPECT_EQ(feed(&pacer, kPaceWindow + kPaceSettle, 1 / 40.0), 2);  // 40 fps judders: an even 30
+    EXPECT_EQ(feed(&pacer, 60, 1 / 30.0), 2);
+}
+
+TEST(Noise, PacerProbesBackAndStaysIfItKeepsUp)
+{
+    FramePacer pacer;
+    feed(&pacer, kPaceWarmup, 1 / 60.0);
+    feed(&pacer, kPaceWindow + kPaceSettle, 1 / 40.0);  // a busy moment
+    EXPECT_EQ(feed(&pacer, kPaceProbeFrames - 1, 1 / 30.0), 2);
+    EXPECT_EQ(pacer.frame(1 / 30.0), 1);                // the probe
+    EXPECT_EQ(feed(&pacer, 10 * 60, 1 / 60.0), 1);      // it keeps up now
+}
+
+TEST(Noise, PacerProbeOfASlowDeviceFallsBack)
+{
+    FramePacer pacer;
+    feed(&pacer, kPaceWarmup, 1 / 60.0);
+    feed(&pacer, kPaceWindow + kPaceSettle, 1 / 40.0);
+    feed(&pacer, kPaceProbeFrames, 1 / 30.0);
+    EXPECT_EQ(pacer.interval(), 1);
+    EXPECT_EQ(feed(&pacer, kPaceWindow + kPaceSettle, 1 / 40.0), 2);
+}
+
 TEST(Title, FitsWidth)
 {
     EXPECT_DOUBLE_EQ(titleFontSize(480, 160), 300);

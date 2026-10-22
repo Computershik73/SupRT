@@ -33,6 +33,10 @@ namespace Sup
 			// Again whenever the pivot's size changes; the title refits by itself
 			// when its own text resizes.
 			void Fit(Windows::UI::Xaml::Controls::Pivot^ pivot);
+			// A part of the system pivot's template by name (generic.xaml of SDK
+			// 8.1); null before the template is applied.
+			static Windows::UI::Xaml::FrameworkElement^ TemplatePart(Windows::UI::Xaml::DependencyObject^ root,
+				Platform::String^ name);
 
 		protected:
 			virtual void OnApplyTemplate() override;

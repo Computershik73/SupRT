@@ -40,4 +40,37 @@ double fieldTime(double seconds);
 // Palette cross-fade after a change: 0 -> 1, linear over 0.8 s.
 float paletteMix(double sinceChangeSec);
 
+// How many vertical blanks each frame of the background waits (Present's sync
+// interval): every one (60 fps on the phones' 60 Hz) while the device keeps
+// up, every second (30) when it does not - a frame that misses its blank at
+// random judders worse than an even 30. Fed the time between two Presents:
+// after kPaceWarmup frames (the device, the shaders and the page starting
+// are slow everywhere), each kPaceWindow frames whose mean is over
+// kPaceSlowSeconds halve the rate; at 30, every kPaceProbeFrames (10 s) it
+// tries 60 again, so a busy moment does not keep a fast phone at 30. The
+// kPaceSettle frames after a change are not counted.
+const int kPaceWarmup = 30;
+const int kPaceWindow = 30;
+const int kPaceSettle = 3;
+const int kPaceProbeFrames = 300;
+const double kPaceSlowSeconds = 1.25 / 60;  // under 48 fps
+
+class FramePacer
+{
+public:
+    FramePacer();
+    int interval() const { return sync_; }
+    // seconds: since the previous Present returned. The interval for the next.
+    int frame(double seconds);
+
+private:
+    void change(int sync);
+
+    int sync_;
+    int skip_;
+    int count_;
+    double sum_;
+    int slowFrames_;  // at 2, since the change
+};
+
 }} // namespace sup::data

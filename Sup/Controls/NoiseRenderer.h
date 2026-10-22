@@ -1,8 +1,10 @@
 //
 // NoiseRenderer.h
 // Draws NoiseBackground on Direct3D 11, feature level 9_3 (the phones of
-// WP8.1), on a thread of its own at 30 frames a second: Present(2, 0) waits
-// two vertical blanks, so no timer is involved.
+// WP8.1), on a thread of its own, paced by vertical blanks (Present's sync
+// interval, no timer): every blank, 60 frames a second, on a phone that keeps
+// up, every second one on a phone that does not (Data/noisemath FramePacer).
+// A fixed 30 looked choppy on the fast phones (Lumia 930).
 //
 // Threads. Each Start() runs one self-contained render thread: it creates its
 // own device, context and swap chain, hands the swap chain to the UI thread

@@ -7,9 +7,16 @@
 //
 // What a step shows and where "back" goes are decided in Data/setupflow
 // (LoginFlow, host-tested); this page only renders a LoginView, sequences the
-// storyboards and sends what LoginFlow says. "No network" is the pivot's
-// last item, reached only from code (steps change only from code: the pivot
-// is locked).
+// storyboards and sends what LoginFlow says. "No network" is the last step,
+// reached only from code.
+//
+// The pivot has one item, locked for good, and the steps are children of its
+// content shown one at a time; the page slides them in itself. Not one item
+// a step: a locked pivot of 8.1 told to select another item showed the new
+// header over empty content (the locked panel keeps only the selected item,
+// while the scroll still stood at the old one's place), and unlocking it for
+// the move showed the neighbours' headers. The step's header and the step
+// fade until the reveal; "Sup" in the pivot's title stays visible and flies in.
 //
 // UI thread only. Timers, storyboards and replies hold the page weakly; the
 // core's state and network subscriptions end in OnNavigatedFrom.
@@ -42,6 +49,8 @@ namespace Sup
 			void AfterCheck(bool up, bool retry);
 			void GoTo(int index);
 			int Step() const;
+			void Show(int index);
+			void Enter(int direction, double delay, double duration);
 			void EnterLoginStep();
 			void OnState();
 			void OnNetwork(bool up);
@@ -68,7 +77,9 @@ namespace Sup
 			bool _shown;             // the wizard is on screen
 			bool _busy;              // a step change is sliding: taps wait
 			bool _finishing;
+			int _step;               // the step shown (SetupStep; kOffline)
 			int _resumeStep;         // where "no network" returns to
+			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's template part "Header"
 			std::string _qrDrawn;
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};

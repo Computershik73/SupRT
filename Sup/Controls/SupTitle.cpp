@@ -18,27 +18,23 @@ using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media;
 
-namespace
+FrameworkElement^ SupTitle::TemplatePart(DependencyObject^ root, String^ name)
 {
-	// A part of the system pivot's template by name (generic.xaml of SDK 8.1).
-	FrameworkElement^ TemplatePart(DependencyObject^ root, String^ name)
+	const int n = VisualTreeHelper::GetChildrenCount(root);
+	for (int i = 0; i < n; ++i)
 	{
-		const int n = VisualTreeHelper::GetChildrenCount(root);
-		for (int i = 0; i < n; ++i)
+		DependencyObject^ child = VisualTreeHelper::GetChild(root, i);
+		FrameworkElement^ element = dynamic_cast<FrameworkElement^>(child);
+		if (element != nullptr && element->Name == name)
 		{
-			DependencyObject^ child = VisualTreeHelper::GetChild(root, i);
-			FrameworkElement^ element = dynamic_cast<FrameworkElement^>(child);
-			if (element != nullptr && element->Name == name)
-			{
-				return element;
-			}
-			if (FrameworkElement^ found = TemplatePart(child, name))
-			{
-				return found;
-			}
+			return element;
 		}
-		return nullptr;
+		if (FrameworkElement^ found = TemplatePart(child, name))
+		{
+			return found;
+		}
 	}
+	return nullptr;
 }
 
 SupTitle::SupTitle()

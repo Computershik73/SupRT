@@ -53,4 +53,40 @@ float paletteMix(double sinceChangeSec)
     return static_cast<float>(sinceChangeSec / 0.8);
 }
 
+FramePacer::FramePacer()
+    : sync_(1), skip_(kPaceWarmup), count_(0), sum_(0), slowFrames_(0)
+{
+}
+
+int FramePacer::frame(double seconds)
+{
+    if (skip_ > 0) {
+        --skip_;
+        return sync_;
+    }
+    if (sync_ == 2) {
+        if (++slowFrames_ >= kPaceProbeFrames)
+            change(1);
+        return sync_;
+    }
+    sum_ += seconds;
+    if (++count_ == kPaceWindow) {
+        const bool behind = sum_ / count_ > kPaceSlowSeconds;
+        count_ = 0;
+        sum_ = 0;
+        if (behind)
+            change(2);
+    }
+    return sync_;
+}
+
+void FramePacer::change(int sync)
+{
+    sync_ = sync;
+    skip_ = kPaceSettle;
+    count_ = 0;
+    sum_ = 0;
+    slowFrames_ = 0;
+}
+
 }} // namespace sup::data

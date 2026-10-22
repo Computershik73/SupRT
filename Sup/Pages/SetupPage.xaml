@@ -5,10 +5,11 @@
     xmlns:c="using:Sup.Controls"
     RequestedTheme="Dark">
 
-    <!-- The first-run wizard (spec §8.3): the big "Sup" over a locked pivot of
-         steps on Sup's living background. The step indices are SetupStep's
-         (Data/setupflow.h); "no network" is the last item, reached only from
-         code. Texts are Loc.Key. -->
+    <!-- The first-run wizard (spec §8.3): the big "Sup" over a locked pivot on
+         Sup's living background. The pivot has one item, locked for good; the
+         steps are the children of Steps, one visible at a time, in SetupStep's
+         order (Data/setupflow.h), each with its header's key in Tag. "No
+         network" is the last, reached only from code. Texts are Loc.Key. -->
 
     <Page.Resources>
         <Style x:Key="StepItem" TargetType="PivotItem">
@@ -24,155 +25,150 @@
     <Grid x:Name="Stage" Background="Black">
         <c:NoiseBackground x:Name="Noise"/>
 
-        <Pivot x:Name="Wizard" IsLocked="True" Opacity="0">
-            <Pivot.RenderTransform>
-                <TranslateTransform/>
-            </Pivot.RenderTransform>
+        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False">
             <Pivot.Title>
                 <c:SupTitle x:Name="Title"/>
             </Pivot.Title>
 
-            <!-- 0: language. Names in their own language, never translated. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupLanguageHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupLanguageHint"/>
-                    <ComboBox x:Name="LanguageBox" Grid.Row="1" Margin="19,12,19,0" SelectionChanged="OnLanguageChanged"/>
-                    <StackPanel Grid.Row="3">
-                        <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
+            <PivotItem x:Name="StepItem" Style="{StaticResource StepItem}">
+                <Grid x:Name="Steps" Opacity="0">
+                    <Grid.RenderTransform>
+                        <TranslateTransform/>
+                    </Grid.RenderTransform>
 
-            <!-- 1: style of the main page. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupStyleHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupStyleHint"/>
-                    <ComboBox x:Name="StyleBox" Grid.Row="1" Margin="19,12,19,0">
-                        <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
-                        <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
-                    </ComboBox>
-                    <TextBlock Grid.Row="2" Style="{StaticResource StepNote}" c:Loc.Key="SupSetupStyleNote"/>
-                    <StackPanel Grid.Row="4">
-                        <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                        <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
-
-            <!-- 2: sign in - how to link. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupSigninHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupSigninHint"/>
-                    <StackPanel Grid.Row="2">
-                        <c:FlowButton c:Loc.Key="SupSetupByQr" Click="OnByQr">
-                            <c:FlowButton.Icon>
-                                <!-- A QR glyph of our own (none in Segoe UI Symbol), the 20x20 of
-                                     a SymbolIcon; F0: even-odd fill, frames with holes. -->
-                                <PathIcon Data="F0 M0,0H7V7H0Z M1.5,1.5V5.5H5.5V1.5Z M2.5,2.5H4.5V4.5H2.5Z M13,0H20V7H13Z M14.5,1.5V5.5H18.5V1.5Z M15.5,2.5H17.5V4.5H15.5Z M0,13H7V20H0Z M1.5,14.5V18.5H5.5V14.5Z M2.5,15.5H4.5V17.5H2.5Z M9,0H11V2H9Z M9,4H11V7H9Z M9,9H11V11H9Z M13,9H15V11H13Z M17,9H20V11H17Z M0,9H2V11H0Z M4,9H7V11H4Z M9,13H11V16H9Z M13,13H16V15H13Z M18,13H20V15H18Z M13,17H15V20H13Z M16,18H20V20H16Z"/>
-                            </c:FlowButton.Icon>
-                        </c:FlowButton>
-                        <c:FlowButton c:Loc.Key="SupSetupByPhone" Click="OnByPhone">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Phone"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                        <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
-
-            <!-- 3: QR code. A tap asks for a new code once pairing has ended. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupQrHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupQrHint"/>
-                            <Grid Margin="0,16,0,0" HorizontalAlignment="Center" Tapped="OnQrTapped">
-                                <Border Background="White" Width="260" Height="260">
-                                    <Image x:Name="QrImage" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <ProgressRing x:Name="QrRing" Width="60" Height="60" Foreground="#FF086458"/>
-                            </Grid>
-                            <TextBlock x:Name="QrStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
-                        </StackPanel>
-                    </ScrollViewer>
-                    <StackPanel Grid.Row="1">
-                        <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
-
-            <!-- 4: phone number, then the pairing code to type on the phone. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupPhoneHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <ScrollViewer VerticalScrollBarVisibility="Hidden">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupPhoneHint"/>
-                            <TextBox x:Name="PhoneBox" Margin="19,12,19,0" InputScope="TelephoneNumber"
-                                     c:Loc.Key="SupSetupPhonePlaceholder"/>
-                            <c:FlowButton c:Loc.Key="SupSetupGetCode" Click="OnGetCode">
+                    <!-- 0: language. Names in their own language, never translated. -->
+                    <Grid Tag="SupSetupLanguageHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupLanguageHint"/>
+                        <ComboBox x:Name="LanguageBox" Grid.Row="1" Margin="19,12,19,0" SelectionChanged="OnLanguageChanged"/>
+                        <StackPanel Grid.Row="3">
+                            <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
                                 <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
                             </c:FlowButton>
-                            <TextBlock x:Name="PairingCode" Style="{StaticResource SupPairingCodeStyle}" HorizontalAlignment="Center"/>
-                            <TextBlock x:Name="PhoneStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
                         </StackPanel>
-                    </ScrollViewer>
-                    <StackPanel Grid.Row="1">
-                        <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
-                </Grid>
-            </PivotItem>
+                    </Grid>
 
-            <!-- 5: no network - only the network check leads here. -->
-            <PivotItem Style="{StaticResource StepItem}" c:Loc.Key="SupSetupOfflineHeader">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-                    <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupOfflineText"/>
-                    <StackPanel Grid.Row="2">
-                        <c:FlowButton c:Loc.Key="SupSetupRetry" Click="OnRetry">
-                            <c:FlowButton.Icon><SymbolIcon Symbol="Refresh"/></c:FlowButton.Icon>
-                        </c:FlowButton>
-                    </StackPanel>
+                    <!-- 1: style of the main page. -->
+                    <Grid Tag="SupSetupStyleHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupStyleHint"/>
+                        <ComboBox x:Name="StyleBox" Grid.Row="1" Margin="19,12,19,0">
+                            <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
+                            <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
+                        </ComboBox>
+                        <TextBlock Grid.Row="2" Style="{StaticResource StepNote}" c:Loc.Key="SupSetupStyleNote"/>
+                        <StackPanel Grid.Row="4">
+                            <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 2: sign in - how to link. -->
+                    <Grid Tag="SupSetupSigninHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupSigninHint"/>
+                        <StackPanel Grid.Row="2">
+                            <c:FlowButton c:Loc.Key="SupSetupByQr" Click="OnByQr">
+                                <c:FlowButton.Icon>
+                                    <!-- A QR glyph of our own (none in Segoe UI Symbol), the 20x20 of
+                                         a SymbolIcon, centred as a glyph is; F0: even-odd fill,
+                                         frames with holes. -->
+                                    <PathIcon Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Data="F0 M0,0H7V7H0Z M1.5,1.5V5.5H5.5V1.5Z M2.5,2.5H4.5V4.5H2.5Z M13,0H20V7H13Z M14.5,1.5V5.5H18.5V1.5Z M15.5,2.5H17.5V4.5H15.5Z M0,13H7V20H0Z M1.5,14.5V18.5H5.5V14.5Z M2.5,15.5H4.5V17.5H2.5Z M9,0H11V2H9Z M9,4H11V7H9Z M9,9H11V11H9Z M13,9H15V11H13Z M17,9H20V11H17Z M0,9H2V11H0Z M4,9H7V11H4Z M9,13H11V16H9Z M13,13H16V15H13Z M18,13H20V15H18Z M13,17H15V20H13Z M16,18H20V20H16Z"/>
+                                </c:FlowButton.Icon>
+                            </c:FlowButton>
+                            <c:FlowButton c:Loc.Key="SupSetupByPhone" Click="OnByPhone">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Phone"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 3: QR code. A tap asks for a new code once pairing has ended. -->
+                    <Grid Tag="SupSetupQrHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupQrHint"/>
+                                <Grid Margin="0,16,0,0" HorizontalAlignment="Center" Tapped="OnQrTapped">
+                                    <Border Background="White" Width="260" Height="260">
+                                        <Image x:Name="QrImage" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ProgressRing x:Name="QrRing" Width="60" Height="60" Foreground="#FF086458"/>
+                                </Grid>
+                                <TextBlock x:Name="QrStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="1">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 4: phone number, then the pairing code to type on the phone. -->
+                    <Grid Tag="SupSetupPhoneHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupPhoneHint"/>
+                                <TextBox x:Name="PhoneBox" Margin="19,12,19,0" InputScope="TelephoneNumber"
+                                         c:Loc.Key="SupSetupPhonePlaceholder"/>
+                                <c:FlowButton c:Loc.Key="SupSetupGetCode" Click="OnGetCode">
+                                    <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+                                </c:FlowButton>
+                                <TextBlock x:Name="PairingCode" Style="{StaticResource SupPairingCodeStyle}" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="PhoneStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="1">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 5: no network - only the network check leads here. -->
+                    <Grid Tag="SupSetupOfflineHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupOfflineText"/>
+                        <StackPanel Grid.Row="2">
+                            <c:FlowButton c:Loc.Key="SupSetupRetry" Click="OnRetry">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Refresh"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </PivotItem>
         </Pivot>

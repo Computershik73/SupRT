@@ -220,6 +220,8 @@ void NoiseRenderer::Run(uint64_t generation)
 
 		ComPtr<IDXGISwapChain1> swap;
 		ComPtr<ID3D11RenderTargetView> target;
+		sup::data::FramePacer pacer;  // a new device starts at 60 again
+		double presented = -1;        // when the last Present returned
 		UINT bufferW = 0, bufferH = 0;
 		float scaleX = 0, scaleY = 0;
 		bool lost = false;
@@ -336,11 +338,17 @@ void NoiseRenderer::Run(uint64_t generation)
 			context->OMSetRenderTargets(1, &rtv, nullptr);
 			context->Draw(3, 0);
 
-			const HRESULT hr = swap->Present(2, 0);  // 30 frames a second on a 60 Hz panel
+			const HRESULT hr = swap->Present(pacer.interval(), 0);
 			if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
 			{
 				lost = true;
 			}
+			const double returned = Now();
+			if (presented >= 0)
+			{
+				pacer.frame(returned - presented);
+			}
+			presented = returned;
 		}
 		if (!lost)
 		{

@@ -35,9 +35,12 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const int kOffline = 5;            // the pivot's "no network" item
+	const int kOffline = 5;            // the "no network" step
 	const double kCheckSeconds = 1.2;  // the ring turns at least this long
 	const double kStepSeconds = 0.4;   // a step slide: taps wait it out
+	const double kStepShift = 60;      // a step slides in from this far, DIPs
+	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
+	const double kEnterSeconds = 0.5;
 	const double kQrSide = 260;        // the white square, DIPs
 
 	String^ Utf16(const std::string &s)
@@ -59,7 +62,7 @@ namespace
 
 SetupPage::SetupPage()
 	: _subscription(0), _networkListener(0), _started(false), _shown(false), _busy(false), _finishing(false),
-	  _resumeStep(0)
+	  _step(0), _resumeStep(0)
 {
 	InitializeComponent();
 	for (int i = 0; i < sup::data::kLanguageCount; ++i)
@@ -90,9 +93,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
-	Wizard->IsLocked = false;
-	Wizard->SelectedIndex = int(sup::data::firstStep(host.Settings().PrefsDone()));
-	Wizard->IsLocked = true;
+	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
 
 	WeakReference weak(this);
 	_subscription = host.Client().Subscribe([weak]()
@@ -148,6 +149,13 @@ void SetupPage::OnLoaded()
 		return;
 	}
 	_started = true;
+	// The step's header is the pivot's (its template is applied only now);
+	// hidden, like the step itself (Steps, Opacity 0 in XAML), until it enters.
+	_header = SupTitle::TemplatePart(Wizard, L"Header");
+	if (_header != nullptr)
+	{
+		_header->Opacity = 0;
+	}
 	concurrency::create_task(StatusBar::GetForCurrentView()->HideAsync()).then([](concurrency::task<void> t)
 	{
 		try
@@ -189,19 +197,16 @@ void SetupPage::AfterCheck(bool up, bool retry)
 	// network") slides in at 60 % of the way.
 	if (!up)
 	{
-		_resumeStep = Wizard->SelectedIndex;
-		Wizard->IsLocked = false;
-		Wizard->SelectedIndex = kOffline;
-		Wizard->IsLocked = true;
+		_resumeStep = _step;
+		_step = kOffline;
 	}
 	Noise->SetPalette(!up, false);
 	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
 		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	Noise->Reveal(center, nullptr);
-	auto board = ref new Storyboard();
-	Motion::AddSlide(board, Wizard, ShiftX(), 60, 0, 0.48, 0.5);
-	Motion::AddFade(board, Wizard, 0, 1, 0.48, 0.5);
-	board->Begin();
+	Show(_step);
+	Enter(1, kEnterAt, kEnterSeconds);
+	Wizard->IsHitTestVisible = true;
 	_shown = true;
 	if (up && (Step() == int(sup::data::SetupStep::Qr) || Step() == int(sup::data::SetupStep::Phone)))
 	{
@@ -211,7 +216,47 @@ void SetupPage::AfterCheck(bool up, bool retry)
 
 int SetupPage::Step() const
 {
-	return Wizard->SelectedIndex;
+	return _step;
+}
+
+// One step visible, its header on the pivot's one item.
+void SetupPage::Show(int index)
+{
+	_step = index;
+	const unsigned n = Steps->Children->Size;
+	for (unsigned i = 0; i < n; ++i)
+	{
+		auto step = safe_cast<FrameworkElement^>(Steps->Children->GetAt(i));
+		step->Visibility = int(i) == index ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+		if (int(i) == index)
+		{
+			Loc::SetKey(StepItem, safe_cast<String^>(step->Tag));
+		}
+	}
+}
+
+// The step slides in from the side it comes from (direction 1: from the
+// right) and fades in with its header, as a pivot item enters on 8.1. The
+// header only fades: moving the pivot's own HeaderTranslateTransform hid the
+// header until the board stopped. The own values are the end values: the
+// board stops when done (the sender, not a capture: a board holding a
+// handler holding the board would never die).
+void SetupPage::Enter(int direction, double delay, double duration)
+{
+	auto board = ref new Storyboard();
+	if (_header != nullptr)
+	{
+		_header->Opacity = 1;
+		Motion::AddFade(board, _header, 0, 1, delay, duration);
+	}
+	Steps->Opacity = 1;
+	Motion::AddFade(board, Steps, 0, 1, delay, duration);
+	Motion::AddSlide(board, Steps->RenderTransform, L"X", direction * kStepShift, 0, delay, duration);
+	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+	{
+		safe_cast<Storyboard^>(sender)->Stop();
+	});
+	board->Begin();
 }
 
 void SetupPage::GoTo(int index)
@@ -221,9 +266,9 @@ void SetupPage::GoTo(int index)
 		return;
 	}
 	_busy = true;
-	Wizard->IsLocked = false;
-	Wizard->SelectedIndex = index;  // the pivot slides header and content the right way
-	Wizard->IsLocked = true;
+	const int direction = index > Step() ? 1 : -1;
+	Show(index);
+	Enter(direction, 0, kStepSeconds);
 	After(kStepSeconds, [this]() { _busy = false; });
 	if (index == int(sup::data::SetupStep::Qr) || index == int(sup::data::SetupStep::Phone))
 	{
@@ -319,8 +364,9 @@ void SetupPage::DrawQr(const std::string &qr)
 	QrImage->Height = side / scale;
 }
 
-// Signed in: the wizard's content fades, the background dissolves into the
-// phone theme's own (not black: no flash), and the main page takes over.
+// Signed in: the wizard fades, the background dissolves into the main
+// page's own (PhoneBackgroundBrush of the app's dark theme), and the main
+// page takes over.
 void SetupPage::Finish()
 {
 	if (_finishing)
@@ -329,6 +375,7 @@ void SetupPage::Finish()
 	}
 	_finishing = true;
 	Stage->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneBackgroundBrush"));
+	Wizard->IsHitTestVisible = false;
 	auto board = ref new Storyboard();
 	Motion::AddFade(board, Wizard, 1, 0, 0, 0.3);
 	Motion::AddFade(board, Noise, 1, 0, 0.3, 0.8);

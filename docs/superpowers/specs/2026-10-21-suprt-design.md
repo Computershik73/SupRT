@@ -497,6 +497,14 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 | `Localizable.Strings.Key` | `loc:Loc.Key="Key"` (§9) |
 | код-построение `*MessageViewPanel : Grid` | шаблонные контролы `Controls/Messages/*` (`Control` + стиль в `Generic.xaml`), заполняемые из кода |
 
+Тема и акцент — свои, не телефона: приложение всегда тёмное
+(`Application.RequestedTheme="Dark"`), акцент — зелёный Sup `#086458`
+(`UI.COLOR_ACCENT` Sup для MeeGo). Кисти SDK, сделанные из
+`SystemColorControlAccentColor` (`themeresources.xaml`, словарь `Default`),
+переопределены в `Themes/Sup.xaml` поимённо: системные кисти берут цвет из
+своего словаря, переопределение одного цвета их не меняет. Что рисует не
+приложение, а система (`MessageDialog`, клавиатура), этим кистям не подчиняется.
+
 Картинки WhatsApp (галочки, хвосты пузырей, значки панели) в декомпиляции
 отсутствуют: значки панели — `SymbolIcon` Segoe UI Symbol, галочки и
 хвосты — векторные `Path` в `Themes/Sup.xaml`; растровые оригиналы — из XAP,
@@ -512,7 +520,7 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 
 | Страница | Содержимое |
 |---|---|
-| `SetupPage` | заблокированный `Pivot` (`IsLocked`), «Sup» в `Pivot.Title` (`SupTitle`), шаги: язык → стиль → вход → QR-код / номер телефона; «нет сети» — последний пункт того же пивота, куда ведёт только код (кнопки шагов туда не ведут, заголовок — как у шага); `NoiseBackground` на всю страницу; `RequestedTheme="Dark"`; `StatusBar` скрыт. Решения — `Data/setupflow` (`LoginFlow`: что показать по `State` и ответам, шаги, «назад», перевод английских ошибок ядра в ключи; хост-тесты); элементы ведёт код страницы — мастеру привязки не нужны, `SetupModel` нет. QR: строка `State.qr` → `Shared/qr` (на UI, это микросекунды) → `WriteableBitmap` сразу в целевом размере, модуль — целое число пикселей (растягивание `Image` в XAML размывает края, режима «ближайший сосед» нет). Выход из мастера — `State.conn == Open` впервые → `SetupDone` → `MainPage` с очисткой стека. |
+| `SetupPage` | заблокированный `Pivot` (`IsLocked`) с одним пунктом, «Sup» в `Pivot.Title` (`SupTitle`), шаги — дочерние элементы содержимого этого пункта, видим один (заголовок пункта — ключ шага из `Tag`, въезд шага — своя раскадровка: заблокированный пивот 8.1 при смене `SelectedIndex` показывал новый заголовок над пустым содержимым, а разблокированный на время перехода — заголовки соседей): язык → стиль → вход → QR-код / номер телефона; «нет сети» — последний шаг, куда ведёт только код (кнопки шагов туда не ведут, заголовок — как у шага); `NoiseBackground` на всю страницу; `RequestedTheme="Dark"`; `StatusBar` скрыт. Решения — `Data/setupflow` (`LoginFlow`: что показать по `State` и ответам, шаги, «назад», перевод английских ошибок ядра в ключи; хост-тесты); элементы ведёт код страницы — мастеру привязки не нужны, `SetupModel` нет. QR: строка `State.qr` → `Shared/qr` (на UI, это микросекунды) → `WriteableBitmap` сразу в целевом размере, модуль — целое число пикселей (растягивание `Image` в XAML размывает края, режима «ближайший сосед» нет). Выход из мастера — `State.conn == Open` впервые → `SetupDone` → `MainPage` с очисткой стека. |
 | `MainPage` | `ContentControl` с `ZuneMainView` или `MetroMainView` по `Settings.MainStyle`; смена — без перезапуска (замена содержимого). Вкладки v1: чаты, контакты (из `contacts`). `CommandBar`: новый чат (v1 — неактивна), настройки. |
 | `ChatPage` | заголовок (имя, присутствие из `Presence`), `MessageListControl`, `ChatInputBar` с `EmojiTextBox` (v1: `TextBox` с `IsColorFontEnabled`, без панели эмодзи). |
 | `SettingsPage` | язык, вид главной, выход (`Logout`, подтверждение `ContentDialog`). Минимум, нужный, чтобы сменить выбор мастера. |
@@ -530,9 +538,9 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 
 | Контрол | Основа | Примечание |
 |---|---|---|
-| `NoiseBackground` | `SwapChainPanel`, D3D11 9_3 | шум Перлина в пиксельном шейдере (`ps_4_0_level_9_3`, байт-код заранее, `tools/build-shaders.cmd` → `Controls/NoisePs.h`), полразрешения + `SetMatrixTransform`, свой поток рендера 30 к/с; стоп на `Unloaded`/`Suspending` + `IDXGIDevice3::Trim`; пересоздание при `DEVICE_REMOVED`; нет устройства — сплошная заливка. Палитры Sup и «ошибка» — по спецификации мастера WhatsAppUWP. |
+| `NoiseBackground` | `SwapChainPanel`, D3D11 9_3 | шум Перлина в пиксельном шейдере (`ps_4_0_level_9_3`, байт-код заранее, `tools/build-shaders.cmd` → `Controls/NoisePs.h`), полразрешения + `SetMatrixTransform`, свой поток рендера по кадровым гасящим импульсам: 60 к/с, пока телефон успевает, иначе 30 (`Data/noisemath` `FramePacer`, раз в 10 с снова пробует 60); стоп на `Unloaded`/`Suspending` + `IDXGIDevice3::Trim`; пересоздание при `DEVICE_REMOVED`; нет устройства — сплошная заливка. Палитры Sup и «ошибка» — по спецификации мастера WhatsAppUWP. |
 | `SupTitle` | `Control` | общий для мастера и Zune |
-| `FlowButton` | подкласс `Button` | свойства `Icon` (`IconElement`) и `IconSide`; круг значка, его нажатие и выключенное состояние — части шаблона `AppBarButton` 8.1 один в один (38.5, обводка 2.5): значки мастера и панели приложения одинаковы; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
+| `FlowButton` | подкласс `Button` | свойства `Icon` (`IconElement`) и `IconSide`; круг значка и выключенное состояние — части шаблона `AppBarButton` 8.1 один в один (38.5, обводка 2.5): значки мастера и панели приложения одинаковы; нажатие — как у `Button` 8.1 без подложки (наклон строки), круг и значок не меняются; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
 | `ChatItemControl` | `Control` | строка списка чатов WhatsApp: аватар-силуэт, имя, время, превью с галочками, счётчик |
 | `MessageListControl` | `UserControl` над `ListView` | §8.6 |
 | `Controls/Messages/*` | `Control` на каждый тип | `TextMessageView`, `SystemMessageView`, `RevokedMessageView`, `UnsupportedMessageView`, `MediaPlaceholderView` (фото/видео/аудио/документ/стикер — подпись и значок), `DateDividerView`, `UnreadDividerView`; общие части `QuotedMessageView`, `MessageFooter` (время, «изм.», галочки) |

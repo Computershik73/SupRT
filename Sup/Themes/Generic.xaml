@@ -21,10 +21,10 @@
 
     <!-- Controls/FlowButton.h. The circle is AppBarButton's of SDK 8.1
          (Windows Phone Kits\8.1\Include\abi\Xaml\Design\generic.xaml): 38.5,
-         stroke 2.5, the icon stretched inside; pressed, it fills with the
-         foreground and the icon takes AppBarItemPressedForegroundThemeBrush;
-         disabled, everything is AppBarItemDisabledForegroundThemeBrush. The fill
-         is a second ellipse faded in: a storyboard cannot bind to Foreground. -->
+         stroke 2.5, the icon stretched inside; disabled, everything is
+         AppBarItemDisabledForegroundThemeBrush. Pressed, it is Button's of 8.1
+         without the plate: the whole row tilts (PointerDown/UpThemeAnimation),
+         the circle and the icon stay as they are. -->
     <Style TargetType="c:FlowButton">
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
@@ -40,18 +40,22 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:FlowButton">
-                    <Grid Background="Transparent">
+                    <Grid x:Name="Root" Background="Transparent">
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal"/>
-                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="PressedFill" Storyboard.TargetProperty="Opacity"
-                                                         To="1" Duration="0"/>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AppBarItemPressedForegroundThemeBrush}"/>
-                                        </ObjectAnimationUsingKeyFrames>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
@@ -77,8 +81,6 @@
                                           VerticalAlignment="Center" HorizontalAlignment="Left" Margin="19,0,0,0"/>
                         <Grid x:Name="PART_Icon" Width="38.5" Height="38.5"
                               VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,19,0">
-                            <Ellipse x:Name="PressedFill" UseLayoutRounding="False" Width="38.5" Height="38.5"
-                                     Fill="{TemplateBinding Foreground}" Opacity="0"/>
                             <Ellipse x:Name="Ellipse" UseLayoutRounding="False" Width="38.5" Height="38.5"
                                      Fill="{ThemeResource AppBarItemBackgroundThemeBrush}"
                                      Stroke="{TemplateBinding Foreground}" StrokeThickness="2.5"/>
