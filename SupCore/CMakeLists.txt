@@ -95,12 +95,9 @@ target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3)
 add_library(SupCore SHARED api.cpp)
 set_target_properties(SupCore PROPERTIES PREFIX "")
 target_compile_options(SupCore PRIVATE -Wall -Wextra)
-# shortcut: the whole of baileys-cpp is linked in until the core calls it
-# (CoreHost's session, phase 1), so every one of its imports is checked
-# against the phone from the first build.
-target_link_libraries(SupCore PRIVATE supcore $<LINK_LIBRARY:WHOLE_ARCHIVE,baileys::baileys-cpp>)
+target_link_libraries(SupCore PRIVATE supcore)
 import_lib(SupCore)
-phone_link(SupCore)
+phone_link(SupCore LOCAL $<TARGET_FILE:sqlite3>)
 
 add_custom_target(supcore_all ALL DEPENDS SupCore sqlite3
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SUP_CACERT_PEM} ${SUP_OUT}/cacert.pem

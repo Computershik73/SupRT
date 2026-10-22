@@ -1,5 +1,6 @@
-# phone_link(<target>): what every image for the phone (exe or dll) needs at
-# link time.
+# phone_link(<target> [LOCAL <image>...]): what every image for the phone (exe
+# or dll) needs at link time. LOCAL: DLLs of our own package the target imports
+# from (SupCore.dll -> sqlite3.dll); their exports count as present.
 #
 # There is no KERNEL32.dll on the phone. mingw's own import libs would name it,
 # so the phone's import libs come first on the link line, and lld takes every
@@ -21,6 +22,11 @@ function(phone_link target)
   if(NOT SUP_TARGET_PHONE)
     return()
   endif()
+  cmake_parse_arguments(PARSE_ARGV 1 _pl "" "" "LOCAL")
+  set(_local)
+  foreach(_img ${_pl_LOCAL})
+    list(APPEND _local --local ${_img})
+  endforeach()
   if(SUP_PHONE_ARCH STREQUAL "x86")
     set(_dir ${SUP_ROOT_}/lib/phone-x86)
   else()
@@ -44,6 +50,6 @@ function(phone_link target)
     COMMAND ${_mingw}/bin/llvm-objcopy.exe --only-keep-debug $<TARGET_FILE:${target}> $<TARGET_FILE:${target}>.debug
     COMMAND ${CMAKE_STRIP} --strip-debug $<TARGET_FILE:${target}>
     COMMAND ${CMAKE_COMMAND} -E env LLVM_MINGW=$ENV{LLVM_MINGW}
-            ${Python3_EXECUTABLE} ${SUP_ROOT_}/tools/check_imports.py $<TARGET_FILE:${target}>
+            ${Python3_EXECUTABLE} ${SUP_ROOT_}/tools/check_imports.py ${_local} $<TARGET_FILE:${target}>
     VERBATIM)
 endfunction()

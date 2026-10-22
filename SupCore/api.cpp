@@ -1,11 +1,18 @@
 // The exports of SupCore.dll (Shared/sup_core.h). Each catches everything:
 // nothing C++ - no exception, no type, no allocation - crosses the DLL; a
 // failure is a code.
+//
+// One core per process: two would open one sup.db with two writers (and share
+// paths, log and baileys' process-wide state). Sup's daemon held a lock file
+// for this; in-process a flag does - a second sup_core_open is SUP_E_STATE
+// until the first core is closed.
 
+#include <atomic>
 #include <exception>
 #include <filesystem>
 #include <memory>
 #include <new>
+#include <string>
 
 #include "host/corehost.h"
 #include "sup_core.h"
@@ -13,6 +20,10 @@
 struct sup_core {
     std::unique_ptr<sup::host::CoreHost> host;
 };
+
+namespace {
+std::atomic<bool> g_open(false);  // a core is open in this process
+}
 
 extern "C" {
 
@@ -31,6 +42,8 @@ SUP_API int SUP_CALL sup_core_open(const sup_core_config *config, sup_frame_fn f
         return SUP_E_ARG;
     if (config->size < sizeof(sup_core_config))
         return SUP_E_ABI;
+    if (g_open.exchange(true))
+        return SUP_E_STATE;
     try {
         sup::host::CoreConfig c;
         c.dataDir = config->data_dir;
@@ -40,13 +53,22 @@ SUP_API int SUP_CALL sup_core_open(const sup_core_config *config, sup_frame_fn f
             c.logCategories = config->log_categories;
         std::error_code ec;
         std::filesystem::create_directories(c.dataDir, ec);
-        if (ec)
+        if (ec) {
+            g_open = false;
             return SUP_E_IO;
+        }
         auto core = std::make_unique<sup_core>();
         core->host = std::make_unique<sup::host::CoreHost>(std::move(c), fn, ctx);
+        std::string error;
+        if (!core->host->start(&error)) {
+            core.reset();  // stops what start() got going
+            g_open = false;
+            return SUP_E_IO;
+        }
         *out = core.release();
         return SUP_OK;
     } catch (...) {
+        g_open = false;
         return SUP_E_INTERNAL;
     }
 }
@@ -64,10 +86,13 @@ SUP_API int SUP_CALL sup_core_post(sup_core *core, const unsigned char *frame, u
 
 SUP_API void SUP_CALL sup_core_close(sup_core *core)
 {
+    if (!core)
+        return;
     try {
-        delete core;  // ~CoreHost joins the dispatch thread
+        delete core;  // ~CoreHost stops everything, joins every thread
     } catch (...) {
     }
+    g_open = false;
 }
 
 }  // extern "C"

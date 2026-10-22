@@ -23,6 +23,18 @@ bool Dispatcher::post(std::function<void()> fn)
     return true;
 }
 
+bool Dispatcher::postAfter(std::chrono::milliseconds delay, std::function<void()> fn)
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (stopping_)
+            return false;
+        timers_.emplace(Clock::now() + delay, std::move(fn));
+    }
+    wake_.notify_one();
+    return true;
+}
+
 void Dispatcher::stop()
 {
     {
@@ -40,11 +52,24 @@ void Dispatcher::run()
         std::function<void()> fn;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            wake_.wait(lock, [this] { return stopping_ || !queue_.empty(); });
-            if (queue_.empty())
-                return;  // stopping, and everything queued has run
-            fn = std::move(queue_.front());
-            queue_.pop_front();
+            for (;;) {
+                if (!queue_.empty()) {
+                    fn = std::move(queue_.front());
+                    queue_.pop_front();
+                    break;
+                }
+                if (stopping_)
+                    return;  // everything queued has run; timers not due are dropped
+                if (!timers_.empty() && timers_.begin()->first <= Clock::now()) {
+                    fn = std::move(timers_.begin()->second);
+                    timers_.erase(timers_.begin());
+                    break;
+                }
+                if (timers_.empty())
+                    wake_.wait(lock);
+                else
+                    wake_.wait_until(lock, timers_.begin()->first);
+            }
         }
         fn();  // jobs catch their own exceptions (CoreHost)
     }
