@@ -100,6 +100,7 @@
     <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
+    <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
     <ClInclude Include="Data\titlefit.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>

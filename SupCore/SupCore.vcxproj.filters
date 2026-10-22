@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Build">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Build\toolchain">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\wire">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="auth">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="chat">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common\db">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000008}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common\log">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000009}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="common\threading">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000010}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="host">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000011}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ingest">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000012}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="notify">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000013}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ops">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000014}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="session">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000015}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="store">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000016}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="api.cpp" />
+    <ClCompile Include="auth\authstore.cpp"><Filter>auth</Filter></ClCompile>
+    <ClCompile Include="chat\files.cpp"><Filter>chat</Filter></ClCompile>
+    <ClCompile Include="chat\messenger.cpp"><Filter>chat</Filter></ClCompile>
+    <ClCompile Include="common\paths.cpp"><Filter>common</Filter></ClCompile>
+    <ClCompile Include="common\db\db.cpp"><Filter>common\db</Filter></ClCompile>
+    <ClCompile Include="common\db\display.cpp"><Filter>common\db</Filter></ClCompile>
+    <ClCompile Include="common\log\log.cpp"><Filter>common\log</Filter></ClCompile>
+    <ClCompile Include="common\threading\thread.cpp"><Filter>common\threading</Filter></ClCompile>
+    <ClCompile Include="host\corehost.cpp"><Filter>host</Filter></ClCompile>
+    <ClCompile Include="host\dispatcher.cpp"><Filter>host</Filter></ClCompile>
+    <ClCompile Include="host\selftest.cpp"><Filter>host</Filter></ClCompile>
+    <ClCompile Include="host\selftest_net.cpp"><Filter>host</Filter></ClCompile>
+    <ClCompile Include="ingest\ingest.cpp"><Filter>ingest</Filter></ClCompile>
+    <ClCompile Include="notify\alerts.cpp"><Filter>notify</Filter></ClCompile>
+    <ClCompile Include="ops\lane.cpp"><Filter>ops</Filter></ClCompile>
+    <ClCompile Include="session\heartbeat.cpp"><Filter>session</Filter></ClCompile>
+    <ClCompile Include="session\policy.cpp"><Filter>session</Filter></ClCompile>
+    <ClCompile Include="session\session.cpp"><Filter>session</Filter></ClCompile>
+    <ClCompile Include="store\records.cpp"><Filter>store</Filter></ClCompile>
+    <ClCompile Include="store\schema.cpp"><Filter>store</Filter></ClCompile>
+    <ClCompile Include="store\writer.cpp"><Filter>store</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="auth\authstore.h"><Filter>auth</Filter></ClInclude>
+    <ClInclude Include="chat\files.h"><Filter>chat</Filter></ClInclude>
+    <ClInclude Include="chat\messenger.h"><Filter>chat</Filter></ClInclude>
+    <ClInclude Include="common\paths.h"><Filter>common</Filter></ClInclude>
+    <ClInclude Include="common\db\db.h"><Filter>common\db</Filter></ClInclude>
+    <ClInclude Include="common\db\display.h"><Filter>common\db</Filter></ClInclude>
+    <ClInclude Include="common\db\types.h"><Filter>common\db</Filter></ClInclude>
+    <ClInclude Include="common\log\log.h"><Filter>common\log</Filter></ClInclude>
+    <ClInclude Include="common\threading\blockingqueue.h"><Filter>common\threading</Filter></ClInclude>
+    <ClInclude Include="common\threading\job.h"><Filter>common\threading</Filter></ClInclude>
+    <ClInclude Include="common\threading\thread.h"><Filter>common\threading</Filter></ClInclude>
+    <ClInclude Include="host\corehost.h"><Filter>host</Filter></ClInclude>
+    <ClInclude Include="host\dispatcher.h"><Filter>host</Filter></ClInclude>
+    <ClInclude Include="host\selftest.h"><Filter>host</Filter></ClInclude>
+    <ClInclude Include="ingest\ingest.h"><Filter>ingest</Filter></ClInclude>
+    <ClInclude Include="notify\alerts.h"><Filter>notify</Filter></ClInclude>
+    <ClInclude Include="ops\lane.h"><Filter>ops</Filter></ClInclude>
+    <ClInclude Include="session\heartbeat.h"><Filter>session</Filter></ClInclude>
+    <ClInclude Include="session\policy.h"><Filter>session</Filter></ClInclude>
+    <ClInclude Include="session\session.h"><Filter>session</Filter></ClInclude>
+    <ClInclude Include="store\records.h"><Filter>store</Filter></ClInclude>
+    <ClInclude Include="store\schema.h"><Filter>store</Filter></ClInclude>
+    <ClInclude Include="store\writer.h"><Filter>store</Filter></ClInclude>
+    <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared\wire</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared\wire</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="CMakeLists.txt"><Filter>Build</Filter></None>
+    <None Include="build.cmd"><Filter>Build</Filter></None>
+    <None Include="locked.cmake"><Filter>Build</Filter></None>
+    <None Include="..\deps\CMakeLists.txt"><Filter>Build</Filter></None>
+    <None Include="..\build\toolchain\llvm-mingw-armv7.cmake"><Filter>Build\toolchain</Filter></None>
+    <None Include="..\build\toolchain\llvm-mingw-i686.cmake"><Filter>Build\toolchain</Filter></None>
+    <None Include="..\build\toolchain\llvm-mingw-x86_64.cmake"><Filter>Build\toolchain</Filter></None>
+    <None Include="..\build\toolchain\phone.cmake"><Filter>Build\toolchain</Filter></None>
+  </ItemGroup>
+</Project>

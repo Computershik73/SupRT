@@ -7,6 +7,11 @@
   A desktop Makefile project has only Win32; which phone platform to build is
   carried in the configuration name instead: the solution maps Debug|ARM onto
   Debug-ARM|Win32, Debug|x86 onto Debug-x86|Win32, and so on.
+
+  The items below are for Solution Explorer and IntelliSense only (what
+  builds is CMakeLists.txt): every source of the tree, the Shared/ files it
+  compiles, the build scripts and toolchain; SupCore.vcxproj.filters shows
+  them by folder. A new source goes into CMakeLists.txt and here.
 -->
 <Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
@@ -48,45 +53,67 @@
     <NMakeReBuildCommandLine>cmd /c "$(SupBuild) clean &amp;&amp; $(SupBuild)"</NMakeReBuildCommandLine>
     <NMakeCleanCommandLine>cmd /c "$(SupBuild) clean"</NMakeCleanCommandLine>
     <NMakeOutput>$(MSBuildThisFileDirectory)out\$(SupPlatform)\$(SupConfig)\SupCore.dll</NMakeOutput>
-    <NMakeIncludeSearchPath>$(MSBuildThisFileDirectory)common;$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..\Shared</NMakeIncludeSearchPath>
+    <NMakeIncludeSearchPath>$(MSBuildThisFileDirectory)common;$(MSBuildThisFileDirectory);$(MSBuildThisFileDirectory)..\Shared;$(MSBuildThisFileDirectory)..\deps\baileys-cpp\src;$(MSBuildThisFileDirectory)..\deps\sqlite</NMakeIncludeSearchPath>
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="api.cpp" />
-    <ClInclude Include="common\db\db.h" />
-    <ClCompile Include="common\db\db.cpp" />
-    <ClInclude Include="common\db\types.h" />
-    <ClInclude Include="common\db\display.h" />
-    <ClCompile Include="common\db\display.cpp" />
-    <ClInclude Include="common\log\log.h" />
-    <ClCompile Include="common\log\log.cpp" />
-    <ClInclude Include="common\paths.h" />
+    <ClCompile Include="auth\authstore.cpp" />
+    <ClCompile Include="chat\files.cpp" />
+    <ClCompile Include="chat\messenger.cpp" />
     <ClCompile Include="common\paths.cpp" />
+    <ClCompile Include="common\db\db.cpp" />
+    <ClCompile Include="common\db\display.cpp" />
+    <ClCompile Include="common\log\log.cpp" />
+    <ClCompile Include="common\threading\thread.cpp" />
+    <ClCompile Include="host\corehost.cpp" />
+    <ClCompile Include="host\dispatcher.cpp" />
+    <ClCompile Include="host\selftest.cpp" />
+    <ClCompile Include="host\selftest_net.cpp" />
+    <ClCompile Include="ingest\ingest.cpp" />
+    <ClCompile Include="notify\alerts.cpp" />
+    <ClCompile Include="ops\lane.cpp" />
+    <ClCompile Include="session\heartbeat.cpp" />
+    <ClCompile Include="session\policy.cpp" />
+    <ClCompile Include="session\session.cpp" />
+    <ClCompile Include="store\records.cpp" />
+    <ClCompile Include="store\schema.cpp" />
+    <ClCompile Include="store\writer.cpp" />
+    <ClCompile Include="..\Shared\wire\protocol.cpp" />
+    <ClCompile Include="..\Shared\wire\wire.cpp" />
+    <ClInclude Include="auth\authstore.h" />
+    <ClInclude Include="chat\files.h" />
+    <ClInclude Include="chat\messenger.h" />
+    <ClInclude Include="common\paths.h" />
+    <ClInclude Include="common\db\db.h" />
+    <ClInclude Include="common\db\display.h" />
+    <ClInclude Include="common\db\types.h" />
+    <ClInclude Include="common\log\log.h" />
     <ClInclude Include="common\threading\blockingqueue.h" />
     <ClInclude Include="common\threading\job.h" />
     <ClInclude Include="common\threading\thread.h" />
-    <ClCompile Include="common\threading\thread.cpp" />
-    <ClInclude Include="store\records.h" />
-    <ClCompile Include="store\records.cpp" />
-    <ClInclude Include="store\schema.h" />
-    <ClCompile Include="store\schema.cpp" />
-    <ClInclude Include="store\writer.h" />
-    <ClCompile Include="store\writer.cpp" />
-    <ClInclude Include="auth\authstore.h" />
-    <ClCompile Include="auth\authstore.cpp" />
-    <ClInclude Include="ops\lane.h" />
-    <ClCompile Include="ops\lane.cpp" />
-    <ClInclude Include="ingest\ingest.h" />
-    <ClCompile Include="ingest\ingest.cpp" />
     <ClInclude Include="host\corehost.h" />
-    <ClCompile Include="host\corehost.cpp" />
     <ClInclude Include="host\dispatcher.h" />
-    <ClCompile Include="host\dispatcher.cpp" />
     <ClInclude Include="host\selftest.h" />
-    <ClCompile Include="host\selftest.cpp" />
-    <ClCompile Include="host\selftest_net.cpp" />
+    <ClInclude Include="ingest\ingest.h" />
+    <ClInclude Include="notify\alerts.h" />
+    <ClInclude Include="ops\lane.h" />
+    <ClInclude Include="session\heartbeat.h" />
+    <ClInclude Include="session\policy.h" />
+    <ClInclude Include="session\session.h" />
+    <ClInclude Include="store\records.h" />
+    <ClInclude Include="store\schema.h" />
+    <ClInclude Include="store\writer.h" />
+    <ClInclude Include="..\Shared\sup_core.h" />
+    <ClInclude Include="..\Shared\wire\protocol.h" />
+    <ClInclude Include="..\Shared\wire\wire.h" />
     <None Include="CMakeLists.txt" />
     <None Include="build.cmd" />
     <None Include="locked.cmake" />
+    <None Include="..\deps\CMakeLists.txt" />
+    <None Include="..\build\toolchain\llvm-mingw-armv7.cmake" />
+    <None Include="..\build\toolchain\llvm-mingw-i686.cmake" />
+    <None Include="..\build\toolchain\llvm-mingw-x86_64.cmake" />
+    <None Include="..\build\toolchain\phone.cmake" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

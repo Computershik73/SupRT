@@ -47,7 +47,10 @@ tests/build.cmd
   `Sup/Controls/NoiseVs.h`/`NoisePs.h` after a change to `Noise.hlsl`; `tools/import-resx.py`
   re-imports WhatsApp's strings into en-US (keys `Sup` + uppercase are kept).
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
-  in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`.
+  in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
+  the core (plus the `Shared/` files it compiles and the build scripts) by folder in
+  `SupCore.vcxproj.filters` for Solution Explorer only - what builds is `CMakeLists.txt`; a new source
+  goes into both.
 - `build.cmd` configures once into `SupCore/out/<Platform>/<Config>/build` (CMake + Ninja from
   `C:\msys64\ucrt64\bin`, llvm-mingw from `C:\tools\llvm-mingw-20261006-msvcrt-x86_64`;
   `CMAKE`, `NINJA`, `LLVM_MINGW` override). Delete that folder after changing CMake options.
