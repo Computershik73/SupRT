@@ -24,7 +24,7 @@ namespace
 
 ContactListModel::ContactListModel(Sup::Services::ControlClient &client, Reader &reader)
 	: _client(client), _reader(reader), _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true),
-	  _items(ref new Vector<Object^>())
+	  _items(ref new Vector<Object^>()), _nextSubscription(0)
 {
 }
 
@@ -101,6 +101,30 @@ void ContactListModel::Apply(const ContactsResult &r)
 		{
 			_items->ReplaceAll(ArrayReference<Object^>(&items[0], static_cast<unsigned>(items.size())));
 		}
+		// A copy: a subscriber may unsubscribe (or subscribe) from inside.
+		std::vector<std::pair<int, std::function<void()> > > subscribers = _subscribers;
+		for (size_t i = 0; i < subscribers.size(); ++i)
+		{
+			subscribers[i].second();
+		}
 	}
 	Pump();
+}
+
+int ContactListModel::Subscribe(std::function<void()> fn)
+{
+	_subscribers.push_back(std::make_pair(++_nextSubscription, fn));
+	return _nextSubscription;
+}
+
+void ContactListModel::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _subscribers.size(); ++i)
+	{
+		if (_subscribers[i].first == id)
+		{
+			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
 }

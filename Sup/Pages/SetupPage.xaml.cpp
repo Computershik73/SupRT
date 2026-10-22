@@ -472,7 +472,9 @@ void SetupPage::DrawQr(const std::string &qr)
 
 // Signed in: the wizard fades, the background dissolves into the main
 // page's own (PhoneBackgroundBrush of the app's dark theme), and the main
-// page takes over.
+// page takes over. Zune keeps "Sup": the main page's own stands in the same
+// spot (SupTitle), so only the step and its header go, and the page comes
+// without the frame's turnstile (App::ShowMain).
 void SetupPage::Finish()
 {
 	if (_finishing)
@@ -483,7 +485,18 @@ void SetupPage::Finish()
 	Stage->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneBackgroundBrush"));
 	Wizard->IsHitTestVisible = false;
 	auto board = ref new Storyboard();
-	Motion::AddFade(board, Wizard, 1, 0, 0, 0.3);
+	if (AppHost::Current().Settings().MainStyle() == 0)
+	{
+		if (_header != nullptr)
+		{
+			Motion::AddFade(board, _header, _header->Opacity, 0, 0, 0.3);
+		}
+		Motion::AddFade(board, Steps, Steps->Opacity, 0, 0, 0.3);
+	}
+	else
+	{
+		Motion::AddFade(board, Wizard, 1, 0, 0, 0.3);
+	}
 	Motion::AddFade(board, Noise, 1, 0, 0.3, 0.8);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)

@@ -117,6 +117,63 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AttachButtonDocument" xml:space="preserve">
+    <value>Dokument</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>abbrechen</value>
+  </data>
+  <data name="ChatsHeader" xml:space="preserve">
+    <value>Chats</value>
+  </data>
+  <data name="ContactsHeader" xml:space="preserve">
+    <value>Kontakte</value>
+  </data>
+  <data name="MediaAudio" xml:space="preserve">
+    <value>Audio</value>
+  </data>
+  <data name="MediaContact" xml:space="preserve">
+    <value>Kontakt</value>
+  </data>
+  <data name="MediaGif" xml:space="preserve">
+    <value>GIF</value>
+  </data>
+  <data name="MediaImage" xml:space="preserve">
+    <value>Foto</value>
+  </data>
+  <data name="MediaLocation" xml:space="preserve">
+    <value>Standort</value>
+  </data>
+  <data name="MediaSticker" xml:space="preserve">
+    <value>Sticker</value>
+  </data>
+  <data name="MediaVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="MediaVoiceMessage" xml:space="preserve">
+    <value>Sprachnachricht</value>
+  </data>
+  <data name="NewConvo" xml:space="preserve">
+    <value>neuer Chat</value>
+  </data>
+  <data name="ReceivedDeleted" xml:space="preserve">
+    <value>Diese Nachricht wurde gelöscht.</value>
+  </data>
+  <data name="SentDeleted" xml:space="preserve">
+    <value>Du hast diese Nachricht gelöscht.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Einstellungen</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>einstellungen</value>
+  </data>
+  <data name="UnsupportedMessage" xml:space="preserve">
+    <value>Nicht unterstützte Nachricht</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>Du</value>
+  </data>
   <data name="SupAppName" xml:space="preserve">
     <value>Sup</value>
   </data>
@@ -155,6 +212,24 @@
   </data>
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Warte auf einen neuen Code…</value>
+  </data>
+  <data name="SupMainChats" xml:space="preserve">
+    <value>chats</value>
+  </data>
+  <data name="SupMainContacts" xml:space="preserve">
+    <value>kontakte</value>
+  </data>
+  <data name="SupMainNoChats" xml:space="preserve">
+    <value>Deine Chats erscheinen hier, sobald das Telefon sie sendet.</value>
+  </data>
+  <data name="SupMainNoContacts" xml:space="preserve">
+    <value>Noch keine Kontakte.</value>
+  </data>
+  <data name="SupMainWaitingNetwork" xml:space="preserve">
+    <value>Warte auf Netzwerk…</value>
+  </data>
+  <data name="SupPreviewPoll" xml:space="preserve">
+    <value>Umfrage</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Selbsttest</value>

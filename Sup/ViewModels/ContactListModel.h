@@ -15,6 +15,10 @@
 
 #include <stdint.h>
 
+#include <functional>
+#include <utility>
+#include <vector>
+
 #include "Data\reader.h"
 #include "Services\ControlClient.h"
 #include "ViewModels\ContactItem.h"
@@ -33,6 +37,11 @@ namespace Sup
 
 			// ContactItem^ by name.
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }
+			// The first answer came: an empty list now means no contacts.
+			bool IsLoaded() const { return _epoch >= 0; }
+			// fn runs after every change of the list; it may unsubscribe from inside.
+			int Subscribe(std::function<void()> fn);
+			void Unsubscribe(int id);
 
 		private:
 			ContactListModel(const ContactListModel &);
@@ -50,6 +59,8 @@ namespace Sup
 			bool _busy;
 			bool _dirty;
 			Platform::Collections::Vector<Platform::Object^>^ _items;
+			std::vector<std::pair<int, std::function<void()> > > _subscribers;
+			int _nextSubscription;
 		};
 	}
 }

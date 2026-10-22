@@ -117,6 +117,63 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AttachButtonDocument" xml:space="preserve">
+    <value>Документ</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>отмена</value>
+  </data>
+  <data name="ChatsHeader" xml:space="preserve">
+    <value>Чаты</value>
+  </data>
+  <data name="ContactsHeader" xml:space="preserve">
+    <value>Контакты</value>
+  </data>
+  <data name="MediaAudio" xml:space="preserve">
+    <value>Аудио</value>
+  </data>
+  <data name="MediaContact" xml:space="preserve">
+    <value>Контакт</value>
+  </data>
+  <data name="MediaGif" xml:space="preserve">
+    <value>GIF</value>
+  </data>
+  <data name="MediaImage" xml:space="preserve">
+    <value>Фото</value>
+  </data>
+  <data name="MediaLocation" xml:space="preserve">
+    <value>Местоположение</value>
+  </data>
+  <data name="MediaSticker" xml:space="preserve">
+    <value>Стикер</value>
+  </data>
+  <data name="MediaVideo" xml:space="preserve">
+    <value>Видео</value>
+  </data>
+  <data name="MediaVoiceMessage" xml:space="preserve">
+    <value>Голосовое сообщение</value>
+  </data>
+  <data name="NewConvo" xml:space="preserve">
+    <value>новый чат</value>
+  </data>
+  <data name="ReceivedDeleted" xml:space="preserve">
+    <value>Это сообщение было удалено.</value>
+  </data>
+  <data name="SentDeleted" xml:space="preserve">
+    <value>Вы удалили это сообщение.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>настройки</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>настройки</value>
+  </data>
+  <data name="UnsupportedMessage" xml:space="preserve">
+    <value>Неподдерживаемое сообщение</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>Вы</value>
+  </data>
   <data name="SupAppName" xml:space="preserve">
     <value>Sup</value>
   </data>
@@ -155,6 +212,24 @@
   </data>
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Ждём новый код…</value>
+  </data>
+  <data name="SupMainChats" xml:space="preserve">
+    <value>чаты</value>
+  </data>
+  <data name="SupMainContacts" xml:space="preserve">
+    <value>контакты</value>
+  </data>
+  <data name="SupMainNoChats" xml:space="preserve">
+    <value>Чаты появятся здесь, как только телефон их пришлёт.</value>
+  </data>
+  <data name="SupMainNoContacts" xml:space="preserve">
+    <value>Контактов пока нет.</value>
+  </data>
+  <data name="SupMainWaitingNetwork" xml:space="preserve">
+    <value>Ожидание сети…</value>
+  </data>
+  <data name="SupPreviewPoll" xml:space="preserve">
+    <value>Опрос</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Самопроверка</value>

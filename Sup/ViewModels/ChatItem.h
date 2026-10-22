@@ -30,7 +30,7 @@ namespace Sup
 
 			property Platform::String^ Jid { Platform::String^ get() { return _jid; } }
 			property Platform::String^ Title { Platform::String^ get() { return _title; } }
-			// A group's author of the last message ("You" for ours); "" in 1:1.
+			// "Name: " - a group's author of someone else's last message; "" otherwise.
 			property Platform::String^ Sender { Platform::String^ get() { return _sender; } }
 			property Platform::String^ Preview { Platform::String^ get() { return _preview; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
@@ -41,6 +41,11 @@ namespace Sup
 			property bool Muted { bool get() { return _muted; } }
 			property bool IsGroup { bool get() { return _row.kind == sup::data::ChatKind::Group; } }
 			property bool LastFromMe { bool get() { return _row.hasLast && _row.lastFromMe; } }
+			// WhatsApp's ShowStatusIcon: our last message, not deleted for everyone.
+			property bool HasTicks
+			{
+				bool get() { return _row.hasLast && _row.lastFromMe && !(_row.lastFlags & sup::data::kRevoked); }
+			}
 			// sup::data::MsgStatus, 0-5.
 			property int LastStatus { int get() { return static_cast<int>(_row.lastStatus); } }
 

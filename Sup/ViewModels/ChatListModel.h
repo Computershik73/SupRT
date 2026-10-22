@@ -47,6 +47,8 @@ namespace Sup
 
 			// ChatItem^ in the list's order (pinned first, then the latest).
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }
+			// The first answer came: an empty list now means no chats.
+			bool IsLoaded() const { return _gate.epoch() >= 0; }
 			// Chats with something unread (the Metro tab's badge).
 			int UnreadChats() const;
 			// fn runs after every change of the list; it may unsubscribe from inside.

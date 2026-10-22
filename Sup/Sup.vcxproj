@@ -186,6 +186,16 @@
     <ClInclude Include="ViewModels\ChatListModel.h" />
     <ClInclude Include="ViewModels\ContactItem.h" />
     <ClInclude Include="ViewModels\ContactListModel.h" />
+    <ClInclude Include="Controls\ChatItemControl.h" />
+    <ClInclude Include="Views\ChatListPanel.xaml.h">
+      <DependentUpon>ChatListPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\ContactListPanel.xaml.h">
+      <DependentUpon>ContactListPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\ZuneMainView.xaml.h">
+      <DependentUpon>ZuneMainView.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -202,6 +212,15 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SetupPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ChatListPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ContactListPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ZuneMainView.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -272,6 +291,16 @@
     <ClCompile Include="ViewModels\ChatItem.cpp" />
     <ClCompile Include="ViewModels\ChatListModel.cpp" />
     <ClCompile Include="ViewModels\ContactListModel.cpp" />
+    <ClCompile Include="Controls\ChatItemControl.cpp" />
+    <ClCompile Include="Views\ChatListPanel.xaml.cpp">
+      <DependentUpon>ChatListPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ContactListPanel.xaml.cpp">
+      <DependentUpon>ContactListPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ZuneMainView.xaml.cpp">
+      <DependentUpon>ZuneMainView.xaml</DependentUpon>
+    </ClCompile>
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->

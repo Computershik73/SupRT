@@ -21,6 +21,7 @@
 
 // Our types XAML names (Generated Files\XamlTypeInfo.g.cpp sees them only
 // through this header).
+#include "Controls\ChatItemControl.h"
 #include "Controls\FlowButton.h"
 #include "Controls\Loc.h"
 #include "Controls\NoiseBackground.h"

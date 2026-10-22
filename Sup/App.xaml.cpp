@@ -29,6 +29,7 @@ App::App()
 	// Our dependency properties, before any XAML can use them.
 	Controls::Loc::Register();
 	Controls::FlowButton::Register();
+	Controls::ChatItemControl::Register();
 	InitializeComponent();
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);
@@ -168,6 +169,30 @@ void App::ShowMain(bool fromSetup)
 	{
 		return;
 	}
+	// From the wizard to Zune: no turnstile - "Sup" stays where the wizard
+	// left it and the main page's own takes its place (SetupPage::Finish).
+	// The transitions come back once the main page is loaded: they are read
+	// when the new content is laid out, after Navigate returns.
+	TransitionCollection^ transitions = rootFrame->ContentTransitions;
+	const bool still = fromSetup && Services::AppHost::Current().Settings().MainStyle() == 0;
+	if (still)
+	{
+		rootFrame->ContentTransitions = nullptr;
+	}
 	rootFrame->Navigate(Pages::MainPage::typeid, ref new String(fromSetup ? L"setup" : L""));
 	rootFrame->BackStack->Clear();
+	auto page = dynamic_cast<FrameworkElement^>(rootFrame->Content);
+	if (still && page != nullptr)
+	{
+		auto token = std::make_shared<EventRegistrationToken>();
+		*token = page->Loaded += ref new RoutedEventHandler([rootFrame, transitions, token](Object^ sender, RoutedEventArgs^)
+		{
+			safe_cast<FrameworkElement^>(sender)->Loaded -= *token;
+			rootFrame->ContentTransitions = transitions;
+		});
+	}
+	else if (still)
+	{
+		rootFrame->ContentTransitions = transitions;
+	}
 }

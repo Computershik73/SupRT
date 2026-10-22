@@ -117,6 +117,63 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="AttachButtonDocument" xml:space="preserve">
+    <value>Belge</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>iptal</value>
+  </data>
+  <data name="ChatsHeader" xml:space="preserve">
+    <value>Sohbetler</value>
+  </data>
+  <data name="ContactsHeader" xml:space="preserve">
+    <value>Kişiler</value>
+  </data>
+  <data name="MediaAudio" xml:space="preserve">
+    <value>Ses</value>
+  </data>
+  <data name="MediaContact" xml:space="preserve">
+    <value>Kişi</value>
+  </data>
+  <data name="MediaGif" xml:space="preserve">
+    <value>GIF</value>
+  </data>
+  <data name="MediaImage" xml:space="preserve">
+    <value>Fotoğraf</value>
+  </data>
+  <data name="MediaLocation" xml:space="preserve">
+    <value>Konum</value>
+  </data>
+  <data name="MediaSticker" xml:space="preserve">
+    <value>Çıkartma</value>
+  </data>
+  <data name="MediaVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="MediaVoiceMessage" xml:space="preserve">
+    <value>Sesli mesaj</value>
+  </data>
+  <data name="NewConvo" xml:space="preserve">
+    <value>yeni sohbet</value>
+  </data>
+  <data name="ReceivedDeleted" xml:space="preserve">
+    <value>Bu mesaj silindi.</value>
+  </data>
+  <data name="SentDeleted" xml:space="preserve">
+    <value>Bu mesajı sildiniz.</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>ayarlar</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>ayarlar</value>
+  </data>
+  <data name="UnsupportedMessage" xml:space="preserve">
+    <value>Desteklenmeyen mesaj</value>
+  </data>
+  <data name="You" xml:space="preserve">
+    <value>Siz</value>
+  </data>
   <data name="SupAppName" xml:space="preserve">
     <value>Sup</value>
   </data>
@@ -155,6 +212,24 @@
   </data>
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Yeni kod bekleniyor…</value>
+  </data>
+  <data name="SupMainChats" xml:space="preserve">
+    <value>sohbetler</value>
+  </data>
+  <data name="SupMainContacts" xml:space="preserve">
+    <value>kişiler</value>
+  </data>
+  <data name="SupMainNoChats" xml:space="preserve">
+    <value>Sohbetleriniz telefon gönderir göndermez burada görünür.</value>
+  </data>
+  <data name="SupMainNoContacts" xml:space="preserve">
+    <value>Henüz kişi yok.</value>
+  </data>
+  <data name="SupMainWaitingNetwork" xml:space="preserve">
+    <value>Ağ bekleniyor…</value>
+  </data>
+  <data name="SupPreviewPoll" xml:space="preserve">
+    <value>Anket</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Kendini sına</value>

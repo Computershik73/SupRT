@@ -77,6 +77,10 @@
     <ClCompile Include="ViewModels\ChatItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ContactListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Controls\ChatItemControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ContactListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ZuneMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -128,6 +132,10 @@
     <ClInclude Include="ViewModels\ChatListModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ContactItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ContactListModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Controls\ChatItemControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ContactListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ZuneMainView.xaml.h"><Filter>Views</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -135,6 +143,9 @@
     <Page Include="Themes\Generic.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Themes\Sup.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\ContactListPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\ZuneMainView.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

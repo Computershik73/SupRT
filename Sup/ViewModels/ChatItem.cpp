@@ -59,10 +59,12 @@ bool ChatItem::MakeTexts()
 		preview = p.text.empty() ? word : word + L" " + preview;
 	}
 
+	// WhatsApp's ShowSender: a group's message from someone else, "Name: ";
+	// ours carry the ticks instead.
 	String^ sender = L"";
-	if (_row.kind == ChatKind::Group && _row.hasLast && !(_row.lastFlags & kRevoked))
+	if (_row.kind == ChatKind::Group && _row.hasLast && !_row.lastFromMe && !_row.lastSender.empty())
 	{
-		sender = _row.lastFromMe ? loc.Get(L"You") : Str(_row.lastSender);
+		sender = Str(_row.lastSender + ": ");
 	}
 
 	String^ time = host.Format().ChatTime(_row.lastTs);

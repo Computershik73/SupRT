@@ -102,4 +102,78 @@
         </Setter>
     </Style>
 
+    <!-- Controls/ChatItemControl.h: WhatsApp's chat row (ItemControlBase.cs,
+         ChatItemControl.cs), Silverlight's sizes times 0.8. The picture
+         68 -> 54.4 (6 to its right), the texts 12 -> 9.6 from it; the name
+         PhoneFontSizeLarge, the time FontSizeSmall 18 -> 14.4 (18 -> 14.4 from
+         the name, 4 -> 3.2 off the line's bottom); under them in one row of
+         28 -> 22.4: the author (20 -> 16) or the ticks (25 x 18 -> 20 x 14.4),
+         the preview (PhoneFontSizeNormal), "muted" and "pinned" (24 -> 19.2,
+         12 -> 9.6 apart), the unread count (20 -> 16, 18 -> 14.4 apart). Code
+         fills every part (no bindings): see the header. -->
+    <Style TargetType="c:ChatItemControl">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:ChatItemControl">
+                    <Grid Background="Transparent" Margin="{TemplateBinding Padding}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="54.4" Height="54.4" Margin="0,0,4.8,0" VerticalAlignment="Top"
+                              Background="{StaticResource SupAccentBrush}">
+                            <TextBlock x:Name="PART_Avatar" FontFamily="Segoe UI Symbol" FontSize="27" Foreground="White"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Grid Grid.Column="1" Margin="9.6,0,0,0" MaxHeight="54.4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PART_Title" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom"/>
+                                <TextBlock x:Name="PART_Time" Grid.Column="1" FontSize="14.4" Margin="14.4,0,0,3.2"
+                                           HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                            </Grid>
+                            <Grid Grid.Row="1" MaxHeight="22.4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PART_Sender" FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                           TextWrapping="NoWrap" VerticalAlignment="Top" Visibility="Collapsed"/>
+                                <Path x:Name="PART_Tick" Width="20" Height="14.4" Margin="0,-1.6,4.8,0"
+                                      StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      StrokeLineJoin="Round" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <TextBlock x:Name="PART_Error" Text="&#xE171;" FontFamily="Segoe UI Symbol" FontSize="14.4"
+                                           Foreground="#FFE51400" Margin="0,0,4.8,0" VerticalAlignment="Center"
+                                           Visibility="Collapsed"/>
+                                <TextBlock x:Name="PART_Preview" Grid.Column="1" FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
+                                <TextBlock x:Name="PART_Muted" Grid.Column="2" Text="&#xE198;" FontFamily="Segoe UI Symbol"
+                                           FontSize="16" Margin="9.6,1.6,0,0" Foreground="{ThemeResource PhoneMidBrush}"
+                                           Visibility="Collapsed"/>
+                                <TextBlock x:Name="PART_Pinned" Grid.Column="3" Text="&#xE141;" FontFamily="Segoe UI Symbol"
+                                           FontSize="16" Margin="9.6,1.6,0,0" Foreground="{ThemeResource PhoneMidBrush}"
+                                           Visibility="Collapsed"/>
+                                <TextBlock x:Name="PART_Unread" Grid.Column="4" FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                           Margin="14.4,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                           Visibility="Collapsed"/>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

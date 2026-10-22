@@ -1,0 +1,36 @@
+<UserControl
+    x:Class="Sup.Views.ChatListPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- The chats tab of both main views: WhatsApp's ChatListControl
+         (controls/chatlistcontrol.xaml) - its rows 24 apart and 24 off the
+         right edge, times 0.8; the list virtualizes (ItemsStackPanel). Items
+         come from the app's one ChatListModel (code). -->
+    <Grid>
+        <TextBlock x:Name="Empty" Style="{StaticResource SupHintTextStyle}" Margin="0,19,19,0"
+                   c:Loc.Key="SupMainNoChats" Visibility="Collapsed"/>
+        <ListView x:Name="List" SelectionMode="None">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <c:ChatItemControl Item="{Binding}" Margin="0,19.2,19.2,0"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <!-- WhatsApp's "bottom buffer": the last row clear of the app bar. -->
+            <ListView.Footer>
+                <Border Height="70.4"/>
+            </ListView.Footer>
+        </ListView>
+    </Grid>
+</UserControl>

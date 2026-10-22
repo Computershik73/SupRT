@@ -1,10 +1,15 @@
 //
 // MainPage.xaml.h
-// The main page. Skeleton: the core's ABI and connection state and the
-// self-test button (Services/SelfTest.h, the core's host/selftest.h); the
-// Zune and Metro views of the chat list replace this content in phase 3
-// (spec §8.4). Reached after the setup wizard (SetupPage) or, signed in,
-// straight at launch.
+// The main page (spec §8.3, §8.4): the Zune or the Metro view, by
+// Settings.MainStyle, over the app's chat and contact lists, and the app bar.
+// Reached after the setup wizard (parameter "setup") or, signed in, straight
+// at launch. Cached (NavigationCacheMode::Required): the lists are not built
+// again on the way back from another page; a style changed in Settings swaps
+// the view when the page is shown again, without a restart.
+//
+// Whatever the views hear (the core, the status bar) they hear from Loaded to
+// Unloaded, not OnNavigatedTo/From: the frame calls OnNavigatedFrom at every
+// suspension (GetNavigationState) and no OnNavigatedTo follows on resume.
 //
 
 #pragma once
@@ -24,11 +29,10 @@ namespace Sup
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
 		private:
-			void ShowState();
-			void OnSelfTestClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void ShowSelfTest(const std::string &report);
+			void ShowStyle();
+			void OnSettingsClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
-			int _subscription;  // ControlClient's, while on screen
+			int _style;  // of the view in Host; -1 none yet
 		};
 	}
 }
