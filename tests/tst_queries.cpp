@@ -204,13 +204,32 @@ TEST(Queries, ReadOnly)
     EXPECT_NE(sqlite3_exec(conn.db, "INSERT INTO chats (jid) VALUES ('x')", nullptr, nullptr, &err), SQLITE_OK);
     sqlite3_free(err);
 
-    std::vector<data::ContactRow> contacts;
-    int64_t seq = 0;
+    data::ContactsResult contacts;
     std::string error;
-    ASSERT_TRUE(data::readContacts(conn.db, &contacts, &seq, &error)) << error;
-    ASSERT_EQ(contacts.size(), 2u);  // named people only
-    EXPECT_EQ(contacts[0].name, "Alice");
-    EXPECT_EQ(contacts[0].jid, "2@s.whatsapp.net");
-    EXPECT_EQ(contacts[1].name, "bob");
-    EXPECT_EQ(seq, 9);
+    ASSERT_TRUE(data::readContacts(conn.db, -1, -1, &contacts, &error)) << error;
+    EXPECT_TRUE(contacts.changed);
+    ASSERT_EQ(contacts.rows.size(), 2u);  // named people only
+    EXPECT_EQ(contacts.rows[0].name, "Alice");
+    EXPECT_EQ(contacts.rows[0].jid, "2@s.whatsapp.net");
+    EXPECT_EQ(contacts.rows[1].name, "bob");
+    EXPECT_EQ(contacts.seq, 9);
+    EXPECT_EQ(contacts.epoch, 1);
+}
+
+TEST(Queries, ContactsUnchangedReadsNoRows)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("UPDATE meta SET value = 1 WHERE key = 'epoch';"
+              "INSERT INTO contacts (id, jid, name, seq) VALUES (1, '1@s.whatsapp.net', 'Ann', 4);");
+    Conn conn(dir.file("sup.db"));
+    data::ContactsResult contacts;
+    std::string error;
+    ASSERT_TRUE(data::readContacts(conn.db, 1, 4, &contacts, &error)) << error;
+    EXPECT_FALSE(contacts.changed);  // a history sync's Changed: no contact moved
+    EXPECT_TRUE(contacts.rows.empty());
+
+    ASSERT_TRUE(data::readContacts(conn.db, 0, 4, &contacts, &error)) << error;
+    EXPECT_TRUE(contacts.changed);  // another epoch: a logout wiped them meanwhile
+    EXPECT_EQ(contacts.rows.size(), 1u);
 }

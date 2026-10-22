@@ -1,0 +1,70 @@
+//
+// ChatItem.h
+// One row of the chat list (spec §7.3): what ChatItemControl shows, as text
+// ready for the screen. It keeps the ChatRow it was made from, so the texts
+// that depend on the moment - the language, what "today" is - are made again
+// from it without a query (Refresh).
+//
+// Made and changed on the UI thread only: the texts come from the Localizer
+// and DateTimeFormatter in the language of the moment, both UI-thread
+// services (spec §7.3 says why the conversion is not on the Reader). A
+// change raises PropertyChanged("") once, not per property: the control
+// re-fills all its parts from code anyway (no {Binding}, as WhatsApp's).
+//
+
+#pragma once
+
+#include <stdint.h>
+
+#include "Data\rows.h"
+
+namespace Sup
+{
+	namespace ViewModels
+	{
+		[Windows::UI::Xaml::Data::Bindable]
+		public ref class ChatItem sealed : Windows::UI::Xaml::Data::INotifyPropertyChanged
+		{
+		public:
+			virtual event Windows::UI::Xaml::Data::PropertyChangedEventHandler^ PropertyChanged;
+
+			property Platform::String^ Jid { Platform::String^ get() { return _jid; } }
+			property Platform::String^ Title { Platform::String^ get() { return _title; } }
+			// A group's author of the last message ("You" for ours); "" in 1:1.
+			property Platform::String^ Sender { Platform::String^ get() { return _sender; } }
+			property Platform::String^ Preview { Platform::String^ get() { return _preview; } }
+			property Platform::String^ Time { Platform::String^ get() { return _time; } }
+			// Unread messages; 0 also when only marked unread (HasUnread).
+			property int Unread { int get() { return _row.unread > 0 ? _row.unread : 0; } }
+			property bool HasUnread { bool get() { return _row.unread != 0; } }
+			property bool Pinned { bool get() { return _row.pinned; } }
+			property bool Muted { bool get() { return _muted; } }
+			property bool IsGroup { bool get() { return _row.kind == sup::data::ChatKind::Group; } }
+			property bool LastFromMe { bool get() { return _row.hasLast && _row.lastFromMe; } }
+			// sup::data::MsgStatus, 0-5.
+			property int LastStatus { int get() { return static_cast<int>(_row.lastStatus); } }
+
+		internal:
+			ChatItem();
+			int64_t Id() const { return _row.id; }
+			const sup::data::ChatRow &Row() const { return _row; }
+			// A new row from sup.db: keeps it and makes the texts.
+			void Fill(const sup::data::ChatRow &row);
+			// The texts again from the kept row (a language switch, a new day);
+			// raises PropertyChanged only when one of them changed.
+			void Refresh();
+
+		private:
+			bool MakeTexts();
+			void Changed();
+
+			sup::data::ChatRow _row;
+			Platform::String^ _jid;
+			Platform::String^ _title;
+			Platform::String^ _sender;
+			Platform::String^ _preview;
+			Platform::String^ _time;
+			bool _muted;
+		};
+	}
+}

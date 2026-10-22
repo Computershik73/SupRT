@@ -64,6 +64,14 @@ struct ChatsResult
     std::vector<int64_t> gone;  // hinted ids no longer in sup.db
 };
 
+struct ContactsResult
+{
+    int64_t epoch = 0;
+    int64_t seq = 0;            // the latest contacts.seq
+    bool changed = false;       // false: same epoch and seq as asked, rows not read
+    std::vector<ContactRow> rows;
+};
+
 // "79001234567@s.whatsapp.net" -> "+79001234567"; other JIDs: the part before
 // '@' (the core's display::phoneTitle).
 std::string phoneTitle(const std::string &jid);

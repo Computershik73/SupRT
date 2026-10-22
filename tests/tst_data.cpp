@@ -746,3 +746,12 @@ TEST(RefreshGate, FailedKeepsItsHints)
     EXPECT_EQ(q.since, 5);
     EXPECT_EQ(q.hints, std::vector<int64_t>(1, 7));  // a deleted chat's hint is not lost
 }
+
+TEST(ChatTime, UntilNextLocalDay)
+{
+    const int64_t hour = 3600 * 1000;
+    const int64_t now = 1792659600000LL;  // 2026-10-22 12:00 at UTC+3
+    EXPECT_EQ(untilNextLocalDay(now, 3 * hour), 12 * hour);
+    EXPECT_EQ(untilNextLocalDay(now, 0), 15 * hour);              // 09:00 in UTC
+    EXPECT_EQ(untilNextLocalDay(now + 12 * hour, 3 * hour), 24 * hour);  // at midnight: the next one
+}

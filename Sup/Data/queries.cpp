@@ -202,25 +202,33 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
     }
 }
 
-bool readContacts(sqlite3 *db, std::vector<ContactRow> *out, int64_t *contactsSeq, std::string *error)
+bool readContacts(sqlite3 *db, int64_t knownEpoch, int64_t knownSeq, ContactsResult *out, std::string *error)
 {
     try
     {
         Snapshot snap(db);
-        std::vector<ContactRow> rows;
-        Stmt s(db, "SELECT id, jid, name FROM contacts WHERE jid LIKE '%@s.whatsapp.net' AND name <> ''"
-                   " ORDER BY name COLLATE NOCASE, id");
-        while (s.step())
-        {
-            ContactRow c;
-            c.id = s.i64(0);
-            c.jid = s.text(1);
-            c.name = s.text(2);
-            rows.push_back(c);
-        }
+        ContactsResult r;
+        r.epoch = snap.epoch;
         Stmt m(db, "SELECT COALESCE(MAX(seq), 0) FROM contacts");
-        *contactsSeq = m.step() ? m.i64(0) : 0;
-        out->swap(rows);
+        r.seq = m.step() ? m.i64(0) : 0;
+        r.changed = r.epoch != knownEpoch || r.seq != knownSeq;
+        if (r.changed)
+        {
+            Stmt s(db, "SELECT id, jid, name FROM contacts WHERE jid LIKE '%@s.whatsapp.net' AND name <> ''"
+                       " ORDER BY name COLLATE NOCASE, id");
+            while (s.step())
+            {
+                ContactRow c;
+                c.id = s.i64(0);
+                c.jid = s.text(1);
+                c.name = s.text(2);
+                r.rows.push_back(c);
+            }
+        }
+        out->rows.swap(r.rows);
+        out->epoch = r.epoch;
+        out->seq = r.seq;
+        out->changed = r.changed;
         return true;
     }
     catch (const Failure &f)

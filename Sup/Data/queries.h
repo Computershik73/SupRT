@@ -36,8 +36,9 @@ sqlite3 *openReadOnly(const std::string &utf8Path, std::string *error);
 bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints, ChatsResult *out,
                std::string *error);
 
-// The people with a name in the address book, by name; *contactsSeq: the
-// latest contacts.seq, to tell whether anything changed.
-bool readContacts(sqlite3 *db, std::vector<ContactRow> *out, int64_t *contactsSeq, std::string *error);
+// The people with a name in the address book, by name - read only when
+// meta.epoch or the latest contacts.seq differ from the ones known (-1: none):
+// a history sync sends Changed ten times a second and rarely touches contacts.
+bool readContacts(sqlite3 *db, int64_t knownEpoch, int64_t knownSeq, ContactsResult *out, std::string *error);
 
 }} // namespace sup::data

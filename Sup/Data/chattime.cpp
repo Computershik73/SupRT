@@ -33,4 +33,9 @@ ChatTimeStyle chatTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
     return ChatTimeStyle::FullDate;
 }
 
+int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs)
+{
+    return (localDay(nowMs, utcOffsetMs) + 1) * kDay - utcOffsetMs - nowMs;
+}
+
 }} // namespace sup::data

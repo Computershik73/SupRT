@@ -182,6 +182,10 @@
     <ClInclude Include="Data\queries.h" />
     <ClInclude Include="Data\reader.h" />
     <ClInclude Include="Services\Format.h" />
+    <ClInclude Include="ViewModels\ChatItem.h" />
+    <ClInclude Include="ViewModels\ChatListModel.h" />
+    <ClInclude Include="ViewModels\ContactItem.h" />
+    <ClInclude Include="ViewModels\ContactListModel.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -265,6 +269,9 @@
       <DependentUpon>SetupPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\Format.cpp" />
+    <ClCompile Include="ViewModels\ChatItem.cpp" />
+    <ClCompile Include="ViewModels\ChatListModel.cpp" />
+    <ClCompile Include="ViewModels\ContactListModel.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->

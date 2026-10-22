@@ -352,11 +352,13 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 
 - **UI-поток:** XAML, модели, `ControlClient`. Никакого SQL, файлового I/O,
   `task::get()`/`wait()`, ожидания замков, кроме коротких очередей.
-- **`Reader`:** собственный поток (`std::thread`), очередь
-  `std::function<void(sqlite3*)>`, поколение (`uint64_t`) на каждую модель;
-  результат приходит на UI через `UiDispatcher` и отбрасывается, если
-  поколение устарело (закрытый чат, новый запрос). Аналог `WorkerHost` +
-  `JobToken` Sup.
+- **`Reader`** (`Data/reader`): собственный поток (`std::thread`, приоритет
+  ниже обычного), очередь задач `sqlite3* → продолжение для UI`, жетон отмены
+  (`JobToken`, `shared_ptr<atomic<bool>>`) на каждую модель; результат
+  приходит на UI через `CoreDispatcher::RunAsync` и отбрасывается, если
+  жетон отменён (закрытый чат, новый запрос). Соединение открывается лениво
+  и сбрасывается после ошибки (до первого запуска ядра `sup.db` нет).
+  Аналог `WorkerHost` + `JobToken` Sup.
 - **Колбэк ядра:** `InProcCoreLink` копирует кадр в `std::string` и
   `Post`-ит на UI; разбор кадра — на UI в `ControlClient` (кадры 20–200 байт).
 - **Асинхронный WinRT:** PPL `create_task` для `IAsyncOperation`;
@@ -376,21 +378,28 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 
 ### 7.3 Модели
 
-- **Строки** (`Data/Rows.h`): POD-структуры `ChatRow`, `MessageRow`,
+- **Строки** (`Data/rows.h`): POD-структуры `ChatRow`, `MessageRow`,
   `ContactRow` — UTF-8 и целые, как читает SQL.
 - **Элементы** (`ViewModels/`): `ChatItem`, `MessageItem` — `ref class sealed`
-  `[Bindable]`, `INotifyPropertyChanged` через `BindableBase`, не
-  `DependencyObject` (дешевле, можно создавать на `Reader`). Конвертация
-  строки в элемент (UTF-8 → `String^`, время через `Format`) делается на
-  потоке `Reader`; на UI элемент только вставляется и далее меняется
-  только там.
-- **`ChatListModel`:** своя реализация `IObservableVector<Object^>` +
-  `IBindableObservableVector` (поверх `Platform::Collections::Vector` нельзя
-  сделать перестановку без Reset). На `Changed`: `SELECT … WHERE seq > last`,
-  слияние на месте (`Data/ChatListMerge` — чистый алгоритм, тестируется на
-  хосте): изменения строки — `PropertyChanged` элемента, новые — `ItemInserted`,
-  перестановка — `ItemRemoved` + `ItemInserted` того же объекта. Никогда
-  `Reset`: прокрутка и контейнеры живут.
+  `[Bindable]`, `INotifyPropertyChanged`, не `DependencyObject`. Элемент
+  хранит строку, из которой сделан, и тексты для экрана; строка в элемент
+  превращается **на UI-потоке**, не на `Reader`: тексты зависят от языка
+  (`Localizer`, превью по ключам WhatsApp) и от «сегодня» (`Format`), оба —
+  UI-сервисы, и пересчитываются из сохранённой строки при смене языка, при
+  `Resuming` и со сменой суток без запроса к БД; сотни строк — миллисекунды.
+  Изменение поднимает один `PropertyChanged("")`: контрол строки заполняет
+  свои части из кода целиком.
+- **`ChatListModel`:** `Platform::Collections::Vector<Object^>` — перестановка
+  делается `RemoveAt` + `InsertAt` того же объекта (два изменения, не `Reset`),
+  своя реализация `IObservableVector` не нужна. На `Changed`:
+  `SELECT … WHERE seq > last OR id IN (подсказки)`, слияние на месте
+  (`Data/chatlistmerge`: `RefreshGate` — когда спрашивать, `mergeChats` —
+  операции вставки, удаления, перестановки и обновления; хост-тесты):
+  изменения строки — `PropertyChanged` элемента, новые — `ItemInserted`,
+  перестановка — `ItemRemoved` + `ItemInserted` того же объекта. `Reset`
+  (`ReplaceAll`) — только первая загрузка и смена `meta.epoch`: прокрутка и
+  контейнеры живут. Контакты (`ContactListModel`) читаются только при новом
+  `contacts.seq` или эпохе и меняются целиком.
 - **`MessageModel`:** окно Sup: последние 50 по `(chat, ts)` при открытии,
   ещё 50 старше у верхнего края, изменения по `(chat, seq)`, не больше ~500
   строк (дальний край отрезается); кончились сохранённые — `FetchHistory`.

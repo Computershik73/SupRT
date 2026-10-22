@@ -20,6 +20,8 @@
 #include "Services\Localizer.h"
 #include "Services\NetworkMonitor.h"
 #include "Services\Settings.h"
+#include "ViewModels\ChatListModel.h"
+#include "ViewModels\ContactListModel.h"
 
 namespace Sup
 {
@@ -39,6 +41,8 @@ namespace Sup
 			NetworkMonitor &Network() { return _network; }
 			Services::Format &Format() { return _format; }
 			sup::data::Reader &Reader() { return _reader; }
+			ViewModels::ChatListModel &Chats() { return _chats; }
+			ViewModels::ContactListModel &Contacts() { return _contacts; }
 
 			void Suspend();
 			void Resume();
@@ -57,6 +61,8 @@ namespace Sup
 			InProcCoreLink _link;
 			ControlClient _client;  // after _link: it registers itself as the link's sink
 			sup::data::Reader _reader;
+			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
+			ViewModels::ContactListModel _contacts;
 		};
 	}
 }

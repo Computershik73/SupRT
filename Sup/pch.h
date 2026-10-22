@@ -25,5 +25,7 @@
 #include "Controls\Loc.h"
 #include "Controls\NoiseBackground.h"
 #include "Controls\SupTitle.h"
+#include "ViewModels\ChatItem.h"
+#include "ViewModels\ContactItem.h"
 
 #include "App.xaml.h"

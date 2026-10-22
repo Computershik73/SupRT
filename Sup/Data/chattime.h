@@ -19,4 +19,8 @@ enum class ChatTimeStyle { None, Time, Weekday, ShortDate, FullDate };
 // now (positive east of Greenwich), which says where local days begin.
 ChatTimeStyle chatTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
 
+// ms from nowMs to the next local midnight (a full day when it is midnight):
+// when "today" ends and the list's times must be made again.
+int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs);
+
 }} // namespace sup::data
