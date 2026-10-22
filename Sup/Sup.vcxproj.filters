@@ -65,6 +65,7 @@
     <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Pages\SetupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -101,12 +102,14 @@
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Pages\SetupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="Pages\MainPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Themes\Generic.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Themes\Sup.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

@@ -15,6 +15,8 @@
 #pragma once
 
 #include <functional>
+#include <utility>
+#include <vector>
 
 namespace Sup
 {
@@ -30,6 +32,10 @@ namespace Sup
 			// changed(up): on the UI thread, each time the value changes.
 			void Start(std::function<void(bool up)> changed);
 			bool IsUp() const { return _up; }
+			// More listeners (a page while on screen), after Start's: like Start's,
+			// on each change; a listener may unsubscribe from inside.
+			int Subscribe(std::function<void(bool up)> fn);
+			void Unsubscribe(int id);
 
 		private:
 			NetworkMonitor(const NetworkMonitor &);
@@ -42,6 +48,8 @@ namespace Sup
 			bool _started;
 			bool _up;
 			std::function<void(bool)> _changed;
+			std::vector<std::pair<int, std::function<void(bool)> > > _listeners;
+			int _nextListener;
 		};
 	}
 }

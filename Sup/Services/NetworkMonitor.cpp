@@ -12,7 +12,7 @@ using namespace Windows::Networking::Connectivity;
 using namespace Windows::UI::Core;
 
 NetworkMonitor::NetworkMonitor(CoreDispatcher^ dispatcher)
-	: _dispatcher(dispatcher), _started(false), _up(HasInternet())
+	: _dispatcher(dispatcher), _started(false), _up(HasInternet()), _nextListener(0)
 {
 }
 
@@ -60,5 +60,28 @@ void NetworkMonitor::OnStatusChanged()
 	if (_changed)
 	{
 		_changed(up);
+	}
+	std::vector<std::pair<int, std::function<void(bool)> > > listeners = _listeners;
+	for (size_t i = 0; i < listeners.size(); ++i)
+	{
+		listeners[i].second(up);
+	}
+}
+
+int NetworkMonitor::Subscribe(std::function<void(bool up)> fn)
+{
+	_listeners.push_back(std::make_pair(++_nextListener, fn));
+	return _nextListener;
+}
+
+void NetworkMonitor::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _listeners.size(); ++i)
+	{
+		if (_listeners[i].first == id)
+		{
+			_listeners.erase(_listeners.begin() + i);
+			return;
+		}
 	}
 }

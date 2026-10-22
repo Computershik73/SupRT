@@ -5787,9 +5787,6 @@ Get it for free at {0}</value>
   <data name="SupCoreStarting" xml:space="preserve">
     <value>starting the core...</value>
   </data>
-  <data name="SupLogin" xml:space="preserve">
-    <value>Log in</value>
-  </data>
   <data name="SupLoginClosed" xml:space="preserve">
     <value>Connection closed</value>
   </data>

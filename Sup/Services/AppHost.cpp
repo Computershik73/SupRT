@@ -25,6 +25,17 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	AppHost *host = s_current;
 	// Network back: the core reconnects at once instead of waiting out a backoff.
 	host->_network.Start([host](bool up) { host->_client.NetworkChanged(up); });
+	// Logged out while past the wizard (unlinked on the phone, logged out
+	// here): back to the wizard, from "sign in" (spec §7.4).
+	host->_client.Subscribe([host]()
+	{
+		if (host->_client.IsReady() && host->_settings.SetupDone() &&
+			host->_client.CurrentState().conn == sup::wire::Conn::LoggedOut)
+		{
+			host->_settings.SetSetupDone(false);
+			App::ShowSetup();
+		}
+	});
 	host->_client.Hello();  // queued until the core is open
 	host->_link.Open([host](int result)
 	{

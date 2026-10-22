@@ -143,6 +143,9 @@
     <ClInclude Include="Controls\Motion.h" />
     <ClInclude Include="Controls\FlowButton.h" />
     <ClInclude Include="Services\NetworkMonitor.h" />
+    <ClInclude Include="Pages\SetupPage.xaml.h">
+      <DependentUpon>SetupPage.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -156,6 +159,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Themes\Sup.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SetupPage.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -219,6 +225,9 @@
     <ClCompile Include="Controls\Motion.cpp" />
     <ClCompile Include="Controls\FlowButton.cpp" />
     <ClCompile Include="Services\NetworkMonitor.cpp" />
+    <ClCompile Include="Pages\SetupPage.xaml.cpp">
+      <DependentUpon>SetupPage.xaml</DependentUpon>
+    </ClCompile>
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->

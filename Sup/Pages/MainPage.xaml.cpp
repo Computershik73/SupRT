@@ -82,17 +82,9 @@ void MainPage::ShowState()
 	{
 		text += L" - " + sup::data::utf16(state.error);
 	}
-	// phase 1 check, replaced by SetupPage in phase 2: a QR came.
-	text += L"\nqr: " + std::to_wstring(state.qr.size());
 	StateText->Text = ref new String(text.c_str());
 }
 
-void MainPage::OnLoginClick(Object^ sender, RoutedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	AppHost::Current().Client().Login();
-}
 
 void MainPage::OnSelfTestClick(Object^ sender, RoutedEventArgs^ e)
 {

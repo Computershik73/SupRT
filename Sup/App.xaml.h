@@ -17,6 +17,13 @@ namespace Sup
 
 		virtual void OnLaunched(Windows::ApplicationModel::Activation::LaunchActivatedEventArgs^ e) override;
 
+	internal:
+		// The two ways in (spec §7.4), each with the back stack cleared: the
+		// setup wizard (first run, after a logout) and the main page (fromSetup:
+		// the wizard just signed in, "Sup" is already in place).
+		static void ShowSetup();
+		static void ShowMain(bool fromSetup);
+
 	private:
 		Windows::UI::Xaml::Media::Animation::TransitionCollection^ _transitions;
 		Windows::Foundation::EventRegistrationToken _firstNavigatedToken;

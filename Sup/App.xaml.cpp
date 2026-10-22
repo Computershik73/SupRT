@@ -7,6 +7,7 @@
 #include "pch.h"
 #include "Controls\Loc.h"
 #include "Pages\MainPage.xaml.h"
+#include "Pages\SetupPage.xaml.h"
 #include "Services\AppHost.h"
 
 using namespace Sup;
@@ -17,6 +18,7 @@ using namespace Platform;
 using namespace Windows::ApplicationModel;
 using namespace Windows::ApplicationModel::Activation;
 using namespace Windows::Foundation;
+using namespace Windows::UI::Xaml::Interop;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
@@ -87,7 +89,10 @@ void App::OnLaunched(LaunchActivatedEventArgs^ e)
 			rootFrame->ContentTransitions = nullptr;
 			_firstNavigatedToken = rootFrame->Navigated += ref new NavigatedEventHandler(this, &App::RootFrame_FirstNavigated);
 
-			if (!rootFrame->Navigate(Pages::MainPage::typeid, e->Arguments))
+			// Signed in through the wizard before: the main page; else the wizard.
+			const bool setupDone = Services::AppHost::Current().Settings().SetupDone();
+			TypeName first = setupDone ? Pages::MainPage::typeid : Pages::SetupPage::typeid;
+			if (!rootFrame->Navigate(first, e->Arguments))
 			{
 				throw ref new FailureException("Failed to create initial page");
 			}
@@ -143,4 +148,26 @@ void App::OnResuming(Object^ sender, Object^ e)
 	(void) sender;
 	(void) e;
 	Services::AppHost::Current().Resume();
+}
+
+void App::ShowSetup()
+{
+	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (rootFrame == nullptr)
+	{
+		return;
+	}
+	rootFrame->Navigate(Pages::SetupPage::typeid);
+	rootFrame->BackStack->Clear();
+}
+
+void App::ShowMain(bool fromSetup)
+{
+	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (rootFrame == nullptr)
+	{
+		return;
+	}
+	rootFrame->Navigate(Pages::MainPage::typeid, ref new String(fromSetup ? L"setup" : L""));
+	rootFrame->BackStack->Clear();
 }
