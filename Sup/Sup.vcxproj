@@ -104,6 +104,33 @@
     </PostBuildEvent>
   </ItemDefinitionGroup>
 
+  <!-- Release, the package that ships: as fast as MSVC 2013 makes it and no
+       code nothing calls - whole-program optimisation (/GL + /LTCG), /O2
+       favouring speed, any inline it likes, intrinsics, string pooling, every
+       function its own COMDAT (/Gy) so the linker drops the unreferenced
+       (/OPT:REF) and folds the identical (/OPT:ICF). The PDB stays beside the
+       image (crash dumps), never in the package. /GS stays: the stack cookie
+       is cheap and the app parses what the network sends. SupCore's Release
+       is its own (SupCore/CMakeLists.txt). -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <StringPooling>true</StringPooling>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
   <ItemGroup>
     <ClInclude Include="pch.h" />
     <ClInclude Include="Common\NavigationHelper.h" />

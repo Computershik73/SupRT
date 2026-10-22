@@ -22,7 +22,41 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${SUP_OUT})
 
 add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 
+# Release (build.cmd <platform> Release: the package that ships) - as fast and
+# as small as the toolchain makes it, as Sup for MeeGo's n9-release: -O3,
+# link-time optimisation across the core, baileys-cpp and everything vendored
+# (mbedTLS, yyjson, opus, ... - the targets made after this - and zlib and
+# protobuf, built as ExternalProjects with the same flags, deps/), every
+# function and object in its own section so lld drops what nothing reaches
+# (--gc-sections: only the C ABI is exported, SUP_API) and folds identical
+# code (--icf=safe: not functions whose address is taken), symbols stripped
+# (phone_link). No -mcpu: WP8.1 runs on Krait and Cortex-A7 alike - the
+# ARMv7 + NEON the platform guarantees is what the triple already targets.
+# Debug builds RelWithDebInfo (-O2 -g), unchanged.
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT sup_ipo OUTPUT sup_ipo_why LANGUAGES C CXX)
+  if(NOT sup_ipo)
+    message(FATAL_ERROR "LTO not supported by the toolchain: ${sup_ipo_why}")
+  endif()
+  set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+  set(SUP_RELEASE_FLAGS "-O3 -DNDEBUG -ffunction-sections -fdata-sections")
+  set(CMAKE_C_FLAGS_RELEASE "${SUP_RELEASE_FLAGS}")
+  set(CMAKE_CXX_FLAGS_RELEASE "${SUP_RELEASE_FLAGS}")
+  add_link_options(-Wl,--gc-sections -Wl,--icf=safe)
+endif()
+
 add_subdirectory(${SUP_ROOT}/deps deps)
+
+# libopus out of the LTO on ARM: lld codegens LTO for ARM COFF as PIC (static
+# only on i386), and there LLVM reaches opus's stack guard (it builds with
+# -fstack-protector-strong) as movw/movt of "__stack_chk_guard - pc", which
+# ARM COFF has no relocation for - "Cannot represent this expression" at the
+# link. Compiled the usual way (static model) it is fine, and keeps its stack
+# protector: it decodes audio off the network. Still -O3, own sections, GC'd.
+if(CMAKE_BUILD_TYPE STREQUAL "Release" AND SUP_PHONE_ARCH STREQUAL "arm" AND TARGET opus)
+  set_property(TARGET opus PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+endif()
 
 # import_lib(<target>): <name>.lib for MSVC from the .def lld writes for the
 # DLL. x86 needs no -k: every export is __cdecl (SUP_CALL, SQLite's default),

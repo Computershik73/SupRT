@@ -35,6 +35,7 @@ MSBUILD="C:/Program Files (x86)/MSBuild/12.0/Bin/MSBuild.exe"
 
 # The core alone
 SupCore/build.cmd ARM Debug        # -> SupCore/out/ARM/Debug: SupCore.dll/.lib, sqlite3.dll/.lib, cacert.pem
+SupCore/build.cmd ARM Release      # the shipping core: -O3, LTO over everything, gc-sections, stripped
 SupCore/build.cmd ARM Debug clean
 
 # Host tests (llvm-mingw x86_64 + googletest from deps/baileys-cpp) -> tests/out, then ctest
@@ -54,6 +55,9 @@ tests/build.cmd
   in `SupCore/CMakeLists.txt`); every image goes through `phone_link()` + `check_imports.py`
   (`build/toolchain/phone.cmake`).
 - The first build compiles protoc (host), protobuf, zlib, mbedTLS and baileys-cpp: minutes.
+- **Release** is the shipping package (spec §10): the core -O3 + ThinLTO across baileys-cpp and
+  every vendored library + `--gc-sections`/`--icf=safe` + `--strip-all`; Sup.exe `/GL` `/LTCG`
+  `/O2` `/Gy` `/OPT:REF,ICF`. Debug stays debuggable (core RelWithDebInfo).
 
 ## Shape (spec §3)
 

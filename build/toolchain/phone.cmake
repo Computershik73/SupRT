@@ -45,10 +45,12 @@ function(phone_link target)
   target_link_libraries(${target} PRIVATE ${_paths})
   # The DWARF goes beside the image (<name>.debug, for gdb/lldb), not into the
   # package: Visual Studio cannot read it, and with baileys inside it is ~90 MB.
+  # Release strips the COFF symbol table too (--strip-all): nothing on the
+  # phone reads it.
   file(TO_CMAKE_PATH "$ENV{LLVM_MINGW}" _mingw)
   add_custom_command(TARGET ${target} POST_BUILD
     COMMAND ${_mingw}/bin/llvm-objcopy.exe --only-keep-debug $<TARGET_FILE:${target}> $<TARGET_FILE:${target}>.debug
-    COMMAND ${CMAKE_STRIP} --strip-debug $<TARGET_FILE:${target}>
+    COMMAND ${CMAKE_STRIP} $<IF:$<CONFIG:Release>,--strip-all,--strip-debug> $<TARGET_FILE:${target}>
     COMMAND ${CMAKE_COMMAND} -E env LLVM_MINGW=$ENV{LLVM_MINGW}
             ${Python3_EXECUTABLE} ${SUP_ROOT_}/tools/check_imports.py ${_local} $<TARGET_FILE:${target}>
     VERBATIM)

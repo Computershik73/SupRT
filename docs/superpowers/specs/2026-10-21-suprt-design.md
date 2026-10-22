@@ -663,6 +663,20 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
     не идут параллельно (`locked.cmake`): две ninja в одном каталоге ломают
     `.ninja_deps` так, что каждая следующая сборка пересобирает всё.
   - MSBuild 12: без `NormalizeDirectory` и `Update=`/`Remove=` (VS2015+).
+- **Release** — пакет, который уходит пользователям; как `n9-release` Sup для
+  MeeGo: всё, что даёт инструмент, ради скорости и размера.
+  - Ядро (`build.cmd … Release` → `CMAKE_BUILD_TYPE=Release`; Debug собирает
+    RelWithDebInfo): `-O3`, LTO (ThinLTO clang/lld) по ядру, baileys-cpp и
+    всему вендорному, включая zlib и protobuf (ExternalProject получают те же
+    `_RELEASE`-флаги и `CMP0069 NEW`), `-ffunction-sections -fdata-sections`
+    + `--gc-sections` (наружу — только C ABI, `SUP_API`), `--icf=safe`,
+    `--strip-all` (DWARF — по-прежнему в `.debug` рядом). Без `-mcpu`: WP8.1
+    идёт и на Krait, и на Cortex-A7; ARMv7 + NEON платформы — это и есть цель
+    тройки.
+  - Приложение (MSVC 2013): `/GL` + `/LTCG`, `/O2` с `/Ot`, `/Ob2`, `/Oi`,
+    `/GF`, `/Gy` + `/OPT:REF` + `/OPT:ICF`, `NDEBUG`; PDB — рядом с образом,
+    не в пакете; `/GS` остаётся (приложение разбирает то, что пришло из сети).
+    Пакет зависит от розничного VCLibs (`check_imports` сверяет с ним).
 - Манифест: `Identity Name` и `PhoneProductId` — новый GUID, `DisplayName`
   «Sup», `OSMinVersion` 6.3.1 (как шаблон); возможности v1 —
   `internetClientServer`. Новые возможности добавляются вместе с функцией,

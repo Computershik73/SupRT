@@ -8,6 +8,16 @@ include(ExternalProject)
 # not be on PATH, and cmd hands paths over with backslashes.
 file(TO_CMAKE_PATH "${CMAKE_TOOLCHAIN_FILE}" SUP_TOOLCHAIN)
 file(TO_CMAKE_PATH "${CMAKE_MAKE_PROGRAM}" SUP_MAKE_PROGRAM)
+# The target's libraries build Release always; in the core's Release (LTO, own
+# sections: SupCore/CMakeLists.txt) with its flags too, so they join the
+# link-time optimisation and the dead-code drop. The _RELEASE flags, not
+# CMAKE_C_FLAGS: those would drop the toolchain's _INIT defines. CMP0069 NEW:
+# protobuf's old cmake_minimum_required would ignore the IPO request.
+set(SUP_EXT_FLAGS)
+if(CMAKE_INTERPROCEDURAL_OPTIMIZATION)
+  set(SUP_EXT_FLAGS -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON -DCMAKE_POLICY_DEFAULT_CMP0069=NEW
+                    "-DCMAKE_C_FLAGS_RELEASE=${SUP_RELEASE_FLAGS}" "-DCMAKE_CXX_FLAGS_RELEASE=${SUP_RELEASE_FLAGS}")
+endif()
 
 # ---- zlib 1.3.1, static
 set(ZLIB_INSTALL ${CMAKE_BINARY_DIR}/zlib-install)
@@ -15,7 +25,7 @@ set(ZLIB_A ${ZLIB_INSTALL}/lib/libzlibstatic.a)
 ExternalProject_Add(zlib_build
   SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/zlib
   CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${SUP_TOOLCHAIN} -DCMAKE_MAKE_PROGRAM=${SUP_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release
-             -DCMAKE_INSTALL_PREFIX=${ZLIB_INSTALL} -DZLIB_BUILD_EXAMPLES=OFF
+             -DCMAKE_INSTALL_PREFIX=${ZLIB_INSTALL} -DZLIB_BUILD_EXAMPLES=OFF ${SUP_EXT_FLAGS}
   BUILD_BYPRODUCTS ${ZLIB_A})
 file(MAKE_DIRECTORY ${ZLIB_INSTALL}/include)
 set(ZLIB_INCLUDE_DIR ${ZLIB_INSTALL}/include CACHE PATH "" FORCE)
@@ -44,7 +54,7 @@ set(PROTOBUF_A ${PROTOBUF_INSTALL}/lib/libprotobuf.a)
 ExternalProject_Add(protobuf_build
   SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/protobuf
   CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${SUP_TOOLCHAIN} -DCMAKE_MAKE_PROGRAM=${SUP_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release
-             -DCMAKE_INSTALL_PREFIX=${PROTOBUF_INSTALL} -DCMAKE_INSTALL_LIBDIR=lib
+             -DCMAKE_INSTALL_PREFIX=${PROTOBUF_INSTALL} -DCMAKE_INSTALL_LIBDIR=lib ${SUP_EXT_FLAGS}
              -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_PROTOC_BINARIES=OFF
              -Dprotobuf_BUILD_LIBPROTOC=OFF -Dprotobuf_WITH_ZLIB=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF
   BUILD_BYPRODUCTS ${PROTOBUF_A})
