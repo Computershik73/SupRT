@@ -1,25 +1,26 @@
 //
 // ChatItemControl.h
 // One row of the chat list (spec §8.5), the same in the Zune and Metro views:
-// WhatsApp 2.18's ChatItemControl (ItemControlBase.cs + ChatItemControl.cs)
-// laid out as there - the square picture, the name and the time over the
-// ticks or the author, the preview, "muted", "pinned" and the unread count.
-// Silverlight's sizes are taken times 0.8: SDK 8.1's own theme sizes are
-// Silverlight's times 0.8 (PhoneFontSizeLarge 32 -> TextStyleExtraLargeFontSize
-// 25.5, PhoneFontSizeNormal 20 -> TextStyleMediumFontSize 16; spec §8.2).
+// WhatsApp 2.18's ChatItemControl (ItemControlBase + ChatItemControl +
+// ChatItemViewModel) as it was - the round picture, the name and the time
+// over the author or the status icon, the media icon, the preview, "muted",
+// "pinned" and the unread count; its numbers as they are, so it lives inside
+// a WaZoomBox; its own PNGs (Assets/Images, from the XAP).
 //
 //   <c:ChatItemControl Item="{Binding}"/>   (in the list's DataTemplate)
+//
+// ShouldHighlight is WhatsApp's: a chat not read (unread, or marked so),
+// muted or not - the author, the preview's icons, "muted", "pinned" and the
+// count turn accent then, the rest stays PhoneSubtleBrush.
 //
 // The parts are filled from code when the ChatItem says it changed - no
 // {Binding} inside the template, as WhatsApp's: one PropertyChanged("") of
 // the item redraws the row in one pass. The control listens to its item
 // through a weak reference to itself, so an item never keeps a recycled row
-// alive; a new Item (the ListView recycles containers) drops the old one.
+// alive; a new Item (the ListView recycles containers) drops the old one. A
+// row shown with a picture not asked for yet asks for it (ChatListModel).
 //
-// The ticks are Paths whose geometry is built here for each row: WinRT
-// cannot share one Geometry between Paths (a resource Geometry used twice
-// throws), and three polylines are cheaper than an image per status.
-//
+// The style is implicit, in Themes/WhatsApp.xaml (it needs the Wa* keys).
 // Registered explicitly (App::App) before any XAML loads. UI thread only.
 //
 
@@ -59,21 +60,27 @@ namespace Sup
 				Windows::UI::Xaml::DependencyPropertyChangedEventArgs^ e);
 			void Listen(ViewModels::ChatItem^ item);
 			void Show();
-			void ShowTicks(ViewModels::ChatItem^ item);
+			void ShowPicture(ViewModels::ChatItem^ item);
+			void ShowStatus(ViewModels::ChatItem^ item);
+			void ShowMedia(ViewModels::ChatItem^ item, Windows::UI::Xaml::Media::Brush^ subtitle);
 
 			ViewModels::ChatItem^ _item;  // listened to
 			Windows::Foundation::EventRegistrationToken _token;
-			int _tickStatus;              // what _tick draws now; -1 none
+			Platform::String^ _picture;   // what PART_Picture shows now
 
-			Windows::UI::Xaml::Controls::TextBlock^ _avatar;
+			Windows::UI::Xaml::Shapes::Ellipse^ _pictureEllipse;
 			Windows::UI::Xaml::Controls::TextBlock^ _title;
 			Windows::UI::Xaml::Controls::TextBlock^ _time;
 			Windows::UI::Xaml::Controls::TextBlock^ _sender;
-			Windows::UI::Xaml::Shapes::Path^ _tick;
-			Windows::UI::Xaml::Controls::TextBlock^ _error;
+			Windows::UI::Xaml::FrameworkElement^ _status;
+			Windows::UI::Xaml::Controls::BitmapIcon^ _statusIcon;
+			Windows::UI::Xaml::Controls::Image^ _statusImage;
+			Windows::UI::Xaml::FrameworkElement^ _media;
+			Windows::UI::Xaml::Controls::BitmapIcon^ _mediaIcon;
+			Windows::UI::Xaml::Controls::Image^ _mediaImage;
 			Windows::UI::Xaml::Controls::TextBlock^ _preview;
-			Windows::UI::Xaml::Controls::TextBlock^ _muted;
-			Windows::UI::Xaml::Controls::TextBlock^ _pinned;
+			Windows::UI::Xaml::Controls::BitmapIcon^ _muted;
+			Windows::UI::Xaml::Controls::BitmapIcon^ _pinned;
 			Windows::UI::Xaml::Controls::TextBlock^ _unread;
 
 			static Windows::UI::Xaml::DependencyProperty^ s_itemProperty;

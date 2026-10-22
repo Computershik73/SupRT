@@ -33,6 +33,9 @@ namespace Sup
 			// "Name: " - a group's author of someone else's last message; "" otherwise.
 			property Platform::String^ Sender { Platform::String^ get() { return _sender; } }
 			property Platform::String^ Preview { Platform::String^ get() { return _preview; } }
+			// sup::data::PreviewIcon and MicColor: the small icon before the preview.
+			property int PreviewIcon { int get() { return _previewIcon; } }
+			property int MicColor { int get() { return _micColor; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
 			// Unread messages; 0 also when only marked unread (HasUnread).
 			property int Unread { int get() { return _row.unread > 0 ? _row.unread : 0; } }
@@ -75,6 +78,8 @@ namespace Sup
 			Platform::String^ _time;
 			Platform::String^ _avatarUri;
 			bool _muted;
+			int _previewIcon;
+			int _micColor;
 		};
 	}
 }

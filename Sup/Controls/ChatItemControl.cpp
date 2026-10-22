@@ -4,76 +4,64 @@
 
 #include "pch.h"
 #include "Controls\ChatItemControl.h"
+#include "Data\preview.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
 
 using namespace Sup::Controls;
 using namespace Sup::ViewModels;
 
 using namespace Platform;
 using namespace Windows::Foundation;
-using namespace Windows::UI;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Data;
 using namespace Windows::UI::Xaml::Media;
+using namespace Windows::UI::Xaml::Media::Imaging;
 using namespace Windows::UI::Xaml::Shapes;
 
 DependencyProperty^ ChatItemControl::s_itemProperty = nullptr;
 
 namespace
 {
-	// Segoe UI Symbol (the glyphs of SymbolIcon's Contact, People).
-	const wchar_t *const kContactGlyph = L"\xE13D";
-	const wchar_t *const kGroupGlyph = L"\xE125";
+	typedef sup::data::PreviewIcon PreviewIcon;
 
 	// sup::data::MsgStatus.
 	const int kError = 0, kPending = 1, kServerAck = 2, kRead = 4;
+
+	const wchar_t *const kAssets = L"ms-appx:///Assets/Images/assets/";
+
+	Uri^ Asset(const wchar_t *path)
+	{
+		return ref new Uri(ref new String(kAssets) + ref new String(path));
+	}
 
 	Brush^ Resource(const wchar_t *key)
 	{
 		return safe_cast<Brush^>(Application::Current->Resources->Lookup(ref new String(key)));
 	}
 
-	// A polyline in the tick's 20 x 14.4 box (WhatsApp's 25 x 18 times 0.8).
-	PathFigure^ Line(std::initializer_list<Point> points)
+	// ChatItemViewModel.MediaIconSource: the white icon, tinted.
+	const wchar_t *MediaIcon(PreviewIcon icon)
 	{
-		auto figure = ref new PathFigure();
-		auto it = points.begin();
-		figure->StartPoint = *it;
-		auto segment = ref new PolyLineSegment();
-		for (++it; it != points.end(); ++it)
+		switch (icon)
 		{
-			segment->Points->Append(*it);
+		case PreviewIcon::Picture: return L"notheme/inline-picture.png";
+		case PreviewIcon::Mic: return L"notheme/inline-mic.png";
+		case PreviewIcon::Audio: return L"notheme/inline-audio.png";
+		case PreviewIcon::Video: return L"notheme/inline-video.png";
+		case PreviewIcon::Contact: return L"notheme/inline-contact.png";
+		case PreviewIcon::Location: return L"notheme/inline-location.png";
+		case PreviewIcon::Document: return L"notheme/inline-doc.png";
+		case PreviewIcon::Gif: return L"notheme/inline-gif.png";
+		case PreviewIcon::Sticker: return L"notheme/inline-sticker.png";
+		default: return L"notheme/inline-revoke-white.png";
 		}
-		figure->Segments->Append(segment);
-		figure->IsClosed = false;
-		return figure;
 	}
 
-	Geometry^ TickGeometry(int status)
+	Windows::UI::Xaml::Visibility Shown(bool shown)
 	{
-		auto geometry = ref new PathGeometry();
-		if (status == kPending)
-		{
-			// A clock: its face and two hands.
-			auto group = ref new GeometryGroup();
-			auto face = ref new EllipseGeometry();
-			face->Center = Point(10, 7.2f);
-			face->RadiusX = 5.6;
-			face->RadiusY = 5.6;
-			group->Children->Append(face);
-			geometry->Figures->Append(Line({ Point(10, 4), Point(10, 7.2f), Point(12.4f, 8.6f) }));
-			group->Children->Append(geometry);
-			return group;
-		}
-		if (status == kServerAck)
-		{
-			geometry->Figures->Append(Line({ Point(4, 7.5f), Point(7.5f, 11), Point(15, 3) }));
-			return geometry;
-		}
-		// Delivered, read, played: two, the second's short stroke under the first.
-		geometry->Figures->Append(Line({ Point(1, 7.5f), Point(4.5f, 11), Point(12, 3) }));
-		geometry->Figures->Append(Line({ Point(7.6f, 9.1f), Point(9.5f, 11), Point(17, 3) }));
-		return geometry;
+		return shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	}
 }
 
@@ -88,7 +76,6 @@ void ChatItemControl::Register()
 }
 
 ChatItemControl::ChatItemControl()
-	: _tickStatus(-1)
 {
 	DefaultStyleKey = L"Sup.Controls.ChatItemControl";
 }
@@ -106,17 +93,21 @@ void ChatItemControl::Item::set(Object^ value)
 void ChatItemControl::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
-	_avatar = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Avatar"));
+	_pictureEllipse = dynamic_cast<Ellipse^>(GetTemplateChild(L"PART_Picture"));
 	_title = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Title"));
 	_time = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Time"));
 	_sender = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Sender"));
-	_tick = dynamic_cast<Path^>(GetTemplateChild(L"PART_Tick"));
-	_error = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Error"));
+	_status = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Status"));
+	_statusIcon = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_StatusIcon"));
+	_statusImage = dynamic_cast<Image^>(GetTemplateChild(L"PART_StatusImage"));
+	_media = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Media"));
+	_mediaIcon = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_MediaIcon"));
+	_mediaImage = dynamic_cast<Image^>(GetTemplateChild(L"PART_MediaImage"));
 	_preview = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Preview"));
-	_muted = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Muted"));
-	_pinned = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Pinned"));
+	_muted = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_Muted"));
+	_pinned = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_Pinned"));
 	_unread = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Unread"));
-	_tickStatus = -1;
+	_picture = nullptr;
 	Show();
 }
 
@@ -154,44 +145,101 @@ void ChatItemControl::Show()
 	{
 		return;  // no template yet: OnApplyTemplate shows it
 	}
-	_avatar->Text = ref new String(item->IsGroup ? kGroupGlyph : kContactGlyph);
+	ShowPicture(item);
 	_title->Text = item->Title;
 	_time->Text = item->Time;
 
-	// WhatsApp's SubtitleBrush: the accent while something is unread (and the
-	// chat is not muted), else subtle.
-	Brush^ subtitle = item->HasUnread && !item->Muted ? Resource(L"SupAccentBrush") : Resource(L"PhoneMidBrush");
+	// SubtitleBrush: the accent (Sup's, spec §8.2) while the chat is not
+	// read, else subtle - the author, the preview, its icons, the count.
+	Brush^ subtitle = item->HasUnread ? Resource(L"SupAccentBrush") : Resource(L"WaSubtleBrush");
 	_sender->Text = item->Sender;
 	_sender->Foreground = subtitle;
-	_sender->Visibility = item->Sender->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
-	ShowTicks(item);
+	_sender->Visibility = Shown(!item->Sender->IsEmpty());
+	ShowStatus(item);
+	ShowMedia(item, subtitle);
 	_preview->Text = item->Preview;
 	_preview->Foreground = subtitle;
-	_muted->Visibility = item->Muted ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	_pinned->Visibility = item->Pinned ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	_muted->Foreground = subtitle;
+	_muted->Visibility = Shown(item->Muted);
+	_pinned->Foreground = subtitle;
+	_pinned->Visibility = Shown(item->Pinned);
 	_unread->Text = item->Unread > 0 ? item->Unread.ToString() : L"";
 	_unread->Foreground = subtitle;
-	_unread->Visibility = item->Unread > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	_unread->Visibility = Shown(item->Unread > 0);
 }
 
-void ChatItemControl::ShowTicks(ChatItem^ item)
+void ChatItemControl::ShowPicture(ChatItem^ item)
 {
-	// Ours only, and not on a message deleted for everyone (its text says so).
-	const bool ours = item->HasTicks;
-	const int status = item->LastStatus;
-	_error->Visibility = ours && status == kError ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	if (!ours || status == kError)
+	// The picture once the core has it, else WhatsApp's default for the kind
+	// of chat (AssetStore.GetDefaultChatIcon); a row shown without a picture
+	// asked for yet asks now.
+	String^ uri = item->AvatarUri;
+	if (uri->IsEmpty())
 	{
-		_tick->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		uri = ref new String(kAssets) + (item->IsGroup ? L"dark/default-group-icon.png" : L"dark/default-contact-icon.png");
+	}
+	if (!item->AvatarKnown)
+	{
+		Sup::Services::AppHost::Current().Chats().RequestAvatar(sup::data::utf8(item->Jid->Data(), item->Jid->Length()));
+	}
+	if (_picture != nullptr && uri == _picture)
+	{
 		return;
 	}
-	_tick->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	const int shape = status >= kRead ? kRead - 1 : status;  // read and played: delivered's shape
-	if (shape != _tickStatus || _tickStatus < 0)
+	_picture = uri;
+	auto brush = ref new ImageBrush();
+	brush->ImageSource = ref new BitmapImage(ref new Uri(uri));
+	brush->Stretch = Stretch::UniformToFill;
+	_pictureEllipse->Fill = brush;
+}
+
+void ChatItemControl::ShowStatus(ChatItem^ item)
+{
+	// ChatItemViewModel.GetStatusIconSource: ours only, not on a message
+	// deleted for everyone; read and played are the blue checks as they are,
+	// the rest WhatsApp's white icons in PhoneSubtleBrush.
+	const bool shown = item->HasTicks;
+	_status->Visibility = Shown(shown);
+	if (!shown)
 	{
-		_tick->Data = TickGeometry(shape);
-		_tickStatus = shape;
+		return;
 	}
-	_tick->Stroke = ref new SolidColorBrush(status >= kRead ? ColorHelper::FromArgb(0xFF, 0x34, 0xB7, 0xF1)
-		: ColorHelper::FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+	const int status = item->LastStatus;
+	const bool blue = status >= kRead;
+	_statusImage->Visibility = Shown(blue);
+	_statusIcon->Visibility = Shown(!blue);
+	if (blue)
+	{
+		return;
+	}
+	const wchar_t *icon = status == kError ? L"dark/inline-error.png"
+		: status == kPending ? L"dark/inline-clock.png"
+		: status == kServerAck ? L"dark/inline-check.png"
+		: L"dark/inline-double-check.png";
+	_statusIcon->UriSource = Asset(icon);
+	_statusIcon->Foreground = Resource(L"WaSubtleBrush");
+}
+
+void ChatItemControl::ShowMedia(ChatItem^ item, Brush^ subtitle)
+{
+	const PreviewIcon icon = static_cast<PreviewIcon>(item->PreviewIcon);
+	_media->Visibility = Shown(icon != PreviewIcon::None);
+	if (icon == PreviewIcon::None)
+	{
+		return;
+	}
+	// The microphone: blue once ours was played, green when someone else's -
+	// coloured PNGs; ours not played yet, the white one in subtle.
+	const sup::data::MicColor mic = static_cast<sup::data::MicColor>(item->MicColor);
+	const bool coloured = icon == PreviewIcon::Mic && mic != sup::data::MicColor::Subtle;
+	_mediaImage->Visibility = Shown(coloured);
+	_mediaIcon->Visibility = Shown(!coloured);
+	if (coloured)
+	{
+		_mediaImage->Source = ref new BitmapImage(Asset(mic == sup::data::MicColor::Blue ? L"notheme/inline-blue-mic.png"
+			: L"notheme/inline-green-mic.png"));
+		return;
+	}
+	_mediaIcon->UriSource = Asset(MediaIcon(icon));
+	_mediaIcon->Foreground = icon == PreviewIcon::Mic ? Resource(L"WaSubtleBrush") : subtitle;
 }

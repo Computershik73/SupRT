@@ -24,7 +24,7 @@ namespace
 }
 
 ChatItem::ChatItem()
-	: _jid(L""), _title(L""), _sender(L""), _preview(L""), _time(L""), _avatarUri(L""), _muted(false)
+	: _jid(L""), _title(L""), _sender(L""), _preview(L""), _time(L""), _avatarUri(L""), _muted(false), _previewIcon(0), _micColor(0)
 {
 }
 
@@ -54,6 +54,8 @@ bool ChatItem::MakeTexts()
 	// WhatsApp's preview: a word in the language of the moment, or the data.
 	const sup::data::Preview p = previewOf(_row);
 	String^ preview = p.key != nullptr ? loc.Get(Str(p.key)) : Str(p.text);
+	_previewIcon = static_cast<int>(p.icon);
+	_micColor = static_cast<int>(p.mic);
 
 	// WhatsApp's ShowSender: a group's message from someone else, "Name: ";
 	// ours carry the ticks instead.
