@@ -41,10 +41,8 @@ MainPage::MainPage()
 void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	(void) e;
-	auto loader = ResourceLoader::GetForCurrentView(L"Resources");
-	CoreText->Text = loader->GetString(L"SupCoreStarting");
-	LoginButton->Content = loader->GetString(L"SupLogin");
-	SelfTestButton->Content = loader->GetString(L"SupSelfTest");
+	// Not a Loc.Key: ShowState overwrites this text.
+	CoreText->Text = AppHost::Current().Localizer().Get(L"SupCoreStarting");
 
 	// The handler holds the page; OnNavigatedFrom clears it, so AppHost never
 	// keeps a page alive past its time on screen.

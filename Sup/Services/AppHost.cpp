@@ -4,8 +4,12 @@
 
 #include "pch.h"
 #include "Services\AppHost.h"
+#include "Data\languages.h"
+#include "Data\utf.h"
 
 using namespace Sup::Services;
+using namespace Platform;
+using namespace Windows::Globalization;
 using namespace Windows::UI::Core;
 
 AppHost *AppHost::s_current = nullptr;
@@ -37,6 +41,16 @@ AppHost &AppHost::Current()
 AppHost::AppHost(CoreDispatcher^ dispatcher)
 	: _link(dispatcher), _client(_link)
 {
+	// The chosen language; before the wizard's first choice, the phone's own
+	// if Sup has it (not saved: the wizard saves what the person picks).
+	String^ language = _settings.Language();
+	if (language->IsEmpty())
+	{
+		String^ system = ApplicationLanguages::Languages->Size > 0 ? ApplicationLanguages::Languages->GetAt(0) : L"";
+		const std::string tag = sup::data::defaultLanguage(sup::data::utf8(system->Data(), system->Length()));
+		language = ref new String(sup::data::utf16(tag).c_str());
+	}
+	_localizer.SetLanguage(language);
 }
 
 void AppHost::Suspend()

@@ -129,6 +129,9 @@
     <ClInclude Include="Data\setupflow.h" />
     <ClInclude Include="Data\qr.h" />
     <ClInclude Include="..\Shared\qr\qrcodegen.h" />
+    <ClInclude Include="Services\Localizer.h" />
+    <ClInclude Include="Services\Settings.h" />
+    <ClInclude Include="Controls\Loc.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -189,6 +192,9 @@
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Services\Localizer.cpp" />
+    <ClCompile Include="Services\Settings.cpp" />
+    <ClCompile Include="Controls\Loc.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->
@@ -247,6 +253,18 @@
 
   <ItemGroup>
     <PRIResource Include="Strings\en-US\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\ru-RU\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\de-DE\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\es-ES\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\tr-TR\Resources.resw">
       <DeploymentContent>true</DeploymentContent>
     </PRIResource>
   </ItemGroup>

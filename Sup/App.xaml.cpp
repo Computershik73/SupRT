@@ -5,6 +5,7 @@
 //
 
 #include "pch.h"
+#include "Controls\Loc.h"
 #include "Pages\MainPage.xaml.h"
 #include "Services\AppHost.h"
 
@@ -23,6 +24,8 @@ using namespace Windows::UI::Xaml::Navigation;
 
 App::App()
 {
+	// Our dependency properties, before any XAML can use them.
+	Controls::Loc::Register();
 	InitializeComponent();
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);

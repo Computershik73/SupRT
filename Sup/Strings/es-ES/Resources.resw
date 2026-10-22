@@ -1,0 +1,242 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SupAppName" xml:space="preserve">
+    <value>Sup</value>
+  </data>
+  <data name="SupCoreStarting" xml:space="preserve">
+    <value>iniciando el núcleo...</value>
+  </data>
+  <data name="SupLoginClosed" xml:space="preserve">
+    <value>Conexión cerrada</value>
+  </data>
+  <data name="SupLoginCodeExpired" xml:space="preserve">
+    <value>El código caducó: tócalo para obtener uno nuevo.</value>
+  </data>
+  <data name="SupLoginCodeFailed" xml:space="preserve">
+    <value>No se pudo obtener un código:</value>
+  </data>
+  <data name="SupLoginCodeRefresh" xml:space="preserve">
+    <value>El código se renueva solo cada veinte segundos.</value>
+  </data>
+  <data name="SupLoginConnecting" xml:space="preserve">
+    <value>Conectando con WhatsApp…</value>
+  </data>
+  <data name="SupLoginEnterCode" xml:space="preserve">
+    <value>Introduce este código en el teléfono.</value>
+  </data>
+  <data name="SupLoginNoServer" xml:space="preserve">
+    <value>Sin conexión con el servidor, reintentando…</value>
+  </data>
+  <data name="SupLoginPhoneFull" xml:space="preserve">
+    <value>El número completo, con el prefijo del país.</value>
+  </data>
+  <data name="SupLoginRefused" xml:space="preserve">
+    <value>WhatsApp rechazó esta cuenta (403): revisa el número en WhatsApp en el teléfono.</value>
+  </data>
+  <data name="SupLoginReplaced" xml:space="preserve">
+    <value>La sesión se abrió en otro dispositivo.</value>
+  </data>
+  <data name="SupLoginSessionInvalid" xml:space="preserve">
+    <value>La sesión ya no es válida.</value>
+  </data>
+  <data name="SupLoginUnlinkedPhone" xml:space="preserve">
+    <value>Este dispositivo se desvinculó en el teléfono.</value>
+  </data>
+  <data name="SupLoginWaitingCode" xml:space="preserve">
+    <value>Esperando un código nuevo…</value>
+  </data>
+  <data name="SupSelfTest" xml:space="preserve">
+    <value>Autoprueba</value>
+  </data>
+  <data name="SupSetupBack" xml:space="preserve">
+    <value>atrás</value>
+  </data>
+  <data name="SupSetupByPhone" xml:space="preserve">
+    <value>número de teléfono</value>
+  </data>
+  <data name="SupSetupByQr" xml:space="preserve">
+    <value>código QR</value>
+  </data>
+  <data name="SupSetupGetCode" xml:space="preserve">
+    <value>obtener código</value>
+  </data>
+  <data name="SupSetupLanguageHeader" xml:space="preserve">
+    <value>idioma</value>
+  </data>
+  <data name="SupSetupLanguageHint" xml:space="preserve">
+    <value>Elige tu idioma.</value>
+  </data>
+  <data name="SupSetupNext" xml:space="preserve">
+    <value>siguiente</value>
+  </data>
+  <data name="SupSetupOfflineHeader" xml:space="preserve">
+    <value>sin conexión</value>
+  </data>
+  <data name="SupSetupOfflineText" xml:space="preserve">
+    <value>Sup no tiene acceso a internet. Revisa el Wi-Fi o los datos móviles.</value>
+  </data>
+  <data name="SupSetupPhoneHeader" xml:space="preserve">
+    <value>número de teléfono</value>
+  </data>
+  <data name="SupSetupPhoneHint" xml:space="preserve">
+    <value>Escribe el número con el prefijo del país. En el teléfono: Dispositivos vinculados → Vincular un dispositivo → «Vincular con el número de teléfono» y escribe el código que aparecerá aquí.</value>
+  </data>
+  <data name="SupSetupPhonePlaceholder" xml:space="preserve">
+    <value>+34 612 34 56 78</value>
+  </data>
+  <data name="SupSetupQrHeader" xml:space="preserve">
+    <value>código QR</value>
+  </data>
+  <data name="SupSetupQrHint" xml:space="preserve">
+    <value>1. Abre WhatsApp en tu teléfono principal.
+2. Ajustes → Dispositivos vinculados → Vincular un dispositivo.
+3. Apunta la cámara al código.</value>
+  </data>
+  <data name="SupSetupRetry" xml:space="preserve">
+    <value>reintentar</value>
+  </data>
+  <data name="SupSetupSigninHeader" xml:space="preserve">
+    <value>iniciar sesión</value>
+  </data>
+  <data name="SupSetupSigninHint" xml:space="preserve">
+    <value>Sup se conecta a tu WhatsApp como dispositivo vinculado, igual que WhatsApp Web. ¿Cómo quieres vincularlo?</value>
+  </data>
+  <data name="SupSetupStyleHeader" xml:space="preserve">
+    <value>estilo</value>
+  </data>
+  <data name="SupSetupStyleHint" xml:space="preserve">
+    <value>Elige el aspecto de la página principal.</value>
+  </data>
+  <data name="SupSetupStyleMetro" xml:space="preserve">
+    <value>Metro: como WhatsApp para Windows Phone</value>
+  </data>
+  <data name="SupSetupStyleNote" xml:space="preserve">
+    <value>Puedes cambiarlo más tarde en los ajustes.</value>
+  </data>
+  <data name="SupSetupStyleZune" xml:space="preserve">
+    <value>Zune: título grande, como en el Zune HD</value>
+  </data>
+  <data name="SupStorageFailed" xml:space="preserve">
+    <value>Sup no puede guardar mensajes. Reinicia la aplicación.</value>
+  </data>
+  <data name="SupStorageFull" xml:space="preserve">
+    <value>La memoria del teléfono está llena: los mensajes nuevos esperan espacio.</value>
+  </data>
+</root>

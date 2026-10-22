@@ -19,4 +19,8 @@
 #include "Common\NavigationHelper.h"
 #include "Common\SuspensionManager.h"
 
+// Our types XAML names (Generated Files\XamlTypeInfo.g.cpp sees them only
+// through this header).
+#include "Controls\Loc.h"
+
 #include "App.xaml.h"

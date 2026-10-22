@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:c="using:Sup.Controls"
     mc:Ignorable="d"
     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
@@ -29,9 +30,11 @@
                        Margin="0,12,0,0"/>
             <!-- phase 1 check, replaced by SetupPage in phase 2 -->
             <Button x:Name="LoginButton"
+                    c:Loc.Key="SupLogin"
                     Click="OnLoginClick"
                     Margin="0,24,0,0"/>
             <Button x:Name="SelfTestButton"
+                    c:Loc.Key="SupSelfTest"
                     Click="OnSelfTestClick"
                     Margin="0,24,0,0"/>
             <TextBlock x:Name="SelfTestText"

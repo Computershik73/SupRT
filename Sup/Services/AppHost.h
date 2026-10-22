@@ -12,6 +12,8 @@
 
 #include "Services\ControlClient.h"
 #include "Services\InProcCoreLink.h"
+#include "Services\Localizer.h"
+#include "Services\Settings.h"
 
 namespace Sup
 {
@@ -26,6 +28,8 @@ namespace Sup
 			static AppHost &Current();
 
 			ControlClient &Client() { return _client; }
+			Services::Settings &Settings() { return _settings; }
+			Services::Localizer &Localizer() { return _localizer; }
 
 			void Suspend();
 			void Resume();
@@ -37,6 +41,8 @@ namespace Sup
 
 			static AppHost *s_current;
 
+			Services::Settings _settings;
+			Services::Localizer _localizer;  // in Settings' language from the start
 			InProcCoreLink _link;
 			ControlClient _client;  // after _link: it registers itself as the link's sink
 		};

@@ -28,6 +28,9 @@
     <Filter Include="Core">
       <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000008}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Controls">
+      <UniqueIdentifier>{f93818ee-540e-4fe7-8330-36c25f5dfd4f}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.xaml.cpp" />
@@ -48,6 +51,9 @@
     <ClCompile Include="Data\setupflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\qr.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared</Filter></ClCompile>
+    <ClCompile Include="Services\Localizer.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\Settings.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Controls\Loc.cpp"><Filter>Controls</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -70,6 +76,9 @@
     <ClInclude Include="Data\setupflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\qr.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="..\Shared\qr\qrcodegen.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="Services\Localizer.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\Settings.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -93,5 +102,9 @@
   </ItemGroup>
   <ItemGroup>
     <PRIResource Include="Strings\en-US\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\ru-RU\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\de-DE\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\es-ES\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\tr-TR\Resources.resw"><Filter>Strings</Filter></PRIResource>
   </ItemGroup>
 </Project>
