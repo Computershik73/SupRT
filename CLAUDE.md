@@ -18,8 +18,11 @@ and libc++ exceptions, threads, BCrypt, Winsock, mbedTLS and lib/appimports work
 sandbox — MainPage's Self-test button (wire `SelfTest`) re-checks it all. Phase 1 (the core):
 Sup's `common`, `core` and daemon are ported (`SupCore/host/CoreHost` is Sup's Daemon behind the
 C ABI), the whole of protocol v14 is in `Shared/wire`, and Sup's tests pass on the host
-(`tests/build.cmd`); MainPage's Log in button (temporary, until SetupPage) is the device check,
-still to be run on the emulator and the phone. Next: phase 2 (setup wizard, localization, login).
+(`tests/build.cmd`). Phase 2 (setup wizard, localization, login): `SetupPage` leads from language
+to Open on `NoiseBackground` (Direct3D 9_3), strings are WhatsApp's plus `Sup*` keys in five
+languages switched live (`Localizer`, `Loc.Key`), and the wizard's decisions are in `Sup/Data`
+(host-tested in `tst_data`, built as C++11). Phases 1 and 2 still wait for their check on the
+emulator and the phone (the wizard is that check now). Next: phase 3 (main page).
 
 ## Build
 
@@ -38,6 +41,10 @@ SupCore/build.cmd ARM Debug clean
 tests/build.cmd
 ```
 
+- `Sup/Data` (plain C++11, no WinRT) is host-tested too: `tests/CMakeLists.txt` builds it as the
+  C++11 library `app_data` for `tst_data`. `tools/build-shaders.cmd` regenerates
+  `Sup/Controls/NoiseVs.h`/`NoisePs.h` after a change to `Noise.hlsl`; `tools/import-resx.py`
+  re-imports WhatsApp's strings into en-US (keys `Sup` + uppercase are kept).
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`.
 - `build.cmd` configures once into `SupCore/out/<Platform>/<Config>/build` (CMake + Ninja from

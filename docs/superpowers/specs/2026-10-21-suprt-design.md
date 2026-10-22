@@ -787,7 +787,9 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
    `check_imports` зелёный для ARM и x86); проверка на эмуляторе и телефоне
    кнопкой «Log in» MainPage — за человеком.*
 2. **Мастер, локализация, вход.** `SetupPage`, `NoiseBackground`, `FlowButton`,
-   `SupTitle`, `Localizer`, пять языков; QR и код привязки до `Open`.
+   `SupTitle`, `Localizer`, пять языков; QR и код привязки до `Open`. *Код и
+   хост-тесты — 2026-10-22 (сборка ARM и x86, `check_imports` зелёный);
+   проверка на эмуляторе и телефоне — за человеком.*
 3. **Главная.** `ChatListModel`, `Reader`, `ZuneMainView`, `MetroMainView`,
    `ChatItemControl`, `SettingsPage`.
 4. **Переписка.** `ChatPage`, `MessageModel`, пузыри v1, отправка текста,
