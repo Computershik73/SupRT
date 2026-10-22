@@ -175,6 +175,9 @@
     <ClInclude Include="Pages\SetupPage.xaml.h">
       <DependentUpon>SetupPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Data\rows.h" />
+    <ClInclude Include="Data\preview.h" />
+    <ClInclude Include="Data\chattime.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -322,6 +325,21 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\titlefit.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\rows.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\preview.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\chattime.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

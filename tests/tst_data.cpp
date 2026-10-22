@@ -10,10 +10,13 @@
 
 #include <gtest/gtest.h>
 
+#include "Data/chattime.h"
 #include "Data/languages.h"
 #include "Data/noisemath.h"
 #include "Data/phoneformat.h"
+#include "Data/preview.h"
 #include "Data/qr.h"
+#include "Data/rows.h"
 #include "Data/setupflow.h"
 #include "Data/titlefit.h"
 #include "wire/protocol.h"
@@ -381,4 +384,113 @@ TEST(Phone, BackspaceOverASeparatorTakesTheDigitBeforeIt)
     caret = 5;         // typed: as it is
     EXPECT_EQ(phoneDigitsAfterEdit("7 90", "7 901", &caret), "7901");
     EXPECT_EQ(caret, 4u);
+}
+
+// The main page's chat rows (phase 3): what a row says, Sup's data in
+// WhatsApp's words (spec §8.7).
+
+namespace {
+
+ChatRow lastMessage(MsgType type, const std::string &text, int flags = 0, bool fromMe = false, int duration = 0)
+{
+    ChatRow r;
+    r.hasLast = true;
+    r.lastType = type;
+    r.lastText = text;
+    r.lastFlags = flags;
+    r.lastFromMe = fromMe;
+    r.lastDuration = duration;
+    return r;
+}
+
+std::string keyOf(const Preview &p)
+{
+    return p.key ? p.key : "";
+}
+
+std::string repeat(const std::string &s, int n)
+{
+    std::string out;
+    for (int i = 0; i < n; ++i)
+        out += s;
+    return out;
+}
+
+} // namespace
+
+TEST(Rows, PhoneTitle)
+{
+    EXPECT_EQ(phoneTitle("79001234567@s.whatsapp.net"), "+79001234567");
+    EXPECT_EQ(phoneTitle("12345@lid"), "12345");
+    EXPECT_EQ(phoneTitle("120363@g.us"), "120363");
+    EXPECT_EQ(phoneTitle("x"), "x");
+}
+
+TEST(Preview, Text)
+{
+    Preview p = previewOf(lastMessage(MsgType::Text, "a\nb"));
+    EXPECT_EQ(p.key, nullptr);
+    EXPECT_EQ(p.text, "a");
+
+    const std::string zhe = "\xD0\xB6";  // a two-byte letter
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(zhe, 130))).text, repeat(zhe, 120));
+    const std::string grin = "\xF0\x9F\x98\x80";  // a four-byte emoji: never cut in two
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(grin, 121))).text, repeat(grin, 120));
+}
+
+TEST(Preview, Media)
+{
+    Preview p = previewOf(lastMessage(MsgType::Image, ""));
+    EXPECT_EQ(keyOf(p), "MediaImage");
+    EXPECT_EQ(p.text, "");
+    p = previewOf(lastMessage(MsgType::Image, "cap\nx"));
+    EXPECT_EQ(p.key, nullptr);
+    EXPECT_EQ(p.text, "cap");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Video, ""))), "MediaVideo");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Video, "", kGif))), "MediaGif");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Sticker, ""))), "MediaSticker");
+
+    p = previewOf(lastMessage(MsgType::Voice, "", 0, false, 75));
+    EXPECT_EQ(keyOf(p), "MediaVoiceMessage");
+    EXPECT_EQ(p.text, "1:15");
+    p = previewOf(lastMessage(MsgType::Voice, "", 0, false, 0));
+    EXPECT_EQ(keyOf(p), "MediaVoiceMessage");
+    EXPECT_EQ(p.text, "");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Audio, ""))), "MediaAudio");
+
+    p = previewOf(lastMessage(MsgType::Contact, "Ann"));
+    EXPECT_EQ(p.key, nullptr);
+    EXPECT_EQ(p.text, "Ann");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Contact, ""))), "MediaContact");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Location, ""))), "MediaLocation");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Document, ""))), "AttachButtonDocument");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Poll, ""))), "SupPreviewPoll");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Other, "x"))), "UnsupportedMessage");
+
+    ChatRow none;
+    p = previewOf(none);
+    EXPECT_EQ(p.key, nullptr);
+    EXPECT_EQ(p.text, "");
+}
+
+TEST(Preview, Revoked)
+{
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, true))), "SentDeleted");
+    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, false))), "ReceivedDeleted");
+}
+
+TEST(ChatTime, Rules)
+{
+    const int64_t hour = 3600 * 1000, day = 24 * hour;
+    const int64_t offset = 3 * hour;
+    const int64_t now = 1792659600000LL;  // 2026-10-22 12:00 at UTC+3
+    EXPECT_EQ(chatTimeStyle(now - hour, now, offset), ChatTimeStyle::Time);
+    EXPECT_EQ(chatTimeStyle(now - 13 * hour, now, offset), ChatTimeStyle::Weekday);  // yesterday 23:00
+    EXPECT_EQ(chatTimeStyle(now - 11 * hour, now, offset), ChatTimeStyle::Time);     // today 01:00
+    EXPECT_EQ(chatTimeStyle(now - 5 * day, now, offset), ChatTimeStyle::Weekday);
+    EXPECT_EQ(chatTimeStyle(now - 7 * day, now, offset), ChatTimeStyle::ShortDate);
+    EXPECT_EQ(chatTimeStyle(now - 40 * day, now, offset), ChatTimeStyle::FullDate);
+    EXPECT_EQ(chatTimeStyle(now + 2 * day, now, offset), ChatTimeStyle::FullDate);
+    EXPECT_EQ(chatTimeStyle(now + hour, now, offset), ChatTimeStyle::Time);
+    EXPECT_EQ(chatTimeStyle(0, now, offset), ChatTimeStyle::None);
 }

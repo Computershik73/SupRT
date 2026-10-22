@@ -38,7 +38,8 @@ add_dependencies(tst_wire wire_cxx11)
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
-  ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp
+  ${SUP_DATA}/chattime.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp
+  ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp
   ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})
 target_include_directories(app_data PUBLIC ${SUP_ROOT}/Sup ${SUP_ROOT}/Shared)
