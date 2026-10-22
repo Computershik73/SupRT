@@ -132,14 +132,8 @@
   <data name="SupLoginCodeFailed" xml:space="preserve">
     <value>Код не получить:</value>
   </data>
-  <data name="SupLoginCodeRefresh" xml:space="preserve">
-    <value>Код обновляется сам, раз в двадцать секунд.</value>
-  </data>
   <data name="SupLoginConnecting" xml:space="preserve">
     <value>Соединение с WhatsApp…</value>
-  </data>
-  <data name="SupLoginEnterCode" xml:space="preserve">
-    <value>Введите этот код на телефоне.</value>
   </data>
   <data name="SupLoginNoServer" xml:space="preserve">
     <value>Нет связи с сервером, повтор…</value>
@@ -174,6 +168,18 @@
   <data name="SupSetupByQr" xml:space="preserve">
     <value>QR-код</value>
   </data>
+  <data name="SupSetupCodeLabel" xml:space="preserve">
+    <value>Ваш код</value>
+  </data>
+  <data name="SupSetupCodeStep1" xml:space="preserve">
+    <value>В WhatsApp откройте «Настройки», затем «Связанные устройства»</value>
+  </data>
+  <data name="SupSetupCodeStep2" xml:space="preserve">
+    <value>Нажмите «Привязка устройства», затем «Привязать по номеру телефона»</value>
+  </data>
+  <data name="SupSetupCodeStep3" xml:space="preserve">
+    <value>Введите этот код</value>
+  </data>
   <data name="SupSetupGetCode" xml:space="preserve">
     <value>получить код</value>
   </data>
@@ -193,21 +199,28 @@
     <value>Sup не видит интернет. Проверьте Wi-Fi или мобильные данные.</value>
   </data>
   <data name="SupSetupPhoneHeader" xml:space="preserve">
-    <value>номер телефона</value>
+    <value>по номеру</value>
   </data>
-  <data name="SupSetupPhoneHint" xml:space="preserve">
-    <value>Введите номер с кодом страны. На телефоне: Связанные устройства → Привязка устройства → «Привязать по номеру телефона» — и введите код, который появится здесь.</value>
+  <data name="SupSetupPhoneLabel" xml:space="preserve">
+    <value>Ваш номер телефона</value>
+  </data>
+  <data name="SupSetupPhoneNote" xml:space="preserve">
+    <value>С кодом страны. WhatsApp покажет код, который нужно ввести на телефоне.</value>
   </data>
   <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>+7 900 123-45-67</value>
+    <value>7 900 123-45-67</value>
   </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR-код</value>
   </data>
-  <data name="SupSetupQrHint" xml:space="preserve">
-    <value>1. Откройте WhatsApp на основном телефоне.
-2. Настройки → Связанные устройства → Привязка устройства.
-3. Наведите камеру на код.</value>
+  <data name="SupSetupQrStep1" xml:space="preserve">
+    <value>Откройте WhatsApp на телефоне</value>
+  </data>
+  <data name="SupSetupQrStep2" xml:space="preserve">
+    <value>Нажмите «Настройки», затем «Связанные устройства»</value>
+  </data>
+  <data name="SupSetupQrStep3" xml:space="preserve">
+    <value>Нажмите «Привязка устройства» и наведите камеру на этот экран</value>
   </data>
   <data name="SupSetupRetry" xml:space="preserve">
     <value>повторить</value>
@@ -225,13 +238,19 @@
     <value>Выберите вид главной страницы.</value>
   </data>
   <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro — как WhatsApp для Windows Phone</value>
+    <value>Metro</value>
+  </data>
+  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
+    <value>Главная — как в WhatsApp для Windows Phone.</value>
   </data>
   <data name="SupSetupStyleNote" xml:space="preserve">
     <value>Вид можно сменить в настройках.</value>
   </data>
   <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune — крупный заголовок, как в Zune HD</value>
+    <value>Zune</value>
+  </data>
+  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
+    <value>Крупный заголовок «Sup» над вкладками — как в Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup не может сохранять сообщения. Перезапустите приложение.</value>

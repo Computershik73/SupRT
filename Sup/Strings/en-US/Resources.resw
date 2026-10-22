@@ -5796,14 +5796,8 @@ Get it for free at {0}</value>
   <data name="SupLoginCodeFailed" xml:space="preserve">
     <value>Couldn't get a code:</value>
   </data>
-  <data name="SupLoginCodeRefresh" xml:space="preserve">
-    <value>The code refreshes by itself every twenty seconds.</value>
-  </data>
   <data name="SupLoginConnecting" xml:space="preserve">
     <value>Connecting to WhatsApp…</value>
-  </data>
-  <data name="SupLoginEnterCode" xml:space="preserve">
-    <value>Enter this code on the phone.</value>
   </data>
   <data name="SupLoginNoServer" xml:space="preserve">
     <value>No connection to the server, retrying…</value>
@@ -5838,6 +5832,18 @@ Get it for free at {0}</value>
   <data name="SupSetupByQr" xml:space="preserve">
     <value>QR code</value>
   </data>
+  <data name="SupSetupCodeLabel" xml:space="preserve">
+    <value>Your code</value>
+  </data>
+  <data name="SupSetupCodeStep1" xml:space="preserve">
+    <value>In WhatsApp, open Settings, then Linked devices</value>
+  </data>
+  <data name="SupSetupCodeStep2" xml:space="preserve">
+    <value>Tap Link a device, then Link with phone number instead</value>
+  </data>
+  <data name="SupSetupCodeStep3" xml:space="preserve">
+    <value>Enter this code</value>
+  </data>
   <data name="SupSetupGetCode" xml:space="preserve">
     <value>get code</value>
   </data>
@@ -5857,21 +5863,28 @@ Get it for free at {0}</value>
     <value>Sup can't reach the internet. Check Wi-Fi or mobile data.</value>
   </data>
   <data name="SupSetupPhoneHeader" xml:space="preserve">
-    <value>phone number</value>
+    <value>by number</value>
   </data>
-  <data name="SupSetupPhoneHint" xml:space="preserve">
-    <value>Enter the number with the country code. On the phone: Linked devices → Link a device → Link with phone number instead — then enter the code that appears here.</value>
+  <data name="SupSetupPhoneLabel" xml:space="preserve">
+    <value>Your phone number</value>
+  </data>
+  <data name="SupSetupPhoneNote" xml:space="preserve">
+    <value>With the country code. WhatsApp shows a code to enter on your phone.</value>
   </data>
   <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>+44 7700 900123</value>
+    <value>44 7700 900123</value>
   </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR code</value>
   </data>
-  <data name="SupSetupQrHint" xml:space="preserve">
-    <value>1. Open WhatsApp on your main phone.
-2. Settings → Linked devices → Link a device.
-3. Point the camera at the code.</value>
+  <data name="SupSetupQrStep1" xml:space="preserve">
+    <value>Open WhatsApp on your phone</value>
+  </data>
+  <data name="SupSetupQrStep2" xml:space="preserve">
+    <value>Tap Settings, then Linked devices</value>
+  </data>
+  <data name="SupSetupQrStep3" xml:space="preserve">
+    <value>Tap Link a device and point the phone at this screen</value>
   </data>
   <data name="SupSetupRetry" xml:space="preserve">
     <value>retry</value>
@@ -5889,13 +5902,19 @@ Get it for free at {0}</value>
     <value>Choose how the start page looks.</value>
   </data>
   <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro — like WhatsApp for Windows Phone</value>
+    <value>Metro</value>
+  </data>
+  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
+    <value>The start page as in WhatsApp for Windows Phone.</value>
   </data>
   <data name="SupSetupStyleNote" xml:space="preserve">
     <value>You can change it later in settings.</value>
   </data>
   <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune — a big title, like on the Zune HD</value>
+    <value>Zune</value>
+  </data>
+  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
+    <value>A big “Sup” title over the tabs, as on the Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup cannot save messages. Restart the app.</value>

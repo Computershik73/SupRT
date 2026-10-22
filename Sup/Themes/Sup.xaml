@@ -68,12 +68,130 @@
         <Setter Property="Margin" Value="19,0,19,0"/>
     </Style>
 
-    <!-- The pairing code, large and spaced, as the phone shows it. -->
-    <Style x:Key="SupPairingCodeStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Consolas"/>
-        <Setter Property="FontSize" Value="40"/>
-        <Setter Property="CharacterSpacing" Value="120"/>
+    <!-- Segoe UI Symbol's Phone and Refresh carry their weight low: their ink's
+         centre of mass is 1.27 and 1.1 DIP (at the app bar's 20) below the
+         arrows', so in a round icon they looked sunk. A negative top margin
+         lifts the glyph's box by half of it - layout, not RenderTransform, so
+         the glyph still lands on whole pixels. -->
+    <Style x:Key="SupPhoneGlyphStyle" TargetType="SymbolIcon">
+        <Setter Property="Margin" Value="0,-2.5,0,0"/>
+    </Style>
+    <Style x:Key="SupRefreshGlyphStyle" TargetType="SymbolIcon">
+        <Setter Property="Margin" Value="0,-2.2,0,0"/>
+    </Style>
+
+    <!-- A small caption over what it names ("your phone number"): 15, white at 60 %. -->
+    <Style x:Key="SupCaptionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="Margin" Value="19,0,19,0"/>
+    </Style>
+
+    <!-- What to do, in order (StepLines of Sup for MeeGo): a big light number,
+         the line beside it, hairlines between the rows. The number is white,
+         not the accent: the accent is the background's own green. -->
+    <Style x:Key="SupStepNumberStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontSize" Value="32"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Margin" Value="19,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SupStepTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="12,10,19,10"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SupStepRowStyle" TargetType="Grid">
+        <Setter Property="MinHeight" Value="52"/>
+    </Style>
+    <Style x:Key="SupHairlineStyle" TargetType="Rectangle">
+        <Setter Property="Height" Value="1"/>
+        <Setter Property="Fill" Value="#33FFFFFF"/>
+        <Setter Property="Margin" Value="19,0,19,0"/>
+    </Style>
+
+    <!-- The phone number written on the page itself (Sup for MeeGo): "+" and
+         the digits in big light type, a line under both - brighter and thicker
+         while typing. No box: the system's white field sat on Sup's green like
+         a form. The part names are TextBox's (SDK 8.1 generic.xaml); the
+         placeholder stays while the field is empty, focused or not.
+         ContentElement stretches: centred, it measured to no height and the
+         digits typed did not show. -->
+    <Style x:Key="SupPhoneTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontSize" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="19,0,19,0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Auto"/>
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="Height" To="2" Duration="0"
+                                                         EnableDependentAnimation="True"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Grid x:Name="Root" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="+" Margin="0,0,6,0" VerticalAlignment="Center"
+                                       FontFamily="{TemplateBinding FontFamily}" FontSize="{TemplateBinding FontSize}"
+                                       Foreground="{TemplateBinding Foreground}"/>
+                            <ScrollViewer x:Name="ContentElement" Grid.Column="1"
+                                          HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                          HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                          Padding="{TemplateBinding Padding}" IsTabStop="False" ZoomMode="Disabled"
+                                          AutomationProperties.AccessibilityView="Raw"/>
+                            <ContentControl x:Name="PlaceholderTextContentPresenter" Grid.Column="1" VerticalAlignment="Center"
+                                            Foreground="#66FFFFFF" FontFamily="{TemplateBinding FontFamily}"
+                                            FontSize="{TemplateBinding FontSize}" Padding="{TemplateBinding Padding}"
+                                            IsTabStop="False" IsHitTestVisible="False" Content="{TemplateBinding PlaceholderText}"/>
+                        </Grid>
+                        <Rectangle x:Name="Line" Height="1" VerticalAlignment="Bottom" Fill="{TemplateBinding Foreground}" Opacity="0.4"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A character of the pairing code (the page builds them from code): big
+         light type, as Sup for MeeGo shows it. -->
+    <Style x:Key="SupCodeCharStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontSize" Value="56"/>
+        <Setter Property="Foreground" Value="White"/>
     </Style>
 
 </ResourceDictionary>

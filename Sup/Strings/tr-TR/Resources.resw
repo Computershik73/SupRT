@@ -132,14 +132,8 @@
   <data name="SupLoginCodeFailed" xml:space="preserve">
     <value>Kod alınamadı:</value>
   </data>
-  <data name="SupLoginCodeRefresh" xml:space="preserve">
-    <value>Kod her yirmi saniyede bir kendiliğinden yenilenir.</value>
-  </data>
   <data name="SupLoginConnecting" xml:space="preserve">
     <value>WhatsApp'a bağlanılıyor…</value>
-  </data>
-  <data name="SupLoginEnterCode" xml:space="preserve">
-    <value>Bu kodu telefona girin.</value>
   </data>
   <data name="SupLoginNoServer" xml:space="preserve">
     <value>Sunucuyla bağlantı yok, yeniden deneniyor…</value>
@@ -174,6 +168,18 @@
   <data name="SupSetupByQr" xml:space="preserve">
     <value>QR kodu</value>
   </data>
+  <data name="SupSetupCodeLabel" xml:space="preserve">
+    <value>Kodunuz</value>
+  </data>
+  <data name="SupSetupCodeStep1" xml:space="preserve">
+    <value>WhatsApp’ta “Ayarlar”ı, ardından “Bağlı cihazlar”ı açın</value>
+  </data>
+  <data name="SupSetupCodeStep2" xml:space="preserve">
+    <value>“Cihaz bağla”ya, ardından “Bunun yerine telefon numarasıyla bağla”ya dokunun</value>
+  </data>
+  <data name="SupSetupCodeStep3" xml:space="preserve">
+    <value>Bu kodu girin</value>
+  </data>
   <data name="SupSetupGetCode" xml:space="preserve">
     <value>kod al</value>
   </data>
@@ -193,21 +199,28 @@
     <value>Sup internete erişemiyor. Wi-Fi'yi veya mobil veriyi kontrol edin.</value>
   </data>
   <data name="SupSetupPhoneHeader" xml:space="preserve">
-    <value>telefon numarası</value>
+    <value>numarayla</value>
   </data>
-  <data name="SupSetupPhoneHint" xml:space="preserve">
-    <value>Numarayı ülke koduyla girin. Telefonda: Bağlı cihazlar → Cihaz bağla → “Bunun yerine telefon numarasıyla bağla” — ardından burada görünen kodu girin.</value>
+  <data name="SupSetupPhoneLabel" xml:space="preserve">
+    <value>Telefon numaranız</value>
+  </data>
+  <data name="SupSetupPhoneNote" xml:space="preserve">
+    <value>Ülke koduyla. WhatsApp, telefonunuza girmeniz için bir kod gösterir.</value>
   </data>
   <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>+90 532 123 45 67</value>
+    <value>90 532 123 45 67</value>
   </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR kodu</value>
   </data>
-  <data name="SupSetupQrHint" xml:space="preserve">
-    <value>1. Ana telefonunuzda WhatsApp'ı açın.
-2. Ayarlar → Bağlı cihazlar → Cihaz bağla.
-3. Kamerayı koda doğrultun.</value>
+  <data name="SupSetupQrStep1" xml:space="preserve">
+    <value>Telefonunuzda WhatsApp’ı açın</value>
+  </data>
+  <data name="SupSetupQrStep2" xml:space="preserve">
+    <value>“Ayarlar”a, ardından “Bağlı cihazlar”a dokunun</value>
+  </data>
+  <data name="SupSetupQrStep3" xml:space="preserve">
+    <value>“Cihaz bağla”ya dokunun ve kamerayı bu ekrana doğrultun</value>
   </data>
   <data name="SupSetupRetry" xml:space="preserve">
     <value>yeniden dene</value>
@@ -225,13 +238,19 @@
     <value>Ana sayfanın görünümünü seçin.</value>
   </data>
   <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro — Windows Phone için WhatsApp gibi</value>
+    <value>Metro</value>
+  </data>
+  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
+    <value>Ana sayfa, Windows Phone için WhatsApp’taki gibi.</value>
   </data>
   <data name="SupSetupStyleNote" xml:space="preserve">
     <value>Bunu daha sonra ayarlardan değiştirebilirsiniz.</value>
   </data>
   <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune — Zune HD'deki gibi büyük başlık</value>
+    <value>Zune</value>
+  </data>
+  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
+    <value>Sekmelerin üstünde büyük bir “Sup” başlığı, Zune HD’deki gibi.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup mesajları kaydedemiyor. Uygulamayı yeniden başlatın.</value>

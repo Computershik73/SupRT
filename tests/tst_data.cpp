@@ -84,7 +84,7 @@ TEST(SetupFlow, ConnectingThenQr)
     EXPECT_EQ(key(f.view()), "SupLoginConnecting");
     f.onState(state(wire::Conn::Pairing, "2@x"));
     EXPECT_EQ(f.view().qr, "2@x");
-    EXPECT_EQ(key(f.view()), "SupLoginCodeRefresh");
+    EXPECT_TRUE(f.view().statusKey == nullptr);  // the code says it all; the steps under it explain
     EXPECT_FALSE(f.view().waiting);
 }
 
@@ -121,7 +121,7 @@ TEST(SetupFlow, PairingCode)
     LoginFlow f;
     f.onState(state(wire::Conn::Pairing, "2@x", "ABCD-EFGH"));
     EXPECT_EQ(f.view().pairingCode, "ABCD-EFGH");
-    EXPECT_EQ(key(f.view()), "SupLoginEnterCode");
+    EXPECT_TRUE(f.view().statusKey == nullptr);
 }
 
 TEST(SetupFlow, CoreErrorsTranslated)

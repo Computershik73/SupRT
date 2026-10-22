@@ -11,7 +11,8 @@
 // reached only from code.
 //
 // The pivot has one item, locked for good, and the steps are children of its
-// content shown one at a time; the page slides them in itself. Not one item
+// content shown one at a time; the page slides them in itself, the step left
+// behind fading out meanwhile (as Sup for MeeGo's login sheet). Not one item
 // a step: a locked pivot of 8.1 told to select another item showed the new
 // header over empty content (the locked panel keeps only the selected item,
 // while the scroll still stood at the old one's place), and unlocking it for
@@ -49,8 +50,12 @@ namespace Sup
 			void AfterCheck(bool up, bool retry);
 			void GoTo(int index);
 			int Step() const;
-			void Show(int index);
+			Windows::UI::Xaml::FrameworkElement^ StepAt(int index);
+			void Show(int index, Windows::UI::Xaml::FrameworkElement^ leaving);
+			void Leave(Windows::UI::Xaml::FrameworkElement^ step, int direction);
 			void Enter(int direction, double delay, double duration);
+			void ShowCode(const std::string &code);
+			void ShowStyleAbout();
 			void EnterLoginStep();
 			void OnState();
 			void OnNetwork(bool up);
@@ -67,6 +72,8 @@ namespace Sup
 			void OnGetCode(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnRetry(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnQrTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void OnStyleChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
+			void OnPhoneChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnBackPressed(Windows::Phone::UI::Input::BackPressedEventArgs^ e);
 
@@ -81,6 +88,7 @@ namespace Sup
 			int _resumeStep;         // where "no network" returns to
 			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's template part "Header"
 			std::string _qrDrawn;
+			std::string _codeShown;
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

@@ -105,11 +105,9 @@ LoginView LoginFlow::view() const
     case wire::Conn::Pairing:
         v.qr = state_.qr;
         v.pairingCode = state_.pairingCode;
-        if (!state_.pairingCode.empty())
-            v.statusKey = "SupLoginEnterCode";
-        else if (!state_.qr.empty())
-            v.statusKey = "SupLoginCodeRefresh";
-        else
+        // A code on screen needs no status line: the numbered steps under it
+        // say what to do with it (as on Sup for MeeGo).
+        if (state_.pairingCode.empty() && state_.qr.empty())
         {
             v.waiting = true;
             v.statusKey = "SupLoginWaitingCode";

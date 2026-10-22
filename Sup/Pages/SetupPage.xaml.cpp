@@ -39,6 +39,9 @@ namespace
 	const double kCheckSeconds = 1.2;  // the ring turns at least this long
 	const double kStepSeconds = 0.4;   // a step slide: taps wait it out
 	const double kStepShift = 60;      // a step slides in from this far, DIPs
+	const double kLeaveSeconds = 0.2;  // the step left behind fades out meanwhile
+	const double kLeaveShift = 30;
+	const int kPhoneDigits = 7;        // "get code" waits for a number this long (Sup for MeeGo)
 	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
 	const double kEnterSeconds = 0.5;
 	const double kQrSide = 260;        // the white square, DIPs
@@ -65,6 +68,12 @@ SetupPage::SetupPage()
 	  _step(0), _resumeStep(0)
 {
 	InitializeComponent();
+	// Each step slides by a transform of its own: two are on screen while one
+	// replaces the other.
+	for (unsigned i = 0; i < Steps->Children->Size; ++i)
+	{
+		Steps->Children->GetAt(i)->RenderTransform = ref new TranslateTransform();
+	}
 	for (int i = 0; i < sup::data::kLanguageCount; ++i)
 	{
 		LanguageBox->Items->Append(Utf16(sup::data::kLanguages[i].nativeName));
@@ -93,6 +102,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
+	ShowStyleAbout();
 	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
 
 	WeakReference weak(this);
@@ -204,7 +214,8 @@ void SetupPage::AfterCheck(bool up, bool retry)
 	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
 		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	Noise->Reveal(center, nullptr);
-	Show(_step);
+	Show(_step, nullptr);
+	Steps->Opacity = 1;  // the step itself fades in (Enter)
 	Enter(1, kEnterAt, kEnterSeconds);
 	Wizard->IsHitTestVisible = true;
 	_shown = true;
@@ -219,20 +230,46 @@ int SetupPage::Step() const
 	return _step;
 }
 
-// One step visible, its header on the pivot's one item.
-void SetupPage::Show(int index)
+FrameworkElement^ SetupPage::StepAt(int index)
+{
+	return safe_cast<FrameworkElement^>(Steps->Children->GetAt(unsigned(index)));
+}
+
+// One step visible (and the one it replaces, while that fades), its header
+// on the pivot's one item.
+void SetupPage::Show(int index, FrameworkElement^ leaving)
 {
 	_step = index;
 	const unsigned n = Steps->Children->Size;
 	for (unsigned i = 0; i < n; ++i)
 	{
-		auto step = safe_cast<FrameworkElement^>(Steps->Children->GetAt(i));
-		step->Visibility = int(i) == index ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-		if (int(i) == index)
-		{
-			Loc::SetKey(StepItem, safe_cast<String^>(step->Tag));
-		}
+		FrameworkElement^ step = StepAt(int(i));
+		const bool shown = int(i) == index || step == leaving;
+		step->Visibility = shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	}
+	Loc::SetKey(StepItem, safe_cast<String^>(StepAt(index)->Tag));
+}
+
+// The step left behind fades and slides away (direction 1: to the left)
+// instead of vanishing: the button just tapped is on it, and its tilt and
+// release would not be seen if the step went at the tap. Collapsed when done,
+// unless it is the step shown again by then.
+void SetupPage::Leave(FrameworkElement^ step, int direction)
+{
+	auto board = ref new Storyboard();
+	Motion::AddFade(board, step, 1, 0, 0, kLeaveSeconds);
+	Motion::AddSlide(board, step->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, step](Object^ sender, Object^)
+	{
+		SetupPage^ self = weak.Resolve<SetupPage>();
+		if (self != nullptr && self->StepAt(self->_step) != step)
+		{
+			step->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+		safe_cast<Storyboard^>(sender)->Stop();  // its own values back: opaque, in place
+	});
+	board->Begin();
 }
 
 // The step slides in from the side it comes from (direction 1: from the
@@ -249,9 +286,9 @@ void SetupPage::Enter(int direction, double delay, double duration)
 		_header->Opacity = 1;
 		Motion::AddFade(board, _header, 0, 1, delay, duration);
 	}
-	Steps->Opacity = 1;
-	Motion::AddFade(board, Steps, 0, 1, delay, duration);
-	Motion::AddSlide(board, Steps->RenderTransform, L"X", direction * kStepShift, 0, delay, duration);
+	FrameworkElement^ step = StepAt(_step);
+	Motion::AddFade(board, step, 0, 1, delay, duration);
+	Motion::AddSlide(board, step->RenderTransform, L"X", direction * kStepShift, 0, delay, duration);
 	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
 	{
 		safe_cast<Storyboard^>(sender)->Stop();
@@ -267,7 +304,9 @@ void SetupPage::GoTo(int index)
 	}
 	_busy = true;
 	const int direction = index > Step() ? 1 : -1;
-	Show(index);
+	FrameworkElement^ leaving = StepAt(Step());
+	Show(index, leaving);
+	Leave(leaving, direction);
 	Enter(direction, 0, kStepSeconds);
 	After(kStepSeconds, [this]() { _busy = false; });
 	if (index == int(sup::data::SetupStep::Qr) || index == int(sup::data::SetupStep::Phone))
@@ -328,7 +367,37 @@ void SetupPage::Render()
 	QrRing->IsActive = view.waiting;
 	QrRing->Visibility = view.waiting ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	DrawQr(view.tapToRetry ? std::string() : view.qr);
-	PairingCode->Text = Utf16(view.pairingCode);
+	const bool code = !view.pairingCode.empty();
+	NumberEntry->Visibility = code ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+	CodePanel->Visibility = code ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	ShowCode(view.pairingCode);
+}
+
+// The pairing code a character at a time, each rising into place (Sup for
+// MeeGo); only when it changes.
+void SetupPage::ShowCode(const std::string &code)
+{
+	if (code == _codeShown)
+	{
+		return;
+	}
+	_codeShown = code;
+	CodeChars->Children->Clear();
+	auto board = ref new Storyboard();
+	const std::wstring chars = sup::data::utf16(code);
+	for (size_t i = 0; i < chars.size(); ++i)
+	{
+		auto ch = ref new TextBlock();
+		ch->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"SupCodeCharStyle"));
+		ch->Text = ref new String(chars.c_str() + i, 1);
+		ch->Opacity = chars[i] == L'-' ? 0.6 : 1;
+		ch->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Bottom;
+		ch->RenderTransform = ref new TranslateTransform();
+		CodeChars->Children->Append(ch);
+		Motion::AddFade(board, ch, 0, ch->Opacity, 0.08 * i, 0.25);
+		Motion::AddSlide(board, ch->RenderTransform, L"Y", 20, 0, 0.08 * i, 0.25);
+	}
+	board->Begin();
 }
 
 void SetupPage::DrawQr(const std::string &qr)
@@ -342,6 +411,7 @@ void SetupPage::DrawQr(const std::string &qr)
 	if (qr.empty() || !sup::data::encodeQr(qr, &modules))
 	{
 		QrImage->Source = nullptr;
+		Fade(QrPlate, QrPlate->Opacity, 0.15, 0, 0.4);
 		return;
 	}
 	// At the final pixel size, whole pixels a module (Data/qr.h).
@@ -359,9 +429,13 @@ void SetupPage::DrawQr(const std::string &qr)
 	access->Buffer(&bytes);
 	memcpy(bytes, pixels.data(), pixels.size() * sizeof(uint32_t));
 	bitmap->Invalidate();
+	// The bitmap's own size would be side DIPs (a bitmap pixel is a DIP to
+	// XAML): at scale 2.4 the code overflowed its plate and was cut. Stretched
+	// to side / scale DIPs, each of its pixels is one of the screen's.
 	QrImage->Source = bitmap;
 	QrImage->Width = side / scale;
 	QrImage->Height = side / scale;
+	Fade(QrPlate, QrPlate->Opacity, 1, 0, 0.4);
 }
 
 // Signed in: the wizard fades, the background dissolves into the main
@@ -482,6 +556,7 @@ void SetupPage::OnGetCode(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
+	GetCodeButton->Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard goes
 	_flow.onLoginSent();
 	WeakReference weak(this);
 	AppHost::Current().Client().RequestPairingCode(Utf8(PhoneBox->Text), [weak](const sup::wire::Reply &reply)
@@ -493,6 +568,31 @@ void SetupPage::OnGetCode(Object^ sender, RoutedEventArgs^ e)
 		}
 	});
 	Render();
+}
+
+void SetupPage::OnStyleChanged(Object^ sender, SelectionChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ShowStyleAbout();
+}
+
+void SetupPage::ShowStyleAbout()
+{
+	Loc::SetKey(StyleAbout, StyleBox->SelectedIndex == 1 ? L"SupSetupStyleMetroAbout" : L"SupSetupStyleZuneAbout");
+}
+
+void SetupPage::OnPhoneChanged(Object^ sender, TextChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	String^ text = PhoneBox->Text;
+	int digits = 0;
+	for (unsigned i = 0; i < text->Length(); ++i)
+	{
+		digits += text->Data()[i] >= L'0' && text->Data()[i] <= L'9' ? 1 : 0;
+	}
+	GetCodeButton->IsEnabled = digits >= kPhoneDigits;
 }
 
 void SetupPage::OnRetry(Object^ sender, RoutedEventArgs^ e)

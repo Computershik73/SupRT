@@ -132,14 +132,8 @@
   <data name="SupLoginCodeFailed" xml:space="preserve">
     <value>Kein Code erhalten:</value>
   </data>
-  <data name="SupLoginCodeRefresh" xml:space="preserve">
-    <value>Der Code erneuert sich alle zwanzig Sekunden von selbst.</value>
-  </data>
   <data name="SupLoginConnecting" xml:space="preserve">
     <value>Verbindung mit WhatsApp…</value>
-  </data>
-  <data name="SupLoginEnterCode" xml:space="preserve">
-    <value>Gib diesen Code auf dem Telefon ein.</value>
   </data>
   <data name="SupLoginNoServer" xml:space="preserve">
     <value>Keine Verbindung zum Server, neuer Versuch…</value>
@@ -174,6 +168,18 @@
   <data name="SupSetupByQr" xml:space="preserve">
     <value>QR-Code</value>
   </data>
+  <data name="SupSetupCodeLabel" xml:space="preserve">
+    <value>Dein Code</value>
+  </data>
+  <data name="SupSetupCodeStep1" xml:space="preserve">
+    <value>Öffne in WhatsApp „Einstellungen“, dann „Verknüpfte Geräte“</value>
+  </data>
+  <data name="SupSetupCodeStep2" xml:space="preserve">
+    <value>Tippe auf „Gerät hinzufügen“, dann auf „Stattdessen mit Telefonnummer verknüpfen“</value>
+  </data>
+  <data name="SupSetupCodeStep3" xml:space="preserve">
+    <value>Gib diesen Code ein</value>
+  </data>
   <data name="SupSetupGetCode" xml:space="preserve">
     <value>code anfordern</value>
   </data>
@@ -193,21 +199,28 @@
     <value>Sup hat keine Internetverbindung. Prüfe WLAN oder mobile Daten.</value>
   </data>
   <data name="SupSetupPhoneHeader" xml:space="preserve">
-    <value>telefonnummer</value>
+    <value>per Nummer</value>
   </data>
-  <data name="SupSetupPhoneHint" xml:space="preserve">
-    <value>Gib die Nummer mit Landesvorwahl ein. Auf dem Telefon: Verknüpfte Geräte → Gerät hinzufügen → „Stattdessen mit Telefonnummer verknüpfen“ – und gib den Code ein, der hier erscheint.</value>
+  <data name="SupSetupPhoneLabel" xml:space="preserve">
+    <value>Deine Telefonnummer</value>
+  </data>
+  <data name="SupSetupPhoneNote" xml:space="preserve">
+    <value>Mit Landesvorwahl. WhatsApp zeigt einen Code, den du auf dem Telefon eingibst.</value>
   </data>
   <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>+49 151 23456789</value>
+    <value>49 151 23456789</value>
   </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR-Code</value>
   </data>
-  <data name="SupSetupQrHint" xml:space="preserve">
-    <value>1. Öffne WhatsApp auf deinem Haupttelefon.
-2. Einstellungen → Verknüpfte Geräte → Gerät hinzufügen.
-3. Richte die Kamera auf den Code.</value>
+  <data name="SupSetupQrStep1" xml:space="preserve">
+    <value>Öffne WhatsApp auf deinem Telefon</value>
+  </data>
+  <data name="SupSetupQrStep2" xml:space="preserve">
+    <value>Tippe auf „Einstellungen“, dann auf „Verknüpfte Geräte“</value>
+  </data>
+  <data name="SupSetupQrStep3" xml:space="preserve">
+    <value>Tippe auf „Gerät hinzufügen“ und richte die Kamera auf diesen Bildschirm</value>
   </data>
   <data name="SupSetupRetry" xml:space="preserve">
     <value>erneut versuchen</value>
@@ -225,13 +238,19 @@
     <value>Wähle das Aussehen der Startseite.</value>
   </data>
   <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro – wie WhatsApp für Windows Phone</value>
+    <value>Metro</value>
+  </data>
+  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
+    <value>Die Startseite wie bei WhatsApp für Windows Phone.</value>
   </data>
   <data name="SupSetupStyleNote" xml:space="preserve">
     <value>Du kannst es später in den Einstellungen ändern.</value>
   </data>
   <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune – großer Titel wie beim Zune HD</value>
+    <value>Zune</value>
+  </data>
+  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
+    <value>Ein großer „Sup“-Titel über den Registerkarten, wie beim Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup kann keine Nachrichten speichern. Starte die App neu.</value>
