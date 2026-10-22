@@ -27,6 +27,10 @@
             <TextBlock x:Name="StateText"
                        Style="{ThemeResource BodyTextBlockStyle}"
                        Margin="0,12,0,0"/>
+            <!-- phase 1 check, replaced by SetupPage in phase 2 -->
+            <Button x:Name="LoginButton"
+                    Click="OnLoginClick"
+                    Margin="0,24,0,0"/>
             <Button x:Name="SelfTestButton"
                     Click="OnSelfTestClick"
                     Margin="0,24,0,0"/>

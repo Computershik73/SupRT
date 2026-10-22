@@ -7,8 +7,8 @@
 // UI thread only, every member: CoreLink delivers on the UI thread, so there
 // is no lock here, and none may be added.
 //
-// Skeleton: Hello, State, the lifecycle frames (SetForeground, Suspend,
-// Resume) and SelfTest. Commands come with their features.
+// Skeleton: Hello, State, Login, the lifecycle frames (SetForeground,
+// Suspend, Resume) and SelfTest. Commands come with their features.
 //
 
 #pragma once
@@ -31,6 +31,9 @@ namespace Sup
 			explicit ControlClient(CoreLink &link);
 
 			void Hello();
+			// Connect to WhatsApp (QR flow when not paired); the answer is not
+			// waited for - the State that follows says how it goes.
+			void Login();
 			void SetForeground(bool on);
 			void Suspend();
 			void Resume();

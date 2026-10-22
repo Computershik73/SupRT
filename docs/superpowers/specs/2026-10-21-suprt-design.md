@@ -147,13 +147,17 @@ SupRT/
                               (C++11, без зависимостей; компилируют обе стороны)
     qr/                       qrcodegen (C): строка State.qr → матрица модулей
     sup_core.h                C ABI ядра (§5.3)
-  SupCore/                    ядро: CMakeLists.txt, build.cmd, SupCore.def, sqlite3.def
-    api.cpp                   экспорт C ABI
-    host/                     CoreHost, Dispatcher
-    common/                   db/ (Db, Stmt, Transaction), threading/ (BlockingQueue,
-                              Lane, JobToken), log/, paths
-    session/ auth/ ingest/ store/ chat/ ops/ notify/   — из Sup, те же имена
-    out/<arch>/               SupCore.dll, sqlite3.dll, *.lib (import), *.pdb
+  SupCore/                    ядро: CMakeLists.txt, build.cmd (import-библиотеки —
+                              llvm-dlltool из .def, который пишет lld)
+    api.cpp                   экспорт C ABI (одно ядро на процесс)
+    host/                     CoreHost (Daemon Sup + серверная половина
+                              ControlServer), Dispatcher, SelfTest
+    common/                   src/common Sup без wire: db/ (Db, Stmt, Transaction,
+                              display), threading/ (BlockingQueue, job, thread), log/, paths
+    session/ auth/ ingest/ store/ chat/ ops/ notify/   — src/core Sup, те же имена
+                              (ops/ — Lane); всё, кроме api.cpp, — статическая
+                              библиотека supcore: её линкуют SupCore.dll и хост-тесты
+    out/<arch>/<config>/      SupCore.dll, sqlite3.dll, *.lib (import), cacert.pem
   deps/                       подмодули: baileys-cpp (master), protobuf (21.12),
                               zlib (1.3.1); sqlite/ — амальгама (вендорная)
   build/toolchain/            llvm-mingw-armv7.cmake, llvm-mingw-i686.cmake,
@@ -776,7 +780,9 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
    приложения; один вызов из `lib/appimports` в `Platform/` проходит из
    AppContainer; `check_imports` в сборке для всех трёх образов.
 1. **Ядро.** Перенос Sup `common`/`core`/`daemon` в `SupCore`, `Shared/wire`,
-   C ABI, хост-тесты зелёные.
+   C ABI, хост-тесты зелёные. *Код и хост-тесты — 2026-10-22 (116 тестов,
+   `check_imports` зелёный для ARM и x86); проверка на эмуляторе и телефоне
+   кнопкой «Log in» MainPage — за человеком.*
 2. **Мастер, локализация, вход.** `SetupPage`, `NoiseBackground`, `FlowButton`,
    `SupTitle`, `Localizer`, пять языков; QR и код привязки до `Open`.
 3. **Главная.** `ChatListModel`, `Reader`, `ZuneMainView`, `MetroMainView`,

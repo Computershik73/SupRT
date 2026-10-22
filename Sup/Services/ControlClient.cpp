@@ -21,6 +21,11 @@ void ControlClient::Hello()
 	_link.Post(wire::encode(_helloReqId, wire::Hello()));
 }
 
+void ControlClient::Login()
+{
+	Send(wire::Login());
+}
+
 void ControlClient::SetForeground(bool on)
 {
 	wire::SetForeground m;

@@ -123,6 +123,9 @@
   <data name="SupCoreStarting" xml:space="preserve">
     <value>starting the core...</value>
   </data>
+  <data name="SupLogin" xml:space="preserve">
+    <value>Log in</value>
+  </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Self-test</value>
   </data>

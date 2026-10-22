@@ -15,8 +15,11 @@ It is the source of truth; when code and spec disagree, fix one of them in the s
 
 **Status:** phase 0 done (spec §16.1): on the phone and the emulator the core and sqlite3.dll load,
 and libc++ exceptions, threads, BCrypt, Winsock, mbedTLS and lib/appimports work from the app's
-sandbox — MainPage's Self-test button (wire `SelfTest`) re-checks it all. Nothing of Sup's logic
-is ported yet. Next: phase 1 (the core).
+sandbox — MainPage's Self-test button (wire `SelfTest`) re-checks it all. Phase 1 (the core):
+Sup's `common`, `core` and daemon are ported (`SupCore/host/CoreHost` is Sup's Daemon behind the
+C ABI), the whole of protocol v14 is in `Shared/wire`, and Sup's tests pass on the host
+(`tests/build.cmd`); MainPage's Log in button (temporary, until SetupPage) is the device check,
+still to be run on the emulator and the phone. Next: phase 2 (setup wizard, localization, login).
 
 ## Build
 
@@ -49,7 +52,11 @@ tests/build.cmd
 
 - **`Sup.exe`** — the app: MSVC 2013, `v120_wp81`, C++/CX + XAML. Pages, models, platform services.
 - **`SupCore.dll`** — the core: llvm-mingw (armv7 / i686, msvcrt, `-static`), C++20. baileys-cpp +
-  Sup's `common`/`core`/`daemon` logic, same file and class names as Sup.
+  Sup's `common`/`core`/`daemon` logic, same file and class names as Sup: `SupCore/common/` is
+  Sup's `src/common` without `wire`, `SupCore/<module>/` (`session`, `auth`, `ingest`, `store`,
+  `chat`, `ops`, `notify`) is Sup's `src/core`, `SupCore/host/` is its daemon (`CoreHost`,
+  `Dispatcher`). Include roots are Sup's (`common/`, `SupCore/`, `Shared/`). Everything but
+  `api.cpp` is the static library `supcore`, linked by `SupCore.dll` and by the host tests.
 - **`sqlite3.dll`** — one SQLite per process, built like the core.
 - The seam is **Sup's control protocol** (`Shared/wire`: frames `Hello`, `Reply`, `State`,
   `Changed`, commands) passed through a tiny C ABI (`Shared/sup_core.h`). The core is the only
