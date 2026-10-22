@@ -71,6 +71,9 @@ add_library(supcore STATIC
   auth/authstore.cpp
   ops/lane.cpp
   ingest/ingest.cpp
+  session/heartbeat.cpp
+  session/policy.cpp
+  session/session.cpp
   store/records.cpp
   store/schema.cpp
   store/writer.cpp
