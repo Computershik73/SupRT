@@ -9,7 +9,7 @@ using namespace Sup::Services;
 namespace wire = sup::wire;
 
 ControlClient::ControlClient(CoreLink &link)
-	: _link(link), _nextReqId(0), _helloReqId(0), _selfTestReqId(0), _ready(false)
+	: _link(link), _nextReqId(0), _helloReqId(0), _selfTestReqId(0), _nextSubscription(0), _ready(false)
 {
 	_link.SetSink([this](const std::string &bytes) { OnBytes(bytes); });
 }
@@ -58,6 +58,45 @@ void ControlClient::SelfTest(std::function<void(const std::string &report)> done
 	_selfTestReqId = NextReqId();
 	_selfTestDone = done;
 	_link.Post(wire::encode(_selfTestReqId, wire::SelfTest()));
+}
+
+void ControlClient::RequestPairingCode(const std::string &phone, std::function<void(const wire::Reply &)> done)
+{
+	wire::RequestPairingCode m;
+	m.phone = phone;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
+void ControlClient::NetworkChanged(bool up)
+{
+	wire::NetworkChanged m;
+	m.up = up;
+	Send(m);
+}
+
+void ControlClient::Request(const std::string &frame, uint32_t reqId, std::function<void(const wire::Reply &)> done)
+{
+	_pending[reqId] = done;
+	_link.Post(frame);
+}
+
+int ControlClient::Subscribe(std::function<void()> fn)
+{
+	_subscribers.push_back(std::make_pair(++_nextSubscription, fn));
+	return _nextSubscription;
+}
+
+void ControlClient::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _subscribers.size(); ++i)
+	{
+		if (_subscribers[i].first == id)
+		{
+			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
 }
 
 void ControlClient::FinishSelfTest(const std::string &report)
@@ -124,6 +163,19 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			{
 				FinishSelfTest("core: " + reply.error + "\n");
 			}
+			else
+			{
+				auto it = _pending.find(frame.reqId);
+				if (it != _pending.end())
+				{
+					std::function<void(const wire::Reply &)> done = it->second;
+					_pending.erase(it);  // before the call: done may send the next request
+					if (done)
+					{
+						done(reply);
+					}
+				}
+			}
 			break;
 		}
 	case wire::Type::SelfTestReport:
@@ -145,8 +197,10 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 
 void ControlClient::Notify()
 {
-	if (StateChanged)
+	// A copy: a subscriber may unsubscribe (or subscribe) from inside.
+	std::vector<std::pair<int, std::function<void()> > > subscribers = _subscribers;
+	for (size_t i = 0; i < subscribers.size(); ++i)
 	{
-		StateChanged();
+		subscribers[i].second();
 	}
 }

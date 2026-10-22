@@ -7,8 +7,9 @@
 // UI thread only, every member: CoreLink delivers on the UI thread, so there
 // is no lock here, and none may be added.
 //
-// Skeleton: Hello, State, Login, the lifecycle frames (SetForeground,
-// Suspend, Resume) and SelfTest. Commands come with their features.
+// So far: Hello, State, Login, RequestPairingCode, NetworkChanged, the
+// lifecycle frames (SetForeground, Suspend, Resume) and SelfTest. Commands
+// come with their features.
 //
 
 #pragma once
@@ -16,7 +17,10 @@
 #include <stdint.h>
 
 #include <functional>
+#include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "Services\CoreLink.h"
 #include "wire\protocol.h"
@@ -42,6 +46,15 @@ namespace Sup
 			// refused it or is not ready. One at a time: a second call while one
 			// runs gets "core: self-test running\n" at once.
 			void SelfTest(std::function<void(const std::string &report)> done);
+			// Login by a code typed on the phone instead of the QR; done gets the
+			// core's Reply (the code itself comes in State.pairingCode).
+			void RequestPairingCode(const std::string &phone, std::function<void(const sup::wire::Reply &)> done);
+			void NetworkChanged(bool up);
+
+			// A frame whose Reply goes to done (once, on the UI thread). reqId: the
+			// frame's, from NextReqId.
+			void Request(const std::string &frame, uint32_t reqId, std::function<void(const sup::wire::Reply &)> done);
+			uint32_t NextReqId();
 
 			// Hello answered with ok: the core and the UI agree on protocol and schema.
 			bool IsReady() const { return _ready; }
@@ -50,8 +63,11 @@ namespace Sup
 			const std::string &Failure() const { return _failure; }
 			void Fail(const std::string &why);
 
-			// UI thread; after every State, and on Failure.
-			std::function<void()> StateChanged;
+			// fn runs after every State and on Failure, until unsubscribed. A page
+			// subscribes in OnNavigatedTo and unsubscribes in OnNavigatedFrom; a
+			// subscriber may unsubscribe from inside fn.
+			int Subscribe(std::function<void()> fn);
+			void Unsubscribe(int id);
 
 		private:
 			ControlClient(const ControlClient &);
@@ -61,7 +77,6 @@ namespace Sup
 			{
 				_link.Post(sup::wire::encode(NextReqId(), message));
 			}
-			uint32_t NextReqId();
 			void OnBytes(const std::string &bytes);
 			void OnFrame(const sup::wire::Frame &frame);
 			void Notify();
@@ -75,6 +90,9 @@ namespace Sup
 			uint32_t _helloReqId;
 			uint32_t _selfTestReqId;  // 0: none running
 			std::function<void(const std::string &)> _selfTestDone;
+			std::map<uint32_t, std::function<void(const sup::wire::Reply &)> > _pending;
+			std::vector<std::pair<int, std::function<void()> > > _subscribers;
+			int _nextSubscription;
 			bool _ready;
 		};
 	}

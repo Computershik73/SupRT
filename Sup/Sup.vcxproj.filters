@@ -64,6 +64,7 @@
     <ClCompile Include="Controls\SupTitle.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -99,6 +100,7 @@
     <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

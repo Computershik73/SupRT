@@ -33,6 +33,7 @@ namespace
 }
 
 MainPage::MainPage()
+	: _subscription(0)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
@@ -44,17 +45,18 @@ void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 	// Not a Loc.Key: ShowState overwrites this text.
 	CoreText->Text = AppHost::Current().Localizer().Get(L"SupCoreStarting");
 
-	// The handler holds the page; OnNavigatedFrom clears it, so AppHost never
-	// keeps a page alive past its time on screen.
+	// The subscription holds the page; OnNavigatedFrom ends it, so AppHost
+	// never keeps a page alive past its time on screen.
 	MainPage ^page = this;
-	AppHost::Current().Client().StateChanged = [page]() { page->ShowState(); };
+	_subscription = AppHost::Current().Client().Subscribe([page]() { page->ShowState(); });
 	ShowState();
 }
 
 void MainPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	(void) e;
-	AppHost::Current().Client().StateChanged = nullptr;
+	AppHost::Current().Client().Unsubscribe(_subscription);
+	_subscription = 0;
 }
 
 void MainPage::ShowState()

@@ -13,6 +13,7 @@
 #include "Services\ControlClient.h"
 #include "Services\InProcCoreLink.h"
 #include "Services\Localizer.h"
+#include "Services\NetworkMonitor.h"
 #include "Services\Settings.h"
 
 namespace Sup
@@ -30,6 +31,7 @@ namespace Sup
 			ControlClient &Client() { return _client; }
 			Services::Settings &Settings() { return _settings; }
 			Services::Localizer &Localizer() { return _localizer; }
+			NetworkMonitor &Network() { return _network; }
 
 			void Suspend();
 			void Resume();
@@ -43,6 +45,7 @@ namespace Sup
 
 			Services::Settings _settings;
 			Services::Localizer _localizer;  // in Settings' language from the start
+			NetworkMonitor _network;
 			InProcCoreLink _link;
 			ControlClient _client;  // after _link: it registers itself as the link's sink
 		};

@@ -29,6 +29,8 @@ namespace Sup
 			void OnLoginClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnSelfTestClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ShowSelfTest(const std::string &report);
+
+			int _subscription;  // ControlClient's, while on screen
 		};
 	}
 }

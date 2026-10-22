@@ -142,6 +142,7 @@
     <ClInclude Include="Controls\SupTitle.h" />
     <ClInclude Include="Controls\Motion.h" />
     <ClInclude Include="Controls\FlowButton.h" />
+    <ClInclude Include="Services\NetworkMonitor.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -217,6 +218,7 @@
     <ClCompile Include="Controls\SupTitle.cpp" />
     <ClCompile Include="Controls\Motion.cpp" />
     <ClCompile Include="Controls\FlowButton.cpp" />
+    <ClCompile Include="Services\NetworkMonitor.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->

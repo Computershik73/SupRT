@@ -23,6 +23,8 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	s_current = new AppHost(dispatcher);  // process lifetime: never deleted (see InProcCoreLink.h)
 
 	AppHost *host = s_current;
+	// Network back: the core reconnects at once instead of waiting out a backoff.
+	host->_network.Start([host](bool up) { host->_client.NetworkChanged(up); });
 	host->_client.Hello();  // queued until the core is open
 	host->_link.Open([host](int result)
 	{
@@ -39,7 +41,7 @@ AppHost &AppHost::Current()
 }
 
 AppHost::AppHost(CoreDispatcher^ dispatcher)
-	: _link(dispatcher), _client(_link)
+	: _network(dispatcher), _link(dispatcher), _client(_link)
 {
 	// The chosen language; before the wizard's first choice, the phone's own
 	// if Sup has it (not saved: the wizard saves what the person picks).
