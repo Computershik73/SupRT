@@ -207,9 +207,6 @@
   <data name="SupSetupPhoneNote" xml:space="preserve">
     <value>Mit Landesvorwahl. WhatsApp zeigt einen Code, den du auf dem Telefon eingibst.</value>
   </data>
-  <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>49 151 23456789</value>
-  </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR-Code</value>
   </data>

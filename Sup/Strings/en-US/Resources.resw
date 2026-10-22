@@ -5871,9 +5871,6 @@ Get it for free at {0}</value>
   <data name="SupSetupPhoneNote" xml:space="preserve">
     <value>With the country code. WhatsApp shows a code to enter on your phone.</value>
   </data>
-  <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>44 7700 900123</value>
-  </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR code</value>
   </data>

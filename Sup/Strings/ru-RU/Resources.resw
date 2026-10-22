@@ -207,9 +207,6 @@
   <data name="SupSetupPhoneNote" xml:space="preserve">
     <value>С кодом страны. WhatsApp покажет код, который нужно ввести на телефоне.</value>
   </data>
-  <data name="SupSetupPhonePlaceholder" xml:space="preserve">
-    <value>7 900 123-45-67</value>
-  </data>
   <data name="SupSetupQrHeader" xml:space="preserve">
     <value>QR-код</value>
   </data>

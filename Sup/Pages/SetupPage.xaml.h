@@ -32,6 +32,7 @@
 #include <string>
 
 #include "Pages\SetupPage.g.h"
+#include "Data\phoneformat.h"
 #include "Data\setupflow.h"
 
 namespace Sup
@@ -60,6 +61,9 @@ namespace Sup
 			void Enter(int direction, double delay, double duration);
 			void ShowCode(const std::string &code);
 			void ShowStyleAbout();
+			std::string PhoneRegion();
+			void ShowPhone();
+			void ShowGhost(const sup::data::PhoneEntry &entry);
 			void EnterLoginStep();
 			void OnState();
 			void OnNetwork(bool up);
@@ -93,6 +97,9 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's template part "Header"
 			std::string _qrDrawn;
 			std::string _codeShown;
+			std::string _phoneText;  // the field as last formatted
+			bool _formattingPhone;
+			Windows::UI::Xaml::Controls::TextBlock^ _ghost;
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

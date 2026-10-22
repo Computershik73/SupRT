@@ -10,6 +10,7 @@
 
 #include "Controls\Motion.h"
 #include "Data\languages.h"
+#include "Data\phoneformat.h"
 #include "Data\qr.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -65,7 +66,7 @@ namespace
 
 SetupPage::SetupPage()
 	: _subscription(0), _networkListener(0), _started(false), _shown(false), _busy(false), _finishing(false),
-	  _step(0), _resumeStep(0)
+	  _step(0), _resumeStep(0), _formattingPhone(false)
 {
 	InitializeComponent();
 	// Each step slides by a transform of its own: two are on screen while one
@@ -111,6 +112,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
 	ShowStyleAbout();
 	Title->SetSmall(StyleBox->SelectedIndex == 1, false);
+	ShowPhone();
 	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
 	_flow.onState(host.Client().CurrentState());
 }
@@ -615,17 +617,73 @@ void SetupPage::ShowStyleAbout()
 	Loc::SetKey(StyleAbout, StyleBox->SelectedIndex == 1 ? L"SupSetupStyleMetroAbout" : L"SupSetupStyleZuneAbout");
 }
 
+// As typed, the number is written as the country of its calling code
+// writes it (Data/phoneformat), the caret on the same digit; a deleted
+// separator takes the digit before it.
 void SetupPage::OnPhoneChanged(Object^ sender, TextChangedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	String^ text = PhoneBox->Text;
-	int digits = 0;
-	for (unsigned i = 0; i < text->Length(); ++i)
+	if (_formattingPhone)
 	{
-		digits += text->Data()[i] >= L'0' && text->Data()[i] <= L'9' ? 1 : 0;
+		return;  // our own reformat
 	}
-	GetCodeButton->IsEnabled = digits >= kPhoneDigits;
+	const std::string typed = Utf8(PhoneBox->Text);
+	size_t caret = size_t(PhoneBox->SelectionStart);
+	const std::string digits = sup::data::phoneDigitsAfterEdit(_phoneText, typed, &caret);
+	const sup::data::PhoneEntry entry = sup::data::formatPhone(digits, PhoneRegion());
+	if (entry.text != typed)
+	{
+		_formattingPhone = true;
+		PhoneBox->Text = Utf16(entry.text);
+		PhoneBox->SelectionStart = int(sup::data::caretAfterDigits(entry.text, caret));
+		_formattingPhone = false;
+	}
+	_phoneText = entry.text;
+	ShowGhost(entry);
+	GetCodeButton->IsEnabled = int(digits.size()) >= kPhoneDigits;
+}
+
+// The language's country: the example in the placeholder, and the ghost
+// while no other country's code is typed.
+std::string SetupPage::PhoneRegion()
+{
+	return sup::data::regionOfTag(Utf8(AppHost::Current().Localizer().Language()));
+}
+
+void SetupPage::ShowPhone()
+{
+	PhoneBox->PlaceholderText = Utf16(sup::data::phoneExample(PhoneRegion()));
+	ShowGhost(sup::data::formatPhone(_phoneText, PhoneRegion()));
+}
+
+// The template part PART_Ghost (Themes/Sup.xaml SupPhoneTextBoxStyle): the
+// text typed, transparent, to stand exactly where the field's own is, then
+// the rest of the example.
+void SetupPage::ShowGhost(const sup::data::PhoneEntry &entry)
+{
+	if (_ghost == nullptr)
+	{
+		PhoneBox->ApplyTemplate();  // the step may not have been shown yet
+		_ghost = dynamic_cast<TextBlock^>(SupTitle::TemplatePart(PhoneBox, L"PART_Ghost"));
+		if (_ghost == nullptr)
+		{
+			return;
+		}
+	}
+	_ghost->Inlines->Clear();
+	if (entry.text.empty())
+	{
+		return;  // the placeholder's turn
+	}
+	auto typed = ref new Windows::UI::Xaml::Documents::Run();
+	typed->Text = Utf16(entry.text);
+	typed->Foreground = ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+	auto rest = ref new Windows::UI::Xaml::Documents::Run();
+	rest->Text = Utf16(entry.ghost);
+	rest->Foreground = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+	_ghost->Inlines->Append(typed);
+	_ghost->Inlines->Append(rest);
 }
 
 void SetupPage::OnRetry(Object^ sender, RoutedEventArgs^ e)
@@ -662,5 +720,6 @@ void SetupPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
 	{
 		localizer.SetLanguage(tag);  // every Loc.Key at once
 		Render();                    // the status line is set from code
+		ShowPhone();                 // the new language's country
 	}
 }

@@ -12,6 +12,7 @@
 
 #include "Data/languages.h"
 #include "Data/noisemath.h"
+#include "Data/phoneformat.h"
 #include "Data/qr.h"
 #include "Data/setupflow.h"
 #include "Data/titlefit.h"
@@ -319,4 +320,65 @@ TEST(Title, WarpDrawsOneBoxOverAnother)
     EXPECT_DOUBLE_EQ(same.dy, 0);
     const TitleBox none = { 5, 5, 0 };            // not laid out yet: no scale to infinity
     EXPECT_DOUBLE_EQ(titleWarp(none, big).scale, 1);
+}
+
+TEST(Phone, ExampleOfTheLanguagesCountry)
+{
+    EXPECT_EQ(regionOfTag("ru-RU"), "RU");
+    EXPECT_EQ(regionOfTag("en-US"), "US");
+    EXPECT_EQ(regionOfTag("tr"), "");
+    EXPECT_EQ(phoneExample("RU"), "7 912 345-67-89");
+    EXPECT_EQ(phoneExample("US"), "1 201-555-0123");
+    EXPECT_EQ(phoneExample("DE"), "49 1512 3456789");
+    EXPECT_EQ(phoneExample("XX"), "");
+}
+
+TEST(Phone, GroupsAsTheCountryWritesIt)
+{
+    EXPECT_EQ(formatPhone("79001234567", "RU").text, "7 900 123-45-67");
+    EXPECT_EQ(formatPhone("79001234567", "RU").ghost, "");
+    EXPECT_EQ(formatPhone("12015550123", "RU").text, "1 201-555-0123");    // the code typed decides
+    EXPECT_EQ(formatPhone("447400123456", "RU").text, "44 7400 123456");
+    EXPECT_EQ(formatPhone("+7 (900) 12", "RU").text, "7 900 12");          // only digits count
+    EXPECT_EQ(formatPhone("", "RU").text, "");
+    EXPECT_EQ(formatPhone("", "RU").ghost, "");                             // the placeholder's turn
+}
+
+TEST(Phone, GhostIsTheRestOfTheExample)
+{
+    EXPECT_EQ(formatPhone("7", "RU").ghost, " 912 345-67-89");
+    EXPECT_EQ(formatPhone("7900", "RU").text, "7 900");
+    EXPECT_EQ(formatPhone("7900", "RU").ghost, " 345-67-89");
+    EXPECT_EQ(formatPhone("4", "RU").ghost, "");                 // 4x: no country yet
+    EXPECT_EQ(formatPhone("44", "RU").ghost, " 7400 123456");    // another country's example
+    EXPECT_EQ(formatPhone("9", "TR").ghost, "0 501 234 56 78");  // the default's code, half typed
+}
+
+TEST(Phone, LongerThanTheExample)
+{
+    EXPECT_EQ(formatPhone("790012345678", "RU").text, "7 900 123-45-678");  // the rest joins the last group
+    EXPECT_EQ(formatPhone("790012345678", "RU").ghost, "");
+    EXPECT_EQ(formatPhone("7900123456789012345", "RU").text, "7 900 123-45-678901");  // E.164: 15 digits
+}
+
+TEST(Phone, CaretFollowsTheDigits)
+{
+    EXPECT_EQ(digitsBefore("7 900 12", 4), 3u);
+    EXPECT_EQ(caretAfterDigits("7 900 123", 0), 0u);
+    EXPECT_EQ(caretAfterDigits("7 900 123", 1), 1u);
+    EXPECT_EQ(caretAfterDigits("7 900 123", 2), 3u);   // after the 9, the space passed
+    EXPECT_EQ(caretAfterDigits("7 900 123", 99), 9u);  // the end
+}
+
+TEST(Phone, BackspaceOverASeparatorTakesTheDigitBeforeIt)
+{
+    size_t caret = 1;  // "7 |900" -> backspace -> "7|900"
+    EXPECT_EQ(phoneDigitsAfterEdit("7 900", "7900", &caret), "900");
+    EXPECT_EQ(caret, 0u);
+    caret = 4;         // a digit deleted: as it is
+    EXPECT_EQ(phoneDigitsAfterEdit("7 9001", "7 901", &caret), "7901");
+    EXPECT_EQ(caret, 3u);
+    caret = 5;         // typed: as it is
+    EXPECT_EQ(phoneDigitsAfterEdit("7 90", "7 901", &caret), "7901");
+    EXPECT_EQ(caret, 4u);
 }

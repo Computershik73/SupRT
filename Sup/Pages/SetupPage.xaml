@@ -169,7 +169,7 @@
                                 <StackPanel x:Name="NumberEntry">
                                     <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="SupSetupPhoneLabel"/>
                                     <TextBox x:Name="PhoneBox" Style="{StaticResource SupPhoneTextBoxStyle}" Margin="19,4,19,0"
-                                             InputScope="TelephoneNumber" c:Loc.Key="SupSetupPhonePlaceholder" TextChanged="OnPhoneChanged"/>
+                                             InputScope="TelephoneNumber" TextChanged="OnPhoneChanged"/>
                                     <TextBlock Style="{StaticResource SupCaptionTextStyle}" Margin="19,12,19,0" c:Loc.Key="SupSetupPhoneNote"/>
                                     <c:FlowButton x:Name="GetCodeButton" Margin="0,20,0,0" IsEnabled="False"
                                                   c:Loc.Key="SupSetupGetCode" Click="OnGetCode">

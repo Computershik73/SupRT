@@ -160,6 +160,8 @@
     <ClInclude Include="Services\Settings.h" />
     <ClInclude Include="Controls\Loc.h" />
     <ClInclude Include="Data\noisemath.h" />
+    <ClInclude Include="Data\phoneformat.h" />
+    <None Include="Data\phoneformats.inc" />
     <ClInclude Include="Services\SrwLock.h" />
     <ClInclude Include="Controls\NoiseRenderer.h" />
     <ClInclude Include="Controls\NoiseBackground.h" />
@@ -260,6 +262,11 @@
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->
   <ItemGroup>
     <ClCompile Include="Data\utf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\phoneformat.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
