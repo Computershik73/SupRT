@@ -303,3 +303,20 @@ TEST(Title, HiddenAboveTheScreen)
     EXPECT_DOUBLE_EQ(titleHidden(200, 300), 134);  // 200 + 0.08*300 - 90
     EXPECT_DOUBLE_EQ(titleHidden(50, 100), 0);     // all of it fits in the visible 90
 }
+
+TEST(Title, WarpDrawsOneBoxOverAnother)
+{
+    // Laid out small at (19, 38), cap height 15; drawn where the big one was.
+    const TitleBox small = { 19, 38, 15 };
+    const TitleBox big = { 0, -40, 120 };
+    const TitleWarp w = titleWarp(small, big);
+    EXPECT_DOUBLE_EQ(w.scale, 8);
+    EXPECT_DOUBLE_EQ(w.dx, -19);
+    EXPECT_DOUBLE_EQ(w.dy, -78);
+    const TitleWarp same = titleWarp(big, big);  // in place: no change
+    EXPECT_DOUBLE_EQ(same.scale, 1);
+    EXPECT_DOUBLE_EQ(same.dx, 0);
+    EXPECT_DOUBLE_EQ(same.dy, 0);
+    const TitleBox none = { 5, 5, 0 };            // not laid out yet: no scale to infinity
+    EXPECT_DOUBLE_EQ(titleWarp(none, big).scale, 1);
+}

@@ -9,11 +9,19 @@
     <Style TargetType="c:SupTitle">
         <Setter Property="Template">
             <Setter.Value>
+                <!-- Both styles' texts; SupTitle::Layout gives the hidden one no room. -->
                 <ControlTemplate TargetType="c:SupTitle">
-                    <TextBlock x:Name="PART_Text" Text="Sup"
-                               FontFamily="Segoe WP Light" FontWeight="Light" FontSize="100"
-                               TextLineBounds="Tight" OpticalMarginAlignment="TrimSideBearings"
-                               TextWrapping="NoWrap" HorizontalAlignment="Left"/>
+                    <Grid>
+                        <TextBlock x:Name="PART_Text" Text="Sup"
+                                   FontFamily="Segoe WP Light" FontWeight="Light" FontSize="100"
+                                   TextLineBounds="Tight" OpticalMarginAlignment="TrimSideBearings"
+                                   TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="PART_Small" Text="SUP" Opacity="0"
+                                   FontFamily="{ThemeResource PhoneFontFamilyNormal}" FontWeight="SemiBold"
+                                   FontSize="{ThemeResource TextStyleLargeFontSize}"
+                                   TextLineBounds="Tight" TextWrapping="NoWrap"
+                                   HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

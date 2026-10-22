@@ -110,6 +110,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
 	ShowStyleAbout();
+	Title->SetSmall(StyleBox->SelectedIndex == 1, false);
 	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
 	_flow.onState(host.Client().CurrentState());
 }
@@ -604,6 +605,9 @@ void SetupPage::OnStyleChanged(Object^ sender, SelectionChangedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	ShowStyleAbout();
+	// The title takes the chosen style at once (Metro: the small "SUP"), the
+	// steps moving into the room it gives.
+	Title->SetSmall(StyleBox->SelectedIndex == 1, _shown);
 }
 
 void SetupPage::ShowStyleAbout()

@@ -22,4 +22,21 @@ double titleFontSize(double width, double widthAt100);
 // the visible strip; 0 when it all fits.
 double titleHidden(double lineHeight, double fontSize);
 
+// The Zune <-> Metro morph of the title (SupTitle::SetSmall): each of the two
+// texts is laid out in its final place and drawn, by a RenderTransform, over
+// where the other one stands. A box is a text's top-left and its cap height
+// (TextLineBounds Tight: capitals' top to baseline), so the letters, not the
+// line spacing, meet.
+struct TitleBox
+{
+    double x, y, height;
+};
+// Scale about the top-left, then the shift: what draws a text laid out at
+// `natural` over `target`. Scale 1 while `natural` has no height yet.
+struct TitleWarp
+{
+    double scale, dx, dy;
+};
+TitleWarp titleWarp(const TitleBox &natural, const TitleBox &target);
+
 }} // namespace sup::data
