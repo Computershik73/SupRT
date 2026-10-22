@@ -37,6 +37,33 @@ MainPage::MainPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
+	// The subscription holds the page while it is on screen, Loaded to
+	// Unloaded - not OnNavigatedTo/From: the frame calls OnNavigatedFrom at
+	// every suspension (GetNavigationState) and no OnNavigatedTo follows on
+	// resume, so the page would hear the core no more. AppHost never keeps a
+	// page alive past its time on screen.
+	WeakReference weak(this);
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		MainPage^ page = weak.Resolve<MainPage>();
+		if (page == nullptr)
+		{
+			return;
+		}
+		if (page->_subscription == 0)
+		{
+			page->_subscription = AppHost::Current().Client().Subscribe([page]() { page->ShowState(); });
+		}
+		page->ShowState();
+	});
+	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (MainPage^ page = weak.Resolve<MainPage>())
+		{
+			AppHost::Current().Client().Unsubscribe(page->_subscription);
+			page->_subscription = 0;
+		}
+	});
 }
 
 void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -44,19 +71,6 @@ void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 	(void) e;
 	// Not a Loc.Key: ShowState overwrites this text.
 	CoreText->Text = AppHost::Current().Localizer().Get(L"SupCoreStarting");
-
-	// The subscription holds the page; OnNavigatedFrom ends it, so AppHost
-	// never keeps a page alive past its time on screen.
-	MainPage ^page = this;
-	_subscription = AppHost::Current().Client().Subscribe([page]() { page->ShowState(); });
-	ShowState();
-}
-
-void MainPage::OnNavigatedFrom(NavigationEventArgs^ e)
-{
-	(void) e;
-	AppHost::Current().Client().Unsubscribe(_subscription);
-	_subscription = 0;
 }
 
 void MainPage::ShowState()

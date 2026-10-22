@@ -86,6 +86,13 @@ SetupPage::SetupPage()
 			self->OnLoaded();
 		}
 	});
+	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (SetupPage^ self = weak.Resolve<SetupPage>())
+		{
+			self->Detach();
+		}
+	});
 	Wizard->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
 	{
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
@@ -104,7 +111,22 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
 	ShowStyleAbout();
 	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
+	_flow.onState(host.Client().CurrentState());
+}
 
+// On screen: the core's state, the network and the back key are heard, the
+// status bar is away. From Loaded to Unloaded, not OnNavigatedTo/From:
+// Frame::GetNavigationState (SuspensionManager::SaveAsync, at every
+// suspension) calls OnNavigatedFrom and nothing calls OnNavigatedTo on
+// resume - the status bar came back over a black strip and the page heard
+// the core no more.
+void SetupPage::Attach()
+{
+	if (_subscription != 0)
+	{
+		return;
+	}
+	AppHost &host = AppHost::Current();
 	WeakReference weak(this);
 	_subscription = host.Client().Subscribe([weak]()
 	{
@@ -127,12 +149,25 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 			self->OnBackPressed(args);
 		}
 	});
-	_flow.onState(host.Client().CurrentState());
+	concurrency::create_task(StatusBar::GetForCurrentView()->HideAsync()).then([](concurrency::task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+		}
+	});
+	OnState();  // what changed while away
 }
 
-void SetupPage::OnNavigatedFrom(NavigationEventArgs^ e)
+void SetupPage::Detach()
 {
-	(void) e;
+	if (_subscription == 0)
+	{
+		return;
+	}
 	AppHost &host = AppHost::Current();
 	host.Client().Unsubscribe(_subscription);
 	host.Network().Unsubscribe(_networkListener);
@@ -154,6 +189,7 @@ void SetupPage::OnNavigatedFrom(NavigationEventArgs^ e)
 void SetupPage::OnLoaded()
 {
 	Title->Fit(Wizard);
+	Attach();
 	if (_started)
 	{
 		return;
@@ -166,16 +202,6 @@ void SetupPage::OnLoaded()
 	{
 		_header->Opacity = 0;
 	}
-	concurrency::create_task(StatusBar::GetForCurrentView()->HideAsync()).then([](concurrency::task<void> t)
-	{
-		try
-		{
-			t.get();
-		}
-		catch (Exception^)
-		{
-		}
-	});
 	auto board = ref new Storyboard();
 	Motion::AddFlyIn(board, Title, ShiftX(), 0);
 	board->Begin();

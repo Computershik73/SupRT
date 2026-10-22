@@ -20,7 +20,10 @@
 // fade until the reveal; "Sup" in the pivot's title stays visible and flies in.
 //
 // UI thread only. Timers, storyboards and replies hold the page weakly; the
-// core's state and network subscriptions end in OnNavigatedFrom.
+// core's state, network and back key subscriptions live from Loaded to
+// Unloaded (Attach / Detach), not OnNavigatedTo/From: the frame calls
+// OnNavigatedFrom at every suspension (GetNavigationState) and no
+// OnNavigatedTo follows on resume.
 //
 
 #pragma once
@@ -42,10 +45,11 @@ namespace Sup
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
 		private:
 			void OnLoaded();
+			void Attach();
+			void Detach();
 			void Check(bool retry);
 			void AfterCheck(bool up, bool retry);
 			void GoTo(int index);
