@@ -5835,9 +5835,6 @@ Get it for free at {0}</value>
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Waiting for network…</value>
   </data>
-  <data name="SupPreviewPoll" xml:space="preserve">
-    <value>Poll</value>
-  </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Self-test</value>
   </data>

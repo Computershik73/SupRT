@@ -5835,9 +5835,6 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Ожидание сети…</value>
   </data>
-  <data name="SupPreviewPoll" xml:space="preserve">
-    <value>Опрос</value>
-  </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Самопроверка</value>
   </data>

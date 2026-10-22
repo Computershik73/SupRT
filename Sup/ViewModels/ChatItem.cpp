@@ -50,14 +50,9 @@ bool ChatItem::MakeTexts()
 	Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
 	Sup::Services::Localizer &loc = host.Localizer();
 
-	// WhatsApp's preview: a key in the language of the moment, then the data.
+	// WhatsApp's preview: a word in the language of the moment, or the data.
 	const sup::data::Preview p = previewOf(_row);
-	String^ preview = Str(p.text);
-	if (p.key != nullptr)
-	{
-		String^ word = loc.Get(Str(p.key));
-		preview = p.text.empty() ? word : word + L" " + preview;
-	}
+	String^ preview = p.key != nullptr ? loc.Get(Str(p.key)) : Str(p.text);
 
 	// WhatsApp's ShowSender: a group's message from someone else, "Name: ";
 	// ours carry the ticks instead.

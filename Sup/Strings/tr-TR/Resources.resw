@@ -5837,9 +5837,6 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Ağ bekleniyor…</value>
   </data>
-  <data name="SupPreviewPoll" xml:space="preserve">
-    <value>Anket</value>
-  </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Kendini sına</value>
   </data>

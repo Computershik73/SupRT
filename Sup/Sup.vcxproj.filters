@@ -84,6 +84,7 @@
     <ClCompile Include="Views\TabHeader.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Data\wazoom.cpp"><Filter>Data</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -142,6 +143,7 @@
     <ClInclude Include="Views\TabHeader.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Data\wazoom.h"><Filter>Data</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

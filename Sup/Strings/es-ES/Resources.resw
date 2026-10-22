@@ -5835,9 +5835,6 @@ Obtenla gratis en {0}</value>
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Esperando la red…</value>
   </data>
-  <data name="SupPreviewPoll" xml:space="preserve">
-    <value>Encuesta</value>
-  </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Autoprueba</value>
   </data>

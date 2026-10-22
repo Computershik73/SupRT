@@ -4,66 +4,100 @@ namespace sup { namespace data {
 
 namespace {
 
-// The first line, at most 120 code points (counted by UTF-8 lead bytes, so a
-// character is never cut in two) - the core's display::preview limit.
-std::string firstLine(const std::string &s)
+const size_t kMaxPreviewUnits = 128;  // MessageExtensions.MaxPreviewLength (UTF-16 units)
+
+// Utils.TruncateAtIndex + NotificationString.ReplaceNewlines on UTF-8: count
+// UTF-16 units by lead bytes (a 4-byte sequence is a surrogate pair, two
+// units, kept whole or dropped whole), then '\n' and '\r' become spaces.
+std::string oneLine(const std::string &s)
 {
-    const size_t end = s.find('\n');
-    const size_t n = end == std::string::npos ? s.size() : end;
-    size_t points = 0, i = 0;
-    for (; i < n; ++i)
+    size_t units = 0, i = 0;
+    while (i < s.size())
     {
-        if ((static_cast<unsigned char>(s[i]) & 0xc0) != 0x80 && ++points > 120)
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        const size_t len = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+        const size_t width = len == 4 ? 2 : 1;
+        if (units + width > kMaxPreviewUnits)
             break;
+        units += width;
+        i += len;
     }
-    return s.substr(0, i);
+    std::string out = s.substr(0, i);
+    for (size_t k = 0; k < out.size(); ++k)
+    {
+        if (out[k] == '\n' || out[k] == '\r')
+            out[k] = ' ';
+    }
+    return out;
 }
 
-Preview keyed(const char *key, const std::string &text = std::string())
+Preview make(const char *key, const std::string &text, PreviewIcon icon)
 {
     Preview p;
     p.key = key;
     p.text = text;
+    p.icon = icon;
+    p.mic = MicColor::Subtle;
     return p;
 }
 
-// A caption or a name when there is one, else the type's word.
-Preview textOr(const std::string &text, const char *key)
+// The caption or name when there is one (MediaCaption, MediaName), else the type's word.
+Preview textOr(const std::string &text, const char *key, PreviewIcon icon)
 {
-    const std::string line = firstLine(text);
-    return line.empty() ? keyed(key) : keyed(nullptr, line);
+    return text.empty() ? make(key, std::string(), icon) : make(nullptr, oneLine(text), icon);
+}
+
+std::string two(int n)
+{
+    return (n < 10 ? "0" : "") + std::to_string(n);
 }
 
 } // namespace
 
+std::string formatDuration(int seconds)
+{
+    if (seconds < 0)
+        return std::string();
+    const int hours = seconds / 3600;
+    seconds %= 3600;
+    const int minutes = seconds / 60;
+    seconds %= 60;
+    if (hours > 0)
+        return std::to_string(hours) + ":" + two(minutes) + ":" + two(seconds);
+    return std::to_string(minutes) + ":" + two(seconds);
+}
+
 Preview previewOf(const ChatRow &r)
 {
     if (!r.hasLast)
-        return keyed(nullptr);
+        return make(nullptr, std::string(), PreviewIcon::None);
     if (r.lastFlags & kRevoked)
-        return keyed(r.lastFromMe ? "SentDeleted" : "ReceivedDeleted");
+        return make(r.lastFromMe ? "SentDeleted" : "ReceivedDeleted", std::string(), PreviewIcon::Revoked);
     switch (r.lastType)
     {
-    case MsgType::Text: return keyed(nullptr, firstLine(r.lastText));
-    case MsgType::Image: return textOr(r.lastText, "MediaImage");
-    case MsgType::Video: return textOr(r.lastText, (r.lastFlags & kGif) ? "MediaGif" : "MediaVideo");
-    case MsgType::Sticker: return textOr(r.lastText, "MediaSticker");
+    case MsgType::Text: return make(nullptr, oneLine(r.lastText), PreviewIcon::None);
+    case MsgType::Image: return textOr(r.lastText, "MediaImage", PreviewIcon::Picture);
+    case MsgType::Video:
+        return (r.lastFlags & kGif) ? textOr(r.lastText, "MediaGif", PreviewIcon::Gif)
+                                    : textOr(r.lastText, "MediaVideo", PreviewIcon::Video);
+    case MsgType::Sticker: return textOr(r.lastText, "MediaSticker", PreviewIcon::Sticker);
     case MsgType::Voice:
         {
-            if (r.lastDuration <= 0)
-                return keyed("MediaVoiceMessage");
-            // "m:ss" (DateTimeUtils.FormatDuration); not snprintf: MSVC 2013 has none.
-            const int s = r.lastDuration % 60;
-            return keyed("MediaVoiceMessage", std::to_string(r.lastDuration / 60) + (s < 10 ? ":0" : ":") + std::to_string(s));
+            Preview p = make(nullptr, formatDuration(r.lastDuration), PreviewIcon::Mic);
+            if (!r.lastFromMe)
+                p.mic = MicColor::Green;
+            else if (r.lastStatus == MsgStatus::Played)
+                p.mic = MicColor::Blue;  // IsPlayedByTarget
+            return p;
         }
-    case MsgType::Audio: return keyed("MediaAudio");
-    case MsgType::Contact: return textOr(r.lastText, "MediaContact");
-    case MsgType::Location: return textOr(r.lastText, "MediaLocation");
-    case MsgType::Document: return textOr(r.lastText, "AttachButtonDocument");
-    case MsgType::Poll: return textOr(r.lastText, "SupPreviewPoll");
+    case MsgType::Audio: return make("MediaAudio", std::string(), PreviewIcon::Audio);
+    case MsgType::Contact: return textOr(r.lastText, "MediaContact", PreviewIcon::Contact);
+    case MsgType::Location: return textOr(r.lastText, "MediaLocation", PreviewIcon::Location);
+    case MsgType::Document: return textOr(r.lastText, "AttachButtonDocument", PreviewIcon::Document);
+    case MsgType::Poll:
     case MsgType::Other: break;
     }
-    return keyed("UnsupportedMessage");
+    return make("UnsupportedMessage", std::string(), PreviewIcon::None);
 }
 
 }} // namespace sup::data

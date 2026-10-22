@@ -1,10 +1,18 @@
 #pragma once
 
-// The second line of a chat row: the last message as WhatsApp 2.18 put it
-// (MessageExtensions.GetPreviewText, spec §8.7), on Sup's message types. A
-// key, not a text: the words come from the Localizer on the UI thread, in the
-// language of the moment, so a language switch redraws the list without a
-// query. The rest - a caption, a duration - is data and stays as it is.
+// The second line of a chat row: the last message as WhatsApp 2.18 put it in
+// its chat list - MessageExtensions.GetPreviewText(oneLine: true) and
+// ChatItemViewModel's media icon (spec §8.7), on Sup's message types:
+// - the whole text, cut at 128 UTF-16 units (never between the halves of a
+//   surrogate pair) and its line breaks made spaces - not its first line;
+// - media: the caption or the name when there is one, else the type's word,
+//   and a small icon before it; a voice message is its duration alone beside
+//   a microphone (blue once ours was played, green when someone else's);
+// - what 2.18 could not show (polls came later, unknown types): "Unsupported
+//   message", no icon.
+// A key, not a text, for the words: they come from the Localizer on the UI
+// thread, in the language of the moment, so a language switch redraws the
+// list without a query.
 //
 // Plain C++11, no WinRT.
 
@@ -14,13 +22,24 @@
 
 namespace sup { namespace data {
 
-// Shown as key ? Get(key) + (text.empty() ? "" : " " + text) : text.
+// ChatItemViewModel.MediaIconSource: which icon stands before the preview.
+enum class PreviewIcon { None, Picture, Mic, Audio, Video, Contact, Location, Document, Gif, Sticker, Revoked };
+
+// The microphone's colour (InlineMicBlue / InlineMicGreen / InlineMicSubtle).
+enum class MicColor { Subtle, Green, Blue };
+
+// Shown as key ? Get(key) : text - one or the other, never both.
 struct Preview
 {
-    const char *key;   // a string resource key (WhatsApp's or Sup*), or nullptr
+    const char *key;   // a string resource key of WhatsApp's, or nullptr
     std::string text;
+    PreviewIcon icon;
+    MicColor mic;      // PreviewIcon::Mic only
 };
 
 Preview previewOf(const ChatRow &r);
+
+// "m:ss", "h:mm:ss" from an hour on (DateTimeUtils.FormatDuration); "" when < 0.
+std::string formatDuration(int seconds);
 
 }} // namespace sup::data

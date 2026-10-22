@@ -22,6 +22,7 @@
 #include "Data/rows.h"
 #include "Data/setupflow.h"
 #include "Data/titlefit.h"
+#include "Data/wazoom.h"
 #include "wire/protocol.h"
 
 using namespace sup::data;
@@ -431,55 +432,111 @@ TEST(Rows, PhoneTitle)
 
 TEST(Preview, Text)
 {
-    Preview p = previewOf(lastMessage(MsgType::Text, "a\nb"));
+    // GetPreviewText(oneLine): the whole text, line breaks as spaces...
+    Preview p = previewOf(lastMessage(MsgType::Text, "a\nb\r\nc"));
     EXPECT_EQ(p.key, nullptr);
-    EXPECT_EQ(p.text, "a");
+    EXPECT_EQ(p.text, "a b  c");
+    EXPECT_EQ(p.icon, PreviewIcon::None);
 
-    const std::string zhe = "\xD0\xB6";  // a two-byte letter
-    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(zhe, 130))).text, repeat(zhe, 120));
-    const std::string grin = "\xF0\x9F\x98\x80";  // a four-byte emoji: never cut in two
-    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(grin, 121))).text, repeat(grin, 120));
+    // ... cut at 128 UTF-16 units, never between a surrogate pair's halves.
+    const std::string zhe = "\xD0\xB6";  // one unit, two bytes
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(zhe, 130))).text, repeat(zhe, 128));
+    const std::string grin = "\xF0\x9F\x98\x80";  // two units (a surrogate pair), four bytes
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, repeat(grin, 70))).text, repeat(grin, 64));
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Text, "x" + repeat(grin, 70))).text, "x" + repeat(grin, 63));
 }
 
 TEST(Preview, Media)
 {
     Preview p = previewOf(lastMessage(MsgType::Image, ""));
     EXPECT_EQ(keyOf(p), "MediaImage");
-    EXPECT_EQ(p.text, "");
+    EXPECT_EQ(p.icon, PreviewIcon::Picture);
     p = previewOf(lastMessage(MsgType::Image, "cap\nx"));
     EXPECT_EQ(p.key, nullptr);
-    EXPECT_EQ(p.text, "cap");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Video, ""))), "MediaVideo");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Video, "", kGif))), "MediaGif");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Sticker, ""))), "MediaSticker");
-
-    p = previewOf(lastMessage(MsgType::Voice, "", 0, false, 75));
-    EXPECT_EQ(keyOf(p), "MediaVoiceMessage");
-    EXPECT_EQ(p.text, "1:15");
-    p = previewOf(lastMessage(MsgType::Voice, "", 0, false, 0));
-    EXPECT_EQ(keyOf(p), "MediaVoiceMessage");
-    EXPECT_EQ(p.text, "");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Audio, ""))), "MediaAudio");
+    EXPECT_EQ(p.text, "cap x");
+    EXPECT_EQ(p.icon, PreviewIcon::Picture);
+    p = previewOf(lastMessage(MsgType::Video, ""));
+    EXPECT_EQ(keyOf(p), "MediaVideo");
+    EXPECT_EQ(p.icon, PreviewIcon::Video);
+    p = previewOf(lastMessage(MsgType::Video, "", kGif));
+    EXPECT_EQ(keyOf(p), "MediaGif");
+    EXPECT_EQ(p.icon, PreviewIcon::Gif);
+    p = previewOf(lastMessage(MsgType::Sticker, ""));
+    EXPECT_EQ(keyOf(p), "MediaSticker");
+    EXPECT_EQ(p.icon, PreviewIcon::Sticker);
+    p = previewOf(lastMessage(MsgType::Audio, ""));
+    EXPECT_EQ(keyOf(p), "MediaAudio");
+    EXPECT_EQ(p.icon, PreviewIcon::Audio);
 
     p = previewOf(lastMessage(MsgType::Contact, "Ann"));
     EXPECT_EQ(p.key, nullptr);
     EXPECT_EQ(p.text, "Ann");
+    EXPECT_EQ(p.icon, PreviewIcon::Contact);
     EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Contact, ""))), "MediaContact");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Location, ""))), "MediaLocation");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Document, ""))), "AttachButtonDocument");
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Poll, ""))), "SupPreviewPoll");
+    p = previewOf(lastMessage(MsgType::Location, ""));
+    EXPECT_EQ(keyOf(p), "MediaLocation");
+    EXPECT_EQ(p.icon, PreviewIcon::Location);
+    p = previewOf(lastMessage(MsgType::Document, ""));
+    EXPECT_EQ(keyOf(p), "AttachButtonDocument");
+    EXPECT_EQ(p.icon, PreviewIcon::Document);
+
+    // Polls came after 2.18: unsupported there, as any unknown type, and no icon.
+    p = previewOf(lastMessage(MsgType::Poll, "Lunch?"));
+    EXPECT_EQ(keyOf(p), "UnsupportedMessage");
+    EXPECT_EQ(p.icon, PreviewIcon::None);
     EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Other, "x"))), "UnsupportedMessage");
 
     ChatRow none;
     p = previewOf(none);
     EXPECT_EQ(p.key, nullptr);
     EXPECT_EQ(p.text, "");
+    EXPECT_EQ(p.icon, PreviewIcon::None);
+}
+
+TEST(Preview, Voice)
+{
+    // One line: the duration only, beside the microphone (DateTimeUtils.FormatDuration).
+    Preview p = previewOf(lastMessage(MsgType::Voice, "", 0, false, 75));
+    EXPECT_EQ(p.key, nullptr);
+    EXPECT_EQ(p.text, "1:15");
+    EXPECT_EQ(p.icon, PreviewIcon::Mic);
+    EXPECT_EQ(p.mic, MicColor::Green);  // someone else's
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Voice, "", 0, false, 0)).text, "0:00");
+    EXPECT_EQ(previewOf(lastMessage(MsgType::Voice, "", 0, false, 3725)).text, "1:02:05");
+
+    ChatRow ours = lastMessage(MsgType::Voice, "", 0, true, 5);
+    ours.lastStatus = MsgStatus::Delivered;
+    EXPECT_EQ(previewOf(ours).mic, MicColor::Subtle);
+    ours.lastStatus = MsgStatus::Played;
+    EXPECT_EQ(previewOf(ours).mic, MicColor::Blue);
 }
 
 TEST(Preview, Revoked)
 {
-    EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, true))), "SentDeleted");
+    Preview p = previewOf(lastMessage(MsgType::Text, "x", kRevoked, true));
+    EXPECT_EQ(keyOf(p), "SentDeleted");
+    EXPECT_EQ(p.icon, PreviewIcon::Revoked);
     EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, false))), "ReceivedDeleted");
+}
+
+TEST(WaZoom, PlateauByDiagonal)
+{
+    // ResolutionHelper.Plateau: the screen's diagonal squared, in inches.
+    EXPECT_DOUBLE_EQ(waZoomMultiplier(480, 800, 233), 1.0);     // 4.0": 16.0
+    EXPECT_DOUBLE_EQ(waZoomMultiplier(720, 1280, 326), 0.93);   // 4.5": 20.3
+    EXPECT_DOUBLE_EQ(waZoomMultiplier(1080, 1920, 367), 0.78);  // 6.0": 36.0
+    // No DPI: by resolution - WVGA as it is, anything larger a 20 plateau.
+    EXPECT_DOUBLE_EQ(waZoomMultiplier(480, 800, 0), 1.0);
+    EXPECT_DOUBLE_EQ(waZoomMultiplier(1080, 1920, 0), 0.93);
+}
+
+TEST(WaZoom, ScaleFromViewWidth)
+{
+    // WhatsApp lays a page out 480 / multiplier units wide and shrinks it by
+    // the multiplier: on a screen W view pixels wide, one of its units is
+    // W * multiplier / 480 view pixels.
+    EXPECT_DOUBLE_EQ(waScale(400, 1.0), 400.0 / 480);
+    EXPECT_DOUBLE_EQ(waScale(450, 0.78), 450 * 0.78 / 480);
 }
 
 TEST(ChatTime, Rules)
