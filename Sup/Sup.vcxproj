@@ -138,6 +138,10 @@
     <ClInclude Include="Controls\NoiseBackground.h" />
     <ClInclude Include="Controls\NoiseVs.h" />
     <ClInclude Include="Controls\NoisePs.h" />
+    <ClInclude Include="Data\titlefit.h" />
+    <ClInclude Include="Controls\SupTitle.h" />
+    <ClInclude Include="Controls\Motion.h" />
+    <ClInclude Include="Controls\FlowButton.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -145,6 +149,12 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Page Include="Pages\MainPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Generic.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Sup.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -204,6 +214,9 @@
     <ClCompile Include="Controls\Loc.cpp" />
     <ClCompile Include="Controls\NoiseRenderer.cpp" />
     <ClCompile Include="Controls\NoiseBackground.cpp" />
+    <ClCompile Include="Controls\SupTitle.cpp" />
+    <ClCompile Include="Controls\Motion.cpp" />
+    <ClCompile Include="Controls\FlowButton.cpp" />
   </ItemGroup>
 
   <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->
@@ -259,6 +272,11 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="Data\noisemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\titlefit.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

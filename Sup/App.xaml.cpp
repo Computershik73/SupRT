@@ -26,6 +26,7 @@ App::App()
 {
 	// Our dependency properties, before any XAML can use them.
 	Controls::Loc::Register();
+	Controls::FlowButton::Register();
 	InitializeComponent();
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);

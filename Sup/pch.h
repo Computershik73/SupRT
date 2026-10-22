@@ -21,7 +21,9 @@
 
 // Our types XAML names (Generated Files\XamlTypeInfo.g.cpp sees them only
 // through this header).
+#include "Controls\FlowButton.h"
 #include "Controls\Loc.h"
 #include "Controls\NoiseBackground.h"
+#include "Controls\SupTitle.h"
 
 #include "App.xaml.h"

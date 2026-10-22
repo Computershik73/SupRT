@@ -31,6 +31,9 @@
     <Filter Include="Controls">
       <UniqueIdentifier>{f93818ee-540e-4fe7-8330-36c25f5dfd4f}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Themes">
+      <UniqueIdentifier>{e189ce1a-f768-4d99-bd7f-d582407aa128}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="App.xaml.cpp" />
@@ -57,6 +60,10 @@
     <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Controls\NoiseRenderer.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\NoiseBackground.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Data\titlefit.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Controls\SupTitle.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -88,10 +95,16 @@
     <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Data\titlefit.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
     <Page Include="Pages\MainPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Themes\Generic.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\Sup.xaml"><Filter>Themes</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

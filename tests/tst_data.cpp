@@ -14,6 +14,7 @@
 #include "Data/noisemath.h"
 #include "Data/qr.h"
 #include "Data/setupflow.h"
+#include "Data/titlefit.h"
 #include "wire/protocol.h"
 
 using namespace sup::data;
@@ -236,4 +237,16 @@ TEST(Noise, Palettes)
     EXPECT_FLOAT_EQ(paletteMix(0.4), 0.5f);
     EXPECT_FLOAT_EQ(paletteMix(2), 1);
     EXPECT_FLOAT_EQ(paletteMix(-1), 0);
+}
+
+TEST(Title, FitsWidth)
+{
+    EXPECT_DOUBLE_EQ(titleFontSize(480, 160), 300);
+    EXPECT_DOUBLE_EQ(titleFontSize(480, 0), 100);  // nothing measured yet
+}
+
+TEST(Title, HiddenAboveTheScreen)
+{
+    EXPECT_DOUBLE_EQ(titleHidden(200, 300), 134);  // 200 + 0.08*300 - 90
+    EXPECT_DOUBLE_EQ(titleHidden(50, 100), 0);     // all of it fits in the visible 90
 }
