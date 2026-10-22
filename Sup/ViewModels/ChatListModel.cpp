@@ -89,6 +89,15 @@ void ChatListModel::Unsubscribe(int id)
 	}
 }
 
+void ChatListModel::RequestAvatar(const std::string &jid)
+{
+	if (!_client.IsReady() || !_avatarAsked.insert(jid).second)
+	{
+		return;
+	}
+	_client.FetchAvatar(jid);
+}
+
 void ChatListModel::Nudge()
 {
 	_gate.onChanged(_gate.seq() + 1, std::vector<int64_t>());

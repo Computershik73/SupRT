@@ -812,3 +812,15 @@ TEST(ChatTime, UntilNextLocalDay)
     EXPECT_EQ(untilNextLocalDay(now, 0), 15 * hour);              // 09:00 in UTC
     EXPECT_EQ(untilNextLocalDay(now + 12 * hour, 3 * hour), 24 * hour);  // at midnight: the next one
 }
+
+TEST(Rows, LocalFileUri)
+{
+    // The core's files (avatars) by absolute path; XAML reads them as ms-appdata URIs.
+    const std::string local = "C:\\Data\\Users\\DefApps\\AppData\\{GUID}\\LocalState";
+    EXPECT_EQ(localFileUri(local, local + "\\sup\\avatars\\79001234567@s.whatsapp.net.jpg"),
+              "ms-appdata:///local/sup/avatars/79001234567@s.whatsapp.net.jpg");
+    EXPECT_EQ(localFileUri(local, local + "/sup/avatars/a b.jpg"), "ms-appdata:///local/sup/avatars/a%20b.jpg");
+    EXPECT_EQ(localFileUri("C:\\Local", "c:\\local\\x.jpg"), "ms-appdata:///local/x.jpg");  // case-blind
+    EXPECT_EQ(localFileUri(local, "D:\\elsewhere\\x.jpg"), "");  // outside LocalState: not readable
+    EXPECT_EQ(localFileUri(local, ""), "");
+}

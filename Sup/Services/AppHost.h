@@ -43,6 +43,9 @@ namespace Sup
 			sup::data::Reader &Reader() { return _reader; }
 			ViewModels::ChatListModel &Chats() { return _chats; }
 			ViewModels::ContactListModel &Contacts() { return _contacts; }
+			// ApplicationData's LocalFolder (LocalState), UTF-8: the core's files
+			// are under it (Data/rows localFileUri).
+			const std::string &LocalFolder() const { return _localFolder; }
 
 			void Suspend();
 			void Resume();
@@ -54,6 +57,7 @@ namespace Sup
 
 			static AppHost *s_current;
 
+			std::string _localFolder;  // see LocalFolder()
 			Services::Settings _settings;
 			Services::Localizer _localizer;  // in Settings' language from the start
 			Services::Format _format;

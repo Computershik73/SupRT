@@ -46,6 +46,8 @@ struct ChatRow
     int lastFlags = 0;
     int lastDuration = 0;       // seconds (media.duration)
     std::string lastSender;     // a group's author of the last message; "" for ours and 1:1
+    std::string avatarPath;     // the core's 64x64 picture file (UTF-8); "" none (yet)
+    bool avatarKnown = false;   // asked already this install (a picture, or none): do not ask again
 };
 
 struct ContactRow
@@ -75,5 +77,10 @@ struct ContactsResult
 // "79001234567@s.whatsapp.net" -> "+79001234567"; other JIDs: the part before
 // '@' (the core's display::phoneTitle).
 std::string phoneTitle(const std::string &jid);
+
+// The core's file (an avatar) under the app's LocalState as XAML reads it:
+// "ms-appdata:///local/<path inside it>", percent-encoded; "" for a path
+// outside it (the app could not open it) or none. Case-blind, either slash.
+std::string localFileUri(const std::string &localFolder, const std::string &path);
 
 }} // namespace sup::data

@@ -46,6 +46,10 @@ namespace Sup
 			{
 				bool get() { return _row.hasLast && _row.lastFromMe && !(_row.lastFlags & sup::data::kRevoked); }
 			}
+			// The chat's picture (ms-appdata URI) or ""; known: asked already, a
+			// picture or none - a row without one asks once (ChatListModel).
+			property Platform::String^ AvatarUri { Platform::String^ get() { return _avatarUri; } }
+			property bool AvatarKnown { bool get() { return _row.avatarKnown; } }
 			// sup::data::MsgStatus, 0-5.
 			property int LastStatus { int get() { return static_cast<int>(_row.lastStatus); } }
 
@@ -69,6 +73,7 @@ namespace Sup
 			Platform::String^ _sender;
 			Platform::String^ _preview;
 			Platform::String^ _time;
+			Platform::String^ _avatarUri;
 			bool _muted;
 		};
 	}

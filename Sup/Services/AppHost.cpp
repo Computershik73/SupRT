@@ -67,7 +67,8 @@ AppHost &AppHost::Current()
 }
 
 AppHost::AppHost(CoreDispatcher^ dispatcher)
-	: _format(_localizer), _network(dispatcher), _link(dispatcher), _client(_link),
+	: _localFolder(sup::data::utf8(std::wstring(ApplicationData::Current->LocalFolder->Path->Data()))),
+	  _format(_localizer), _network(dispatcher), _link(dispatcher), _client(_link),
 	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
 	  {
 		  // From the Reader's thread: CoreDispatcher is agile.

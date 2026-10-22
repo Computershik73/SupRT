@@ -233,3 +233,22 @@ TEST(Queries, ContactsUnchangedReadsNoRows)
     EXPECT_TRUE(contacts.changed);  // another epoch: a logout wiped them meanwhile
     EXPECT_EQ(contacts.rows.size(), 1u);
 }
+
+TEST(Queries, Avatar)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, avatar_id, avatar_path) VALUES (1, 'a@s.whatsapp.net', '42', '/x/a.jpg');"
+              "INSERT INTO contacts (id, jid, avatar_id) VALUES (2, '120363@g.us', '');"  // asked: no picture
+              "INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "INSERT INTO chats (id, jid, kind) VALUES (2, '120363@g.us', 1);"
+              "INSERT INTO chats (id, jid) VALUES (3, 'b@s.whatsapp.net');");  // never asked
+    Conn conn(dir.file("sup.db"));
+    const data::ChatsResult r = chats(conn.db);
+    EXPECT_EQ(find(r, 1)->avatarPath, "/x/a.jpg");
+    EXPECT_TRUE(find(r, 1)->avatarKnown);
+    EXPECT_EQ(find(r, 2)->avatarPath, "");
+    EXPECT_TRUE(find(r, 2)->avatarKnown);
+    EXPECT_EQ(find(r, 3)->avatarPath, "");
+    EXPECT_FALSE(find(r, 3)->avatarKnown);
+}

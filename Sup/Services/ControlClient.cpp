@@ -31,6 +31,13 @@ void ControlClient::Logout()
 	Send(wire::Logout());
 }
 
+void ControlClient::FetchAvatar(const std::string &jid)
+{
+	wire::FetchAvatar m;
+	m.jid = jid;
+	Send(m);
+}
+
 void ControlClient::SetForeground(bool on)
 {
 	wire::SetForeground m;

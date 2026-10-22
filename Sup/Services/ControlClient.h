@@ -7,7 +7,7 @@
 // UI thread only, every member: CoreLink delivers on the UI thread, so there
 // is no lock here, and none may be added.
 //
-// So far: Hello, State, Changed, Login, Logout, RequestPairingCode,
+// So far: Hello, State, Changed, Login, Logout, FetchAvatar, RequestPairingCode,
 // NetworkChanged, the lifecycle frames (SetForeground, Suspend, Resume) and
 // SelfTest. Commands come with their features.
 //
@@ -41,6 +41,10 @@ namespace Sup
 			// Log out of WhatsApp and wipe sup.db; not waited for either: the
 			// core's State goes LoggedOut and AppHost leads back to the wizard.
 			void Logout();
+			// The picture of a person or group into sup.db (contacts.avatar_path,
+			// 64x64); the core asks WhatsApp once per session, and the chat's
+			// Changed tells when it is there.
+			void FetchAvatar(const std::string &jid);
 			void SetForeground(bool on);
 			void Suspend();
 			void Resume();

@@ -132,7 +132,8 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
             "SELECT c.id, c.jid, c.kind, COALESCE(NULLIF(ct.name, ''), NULLIF(c.name, ''), NULLIF(ct.notify, ''), ''),"
             " COALESCE(c.last_ts, 0), c.unread, c.pinned, c.archived, COALESCE(c.muted_until, 0),"
             " m.id, m.type, m.text, m.from_me, m.status, m.flags, COALESCE(md.duration, 0),"
-            " COALESCE(NULLIF(s.name, ''), NULLIF(s.notify, ''), ''), s.jid"
+            " COALESCE(NULLIF(s.name, ''), NULLIF(s.notify, ''), ''), s.jid,"
+            " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL"
             " FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid LEFT JOIN messages m ON m.id = c.last_msg"
             " LEFT JOIN contacts s ON s.id = m.sender LEFT JOIN media md ON md.msg = m.id";
         if (!r.full)
@@ -181,6 +182,8 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
                         c.lastSender = phoneTitle(s.text(17));
                 }
             }
+            c.avatarPath = s.text(18);
+            c.avatarKnown = s.i64(19) != 0;
             seen.push_back(c.id);
             r.rows.push_back(c);
         }

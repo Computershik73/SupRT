@@ -24,7 +24,7 @@ namespace
 }
 
 ChatItem::ChatItem()
-	: _jid(L""), _title(L""), _sender(L""), _preview(L""), _time(L""), _muted(false)
+	: _jid(L""), _title(L""), _sender(L""), _preview(L""), _time(L""), _avatarUri(L""), _muted(false)
 {
 }
 
@@ -33,6 +33,7 @@ void ChatItem::Fill(const ChatRow &row)
 	_row = row;
 	_jid = Str(row.jid);
 	_title = Str(row.title);
+	_avatarUri = Str(sup::data::localFileUri(Sup::Services::AppHost::Current().LocalFolder(), row.avatarPath));
 	MakeTexts();
 	Changed();
 }

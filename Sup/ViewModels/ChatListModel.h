@@ -22,6 +22,8 @@
 #pragma once
 
 #include <functional>
+#include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -51,6 +53,9 @@ namespace Sup
 			bool IsLoaded() const { return _gate.epoch() >= 0; }
 			// Chats with something unread (the Metro tab's badge).
 			int UnreadChats() const;
+			// A row shown without a known picture: ask the core for it, once per
+			// session (Sup's askAvatar - on demand, not for every chat at once).
+			void RequestAvatar(const std::string &jid);
 			// fn runs after every change of the list; it may unsubscribe from inside.
 			int Subscribe(std::function<void()> fn);
 			void Unsubscribe(int id);
@@ -77,6 +82,7 @@ namespace Sup
 			Windows::UI::Xaml::DispatcherTimer^ _timer;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;
+			std::set<std::string> _avatarAsked;
 		};
 	}
 }
