@@ -132,14 +132,15 @@ SupRT/
     Controls/                 свои контролы (§8.5), включая Messages/ (пузыри)
       Messages/
     ViewModels/               ChatItem, MessageItem, ChatListModel, MessageModel,
-                              SetupModel, BindableBase, Converters
+                              BindableBase, Converters
     Services/                 AppHost, CoreLink, InProcCoreLink, ControlClient,
                               Reader, Settings, Localizer, NetworkMonitor,
                               UiDispatcher, Log, Format
     Data/                     чистый C++11 без WinRT: Queries, Rows, ChatListMerge,
                               MessageWindow, Utf (UTF-8 ↔ UTF-16); тексты из
                               WhatsAppCommon (§8.7): Plurals, RichText, Preview,
-                              SystemText, Emoji, Phone
+                              SystemText, Emoji, Phone; мастер (этап 2): languages,
+                              setupflow, qr, noisemath, titlefit
     Platform/                 обёртки над API из DLL телефона вне SDK (§7.6):
                               один файл — одна системная возможность
   Shared/
@@ -330,7 +331,7 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 | Сервис | Что | Поток |
 |---|---|---|
 | `UiDispatcher` | `CoreDispatcher` окна + `Post(fn)` и `PostCoalesced(flag, fn)` | любой → UI |
-| `Settings` | типизированная обёртка `LocalSettings`: `Language`, `MainStyle`, `SetupDone` | UI |
+| `Settings` | типизированная обёртка `LocalSettings`: `Language`, `MainStyle`, `PrefsDone` (язык и стиль выбраны: мастер продолжает с «вход»), `SetupDone` | UI |
 | `Localizer` | §9 | UI |
 | `CoreLink` (абстрактный) → `InProcCoreLink` | `Post(frame)`, приёмник кадров; в будущем `PipeCoreLink` | любой → UI |
 | `ControlClient` | имя и правила Sup: `reqId`, `Reply` → колбэк, состояние `State`, `Changed` → модели | **только UI** |
@@ -511,7 +512,7 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 
 | Страница | Содержимое |
 |---|---|
-| `SetupPage` | заблокированный `Pivot` (`IsLocked`), «Sup» в `Pivot.Title` (`SupTitle`), шаги: язык → стиль → вход → QR-код / номер телефона; слой «нет сети» поверх пивота; `NoiseBackground` на всю страницу; `RequestedTheme="Dark"`; `StatusBar` скрыт. Модель — `SetupModel` (языки, стиль, состояние входа из `State`). QR: строка `State.qr` → `Shared/qr` (на UI, это микросекунды) → `WriteableBitmap` сразу в целевом размере, модуль — целое число пикселей (растягивание `Image` в XAML размывает края, режима «ближайший сосед» нет). Выход из мастера — `State.conn == Open` впервые → `SetupDone` → `MainPage` с очисткой стека. |
+| `SetupPage` | заблокированный `Pivot` (`IsLocked`), «Sup» в `Pivot.Title` (`SupTitle`), шаги: язык → стиль → вход → QR-код / номер телефона; слой «нет сети» поверх пивота; `NoiseBackground` на всю страницу; `RequestedTheme="Dark"`; `StatusBar` скрыт. Решения — `Data/setupflow` (`LoginFlow`: что показать по `State` и ответам, шаги, «назад», перевод английских ошибок ядра в ключи; хост-тесты); элементы ведёт код страницы — мастеру привязки не нужны, `SetupModel` нет. QR: строка `State.qr` → `Shared/qr` (на UI, это микросекунды) → `WriteableBitmap` сразу в целевом размере, модуль — целое число пикселей (растягивание `Image` в XAML размывает края, режима «ближайший сосед» нет). Выход из мастера — `State.conn == Open` впервые → `SetupDone` → `MainPage` с очисткой стека. |
 | `MainPage` | `ContentControl` с `ZuneMainView` или `MetroMainView` по `Settings.MainStyle`; смена — без перезапуска (замена содержимого). Вкладки v1: чаты, контакты (из `contacts`). `CommandBar`: новый чат (v1 — неактивна), настройки. |
 | `ChatPage` | заголовок (имя, присутствие из `Presence`), `MessageListControl`, `ChatInputBar` с `EmojiTextBox` (v1: `TextBox` с `IsColorFontEnabled`, без панели эмодзи). |
 | `SettingsPage` | язык, вид главной, выход (`Logout`, подтверждение `ContentDialog`). Минимум, нужный, чтобы сменить выбор мастера. |
@@ -531,7 +532,7 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 |---|---|---|
 | `NoiseBackground` | `SwapChainPanel`, D3D11 9_3 | шум Перлина в пиксельном шейдере (`ps_4_0_level_9_3`, байт-код заранее, `tools/build-shaders.cmd` → `Controls/NoisePs.h`), полразрешения + `SetMatrixTransform`, свой поток рендера 30 к/с; стоп на `Unloaded`/`Suspending` + `IDXGIDevice3::Trim`; пересоздание при `DEVICE_REMOVED`; нет устройства — сплошная заливка. Палитры Sup и «ошибка» — по спецификации мастера WhatsAppUWP. |
 | `SupTitle` | `Control` | общий для мастера и Zune |
-| `FlowButton` | стиль `Button` | вложенные свойства `Flow.Glyph`, `Flow.IconSide` |
+| `FlowButton` | подкласс `Button` | свойства `Icon` (символ или элемент) и `IconSide`; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
 | `ChatItemControl` | `Control` | строка списка чатов WhatsApp: аватар-силуэт, имя, время, превью с галочками, счётчик |
 | `MessageListControl` | `UserControl` над `ListView` | §8.6 |
 | `Controls/Messages/*` | `Control` на каждый тип | `TextMessageView`, `SystemMessageView`, `RevokedMessageView`, `UnsupportedMessageView`, `MediaPlaceholderView` (фото/видео/аудио/документ/стикер — подпись и значок), `DateDividerView`, `UnreadDividerView`; общие части `QuotedMessageView`, `MessageFooter` (время, «изм.», галочки) |
@@ -592,7 +593,9 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
   выбранного языка и `ResourceMap` `Resources`; вложенное свойство
   `Loc.Key` ставит `TextBlock.Text`, `ContentControl.Content`,
   `TextBox.PlaceholderText`, `PivotItem.Header`, `AppBarButton.Label`;
-  `Localizer::Refresh(root)` обходит дерево и раздаёт заново.
+  `Loc` помнит элементы со своим ключом (слабые ссылки), и `Loc::Refresh()`
+  раздаёт им заново — обход визуального дерева не годится: пункты
+  заблокированного пивота вне экрана в нём не лежат.
   `x:Uid` **не используется** — он связывается при загрузке страницы через
   контекст по умолчанию и на 8.1 не переключается без перезапуска.
   Дополнительно выставляется `ApplicationLanguages::PrimaryLanguageOverride`,

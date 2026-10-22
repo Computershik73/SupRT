@@ -79,7 +79,7 @@
   - `bool EncodeQr(const std::string &text, QrModules *out);` — `qrcodegen_encodeText`, `qrcodegen_Ecc_LOW`, `boostEcl = true`, маска авто, версии 1–40; `false` — не влезло.
   - `void RasterizeQr(const QrModules &q, int targetPx, int quietModules, std::vector<uint32_t> *bgra, int *sidePx);` — модуль = `targetPx / (q.size + 2*quietModules)` целых пикселей (не меньше 1), сторона = модуль × (`size + 2*quiet`), тёмный `0xFF000000`, светлый `0xFFFFFFFF` (BGRA для `WriteableBitmap`). Целый модуль — потому что растяжение `Image` размывает края (§8.3).
 
-- [ ] **Step 1: Тесты:** `Qr.EncodesWhatsAppRef` — `EncodeQr("2@" + 200 символов `A`…`,`…, &q)` → `true`, `q.size % 4 == 1`, `q.size >= 21`, левый верхний угол (0,0) тёмный (искатель), (7,7) светлый (разделитель); `Qr.RasterIntegerModules` — `QrModules{21, …}` с тёмным (0,0), `RasterizeQr(q, 260, 2, &px, &side)` → `side == 250` (модуль 10), пиксель (0,0) светлый (тихая зона), пиксель (20,20) тёмный, `px.size() == 250*250`; `RasterizeQr(q, 10, 2, …)` → модуль 1, `side == 25`.
+- [ ] **Step 1: Тесты:** `Qr.EncodesWhatsAppRef` — `EncodeQr("2@" + std::string(200, 'A'), &q)` → `true`, `q.size % 4 == 1`, `q.size >= 21`, левый верхний угол (0,0) тёмный (искатель), (7,7) светлый (разделитель); `Qr.RasterIntegerModules` — `QrModules{21, …}` с тёмным (0,0), `RasterizeQr(q, 260, 2, &px, &side)` → `side == 250` (модуль 10), пиксель (0,0) светлый (тихая зона), пиксель (20,20) тёмный, `px.size() == 250*250`; `RasterizeQr(q, 10, 2, …)` → модуль 1, `side == 25`.
 - [ ] **Step 2: Запуск — падает.**
 - [ ] **Step 3: Реализация;** `qrcodegen.c` в проекте как C. Не компилируется MSVC 2013 как C — тогда как C++ (`CompileAs=CompileAsCpp`) и ruling в журнал.
 - [ ] **Step 4: Запуск — проходит:** `tests\build.cmd`; `MSBuild` ARM/Win32.
@@ -167,7 +167,7 @@
 **Interfaces:**
 - `class NetworkMonitor` (UI-поток): `static bool HasInternet()` — `NetworkInformation::GetInternetConnectionProfile()`, не `nullptr` и `GetNetworkConnectivityLevel() == InternetAccess`; `void Start(std::function<void(bool up)> changed)` — `NetworkStatusChanged` (приходит на пуле) → `CoreDispatcher::RunAsync` → `changed(HasInternet())`, только при смене значения; токен снимается в деструкторе.
 - `ControlClient` (UI-поток, без замков — как сейчас): `void Request(const std::string &frame, uint32_t reqId, std::function<void(const sup::wire::Reply &)> done)` — таблица `reqId → done`, `Reply` с этим `reqId` вызывает и убирает; `uint32_t NextReqId()` — публичный; `void RequestPairingCode(const std::string &phone, std::function<void(const sup::wire::Reply &)> done)`; `void NetworkChanged(bool up)`; подписки вместо одного `StateChanged`: `int Subscribe(std::function<void()> fn)`, `void Unsubscribe(int id)` — каждый `State` и `Fail` зовёт всех (копия списка перед обходом: подписчик может отписаться изнутри). `Login()` — остаётся.
-- `AppHost`: владеет `Settings`, `Localizer`, `NetworkMonitor` (доступ `Settings()`, `Localizer()`, `Network()`), запускает монитор → `ControlClient::NetworkChanged`. Статический `Localizer` задачи 3 переезжает сюда. Глобальное правило (своя подписка): `State.conn == LoggedOut` при `Settings.SetupDone()` → `SetSetupDone(false)` и `App::ShowSetup()` (задача 7).
+- `AppHost`: ещё владеет `NetworkMonitor` (`Network()`), запускает его → `ControlClient::NetworkChanged`.
 - `MainPage`: `Subscribe`/`Unsubscribe` в `OnNavigatedTo`/`OnNavigatedFrom` вместо `StateChanged`.
 
 - [ ] **Step 1: Реализация** (логика проверяемых решений уже в `Data/setupflow`; здесь — проводка WinRT, проверяется сборкой и на устройстве, задача 8).
@@ -178,10 +178,11 @@
 
 **Files:**
 - Create: `Sup/Pages/SetupPage.xaml/.h/.cpp`
-- Modify: `Sup/App.xaml.h/.cpp`, `Sup/Pages/MainPage.xaml/.h/.cpp`, `Sup/Sup.vcxproj`
+- Modify: `Sup/App.xaml.h/.cpp`, `Sup/Services/AppHost.cpp`, `Sup/Pages/MainPage.xaml/.h/.cpp`, `Sup/Sup.vcxproj`
 
 **Interfaces:**
 - `App`: `static void ShowSetup()` — `Frame::Navigate(SetupPage)` и `BackStack->Clear()`; `static void ShowMain(bool fromSetup)` — `Navigate(MainPage, fromSetup ? "setup" : "")` и `BackStack->Clear()`. `OnLaunched`: `Settings.SetupDone()` → `MainPage`, иначе `SetupPage` (UI не ждёт ядро).
+- `AppHost`: глобальная подписка на `State`: `conn == LoggedOut` при `Settings.SetupDone()` (отвязали на телефоне, вышли) → `SetSetupDone(false)` и `App::ShowSetup()`.
 - `SetupPage` (`RequestedTheme="Dark"`, `NavigationCacheMode::Disabled`), сцена снизу вверх: `NoiseBackground` во всю страницу; `Pivot` `x:Name="Wizard"` с `IsLocked="True"`, `Opacity 0`, `SupTitle` в `Pivot.Title`, пять `PivotItem` (`Header` — `Loc.Key` `SupSetup…Header`): язык (`SupHintTextStyle` + `ComboBox` из `kLanguages`, названия на своём языке, без перевода), стиль (`ComboBox` из двух `ComboBoxItem` с `Loc.Key` `SupSetupStyleZune/Metro`, ниже `SupSetupStyleNote` мельче), вход (подсказка; `FlowButton` QR-код с `SupQrGlyphData`, номер телефона, назад), QR (подсказка тремя строками; белый квадрат 260 с `Image` QR, `ProgressRing` поверх при `waiting`; строка статуса; назад), номер (подсказка; `TextBox` с `InputScope="TelephoneNumber"` и `PlaceholderText` через `Loc.Key`; «получить код»; код — `SupPairingCodeStyle`; статус; назад). Кнопки каждого шага прижаты к низу, основное действие выше, «назад» — самая нижняя. Слой «нет сети» — `Grid` поверх пивота (заголовок стилем заголовка пивота, текст, «повторить»). `ProgressRing` проверки — по центру рабочей области, `#0D8271`.
 - Поток страницы (значения — спека мастера, раздел «Тайминги»; кривые — `ExponentialEase` 6, влёт — 7):
   1. `Loaded`: `StatusBar::GetForCurrentView()->HideAsync()` (задача с продолжением `try { get(); } catch (...) {}`); влёт «Sup» 0,8 с (`AddFlyIn` на `TranslateX` заголовка); кольцо проявляется за 0,2 с после влёта.
