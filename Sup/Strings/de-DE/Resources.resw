@@ -5826,9 +5826,6 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupMainContacts" xml:space="preserve">
     <value>kontakte</value>
   </data>
-  <data name="SupMainNoChats" xml:space="preserve">
-    <value>Deine Chats erscheinen hier, sobald das Telefon sie sendet.</value>
-  </data>
   <data name="SupMainNoContacts" xml:space="preserve">
     <value>Noch keine Kontakte.</value>
   </data>

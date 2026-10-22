@@ -120,13 +120,15 @@ SupRT/
     App.xaml(.h/.cpp)         точка входа, композиция (AppHost), жизненный цикл
     Package.appxmanifest
     pch.h  pch.cpp
-    Assets/                   плитки, заставка, cacert.pem, Images/ (значки WhatsApp)
+    Assets/                   плитки, заставка; Images/ — PNG WhatsApp из XAP 2.18.370
+                              (те же пути: Images/assets/dark|notheme/...)
     Strings/<язык>/Resources.resw
     Common/                   из шаблона VS2013: NavigationHelper, SuspensionManager,
                               RelayCommand, ObservableDictionary — стиль шаблона
     Themes/
       Generic.xaml            стили своих контролов (шаблоны Control)
       Sup.xaml                цвета, кисти, размеры, текстовые стили (MergedDictionaries)
+      WhatsApp.xaml           тема Silverlight WhatsApp (Wa*) и стили его контролов
     Pages/                    SetupPage, MainPage, ChatPage, SettingsPage
     Views/                    ZuneMainView, MetroMainView (UserControl главной),
                               TabHeader (строка вкладок Metro), ChatListPanel,
@@ -142,7 +144,7 @@ SupRT/
                               (UTF-8 ↔ UTF-16); тексты из WhatsAppCommon (§8.7):
                               preview, chattime, дальше plurals, richtext,
                               systemtext, emoji; мастер (этап 2): languages,
-                              setupflow, phoneformat, qr, noisemath, titlefit
+                              setupflow, phoneformat, qr, noisemath, titlefit; wazoom (масштаб WhatsApp)
     Platform/                 обёртки над API из DLL телефона вне SDK (§7.6):
                               один файл — одна системная возможность
   Shared/
@@ -491,7 +493,7 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 |---|---|---|
 | Мастер первой настройки | WhatsAppUWP (`docs/superpowers/specs/2026-10-20-setup-flow-design.md`, `src/app/pages/SetupPage.xaml`) | только вид и поведение экранов; код пишется заново |
 | Главная «Zune» | WhatsAppUWP (`MainPage`, `SupTitle`) | огромное «Sup», пивот под ним, влёт заголовка |
-| Главная «Metro» | декомпиляция: `pages/contactspage.xaml`, `ContactsPage.cs`, `ChatsListTabData`, `controls/chatlistcontrol.xaml`, `ChatItemControl` | без изменений по виду |
+| Главная «Metro» | декомпиляция: `pages/contactspage.xaml`, `ContactsPage.cs`, `ContactsPagePivotHeader`/`TabHeaderControl`, `controls/chatlistcontrol.xaml`, `ChatItemControl`/`ItemControlBase`/`ChatItemViewModel`, `CallHistoryList`, `WaStatusList`; XAP 2.18.370 — значки (`Images/`) и настоящий `themes/generic.xaml` из `WhatsApp.dll` | точь-в-точь: те же единицы и масштаб (§8.2), вкладки Chats / Calls / Status, панели приложения по вкладкам |
 | Чат, пузыри, ввод, диалоги, меню | декомпиляция: `pages/chatpage.xaml`, `ChatPage.cs`, `MessageListControl`, `*MessageViewPanel`/`*MessageViewModel`, `ChatInputBar`, `EmojiTextBox`, `MessageFooterPanel`, `QuotedMessageViewPanel`, `DateDividerViewModel`, `UnreadDividerViewPanel` | разметка, размеры, анимации, состояния |
 
 ### 8.2 Перенос Silverlight 8.0 → WinRT 8.1
@@ -508,7 +510,8 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 | `toolkit:TransitionService` (Turnstile, Slide) | `Frame.ContentTransitions` / `NavigationThemeTransition` |
 | `MessageBox`, Coding4Fun-диалоги | `ContentDialog`, `MessageDialog` |
 | `OnBackKeyPress` | `NavigationHelper` (`HardwareButtons::BackPressed`) |
-| `PhoneFontSize*`, `PhoneForegroundBrush`, `PhoneAccentBrush` | ресурсы темы телефона 8.1 (`TextStyle*FontSize`, `PhoneForegroundBrush`, `PhoneAccentBrush`) — сверяются по `ThemeResources.xaml` SDK |
+| `PhoneFontSize*`, `PhoneSubtleBrush`, `PhoneInactiveBrush`, `PhoneChromeBrush` | `Themes/WhatsApp.xaml`: значения тёмной темы Silverlight 8.0 под префиксом `Wa` (`WaFontSizeLarge` 32, `WaSubtleBrush` #99FFFFFF…) — для перенесённых частей внутри `WaZoomBox` |
+| единицы и `ZoomBox` WhatsApp (экран 480, `ResolutionHelper.ZoomMultiplier`) | `Controls/WaZoomBox`: раскладывает содержимое в единицах WhatsApp и масштабирует так, что единица на экране равна единице WhatsApp (множитель по диагонали — `Data/wazoom`, хост-тесты); числа WhatsApp (строка 68, имя 32, поля 24) переносятся как есть. Тема WinRT 8.1 (`TextStyle*FontSize`) — это Silverlight ×0,8, она остаётся своим частям Sup |
 | `/Images/x.png` | `ms-appx:///Assets/Images/x.png` |
 | `Localizable.Strings.Key` | `loc:Loc.Key="Key"` (§9) |
 | код-построение `*MessageViewPanel : Grid` | шаблонные контролы `Controls/Messages/*` (`Control` + стиль в `Generic.xaml`), заполняемые из кода |
@@ -521,10 +524,14 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 своего словаря, переопределение одного цвета их не меняет. Что рисует не
 приложение, а система (`MessageDialog`, клавиатура), этим кистям не подчиняется.
 
-Картинки WhatsApp (галочки, хвосты пузырей, значки панели) в декомпиляции
-отсутствуют: значки панели — `SymbolIcon` Segoe UI Symbol, галочки и
-хвосты — векторные `Path` в `Themes/Sup.xaml`; растровые оригиналы — из XAP,
-если найдутся (§16).
+Картинки WhatsApp (галочки, значки превью, «без звука», «закреплён»,
+аватары по умолчанию, значки панели) — PNG из XAP 2.18.370
+(`Sup/Assets/Images/`, те же пути, что в XAP). Белые значки WhatsApp
+перекрашивал (`IconUtils.CreateColorIcon`) в `PhoneSubtleBrush` или акцент —
+в WinRT это `BitmapIcon`, который рисует альфу картинки цветом `Foreground`;
+цветные (синие галочки, зелёный и синий микрофоны) — `Image` как есть.
+Стили перенесённых контролов, которым нужны ключи `Wa*`, — неявные, в
+`Themes/WhatsApp.xaml`: шаблон из `Generic.xaml` ресурсов приложения не видит.
 
 Эмодзи WhatsApp рисовал спрайтами из XAP (`/Images/emojis/fullset-NN`,
 `Emoji.cs`). SupRT рисует их системным цветным шрифтом Segoe UI Emoji
@@ -537,18 +544,30 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 | Страница | Содержимое |
 |---|---|
 | `SetupPage` | заблокированный `Pivot` (`IsLocked`) с одним пунктом, «Sup» в `Pivot.Title` (`SupTitle`), шаги — дочерние элементы содержимого этого пункта, видим один (заголовок пункта — ключ шага из `Tag`, смена шага — своя раскадровка, как у пивота 8.1: старый шаг с заголовком уезжает с ускорением и гаснет (0,12 с), затем въезжает новый; одновременно двух шагов на экране нет (тексты накладывались), но и старый не пропадает по касанию (нажатая кнопка исчезала до того, как был виден её наклон): заблокированный пивот 8.1 при смене `SelectedIndex` показывал новый заголовок над пустым содержимым, а разблокированный на время перехода — заголовки соседей): язык → стиль → вход → QR-код / номер телефона; «нет сети» — последний шаг, куда ведёт только код (кнопки шагов туда не ведут, заголовок — как у шага); `NoiseBackground` на всю страницу; `RequestedTheme="Dark"`; `StatusBar` скрыт. Решения — `Data/setupflow` (`LoginFlow`: что показать по `State` и ответам, шаги, «назад», перевод английских ошибок ядра в ключи; хост-тесты); элементы ведёт код страницы — мастеру привязки не нужны, `SetupModel` нет. QR: строка `State.qr` → `Shared/qr` (на UI, это микросекунды) → `WriteableBitmap` сразу в целевом размере, модуль — целое число пикселей (растягивание `Image` в XAML размывает края, режима «ближайший сосед» нет); `Image` — `Stretch="Fill"` ровно в `side / scale` DIP: пиксель картинки для XAML — один DIP, и без этого на масштабе 2.4 код вылезал за белую подложку. Вид шагов QR и номера — по листу входа Sup для MeeGo: код или номер крупно, под ними нумерованные шаги «что сделать на телефоне», без абзацев; номер пишется на самой странице («+», цифры, линия под ними — `SupPhoneTextBoxStyle`), «получить код» — от 7 цифр, код привязки появляется по символу. Номер форматируется на ходу так, как пишет его страна набранного кода (коды стран префиксные — совпадает не больше одного), а после набранного серым идёт остаток примера этой страны (серый слой — второй, только для чтения, `TextBox` под полем с той же раскладкой: строку `TextBox` выкладывает выше `TextBlock` того же шрифта и ставит базовую линию по-своему, и подсказка-`TextBlock` стояла на 2–4 DIP выше цифр; «+» — часть текста поля); пока код не набран, пример и подсказка — страны языка (`ru-RU` → RU). Форматы — международный формат примера мобильного номера libphonenumber для каждого кода, таблицей `Data/phoneformats.inc` (генерирует `tools/gen-phoneformats.py`; на телефоне libphonenumber нет); решения — `Data/phoneformat` (хост-тесты); стёртый разделитель стирает цифру перед ним. Выход из мастера — `State.conn == Open` впервые → `SetupDone` → `MainPage` с очисткой стека. |
-| `MainPage` | `ContentControl` с `ZuneMainView` или `MetroMainView` по `Settings.MainStyle`; смена — без перезапуска (замена содержимого). Вкладки v1: чаты, контакты (из `contacts`). `CommandBar`: новый чат (v1 — неактивна), настройки. |
+| `MainPage` | `ContentControl` с `ZuneMainView` или `MetroMainView` по `Settings.MainStyle`; смена — без перезапуска (замена содержимого). Zune: вкладки «чаты», «контакты» (из `contacts`), `CommandBar` — новый чат (v1 — неактивна), настройки. Metro: вкладки и панели приложения WhatsApp (§8.4). |
 | `ChatPage` | заголовок (имя, присутствие из `Presence`), `MessageListControl`, `ChatInputBar` с `EmojiTextBox` (v1: `TextBox` с `IsColorFontEnabled`, без панели эмодзи). |
 | `SettingsPage` | язык, вид главной, выход (`Logout`, подтверждение `ContentDialog`). Минимум, нужный, чтобы сменить выбор мастера. |
 
 ### 8.4 Zune и Metro
 
-Оба вида — `UserControl` над одним `ChatListModel` и одной моделью
-контактов; разница только в разметке: Zune — `SupTitle` (подбор кегля во
-всю ширину, видимая доля 90 px, «хвост» 0.08, влёт при запуске) над
-`Pivot` с обычными заголовками; Metro — `Pivot` WhatsApp с нулевыми
-строками заголовка (шаблон из `contactspage.xaml`) и панелью приложения
-WhatsApp. Элемент списка чатов — общий `ChatItemControl`.
+Оба вида — `UserControl` над одним `ChatListModel`; строка чата — общий
+`ChatItemControl` в единицах WhatsApp (списки обоих видов — внутри
+`WaZoomBox`). Zune — `SupTitle` (подбор кегля во всю ширину, видимая доля
+90 px, «хвост» 0.08, влёт при запуске) над `Pivot` с обычными заголовками,
+вкладки «чаты» и «контакты». Metro — `ContactsPage` WhatsApp целиком в его
+единицах: строка вкладок `ContactsPagePivotHeader` (Light 32, черта 3, бейдж
+24 — непрочитанные чаты; подпись длиннее 7 знаков при бейдже — 5 и «…»), под
+ней `Pivot` без строк заголовка (части системного шаблона свёрнуты кодом),
+`PivotItem.Margin = 0`; вкладки **Chats / Calls / Status**: список чатов
+`ChatListControl` (строки 24 от краёв, подвал 24,24,24,88, пустой —
+`StartNewChatHelpText` с «➕»), журнал звонков (пустой — ничего, как у
+WhatsApp), шапка `WaStatusList` («Мой статус», `StatusSubtitleTooltip`,
+«⋯»). У каждой вкладки своя панель приложения (`MainAppBar`,
+`GetCallsAppBar`, `GetStatusAppBar`): значки WhatsApp, подписи строчными
+(`Localizer::GetLower`, немецкий — как есть); пункты без функции пока
+выключены. Строка состояния показана и молчит — главная WhatsApp о
+соединении не пишет. Контакты в Metro — через «новый чат» (этап 4), как у
+WhatsApp.
 
 ### 8.5 Контролы v1
 
@@ -557,7 +576,7 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 | `NoiseBackground` | `SwapChainPanel`, D3D11 9_3 | шум Перлина в пиксельном шейдере (`ps_4_0_level_9_3`, байт-код заранее, `tools/build-shaders.cmd` → `Controls/NoisePs.h`), полразрешения + `SetMatrixTransform`, свой поток рендера по кадровым гасящим импульсам: 60 к/с, пока телефон успевает, иначе 30 (`Data/noisemath` `FramePacer`, раз в 10 с снова пробует 60); стоп на `Unloaded`/`Suspending` + `IDXGIDevice3::Trim`; пересоздание при `DEVICE_REMOVED`; нет устройства — сплошная заливка. Палитры Sup и «ошибка» — по спецификации мастера WhatsAppUWP. |
 | `SupTitle` | `Control` | общий для мастера и Zune; `SetSmall` превращает его в маленький «SUP» заголовка пивота (стиль Metro) и обратно: обе надписи в шаблоне, переход — FLIP на `RenderTransform` и прозрачности, место под заголовком убывает распоркой-отступом покадрово (`CompositionTarget::Rendering`), так что шаг поднимается, а низ экрана стоит; в мастере выбор стиля на шаге «стиль» сразу меняет заголовок |
 | `FlowButton` | подкласс `Button` | свойства `Icon` (`IconElement`) и `IconSide`; круг значка и выключенное состояние — части шаблона `AppBarButton` 8.1 один в один (38.5, обводка 2.5): значки мастера и панели приложения одинаковы; нажатие — как у `Button` 8.1 без подложки (наклон строки), круг и значок не меняются; не стиль с вложенными свойствами — `TemplateBinding` в WinRT их не берёт |
-| `ChatItemControl` | `Control` | строка списка чатов WhatsApp: аватар-силуэт, имя, время, превью с галочками, счётчик |
+| `ChatItemControl` | `Control` | строка списка чатов WhatsApp в его единицах: круглый аватар 68 (фото ядра через `FetchAvatar` — по требованию, раз за сессию; иначе картинка WhatsApp по умолчанию на `PhoneChromeBrush`), имя 32, время 18, автор или значок статуса, значок превью, превью, «без звука», «закреплён», счётчик; акцент — у непрочитанного чата (`ShouldHighlight`) |
 | `MessageListControl` | `UserControl` над `ListView` | §8.6 |
 | `Controls/Messages/*` | `Control` на каждый тип | `TextMessageView`, `SystemMessageView`, `RevokedMessageView`, `UnsupportedMessageView`, `MediaPlaceholderView` (фото/видео/аудио/документ/стикер — подпись и значок), `DateDividerView`, `UnreadDividerView`; общие части `QuotedMessageView`, `MessageFooter` (время, «изм.», галочки) |
 | `ChatInputBar` | `UserControl` | поле, отправка, ответ (полоса цитаты) |
@@ -591,7 +610,8 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
 | `Plurals.cs`, `Extensions.ParseLocArray` | `Data/Plurals` | да | категория числа по языку (правила WhatsApp, близкие к CLDR) и выбор формы из строки-массива |
 | `Bidi.Format` | `Localizer::Format` | да | подстановка `{0}`, `{1}`…; изоляция направления (RLM/LRM) — нет: языков RTL в v1 нет |
 | `DateTimeUtils` (`FormatCompact*`, `FormatLastSeen`, `GetDateTimeGroupingKey/Title`, `FormatDuration`) | `Services/Format` | да | время в списке чатов («сегодня» → время, вчера, день недели, дата), «был(а) в сети», разделители дней в чате; через `DateTimeFormatter` (§9) |
-| `NotificationString.GetTwoLineForMessage` | `Data/Preview` + ключи | да | превью последнего сообщения в списке чатов («📷 Фото», имя автора в группах); тот же текст пойдёт в тосты |
+| `MessageExtensions.GetPreviewText(oneLine)`, `ChatItemViewModel` | `Data/preview` + ключи | да | превью в списке чатов: весь текст до 128 знаков UTF-16 (пара суррогатов не рвётся), переводы строк — пробелы; медиа — подпись или слово типа и значок; голосовое — длительность у микрофона; опрос (нет в 2.18) — «неподдерживаемое» |
+| `NotificationString.GetTwoLineForMessage` | `Data/Preview` + ключи | позже | тексты тостов |
 | `SystemMessageUtils`, `MultiParticipantsChatStrings` | `Data/SystemText` | да (основные) | строки «добавил», «вышел», «сменил тему», «сменил фото», смена номера; WhatsApp 2.18 хранил свои коды, SupRT получает `WebMessageInfo.StubType` из Sup — таблица соответствия «StubType → ключ строки» в `Data/SystemText` |
 | `WaRichText`, `LinkDetector` | `Data/RichText` | да | разметка `*жирный*` `_курсив_` `~зачёркнутый~` ```` ```моно``` ````, ссылки, e-mail, упоминания → список отрезков с флагами `Formats` (те же значения); контрол пузыря строит из них `Inlines` (`Run`, `Bold`, `Italic`, `Hyperlink`) |
 | `Emoji.cs` (крупные эмодзи) | `Data/Emoji` | да | «сообщение из 1–3 эмодзи» → `LargeEmojiMessageView` (как `LargeEmojiMessageViewPanel`): сегментация по кодовым точкам, без спрайтов |

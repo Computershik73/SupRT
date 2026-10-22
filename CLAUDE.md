@@ -27,7 +27,10 @@ own thread (`Data/reader`, `Data/queries`, host-tested against the core's schema
 (`Data/chatlistmerge`, `ViewModels/ChatListModel`), rows are WhatsApp's (`ChatItemControl`,
 previews and times in `Data/preview`, `Data/chattime`), the Zune and Metro views share the lists
 (`Views/`), and `SettingsPage` switches language and style and logs out. Phases 1-3 still wait
-for their check on the emulator and the phone (plan 3, task 9). Next: phase 4 (chat).
+for their check on the emulator and the phone (plan 3, task 9). Phase 3b: the Metro view is
+WhatsApp's ContactsPage to the unit - WhatsApp's numbers inside `Controls/WaZoomBox` (its ZoomBox
+rule, `Data/wazoom`), Chats / Calls / Status, its app bars and PNGs from the XAP, round avatars via
+`FetchAvatar`, its translations (spec §8.2, §8.4). Next: phase 4 (chat).
 
 ## Build
 
@@ -91,6 +94,7 @@ tests/build.cmd
 | `..\WhatsAppUWP` | **only the look** of the setup wizard and the Zune main page (`docs/superpowers/specs/2026-10-20-setup-flow-design.md`), `lib/phone-x86`. Do not copy its code or structure |
 | `..\WhatsAppDecompilated\WhatsApp` | WhatsApp 2.18.370 for WP (Silverlight 8.0): pages, controls, message panels, Metro main page |
 | `..\WhatsAppDecompilated\WhatsAppCommon` | `Loc/AppResources.resx` (1880 en-US strings), plurals, date/preview/system-message texts, rich text, emoji (spec §8.7) |
+| `C:\Users\yarch\Downloads\WhatsApp_v2_18_370_0.xap` | the original package (a zip): `Images/` (the PNGs in `Sup/Assets/Images`, same paths), `<lang>/WhatsAppCommon.resources.dll` (ru/de/es/tr strings, `tools/import-resx.py`), the real XAML inside `WhatsApp.dll` (its `themes/generic.xaml` is fuller than the decompiled one). Extract into a scratch folder; never into the repo |
 | `C:\Users\yarch\Documents\Visual Studio 2013\Projects\CPPExample` | the project layout and `.vcxproj` form to follow; `Common/` comes from here |
 
 ## Rules that bite
