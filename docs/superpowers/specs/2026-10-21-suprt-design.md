@@ -128,19 +128,21 @@ SupRT/
       Generic.xaml            стили своих контролов (шаблоны Control)
       Sup.xaml                цвета, кисти, размеры, текстовые стили (MergedDictionaries)
     Pages/                    SetupPage, MainPage, ChatPage, SettingsPage
-    Views/                    ZuneMainView, MetroMainView (UserControl главной)
+    Views/                    ZuneMainView, MetroMainView (UserControl главной),
+                              TabHeader (строка вкладок Metro), ChatListPanel,
+                              ContactListPanel (вкладки, общие для обоих видов)
     Controls/                 свои контролы (§8.5), включая Messages/ (пузыри)
       Messages/
-    ViewModels/               ChatItem, MessageItem, ChatListModel, MessageModel,
-                              BindableBase, Converters
+    ViewModels/               ChatItem, ContactItem, ChatListModel, ContactListModel;
+                              дальше MessageItem, MessageModel
     Services/                 AppHost, CoreLink, InProcCoreLink, ControlClient,
-                              Reader, Settings, Localizer, NetworkMonitor,
-                              UiDispatcher, Log, Format
-    Data/                     чистый C++11 без WinRT: Queries, Rows, ChatListMerge,
-                              MessageWindow, Utf (UTF-8 ↔ UTF-16); тексты из
-                              WhatsAppCommon (§8.7): Plurals, RichText, Preview,
-                              SystemText, Emoji, Phone; мастер (этап 2): languages,
-                              setupflow, qr, noisemath, titlefit
+                              Settings, Localizer, NetworkMonitor, Format, SelfTest
+    Data/                     чистый C++11 без WinRT, файлы строчными: rows, queries,
+                              reader (поток чтения sup.db), chatlistmerge, utf
+                              (UTF-8 ↔ UTF-16); тексты из WhatsAppCommon (§8.7):
+                              preview, chattime, дальше plurals, richtext,
+                              systemtext, emoji; мастер (этап 2): languages,
+                              setupflow, phoneformat, qr, noisemath, titlefit
     Platform/                 обёртки над API из DLL телефона вне SDK (§7.6):
                               один файл — одна системная возможность
   Shared/
@@ -826,7 +828,9 @@ WhatsApp. Элемент списка чатов — общий `ChatItemControl
    хост-тесты — 2026-10-22 (сборка ARM и x86, `check_imports` зелёный);
    проверка на эмуляторе и телефоне — за человеком.*
 3. **Главная.** `ChatListModel`, `Reader`, `ZuneMainView`, `MetroMainView`,
-   `ChatItemControl`, `SettingsPage`.
+   `ChatItemControl`, `SettingsPage`. *Код и хост-тесты — 2026-10-22 (сборка
+   Debug и Release для ARM и x86, `check_imports` зелёный); проверка на
+   эмуляторе и телефоне — за человеком.*
 4. **Переписка.** `ChatPage`, `MessageModel`, пузыри v1, отправка текста,
    `MarkRead`, история по запросу, присутствие.
 

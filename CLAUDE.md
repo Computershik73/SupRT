@@ -21,8 +21,13 @@ C ABI), the whole of protocol v14 is in `Shared/wire`, and Sup's tests pass on t
 (`tests/build.cmd`). Phase 2 (setup wizard, localization, login): `SetupPage` leads from language
 to Open on `NoiseBackground` (Direct3D 9_3), strings are WhatsApp's plus `Sup*` keys in five
 languages switched live (`Localizer`, `Loc.Key`), and the wizard's decisions are in `Sup/Data`
-(host-tested in `tst_data`, built as C++11). Phases 1 and 2 still wait for their check on the
-emulator and the phone (the wizard is that check now). Next: phase 3 (main page).
+(host-tested in `tst_data`, built as C++11). Phase 3 (main page): the app reads `sup.db` on its
+own thread (`Data/reader`, `Data/queries`, host-tested against the core's schema in
+`tst_queries`/`tst_reader`), the chat list merges `Changed` in place without a Reset
+(`Data/chatlistmerge`, `ViewModels/ChatListModel`), rows are WhatsApp's (`ChatItemControl`,
+previews and times in `Data/preview`, `Data/chattime`), the Zune and Metro views share the lists
+(`Views/`), and `SettingsPage` switches language and style and logs out. Phases 1-3 still wait
+for their check on the emulator and the phone (plan 3, task 9). Next: phase 4 (chat).
 
 ## Build
 
