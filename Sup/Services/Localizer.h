@@ -31,6 +31,10 @@ namespace Sup
 			// Switches every string with a Loc.Key at once (Controls::Loc::Refresh).
 			void SetLanguage(Platform::String^ tag);
 			Platform::String^ Get(Platform::String^ key) const;
+			// WhatsApp's app bar labels (Localizable.StringForKey): the string in
+			// lower case, by the language's rules - but German's, as it is
+			// (Extensions.ToLangFriendlyLower).
+			Platform::String^ GetLower(Platform::String^ key) const;
 			Platform::String^ Language() const { return _language; }
 
 			// fn runs after every SetLanguage, once Loc.Key strings are switched;

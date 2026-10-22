@@ -33,6 +33,7 @@ namespace Sup
 			void OnSettingsClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 			int _style;  // of the view in Host; -1 none yet
+			Windows::UI::Xaml::Controls::AppBar^ _zuneBar;  // the XAML's; Metro brings its own
 		};
 	}
 }

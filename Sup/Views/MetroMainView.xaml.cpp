@@ -12,11 +12,15 @@ using namespace Sup::Controls;
 using namespace Sup::Services;
 
 using namespace Platform;
+using namespace Windows::Foundation;
 using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
 
 namespace
 {
+	const int kChats = 0, kCalls = 1, kStatus = 2;
+
 	void Ignore(concurrency::task<void> t)
 	{
 		try
@@ -27,15 +31,37 @@ namespace
 		{
 		}
 	}
+
+	// An app bar button as ApplicationBarIconButton: WhatsApp's icon (white on
+	// clear, painted in the bar's colour), its label in lower case.
+	AppBarButton^ BarButton(const wchar_t *icon, const wchar_t *key, bool enabled)
+	{
+		auto bitmap = ref new BitmapIcon();
+		bitmap->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Images/") + ref new String(icon));
+		auto button = ref new AppBarButton();
+		button->Icon = bitmap;
+		button->Label = AppHost::Current().Localizer().GetLower(ref new String(key));
+		button->IsEnabled = enabled;
+		return button;
+	}
+
+	AppBarButton^ BarMenuItem(const wchar_t *key, bool enabled)
+	{
+		auto item = ref new AppBarButton();
+		item->Label = AppHost::Current().Localizer().GetLower(ref new String(key));
+		item->IsEnabled = enabled;
+		return item;
+	}
 }
 
 MetroMainView::MetroMainView()
-	: _stateSubscription(0), _chatsSubscription(0)
+	: _chatsSubscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
 	std::vector<String^> keys;
 	keys.push_back(L"ChatsHeader");
-	keys.push_back(L"ContactsHeader");
+	keys.push_back(L"CallsHeader");
+	keys.push_back(L"StatusV3Title");
 	Header->Attach(Tabs, keys);
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -52,6 +78,20 @@ MetroMainView::MetroMainView()
 			self->Detach();
 		}
 	});
+	Tabs->SelectionChanged += ref new SelectionChangedEventHandler([weak](Object^, SelectionChangedEventArgs^)
+	{
+		if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+		{
+			self->ShowAppBar();
+		}
+	});
+}
+
+void MetroMainView::SetPage(std::function<void(AppBar^)> showAppBar, std::function<void()> openSettings)
+{
+	_showAppBar = showAppBar;
+	_openSettings = openSettings;
+	ShowAppBar();
 }
 
 void MetroMainView::OnLoaded()
@@ -65,17 +105,10 @@ void MetroMainView::OnLoaded()
 	{
 		headers->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	}
-	if (_stateSubscription == 0)
+	if (_chatsSubscription == 0)
 	{
 		AppHost &host = AppHost::Current();
 		WeakReference weak(this);
-		_stateSubscription = host.Client().Subscribe([weak]()
-		{
-			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
-			{
-				self->ShowStatus();
-			}
-		});
 		_chatsSubscription = host.Chats().Subscribe([weak]()
 		{
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
@@ -83,50 +116,93 @@ void MetroMainView::OnLoaded()
 				self->ShowUnread();
 			}
 		});
-		concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then(&Ignore);
+		_languageSubscription = host.Localizer().Subscribe([weak]()
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->ShowAppBar();
+			}
+		});
 	}
-	ShowStatus();
+	// Each screen sets the status bar when it comes (spec §7.5): shown, quiet.
+	StatusBar^ bar = StatusBar::GetForCurrentView();
+	concurrency::create_task(bar->ShowAsync()).then(&Ignore);
+	concurrency::create_task(bar->ProgressIndicator->HideAsync()).then(&Ignore);
 	ShowUnread();
+	ShowAppBar();
 }
 
 void MetroMainView::Detach()
 {
-	if (_stateSubscription == 0)
+	if (_chatsSubscription == 0)
 	{
 		return;
 	}
 	AppHost &host = AppHost::Current();
-	host.Client().Unsubscribe(_stateSubscription);
 	host.Chats().Unsubscribe(_chatsSubscription);
-	_stateSubscription = _chatsSubscription = 0;
-	concurrency::create_task(StatusBar::GetForCurrentView()->ProgressIndicator->HideAsync()).then(&Ignore);
-}
-
-void MetroMainView::ShowStatus()
-{
-	AppHost &host = AppHost::Current();
-	const sup::wire::Conn conn = host.Client().CurrentState().conn;
-	String^ key = nullptr;
-	if (host.Client().IsReady() && conn == sup::wire::Conn::Offline)
-	{
-		key = L"SupMainWaitingNetwork";
-	}
-	else if (!host.Client().IsReady() || conn == sup::wire::Conn::Connecting)
-	{
-		key = L"SupLoginConnecting";
-	}
-	StatusBarProgressIndicator^ progress = StatusBar::GetForCurrentView()->ProgressIndicator;
-	if (key == nullptr)
-	{
-		concurrency::create_task(progress->HideAsync()).then(&Ignore);
-		return;
-	}
-	progress->Text = host.Localizer().Get(key);
-	progress->ProgressValue = nullptr;  // indeterminate: the dots run
-	concurrency::create_task(progress->ShowAsync()).then(&Ignore);
+	host.Localizer().Unsubscribe(_languageSubscription);
+	_chatsSubscription = _languageSubscription = 0;
 }
 
 void MetroMainView::ShowUnread()
 {
-	Header->SetCount(0, AppHost::Current().Chats().UnreadChats());
+	Header->SetCount(kChats, AppHost::Current().Chats().UnreadChats());
+}
+
+void MetroMainView::ShowAppBar()
+{
+	if (_showAppBar)
+	{
+		_showAppBar(MakeAppBar(Tabs->SelectedIndex < 0 ? kChats : Tabs->SelectedIndex));
+	}
+}
+
+CommandBar^ MetroMainView::MakeAppBar(int tab)
+{
+	auto bar = ref new CommandBar();
+	if (tab == kCalls)
+	{
+		// GetCallsAppBar.
+		bar->PrimaryCommands->Append(BarButton(L"assets/dark/phone-solid.png", L"InitiateVoiceCall", false));
+		bar->PrimaryCommands->Append(BarButton(L"assets/dark/video-solid.png", L"InitiateVideoCall", false));
+	}
+	else if (tab == kStatus)
+	{
+		// GetStatusAppBar.
+		bar->PrimaryCommands->Append(BarButton(L"camera-icon.png", L"AddNewStatus", false));
+		bar->PrimaryCommands->Append(BarButton(L"edit.png", L"AddNewTextStatus", false));
+		bar->SecondaryCommands->Append(BarMenuItem(L"PrivacySettings", false));
+		return bar;
+	}
+	else
+	{
+		// MainMenu, with Init's camera button first.
+		bar->PrimaryCommands->Append(BarButton(L"camera-icon.png", L"AttachButtonCamera", false));
+		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
+		bar->PrimaryCommands->Append(BarButton(L"assets/notheme/add.png", L"NewConvo", false));
+		bar->PrimaryCommands->Append(BarButton(L"newgroup.png", L"CreateGroup", false));
+		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
+		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
+		bar->SecondaryCommands->Append(BarMenuItem(L"StarredMessagesLower", false));
+	}
+	AppBarButton^ settings = BarMenuItem(L"SettingsTitle", true);
+	WeakReference weak(this);
+	settings->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		MetroMainView^ self = weak.Resolve<MetroMainView>();
+		if (self != nullptr && self->_openSettings)
+		{
+			self->_openSettings();
+		}
+	});
+	bar->SecondaryCommands->Append(settings);
+	if (tab == kCalls)
+	{
+		bar->SecondaryCommands->Append(BarMenuItem(L"CallLogMenuDeleteCallHistory", false));
+	}
+	else
+	{
+		bar->SecondaryCommands->Append(BarMenuItem(L"WhatsAppWebLower", false));
+	}
+	return bar;
 }

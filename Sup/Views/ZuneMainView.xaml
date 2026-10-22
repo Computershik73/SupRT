@@ -16,11 +16,17 @@
             <Pivot.Title>
                 <c:SupTitle x:Name="Title"/>
             </Pivot.Title>
-            <PivotItem c:Loc.Key="SupMainChats">
-                <v:ChatListPanel/>
+            <!-- The lists are WhatsApp's, in its units (WaZoomBox), 0 off the
+                 pivot item's right edge as WhatsApp's are off the screen's. -->
+            <PivotItem c:Loc.Key="SupMainChats" Margin="0,22.5,0,0">
+                <c:WaZoomBox>
+                    <v:ChatListPanel/>
+                </c:WaZoomBox>
             </PivotItem>
-            <PivotItem c:Loc.Key="SupMainContacts">
-                <v:ContactListPanel/>
+            <PivotItem c:Loc.Key="SupMainContacts" Margin="0,22.5,0,0">
+                <c:WaZoomBox>
+                    <v:ContactListPanel/>
+                </c:WaZoomBox>
             </PivotItem>
         </Pivot>
         <TextBlock x:Name="Status" Style="{StaticResource SupCaptionTextStyle}" TextWrapping="NoWrap"

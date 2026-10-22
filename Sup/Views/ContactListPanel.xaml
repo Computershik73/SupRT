@@ -4,16 +4,20 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls">
 
-    <!-- The contacts tab: WhatsApp's contact row is ItemControlBase's, as the
-         chat row's top half (the picture, the name in PhoneFontSizeLarge),
-         times 0.8. ContactItem never changes, so a plain {Binding} is enough
-         here. Items come from the app's ContactListModel (code). -->
+    <!-- The Zune view's contacts tab (WhatsApp keeps contacts off its main
+         page): rows as WhatsApp drew a person - ItemControlBase's top half, a
+         circle of 68 with the default picture on PhoneChromeBrush, 6 to its
+         right, the name 12 from it in PhoneFontSizeLarge - in WhatsApp's units
+         (the view's WaZoomBox), 24,24,24,0 as the chat rows. ContactItem never
+         changes, so a plain {Binding} is enough. -->
     <Grid>
-        <TextBlock x:Name="Empty" Style="{StaticResource SupHintTextStyle}" Margin="0,19,19,0"
+        <TextBlock x:Name="Empty" Style="{StaticResource WaTextLargeStyle}" Margin="24" TextWrapping="Wrap"
                    c:Loc.Key="SupMainNoContacts" Visibility="Collapsed"/>
         <ListView x:Name="List" SelectionMode="None">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                 </Style>
             </ListView.ItemContainerStyle>
@@ -24,23 +28,28 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid Margin="0,19.2,19.2,0" Background="Transparent">
+                    <Grid Margin="24,24,24,0" Background="Transparent">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Grid Width="54.4" Height="54.4" Margin="0,0,4.8,0" Background="{StaticResource SupAccentBrush}">
-                            <TextBlock Text="&#xE13D;" FontFamily="Segoe UI Symbol" FontSize="27" Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Grid Width="68" Height="68" Margin="0,0,6,0">
+                            <Ellipse Fill="{StaticResource WaChromeBrush}"/>
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <ImageBrush ImageSource="ms-appx:///Assets/Images/assets/dark/default-contact-icon.png"
+                                                Stretch="UniformToFill"/>
+                                </Ellipse.Fill>
+                            </Ellipse>
                         </Grid>
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="9.6,0,0,0" VerticalAlignment="Center"
-                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   FontSize="{StaticResource WaFontSizeLarge}"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
-                <Border Height="70.4"/>
+                <StackPanel Margin="24,24,24,88"/>
             </ListView.Footer>
         </ListView>
     </Grid>

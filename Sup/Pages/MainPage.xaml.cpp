@@ -22,6 +22,7 @@ MainPage::MainPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
+	_zuneBar = BottomAppBar;
 }
 
 void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -49,10 +50,27 @@ void MainPage::ShowStyle()
 	_style = style;
 	if (style == 1)
 	{
-		Host->Content = ref new MetroMainView();
+		// WhatsApp's app bar, one per tab (MetroMainView).
+		MetroMainView^ metro = ref new MetroMainView();
+		WeakReference weak(this);
+		metro->SetPage([weak](Windows::UI::Xaml::Controls::AppBar^ bar)
+		{
+			if (MainPage^ page = weak.Resolve<MainPage>())
+			{
+				page->BottomAppBar = bar;
+			}
+		}, [weak]()
+		{
+			if (MainPage^ page = weak.Resolve<MainPage>())
+			{
+				page->Frame->Navigate(SettingsPage::typeid);
+			}
+		});
+		Host->Content = metro;
 	}
 	else
 	{
+		BottomAppBar = _zuneBar;
 		Host->Content = ref new ZuneMainView();
 	}
 }

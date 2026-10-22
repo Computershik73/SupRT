@@ -5,15 +5,23 @@
     xmlns:c="using:Sup.Controls">
 
     <!-- The chats tab of both main views: WhatsApp's ChatListControl
-         (controls/chatlistcontrol.xaml) - its rows 24 apart and 24 off the
-         right edge, times 0.8; the list virtualizes (ItemsStackPanel). Items
-         come from the app's one ChatListModel (code). -->
+         (controls/chatlistcontrol.xaml and its LongListMultiSelector item
+         style), its numbers as they are - the view puts it in a WaZoomBox.
+         A row: the item's presenter 24 in from the left and the row's own
+         margin 0,24,24,0 - so 24,24,24,0 here; the footer 24,24,24,88 ("bottom
+         buffer"). Empty: TooltipPanel, 24 in, PhoneTextLargeStyle - the text
+         is code's (StartNewChatHelpText with its "➕"). The list virtualizes
+         (ItemsStackPanel); its items are the app's one ChatListModel's. -->
     <Grid>
-        <TextBlock x:Name="Empty" Style="{StaticResource SupHintTextStyle}" Margin="0,19,19,0"
-                   c:Loc.Key="SupMainNoChats" Visibility="Collapsed"/>
+        <StackPanel x:Name="Empty" Margin="24" Visibility="Collapsed">
+            <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
+                       HorizontalAlignment="Left" VerticalAlignment="Top"/>
+        </StackPanel>
         <ListView x:Name="List" SelectionMode="None">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                 </Style>
             </ListView.ItemContainerStyle>
@@ -24,12 +32,11 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <c:ChatItemControl Item="{Binding}" Margin="0,19.2,19.2,0"/>
+                    <c:ChatItemControl Item="{Binding}" Margin="24,24,24,0"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
-            <!-- WhatsApp's "bottom buffer": the last row clear of the app bar. -->
             <ListView.Footer>
-                <Border Height="70.4"/>
+                <StackPanel Margin="24,24,24,88"/>
             </ListView.Footer>
         </ListView>
     </Grid>

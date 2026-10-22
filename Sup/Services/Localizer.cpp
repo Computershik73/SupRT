@@ -55,6 +55,26 @@ void Localizer::Unsubscribe(int id)
 	}
 }
 
+String^ Localizer::GetLower(String^ key) const
+{
+	String^ value = Get(key);
+	std::wstring tag = _language->Data();
+	if (tag.compare(0, 2, L"de") == 0 || value->IsEmpty())
+	{
+		return value;
+	}
+	const int n = LCMapStringEx(tag.c_str(), LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING, value->Data(),
+		static_cast<int>(value->Length()), nullptr, 0, nullptr, nullptr, 0);
+	if (n <= 0)
+	{
+		return value;
+	}
+	std::wstring lower(static_cast<size_t>(n), L'\0');
+	LCMapStringEx(tag.c_str(), LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING, value->Data(),
+		static_cast<int>(value->Length()), &lower[0], n, nullptr, nullptr, 0);
+	return ref new String(lower.c_str(), static_cast<unsigned>(lower.size()));
+}
+
 String^ Localizer::Get(String^ key) const
 {
 	try

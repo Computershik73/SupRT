@@ -1,15 +1,17 @@
 //
 // TabHeader.h
 // The Metro main page's row of tabs over its pivot (spec §8.4): WhatsApp
-// 2.18's TabHeaderControl + ContactsPagePivotHeader. One label per pivot item
-// in equal columns (8 apart), Light 32; a bar of 3 under the selected one; a
-// badge after a label - an accent circle of 24 with the count in 16 white,
-// grey when its tab is not selected. A tap on a label selects that item.
-// Silverlight's sizes times 0.8, as ChatItemControl's.
+// 2.18's TabHeaderControl + ContactsPagePivotHeader, its numbers as they are
+// (it lives in the view's WaZoomBox): one label per pivot item in equal
+// columns 8 apart, Light 32 with 8 above and below; a bar of 3 under the
+// selected one; after a label a badge - a circle of 24 with the count in 16
+// white, the accent on the selected tab and PhoneInactiveBrush on the
+// others. While a badge shows, a label longer than 7 characters is cut to 5
+// and "…" (BadgeIndicator.MaxLength). A tap on a label selects that item.
 //
-// Built in code, as WhatsApp's (no XAML of its own). The labels are Loc.Key's:
-// they switch with the language. The pivot is held weakly - it holds this
-// row's handler - so neither keeps the other alive.
+// Built in code, as WhatsApp's. The labels are set here, not by Loc.Key -
+// the cut needs the text - and again after a language switch. The pivot is
+// held weakly: it holds this row's handler.
 //
 // UI thread only.
 //
@@ -27,6 +29,7 @@ namespace Sup
 		{
 		public:
 			TabHeader();
+			virtual ~TabHeader();  // the language subscription goes with the row
 
 		internal:
 			// One label per item of pivot, by string key; follows its selection.
@@ -36,9 +39,12 @@ namespace Sup
 
 		private:
 			void Select(int index);
+			void ShowLabel(size_t index);
 
 			struct Badge
 			{
+				Platform::String^ key;
+				Windows::UI::Xaml::Controls::TextBlock^ label;
 				Windows::UI::Xaml::Controls::Grid^ grid;
 				Windows::UI::Xaml::Shapes::Ellipse^ circle;
 				Windows::UI::Xaml::Controls::TextBlock^ count;
@@ -49,6 +55,7 @@ namespace Sup
 			std::vector<Badge> _badges;
 			Platform::WeakReference _pivot;
 			Windows::Foundation::EventRegistrationToken _selectionToken;
+			int _languageSubscription;  // Localizer's, for the life of the row
 		};
 	}
 }

@@ -13,7 +13,7 @@ using namespace Platform;
 using namespace Windows::UI::Xaml;
 
 ChatListPanel::ChatListPanel()
-	: _subscription(0)
+	: _subscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Chats().Items();
@@ -32,6 +32,13 @@ ChatListPanel::ChatListPanel()
 				panel->ShowEmpty();
 			}
 		});
+		self->_languageSubscription = AppHost::Current().Localizer().Subscribe([weak]()
+		{
+			if (ChatListPanel^ panel = weak.Resolve<ChatListPanel>())
+			{
+				panel->ShowEmpty();
+			}
+		});
 		self->ShowEmpty();
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -39,7 +46,8 @@ ChatListPanel::ChatListPanel()
 		if (ChatListPanel^ self = weak.Resolve<ChatListPanel>())
 		{
 			AppHost::Current().Chats().Unsubscribe(self->_subscription);
-			self->_subscription = 0;
+			AppHost::Current().Localizer().Unsubscribe(self->_languageSubscription);
+			self->_subscription = self->_languageSubscription = 0;
 		}
 	});
 }
@@ -47,5 +55,17 @@ ChatListPanel::ChatListPanel()
 void ChatListPanel::ShowEmpty()
 {
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
-	Empty->Visibility = chats.IsLoaded() && chats.Items()->Size == 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	const bool empty = chats.IsLoaded() && chats.Items()->Size == 0;
+	Empty->Visibility = empty ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	if (empty)
+	{
+		// ContactsPage.UpdateChatListHelpText: string.Format(StartNewChatHelpText, "➕").
+		std::wstring text = AppHost::Current().Localizer().Get(L"StartNewChatHelpText")->Data();
+		const size_t at = text.find(L"{0}");
+		if (at != std::wstring::npos)
+		{
+			text.replace(at, 3, L"\x2795");
+		}
+		EmptyText->Text = ref new String(text.c_str());
+	}
 }
