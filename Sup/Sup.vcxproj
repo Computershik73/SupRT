@@ -203,6 +203,9 @@
     <ClInclude Include="Pages\SettingsPage.xaml.h">
       <DependentUpon>SettingsPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ProbePage.xaml.h">
+      <DependentUpon>ProbePage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Data\wazoom.h" />
     <ClInclude Include="Controls\WaZoomBox.h" />
   </ItemGroup>
@@ -239,6 +242,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ProbePage.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -285,6 +291,9 @@
     <Image Include="Assets\Images\edit.png" />
     <Image Include="Assets\Images\newgroup.png" />
     <Image Include="Assets\Images\search.png" />
+    <Image Include="Assets\Probe\scale.scale-100.png" />
+    <Image Include="Assets\Probe\scale.scale-140.png" />
+    <Image Include="Assets\Probe\scale.scale-240.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -303,6 +312,10 @@
       <Link>cacert.pem</Link>
     </None>
     <None Include="Controls\Noise.hlsl" />
+    <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
+    <None Include="Assets\Fonts\TwemojiMozilla.ttf">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -354,6 +367,9 @@
     </ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp">
       <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ProbePage.xaml.cpp">
+      <DependentUpon>ProbePage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Controls\WaZoomBox.cpp" />
   </ItemGroup>

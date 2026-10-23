@@ -84,6 +84,7 @@
     <ClCompile Include="Views\TabHeader.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Data\wazoom.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Controls\WaZoomBox.cpp"><Filter>Controls</Filter></ClCompile>
   </ItemGroup>
@@ -120,6 +121,7 @@
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
     <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
+    <None Include="Assets\Fonts\TwemojiMozilla.ttf"><Filter>Assets</Filter></None>
     <ClInclude Include="Data\titlefit.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
@@ -144,6 +146,7 @@
     <ClInclude Include="Views\TabHeader.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Data\wazoom.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Controls\WaZoomBox.h"><Filter>Controls</Filter></ClInclude>
   </ItemGroup>
@@ -159,6 +162,7 @@
     <Page Include="Views\ZuneMainView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />
@@ -199,6 +203,9 @@
     <Image Include="Assets\Images\edit.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Images\newgroup.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Images\search.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

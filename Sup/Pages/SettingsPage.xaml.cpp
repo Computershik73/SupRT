@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\SettingsPage.xaml.h"
+#include "Pages\ProbePage.xaml.h"
 #include "Data\languages.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -62,6 +63,9 @@ SettingsPage::SettingsPage()
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
 	_filling = false;
+#ifdef NDEBUG
+	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+#endif
 
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -246,4 +250,11 @@ void SettingsPage::ShowSelfTest(const std::string &report)
 {
 	SelfTestText->Text = Utf16(report);
 	SelfTestButton->IsEnabled = true;
+}
+
+void SettingsPage::OnProbeClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Frame->Navigate(ProbePage::typeid);
 }
