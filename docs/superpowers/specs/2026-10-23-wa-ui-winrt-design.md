@@ -1,0 +1,840 @@
+# Интерфейс WhatsApp 2.16 на WinRT 8.1: перенос без Silverlight
+
+Дата: 2026-10-23. Заменяет §8.1–8.6 спецификации
+[2026-10-21-suprt-design.md](2026-10-21-suprt-design.md) в части
+интерфейса WhatsApp (мастер и Zune остаются как есть). Остальная
+спецификация (ядро, потоки, данные, локализация, сборка, правила кода)
+действует без изменений.
+
+## 0. Зачем
+
+Этап 3b переносил главную страницу WhatsApp 2.18.370 «как была»: в его
+единицах, внутри `WaZoomBox`, со своей строкой вкладок. Вышло две беды:
+
+1. **Не тот интерфейс.** 2.18 — это уже поздний WhatsApp: вкладки
+   Chats / Calls / Status с собственной шапкой-иконками вместо пивота,
+   круглые аватары. Нужен интерфейс с эталонного снимка (WhatsApp для WP
+   2015–2016 годов): «WHATSAPP» с бейджем, обычный пивот
+   **chats calls favorites all**, квадратные аватары, пузыри цвета
+   акцента с хвостиками, экран звонка с сеткой 3×2, плитки «ATTACH MEDIA».
+   Это **WhatsApp 2.16.14** (`C:\Users\yarch\Downloads\whatsapp.xap`,
+   `git-info` `v2.16.14-0-g072f0f8`), проверено по его XAML и коду.
+2. **Наследие Silverlight в коде.** Перенос «один в один» тащит обходы,
+   которые WhatsApp писал из-за ограничений Silverlight: `ZoomBox` и
+   `ResolutionHelper` (Silverlight всегда видит экран шириной 480),
+   самодельные `LongListMultiSelector`, `TextTrimmingControl`,
+   `RichTextBlock : RichTextBox`, пулы панелей, `PopupManager`, подбор
+   картинок по папкам `hd`/`wvga`. В WinRT 8.1 всё это есть в платформе.
+
+Цель документа — описать, **как выглядит** интерфейс (2.16 точно) и **из
+чего он собран** в WinRT (средства платформы, без слоя совместимости).
+
+## 1. Цели, не-цели, анти-цели
+
+**Цели**
+
+- Вид, раскладка, тексты, значки, анимации — как в WhatsApp 2.16.14 на
+  телефоне того же размера. Сознательные отличия: цвет (всегда тёмная
+  тема и зелёный Sup, §3.2), эмодзи (шрифт, §6.8), плитки вложений (как
+  в новом WhatsApp), нет звонков (§5.7).
+- Собрано средствами WinRT 8.1: `Pivot`, `ListView`/`ItemsStackPanel`,
+  `SemanticZoom`, `CommandBar`, `MenuFlyout`, `ContentDialog`,
+  `ListPickerFlyout`, `BitmapIcon`, `RichTextBlock`, переходы и анимации
+  библиотеки тем, MRT для картинок, `ThemeResource` для цветов.
+- Масштабирование отдаётся системе: никакого своего зума.
+- Быстрый список чатов и сообщений на слабых телефонах (Lumia 520,
+  512 МБ): виртуализация, контейнеры без привязок, фазы
+  `ContainerContentChanging`.
+
+**Не-цели**
+
+- Функции, которых нет у Sup (ядро) и которые не нужны связанному
+  устройству: собственные звонки (VoIP), смена номера, удаление
+  аккаунта, резервные копии, WhatsApp Web (QR-сканер), платежи,
+  трансляции (broadcast) в v1, статусы-истории.
+- Собственная камера, медиа-пикер, редактор фото WhatsApp — их заменяет
+  система (`FileOpenPicker` с камерой, «…AndContinue»).
+- Альбомная ориентация в v1 (WhatsApp её поддерживал; у нас — только
+  портрет, раскладки пишутся так, чтобы её можно было добавить).
+- Windows 10 Mobile как отдельная цель (приложение 8.1 там просто
+  запускается).
+
+**Анти-цели** (провал, даже если «работает»)
+
+- Свой масштабирующий контейнер, своя система единиц, пересчёт размеров
+  в рантайме.
+- Перенос Silverlight-кода «как есть» с прослойками совместимости
+  (`CompatibilityShims`, обёртки над `ApplicationBar` и т. п.).
+- Пользовательские элементы (`UserControl`) и `{Binding}` внутри строк
+  длинных списков; синхронный I/O на UI-потоке (правила §7.2 и §12
+  основной спецификации).
+- Смесь вида 2.16 и 2.18 на одном экране там, где 2.16 своё решение имеет.
+
+## 2. Источники
+
+| Источник | Что берём |
+|---|---|
+| XAP 2.16.14 (`whatsapp.xap`, расшифрован) | **эталон вида**: настоящий XAML из ресурсов `WhatsApp.dll` (125 файлов; извлекается скриптом, см. §11), PNG `Images/` (445 файлов), строки сателлитных сборок |
+| Декомпиляция 2.16 (`..\WhatsAppDecompilated\216`) | поведение, числа, построенные в коде деревья (`ItemControlBase`, `ChatItemControl`, `MessageBubble*`, `MessageViewModel`, `MainPageTitlePanel`, `PageTitlePanel`, `ContactsPage`, `ChatPage`…) |
+| Декомпиляция 2.18 (`..\WhatsAppDecompilated`) | только то, чего **нет в 2.16, но есть у Sup** (§7): цитаты, удалённые сообщения, стикеры, закреплённые чаты; и строки `AppResources.resx` (уже импортированы) |
+| WhatsAppUWP | только вид мастера и Zune (без изменений) |
+| SDK WP 8.1 (`Windows Phone Kits\8.1`) | `Windows.winmd` — наличие API; `Include\abi\Xaml\Design\themeresources.xaml`, `generic.xaml` — ключи и шаблоны темы |
+| Microsoft: руководство по переносу WP Silverlight → WinRT 8 | правило ×0.8, таблицы соответствий, `SemanticZoom` вместо `LongListSelector` (ссылки в «Источниках») |
+
+Правило споров: **вид — 2.16; устройство — WinRT; данные — Sup.**
+
+## 3. Принципы переноса
+
+### 3.1 Единицы: ×0.8 один раз, без зума
+
+Silverlight на телефоне всегда видит экран шириной 480 единиц. WhatsApp
+на больших экранах дополнительно сжимал страницу своим `ZoomBox`
+(`ResolutionHelper.ZoomMultiplier`: 0.93 от диагонали² > 19.5,
+0.78 от > 29.5), чтобы туда помещалось больше. WinRT 8.1 делает это сам:
+ширина экрана в эффективных пикселях зависит от телефона (384…~600; 400
+у 4–5", 450 у Lumia 1520), и элемент фиксированного размера имеет
+примерно постоянный физический размер. Microsoft прямо даёт правило
+переноса: **все размеры из разметки Silverlight умножаются на 0.8**
+(480 → 384, наименьшая ширина WinRT).
+
+Поэтому:
+
+- `WaZoomBox`, `Data/wazoom`, `ResolutionHelper`, `ZoomMultiplier`,
+  `PageTitlePanel.Modes` — **удаляются**. Множитель зума WhatsApp
+  считается равным 1.
+- Каждое число WhatsApp (размер, поле, кегль, точки полигона) переносится
+  **один раз** умноженным на 0.8, без округления (так делает Microsoft:
+  9.6, 19.2, 54.4).
+- Если у темы WinRT есть ключ с тем же значением — берётся ключ темы, а
+  не число. Тема WinRT 8.1 для телефона — это и есть тема Silverlight 8.0
+  ×0.8 (сверено по `themeresources.xaml` обоих SDK):
+
+| Silverlight 8.0 | ×0.8 | WinRT 8.1 |
+|---|---|---|
+| `PhoneFontSizeSmall` 18.667 | 14.93 | — (`WaFontSizeSmall`) |
+| `PhoneFontSizeNormal` 20 | 16 | `TextStyleMediumFontSize` 16 |
+| `PhoneFontSizeMedium` 22.667 | 18.13 | `TextStyleLargeFontSize` 18.14 |
+| `PhoneFontSizeMediumLarge` 25.333 | 20.27 | `ContentControlFontSize` 20.26 |
+| `PhoneFontSizeLarge` 32 | 25.6 | `TextStyleExtraLargeFontSize` 25.5 |
+| `PhoneFontSizeExtraLarge` 42.667 | 34.13 | `TextStyleExtraExtraLargeFontSize` 34.14 |
+| `PhoneFontSizeExtraExtraLarge` 72 | 57.6 | `PivotHeaderItemFontSize` 57 |
+| поле страницы 24 | 19.2 | `PivotItemMargin` 19 (слева) |
+| `PhoneMargin` 12 | 9.6 | — |
+| `PhoneBorderThickness` 3 | 2.4 | `PhoneBorderThickness` 2.5 |
+
+- Числа живут в XAML (`Themes/WhatsApp.xaml`: стили, шаблоны и
+  именованные `x:Double`/`Thickness` там, где число повторяется). В C++
+  размеров нет: код заполняет части шаблонов, а не задаёт им размеры.
+- Ширины «доля экрана» (пузырь — 0.75 ширины, плитки вложений) — через
+  `Grid` со звёздочками, а не константой от 480.
+
+### 3.2 Цвета и тема
+
+**Решено (В1): тема всегда тёмная, акцент — зелёный Sup `#086458`**, как
+на этапе 2 (основная спец. §8.2): `Application.RequestedTheme="Dark"`,
+кисти SDK, построенные из `SystemColorControlAccentColor`, переопределены
+поимённо в `Themes/Sup.xaml` (уже так). WhatsApp 2.16 брал акцент и тему
+телефона — это единственное сознательное отличие от него по цвету.
+
+- Цвета — `ThemeResource` тёмной темы: `PhoneAccentBrush` (переопределён
+  на зелёный Sup), `PhoneForegroundBrush`, `PhoneBackgroundBrush`,
+  `PhoneChromeBrush` (#1F1F1F), `PhoneMidBrush` (#99FFFFFF =
+  `PhoneSubtleBrush` Silverlight), `PhoneDisabledBrush`.
+- Производные цвета WhatsApp (`UIUtils`) при постоянном акценте —
+  постоянные, `SolidColorBrush` в `Themes/WhatsApp.xaml` (по формулам
+  WhatsApp, каналы с отбрасыванием дробной части, как его `(byte)`):
+
+| Ключ | Формула WhatsApp | Значение | Где |
+|---|---|---|---|
+| `WaDarkAccentBrush` | акцент × 0.65 | `#054139` | исходящий пузырь |
+| `WaDarkerAccentBrush` | акцент × 0.3 | `#021E1A` | найденное сообщение (поиск) |
+| `WaDarkAccentMetadataBrush` | `WaDarkAccent`, альфа 165 | `#A5054139` | подвал «в цвет акцента» |
+| `WaMetadataBrush` | белый, альфа 153 | `#99FFFFFF` | время, автор в пузыре |
+| `WaInactiveBrush` | 102,102,102 | `#FF666666` | неактивное (`UIUtils.InactiveBrush`) |
+
+  Комментарий над ними называет формулу: при смене акцента Sup они
+  пересчитываются вручную.
+
+### 3.3 Картинки: MRT вместо `AssetStore`
+
+WhatsApp выбирал картинку сам: папка `hd` или `wvga` по разрешению и
+`dark`/`light`/`notheme` по теме (`AssetStore.LoadAsset`), белые значки
+перекрашивал в рантайме (`IconUtils.CreateColorIcon`). В WinRT:
+
+- **Масштаб — квалификаторы MRT.** Файл кладётся как
+  `Assets/Wa/<путь>/<имя>.scale-100.png` (из `wvga`) и
+  `<имя>.scale-240.png` (из `hd`); в XAML пишется `ms-appx:///Assets/Wa/<путь>/<имя>.png`.
+  MRT берёт файл масштаба ресурсов устройства (у телефонов 8.1 —
+  100 / 140 / 240) или ближайший больший: на 100 — `wvga`, на 140 и 240
+  — `hd` (так же делил WhatsApp: `wvga` только на WVGA). Какое значение
+  получает какой телефон — проба S3. Размер элемента в XAML — размер
+  WhatsApp ×0.8; картинка масштабируется в него.
+- **Значки панели приложения.** PNG панели Silverlight — 48×48 с
+  рисунком ~26×26 посередине и без круга (круг рисовала система). В
+  `AppBarButton` 8.1 значок занимает поле внутри круга 38.5; PNG
+  WhatsApp кладётся туда через `BitmapIcon` так, чтобы рисунок был того
+  же размера, что у системных значков, — если поля PNG мешают, скрипт
+  импорта обрезает их (проверяется на U1 рядом с `SymbolIcon`).
+- **Перекраска — `BitmapIcon`**: рисует альфу PNG цветом `Foreground`
+  (так Microsoft советует переносить `OpacityMask`/перекрашенные
+  значки). Поэтому `dark`/`light`-варианты белых значков не нужны: один
+  файл, цвет из темы. Цветные картинки (синие галочки, зелёный и синий
+  микрофон, аватары по умолчанию) — `Image` как есть.
+- **Тема у картинок** не нужна: тема всегда тёмная (В1), импортируются
+  только `dark` и `notheme`.
+- Значки панели приложения — `AppBarButton` с `BitmapIcon` из тех же
+  PNG WhatsApp (не `SymbolIcon`): вид как в 2.16.
+- Импорт — скрипт `tools/import-wa-assets.py`: из XAP 2.16 берёт только
+  файлы из своего списка, раскладывает с квалификаторами, пишет таблицу
+  «путь WhatsApp → путь SupRT». Текущие 29 PNG из 2.18 заменяются.
+- Фото (аватары, превью) — `BitmapImage` с `DecodePixelWidth` под размер
+  на экране (в физических пикселях: размер DIP × `RawPixelsPerViewPixel`),
+  декодирование не на UI-потоке (`SetSourceAsync`).
+
+### 3.4 Контролы, построенные в коде
+
+WhatsApp строил строки списков и пузыри кодом (`new Grid`, `new TextBlock`…)
+и заполнял их из модели. Это не наследие, а правильная идея для длинных
+списков, и она остаётся, но в форме WinRT (как уже сделан
+`ChatItemControl`):
+
+- **Шаблонный `Control`** (`ref class sealed : Control`) + неявный стиль
+  с шаблоном в `Themes/WhatsApp.xaml` (шаблон из `Generic.xaml` не видит
+  ресурсов приложения). Числа и раскладка — в шаблоне, код находит
+  именованные части в `OnApplyTemplate` и заполняет их.
+- Элемент модели поднимает один `PropertyChanged("")`; контрол
+  перерисовывает все части за один проход. Внутри строк списков нет
+  `{Binding}` и нет `UserControl`.
+- Части, нужные редко (метка «архив», «без звука», заголовок группы в
+  пузыре), создаются шаблоном свёрнутыми (`Visibility="Collapsed"`) — не
+  кодом по требованию: в WinRT свёрнутый элемент почти бесплатен, а
+  шаблон остаётся читаемым.
+- `CacheMode="BitmapCache"` не ставится по умолчанию (WhatsApp ставил его
+  везде ради Silverlight); только элементам, которые анимируются
+  трансформацией дольше кадра, и только если профилировщик это подтвердит.
+
+### 3.5 Движение
+
+Анимации WhatsApp делятся на две группы:
+
+- **Есть в библиотеке тем WinRT** — берётся библиотека: переходы страниц
+  (`NavigationThemeTransition` с `ContinuumNavigationTransitionInfo` —
+  заголовок чата «влетает» из строки списка, `CommonNavigationTransitionInfo`
+  с `IsStaggeringEnabled` — «турникет», `SlideNavigationTransitionInfo`
+  — страницы сведений «снизу»), наклон по нажатию (в шаблонах 8.1),
+  появление элементов (`EntranceThemeTransition`,
+  `AddDeleteThemeTransition`), всплывающие (`PopupThemeTransition`).
+  Таблица `PageTransitionAnimation` 2.16 → §4.
+- **Свои у WhatsApp** (запись голосового: панель уезжает, мигающий
+  микрофон; разворот фото профиля; баннер уведомления в приложении;
+  смена подзаголовка строки при «печатает…») — раскадровки в XAML
+  шаблонов, только по `RenderTransform`/`Opacity`/`Projection`
+  (независимые анимации, идут вне UI-потока). Длительности и кривые —
+  WhatsApp, расстояния ×0.8.
+
+### 3.6 Потоки и модели
+
+WhatsApp ходил в свою базу с UI (`MessagesContext.Run`), подписывался
+через Rx (`ObserveOnDispatcher`) и держал `AppState.Worker`. В SupRT
+это уже решено основной спецификацией (§7.2, §7.3): `Reader` на своём
+потоке, данные на UI по значению, модели `ChatListModel`/`MessageModel`,
+`ControlClient` — только UI. Логика вида, которая у WhatsApp жила в
+`*ViewModel` (кто показывает хвост, отступы группировки, какой значок
+статуса, текст превью), переносится **чистыми функциями в `Data/`**
+с хост-тестами на примерах из 2.16, а не классами-моделями WhatsApp.
+
+## 4. Наследие Silverlight → WinRT
+
+| WhatsApp 2.16 | Почему было | SupRT |
+|---|---|---|
+| `ZoomBox`, `ResolutionHelper`, `PageTitlePanel.Mode`, `ZoomedPivotHeaderMargin` | экран Silverlight всегда 480 | удаляется; ×0.8 (§3.1) |
+| `AssetStore`, `WaIcons`, `IconUtils.CreateColorIcon` | подбор `hd`/`wvga`, перекраска | MRT + `BitmapIcon` (§3.3) |
+| `UIUtils` (кисти, шрифты) | ресурсы темы из кода | `ThemeResource` + постоянные кисти `Wa*` (§3.2) |
+| `LongListSelector` + `CompatibilityShims/*` | WP7/WP8 совместимость | `ListView` + `ItemsStackPanel` |
+| `LongListSelector` с группами, `JumpListHeader`, плитки-буквы | jump list | `SemanticZoom` + `ListView` + `CollectionViewSource`(`IsSourceGrouped`), `JumpListItemBackgroundConverter`/`ForegroundConverter` (в 8.1 они есть) |
+| `LongListMultiSelector`, `LongListMultiSelectorItem` (613 + 322 строки) | нет мультивыбора в SL | `ListView.SelectionMode="Multiple"`: у телефона 8.1 флажки с выездом встроены в шаблон `ListViewItem` |
+| `InvertedLongListMultiSelector`, `ApplyInversionWorkaround` | прилипание к низу | перевёрнутый `ListView` (§6.1), проба S1 |
+| `MessageViewPanel.Get/Save` (пул панелей по типам) | один шаблон у LLS | один шаблон пузыря + вид типа внутри (§6.2) |
+| `RichTextBlock : RichTextBox`, `HyperTextBlock` | в SL нет `RichTextBlock` | WinRT `RichTextBlock` + `Run`/`Bold`/`Italic`/`Hyperlink` (у `Hyperlink` 8.1 есть `Click`) |
+| `TextTrimmingControl`, `WATextTrimming` | в SL WP нет `CharacterEllipsis` | `TextTrimming="CharacterEllipsis"` |
+| `AdaptiveTextBlock` (уменьшает кегль, пока не влезет) | нет авторазмера | `Viewbox StretchDirection="DownOnly"` |
+| `ToCapsConverter`, `ToLowerConverter`, `PivotHeaderConverter` (пробел для zh) | привязки к строкам | регистр — при выдаче строки (`Localizer::GetUpper/GetLower`); пробел для китайского не нужен (языков zh нет) |
+| `shell:ApplicationBar`, `AppBarWrapper`, `LocalizableAppBarMenuItem` | панель не привязывается | `CommandBar` в `Page.BottomAppBar`; свои наборы кнопок — несколько `CommandBar` в ресурсах страницы, меняются присваиванием; подписи — `Loc.Key` |
+| `toolkit:ContextMenu`, `ConversationToContextMenuConverter`, `MessageMenu` | — | `MenuFlyout` по `Holding` (`ShowAt(element)`), пункты строятся кодом при открытии |
+| `toolkit:ListPicker`, `ListPickerPage`, `ClearChatHistoryPicker` | — | `ListPickerFlyout` (полноэкранный выбор телефона 8.1) |
+| `MessageBoxControl`, `MessageBox.Show` | — | `ContentDialog` (вид приложения) или `MessageDialog` (системный) |
+| `PopupManager` (+ подписка на «назад») | попапы над страницей | `Flyout`/`ContentDialog`; редкий свой `Popup` — с `PopupThemeTransition`, «назад» через общий маршрутизатор |
+| `BackKeyBroker`, `OnBackKeyPress` | — | один маршрутизатор `HardwareButtons::BackPressed` в `NavigationHelper`: открытая панель → закрыть, иначе назад |
+| `SysTrayHelper`, `GlobalProgressIndicator` | `SystemTray` | `StatusBar` + `StatusBarProgressIndicator` (основная спец. §7.5) |
+| `toolkit:TiltEffect` | — | встроено в шаблоны 8.1 (`PointerDownThemeAnimation`); своим контролам — те же состояния |
+| `toolkit:TransitionService`, `PageTransitionAnimation` (14 видов), `WaAnimations` | — | `Turnstile*` → `CommonNavigationTransitionInfo`; `Continuum*` → `ContinuumNavigationTransitionInfo` (`IsEntranceElement`/`ExitElement`); `SlideUpFadeIn`/`SlideDownFadeOut` → `SlideNavigationTransitionInfo`; `Fade*` → `ContentThemeTransition`; `Swivel*` (только диалоги) → `PopupThemeTransition` |
+| `PageWrapper`, `NavUtils`, URI-навигация с параметрами | — | `Frame::Navigate(TypeName, String^ jid)` (основная спец. §7.4) |
+| `Localizable`, `AppResources` | — | `Loc.Key`, `Localizer` (без изменений) |
+| `ZoomableImageFrame` (659 строк), `ImageViewControl` | нет масштабирования | `ScrollViewer ZoomMode="Enabled"` вокруг `Image` |
+| `ImageSlideViewControl`, `PivotWithPreview` | листание | `FlipView` |
+| `CameraPage`, `VideoRecorderPage`, `MediaPickerPage`, `MediaMultiSelector`, `ImageEditPage` | своя камера и галерея | `FileOpenPicker.PickSingleFileAndContinue` / `PickMultipleFilesAndContinue` (системный выбор фото с камерой) |
+| `MapControl`/`Wp7Map`/`Wp8Map` | — | `Windows.UI.Xaml.Controls.Maps.MapControl` (позже) |
+| `Emoji` спрайты + `InlineUIContainer` на каждый символ | в SL нет цветного шрифта | цветной шрифт COLR в пакете (§6.8, В2) |
+| `TextOptions.DisplayColorEmoji` | — | `IsColorFontEnabled` |
+| `DataTemplateSelector` своего | — | не нужен (§6.2) |
+
+## 5. Экраны
+
+Для каждого: источник (2.16, если не сказано иное), как собран в WinRT,
+этап (§11). Все страницы — `Page`, `StatusBar` виден (кроме мастера и
+Zune), фон — `PhoneBackgroundBrush`.
+
+### 5.1 Заголовки страниц (`PageTitlePanel`)
+
+WhatsApp: маленький заголовок (`SmallTitle`, заглавными, 23, Medium,
+отступ −12) и под ним большой (`LargeTitle`, строчными, SemiLight 54,
+поля −2,−7,0,28) или подзаголовок (22, `PhoneTextSubtleStyle`); поля
+24,12,0,0.
+
+SupRT: контрол **`WaPageTitle`** (шаблонный, без режимов зума):
+`SmallTitle` 18.4 Medium, `LargeTitle` SemiLight 43.2, подзаголовок
+17.6 `PhoneMidBrush`, поля 19.2,9.6,0,0. На страницах с пивотом
+маленький заголовок кладётся в `Pivot.Title` через `Pivot.TitleTemplate`
+(WinRT-пивот сам ставит его над вкладками), заголовки вкладок —
+`Pivot.HeaderTemplate`: `TextBlock` SemiLight **43.2** (WhatsApp заменял
+шаблон заголовка пивота на 54, `App.xaml`).
+
+### 5.2 Главная, вид Metro (`ContactsPage`)
+
+- `Pivot`, заголовок — **`MainPageTitlePanel`**: «WHATSAPP» + значок
+  `title-msg.png` (20×20 → 16, цвет акцента) + число непрочитанных чатов
+  (SemiBold 20 → 16, акцент). Число — из `ChatListModel` (событие
+  изменения), не своим запросом к базе, как делал WhatsApp. Значок
+  `title-phone.png` с числом пропущенных звонков (поле 12 → 9.6, гаснет
+  за 0.35 с при открытии calls) — только когда появятся звонки (В3).
+- Вкладки по порядку: **chats**, **favorites**, **all**. Строчными, как в
+  2.16. Пивот поднят на −15 → −12. **calls** скрыта (В3): у WhatsApp
+  2.16 её тоже не было при выключенных звонках
+  (`UpdateForVoipCapability` вставляет её вторым пунктом, только если
+  `Settings.VoipEnabled`) — так же она появится у SupRT, когда ядро
+  начнёт хранить звонки.
+- **chats** — `ChatListPanel` (общий с Zune): `ListView` +
+  `ItemsStackPanel`, строка — `ChatItemControl` (§5.3), поля строки
+  0,0,24,24 → 0,0,19.2,19.2 (слева поле даёт `PivotItem`), подвал
+  24,24,24,88 → 19.2,19.2,19.2,70.4; пустой список — подсказка
+  WhatsApp (`StartNewChatHelpText`). Множественный выбор —
+  `SelectionMode="Multiple"`, вход по пункту меню/удержанию, панель
+  «архив / удалить» (`SelectedChatsMenu`).
+- **calls** (когда появится) — `CallHistoryList`: `ListView`, строка
+  `CallLogItemControl` (2.16), меню «удалить». В v1 не делается.
+- **favorites** — `FavoriteList`: контакты WhatsApp (таблица `contacts`
+  Sup), сгруппированные по первой букве (`Data/` — ключ группы по
+  алфавиту языка, как `CharGroupings`), `SemanticZoom`: развёрнутый вид —
+  `ListView` с `GroupStyle` (плитка-буква: квадрат 68 → 54.4 цвета
+  акцента, буква SemiLight 48 → 38.4 белым), строка — `UserItemControl`
+  (§5.3); свёрнутый — сетка плиток-букв (`JumpListItem*Converter` гасят
+  пустые). Подвал: «пригласить друзей» и число контактов.
+- **all** — адресная книга телефона: `ContactManager::RequestStoreAsync`
+  → `FindContactsAsync` (возможность `contacts` в манифесте), тот же
+  `SemanticZoom`, плитка-буква 62 → 49.6, строка: фото 62 → 49.6 и имя
+  SemiLight `PhoneFontSizeLarge` → 25.6. Касание — карточка контакта
+  (если есть в WhatsApp — чат).
+- Панели приложения по вкладкам (из `contactspage.xaml` и
+  `ContactsPage.cs`): chats — поиск, новый чат, новая группа + меню
+  (рассылки*, архив, настройки); выбор чатов — архив, удалить;
+  favorites — поиск + обновить, настройки; all — добавить контакт, поиск + настройки.
+  (* — неактивны, пока нет функции.) Значки — PNG WhatsApp (`search.png`,
+  `add.png`, `newgroup.png`…).
+- Меню строки чата (`ConversationToContextMenuConverter`): прочитано /
+  не прочитано, архив / из архива, удалить, сведения о группе / о
+  контакте, выйти из группы, создать контакт / добавить к существующему
+  (последние два — `ContactManager`/`ContactPicker`, позже).
+
+### 5.3 Строки списков
+
+**`ChatItemControl`** (переделывается из нынешнего; 2.16 `ItemControlBase` +
+`ChatItemControl` + `ChatItemViewModel`), все числа ×0.8:
+
+- аватар **квадратный** 68 → 54.4 на `PhoneChromeBrush`, справа поле
+  18 → 14.4; фото — `Stretch="UniformToFill"`; у рассылки — 48 → 38.4
+  на акценте;
+- имя — SemiLight `PhoneFontSizeLarge` → 25.6, без переноса, многоточие;
+  поля −12,−6 (у WhatsApp −12 компенсирует внутренний отступ его
+  `RichTextBox`; у `TextBlock` его нет → 0,−4.8);
+- время — `PhoneFontSizeSmall` → 14.93, поля 18,0,0,4 → 14.4,0,0,3.2,
+  справа внизу строки имени;
+- второй ряд (высота ≤ 28 → 22.4): автор «Имя: » (20 → 16) или значок
+  статуса (25×18 → 20×14.4: часы / галочка / две / синие / ошибка),
+  значок медиа (24 → 19.2 в высоту), превью (`PhoneFontSizeNormal` → 16),
+  «без звука» (24 → 19.2, поле слева 12 → 9.6), метка «АРХИВ» (рамка 2,
+  SemiBold 14 → 11.2), число непрочитанных (20 → 16, акцент, поле 18 → 14.4);
+- **подсветка** (`ShouldHighlight`: чат не прочитан или кто-то
+  «печатает…»): превью, автор, значки — акцент, иначе `PhoneMidBrush`;
+  «печатает…» — SemiBold, смена подзаголовка — затухание 200 мс и
+  появление 200 мс;
+- «закреплён» (нет в 2.16, есть у Sup) — значок 2.18 в том же ряду,
+  что «без звука» (§7);
+- недоступный чат (группа, где мы не участник, при выборе получателей) —
+  прозрачность 0.65.
+
+**`UserItemControl`** (избранное, участники группы): тот же каркас — фото
+54.4, имя 25.6, ниже статус (`PhoneMidBrush`, 16).
+
+**`CallLogItemControl`** (журнал, когда появятся звонки): фото, имя,
+значок направления, время — по `CallLogItemControl.cs`/`CallLogItemTitleBlock.cs` 2.16.
+
+### 5.4 Главная, вид Zune
+
+Без изменений по виду (WhatsAppUWP: `SupTitle`, пивот «чаты»/«контакты»).
+Списки — те же `ChatListPanel`/`ChatItemControl`, теперь без
+`WaZoomBox`: строки одинаковы в обоих видах.
+
+### 5.5 Чат (`ChatPage`)
+
+Страница — `NavigationCacheMode::Required`, один экземпляр на все чаты
+(основная спец. §7.4). Строка состояния прозрачная поверх обоев
+(у WhatsApp `SystemTray.Opacity="0.0"`; в WinRT —
+`StatusBar::BackgroundOpacity = 0` в `Loaded` страницы, как требует
+основная спец. §7.5). Сверху вниз (`chatpage.xaml`):
+
+- **обои** (`WallpaperPanel`) на всю страницу с затемнением сверху
+  (150 → 120, #99000000 → 0) и снизу (200 → 160); без обоев — фон темы.
+  Обои — позже (настройка чата);
+- **заголовок** (`TopBanner`, ≤ 60 → 48): имя чата Medium
+  `PhoneFontSizeMedium` → 18.13 (поля −12,4 → 0,3.2) и подзаголовок
+  (20 → 16: «в сети», «был(а)…», «печатает…», участники группы). Касание —
+  сведения о чате. Появление — континуум: в WinRT заголовок помечается
+  `ContinuumNavigationTransitionInfo.IsEntranceElement`, а строка списка
+  чатов — `ExitElement` (вместо своей раскадровки `ChatTitleContinuumIn`);
+- **список сообщений** (§6);
+- **поле ввода** (`ChatInputPanel`, §6.4) или полоса «только чтение»
+  (акцент, мин. 92 → 73.6, текст 24 → 19.2, поля 24,12,24,24 → ×0.8);
+- **панель приложения**: отправить (неактивна, пока поле пусто),
+  вложение ↔ клавиатура, эмодзи ↔ клавиатура (значки `sendmsg.png`,
+  `sendmsg_disabled.png`, `attachment.png`, `emoji.png`, `keyboard.png`);
+  в меню — сведения, медиа, поиск, очистить, отправить по почте* и т. д.
+  по `ChatPage.cs`; при выборе сообщений — переслать, копировать, удалить.
+
+### 5.6 Сведения о контакте и группе
+
+- **`ContactInfoPage`**: маленький заголовок — имя заглавными; пивот
+  **профиль / медиа** (третья вкладка 2.16, «звонки», — с появлением
+  звонков, В3). Профиль
+  (`ContactInfoTabView`): фото 200 → 160 (касание — фото на всю ширину с
+  анимацией масштаба 0.41666 → 1 за 0.3 с, `ExponentialEase` 6),
+  номера WhatsApp (36 → 28.8, кнопка «написать» — круглая кнопка 42 →
+  33.6), статус, затем `ChatInfoTabHeader`: избранные сообщения, общие
+  группы, свои уведомления*, без звука, сохранять медиа*, шифрование —
+  каждый пункт: заголовок `PhoneTextExtraLargeStyle` и состояние
+  `PhoneTextLargeStyle` `PhoneMidBrush`; ниже — действия адресной книги.
+  Переход: `SlideNavigationTransitionInfo`.
+- **`GroupInfoPage`**: пивот **сведения / медиа**: фото группы, тема,
+  `ChatInfoTabHeader`, участники (`UserItemControl`), «добавить
+  участника», «создана …», выйти / удалить.
+- **Медиа** (`MediaTabView`, `ChatMediaPage`): сетка превью
+  (`GridView` + `ItemsWrapGrid`), касание — просмотр.
+- **Просмотр фото** (`ViewPicturePage`): `FlipView` по медиа чата,
+  каждое фото — `ScrollViewer` с `ZoomMode`.
+
+### 5.7 Экран звонка (`CallScreenPage`) — не в v1
+
+**Не делается, пока ядро не принимает события звонков (В3).** Вид
+записан здесь, чтобы не искать его заново. Вид — `callscreenpage.xaml` 2.16: фото контакта на всю верхнюю часть
+(строка 555 → 444) с градиентом снизу; слева сверху значок WhatsApp и
+«WHATSAPP CALL» SemiBold; внизу фото — состояние и длительность
+(`PhoneFontSizeMediumLarge` → 20.26, SemiBold, акцент), имя
+`PhoneTextTitle1Style` 88 → 70.4 с переносом (≤ 240 → 192), номер; под
+фото — сетка кнопок с промежутком 6 → 4.8: ряд 94 → 75.2 —
+**speaker / mute / bluetooth**, ряд 94 → 75.2 — **end call** (на две
+колонки, акцент) / **message**; у входящего — сетка 84 → 67.2:
+ответить / отклонить, ответить сообщением. Значки — `speaker.png`,
+`mute.png`, `bluetooth.png`… Связанному устройству без VoIP-движка
+подойдёт только вариант входящего: «отклонить» и «ответить сообщением».
+
+### 5.8 Остальные страницы
+
+| Страница 2.16 | Что | Этап |
+|---|---|---|
+| `SettingsPage` + `pages/settings/*` | заголовок «WHATSAPP / настройки», список пунктов «заголовок 25.6 + описание `PhoneMidBrush`»: профиль, учётная запись (только «выйти»), чаты (без звонков — `ChatSettingsTitleLowerCase`, а не `ChatsAndCallsSettingsTitle`), уведомления, контакты, о программе (с атрибуцией Twemoji); плюс свои пункты Sup (язык, вид главной) | U5 |
+| `ProfilePage` | своё фото, имя, статус | U5 |
+| `ChatSearchPage` | поиск по чатам и сообщениям: строки `ChatItemControl` с подсветкой найденного (`InlineFormatting.Accent` → `Run` цвета акцента) | U5 |
+| `ArchivedChatsPage` | тот же `ChatListPanel` по архиву | U2 |
+| `StarredMessagesPage` | пузыри в режиме «избранное» (`IsForStarredMessagesView`: все слева, автор и дата сверху) | U5 |
+| `MessageDetailPage` | пузырь + «доставлено / прочитано» по участникам | U5 |
+| `JidItemPickerPage`, `PhoneContactPickerPage` | выбор получателя (новый чат, пересылка) | U3 |
+| `GroupCreationPage`, `EditParticipantsPage`, `ChangeSubjectPage` | группы | позже |
+| `InAppNotificationPanel` / `InAppToast` | баннер о сообщении в другом чате, пока приложение открыто: сверху, поворот `RotationX` −75 → 0 за 0.5 с, уход по таймеру или смахиванием; в WinRT — `Popup` над `Frame` с той же раскадровкой | U3 |
+
+## 6. Чат: список сообщений и пузыри
+
+### 6.1 Список
+
+WhatsApp 2.16 держал сообщения в **перевёрнутом** списке:
+`LongListSelector` с `ScaleY=-1` и каждый элемент с `ScaleY=-1`,
+новые — в начале коллекции. Так «низ» чата — это начало списка: новое
+сообщение не сдвигает видимое, старые подгружаются у «конца».
+
+В WinRT 8.1 нет `KeepLastItemInView` (это Windows 10 1607), поэтому тот
+же приём — основной вариант SupRT:
+
+- `ListView` с `RenderTransform` `ScaleY=-1`, `ItemContainerStyle` с
+  `ScaleY=-1` у контейнера; модель — новые первыми (`MessageModel`
+  отдаёт окно Sup в обратном порядке);
+- `ItemsStackPanel.ItemsUpdatingScrollMode`: пока пользователь у низа
+  (смещение ≈ 0) — `KeepScrollOffset` (новое сообщение сразу видно),
+  отъехал — `KeepItemsInView` (чтение не дёргается); переключение в
+  `ScrollViewer::ViewChanged`;
+- подгрузка старых — у конца списка (визуальный верх) по `ViewChanged`
+  → `MessageModel::LoadOlder()`; индикатор загрузки — `ListView.Footer`;
+- переходы контейнеров (`ItemContainerTransitions`) — свои или пустые:
+  `AddDeleteThemeTransition` под переворотом едет не туда;
+- «к непрочитанным»/«к сообщению» — `ScrollIntoView(item, Leading)`.
+
+**Проба S1** (§12) до основной работы: переключение режима учитывается,
+`MenuFlyout` встаёт у нужного пузыря, флажки `SelectionMode="Multiple"`
+выезжают правильно, полоса прокрутки ведёт себя ожидаемо, нет мерцания
+при вставке. Если проба провалится — запасной вариант из основной
+спецификации §8.6: обычный порядок, `KeepItemsInView` и
+`ChangeView(null, ScrollableHeight)` после вставки у нижнего края.
+
+### 6.2 Пузырь
+
+Один шаблон элемента — **`MessageBubble`** (шаблонный `Control`),
+раскладка `MessageBubbleContainer` + `MessageBubble` 2.16:
+
+- колонки: [19.2] [0.25*] [0.5*] [0.25*] [19.2] — поля страницы и три
+  доли ширины; входящий — колонки 1–2 (левые 75 %), исходящий — 2–3,
+  системное — 1–3, разделитель «непрочитанные» — все пять. В режиме
+  выбора флажок ставит шаблон `ListViewItem` телефона (он сдвигает
+  содержимое сам); у WhatsApp первая колонка была 0 в выбираемом списке
+  именно потому, что флажок рисовал его контейнер;
+- строки: [хвост входящего] [заголовок автора] [содержимое + подвал]
+  [хвост исходящего]; фон — `Rectangle` на строки 1–2;
+- хвост — `Polygon` (0,0 0,9.6 14.4,9.6; поля 9.6 по бокам): у
+  входящего сверху слева, у исходящего снизу справа, повёрнут на 180°;
+- цвета: входящий — `PhoneAccentBrush`, исходящий — `WaDarkAccentBrush`,
+  найденный поиском — `WaDarkerAccentBrush`; текст белый;
+- автор (входящее в группе, первое в серии): 18.667 → 14.93,
+  `WaMetadataBrush`, поля 0,3.2,0,3.2 (с поправкой −12 у WhatsApp,
+  которая у `TextBlock` не нужна); у голосового — во второй строке;
+- поля содержимого — 9.6 (сверху 0, если есть автор); подвал — поля
+  0,0,4.8,4.8;
+- **группировка** (`MessageViewModel`: `GroupedPosition`,
+  `MergedPosition`, `BubbleMargin`, `ShouldShowTail`,
+  `ShouldShowHeader`, `ShouldShowFooter`) — чистая функция
+  `Data/bubblelayout` (вход: соседние сообщения — автор, время, тип;
+  выход: отступы ×0.8, хвост, автор, подвал); хост-тесты на примерах.
+
+Содержимое по типу — **вид типа** в части `PART_Content` пузыря:
+`Controls/Messages/<Kind>View` (шаблонные контролы). Пузырь держит
+созданный вид и меняет его, только если тип сообщения другой; небольшой
+общий пул на тип (≤ 10, как `MessageViewPanel.Save`) — внутри
+`MessageBubble`, а не селектор шаблонов: в 8.1 нет
+`ChoosingItemContainer`, и как `ItemTemplateSelector` переиспользует
+контейнеры, не управляется.
+
+| Вид | Источник | Основное (×0.8) |
+|---|---|---|
+| `TextMessageView` | `TextMessageViewPanel` | `RichTextBlock` из `Data/RichText`; кегль — настройка «размер шрифта» (`FontSizeSettingsPage`, по умолчанию `PhoneFontSizeMedium` → 18.13); место под подвал в конце последней строки (§6.3) |
+| `LargeEmojiMessageView` | `LargeEmojiMessageViewPanel` | 1–3 эмодзи 128 → 102.4, без пузыря |
+| `ImageMessageView` (фото, видео) | `ImageMessageViewPanel` | превью по пропорции, длительность видео 56 → 44.8, круглая кнопка загрузки / воспроизведения, подпись под превью; превью — фаза 2 (§6.5) |
+| `AudioMessageView` (голосовое, аудио) | `AudioMessageViewPanel` | аватар/микрофон, кнопка, ползунок (`Slider` в своём шаблоне), длительность; микрофон серый / зелёный / синий (прослушано) |
+| `DocumentMessageView` | `DocumentMessageViewPanel` | значок типа 27×32 → 21.6×25.6, имя 24 → 19.2, размер, кнопка |
+| `ContactMessageView` | `ContactMessageViewPanel` | фото 48 → 38.4, имя 28 → 22.4 |
+| `LocationMessageView` | `LocationMessageViewPanel` | карта-превью, название 26 → 20.8, адрес 22 → 17.6 |
+| `SystemMessageView` | `SystemMessageViewPanel` | по центру, без пузыря, `Data/SystemText` |
+| `UnreadDividerView` | `UnreadDividerViewPanel` | на всю ширину, текст 24 → 19.2, стрелка 26.4×16 → 21.1×12.8 |
+| `UnsupportedMessageView` | `UnsupportedMessageViewPanel` | 28 → 22.4 |
+| `QuotedMessageView`, `RevokedMessageView`, `StickerMessageView` | **2.18** (§7) | в мерках 2.16 |
+
+Разделителей по дням в 2.16 нет: дата пишется в подвале
+(`DateTimeUtils.FormatCompact(…, TimeDisplay.Always)`). SupRT делает так
+же; разделители 2.18 не берутся.
+
+### 6.3 Подвал и место под него
+
+Подвал (`MessageFooterPanel`): «изм.»* , звезда, время
+(`PhoneFontSizeSmall` → 14.93, `WaMetadataBrush`; на фото — белым с
+подложкой), значок статуса 25×18 → 20×14.4 (часы, галочка, две, синие,
+ошибка). Лежит в правом нижнем углу содержимого.
+
+WhatsApp резервировал место под подвал пробелами в конце текста
+(`FooterSpaceHolder`: длина времени × 1.5 + 8…12 пробелов). В WinRT
+резерв задаётся точнее: в конец последнего абзаца `RichTextBlock`
+добавляется `InlineUIContainer` с пустым `Border` ширины подвала (ширина
+подвала известна до раскладки — время и значки фиксированных размеров;
+считается один раз на сочетание «длина времени × значки»). Если проба
+S4 покажет, что `InlineUIContainer` в сотнях пузырей заметно дороже —
+возвращается приём WhatsApp (пробелы, `Run`).
+
+### 6.4 Ввод
+
+`ChatInputPanel` 2.16:
+
+- поле — **`WaInputBox`** (вид `EmojiTextBox`): рамка цвета
+  `TextBoxBorderBrush` толщиной 3 → 2.4 вокруг белого поля, хвостик
+  справа снизу (два `Polygon`: 0,−1 16,−1 16,11 и 1,−4 13,−4 13,5 → ×0.8,
+  поля справа 12 и 15 → 9.6 и 12), `TextBox` без рамки, `AcceptsReturn`,
+  `MaxHeight` 190 → 152, `InputScope` `Chat`, `IsColorFontEnabled`;
+  счётчик длины под полем — только у длинных текстов;
+- **голосовое** (2.16): кнопка-микрофон 48 → 38.4 справа; удержание —
+  запись: поле уезжает вправо (0.2 с), панель записи въезжает (0.35 с),
+  красный микрофон мигает (0.3 с туда-обратно), длительность 40 → 32
+  моноширинным, «сдвиньте для отмены» (`Viewbox DownOnly` вместо
+  `AdaptiveTextBlock`) с бегущей маской; сдвиг влево — отмена.
+  Жест — `ManipulationMode="TranslateX"` и события
+  `ManipulationStarted/Delta/Completed` (так же, как у WhatsApp).
+  Запись — `MediaCapture` (этап голосовых);
+- **режимы ввода** (`ChatPage.InputMode`): текст / вложение / эмодзи.
+  Вложение и эмодзи **заменяют клавиатуру**: панель высотой последней
+  клавиатуры (`InputPane::Showing` → `OccludedRect`; до первого показа —
+  доля экрана), клавиатура прячется `InputPane::TryHide()`, кнопка на
+  панели приложения становится «клавиатурой» (`TryShow()` + фокус в
+  поле с `PreventKeyboardDisplayOnProgrammaticFocus=false`).
+
+### 6.5 Вложения и эмодзи
+
+- **Вложения** — `AttachPanel`: заголовок «ATTACH MEDIA»
+  (`PhoneTextNormalStyle`, поле снизу 16 → 12.8), плитки 136 → 108.8 в
+  `WrapGrid` с шагом 148 → 118.4 (по три в ряд), фон — акцент; значок
+  54 → 43.2 по центру второй строки (доли 0.225/0.525/0.25), подпись
+  белым `PhoneTextNormalStyle` слева снизу (поле 12 → 9.6). **Набор —
+  как в новом WhatsApp** (2.16 с документами = 2.18): **камера,
+  альбом, документ / контакт, аудио, место**. Значки —
+  `attach-camera`, `attach-picture`, `attach-doc`, `attach-contact`,
+  `attach-audio`, `attach-location`. Действия — системные: камера и
+  альбом — `FileOpenPicker` (`PicturesLibrary`, камера в выборе
+  телефона), документ — `FileOpenPicker` с типами, контакт —
+  `ContactPicker`, аудио — `FileOpenPicker` (`MusicLibrary`), место —
+  `Geolocator` + карта (позже).
+- **Эмодзи** — `EmojiKeyboard`/`EmojiPicker`: полоса категорий (высота
+  60…85 → 48…68, `WaInactiveBrush`, кружки 40 → 32 с картинкой 34 →
+  27.2) над листаемыми страницами категорий; ряд — 10 эмодзи, высота 70
+  → 56; «недавние» первыми; удержание — выбор оттенка кожи (если шрифт
+  их собирает, проба S2). В WinRT — `FlipView` по категориям, в каждой
+  `GridView` + `ItemsWrapGrid` (виртуализация), ячейка — `TextBlock`
+  шрифтом эмодзи (§6.8), а не картинка. Наборы — `Data/emojidata` (список
+  Sup по Unicode, отфильтрованный по тому, что есть в шрифте, §6.8).
+
+### 6.6 Меню и выбор сообщений
+
+- `MenuFlyout` по удержанию пузыря (`MessageMenu`): копировать,
+  переслать, удалить (подтверждение `ContentDialog`), избранное /
+  убрать, сведения, написать отправителю, добавить в контакты; плюс
+  «ответить» (§7).
+- Множественный выбор — `SelectionMode="Multiple"`: колонка выбора 19.2
+  слева у пузыря (как `IsSelectable`), панель «переслать / копировать /
+  удалить».
+
+### 6.7 Производительность списков
+
+- `ItemsStackPanel` (виртуализация и `ContainerContentChanging` есть
+  только у `ItemsStackPanel`/`ItemsWrapGrid`).
+- `ContainerContentChanging`, `args->Handled = true`, не больше трёх
+  фаз: 0 — тип, текст, размеры, фон, хвост, время; 1 — значки статуса,
+  автор, звезда; 2 — картинки (превью, аватары) асинхронно с
+  `DecodePixelWidth`. В очереди переработки (`InRecycleQueue`) контрол
+  отпускает элемент модели и картинку.
+- `ShowsScrollingPlaceholders` — по умолчанию (включено).
+- Тексты (превью, время, системные строки) готовятся заранее: при
+  превращении строки базы в элемент модели на UI (основная спец. §7.3),
+  не в `ContainerContentChanging`.
+
+### 6.8 Эмодзи: цветной шрифт в пакете
+
+**Решено (В2): цветной шрифт COLR в пакете**, после пробы S2; откат —
+системный Segoe UI Emoji.
+
+- Почему не спрайты WhatsApp: каждый эмодзи у WhatsApp — отдельный
+  `InlineUIContainer` с `ImageBrush` по листу спрайтов (`RichTextBlock.CreateEmojiContainer`),
+  в длинных списках это дорого, а набор кончается на ~2016. Почему не
+  только системный шрифт: Segoe UI Emoji в 8.1 — без оттенков кожи
+  (DirectWrite умеет их с Windows 10) и без эмодзи новее ~2014.
+- DirectWrite 8.1 рисует цветные шрифты формата **COLR/CPAL v0** (так
+  устроен сам Segoe UI Emoji 8.1), XAML 8.1 — при `IsColorFontEnabled`
+  (по умолчанию включено). COLR v1 и растровые CBDT (Noto Color Emoji) 8.1
+  не рисует. Кандидат — **Twemoji Mozilla** (`TwemojiMozilla.ttf`,
+  COLR v0, ~1.5 МБ; рисунки Twemoji — CC-BY 4.0, нужна атрибуция в «О
+  программе»). Последовательности ZWJ и оттенки кожи в таком шрифте —
+  лигатуры OpenType; собирает ли их DirectWrite 8.1 — главный вопрос S2.
+- Подключение: файл в `Sup/Assets/Fonts/`, во всех текстах с
+  пользовательским содержимым — `FontFamily` со списком
+  «Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla»
+  (свой ресурс `WaTextFontFamily`/`WaTextFontFamilySemiLight`): буквы —
+  системным шрифтом, эмодзи — нашим, раньше системного запасного Segoe
+  UI Emoji. То же — в `TextBox` ввода. Проба S2 проверяет порядок
+  запасных шрифтов в `TextBlock`, `RichTextBlock` и `TextBox`.
+- «Крупные эмодзи» (1–3 эмодзи без текста, `LargeEmojiMessageView`) —
+  тем же шрифтом, кегль 102.4 (128 × 0.8).
+- `Data/emojidata` фильтруется по шрифту на этапе генерации
+  (`tools/gen-emojidata.py`: `emoji-test.txt` × cmap и GSUB шрифта), чтобы
+  клавиатура не предлагала того, что шрифт не нарисует.
+
+## 7. Возможности Sup, которых нет в 2.16
+
+Порядок: есть в 2.16 → как в 2.16; нет в 2.16, есть в 2.18 → вид 2.18 в
+мерках и цветах 2.16; нет нигде → своё в том же языке (белый текст на
+пузыре акцента, `WaMetadataBrush` для служебного, значки PNG WhatsApp
+или `BitmapIcon` из `Segoe UI Symbol`).
+
+| Возможность Sup | Источник вида |
+|---|---|
+| ответ / цитата | 2.18 `QuotedMessageViewPanel`: полоса слева, автор акцентом, одна строка текста; пункт «ответить» в меню и смахивание вправо (2.18) |
+| удалённое сообщение | 2.18 `RevokedMessageViewPanel` (курсив, значок) |
+| стикеры | 2.18 `StickerMessageViewPanel` (без пузыря, 190 → 152); выбор стикеров — вкладка в `EmojiKeyboard` (как `StickerPicker` 2.18) |
+| закреплённые чаты | 2.18: значок булавки во втором ряду строки, сверху списка |
+| реакции | своё: строка эмодзи под пузырём (`WaMetadataBrush` подложка), по образцу Sup MeeGo |
+| изменённое | своё: «изм.» в подвале перед временем |
+| опросы | своё: вопрос, варианты с долями; пока — «неподдерживаемое» (как сейчас) |
+
+## 8. Что не переносится
+
+- VoIP-движок, `WaAudioRouting`, `InAppRinger`, `InAppVoipBanner`,
+  `CallRatingPage`, `GroupCallInfoPage` — звонков нет; журнал и экран
+  входящего — когда ядро начнёт принимать события звонков (В3).
+- Регистрация и проверка номера (`verify/*`, `PhoneNumberEntry`,
+  `ChangeNumber*`, `DeleteAccountPage`), `HistoryRestore`, бэкапы,
+  `QrScanner`, `WebSessionsPage`, `ContactSupport*`, `TosUpdate*`,
+  `ClockSkewPage`, `LoginBanned/Expired/Invalid`, `LowSpaceWarning`,
+  `UpdateVersion`, рассылки (`BroadcastList*`) — либо не нужны
+  связанному устройству, либо есть у мастера Sup.
+- Своя камера, видеозапись, галерея, редактор фото, `WallpaperGallery`
+  (обои — позже, системным выбором фото).
+- `CompatibilityShims`, `ParallaxLongListSelector`, `Wp7*`, `Xna*`,
+  `CharGroupingsLegacy`.
+
+## 9. Что меняется в нынешнем коде
+
+| Сейчас (этап 3b) | Станет |
+|---|---|
+| `Controls/WaZoomBox.*`, `Data/wazoom.*` (+ их тесты в `tests/tst_data.cpp`, строка в `tests/CMakeLists.txt`, `Sup.vcxproj(.filters)`, `pch.h`, упоминания в `ChatItemControl.h`, `ChatListPanel.xaml.h`) | удаляются |
+| `Views/TabHeader.*` (строка вкладок 2.18) | удаляется; `Pivot` с `TitleTemplate` (`MainPageTitlePanel`) |
+| `Views/MetroMainView.xaml` (Chats / Calls / Status 2.18) | `ContactsPage` 2.16: chats / favorites / all (§5.2) |
+| `Themes/WhatsApp.xaml` (`Wa*` в единицах 2.18, `WaFontSizeSmall` 18 — неверно, в SL 18.667) | словарь ×0.8 (§3.1): ключи WinRT, где есть, свои — ×0.8; производные кисти — постоянные (§3.2) |
+| `ChatItemControl` (круглый аватар, числа 2.18) | §5.3: квадратный, числа 2.16 ×0.8; логика подсветки та же |
+| `Assets/Images/…` (29 PNG из 2.18) | `Assets/Wa/…` из 2.16 с квалификаторами MRT (§3.3) |
+| `Services/Settings` | + размер шрифта сообщений |
+| спецификация §8.1–8.6, §17 («эмодзи — системный шрифт») | ссылка на этот документ; эмодзи — шрифт COLR в пакете (§6.8) |
+| — | `Sup/Assets/Fonts/TwemojiMozilla.ttf` (после S2), атрибуция в «О программе» |
+| `CLAUDE.md`, таблица источников | эталон вида — XAP 2.16.14 и `..\WhatsAppDecompilated\216`; 2.18 — только §7 |
+
+Остаются без изменений: мастер, Zune (`ZuneMainView`, `SupTitle`),
+`ChatListModel`/`chatlistmerge`, `Loc.Key`/`Localizer`, `Data/preview`,
+`Data/chattime`, `FlowButton`, `NoiseBackground`.
+
+## 10. Структура в проекте
+
+```
+Sup/
+  Themes/WhatsApp.xaml        стили, шаблоны и кисти вида WhatsApp (×0.8), неявные стили
+  Controls/                   WaPageTitle, MainPageTitlePanel, ChatItemControl,
+                              UserItemControl, WaInputBox, MessageBubble, MessageFooter,
+                              AttachPanel, EmojiKeyboard
+  Controls/Messages/          <Kind>View (§6.2)
+  Views/                      ChatListPanel, MetroMainView (ContactsPage), ZuneMainView,
+                              FavoriteList, AllContactsList,
+                              MessageListView (перевёрнутый список), ChatInputPanel
+  Pages/                      MainPage, ChatPage, ContactInfoPage, GroupInfoPage,
+                              ChatMediaPage, ViewPicturePage, SettingsPage (+ подстраницы),
+                              ChatSearchPage, ArchivedChatsPage, StarredMessagesPage,
+                              MessageDetailPage, RecipientPickerPage
+  Data/                       bubblelayout, chargrouping, emojidata (+ хост-тесты)
+  Assets/Wa/                  PNG WhatsApp 2.16 (dark, notheme) с квалификаторами масштаба
+  Assets/Fonts/               шрифт эмодзи COLR (§6.8)
+tools/
+  extract-xap-xaml.py         XAML из ресурсов WhatsApp.dll (для сверки; результат не в репозиторий)
+  import-wa-assets.py         PNG из XAP → Assets/Wa
+  gen-emojidata.py            наборы клавиатуры эмодзи по шрифту
+```
+
+Каждый заголовочный файл открывается комментарием «почему так» (правило
+`CLAUDE.md`); у перенесённых — откуда (файл 2.16) и что изменено против
+WhatsApp и почему.
+
+## 11. Этапы
+
+Номера — этапы интерфейса; ядро и данные (основная спец. §15) идут
+своим ходом, интерфейс показывает то, что ядро уже даёт, и прячет
+остальное. U1–U2 заменяют сделанное на этапе 3b; U3 — это этап 4
+основной спецификации (чат), U4–U5 — следующие.
+
+| Этап | Что | Проверка |
+|---|---|---|
+| **U0. Пробы** | S1–S4 (§12) на эмуляторе 8.1 (WVGA, 720p, 1080p 6") и телефоне | по пробе — вывод в этот документ |
+| **U1. Основа** | удалить `WaZoomBox`/`wazoom`/`TabHeader`; `Themes/WhatsApp.xaml` ×0.8 с постоянными кистями; импорт PNG 2.16; шрифт эмодзи (по S2); `WaPageTitle`; переходы страниц; маршрутизатор «назад»; обёртки диалогов | сборка, хост-тесты, вид заголовка на трёх эмуляторах |
+| **U2. Главная** | Metro 2.16: заголовок с бейджем, chats / favorites / all, панели по вкладкам, меню строки, мультивыбор, архив; `ChatItemControl`, `UserItemControl`; Zune на тех же строках | сравнение со снимком и с 2.16 на эмуляторе WVGA 4" рядом |
+| **U3. Чат** | страница, заголовок с континуумом, перевёрнутый список, пузырь и виды типов, подвал, ввод, вложения (системные выборы), меню, выбор, выбор получателя, баннер в приложении | открыть чат на 1000 сообщений: прокрутка без пропусков кадров на Lumia 520 |
+| **U4. Сведения** | контакт, группа, медиа, просмотр фото | — |
+| **U5. Прочее** | настройки и подстраницы, профиль, поиск, избранное, сведения о сообщении, эмодзи-клавиатура | — |
+| позже | звонки: вкладка calls, журнал, экран входящего — после поддержки в ядре (В3) | — |
+
+Подробный план задач — отдельным документом
+(`docs/superpowers/plans/`), после одобрения этого.
+
+## 12. Пробы и риски
+
+| Проба | Вопрос | Если нет |
+|---|---|---|
+| **S1** перевёрнутый `ListView` | переключение `ItemsUpdatingScrollMode` на лету; `MenuFlyout`, мультивыбор, полоса прокрутки, вставка без мерцания | обычный порядок + `ChangeView` (основная спец. §8.6) |
+| **S2** эмодзи | Twemoji Mozilla из пакета рисуется цветом в `TextBlock`, `RichTextBlock`, `TextBox`; список «Segoe WP, наш шрифт» ставит наш раньше системного запасного; ZWJ-последовательности и оттенки кожи собираются; цена в прокрутке 500 пузырей | только одиночные эмодзи шрифтом (последовательности — как придётся) или системный Segoe UI Emoji |
+| **S3** MRT | какой масштаб ресурсов (100 / 140 / 240) получают WVGA 4", 720p и 1080p 6"; `scale-100`/`scale-240` выбираются как ожидается; размер значков `AppBarButton` | выбор кодом (`ResourceContext`) |
+| **S4** подвал в тексте | `InlineUIContainer` в 500 пузырях не замедляет прокрутку | пробелы, как WhatsApp |
+
+Другие риски: ×0.8 даёт на 4.5" 720p (масштаб 1.8, ширина 400) чуть
+другой физический размер, чем `ZoomBox` WhatsApp (0.93) — допустимо,
+сверяется на U2; `ContactManager` требует разрешения пользователя —
+вкладка all показывает объяснение при отказе.
+
+## 13. Решено с вами (2026-10-23)
+
+- **Эталон вида** — WhatsApp 2.16.14; плитки вложений — как в новом
+  WhatsApp (камера, альбом, документ / контакт, аудио, место).
+- **В1. Цвет и тема** — всегда тёмная тема, акцент — зелёный Sup
+  `#086458` (а не акцент и тема телефона, как у 2.16).
+- **В2. Эмодзи** — цветной шрифт COLR в пакете после пробы S2, откат —
+  системный Segoe UI Emoji (не спрайты WhatsApp).
+- **В3. Звонки** — вкладка calls, журнал и экран звонка скрыты, пока ядро
+  не научится принимать события звонков.
+
+## 14. Решения, принятые мной
+
+- Портрет только (альбомная — позже).
+- Вкладка **all** — адресная книга телефона через `ContactManager`
+  (на снимке она есть).
+- Разделителей по дням нет (как 2.16).
+- Один шаблон пузыря + вид типа внутри, а не `ItemTemplateSelector`.
+- Подписи вкладок и пунктов — строчными, как 2.16; регистр — при выдаче
+  строки (`Localizer`), не конвертерами.
+- Камера, галерея, документы, контакты — системные выборы.
+- Значки панели приложения — PNG WhatsApp через `BitmapIcon`.
+- Список сообщений — перевёрнутый, как у WhatsApp, с переключением
+  режима прокрутки; после пробы S1.
+- Место под время в конце текста — `InlineUIContainer` точной ширины
+  вместо пробелов WhatsApp; после пробы S4.
+- Кандидат шрифта эмодзи — Twemoji Mozilla (COLR v0).
+
+## 15. Оставлено исполнителю
+
+- Числа, не названные здесь: берутся из XAML 2.16 (извлечённого) и
+  `*.cs` декомпиляции 2.16, ×0.8; в комментарии шаблона — файл-источник.
+- Разбиение `Themes/WhatsApp.xaml` на несколько словарей, если он
+  разрастётся.
+- Мелкие анимации, не названные здесь, — по 2.16, если их можно сделать
+  на `RenderTransform`/`Opacity`; иначе — без анимации.
+
+## Источники
+
+- Эталон: `C:\Users\yarch\Downloads\whatsapp.xap` (2.16.14), декомпиляция
+  `..\WhatsAppDecompilated\216`; снимок `WhatsApp-Windows-Phone-1024x616.jpg`.
+- SDK: `Windows Phone Kits\8.1\References\CommonConfiguration\Neutral\Windows.winmd`,
+  `Windows Phone Kits\8.1\Include\abi\Xaml\Design\themeresources.xaml`;
+  `Microsoft SDKs\Windows Phone\v8.0\Design\…\ThemeResources.xaml` (тема Silverlight).
+- [Porting Windows Phone Silverlight XAML and UI to Windows Runtime 8](https://learn.microsoft.com/en-us/previous-versions/windows/apps/dn762319(v=win.10))
+  — ×0.8, ширины 384…600, `BitmapIcon` вместо `OpacityMask`,
+  `CommandBar`/`AppBarButton`, наклон в шаблонах, `Pivot`, `SemanticZoom`.
+- [Case study: Bookstore1](https://learn.microsoft.com/en-us/previous-versions/windows/apps/dn763908(v=win.10))
+  и [Bookstore2](https://learn.microsoft.com/en-us/previous-versions/windows/apps/dn919898(v=win.10))
+  — таблица стилей текста, `SemanticZoom` + `JumpListItem*Converter`.
+- [Incremental loading / ContainerContentChanging (8.1)](https://learn.microsoft.com/id-id/previous-versions/windows/apps/dn535964(v=win.10))
+  — фазы, `InRecycleQueue`, не больше трёх фаз.
+- [How to name resources using qualifiers](https://msdn.microsoft.com/en-us/windows/apps/hh965324)
+  — `scale-100/140/240`, выбор «свой или ближайший больший».
+- [Inverted lists](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/inverted-lists)
+  — `KeepLastItemInView` только с Windows 10 1607.
+- [Color fonts (Murray Sargent)](https://learn.microsoft.com/en-us/archive/blogs/murrays/color-fonts)
+  — COLR/CPAL в 8.1, оттенки кожи в DirectWrite — с Windows 10.
