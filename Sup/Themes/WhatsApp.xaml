@@ -3,54 +3,78 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls">
 
-    <!-- WhatsApp 2.18's look in its own units (spec §8.2): the values of the
-         Silverlight 8.0 phone theme it was drawn with (dark), for the parts
-         ported from it, which live inside a WaZoomBox (Controls/WaZoomBox.h) -
-         there one unit is as large as in WhatsApp. Prefixed Wa: the WinRT 8.1
-         theme has keys of its own with other sizes (TextStyle*FontSize are
-         these times 0.8), and PhoneForegroundBrush and the accent are shared
-         as they are. -->
+    <!-- WhatsApp 2.16's look in WinRT's units (spec UI §3.1). Silverlight saw
+         every phone 480 wide and WhatsApp shrank its pages on big screens with
+         its ZoomBox; WinRT 8.1 gives each phone its own width (384..~600) and
+         keeps a fixed size about the same on the glass, so Microsoft's rule
+         for the port is enough: every number of WhatsApp times 0.8, once
+         (24 -> 19.2, 68 -> 54.4). Where the WinRT theme has a key of that value
+         it is used instead of the number - the 8.1 phone theme is Silverlight
+         8.0's times 0.8: PhoneFontSizeNormal 20 -> TextStyleMediumFontSize 16,
+         Medium 22.667 -> TextStyleLargeFontSize 18.14, MediumLarge 25.333 ->
+         ContentControlFontSize 20.26, Large 32 -> TextStyleExtraLargeFontSize
+         25.5, ExtraLarge 42.667 -> TextStyleExtraExtraLargeFontSize 34.14,
+         ExtraExtraLarge 72 -> PivotHeaderItemFontSize 57. Only Small has no
+         key of its own. -->
 
-    <x:Double x:Key="WaFontSizeSmall">18</x:Double>
-    <x:Double x:Key="WaFontSizeNormal">20</x:Double>
-    <x:Double x:Key="WaFontSizeMedium">22.667</x:Double>
-    <x:Double x:Key="WaFontSizeMediumLarge">25.333</x:Double>
-    <x:Double x:Key="WaFontSizeLarge">32</x:Double>
-    <x:Double x:Key="WaFontSizeExtraLarge">42.667</x:Double>
+    <!-- PhoneFontSizeSmall 18.667 x 0.8. -->
+    <x:Double x:Key="WaFontSizeSmall">14.933</x:Double>
 
-    <!-- PhoneSubtleBrush, PhoneInactiveBrush, PhoneChromeBrush of the dark theme. -->
+    <!-- The dark theme's PhoneSubtleBrush (= WinRT's PhoneMidBrush) and
+         PhoneChromeBrush, as app resources: code looks them up by name. -->
     <SolidColorBrush x:Key="WaSubtleBrush" Color="#99FFFFFF"/>
-    <SolidColorBrush x:Key="WaInactiveBrush" Color="#33FFFFFF"/>
     <SolidColorBrush x:Key="WaChromeBrush" Color="#FF1F1F1F"/>
 
-    <!-- PhoneTextNormalStyle / PhoneTextLargeStyle without PhoneHorizontalMargin:
-         WhatsApp sets its margins itself wherever it uses them. -->
+    <!-- UIUtils' brushes (spec UI §3.2). The accent is Sup's #086458 (always:
+         Themes/Sup.xaml), so the ones made from it are constant here -
+         WhatsApp's formulas, each channel truncated as its (byte) cast: if
+         Sup's accent changes, recompute DarkAccent = accent x 0.65, DarkerAccent
+         = accent x 0.3, DarkAccentMetadata = DarkAccent at alpha 165. -->
+    <SolidColorBrush x:Key="WaMetadataBrush" Color="#99FFFFFF"/>
+    <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF666666"/>
+    <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33FFFFFF"/>
+    <SolidColorBrush x:Key="WaDarkAccentBrush" Color="#FF054139"/>
+    <SolidColorBrush x:Key="WaDarkerAccentBrush" Color="#FF021E1A"/>
+    <SolidColorBrush x:Key="WaDarkAccentMetadataBrush" Color="#A5054139"/>
+
+    <!-- PhoneTextNormalStyle / PhoneTextLargeStyle / PhoneTextSubtleStyle
+         without PhoneHorizontalMargin: WhatsApp sets its margins itself. -->
     <Style x:Key="WaTextNormalStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe WP"/>
-        <Setter Property="FontSize" Value="{StaticResource WaFontSizeNormal}"/>
+        <Setter Property="FontSize" Value="{ThemeResource TextStyleMediumFontSize}"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
     </Style>
     <Style x:Key="WaTextLargeStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe WP SemiLight"/>
-        <Setter Property="FontSize" Value="{StaticResource WaFontSizeLarge}"/>
+        <Setter Property="FontSize" Value="{ThemeResource TextStyleExtraLargeFontSize}"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
     </Style>
+    <Style x:Key="WaTextSubtleStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontSize" Value="{ThemeResource TextStyleMediumFontSize}"/>
+        <Setter Property="Foreground" Value="{StaticResource WaSubtleBrush}"/>
+    </Style>
 
-    <!-- Controls/ChatItemControl.h: WhatsApp's chat row, its numbers as they
-         are (ItemControlBase.InitComponents, ChatItemControl.InitComponents) -
-         it lives inside a WaZoomBox. The picture: a circle of 68 on
-         PhoneChromeBrush, 6 to its right; the texts 12 from it, at most 68
-         high: the name PhoneFontSizeLarge (32), the time FontSizeSmall (18,
-         18 from the name, 4 off the bottom); under them one row of at most 28:
-         the author (20) or the status icon (25 x 18, 0,-2,6,0), the media icon
-         (24 high, 0,2,6,0), the preview (PhoneFontSizeNormal, subtle, no wrap),
-         "muted" and "pinned" (24 high, 12,2,0,0), the unread count (20,
-         18 in). The icons are WhatsApp's PNGs: the white ones as BitmapIcon,
-         which paints their alpha in Foreground as CreateColorIcon did; the
-         blue checks and the green and blue microphones as they are. Code
-         fills every part (see the header). An implicit style here, not in
-         Generic.xaml: a template there cannot see the app's resources (the Wa*
-         keys above). -->
+    <!-- WhatsApp's pivot headers (App.xaml 2.16: PhoneTextExtraLargeStyle at
+         54, smaller than the system's 72): 54 x 0.8. -->
+    <DataTemplate x:Key="WaPivotHeaderTemplate">
+        <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="43.2" Margin="0"/>
+    </DataTemplate>
+
+    <!-- Controls/ChatItemControl.h: WhatsApp's chat row (ItemControlBase and
+         ChatItemControl .InitComponents), its numbers x 0.8. The picture: a
+         circle of 54.4 on PhoneChromeBrush, 4.8 to its right; the texts 9.6
+         from it, at most 54.4 high: the name PhoneFontSizeLarge, the time
+         FontSizeSmall (14.4 from the name, 3.2 off the bottom); under them one
+         row of at most 22.4: the author or the status icon (20 x 14.4,
+         0,-1.6,4.8,0), the media icon (19.2 high, 0,1.6,4.8,0), the preview
+         (PhoneFontSizeNormal, subtle, no wrap), "muted" and "pinned" (19.2,
+         9.6,1.6,0,0), the unread count (14.4 in). The icons are WhatsApp's
+         PNGs: the white ones as BitmapIcon, which paints their alpha in
+         Foreground as CreateColorIcon did; the blue checks and the green and
+         blue microphones as they are. Code fills every part (see the header).
+         An implicit style here, not in Generic.xaml: a template there cannot
+         see the app's resources (the Wa* keys above). -->
     <Style TargetType="c:ChatItemControl">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -61,11 +85,11 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Grid Width="68" Height="68" Margin="0,0,6,0" VerticalAlignment="Top">
+                        <Grid Width="54.4" Height="54.4" Margin="0,0,4.8,0" VerticalAlignment="Top">
                             <Ellipse Fill="{StaticResource WaChromeBrush}"/>
                             <Ellipse x:Name="PART_Picture"/>
                         </Grid>
-                        <Grid Grid.Column="1" Margin="12,0,0,0" MaxHeight="68">
+                        <Grid Grid.Column="1" Margin="9.6,0,0,0" MaxHeight="54.4">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
@@ -75,14 +99,14 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Title" FontSize="{StaticResource WaFontSizeLarge}" FontWeight="Normal"
+                                <TextBlock x:Name="PART_Title" FontSize="{ThemeResource TextStyleExtraLargeFontSize}" FontWeight="Normal"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                            HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="PART_Time" Grid.Column="1" Style="{StaticResource WaTextNormalStyle}"
-                                           FontSize="{StaticResource WaFontSizeSmall}" Margin="18,0,0,4"
+                                           FontSize="{StaticResource WaFontSizeSmall}" Margin="14.4,0,0,3.2"
                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                             </Grid>
-                            <Grid Grid.Row="1" MaxHeight="28">
+                            <Grid Grid.Row="1" MaxHeight="22.4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -91,28 +115,28 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Sender" FontSize="{StaticResource WaFontSizeNormal}"
+                                <TextBlock x:Name="PART_Sender" FontSize="{ThemeResource TextStyleMediumFontSize}"
                                            TextWrapping="NoWrap" VerticalAlignment="Top" Visibility="Collapsed"/>
-                                <Grid x:Name="PART_Status" Width="25" Height="18" Margin="0,-2,6,0" Visibility="Collapsed">
-                                    <BitmapIcon x:Name="PART_StatusIcon" Width="26.1" Height="18" HorizontalAlignment="Center"/>
+                                <Grid x:Name="PART_Status" Width="20" Height="14.4" Margin="0,-1.6,4.8,0" Visibility="Collapsed">
+                                    <BitmapIcon x:Name="PART_StatusIcon" Width="20.88" Height="14.4" HorizontalAlignment="Center"/>
                                     <Image x:Name="PART_StatusImage" Stretch="UniformToFill"
                                            Source="ms-appx:///Assets/Wa/inline-blue-checks.png"/>
                                 </Grid>
-                                <Grid x:Name="PART_Media" Grid.Column="1" Height="24" Margin="0,2,6,0" Visibility="Collapsed">
-                                    <BitmapIcon x:Name="PART_MediaIcon" Width="24" Height="24"/>
-                                    <Image x:Name="PART_MediaImage" Width="16.4" Height="24" Stretch="UniformToFill"/>
+                                <Grid x:Name="PART_Media" Grid.Column="1" Height="19.2" Margin="0,1.6,4.8,0" Visibility="Collapsed">
+                                    <BitmapIcon x:Name="PART_MediaIcon" Width="19.2" Height="19.2"/>
+                                    <Image x:Name="PART_MediaImage" Width="13.12" Height="19.2" Stretch="UniformToFill"/>
                                 </Grid>
-                                <TextBlock x:Name="PART_Preview" Grid.Column="2" FontSize="{StaticResource WaFontSizeNormal}"
+                                <TextBlock x:Name="PART_Preview" Grid.Column="2" FontSize="{ThemeResource TextStyleMediumFontSize}"
                                            Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                                            VerticalAlignment="Top"/>
-                                <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="24" Height="24" Margin="12,2,0,0"
+                                <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="19.2" Height="19.2" Margin="9.6,1.6,0,0"
                                             VerticalAlignment="Top" Visibility="Collapsed"
                                             UriSource="ms-appx:///Assets/Wa/inline-mute.png"/>
-                                <BitmapIcon x:Name="PART_Pinned" Grid.Column="4" Width="24" Height="24" Margin="12,2,0,0"
+                                <BitmapIcon x:Name="PART_Pinned" Grid.Column="4" Width="19.2" Height="19.2" Margin="9.6,1.6,0,0"
                                             VerticalAlignment="Top" Visibility="Collapsed"
                                             UriSource="ms-appx:///Assets/Wa/inline-pin.png"/>
-                                <TextBlock x:Name="PART_Unread" Grid.Column="5" FontSize="{StaticResource WaFontSizeNormal}"
-                                           Margin="18,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                <TextBlock x:Name="PART_Unread" Grid.Column="5" FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                           Margin="14.4,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                            Visibility="Collapsed"/>
                             </Grid>
                         </Grid>

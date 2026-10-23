@@ -1,8 +1,8 @@
 //
 // TabHeader.h
 // The Metro main page's row of tabs over its pivot (spec §8.4): WhatsApp
-// 2.18's TabHeaderControl + ContactsPagePivotHeader, its numbers as they are
-// (it lives in the view's WaZoomBox): one label per pivot item in equal
+// 2.18's TabHeaderControl + ContactsPagePivotHeader, its numbers as they were
+// in its units (no zoom now: the whole row goes with the 2.16 page): one label per pivot item in equal
 // columns 8 apart, Light 32 with 8 above and below; a bar of 3 under the
 // selected one; after a label a badge - a circle of 24 with the count in 16
 // white, the accent on the selected tab and PhoneInactiveBrush on the

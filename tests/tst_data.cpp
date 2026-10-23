@@ -22,7 +22,6 @@
 #include "Data/rows.h"
 #include "Data/setupflow.h"
 #include "Data/titlefit.h"
-#include "Data/wazoom.h"
 #include "wire/protocol.h"
 
 using namespace sup::data;
@@ -517,26 +516,6 @@ TEST(Preview, Revoked)
     EXPECT_EQ(keyOf(p), "SentDeleted");
     EXPECT_EQ(p.icon, PreviewIcon::Revoked);
     EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, false))), "ReceivedDeleted");
-}
-
-TEST(WaZoom, PlateauByDiagonal)
-{
-    // ResolutionHelper.Plateau: the screen's diagonal squared, in inches.
-    EXPECT_DOUBLE_EQ(waZoomMultiplier(480, 800, 233), 1.0);     // 4.0": 16.0
-    EXPECT_DOUBLE_EQ(waZoomMultiplier(720, 1280, 326), 0.93);   // 4.5": 20.3
-    EXPECT_DOUBLE_EQ(waZoomMultiplier(1080, 1920, 367), 0.78);  // 6.0": 36.0
-    // No DPI: by resolution - WVGA as it is, anything larger a 20 plateau.
-    EXPECT_DOUBLE_EQ(waZoomMultiplier(480, 800, 0), 1.0);
-    EXPECT_DOUBLE_EQ(waZoomMultiplier(1080, 1920, 0), 0.93);
-}
-
-TEST(WaZoom, ScaleFromViewWidth)
-{
-    // WhatsApp lays a page out 480 / multiplier units wide and shrinks it by
-    // the multiplier: on a screen W view pixels wide, one of its units is
-    // W * multiplier / 480 view pixels.
-    EXPECT_DOUBLE_EQ(waScale(400, 1.0), 400.0 / 480);
-    EXPECT_DOUBLE_EQ(waScale(450, 0.78), 450 * 0.78 / 480);
 }
 
 TEST(ChatTime, Rules)

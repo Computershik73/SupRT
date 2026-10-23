@@ -196,6 +196,6 @@ void TabHeader::Select(int index)
 	Grid::SetColumn(_bar, index * 2);
 	for (size_t i = 0; i < _badges.size(); ++i)
 	{
-		_badges[i].circle->Fill = static_cast<int>(i) == index ? Resource(L"SupAccentBrush") : Resource(L"WaInactiveBrush");
+		_badges[i].circle->Fill = static_cast<int>(i) == index ? Resource(L"SupAccentBrush") : Resource(L"WaPhoneInactiveBrush");
 	}
 }

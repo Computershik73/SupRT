@@ -4,8 +4,8 @@
 // WhatsApp 2.18's ChatItemControl (ItemControlBase + ChatItemControl +
 // ChatItemViewModel) as it was - the round picture, the name and the time
 // over the author or the status icon, the media icon, the preview, "muted",
-// "pinned" and the unread count; its numbers as they are, so it lives inside
-// a WaZoomBox; its own PNGs (Assets/Wa, from the XAP).
+// "pinned" and the unread count; its numbers x 0.8 (spec UI 3.1); its own
+// PNGs (Assets/Wa, from the XAP).
 //
 //   <c:ChatItemControl Item="{Binding}"/>   (in the list's DataTemplate)
 //

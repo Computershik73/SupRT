@@ -16,17 +16,13 @@
             <Pivot.Title>
                 <c:SupTitle x:Name="Title"/>
             </Pivot.Title>
-            <!-- The lists are WhatsApp's, in its units (WaZoomBox), 0 off the
+            <!-- The lists are WhatsApp's (numbers x 0.8, spec UI 3.1), 0 off the
                  pivot item's right edge as WhatsApp's are off the screen's. -->
             <PivotItem c:Loc.Key="SupMainChats" Margin="0,22.5,0,0">
-                <c:WaZoomBox>
-                    <v:ChatListPanel/>
-                </c:WaZoomBox>
+                <v:ChatListPanel/>
             </PivotItem>
             <PivotItem c:Loc.Key="SupMainContacts" Margin="0,22.5,0,0">
-                <c:WaZoomBox>
-                    <v:ContactListPanel/>
-                </c:WaZoomBox>
+                <v:ContactListPanel/>
             </PivotItem>
         </Pivot>
         <TextBlock x:Name="Status" Style="{StaticResource SupCaptionTextStyle}" TextWrapping="NoWrap"

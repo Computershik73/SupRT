@@ -2,7 +2,7 @@
 // MetroMainView.xaml.h
 // The Metro main page (spec §8.4): WhatsApp 2.18's ContactsPage - TabHeader
 // over a pivot of Chats, Calls and Status that shows only its items - in its
-// own units (WaZoomBox). WhatsApp replaced the pivot's template to give its
+// numbers x 0.8 (no zoom box: spec UI 3.1). WhatsApp replaced the pivot's template to give its
 // title and header rows no height; WinRT 8.1's Pivot keeps its header panel
 // inside the ScrollViewer that swipes the items, so instead of a template of
 // our own (whose parts the control looks up by name) the title and the

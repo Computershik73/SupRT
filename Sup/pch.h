@@ -26,7 +26,6 @@
 #include "Controls\Loc.h"
 #include "Controls\NoiseBackground.h"
 #include "Controls\SupTitle.h"
-#include "Controls\WaZoomBox.h"
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactItem.h"
 #include "Views\TabHeader.h"

@@ -6,14 +6,14 @@
 
     <!-- The chats tab of both main views: WhatsApp's ChatListControl
          (controls/chatlistcontrol.xaml and its LongListMultiSelector item
-         style), its numbers as they are - the view puts it in a WaZoomBox.
-         A row: the item's presenter 24 in from the left and the row's own
-         margin 0,24,24,0 - so 24,24,24,0 here; the footer 24,24,24,88 ("bottom
-         buffer"). Empty: TooltipPanel, 24 in, PhoneTextLargeStyle - the text
+         style), its numbers x 0.8 (spec UI 3.1). A row: the item's presenter
+         24 in from the left and the row's own margin 0,24,24,0 - so
+         19.2,19.2,19.2,0 here; the footer 24,24,24,88 ("bottom buffer") x 0.8.
+         Empty: TooltipPanel, 24 in, PhoneTextLargeStyle - the text
          is code's (StartNewChatHelpText with its "➕"). The list virtualizes
          (ItemsStackPanel); its items are the app's one ChatListModel's. -->
     <Grid>
-        <StackPanel x:Name="Empty" Margin="24" Visibility="Collapsed">
+        <StackPanel x:Name="Empty" Margin="19.2" Visibility="Collapsed">
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
                        HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </StackPanel>
@@ -32,11 +32,11 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <c:ChatItemControl Item="{Binding}" Margin="24,24,24,0"/>
+                    <c:ChatItemControl Item="{Binding}" Margin="19.2,19.2,19.2,0"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
-                <StackPanel Margin="24,24,24,88"/>
+                <StackPanel Margin="19.2,19.2,19.2,70.4"/>
             </ListView.Footer>
         </ListView>
     </Grid>
