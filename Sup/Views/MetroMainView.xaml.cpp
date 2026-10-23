@@ -59,6 +59,8 @@ MetroMainView::MetroMainView()
 	InitializeComponent();
 	_favorites = ref new FavoriteList();
 	FavoritesHost->Children->Append(_favorites);
+	_all = ref new AllContactsList();
+	AllHost->Children->Append(_all);
 	ShowHeaders();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -79,6 +81,10 @@ MetroMainView::MetroMainView()
 	{
 		if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 		{
+			if (self->Tabs->SelectedIndex == kAll)
+			{
+				self->_all->EnsureLoaded();
+			}
 			self->ShowAppBar();
 		}
 	});
@@ -115,7 +121,12 @@ void MetroMainView::OnLoaded()
 		_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
 			MetroMainView^ self = weak.Resolve<MetroMainView>();
-			if (self != nullptr && self->Tabs->SelectedIndex == kFavorites && self->_favorites->HandleBack())
+			if (self == nullptr)
+			{
+				return;
+			}
+			const int tab = self->Tabs->SelectedIndex;
+			if ((tab == kFavorites && self->_favorites->HandleBack()) || (tab == kAll && self->_all->HandleBack()))
 			{
 				args->Handled = true;
 			}

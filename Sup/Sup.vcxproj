@@ -191,6 +191,10 @@
     <ClInclude Include="Controls\MainPageTitlePanel.h" />
     <ClInclude Include="Controls\UserItemControl.h" />
     <ClInclude Include="ViewModels\ContactGroups.h" />
+    <ClInclude Include="ViewModels\PhoneContacts.h" />
+    <ClInclude Include="Views\AllContactsList.xaml.h">
+      <DependentUpon>AllContactsList.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\FavoriteList.xaml.h">
       <DependentUpon>FavoriteList.xaml</DependentUpon>
     </ClInclude>
@@ -246,6 +250,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\FavoriteList.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\AllContactsList.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SettingsPage.xaml">
@@ -358,6 +365,10 @@
     <ClCompile Include="Controls\MainPageTitlePanel.cpp" />
     <ClCompile Include="Controls\UserItemControl.cpp" />
     <ClCompile Include="ViewModels\ContactGroups.cpp" />
+    <ClCompile Include="ViewModels\PhoneContacts.cpp" />
+    <ClCompile Include="Views\AllContactsList.xaml.cpp">
+      <DependentUpon>AllContactsList.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="Views\FavoriteList.xaml.cpp">
       <DependentUpon>FavoriteList.xaml</DependentUpon>
     </ClCompile>

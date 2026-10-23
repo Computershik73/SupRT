@@ -31,5 +31,6 @@
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
+#include "ViewModels\PhoneContacts.h"
 
 #include "App.xaml.h"

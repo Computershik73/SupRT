@@ -40,5 +40,7 @@
   </Applications>
   <Capabilities>
     <Capability Name="internetClientServer" />
+    <!-- The phone's address book: the main page's "all" tab (spec UI §5.2). -->
+    <m3:Capability Name="contacts" />
   </Capabilities>
 </Package>

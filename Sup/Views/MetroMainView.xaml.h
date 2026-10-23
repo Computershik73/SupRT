@@ -15,7 +15,8 @@
 // On screen (Loaded to Unloaded): the status bar shown, with no progress -
 // WhatsApp's main page says nothing about the connection; the title's badge
 // counts the chats not read (ChatListModel::UnreadChats); the hardware back
-// key closes the favorites' jump list before it leaves the app.
+// key closes the favorites' and all's jump lists before it leaves the app;
+// the address book is read the first time all is shown.
 // UI thread only.
 //
 
@@ -23,6 +24,7 @@
 
 #include <functional>
 
+#include "Views\AllContactsList.xaml.h"
 #include "Views\FavoriteList.xaml.h"
 #include "Views\MetroMainView.g.h"
 
@@ -51,6 +53,7 @@ namespace Sup
 			std::function<void(Windows::UI::Xaml::Controls::AppBar^)> _showAppBar;
 			std::function<void()> _openSettings;
 			FavoriteList^ _favorites;
+			AllContactsList^ _all;
 			Windows::Foundation::EventRegistrationToken _backToken;
 			int _chatsSubscription;     // ChatListModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
