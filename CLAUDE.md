@@ -27,10 +27,15 @@ own thread (`Data/reader`, `Data/queries`, host-tested against the core's schema
 (`Data/chatlistmerge`, `ViewModels/ChatListModel`), rows are WhatsApp's (`ChatItemControl`,
 previews and times in `Data/preview`, `Data/chattime`), the Zune and Metro views share the lists
 (`Views/`), and `SettingsPage` switches language and style and logs out. Phases 1-3 still wait
-for their check on the emulator and the phone (plan 3, task 9). Phase 3b: the Metro view is
-WhatsApp's ContactsPage to the unit - WhatsApp's numbers inside `Controls/WaZoomBox` (its ZoomBox
-rule, `Data/wazoom`), Chats / Calls / Status, its app bars and PNGs from the XAP, round avatars via
-`FetchAvatar`, its translations (spec §8.2, §8.4). Next: phase 4 (chat).
+for their check on the emulator and the phone (plan 3, task 9). Phase 3c (the UI spec,
+[docs/superpowers/specs/2026-10-23-wa-ui-winrt-design.md](docs/superpowers/specs/2026-10-23-wa-ui-winrt-design.md)):
+the WhatsApp look is 2.16.14's, built the WinRT way - its numbers x0.8 once (no zoom box),
+its PNGs through MRT (`Sup/Assets/Wa`, `tools/import-wa-assets.py`), `BitmapIcon`, the
+system pivot. Done: the Metro main page (chats / favorites / all, "WHATSAPP" with its badge,
+square rows, letter groups by `CharacterGroupings`, the phone's address book), `WaPageTitle`,
+WhatsApp's plurals (`Data/plurals`). Waiting: the run of the probes S1-S4 (Settings ->
+Probes, Debug) on the emulators and the phone, whose results go into the UI spec §12 and
+shape the chat (plan U3). Next: phase 4 / U3 (chat).
 
 ## Build
 
@@ -53,7 +58,10 @@ tests/build.cmd
 - `Sup/Data` (plain C++11, no WinRT) is host-tested too: `tests/CMakeLists.txt` builds it as the
   C++11 library `app_data` for `tst_data`. `tools/build-shaders.cmd` regenerates
   `Sup/Controls/NoiseVs.h`/`NoisePs.h` after a change to `Noise.hlsl`; `tools/import-resx.py`
-  re-imports WhatsApp's strings into en-US (keys `Sup` + uppercase are kept).
+  re-imports WhatsApp's strings into en-US (keys `Sup` + uppercase are kept);
+  `tools/import-wa-assets.py` puts the PNGs listed in `tools/wa-assets.txt` from the 2.16 (and
+  2.18) XAP into `Sup/Assets/Wa` as `.scale-100` (wvga) / `.scale-240` (hd) - its items go into
+  `Sup.vcxproj`. Its tests: `python -I tools/test_import_wa_assets.py`.
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
   the core (plus the `Shared/` files it compiles and the build scripts) by folder in
@@ -92,9 +100,11 @@ tests/build.cmd
 | `F:\opt\projects\sup` | the logic to port (core, protocol, schema), its CLAUDE.md and spec |
 | `..\EchoHelper` | llvm-mingw toolchain for the phone, `lib/phone` (import libs dumped from the device + `exports_index.tsv`), `tools/check_imports.py`, `lib/appimports` (per-symbol `.def` imports for the app), Sup's wire ported to MSVC 2013 |
 | `..\WhatsAppUWP` | **only the look** of the setup wizard and the Zune main page (`docs/superpowers/specs/2026-10-20-setup-flow-design.md`), `lib/phone-x86`. Do not copy its code or structure |
-| `..\WhatsAppDecompilated\WhatsApp` | WhatsApp 2.18.370 for WP (Silverlight 8.0): pages, controls, message panels, Metro main page |
+| `C:\Users\yarch\Downloads\whatsapp.xap` | **WhatsApp 2.16.14 - the look** (the UI spec's reference): the real XAML inside `WhatsApp.dll` (125 files, dumped from its `.g.resources`), `Images/` (`tools/wa-assets.txt` takes from here). Extract into a scratch folder; never into the repo |
+| `..\WhatsAppDecompilated\216` | WhatsApp 2.16.14 decompiled: pages, controls, message panels, the Metro main page, their numbers and code-built trees (`ItemControlBase`, `ChatItemControl`, `MessageBubble*`, `PageTitlePanel`...) |
+| `..\WhatsAppDecompilated\WhatsApp` | WhatsApp 2.18.370 decompiled: only what Sup has and 2.16 lacks (quotes, revoked messages, stickers, pinned chats - UI spec §7) |
 | `..\WhatsAppDecompilated\WhatsAppCommon` | `Loc/AppResources.resx` (1880 en-US strings), plurals, date/preview/system-message texts, rich text, emoji (spec §8.7) |
-| `C:\Users\yarch\Downloads\WhatsApp_v2_18_370_0.xap` | the original package (a zip): `Images/` (the PNGs in `Sup/Assets/Images`, same paths), `<lang>/WhatsAppCommon.resources.dll` (ru/de/es/tr strings, `tools/import-resx.py`), the real XAML inside `WhatsApp.dll` (its `themes/generic.xaml` is fuller than the decompiled one). Extract into a scratch folder; never into the repo |
+| `C:\Users\yarch\Downloads\WhatsApp_v2_18_370_0.xap` | WhatsApp 2.18 (a zip): the four 2.18-only icons of `tools/wa-assets.txt`, `<lang>/WhatsAppCommon.resources.dll` (ru/de/es/tr strings, `tools/import-resx.py`), the real XAML inside `WhatsApp.dll` (its `themes/generic.xaml` is fuller than the decompiled one). Extract into a scratch folder; never into the repo |
 | `C:\Users\yarch\Documents\Visual Studio 2013\Projects\CPPExample` | the project layout and `.vcxproj` form to follow; `Common/` comes from here |
 
 ## Rules that bite

@@ -151,6 +151,7 @@ Silverlight на телефоне всегда видит экран ширин�
 | `WaDarkAccentMetadataBrush` | `WaDarkAccent`, альфа 165 | `#A5054139` | подвал «в цвет акцента» |
 | `WaMetadataBrush` | белый, альфа 153 | `#99FFFFFF` | время, автор в пузыре |
 | `WaInactiveBrush` | 102,102,102 | `#FF666666` | неактивное (`UIUtils.InactiveBrush`) |
+| `WaPhoneInactiveBrush` | `PhoneInactiveBrush` тёмной темы | `#33FFFFFF` | полоса категорий эмодзи (§6.5) — это другая кисть, не `UIUtils.InactiveBrush` |
 
   Комментарий над ними называет формулу: при смене акцента Sup они
   пересчитываются вручную.
@@ -264,7 +265,7 @@ WhatsApp ходил в свою базу с UI (`MessagesContext.Run`), подп
 | `toolkit:ListPicker`, `ListPickerPage`, `ClearChatHistoryPicker` | — | `ListPickerFlyout` (полноэкранный выбор телефона 8.1) |
 | `MessageBoxControl`, `MessageBox.Show` | — | `ContentDialog` (вид приложения) или `MessageDialog` (системный) |
 | `PopupManager` (+ подписка на «назад») | попапы над страницей | `Flyout`/`ContentDialog`; редкий свой `Popup` — с `PopupThemeTransition`, «назад» через общий маршрутизатор |
-| `BackKeyBroker`, `OnBackKeyPress` | — | один маршрутизатор `HardwareButtons::BackPressed` в `NavigationHelper`: открытая панель → закрыть, иначе назад |
+| `BackKeyBroker`, `OnBackKeyPress` | — | один маршрутизатор `HardwareButtons::BackPressed` в `NavigationHelper`: открытая панель → закрыть, иначе назад (с U3, где появляются панели ввода; до него страницы подписываются сами, как `SettingsPage`, а главная закрывает алфавит favorites/all) |
 | `SysTrayHelper`, `GlobalProgressIndicator` | `SystemTray` | `StatusBar` + `StatusBarProgressIndicator` (основная спец. §7.5) |
 | `toolkit:TiltEffect` | — | встроено в шаблоны 8.1 (`PointerDownThemeAnimation`); своим контролам — те же состояния |
 | `toolkit:TransitionService`, `PageTransitionAnimation` (14 видов), `WaAnimations` | — | `Turnstile*` → `CommonNavigationTransitionInfo`; `Continuum*` → `ContinuumNavigationTransitionInfo` (`IsEntranceElement`/`ExitElement`); `SlideUpFadeIn`/`SlideDownFadeOut` → `SlideNavigationTransitionInfo`; `Fade*` → `ContentThemeTransition`; `Swivel*` (только диалоги) → `PopupThemeTransition` |
@@ -319,16 +320,23 @@ SupRT: контрол **`WaPageTitle`** (шаблонный, без режимо
   24,24,24,88 → 19.2,19.2,19.2,70.4; пустой список — подсказка
   WhatsApp (`StartNewChatHelpText`). Множественный выбор —
   `SelectionMode="Multiple"`, вход по пункту меню/удержанию, панель
-  «архив / удалить» (`SelectedChatsMenu`).
+  «архив / удалить» (`SelectedChatsMenu`) — **ждёт команд ядра**: в
+  `Shared/wire/protocol.h` нет `Archive`, `DeleteChat`, `Mute`, `Pin`,
+  `MarkUnread`; до них из меню строки работает только «прочитано»
+  (`MarkRead`), остальные пункты видны и выключены; страница архива —
+  тогда же.
 - **calls** (когда появится) — `CallHistoryList`: `ListView`, строка
   `CallLogItemControl` (2.16), меню «удалить». В v1 не делается.
 - **favorites** — `FavoriteList`: контакты WhatsApp (таблица `contacts`
-  Sup), сгруппированные по первой букве (`Data/` — ключ группы по
-  алфавиту языка, как `CharGroupings`), `SemanticZoom`: развёрнутый вид —
+  Sup); меньше 30 — плоский список (`FavoriteList.cs`), иначе группы по
+  первой букве системной `CharacterGroupings` (WhatsApp брал их у системы
+  же, `CharGroupingFromSystem`; имя без группы — «🌐»), `SemanticZoom`: развёрнутый вид —
   `ListView` с `GroupStyle` (плитка-буква: квадрат 68 → 54.4 цвета
   акцента, буква SemiLight 48 → 38.4 белым), строка — `UserItemControl`
   (§5.3); свёрнутый — сетка плиток-букв (`JumpListItem*Converter` гасят
-  пустые). Подвал: «пригласить друзей» и число контактов.
+  пустые). Подвал: «пригласить друзей» (выключено) и число контактов
+  (`NumOfFavsPlural`, `PhoneTextGroupHeaderStyle`: SemiLight 32 → 25.5,
+  subtle).
 - **all** — адресная книга телефона: `ContactManager::RequestStoreAsync`
   → `FindContactsAsync` (возможность `contacts` в манифесте), тот же
   `SemanticZoom`, плитка-буква 62 → 49.6, строка: фото 62 → 49.6 и имя
@@ -603,7 +611,7 @@ S4 покажет, что `InlineUIContainer` в сотнях пузырей з�
   `ContactPicker`, аудио — `FileOpenPicker` (`MusicLibrary`), место —
   `Geolocator` + карта (позже).
 - **Эмодзи** — `EmojiKeyboard`/`EmojiPicker`: полоса категорий (высота
-  60…85 → 48…68, `WaInactiveBrush`, кружки 40 → 32 с картинкой 34 →
+  60…85 → 48…68, `WaPhoneInactiveBrush`, кружки 40 → 32 с картинкой 34 →
   27.2) над листаемыми страницами категорий; ряд — 10 эмодзи, высота 70
   → 56; «недавние» первыми; удержание — выбор оттенка кожи (если шрифт
   их собирает, проба S2). В WinRT — `FlipView` по категориям, в каждой
@@ -733,7 +741,9 @@ Sup/
                               ChatMediaPage, ViewPicturePage, SettingsPage (+ подстраницы),
                               ChatSearchPage, ArchivedChatsPage, StarredMessagesPage,
                               MessageDetailPage, RecipientPickerPage
-  Data/                       bubblelayout, chargrouping, emojidata (+ хост-тесты)
+  Data/                       bubblelayout, plurals, emojidata (+ хост-тесты)
+  ViewModels/                 ContactGroups (системная CharacterGroupings, как
+                              CharGroupingFromSystem 2.16), PhoneContacts
   Assets/Wa/                  PNG WhatsApp 2.16 (dark, notheme) с квалификаторами масштаба
   Assets/Fonts/               шрифт эмодзи COLR (§6.8)
 tools/
@@ -752,6 +762,11 @@ WhatsApp и почему.
 своим ходом, интерфейс показывает то, что ядро уже даёт, и прячет
 остальное. U1–U2 заменяют сделанное на этапе 3b; U3 — это этап 4
 основной спецификации (чат), U4–U5 — следующие.
+
+Состояние (2026-10-23): U1 и U2 сделаны (план
+`plans/2026-10-23-ui216-foundation-main.md`), кроме мультивыбора и
+архива (ждут команд ядра, §5.2); страница проб U0 собрана, прогон S1–S4
+на эмуляторах и телефоне — за человеком, выводы — в §12.
 
 | Этап | Что | Проверка |
 |---|---|---|
