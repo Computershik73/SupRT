@@ -3,6 +3,8 @@
 //
 
 #include "pch.h"
+
+#include <cmath>
 #include "Controls\ChatItemControl.h"
 #include "Data\preview.h"
 #include "Data\utf.h"
@@ -18,7 +20,6 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Data;
 using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Media::Imaging;
-using namespace Windows::UI::Xaml::Shapes;
 
 DependencyProperty^ ChatItemControl::s_itemProperty = nullptr;
 
@@ -76,7 +77,7 @@ void ChatItemControl::Register()
 }
 
 ChatItemControl::ChatItemControl()
-	: _statusPath(nullptr), _mediaPath(nullptr)
+	: _statusPath(nullptr), _mediaPath(nullptr), _decodeWidth(0)
 {
 	DefaultStyleKey = L"Sup.Controls.ChatItemControl";
 }
@@ -94,7 +95,7 @@ void ChatItemControl::Item::set(Object^ value)
 void ChatItemControl::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
-	_pictureEllipse = dynamic_cast<Ellipse^>(GetTemplateChild(L"PART_Picture"));
+	_pictureImage = dynamic_cast<Image^>(GetTemplateChild(L"PART_Picture"));
 	_title = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Title"));
 	_time = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Time"));
 	_sender = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Sender"));
@@ -189,10 +190,17 @@ void ChatItemControl::ShowPicture(ChatItem^ item)
 		return;
 	}
 	_picture = uri;
-	auto brush = ref new ImageBrush();
-	brush->ImageSource = ref new BitmapImage(ref new Uri(uri));
-	brush->Stretch = Stretch::UniformToFill;
-	_pictureEllipse->Fill = brush;
+	if (_decodeWidth == 0)
+	{
+		// 54.4 DIP (WhatsApp's 68 x 0.8) in the screen's pixels: a picture
+		// decoded at that size, not at the file's 640.
+		const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+		_decodeWidth = static_cast<int>(std::ceil(54.4 * scale));
+	}
+	auto bitmap = ref new BitmapImage();
+	bitmap->DecodePixelWidth = _decodeWidth;
+	bitmap->UriSource = ref new Uri(uri);
+	_pictureImage->Source = bitmap;
 }
 
 void ChatItemControl::ShowStatus(ChatItem^ item)

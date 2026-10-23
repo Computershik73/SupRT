@@ -61,20 +61,22 @@
         <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="43.2" Margin="0"/>
     </DataTemplate>
 
-    <!-- Controls/ChatItemControl.h: WhatsApp's chat row (ItemControlBase and
-         ChatItemControl .InitComponents), its numbers x 0.8. The picture: a
-         circle of 54.4 on PhoneChromeBrush, 4.8 to its right; the texts 9.6
-         from it, at most 54.4 high: the name PhoneFontSizeLarge, the time
-         FontSizeSmall (14.4 from the name, 3.2 off the bottom); under them one
-         row of at most 22.4: the author or the status icon (20 x 14.4,
-         0,-1.6,4.8,0), the media icon (19.2 high, 0,1.6,4.8,0), the preview
-         (PhoneFontSizeNormal, subtle, no wrap), "muted" and "pinned" (19.2,
-         9.6,1.6,0,0), the unread count (14.4 in). The icons are WhatsApp's
-         PNGs: the white ones as BitmapIcon, which paints their alpha in
-         Foreground as CreateColorIcon did; the blue checks and the green and
-         blue microphones as they are. Code fills every part (see the header).
-         An implicit style here, not in Generic.xaml: a template there cannot
-         see the app's resources (the Wa* keys above). -->
+    <!-- Controls/ChatItemControl.h: WhatsApp 2.16's chat row (ItemControlBase
+         and ChatItemControl .InitComponents), its numbers x 0.8. The picture:
+         a square of 54.4 on PhoneChromeBrush, 14.4 to its right (WhatsApp's 18;
+         its -12 before the texts made up for its RichTextBox's padding). The
+         texts at most 54.4 high: the name SemiLight PhoneFontSizeLarge, -4.8 up
+         (WhatsApp's -6); the time FontSizeSmall, 14.4 from the name and 3.2 off
+         its bottom; under them one row of at most 22.4: the author (20) or the
+         status icon (25 x 18 -> 20 x 14.4, 0,-1.6,4.8,0), the media icon (24
+         high -> 19.2, 0,1.6,4.8,0), the preview (PhoneFontSizeNormal, subtle),
+         "muted" (24 -> 19.2, 9.6,1.6,0,-1.6), "pinned" beside it (2.18's icon:
+         a Sup feature 2.16 lacks), the unread count (20 -> 16, 14.4 in). The
+         icons are WhatsApp's PNGs: the white ones as BitmapIcon, which paints
+         their alpha in Foreground as CreateColorIcon did; the blue checks and
+         the green and blue microphones as they are. Code fills every part
+         (see the header). An implicit style here, not in Generic.xaml: a
+         template there cannot see the app's resources (the Wa* keys above). -->
     <Style TargetType="c:ChatItemControl">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -85,23 +87,23 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Grid Width="54.4" Height="54.4" Margin="0,0,4.8,0" VerticalAlignment="Top">
-                            <Ellipse Fill="{StaticResource WaChromeBrush}"/>
-                            <Ellipse x:Name="PART_Picture"/>
+                        <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
+                              Background="{StaticResource WaChromeBrush}">
+                            <Image x:Name="PART_Picture" Stretch="UniformToFill"/>
                         </Grid>
-                        <Grid Grid.Column="1" Margin="9.6,0,0,0" MaxHeight="54.4">
+                        <Grid Grid.Column="1" MaxHeight="54.4">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="*"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Grid>
+                            <Grid VerticalAlignment="Top">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Title" FontSize="{ThemeResource TextStyleExtraLargeFontSize}" FontWeight="Normal"
-                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                           HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="PART_Title" FontFamily="Segoe WP SemiLight"
+                                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="PART_Time" Grid.Column="1" Style="{StaticResource WaTextNormalStyle}"
                                            FontSize="{StaticResource WaFontSizeSmall}" Margin="14.4,0,0,3.2"
                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
@@ -128,11 +130,11 @@
                                 </Grid>
                                 <TextBlock x:Name="PART_Preview" Grid.Column="2" FontSize="{ThemeResource TextStyleMediumFontSize}"
                                            Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
-                                           VerticalAlignment="Top"/>
-                                <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="19.2" Height="19.2" Margin="9.6,1.6,0,0"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
+                                <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="19.2" Height="19.2" Margin="9.6,1.6,0,-1.6"
                                             VerticalAlignment="Top" Visibility="Collapsed"
                                             UriSource="ms-appx:///Assets/Wa/inline-mute.png"/>
-                                <BitmapIcon x:Name="PART_Pinned" Grid.Column="4" Width="19.2" Height="19.2" Margin="9.6,1.6,0,0"
+                                <BitmapIcon x:Name="PART_Pinned" Grid.Column="4" Width="19.2" Height="19.2" Margin="9.6,1.6,0,-1.6"
                                             VerticalAlignment="Top" Visibility="Collapsed"
                                             UriSource="ms-appx:///Assets/Wa/inline-pin.png"/>
                                 <TextBlock x:Name="PART_Unread" Grid.Column="5" FontSize="{ThemeResource TextStyleMediumFontSize}"

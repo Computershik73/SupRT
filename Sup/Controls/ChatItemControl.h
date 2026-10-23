@@ -1,11 +1,15 @@
 //
 // ChatItemControl.h
-// One row of the chat list (spec §8.5), the same in the Zune and Metro views:
-// WhatsApp 2.18's ChatItemControl (ItemControlBase + ChatItemControl +
-// ChatItemViewModel) as it was - the round picture, the name and the time
-// over the author or the status icon, the media icon, the preview, "muted",
-// "pinned" and the unread count; its numbers x 0.8 (spec UI 3.1); its own
-// PNGs (Assets/Wa, from the XAP).
+// One row of the chat list (spec UI §5.3), the same in the Zune and Metro
+// views: WhatsApp 2.16's ChatItemControl (ItemControlBase + ChatItemControl +
+// ChatItemViewModel) - the square picture on PhoneChromeBrush, the name and
+// the time over the author or the status icon, the media icon, the preview,
+// "muted" and the unread count; its numbers x 0.8 (spec UI §3.1); its PNGs
+// (Assets/Wa, from the 2.16 XAP). Against WhatsApp: "pinned" (2.18's icon,
+// a Sup feature 2.16 lacks, spec UI §7) beside "muted"; no -12 before the
+// texts - WhatsApp's made up for the padding of its RichTextBox, a
+// TextBlock has none. The picture is decoded at its size on the glass
+// (DecodePixelWidth), not the file's.
 //
 //   <c:ChatItemControl Item="{Binding}"/>   (in the list's DataTemplate)
 //
@@ -70,7 +74,8 @@ namespace Sup
 			const wchar_t *_statusPath;   // what the status and media icons show now:
 			const wchar_t *_mediaPath;    // set again only when it changes (no reload, no flicker)
 
-			Windows::UI::Xaml::Shapes::Ellipse^ _pictureEllipse;
+			Windows::UI::Xaml::Controls::Image^ _pictureImage;
+			int _decodeWidth;             // PART_Picture's width in physical pixels
 			Windows::UI::Xaml::Controls::TextBlock^ _title;
 			Windows::UI::Xaml::Controls::TextBlock^ _time;
 			Windows::UI::Xaml::Controls::TextBlock^ _sender;
