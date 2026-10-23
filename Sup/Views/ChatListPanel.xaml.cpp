@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Services\AppHost.h"
+#include "Data\utf.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -68,4 +69,47 @@ void ChatListPanel::ShowEmpty()
 		}
 		EmptyText->Text = ref new String(text.c_str());
 	}
+}
+
+void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e)
+{
+	if (e->HoldingState != Windows::UI::Input::HoldingState::Started)
+	{
+		return;
+	}
+	auto row = safe_cast<Sup::Controls::ChatItemControl^>(sender);
+	auto chat = dynamic_cast<ViewModels::ChatItem^>(row->Item);
+	if (chat == nullptr)
+	{
+		return;
+	}
+	Localizer &loc = AppHost::Current().Localizer();
+	auto menu = ref new Windows::UI::Xaml::Controls::MenuFlyout();
+	auto add = [&menu, &loc](const wchar_t *key, bool enabled) -> Windows::UI::Xaml::Controls::MenuFlyoutItem^
+	{
+		auto item = ref new Windows::UI::Xaml::Controls::MenuFlyoutItem();
+		item->Text = loc.GetLower(ref new String(key));
+		item->IsEnabled = enabled;
+		menu->Items->Append(item);
+		return item;
+	};
+	// ConversationToContextMenuConverter 2.16, in its order.
+	auto read = add(chat->HasUnread ? L"MarkAsRead" : L"MarkAsUnread", chat->HasUnread);
+	if (chat->HasUnread)
+	{
+		String^ jid = chat->Jid;
+		read->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+		{
+			AppHost::Current().Client().MarkRead(sup::data::utf8(jid->Data(), jid->Length()));
+		});
+	}
+	add(L"Archive", false);
+	add(L"Delete", false);
+	add(chat->IsGroup ? L"GroupInfo" : L"ViewContactDetails", false);
+	if (chat->IsGroup)
+	{
+		add(L"LeaveGroup", false);
+	}
+	menu->ShowAt(row);
+	e->Handled = true;
 }

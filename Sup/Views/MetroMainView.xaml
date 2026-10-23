@@ -5,76 +5,26 @@
     xmlns:c="using:Sup.Controls"
     xmlns:v="using:Sup.Views">
 
-    <!-- The Metro main page (spec §8.4): WhatsApp 2.18's ContactsPage as it
-         was, its numbers x 0.8 (spec UI 3.1; replaced by the 2.16 page in
-         plan 2026-10-23-ui216, task 7). LayoutRoot: the row of tabs (ContactsPagePivotHeader, 24 from
-         the edges) over a pivot that shows only its items (title and header
-         rows of no height - see the header file), PivotItem.Margin 0. The
-         tabs are WhatsApp's: Chats, Calls, Status. Calls: an empty call log
-         shows nothing in WhatsApp either. Status: WaStatusList's header - "My
-         status" (WaSelfStatusItemControl, 30,24,24,12; its texts 18 from the
-         picture) and the "⋯" button (72 wide, 12 from the edge); its footer
-         112. -->
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <v:TabHeader x:Name="Header" Margin="19.2,0,19.2,0"/>
-        <Pivot x:Name="Tabs" Grid.Row="1">
-            <PivotItem Margin="0">
-                <v:ChatListPanel/>
-            </PivotItem>
-            <PivotItem Margin="0">
-                <Grid/>
-            </PivotItem>
-            <PivotItem Margin="0">
-                <ListView SelectionMode="None">
-                    <ListView.Header>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Margin="24,19.2,19.2,9.6">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid Width="54.4" Height="54.4" Margin="0,0,4.8,0" VerticalAlignment="Top">
-                                    <Ellipse Fill="{StaticResource WaChromeBrush}"/>
-                                    <Ellipse>
-                                        <Ellipse.Fill>
-                                            <ImageBrush ImageSource="ms-appx:///Assets/Images/assets/dark/status.png"
-                                                        Stretch="UniformToFill"/>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                </Grid>
-                                <Grid Grid.Column="1" Margin="14.4,0,0,0" MaxHeight="54.4">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock c:Loc.Key="MyStatusV3Title" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                               HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                                    <TextBlock Grid.Row="1" c:Loc.Key="StatusSubtitleTooltip"
-                                               FontSize="{ThemeResource TextStyleMediumFontSize}"
-                                               Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
-                                               MaxHeight="22.4" VerticalAlignment="Top"/>
-                                </Grid>
-                            </Grid>
-                            <Grid Grid.Column="1" Width="57.6" Margin="0,0,9.6,0" Background="Transparent">
-                                <TextBlock Text="&#x22EF;" Style="{StaticResource WaTextLargeStyle}" Margin="9.6,0,9.6,0"
-                                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Grid>
-                    </ListView.Header>
-                    <ListView.Footer>
-                        <StackPanel Height="89.6"/>
-                    </ListView.Footer>
-                </ListView>
-            </PivotItem>
-        </Pivot>
-    </Grid>
+    <!-- The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage
+         (pages/contactspage.xaml, ContactsPage.Init), numbers x 0.8. The
+         system pivot as it is: "WHATSAPP" with its badge as the title
+         (MainPageTitlePanel), WhatsApp's headers (54 -> 43.2, lower case),
+         chats / favorites / all - calls only once Sup has calls (spec UI §13,
+         В3; UpdateForVoipCapability puts it second). The chats item has no
+         margin (its rows set their own), favorites and all 24 -> 19.2 in. The
+         contact tabs' contents are their own views (FavoritesHost, AllHost). -->
+    <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+        <Pivot.Title>
+            <c:MainPageTitlePanel x:Name="Title"/>
+        </Pivot.Title>
+        <PivotItem x:Name="ChatsItem" Margin="0">
+            <v:ChatListPanel/>
+        </PivotItem>
+        <PivotItem x:Name="FavoritesItem" Margin="19.2,0,0,0">
+            <Grid x:Name="FavoritesHost"/>
+        </PivotItem>
+        <PivotItem x:Name="AllItem" Margin="19.2,0,0,0">
+            <Grid x:Name="AllHost"/>
+        </PivotItem>
+    </Pivot>
 </UserControl>

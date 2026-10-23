@@ -61,6 +61,31 @@
         <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="43.2" Margin="0"/>
     </DataTemplate>
 
+    <!-- Controls/MainPageTitlePanel.h: the main page's small title, numbers
+         x 0.8. WhatsApp's -12 before "WHATSAPP" and the 12 after it were its
+         RichTextBox's padding: here none before, 9.6 to the icon. The -12 under
+         it is the pivot's -15 of contactspage.xaml (the WinRT pivot holds its
+         title, so the title pulls the headers up). -->
+    <Style TargetType="c:MainPageTitlePanel">
+        <Setter Property="Margin" Value="0,0,0,-12"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MainPageTitlePanel">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="WHATSAPP" FontFamily="Segoe WP" FontWeight="Medium" FontSize="18.4"
+                                   TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                        <BitmapIcon x:Name="PART_Icon" UriSource="ms-appx:///Assets/Wa/title-msg.png"
+                                    Width="16" Height="16" Margin="9.6,0,0,0" VerticalAlignment="Center"
+                                    Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Count" FontFamily="Segoe WP" FontWeight="SemiBold" FontSize="16"
+                                   Margin="2.4,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Controls/ChatItemControl.h: WhatsApp 2.16's chat row (ItemControlBase
          and ChatItemControl .InitComponents), its numbers x 0.8. The picture:
          a square of 54.4 on PhoneChromeBrush, 14.4 to its right (WhatsApp's 18;

@@ -45,6 +45,9 @@ namespace Sup
 			// 64x64); the core asks WhatsApp once per session, and the chat's
 			// Changed tells when it is there.
 			void FetchAvatar(const std::string &jid);
+			// Everything in the chat read (its count cleared, receipts sent); the
+			// chat's Changed brings the list up to date.
+			void MarkRead(const std::string &jid);
 			void SetForeground(bool on);
 			void Suspend();
 			void Resume();

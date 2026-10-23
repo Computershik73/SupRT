@@ -4,11 +4,9 @@
 
 #include "pch.h"
 #include "Views\MetroMainView.xaml.h"
-#include "Controls\SupTitle.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
-using namespace Sup::Controls;
 using namespace Sup::Services;
 
 using namespace Platform;
@@ -19,7 +17,7 @@ using namespace Windows::UI::Xaml::Controls;
 
 namespace
 {
-	const int kChats = 0, kCalls = 1, kStatus = 2;
+	const int kChats = 0, kFavorites = 1, kAll = 2;
 
 	void Ignore(concurrency::task<void> t)
 	{
@@ -37,7 +35,7 @@ namespace
 	AppBarButton^ BarButton(const wchar_t *icon, const wchar_t *key, bool enabled)
 	{
 		auto bitmap = ref new BitmapIcon();
-		bitmap->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Images/") + ref new String(icon));
+		bitmap->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Wa/") + ref new String(icon));
 		auto button = ref new AppBarButton();
 		button->Icon = bitmap;
 		button->Label = AppHost::Current().Localizer().GetLower(ref new String(key));
@@ -58,11 +56,7 @@ MetroMainView::MetroMainView()
 	: _chatsSubscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
-	std::vector<String^> keys;
-	keys.push_back(L"ChatsHeader");
-	keys.push_back(L"CallsHeader");
-	keys.push_back(L"StatusV3Title");
-	Header->Attach(Tabs, keys);
+	ShowHeaders();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -96,15 +90,6 @@ void MetroMainView::SetPage(std::function<void(AppBar^)> showAppBar, std::functi
 
 void MetroMainView::OnLoaded()
 {
-	// The system template's title and header rows: no room (see the header).
-	if (FrameworkElement^ title = SupTitle::TemplatePart(Tabs, L"TitleContentControl"))
-	{
-		title->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	}
-	if (FrameworkElement^ headers = SupTitle::TemplatePart(Tabs, L"Header"))
-	{
-		headers->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	}
 	if (_chatsSubscription == 0)
 	{
 		AppHost &host = AppHost::Current();
@@ -120,6 +105,7 @@ void MetroMainView::OnLoaded()
 		{
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 			{
+				self->ShowHeaders();
 				self->ShowAppBar();
 			}
 		});
@@ -128,6 +114,7 @@ void MetroMainView::OnLoaded()
 	StatusBar^ bar = StatusBar::GetForCurrentView();
 	concurrency::create_task(bar->ShowAsync()).then(&Ignore);
 	concurrency::create_task(bar->ProgressIndicator->HideAsync()).then(&Ignore);
+	ShowHeaders();
 	ShowUnread();
 	ShowAppBar();
 }
@@ -144,9 +131,18 @@ void MetroMainView::Detach()
 	_chatsSubscription = _languageSubscription = 0;
 }
 
+void MetroMainView::ShowHeaders()
+{
+	// ContactsPage.Init: ChatsHeader, FavoritesHeader, AllHeader.
+	Localizer &loc = AppHost::Current().Localizer();
+	ChatsItem->Header = loc.GetLower(L"ChatsHeader");
+	FavoritesItem->Header = loc.GetLower(L"FavoritesHeader");
+	AllItem->Header = loc.GetLower(L"AllHeader");
+}
+
 void MetroMainView::ShowUnread()
 {
-	Header->SetCount(kChats, AppHost::Current().Chats().UnreadChats());
+	Title->UnreadChats = AppHost::Current().Chats().UnreadChats();
 }
 
 void MetroMainView::ShowAppBar()
@@ -159,31 +155,25 @@ void MetroMainView::ShowAppBar()
 
 CommandBar^ MetroMainView::MakeAppBar(int tab)
 {
+	// contactspage.xaml 2.16: MainMenu, FavsMenu, AllMenu.
 	auto bar = ref new CommandBar();
-	if (tab == kCalls)
+	if (tab == kFavorites)
 	{
-		// GetCallsAppBar.
-		bar->PrimaryCommands->Append(BarButton(L"assets/dark/phone-solid.png", L"InitiateVoiceCall", false));
-		bar->PrimaryCommands->Append(BarButton(L"assets/dark/video-solid.png", L"InitiateVideoCall", false));
+		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
+		bar->SecondaryCommands->Append(BarMenuItem(L"RefreshFavorites", false));
 	}
-	else if (tab == kStatus)
+	else if (tab == kAll)
 	{
-		// GetStatusAppBar.
-		bar->PrimaryCommands->Append(BarButton(L"camera-icon.png", L"AddNewStatus", false));
-		bar->PrimaryCommands->Append(BarButton(L"edit.png", L"AddNewTextStatus", false));
-		bar->SecondaryCommands->Append(BarMenuItem(L"PrivacySettings", false));
-		return bar;
+		bar->PrimaryCommands->Append(BarButton(L"add.png", L"AddContact", false));
+		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
 	}
 	else
 	{
-		// MainMenu, with Init's camera button first.
-		bar->PrimaryCommands->Append(BarButton(L"camera-icon.png", L"AttachButtonCamera", false));
 		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
-		bar->PrimaryCommands->Append(BarButton(L"assets/notheme/add.png", L"NewConvo", false));
+		bar->PrimaryCommands->Append(BarButton(L"add.png", L"NewConvo", false));
 		bar->PrimaryCommands->Append(BarButton(L"newgroup.png", L"CreateGroup", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
-		bar->SecondaryCommands->Append(BarMenuItem(L"StarredMessagesLower", false));
 	}
 	AppBarButton^ settings = BarMenuItem(L"SettingsTitle", true);
 	WeakReference weak(this);
@@ -196,13 +186,5 @@ CommandBar^ MetroMainView::MakeAppBar(int tab)
 		}
 	});
 	bar->SecondaryCommands->Append(settings);
-	if (tab == kCalls)
-	{
-		bar->SecondaryCommands->Append(BarMenuItem(L"CallLogMenuDeleteCallHistory", false));
-	}
-	else
-	{
-		bar->SecondaryCommands->Append(BarMenuItem(L"WhatsAppWebLower", false));
-	}
 	return bar;
 }

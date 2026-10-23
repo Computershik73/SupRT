@@ -33,7 +33,7 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2"/>
+                    <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>

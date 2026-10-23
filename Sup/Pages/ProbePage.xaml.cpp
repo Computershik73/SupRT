@@ -208,7 +208,7 @@ void ProbePage::ShowAppBar()
 	case 2:
 	{
 		auto bitmap = ref new BitmapIcon();
-		bitmap->UriSource = ref new Uri(L"ms-appx:///Assets/Images/search.png");
+		bitmap->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
 		bar->PrimaryCommands->Append(MakeButton(L"bitmap", bitmap, []() {}));
 		bar->PrimaryCommands->Append(MakeButton(L"symbol", MakeSymbol(Windows::UI::Xaml::Controls::Symbol::Find), []() {}));
 		break;

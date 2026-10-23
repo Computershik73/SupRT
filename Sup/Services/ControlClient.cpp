@@ -38,6 +38,13 @@ void ControlClient::FetchAvatar(const std::string &jid)
 	Send(m);
 }
 
+void ControlClient::MarkRead(const std::string &jid)
+{
+	wire::MarkRead m;
+	m.jid = jid;
+	Send(m);
+}
+
 void ControlClient::SetForeground(bool on)
 {
 	wire::SetForeground m;

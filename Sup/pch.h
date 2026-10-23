@@ -24,10 +24,10 @@
 #include "Controls\ChatItemControl.h"
 #include "Controls\FlowButton.h"
 #include "Controls\Loc.h"
+#include "Controls\MainPageTitlePanel.h"
 #include "Controls\NoiseBackground.h"
 #include "Controls\SupTitle.h"
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactItem.h"
-#include "Views\TabHeader.h"
 
 #include "App.xaml.h"
