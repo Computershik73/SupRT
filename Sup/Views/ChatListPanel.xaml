@@ -8,8 +8,11 @@
          (controls/chatlistcontrol.xaml, its LongListMultiSelector item style
          and ContactsPage's ChatListControl Margin 0,12,0,0), its numbers x 0.8
          (spec UI 3.1). A row: the item's presenter shifted 24 in from the left
-         and the row's own margin 0,0,24,24 - so 19.2,0,19.2,19.2 here; the
-         footer 24,24,24,88 ("bottom buffer") x 0.8. Empty: TooltipPanel, 24
+         and the row's own margin 0,0,24,24 - so 19.2,0,19.2,19.2 here. No
+         footer: WhatsApp's 24,24,24,88 "bottom buffer" kept the last row out
+         from under Silverlight's app bar, which lay over the page; WinRT's
+         CommandBar takes its room from the page, and the buffer was only an
+         empty band at the end of the list. Empty: TooltipPanel, 24
          in, PhoneTextLargeStyle - the text
          is code's (StartNewChatHelpText with its "➕"). The list virtualizes
          (ItemsStackPanel); its items are the app's one ChatListModel's. -->
@@ -33,12 +36,10 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"/>
+                    <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"
+                                       CommonNavigationTransitionInfo.IsStaggerElement="True"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
-            <ListView.Footer>
-                <StackPanel Margin="19.2,19.2,19.2,70.4"/>
-            </ListView.Footer>
         </ListView>
     </Grid>
 </UserControl>

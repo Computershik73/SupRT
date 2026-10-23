@@ -5826,6 +5826,9 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupMainContacts" xml:space="preserve">
     <value>kontakte</value>
   </data>
+  <data name="SupMainNoPhoneContacts" xml:space="preserve">
+    <value>Im Adressbuch des Telefons sind keine Kontakte.</value>
+  </data>
   <data name="SupMainNoContacts" xml:space="preserve">
     <value>Noch keine Kontakte.</value>
   </data>

@@ -6,7 +6,9 @@
 // and after a resume - at once if the tab is on screen (the page's
 // SetOnScreen test), else when it is next shown: Data/reloadgate says when,
 // since a cached page resumes on every screen unlock. A refusal or failure
-// shows WhatsApp's ErrorReadingContacts with the reason. The last answer is
+// shows WhatsApp's ErrorReadingContacts with the reason; an empty book says
+// so (SupMainNoPhoneContacts - WhatsApp left the tab blank, which read as
+// still loading; the emulator's book is empty). The last answer is
 // kept, so a language switch groups it again by the new alphabet and
 // re-words the error without reading the book.
 //

@@ -7,10 +7,20 @@
 // strings in lower case (Localizer::GetLower), set from code and again
 // after a language switch.
 //
-// Each tab has its app bar, as ContactsPage's (MainMenu, FavsMenu, AllMenu
-// of contactspage.xaml): WhatsApp's PNGs as BitmapIcon, the labels in lower
-// case; what has no feature yet is disabled - settings works. The page shows
-// them (ShowAppBar); they are made anew after a language switch.
+// Each tab has its commands, as ContactsPage's app bars (MainMenu, FavsMenu,
+// AllMenu of contactspage.xaml): WhatsApp's PNGs as BitmapIcon, the labels in
+// lower case; what has no feature yet is disabled - settings works. They go
+// into the page's one CommandBar (ShowAppBar), never a bar of their own: on
+// WP8.1 a Page.BottomAppBar replaced while the page comes on screen hides the
+// app bar for good (MainPage.xaml.h). Made anew on a tab change and after a
+// language switch.
+//
+// Intro (from the page at launch): the phone's turnstile feather - the title,
+// the headers, then the chat rows one after another (ChatListPanel::Intro).
+// The frame's own turnstile with its staggered rows (MainPage.xaml) brings
+// the page from the wizard and back from other pages, but not at launch: for
+// the first page it runs under the splash screen (seen on the emulator, even
+// with the page navigated after Activate).
 //
 // On screen (Loaded to Unloaded): the status bar shown, with no progress -
 // WhatsApp's main page says nothing about the connection; the title's badge
@@ -25,6 +35,7 @@
 #include <functional>
 
 #include "Views\AllContactsList.xaml.h"
+#include "Views\ChatListPanel.xaml.h"
 #include "Views\FavoriteList.xaml.h"
 #include "Views\MetroMainView.g.h"
 
@@ -38,9 +49,11 @@ namespace Sup
 			MetroMainView();
 
 		internal:
-			// showAppBar: puts a bar on the page; openSettings: the settings page.
-			void SetPage(std::function<void(Windows::UI::Xaml::Controls::AppBar^)> showAppBar,
-				std::function<void()> openSettings);
+			// The app's launch: the page turns in as the phone's own apps do.
+			void Intro();
+			// bar: the page's app bar, whose commands the view sets; openSettings:
+			// the settings page.
+			void SetPage(Windows::UI::Xaml::Controls::CommandBar^ bar, std::function<void()> openSettings);
 
 		private:
 			void OnLoaded();
@@ -48,9 +61,10 @@ namespace Sup
 			void ShowHeaders();
 			void ShowUnread();
 			void ShowAppBar();
-			Windows::UI::Xaml::Controls::CommandBar^ MakeAppBar(int tab);
+			void FillAppBar(int tab);
 
-			std::function<void(Windows::UI::Xaml::Controls::AppBar^)> _showAppBar;
+			Windows::UI::Xaml::Controls::CommandBar^ _bar;  // the page's
+			int _barTab;  // whose commands _bar holds; -1 none (or another language)
 			std::function<void()> _openSettings;
 			FavoriteList^ _favorites;
 			AllContactsList^ _all;

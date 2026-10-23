@@ -6,6 +6,7 @@
 #include "Views\AllContactsList.xaml.h"
 #include "Services\AppHost.h"
 #include "ViewModels\ContactGroups.h"
+#include "Views\JumpGrid.h"
 #include "ViewModels\PhoneContacts.h"
 
 #include <cmath>
@@ -37,6 +38,7 @@ AllContactsList::AllContactsList()
 	: _answered(false), _languageSubscription(0), _loading(false), _decodeWidth(0), _attached(false)
 {
 	InitializeComponent();
+	JumpGrid::Fit(Letters);
 	People->ContainerContentChanging +=
 		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &AllContactsList::OnRowChanging);
 	WeakReference weak(this);
@@ -130,8 +132,15 @@ void AllContactsList::Load()
 void AllContactsList::Show(IVector<Object^>^ people, String^ error)
 {
 	Loading->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	Error->Visibility = Shown(people == nullptr);
-	Zoom->Visibility = Shown(people != nullptr);
+	const bool none = people != nullptr && people->Size == 0;
+	Error->Visibility = Shown(people == nullptr || none);
+	Zoom->Visibility = Shown(people != nullptr && !none);
+	if (none)
+	{
+		// WhatsApp showed an empty list; a blank tab read as one still loading.
+		Error->Text = AppHost::Current().Localizer().Get(L"SupMainNoPhoneContacts");
+		return;
+	}
 	if (people == nullptr)
 	{
 		// ContactsPage.ExceptionReadingContacts: string.Format(ErrorReadingContacts, e.Message).

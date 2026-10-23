@@ -131,8 +131,9 @@ SupRT/
       WhatsApp.xaml           тема Silverlight WhatsApp (Wa*) и стили его контролов
     Pages/                    SetupPage, MainPage, ChatPage, SettingsPage
     Views/                    ZuneMainView, MetroMainView (UserControl главной),
-                              TabHeader (строка вкладок Metro), ChatListPanel,
-                              ContactListPanel (вкладки, общие для обоих видов)
+                              ChatListPanel, ContactListPanel (вкладки, общие для
+                              обоих видов), FavoriteList, AllContactsList, JumpGrid
+                              (алфавит jump list) — спец. UI §5.2
     Controls/                 свои контролы (§8.5), включая Messages/ (пузыри)
       Messages/
     ViewModels/               ChatItem, ContactItem, ChatListModel, ContactListModel;
@@ -144,7 +145,8 @@ SupRT/
                               (UTF-8 ↔ UTF-16); тексты из WhatsAppCommon (§8.7):
                               preview, chattime, дальше plurals, richtext,
                               systemtext, emoji; мастер (этап 2): languages,
-                              setupflow, phoneformat, qr, noisemath, titlefit; wazoom (масштаб WhatsApp)
+                              setupflow, phoneformat, qr, noisemath, titlefit; plurals,
+                              reloadgate
     Platform/                 обёртки над API из DLL телефона вне SDK (§7.6):
                               один файл — одна системная возможность
   Shared/

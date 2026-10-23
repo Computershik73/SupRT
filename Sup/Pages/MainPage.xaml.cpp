@@ -22,7 +22,13 @@ MainPage::MainPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
-	_zuneBar = BottomAppBar;
+	// The one app bar of the page (see the header): the XAML's, with Zune's
+	// commands kept aside to come back after Metro's.
+	_bar = safe_cast<Windows::UI::Xaml::Controls::CommandBar^>(BottomAppBar);
+	for (auto command : _bar->PrimaryCommands)
+	{
+		_zunePrimary.push_back(command);
+	}
 }
 
 void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -37,6 +43,14 @@ void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 		{
 			zune->Intro(fromSetup);
 		}
+		else if (MetroMainView^ metro = dynamic_cast<MetroMainView^>(Host->Content))
+		{
+			// From the wizard the frame's turnstile brings it, the rows staggered.
+			if (!fromSetup)
+			{
+				metro->Intro();
+			}
+		}
 	}
 }
 
@@ -50,16 +64,10 @@ void MainPage::ShowStyle()
 	_style = style;
 	if (style == 1)
 	{
-		// WhatsApp's app bar, one per tab (MetroMainView).
+		// WhatsApp's commands, one set per tab (MetroMainView), in the same bar.
 		MetroMainView^ metro = ref new MetroMainView();
 		WeakReference weak(this);
-		metro->SetPage([weak](Windows::UI::Xaml::Controls::AppBar^ bar)
-		{
-			if (MainPage^ page = weak.Resolve<MainPage>())
-			{
-				page->BottomAppBar = bar;
-			}
-		}, [weak]()
+		metro->SetPage(_bar, [weak]()
 		{
 			if (MainPage^ page = weak.Resolve<MainPage>())
 			{
@@ -70,7 +78,12 @@ void MainPage::ShowStyle()
 	}
 	else
 	{
-		BottomAppBar = _zuneBar;
+		_bar->PrimaryCommands->Clear();
+		_bar->SecondaryCommands->Clear();
+		for (auto command : _zunePrimary)
+		{
+			_bar->PrimaryCommands->Append(command);
+		}
 		Host->Content = ref new ZuneMainView();
 	}
 }

@@ -24,6 +24,31 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 using namespace Windows::UI::Xaml::Navigation;
 
+namespace
+{
+	// The launch's splash screen (App::WhenSplashGone). UI thread only.
+	bool g_splashGone = false;
+	std::vector<std::function<void()>> *g_splashWaiters = nullptr;
+
+	void SplashGone()
+	{
+		if (g_splashGone)
+		{
+			return;
+		}
+		g_splashGone = true;
+		if (g_splashWaiters != nullptr)
+		{
+			std::vector<std::function<void()>> waiters;
+			waiters.swap(*g_splashWaiters);
+			for (auto &fn : waiters)
+			{
+				fn();
+			}
+		}
+	}
+}
+
 App::App()
 {
 	// Our dependency properties, before any XAML can use them.
@@ -44,6 +69,21 @@ void App::OnLaunched(LaunchActivatedEventArgs^ e)
 		DebugSettings->EnableFrameRateCounter = true;
 	}
 #endif
+
+	// Dismissed comes on another thread: to the UI thread with it.
+	if (!g_splashGone && e->SplashScreen != nullptr)
+	{
+		auto dispatcher = Window::Current->Dispatcher;
+		e->SplashScreen->Dismissed += ref new TypedEventHandler<SplashScreen^, Object^>([dispatcher](SplashScreen^, Object^)
+		{
+			dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Normal,
+				ref new Windows::UI::Core::DispatchedHandler([]() { SplashGone(); }));
+		});
+	}
+	else
+	{
+		SplashGone();
+	}
 
 	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
 	if (rootFrame != nullptr)
@@ -150,6 +190,20 @@ void App::OnResuming(Object^ sender, Object^ e)
 	(void) sender;
 	(void) e;
 	Services::AppHost::Current().Resume();
+}
+
+void App::WhenSplashGone(std::function<void()> fn)
+{
+	if (g_splashGone)
+	{
+		fn();
+		return;
+	}
+	if (g_splashWaiters == nullptr)
+	{
+		g_splashWaiters = new std::vector<std::function<void()>>();  // process lifetime
+	}
+	g_splashWaiters->push_back(fn);
 }
 
 void App::ShowSetup()

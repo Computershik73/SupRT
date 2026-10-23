@@ -2,9 +2,12 @@
 // Motion.h
 // The storyboard pieces Sup's pages share (setup wizard now, the Zune main
 // page in phase 3), so the same move looks the same everywhere: the WP7
-// panorama fly-in of "Sup" (0.8 s, ExponentialEase 7), fades, and the
-// wizard's slides (ExponentialEase 6). Each adds one animation to a
-// storyboard the caller begins.
+// panorama fly-in of "Sup" (0.8 s, ExponentialEase 7), fades, the wizard's
+// slides (ExponentialEase 6), and the phone's turnstile feather (Metro's
+// launch: the frame's own turnstile does not show for the first page - it
+// runs under the splash screen). Each adds animations to a storyboard the
+// caller begins; all on RenderTransform, Projection or Opacity, so they run
+// off the UI thread.
 //
 // UI thread only.
 //
@@ -33,6 +36,22 @@ namespace Sup
 			void AddSlide(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
+
+			// One element of a turnstile feather coming in: hinged at the left
+			// edge of hinge (the screen's, the page's - the left edge of target
+			// itself if null), turned away (RotationY -80) and hidden until delay,
+			// then 0.35 s to face the user, slowing down (ExponentialEase 6) - the
+			// phone's own (Settings, at launch). Gives target a PlaneProjection.
+			void AddTurnstileIn(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
+				Windows::UI::Xaml::FrameworkElement^ target, double delay,
+				Windows::UI::Xaml::UIElement^ hinge);
+
+			// Begins a board of AddTurnstileIn and, once it is done, stops it and
+			// takes the projections off targets: an element left with one, even
+			// facing the user, is drawn through the 3D path - its text softer,
+			// a list under it slower to scroll.
+			void BeginTurnstile(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
+				const std::vector<Windows::UI::Xaml::UIElement^> &targets);
 
 			// The same, speeding up as it goes (ExponentialEase 6 in): what leaves
 			// the screen, as a pivot item does on 8.1.

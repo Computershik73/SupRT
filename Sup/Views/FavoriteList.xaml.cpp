@@ -6,6 +6,7 @@
 #include "Views\FavoriteList.xaml.h"
 #include "Services\AppHost.h"
 #include "ViewModels\ContactGroups.h"
+#include "Views\JumpGrid.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -30,6 +31,7 @@ FavoriteList::FavoriteList()
 	: _subscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
+	JumpGrid::Fit(Letters);
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{

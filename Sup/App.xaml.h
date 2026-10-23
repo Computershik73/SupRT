@@ -23,6 +23,10 @@ namespace Sup
 		// the wizard just signed in, "Sup" is already in place).
 		static void ShowSetup();
 		static void ShowMain(bool fromSetup);
+		// fn once the launch's splash screen is gone (at once if it is): an
+		// intro begun before plays under it - the splash stays a few hundred
+		// milliseconds after the first page is drawn. UI thread.
+		static void WhenSplashGone(std::function<void()> fn);
 
 	private:
 		Windows::UI::Xaml::Media::Animation::TransitionCollection^ _transitions;

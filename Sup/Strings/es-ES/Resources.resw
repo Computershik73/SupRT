@@ -5826,6 +5826,9 @@ Obtenla gratis en {0}</value>
   <data name="SupMainContacts" xml:space="preserve">
     <value>contactos</value>
   </data>
+  <data name="SupMainNoPhoneContacts" xml:space="preserve">
+    <value>No hay contactos en la agenda del teléfono.</value>
+  </data>
   <data name="SupMainNoContacts" xml:space="preserve">
     <value>Aún no hay contactos.</value>
   </data>

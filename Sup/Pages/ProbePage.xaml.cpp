@@ -174,7 +174,16 @@ void ProbePage::Detach()
 
 void ProbePage::ShowAppBar()
 {
-	auto bar = ref new CommandBar();
+	// One bar for good, its commands changed: a Page.BottomAppBar replaced
+	// while the page comes on screen hides the app bar (MainPage.xaml.h).
+	auto bar = dynamic_cast<CommandBar^>(BottomAppBar);
+	if (bar == nullptr)
+	{
+		bar = ref new CommandBar();
+		BottomAppBar = bar;
+	}
+	bar->PrimaryCommands->Clear();
+	bar->ClosedDisplayMode = AppBarClosedDisplayMode::Compact;
 	WeakReference weak(this);
 	switch (Tabs->SelectedIndex)
 	{
@@ -224,10 +233,9 @@ void ProbePage::ShowAppBar()
 		}));
 		break;
 	default:
-		BottomAppBar = nullptr;
-		return;
+		bar->ClosedDisplayMode = AppBarClosedDisplayMode::Minimal;  // nothing to offer
+		break;
 	}
-	BottomAppBar = bar;
 }
 
 void ProbePage::FillS1()

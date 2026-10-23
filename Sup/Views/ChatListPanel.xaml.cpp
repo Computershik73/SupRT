@@ -5,16 +5,20 @@
 #include "pch.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Services\AppHost.h"
+#include "Controls\Motion.h"
 #include "Data\utf.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
 
 using namespace Platform;
+using namespace Windows::Foundation;
 using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media::Animation;
 
 ChatListPanel::ChatListPanel()
-	: _subscription(0), _languageSubscription(0)
+	: _subscription(0), _languageSubscription(0), _introPending(false), _introDelay(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Chats().Items();
@@ -31,6 +35,7 @@ ChatListPanel::ChatListPanel()
 			if (ChatListPanel^ panel = weak.Resolve<ChatListPanel>())
 			{
 				panel->ShowEmpty();
+				panel->TryIntro();
 			}
 		});
 		self->_languageSubscription = AppHost::Current().Localizer().Subscribe([weak]()
@@ -41,6 +46,7 @@ ChatListPanel::ChatListPanel()
 			}
 		});
 		self->ShowEmpty();
+		self->TryIntro();
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -49,8 +55,71 @@ ChatListPanel::ChatListPanel()
 			AppHost::Current().Chats().Unsubscribe(self->_subscription);
 			AppHost::Current().Localizer().Unsubscribe(self->_languageSubscription);
 			self->_subscription = self->_languageSubscription = 0;
+			if (self->_introPending)
+			{
+				// Gone before its rows came: no feather, and nothing left hidden.
+				self->_introPending = false;
+				self->List->Opacity = 1;
+				self->Empty->Opacity = 1;
+			}
 		}
 	});
+}
+
+void ChatListPanel::Intro(double delay)
+{
+	_introDelay = delay;
+	_introPending = true;
+	List->Opacity = 0;
+	Empty->Opacity = 0;
+	TryIntro();
+}
+
+void ChatListPanel::TryIntro()
+{
+	if (_introPending && _introDelay >= 0 && AppHost::Current().Chats().IsLoaded())
+	{
+		RunIntro();
+	}
+}
+
+void ChatListPanel::RunIntro()
+{
+	_introPending = false;
+	// The model's rows into containers now, to know which are on screen.
+	UpdateLayout();
+	const double kStep = 0.04;  // between two rows, as the phone's feather
+	auto board = ref new Storyboard();
+	std::vector<UIElement^> targets;
+	double delay = _introDelay;
+	if (Empty->Visibility == Windows::UI::Xaml::Visibility::Visible)
+	{
+		Sup::Controls::Motion::AddTurnstileIn(board, Empty, delay, this);
+		targets.push_back(Empty);
+	}
+	const double height = List->ActualHeight;
+	for (unsigned i = 0; i < List->Items->Size; ++i)
+	{
+		auto container = dynamic_cast<ListViewItem^>(List->ContainerFromIndex(i));
+		if (container == nullptr || container->ContentTemplateRoot == nullptr)
+		{
+			break;
+		}
+		const Point at = container->TransformToVisual(List)->TransformPoint(Point(0, 0));
+		if (at.Y >= height)
+		{
+			break;  // the rest is below the screen: no one sees it come
+		}
+		// The row, not its container: the container's template has its own
+		// press animations.
+		auto row = safe_cast<FrameworkElement^>(container->ContentTemplateRoot);
+		Sup::Controls::Motion::AddTurnstileIn(board, row, delay, this);
+		targets.push_back(row);
+		delay += kStep;
+	}
+	List->Opacity = 1;
+	Empty->Opacity = 1;
+	Sup::Controls::Motion::BeginTurnstile(board, targets);
 }
 
 void ChatListPanel::ShowEmpty()

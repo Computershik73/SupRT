@@ -5826,6 +5826,9 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupMainContacts" xml:space="preserve">
     <value>контакты</value>
   </data>
+  <data name="SupMainNoPhoneContacts" xml:space="preserve">
+    <value>В адресной книге телефона нет контактов.</value>
+  </data>
   <data name="SupMainNoContacts" xml:space="preserve">
     <value>Контактов пока нет.</value>
   </data>

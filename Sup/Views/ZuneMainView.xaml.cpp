@@ -138,7 +138,9 @@ void ZuneMainView::RunIntro()
 			Motion::AddFlyIn(board, scroller, ShiftX(), 0.13);
 		}
 	}
-	board->Begin();
+	// Once the launch's splash screen is gone: begun under it, most of the
+	// fly-in played unseen.
+	Sup::App::WhenSplashGone([board]() { board->Begin(); });
 }
 
 void ZuneMainView::ShowStatus()

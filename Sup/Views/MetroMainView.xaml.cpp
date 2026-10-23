@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Views\MetroMainView.xaml.h"
+#include "Controls\Motion.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
@@ -54,7 +55,7 @@ namespace
 }
 
 MetroMainView::MetroMainView()
-	: _chatsSubscription(0), _languageSubscription(0)
+	: _barTab(-1), _chatsSubscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
 	_favorites = ref new FavoriteList();
@@ -96,11 +97,39 @@ MetroMainView::MetroMainView()
 	});
 }
 
-void MetroMainView::SetPage(std::function<void(AppBar^)> showAppBar, std::function<void()> openSettings)
+void MetroMainView::SetPage(CommandBar^ bar, std::function<void()> openSettings)
 {
-	_showAppBar = showAppBar;
+	_bar = bar;
+	_barTab = -1;
 	_openSettings = openSettings;
 	ShowAppBar();
+}
+
+void MetroMainView::Intro()
+{
+	// Hidden until the splash screen is gone, then turned in: begun now, the
+	// feather played under the splash (seen on the emulator).
+	Tabs->Opacity = 0;
+	Chats->Intro(-1);
+	WeakReference weak(this);
+	Sup::App::WhenSplashGone([weak]()
+	{
+		MetroMainView^ self = weak.Resolve<MetroMainView>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		// The page as one block - title, headers and all - then the rows one
+		// after another. Not the pivot's header panel on its own: a projection
+		// on it left the headers scrolled wrong ("chats" gone, seen on the
+		// emulator) - they are laid out past its bounds as they wrap round.
+		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+		std::vector<UIElement^> targets(1, self->Tabs);
+		Sup::Controls::Motion::AddTurnstileIn(board, self->Tabs, 0, self);
+		self->Tabs->Opacity = 1;
+		Sup::Controls::Motion::BeginTurnstile(board, targets);
+		self->Chats->Intro(0.04);
+	});
 }
 
 void MetroMainView::OnLoaded()
@@ -121,6 +150,7 @@ void MetroMainView::OnLoaded()
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 			{
 				self->ShowHeaders();
+				self->_barTab = -1;  // the labels in the new language
 				self->ShowAppBar();
 			}
 		});
@@ -176,16 +206,20 @@ void MetroMainView::ShowUnread()
 
 void MetroMainView::ShowAppBar()
 {
-	if (_showAppBar)
+	const int tab = Tabs->SelectedIndex < 0 ? kChats : Tabs->SelectedIndex;
+	if (_bar != nullptr && tab != _barTab)
 	{
-		_showAppBar(MakeAppBar(Tabs->SelectedIndex < 0 ? kChats : Tabs->SelectedIndex));
+		FillAppBar(tab);
+		_barTab = tab;
 	}
 }
 
-CommandBar^ MetroMainView::MakeAppBar(int tab)
+void MetroMainView::FillAppBar(int tab)
 {
 	// contactspage.xaml 2.16: MainMenu, FavsMenu, AllMenu.
-	auto bar = ref new CommandBar();
+	CommandBar^ bar = _bar;
+	bar->PrimaryCommands->Clear();
+	bar->SecondaryCommands->Clear();
 	if (tab == kFavorites)
 	{
 		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
@@ -215,5 +249,4 @@ CommandBar^ MetroMainView::MakeAppBar(int tab)
 		}
 	});
 	bar->SecondaryCommands->Append(settings);
-	return bar;
 }

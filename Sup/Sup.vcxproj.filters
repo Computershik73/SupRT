@@ -91,6 +91,7 @@
     <ClCompile Include="Views\ContactListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ZuneMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
   </ItemGroup>
@@ -159,6 +160,7 @@
     <ClInclude Include="Views\ContactListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ZuneMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
   </ItemGroup>

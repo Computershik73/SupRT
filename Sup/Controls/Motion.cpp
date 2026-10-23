@@ -59,6 +59,48 @@ void Motion::AddFlyIn(Storyboard^ board, DependencyObject^ target, String^ prope
 	Add(board, target, property, a);
 }
 
+void Motion::AddTurnstileIn(Storyboard^ board, FrameworkElement^ target, double delay, UIElement^ hinge)
+{
+	auto projection = dynamic_cast<Windows::UI::Xaml::Media::PlaneProjection^>(target->Projection);
+	if (projection == nullptr)
+	{
+		projection = ref new Windows::UI::Xaml::Media::PlaneProjection();
+		target->Projection = projection;
+	}
+	// CenterOfRotationX is a fraction of target's width: the hinge's left edge
+	// is that far to the left of target's own (a negative fraction).
+	double centre = 0;
+	if (hinge != nullptr && target->ActualWidth > 0)
+	{
+		const double x = target->TransformToVisual(hinge)->TransformPoint(Windows::Foundation::Point(0, 0)).X;
+		centre = -x / target->ActualWidth;
+	}
+	projection->CenterOfRotationX = centre;
+	auto a = ref new DoubleAnimationUsingKeyFrames();
+	a->KeyFrames->Append(Hold(0, -80));
+	a->KeyFrames->Append(Hold(delay, -80));
+	a->KeyFrames->Append(Ease(delay + 0.35, 0, 6));
+	Add(board, target, L"(UIElement.Projection).(PlaneProjection.RotationY)", a);
+	auto shown = ref new DoubleAnimationUsingKeyFrames();
+	shown->KeyFrames->Append(Hold(0, 0));
+	shown->KeyFrames->Append(Hold(delay, 1));
+	Add(board, target, L"Opacity", shown);
+}
+
+void Motion::BeginTurnstile(Storyboard^ board, const std::vector<UIElement^> &targets)
+{
+	std::vector<UIElement^> done(targets);
+	board->Completed += ref new EventHandler<Object^>([board, done](Object^, Object^)
+	{
+		board->Stop();  // back to the elements' own values: facing, shown
+		for (UIElement^ target : done)
+		{
+			target->Projection = nullptr;
+		}
+	});
+	board->Begin();
+}
+
 void Motion::AddFade(Storyboard^ board, DependencyObject^ target, double from, double to, double delay, double duration)
 {
 	auto a = ref new DoubleAnimationUsingKeyFrames();

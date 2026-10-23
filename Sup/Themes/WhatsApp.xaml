@@ -1,7 +1,8 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:c="using:Sup.Controls">
+    xmlns:c="using:Sup.Controls"
+    xmlns:p="using:Windows.UI.Xaml.Controls.Primitives">
 
     <!-- WhatsApp 2.16's look in WinRT's units (spec UI §3.1). Silverlight saw
          every phone 480 wide and WhatsApp shrank its pages on big screens with
@@ -61,6 +62,54 @@
         <TextBlock Text="{Binding}" FontFamily="Segoe WP SemiLight" FontSize="43.2" Margin="0"/>
     </DataTemplate>
 
+    <!-- Views/JumpGrid.h: the alphabet of favorites and all as the phone's own
+         jump list (the Start screen's app list): four tiles a row across the
+         width - their size is code's (JumpGrid::Fit), the panel's ItemWidth -
+         19.2 from the sides and the top, 9.6 apart; the letter Segoe WP
+         38.4 at the bottom left, white; a letter with people on Sup's accent, an
+         empty one on #1F1F1F (the system's converters and their
+         JumpListDefault* brushes); over the
+         list darkened as the system's. The globe of the nameless is drawn
+         without colour, as the system's outline glyph. The right padding is
+         19.2 - 9.6: the last tile's gap makes it 19.2. -->
+    <!-- Enabled set here: the converter takes the system's accent brush, not
+         Sup.xaml's JumpListDefaultEnabledBackground (the tiles came out blue). -->
+    <p:JumpListItemBackgroundConverter x:Key="WaJumpBackground" Enabled="{ThemeResource PhoneAccentBrush}"/>
+    <p:JumpListItemForegroundConverter x:Key="WaJumpForeground"/>
+    <Style x:Key="WaJumpGridStyle" TargetType="GridView">
+        <Setter Property="Background" Value="#CC000000"/>
+        <Setter Property="Padding" Value="19.2,19.2,9.6,0"/>
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="4"/>
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border Margin="0,0,9.6,9.6" Background="{Binding Converter={StaticResource WaJumpBackground}}">
+                        <TextBlock Text="{Binding Group.Key}" FontFamily="Segoe WP" FontSize="38.4"
+                                   IsColorFontEnabled="False" Margin="8,0,0,1.6"
+                                   Foreground="{Binding Converter={StaticResource WaJumpForeground}}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Controls/WaPageTitle.h: WhatsApp's PageTitlePanel, numbers x 0.8. -->
     <Style TargetType="c:WaPageTitle">
         <Setter Property="Template">
@@ -82,11 +131,13 @@
 
     <!-- Controls/MainPageTitlePanel.h: the main page's small title, numbers
          x 0.8. WhatsApp's -12 before "WHATSAPP" and the 12 after it were its
-         RichTextBox's padding: here none before, 9.6 to the icon. The -12 under
-         it is the pivot's -15 of contactspage.xaml (the WinRT pivot holds its
-         title, so the title pulls the headers up). -->
+         RichTextBox's padding: here none before, 9.6 to the icon. Nothing
+         under it: the pivot's -15 of contactspage.xaml made up for WhatsApp's
+         title standing outside its pivot, above the system's; the WinRT pivot
+         holds the title itself and spaces it from the headers as every phone
+         app (and the Metro setup wizard) has it - pulled up, the headers
+         crowded the title. -->
     <Style TargetType="c:MainPageTitlePanel">
-        <Setter Property="Margin" Value="0,0,0,-12"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:MainPageTitlePanel">

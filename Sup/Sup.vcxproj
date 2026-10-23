@@ -209,6 +209,7 @@
     <ClInclude Include="Views\ZuneMainView.xaml.h">
       <DependentUpon>ZuneMainView.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\JumpGrid.h" />
     <ClInclude Include="Views\MetroMainView.xaml.h">
       <DependentUpon>MetroMainView.xaml</DependentUpon>
     </ClInclude>
@@ -384,6 +385,7 @@
     <ClCompile Include="Views\ZuneMainView.xaml.cpp">
       <DependentUpon>ZuneMainView.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="Views\JumpGrid.cpp" />
     <ClCompile Include="Views\MetroMainView.xaml.cpp">
       <DependentUpon>MetroMainView.xaml</DependentUpon>
     </ClCompile>

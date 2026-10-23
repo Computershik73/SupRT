@@ -5828,6 +5828,9 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupMainContacts" xml:space="preserve">
     <value>kişiler</value>
   </data>
+  <data name="SupMainNoPhoneContacts" xml:space="preserve">
+    <value>Telefonun rehberinde kişi yok.</value>
+  </data>
   <data name="SupMainNoContacts" xml:space="preserve">
     <value>Henüz kişi yok.</value>
   </data>

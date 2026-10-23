@@ -8,7 +8,8 @@
 //   wrong tab until it jumped after the fly-in;
 // - from the setup wizard, "Sup" is already where the wizard left it: only
 //   the headers and the content fade in (Opacity only, for the same reason).
-// The intro waits for Loaded: the pivot's template parts exist only then.
+// The intro waits for Loaded (the pivot's template parts exist only then) and
+// for the launch's splash screen to go (App::WhenSplashGone).
 //
 // On screen (Loaded to Unloaded, not OnNavigatedTo/From - see MainPage): the
 // status bar is hidden and the core's state is heard for the caption.
