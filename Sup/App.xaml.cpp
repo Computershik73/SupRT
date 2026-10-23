@@ -30,6 +30,7 @@ App::App()
 	Controls::Loc::Register();
 	Controls::FlowButton::Register();
 	Controls::ChatItemControl::Register();
+	Controls::UserItemControl::Register();
 	InitializeComponent();
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);

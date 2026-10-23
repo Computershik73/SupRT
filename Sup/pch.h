@@ -27,7 +27,9 @@
 #include "Controls\MainPageTitlePanel.h"
 #include "Controls\NoiseBackground.h"
 #include "Controls\SupTitle.h"
+#include "Controls\UserItemControl.h"
 #include "ViewModels\ChatItem.h"
+#include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
 
 #include "App.xaml.h"

@@ -86,6 +86,33 @@
         </Setter>
     </Style>
 
+    <!-- Controls/UserItemControl.h: WhatsApp 2.16's person row (ItemControlBase),
+         numbers x 0.8: the picture 54.4 on PhoneChromeBrush, 14.4 to its
+         right; the name SemiLight PhoneFontSizeLarge, in the middle (no status
+         line: Sup's contacts have none). -->
+    <Style TargetType="c:UserItemControl">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:UserItemControl">
+                    <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
+                              Background="{StaticResource WaChromeBrush}">
+                            <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
+                        </Grid>
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="Segoe WP SemiLight"
+                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}" VerticalAlignment="Center"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Controls/ChatItemControl.h: WhatsApp 2.16's chat row (ItemControlBase
          and ChatItemControl .InitComponents), its numbers x 0.8. The picture:
          a square of 54.4 on PhoneChromeBrush, 14.4 to its right (WhatsApp's 18;

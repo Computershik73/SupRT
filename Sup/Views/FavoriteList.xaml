@@ -1,0 +1,98 @@
+<UserControl
+    x:Class="Sup.Views.FavoriteList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:p="using:Windows.UI.Xaml.Controls.Primitives">
+
+    <!-- The favorites tab (spec UI §5.2): WhatsApp 2.16's FavoriteList
+         (controls/favoritelist.xaml, FavoriteList.cs), numbers x 0.8. Fewer
+         than 30 people: one flat list (FavoriteList: itemsCount < 30); more:
+         letter groups (ViewModels/ContactGroups) in a SemanticZoom - its
+         zoomed-in list with the accent letter tiles (68 -> 54.4, SemiLight
+         48 -> 38.4 white, 24 -> 19.2 under), its zoomed-out view the whole
+         alphabet as tiles, empty letters greyed by JumpListItem*Converter,
+         over #CC000000 as LongListSelector's jump list fades the list. A row
+         is a UserItemControl, 0,0,24,24 -> 0,0,19.2,19.2. The footer: "invite
+         friends" (disabled: no invite yet) and the count in
+         PhoneTextGroupHeaderStyle (SemiLight PhoneFontSizeLarge, subtle),
+         112 -> 89.6 above the bottom. -->
+    <UserControl.Resources>
+        <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
+        <p:JumpListItemBackgroundConverter x:Key="JumpBackground"/>
+        <p:JumpListItemForegroundConverter x:Key="JumpForeground"/>
+        <DataTemplate x:Key="PersonTemplate">
+            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,19.2"/>
+        </DataTemplate>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Center" Margin="0,0,19.2,0"/>
+
+        <ListView x:Name="Flat" Visibility="Collapsed" Margin="0,9.6,0,0" SelectionMode="None"
+                  ItemTemplate="{StaticResource PersonTemplate}" ItemContainerStyle="{StaticResource RowStyle}">
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel/>
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+            <ListView.Footer>
+                <StackPanel Margin="0,0,0,89.6">
+                    <Button x:Name="FlatInvite" IsEnabled="False" Margin="0"/>
+                    <TextBlock x:Name="FlatCount" FontFamily="Segoe WP SemiLight"
+                               FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                               Foreground="{StaticResource WaSubtleBrush}"/>
+                </StackPanel>
+            </ListView.Footer>
+        </ListView>
+
+        <SemanticZoom x:Name="Zoom" Visibility="Collapsed" Margin="0,9.6,0,0">
+            <SemanticZoom.ZoomedInView>
+                <ListView x:Name="Grouped" SelectionMode="None" ItemsSource="{Binding Source={StaticResource Groups}}"
+                          ItemTemplate="{StaticResource PersonTemplate}" ItemContainerStyle="{StaticResource RowStyle}">
+                    <ListView.GroupStyle>
+                        <GroupStyle HidesIfEmpty="True">
+                            <GroupStyle.HeaderTemplate>
+                                <DataTemplate>
+                                    <Border Width="54.4" Height="54.4" Margin="0,0,0,19.2" HorizontalAlignment="Left"
+                                            Background="{ThemeResource PhoneAccentBrush}">
+                                        <TextBlock Text="{Binding Key}" FontFamily="Segoe WP SemiLight" FontSize="38.4"
+                                                   Foreground="White" Margin="4.8,0,0,4.8"
+                                                   HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                                    </Border>
+                                </DataTemplate>
+                            </GroupStyle.HeaderTemplate>
+                        </GroupStyle>
+                    </ListView.GroupStyle>
+                    <ListView.Footer>
+                        <StackPanel Margin="0,0,0,89.6">
+                            <Button x:Name="GroupedInvite" IsEnabled="False" Margin="0"/>
+                            <TextBlock x:Name="GroupedCount" FontFamily="Segoe WP SemiLight"
+                                       FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                       Foreground="{StaticResource WaSubtleBrush}"/>
+                        </StackPanel>
+                    </ListView.Footer>
+                </ListView>
+            </SemanticZoom.ZoomedInView>
+            <SemanticZoom.ZoomedOutView>
+                <GridView x:Name="Letters" Background="#CC000000" Padding="0,9.6,0,0">
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="54.4" Height="54.4" Margin="4.8"
+                                    Background="{Binding Converter={StaticResource JumpBackground}}">
+                                <TextBlock Text="{Binding Group.Key}" FontFamily="Segoe WP SemiLight" FontSize="38.4"
+                                           Foreground="{Binding Converter={StaticResource JumpForeground}}"
+                                           Margin="4.8,0,0,4.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                            </Border>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </SemanticZoom.ZoomedOutView>
+        </SemanticZoom>
+    </Grid>
+</UserControl>

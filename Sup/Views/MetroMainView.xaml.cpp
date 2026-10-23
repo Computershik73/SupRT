@@ -11,6 +11,7 @@ using namespace Sup::Services;
 
 using namespace Platform;
 using namespace Windows::Foundation;
+using namespace Windows::Phone::UI::Input;
 using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
@@ -56,6 +57,8 @@ MetroMainView::MetroMainView()
 	: _chatsSubscription(0), _languageSubscription(0)
 {
 	InitializeComponent();
+	_favorites = ref new FavoriteList();
+	FavoritesHost->Children->Append(_favorites);
 	ShowHeaders();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -109,6 +112,14 @@ void MetroMainView::OnLoaded()
 				self->ShowAppBar();
 			}
 		});
+		_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
+		{
+			MetroMainView^ self = weak.Resolve<MetroMainView>();
+			if (self != nullptr && self->Tabs->SelectedIndex == kFavorites && self->_favorites->HandleBack())
+			{
+				args->Handled = true;
+			}
+		});
 	}
 	// Each screen sets the status bar when it comes (spec §7.5): shown, quiet.
 	StatusBar^ bar = StatusBar::GetForCurrentView();
@@ -128,6 +139,7 @@ void MetroMainView::Detach()
 	AppHost &host = AppHost::Current();
 	host.Chats().Unsubscribe(_chatsSubscription);
 	host.Localizer().Unsubscribe(_languageSubscription);
+	HardwareButtons::BackPressed -= _backToken;
 	_chatsSubscription = _languageSubscription = 0;
 }
 

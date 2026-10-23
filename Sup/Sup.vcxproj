@@ -189,6 +189,11 @@
     <ClInclude Include="ViewModels\ContactListModel.h" />
     <ClInclude Include="Controls\ChatItemControl.h" />
     <ClInclude Include="Controls\MainPageTitlePanel.h" />
+    <ClInclude Include="Controls\UserItemControl.h" />
+    <ClInclude Include="ViewModels\ContactGroups.h" />
+    <ClInclude Include="Views\FavoriteList.xaml.h">
+      <DependentUpon>FavoriteList.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h">
       <DependentUpon>ChatListPanel.xaml</DependentUpon>
     </ClInclude>
@@ -238,6 +243,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\MetroMainView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\FavoriteList.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SettingsPage.xaml">
@@ -348,6 +356,11 @@
     <ClCompile Include="ViewModels\ContactListModel.cpp" />
     <ClCompile Include="Controls\ChatItemControl.cpp" />
     <ClCompile Include="Controls\MainPageTitlePanel.cpp" />
+    <ClCompile Include="Controls\UserItemControl.cpp" />
+    <ClCompile Include="ViewModels\ContactGroups.cpp" />
+    <ClCompile Include="Views\FavoriteList.xaml.cpp">
+      <DependentUpon>FavoriteList.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp">
       <DependentUpon>ChatListPanel.xaml</DependentUpon>
     </ClCompile>

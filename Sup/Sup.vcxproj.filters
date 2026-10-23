@@ -80,6 +80,9 @@
     <ClCompile Include="ViewModels\ContactListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Controls\ChatItemControl.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\MainPageTitlePanel.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\UserItemControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="ViewModels\ContactGroups.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Views\FavoriteList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ContactListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ZuneMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
@@ -141,6 +144,9 @@
     <ClInclude Include="ViewModels\ContactListModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Controls\ChatItemControl.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\MainPageTitlePanel.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\UserItemControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ContactGroups.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Views\FavoriteList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ContactListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ZuneMainView.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -159,6 +165,7 @@
     <Page Include="Views\ContactListPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ZuneMainView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\FavoriteList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
   </ItemGroup>
