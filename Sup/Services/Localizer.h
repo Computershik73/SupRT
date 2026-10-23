@@ -35,6 +35,10 @@ namespace Sup
 			// lower case, by the language's rules - but German's, as it is
 			// (Extensions.ToLangFriendlyLower).
 			Platform::String^ GetLower(Platform::String^ key) const;
+			// A string with a count (keys ...Plural): the form WhatsApp's rules
+			// pick for n in the language of the moment, {0} replaced by n
+			// (Data/plurals, Plurals.GetString).
+			Platform::String^ GetPlural(Platform::String^ key, int64_t n) const;
 			Platform::String^ Language() const { return _language; }
 
 			// fn runs after every SetLanguage, once Loc.Key strings are switched;

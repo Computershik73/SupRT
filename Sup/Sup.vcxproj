@@ -161,6 +161,7 @@
     <ClInclude Include="Controls\Loc.h" />
     <ClInclude Include="Data\noisemath.h" />
     <ClInclude Include="Data\phoneformat.h" />
+    <ClInclude Include="Data\plurals.h" />
     <None Include="Data\phoneformats.inc" />
     <ClInclude Include="Services\SrwLock.h" />
     <ClInclude Include="Controls\NoiseRenderer.h" />
@@ -489,6 +490,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\reader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\plurals.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

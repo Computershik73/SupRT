@@ -17,6 +17,7 @@
 #include "Data/languages.h"
 #include "Data/noisemath.h"
 #include "Data/phoneformat.h"
+#include "Data/plurals.h"
 #include "Data/preview.h"
 #include "Data/qr.h"
 #include "Data/rows.h"
@@ -516,6 +517,52 @@ TEST(Preview, Revoked)
     EXPECT_EQ(keyOf(p), "SentDeleted");
     EXPECT_EQ(p.icon, PreviewIcon::Revoked);
     EXPECT_EQ(keyOf(previewOf(lastMessage(MsgType::Text, "x", kRevoked, false))), "ReceivedDeleted");
+}
+
+// WhatsApp's plurals (Plurals.cs 2.16): forms in separator-first arrays,
+// the category by WhatsApp's own rules per language.
+TEST(Plurals, EnglishGermanSpanish)
+{
+    EXPECT_EQ(pluralCategory("en", 1), 0);
+    EXPECT_EQ(pluralCategory("en", 0), 1);
+    EXPECT_EQ(pluralCategory("en", 2), 1);
+    EXPECT_EQ(pluralCategory("de", 1), 0);
+    EXPECT_EQ(pluralCategory("es", 5), 1);
+}
+
+TEST(Plurals, Russian)
+{
+    // Plurals.cs: hr ru sr uk be bs sh.
+    EXPECT_EQ(pluralCategory("ru", 1), 0);
+    EXPECT_EQ(pluralCategory("ru", 21), 0);
+    EXPECT_EQ(pluralCategory("ru", 101), 0);
+    EXPECT_EQ(pluralCategory("ru", 2), 1);
+    EXPECT_EQ(pluralCategory("ru", 22), 1);
+    EXPECT_EQ(pluralCategory("ru", 5), 2);
+    EXPECT_EQ(pluralCategory("ru", 11), 2);
+    EXPECT_EQ(pluralCategory("ru", 12), 2);
+    EXPECT_EQ(pluralCategory("ru", 0), 2);
+    EXPECT_EQ(pluralCategory("ru", 111), 2);
+}
+
+TEST(Plurals, TurkishAndUnknownHaveOneForm)
+{
+    EXPECT_EQ(pluralCategory("tr", 1), 0);
+    EXPECT_EQ(pluralCategory("tr", 7), 0);
+    EXPECT_EQ(pluralCategory("xx", 7), 0);
+}
+
+TEST(Plurals, PicksAndFormats)
+{
+    EXPECT_EQ(pluralString("|{0} favorite|{0} favorites", "en", 1), "1 favorite");
+    EXPECT_EQ(pluralString("|{0} favorite|{0} favorites", "en", 30), "30 favorites");
+    EXPECT_EQ(pluralString("|{0} ÐºÐ¾Ð½ÑÐ°ÐºÑ"
+                           "|{0} ÐºÐ¾Ð½ÑÐ°ÐºÑÐ°"
+                           "|{0} ÐºÐ¾Ð½ÑÐ°ÐºÑÐ¾Ð²", "ru", 21),
+              "21 ÐºÐ¾Ð½ÑÐ°ÐºÑ");  // "21 контакт"
+    EXPECT_EQ(pluralString("|{0} a|{0} b|{0} c", "ru", 0), "0 c");
+    EXPECT_EQ(pluralString("|a|b", "ru", 5), "b");  // a category past the forms: the last one (GetStringWithIndex)
+    EXPECT_EQ(pluralString("", "en", 1), "");
 }
 
 TEST(ChatTime, Rules)

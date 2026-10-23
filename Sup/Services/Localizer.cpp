@@ -5,6 +5,8 @@
 #include "pch.h"
 #include "Services\Localizer.h"
 #include "Controls\Loc.h"
+#include "Data\plurals.h"
+#include "Data\utf.h"
 
 using namespace Sup::Services;
 
@@ -53,6 +55,17 @@ void Localizer::Unsubscribe(int id)
 			return;
 		}
 	}
+}
+
+String^ Localizer::GetPlural(String^ key, int64_t n) const
+{
+	String^ value = Get(key);
+	const std::wstring tag = _language->Data();
+	const size_t dash = tag.find(L'-');
+	const std::string lang = sup::data::utf8(tag.c_str(), dash == std::wstring::npos ? tag.size() : dash);
+	const std::wstring form = sup::data::utf16(
+		sup::data::pluralString(sup::data::utf8(value->Data(), value->Length()), lang, n));
+	return ref new String(form.c_str(), static_cast<unsigned>(form.size()));
 }
 
 String^ Localizer::GetLower(String^ key) const
