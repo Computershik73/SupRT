@@ -190,6 +190,7 @@
     <ClInclude Include="Controls\ChatItemControl.h" />
     <ClInclude Include="Controls\MainPageTitlePanel.h" />
     <ClInclude Include="Controls\UserItemControl.h" />
+    <ClInclude Include="Controls\WaPageTitle.h" />
     <ClInclude Include="ViewModels\ContactGroups.h" />
     <ClInclude Include="ViewModels\PhoneContacts.h" />
     <ClInclude Include="Views\AllContactsList.xaml.h">
@@ -364,6 +365,7 @@
     <ClCompile Include="Controls\ChatItemControl.cpp" />
     <ClCompile Include="Controls\MainPageTitlePanel.cpp" />
     <ClCompile Include="Controls\UserItemControl.cpp" />
+    <ClCompile Include="Controls\WaPageTitle.cpp" />
     <ClCompile Include="ViewModels\ContactGroups.cpp" />
     <ClCompile Include="ViewModels\PhoneContacts.cpp" />
     <ClCompile Include="Views\AllContactsList.xaml.cpp">

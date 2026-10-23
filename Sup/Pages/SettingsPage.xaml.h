@@ -37,7 +37,10 @@ namespace Sup
 			void OnProbeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ShowSelfTest(const std::string &report);
 
+			void ShowTitle();
+
 			int _subscription;  // ControlClient's, while on screen
+			int _languageSubscription;  // Localizer's, while on screen
 			Windows::Foundation::EventRegistrationToken _backToken;
 			bool _filling;      // the boxes are being set from Settings: no saving
 		};

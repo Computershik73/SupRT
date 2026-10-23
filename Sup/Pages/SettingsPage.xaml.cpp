@@ -48,9 +48,10 @@ namespace
 }
 
 SettingsPage::SettingsPage()
-	: _subscription(0), _filling(true)
+	: _subscription(0), _languageSubscription(0), _filling(true)
 {
 	InitializeComponent();
+	ShowTitle();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 
 	// Names in their own language, never translated (as the wizard's).
@@ -119,7 +120,20 @@ void SettingsPage::Attach()
 		{
 		}
 	});
+	_languageSubscription = AppHost::Current().Localizer().Subscribe([weak]()
+	{
+		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
+		{
+			self->ShowTitle();
+		}
+	});
 	ShowCore();
+}
+
+void SettingsPage::ShowTitle()
+{
+	// PageTitlePanel's large title: the page's name in lower case.
+	PageTitle->LargeTitle = AppHost::Current().Localizer().GetLower(L"SettingsTitle");
 }
 
 void SettingsPage::Detach()
@@ -129,6 +143,7 @@ void SettingsPage::Detach()
 		return;
 	}
 	AppHost::Current().Client().Unsubscribe(_subscription);
+	AppHost::Current().Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = 0;
 }

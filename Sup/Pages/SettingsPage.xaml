@@ -7,20 +7,25 @@
 
     <!-- Settings (spec §8.3): the least that changes what the wizard chose -
          the language, the main page's style - and logging out; under them the
-         core's self-test. The title is WhatsApp's PageTitlePanel times 0.8:
-         the small upper-case name (23 Medium, 24,12 in) over the page's name
-         (SemiLight 54, -2,-7 off, 28 under). -->
+         core's self-test. The title is WhatsApp's PageTitlePanel
+         (Controls/WaPageTitle); the page comes in sliding up, as 2.16's
+         settingspage.xaml (SlideTransition SlideUpFadeIn). -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <SlideNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Margin="19.2,9.6,0,0">
-            <TextBlock Text="SUP" FontSize="18.4" FontWeight="Medium"/>
-            <TextBlock c:Loc.Key="SettingsTitle" FontFamily="{ThemeResource PhoneFontFamilySemiLight}"
-                       FontSize="43.2" Margin="-1.6,-5.6,0,22.4"/>
-        </StackPanel>
+        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="19.2,0,19.2,19.2">

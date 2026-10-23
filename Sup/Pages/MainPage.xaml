@@ -8,6 +8,18 @@
     <!-- The main page (spec §8.3, §8.4): one of the two views - Zune or
          Metro, Settings.MainStyle - over the same chat and contact lists, and
          the app bar both share. The view is code's (MainPage::ShowStyle). -->
+    <!-- WhatsApp's main page turns as a turnstile (TurnstileTransition of
+         2.16's pages): WinRT's common transition on the phone. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <CommonNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
     <Page.BottomAppBar>
         <CommandBar>
             <!-- A new chat comes with the chat page (phase 4). -->
