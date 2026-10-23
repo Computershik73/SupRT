@@ -62,6 +62,12 @@ tests/build.cmd
   `tools/import-wa-assets.py` puts the PNGs listed in `tools/wa-assets.txt` from the 2.16 (and
   2.18) XAP into `Sup/Assets/Wa` as `.scale-100` (wvga) / `.scale-240` (hd) - its items go into
   `Sup.vcxproj`. Its tests: `python -I tools/test_import_wa_assets.py`.
+- A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
+  the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
+  SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);
+  `restore --install <package>` puts it on a fresh install and launches it. LocalSettings is out of
+  ISETool's reach, so the copy carries `debug-settings.txt`, which a Debug build takes once at
+  launch (`Services/Settings.cpp`). Device indexes: `emu-data.py list`.
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
   the core (plus the `Shared/` files it compiles and the build scripts) by folder in

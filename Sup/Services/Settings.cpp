@@ -5,6 +5,8 @@
 #include "pch.h"
 #include "Services\Settings.h"
 
+#include <cstdio>
+
 using namespace Sup::Services;
 
 using namespace Platform;
@@ -23,11 +25,50 @@ namespace
 		String^ k = ref new String(key);
 		return values->HasKey(k) && safe_cast<bool>(values->Lookup(k));
 	}
+
+#ifdef _DEBUG
+	// tools/emu-data.py puts a signed-in LocalFolder back on a fresh emulator,
+	// but LocalSettings - these values - is out of ISETool's reach. So it also
+	// leaves LocalFolder\debug-settings.txt ("<language tag> <style>"), taken
+	// here once, before anything reads the settings, and deleted. A read of a
+	// few bytes at launch on the UI thread: Debug only, and only on a fresh
+	// install (no setup.done yet).
+	void Seed(Windows::Foundation::Collections::IPropertySet^ values)
+	{
+		if (Flag(values, kSetupDone))
+		{
+			return;
+		}
+		std::wstring path = ApplicationData::Current->LocalFolder->Path->Data();
+		path += L"\\debug-settings.txt";
+		FILE *file = nullptr;
+		if (_wfopen_s(&file, path.c_str(), L"r") != 0 || file == nullptr)
+		{
+			return;
+		}
+		wchar_t tag[32] = {};
+		int style = 0;
+		const int read = fwscanf_s(file, L"%31ls %d", tag, static_cast<unsigned>(_countof(tag)), &style);
+		fclose(file);
+		_wremove(path.c_str());
+		if (read != 2)
+		{
+			return;
+		}
+		values->Insert(ref new String(kLanguage), ref new String(tag));
+		values->Insert(ref new String(kMainStyle), PropertyValue::CreateInt32(style));
+		values->Insert(ref new String(kPrefsDone), PropertyValue::CreateBoolean(true));
+		values->Insert(ref new String(kSetupDone), PropertyValue::CreateBoolean(true));
+	}
+#endif
 }
 
 Settings::Settings()
 	: _values(ApplicationData::Current->LocalSettings->Values)
 {
+#ifdef _DEBUG
+	Seed(_values);
+#endif
 }
 
 String^ Settings::Language() const

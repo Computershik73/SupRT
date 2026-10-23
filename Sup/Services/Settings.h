@@ -3,6 +3,8 @@
 // The app's own choices, typed, over ApplicationData's LocalSettings (spec
 // §7.1). Written as each is made - the setup wizard saves on every "next" - so
 // a run cut short resumes where it stopped.
+// Debug builds take a seed of them from LocalFolder on a fresh install
+// (tools/emu-data.py: a saved sign-in put back on a reset emulator).
 //
 // UI thread only; one instance, owned by AppHost.
 //
