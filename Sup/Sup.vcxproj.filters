@@ -206,6 +206,31 @@
     <Image Include="Assets\Probe\scale.scale-100.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Probe\scale.scale-140.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\add.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\default-contact-icon.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\default-group-icon.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-audio.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-blue-checks.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-blue-mic.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-check.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-clock.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-contact.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-doc.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-double-check.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-error.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-gif.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-green-mic.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-location.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-mic.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-mute.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-photo.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-pin.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-revoke.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-sticker.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-video.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\newgroup.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\search.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\title-msg.scale-240.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

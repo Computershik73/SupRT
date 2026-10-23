@@ -1,0 +1,29 @@
+# WhatsApp's pictures the app uses (spec UI §3.3), for tools/import-wa-assets.py:
+#   216: C:\Users\yarch\Downloads\whatsapp.xap (WhatsApp 2.16.14, the look)
+#   218: C:\Users\yarch\Downloads\WhatsApp_v2_18_370_0.xap (only Sup's features 2.16 lacks, spec UI §7)
+# <source> <name in Sup/Assets/Wa>
+216:assets/dark/default-contact-icon.png default-contact-icon
+216:assets/dark/default-group-icon.png default-group-icon
+216:assets/dark/inline-check.png inline-check
+216:assets/dark/inline-clock.png inline-clock
+216:assets/dark/inline-double-check.png inline-double-check
+216:assets/dark/inline-error.png inline-error
+216:assets/dark/title-msg.png title-msg
+216:assets/notheme/inline-blue-checks.png inline-blue-checks
+216:assets/notheme/inline-blue-mic.png inline-blue-mic
+216:assets/notheme/inline-green-mic.png inline-green-mic
+216:assets/notheme/inline-mic.png inline-mic
+216:assets/notheme/inline-doc.png inline-doc
+216:inline-audio.png inline-audio
+216:inline-video.png inline-video
+216:inline-contact.png inline-contact
+216:inline-location.png inline-location
+216:inline-photo.png inline-photo
+216:mute-36.png inline-mute
+216:search.png search
+216:add.png add
+216:newgroup.png newgroup
+218:assets/dark/inline-pin.png inline-pin
+218:assets/notheme/inline-gif.png inline-gif
+218:assets/notheme/inline-sticker.png inline-sticker
+218:assets/notheme/inline-revoke-white.png inline-revoke

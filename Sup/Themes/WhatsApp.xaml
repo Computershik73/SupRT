@@ -96,7 +96,7 @@
                                 <Grid x:Name="PART_Status" Width="25" Height="18" Margin="0,-2,6,0" Visibility="Collapsed">
                                     <BitmapIcon x:Name="PART_StatusIcon" Width="26.1" Height="18" HorizontalAlignment="Center"/>
                                     <Image x:Name="PART_StatusImage" Stretch="UniformToFill"
-                                           Source="ms-appx:///Assets/Images/assets/notheme/inline-blue-checks.png"/>
+                                           Source="ms-appx:///Assets/Wa/inline-blue-checks.png"/>
                                 </Grid>
                                 <Grid x:Name="PART_Media" Grid.Column="1" Height="24" Margin="0,2,6,0" Visibility="Collapsed">
                                     <BitmapIcon x:Name="PART_MediaIcon" Width="24" Height="24"/>
@@ -107,10 +107,10 @@
                                            VerticalAlignment="Top"/>
                                 <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="24" Height="24" Margin="12,2,0,0"
                                             VerticalAlignment="Top" Visibility="Collapsed"
-                                            UriSource="ms-appx:///Assets/Images/assets/notheme/inline-mute.png"/>
+                                            UriSource="ms-appx:///Assets/Wa/inline-mute.png"/>
                                 <BitmapIcon x:Name="PART_Pinned" Grid.Column="4" Width="24" Height="24" Margin="12,2,0,0"
                                             VerticalAlignment="Top" Visibility="Collapsed"
-                                            UriSource="ms-appx:///Assets/Images/assets/dark/inline-pin.png"/>
+                                            UriSource="ms-appx:///Assets/Wa/inline-pin.png"/>
                                 <TextBlock x:Name="PART_Unread" Grid.Column="5" FontSize="{StaticResource WaFontSizeNormal}"
                                            Margin="18,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                                            Visibility="Collapsed"/>

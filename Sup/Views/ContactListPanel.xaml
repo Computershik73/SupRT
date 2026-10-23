@@ -37,7 +37,7 @@
                             <Ellipse Fill="{StaticResource WaChromeBrush}"/>
                             <Ellipse>
                                 <Ellipse.Fill>
-                                    <ImageBrush ImageSource="ms-appx:///Assets/Images/assets/dark/default-contact-icon.png"
+                                    <ImageBrush ImageSource="ms-appx:///Assets/Wa/default-contact-icon.png"
                                                 Stretch="UniformToFill"/>
                                 </Ellipse.Fill>
                             </Ellipse>

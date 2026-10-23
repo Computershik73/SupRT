@@ -29,7 +29,7 @@ namespace
 	// sup::data::MsgStatus.
 	const int kError = 0, kPending = 1, kServerAck = 2, kRead = 4;
 
-	const wchar_t *const kAssets = L"ms-appx:///Assets/Images/assets/";
+	const wchar_t *const kAssets = L"ms-appx:///Assets/Wa/";
 
 	Uri^ Asset(const wchar_t *path)
 	{
@@ -46,16 +46,16 @@ namespace
 	{
 		switch (icon)
 		{
-		case PreviewIcon::Picture: return L"notheme/inline-picture.png";
-		case PreviewIcon::Mic: return L"notheme/inline-mic.png";
-		case PreviewIcon::Audio: return L"notheme/inline-audio.png";
-		case PreviewIcon::Video: return L"notheme/inline-video.png";
-		case PreviewIcon::Contact: return L"notheme/inline-contact.png";
-		case PreviewIcon::Location: return L"notheme/inline-location.png";
-		case PreviewIcon::Document: return L"notheme/inline-doc.png";
-		case PreviewIcon::Gif: return L"notheme/inline-gif.png";
-		case PreviewIcon::Sticker: return L"notheme/inline-sticker.png";
-		default: return L"notheme/inline-revoke-white.png";
+		case PreviewIcon::Picture: return L"inline-photo.png";
+		case PreviewIcon::Mic: return L"inline-mic.png";
+		case PreviewIcon::Audio: return L"inline-audio.png";
+		case PreviewIcon::Video: return L"inline-video.png";
+		case PreviewIcon::Contact: return L"inline-contact.png";
+		case PreviewIcon::Location: return L"inline-location.png";
+		case PreviewIcon::Document: return L"inline-doc.png";
+		case PreviewIcon::Gif: return L"inline-gif.png";
+		case PreviewIcon::Sticker: return L"inline-sticker.png";
+		default: return L"inline-revoke.png";
 		}
 	}
 
@@ -178,7 +178,7 @@ void ChatItemControl::ShowPicture(ChatItem^ item)
 	String^ uri = item->AvatarUri;
 	if (uri->IsEmpty())
 	{
-		uri = ref new String(kAssets) + (item->IsGroup ? L"dark/default-group-icon.png" : L"dark/default-contact-icon.png");
+		uri = ref new String(kAssets) + (item->IsGroup ? L"default-group-icon.png" : L"default-contact-icon.png");
 	}
 	if (!item->AvatarKnown)
 	{
@@ -214,10 +214,10 @@ void ChatItemControl::ShowStatus(ChatItem^ item)
 	{
 		return;
 	}
-	const wchar_t *icon = status == kError ? L"dark/inline-error.png"
-		: status == kPending ? L"dark/inline-clock.png"
-		: status == kServerAck ? L"dark/inline-check.png"
-		: L"dark/inline-double-check.png";
+	const wchar_t *icon = status == kError ? L"inline-error.png"
+		: status == kPending ? L"inline-clock.png"
+		: status == kServerAck ? L"inline-check.png"
+		: L"inline-double-check.png";
 	if (icon != _statusPath)
 	{
 		_statusIcon->UriSource = Asset(icon);
@@ -242,8 +242,8 @@ void ChatItemControl::ShowMedia(ChatItem^ item, Brush^ subtitle)
 	_mediaIcon->Visibility = Shown(!coloured);
 	if (coloured)
 	{
-		_mediaImage->Source = ref new BitmapImage(Asset(mic == sup::data::MicColor::Blue ? L"notheme/inline-blue-mic.png"
-			: L"notheme/inline-green-mic.png"));
+		_mediaImage->Source = ref new BitmapImage(Asset(mic == sup::data::MicColor::Blue ? L"inline-blue-mic.png"
+			: L"inline-green-mic.png"));
 		return;
 	}
 	const wchar_t *path = MediaIcon(icon);

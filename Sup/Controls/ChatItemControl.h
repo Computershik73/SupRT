@@ -5,7 +5,7 @@
 // ChatItemViewModel) as it was - the round picture, the name and the time
 // over the author or the status icon, the media icon, the preview, "muted",
 // "pinned" and the unread count; its numbers as they are, so it lives inside
-// a WaZoomBox; its own PNGs (Assets/Images, from the XAP).
+// a WaZoomBox; its own PNGs (Assets/Wa, from the XAP).
 //
 //   <c:ChatItemControl Item="{Binding}"/>   (in the list's DataTemplate)
 //
