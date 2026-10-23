@@ -45,7 +45,7 @@
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <Border Background="{ThemeResource PhoneAccentBrush}" Margin="19.2,4.8" MaxWidth="288"
-                                        Holding="OnS1Holding">
+                                        Holding="OnS1Holding" RightTapped="OnS1RightTapped" PointerPressed="OnS1Pressed">
                                     <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
                                 </Border>
                             </DataTemplate>
@@ -72,7 +72,8 @@
                         <TextBox x:Name="S2Box" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14" TextWrapping="Wrap"/>
                         <TextBlock Text="TextBlock, system font:" FontSize="14.93"/>
                         <TextBlock x:Name="S2System" FontSize="18.14" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="S2Large" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="102.4" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="S2Large" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="102.4" TextWrapping="Wrap"
+                                   Tapped="OnS2LargeTapped"/>
                     </StackPanel>
                     <ListView x:Name="S2List" Grid.Row="1" SelectionMode="None">
                         <ListView.ItemsPanel>

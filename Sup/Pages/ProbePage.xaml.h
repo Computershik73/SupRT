@@ -12,6 +12,9 @@
 //        picks) and WhatsApp's app bar PNG beside a system glyph;
 //   S4 - the room for a bubble's time: an InlineUIContainer of its width or
 //        WhatsApp's trailing spaces, scrolled over 500 rows.
+// S1 writes over its list which of PointerPressed, Holding and RightTapped
+// reach a bubble (on the emulators only the first did: spec UI §12.1); S2's
+// large line hides on a tap, so its 500 rows get room to scroll on WVGA.
 // The containers of S1 get their own ScaleTransform in ContainerContentChanging:
 // one Transform object in a style setter would be shared by every container.
 // Frames per second are counted from CompositionTarget::Rendering.
@@ -41,9 +44,12 @@ namespace Sup
 			void OnS1Changing(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
 			void OnS1Holding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
+			void OnS1RightTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::RightTappedRoutedEventArgs^ e);
+			void OnS1Pressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnS1ViewChanged();
 			void ShowS1Info();
 			void FillS2();
+			void OnS2LargeTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void ShowS3();
 			void OnS4Changing(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);

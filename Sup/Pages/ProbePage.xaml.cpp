@@ -271,6 +271,9 @@ void ProbePage::OnS1Changing(ListViewBase^ sender, ContainerContentChangingEvent
 
 void ProbePage::OnS1Holding(Object^ sender, HoldingRoutedEventArgs^ e)
 {
+	// Each Holding state on screen: whether the event reaches a bubble at all
+	// under the list's and the container's flips.
+	S1Info->Text = L"holding " + static_cast<int>(e->HoldingState).ToString() + L" / " + S1Info->Text;
 	if (e->HoldingState != Windows::UI::Input::HoldingState::Started)
 	{
 		return;
@@ -285,6 +288,20 @@ void ProbePage::OnS1Holding(Object^ sender, HoldingRoutedEventArgs^ e)
 	}
 	menu->ShowAt(safe_cast<FrameworkElement^>(sender));
 	e->Handled = true;
+}
+
+void ProbePage::OnS1RightTapped(Object^ sender, RightTappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	S1Info->Text = L"righttapped / " + S1Info->Text;
+}
+
+void ProbePage::OnS1Pressed(Object^ sender, PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	S1Info->Text = L"pressed / " + S1Info->Text;
 }
 
 void ProbePage::OnS1ViewChanged()
@@ -328,6 +345,14 @@ void ProbePage::FillS2()
 		rows->Append(i.ToString() + L" " + sample);
 	}
 	S2List->ItemsSource = rows;
+}
+
+void ProbePage::OnS2LargeTapped(Object^ sender, TappedRoutedEventArgs^ e)
+{
+	// The large line fills a WVGA screen: tapped away, the 500 rows below get room to scroll.
+	(void) sender;
+	(void) e;
+	S2Large->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 }
 
 void ProbePage::ShowS3()

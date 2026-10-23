@@ -102,7 +102,8 @@ def restore(a):
     target = "/targetdevice:%d" % a.device
     if a.install:
         run([DEPLOY, "/uninstall", pid, target])  # not installed yet is fine
-        must([DEPLOY, "/install", a.install, target], "installing %s" % a.install)
+        package = os.path.abspath(a.install)  # AppDeployCmd takes no relative path
+        must([DEPLOY, "/install", package, target], "installing %s" % package)
     must([ISETOOL, "rs", "deviceindex:%d" % a.device, pid, source], "ISETool restore")
     must([DEPLOY, "/launch", pid, target], "launching Sup")
     print("restored from %s and launched" % source)
