@@ -188,8 +188,11 @@
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
+                                <!-- At most 128 and cut: a long author would take the whole
+                                     row from the preview and push the count out (384 DIP). -->
                                 <TextBlock x:Name="PART_Sender" FontSize="{ThemeResource TextStyleMediumFontSize}"
-                                           TextWrapping="NoWrap" VerticalAlignment="Top" Visibility="Collapsed"/>
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="128"
+                                           VerticalAlignment="Top" Visibility="Collapsed"/>
                                 <Grid x:Name="PART_Status" Width="20" Height="14.4" Margin="0,-1.6,4.8,0" Visibility="Collapsed">
                                     <BitmapIcon x:Name="PART_StatusIcon" Width="20.88" Height="14.4" HorizontalAlignment="Center"/>
                                     <Image x:Name="PART_StatusImage" Stretch="UniformToFill"

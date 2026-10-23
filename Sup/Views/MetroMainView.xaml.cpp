@@ -61,6 +61,12 @@ MetroMainView::MetroMainView()
 	FavoritesHost->Children->Append(_favorites);
 	_all = ref new AllContactsList();
 	AllHost->Children->Append(_all);
+	WeakReference page(this);
+	_all->SetOnScreen([page]()
+	{
+		MetroMainView^ self = page.Resolve<MetroMainView>();
+		return self != nullptr && self->Tabs->SelectedIndex == kAll;
+	});
 	ShowHeaders();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)

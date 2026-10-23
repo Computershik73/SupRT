@@ -34,7 +34,7 @@ namespace
 }
 
 AllContactsList::AllContactsList()
-	: _requested(false), _loading(false), _decodeWidth(0), _attached(false)
+	: _answered(false), _languageSubscription(0), _loading(false), _decodeWidth(0), _attached(false)
 {
 	InitializeComponent();
 	People->ContainerContentChanging +=
@@ -59,11 +59,20 @@ AllContactsList::AllContactsList()
 			list->Dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([weak]()
 			{
 				AllContactsList^ again = weak.Resolve<AllContactsList>();
-				if (again != nullptr && again->_requested)
+				if (again != nullptr && again->_gate.resumed(again->_onScreen && again->_onScreen()))
 				{
 					again->Load();
 				}
 			}));
+		});
+		self->_languageSubscription = AppHost::Current().Localizer().Subscribe([weak]()
+		{
+			// Another alphabet, another error text: the kept answer again.
+			AllContactsList^ list = weak.Resolve<AllContactsList>();
+			if (list != nullptr && list->_answered)
+			{
+				list->Show(list->_people, list->_error);
+			}
 		});
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -72,6 +81,8 @@ AllContactsList::AllContactsList()
 		if (self != nullptr && self->_attached)
 		{
 			Application::Current->Resuming -= self->_resumingToken;
+			AppHost::Current().Localizer().Unsubscribe(self->_languageSubscription);
+			self->_languageSubscription = 0;
 			self->_attached = false;
 		}
 	});
@@ -79,12 +90,10 @@ AllContactsList::AllContactsList()
 
 void AllContactsList::EnsureLoaded()
 {
-	if (_requested)
+	if (_gate.shown())
 	{
-		return;
+		Load();
 	}
-	_requested = true;
-	Load();
 }
 
 bool AllContactsList::HandleBack()
@@ -110,6 +119,9 @@ void AllContactsList::Load()
 		if (AllContactsList^ self = weak.Resolve<AllContactsList>())
 		{
 			self->_loading = false;
+			self->_answered = true;
+			self->_people = people;
+			self->_error = error;
 			self->Show(people, error);
 		}
 	});

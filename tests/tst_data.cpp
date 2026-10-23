@@ -20,6 +20,7 @@
 #include "Data/plurals.h"
 #include "Data/preview.h"
 #include "Data/qr.h"
+#include "Data/reloadgate.h"
 #include "Data/rows.h"
 #include "Data/setupflow.h"
 #include "Data/titlefit.h"
@@ -563,6 +564,41 @@ TEST(Plurals, PicksAndFormats)
     EXPECT_EQ(pluralString("|{0} a|{0} b|{0} c", "ru", 0), "0 c");
     EXPECT_EQ(pluralString("|a|b", "ru", 5), "b");  // a category past the forms: the last one (GetStringWithIndex)
     EXPECT_EQ(pluralString("", "en", 1), "");
+}
+
+// The "all" tab reads the phone's address book when first shown and again
+// after a resume - but only while it is on screen, else when next shown
+// (spec UI 5.2; a screen unlock is a resume on WP8.1).
+TEST(ReloadGate, FirstShowReadsOnce)
+{
+    ReloadGate gate;
+    EXPECT_TRUE(gate.shown());
+    EXPECT_FALSE(gate.shown());
+}
+
+TEST(ReloadGate, ResumeOffScreenWaitsForTheTab)
+{
+    ReloadGate gate;
+    gate.shown();
+    EXPECT_FALSE(gate.resumed(false));
+    EXPECT_FALSE(gate.resumed(false));
+    EXPECT_TRUE(gate.shown());
+    EXPECT_FALSE(gate.shown());
+}
+
+TEST(ReloadGate, ResumeOnScreenReadsNow)
+{
+    ReloadGate gate;
+    gate.shown();
+    EXPECT_TRUE(gate.resumed(true));
+    EXPECT_FALSE(gate.shown());
+}
+
+TEST(ReloadGate, ResumeBeforeEverShownReadsNothing)
+{
+    ReloadGate gate;
+    EXPECT_FALSE(gate.resumed(true));
+    EXPECT_TRUE(gate.shown());
 }
 
 TEST(ChatTime, Rules)
