@@ -6,7 +6,7 @@
 // caption, a file's name or a place - NotificationString.GetForMessage),
 // gone after 5 s, swiped away to the right (a flick, or let go past a third;
 // short of it it comes back), a tap opens the chat over the main page. A new
-// one replaces the one shown.
+// one replaces the one shown; leaving the app (suspension) takes it away.
 //
 // When (App's new-message alert): someone's new message in a chat not muted
 // (ChatListModel::Incoming), the window active, and neither the main page
@@ -39,6 +39,10 @@ namespace Sup
 
 		internal:
 			static void Watch();
+			// The banner shown, if any, gone at once: the app is being suspended -
+			// its timers and storyboards stop there, and a banner kept across it
+			// once stayed on screen for good (seen on the emulator, not repeated).
+			static void Dismiss();
 
 		private:
 			static void OnIncoming(ViewModels::ChatItem^ chat);

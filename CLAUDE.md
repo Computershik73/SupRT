@@ -33,9 +33,17 @@ the WhatsApp look is 2.16.14's, built the WinRT way - its numbers x0.8 once (no 
 its PNGs through MRT (`Sup/Assets/Wa`, `tools/import-wa-assets.py`), `BitmapIcon`, the
 system pivot. Done: the Metro main page (chats / favorites / all, "WHATSAPP" with its badge,
 square rows, letter groups by `CharacterGroupings`, the phone's address book), `WaPageTitle`,
-WhatsApp's plurals (`Data/plurals`). Waiting: the run of the probes S1-S4 (Settings ->
-Probes, Debug) on the emulators and the phone, whose results go into the UI spec §12 and
-shape the chat (plan U3). Next: phase 4 / U3 (chat).
+WhatsApp's plurals (`Data/plurals`). The probes S1-S4 ran on the emulators (UI spec §12.1;
+the phone is ahead). Phase 4 / U3 (the chat, plan `2026-10-24-u3-chat.md`) is done: `ChatPage`
+with 2.16's title, the inverted message list (`Views/MessageListView`, `Controls/HoldGesture`),
+`MessageModel` over Sup's window (`Data/messagewindow`), `MessageBubble` with a view per kind
+(`Controls/Messages/`), grouping, emoji runs and rich text in `Data/` (host-tested in
+`tst_chat`), the input (`WaInputBox`, `Views/ChatInputPanel`), attachments through the
+phone's pickers (`Views/AttachPanel`, `Services/PickerContinuation`), the message menu and
+select mode, copy through `Platform/Clipboard`, forwarding and a new chat
+(`Pages/RecipientPickerPage`), the in-app banner (`Views/InAppBanner`). What differs from
+2.16 and why: UI spec §11.1. Waiting: the scroll measure and the check on a Lumia 520.
+Next: U4 (contact and group info, media, the picture viewer).
 
 ## Build
 
@@ -65,7 +73,10 @@ tests/build.cmd
   `tools/patch-emoji-font.py` makes `Sup/Assets/Fonts/TwemojiMozilla.ttf` from Twemoji Mozilla
   0.7.0: blank spaces and FE0F-less twins of its ligatures, which DirectWrite 8.1 needs (UI spec
   §6.8). fontTools is in the user's site-packages, so `python -E`, also for
-  `tools/test_patch_emoji_font.py`.
+  `tools/test_patch_emoji_font.py`. `tools/gen-emoji-tables.py` writes
+  `Sup/Data/emojitables.inc` (UTS #51 ranges for `Data/emoji`) from Unicode 15.0's
+  `emoji-data.txt`, downloaded outside the repo (its URL is in the script); tests:
+  `python -I tools/test_gen_emoji_tables.py`.
 - A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
   the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
   SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);

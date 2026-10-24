@@ -158,16 +158,21 @@ void InAppBanner::OnIncoming(ChatItem^ chat)
 	{
 		return;
 	}
-	if (g_shown != nullptr)
-	{
-		g_shown->Close();  // InAppFloatingBanner.OnOpened: the new one replaces it
-	}
 	auto banner = ref new InAppBanner();
 	banner->Open(chat->Jid, LineOf(chat));
 }
 
+void InAppBanner::Dismiss()
+{
+	if (g_shown != nullptr)
+	{
+		g_shown->Close();
+	}
+}
+
 void InAppBanner::Open(String^ jid, String^ line)
 {
+	Dismiss();  // InAppFloatingBanner.OnOpened: the new one replaces it
 	_jid = jid;
 	Line->Text = line;
 	Width = Window::Current->Bounds.Width;

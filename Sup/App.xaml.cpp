@@ -199,6 +199,7 @@ void App::OnSuspending(Object^ sender, SuspendingEventArgs^ e)
 {
 	(void) sender;
 
+	Views::InAppBanner::Dismiss();
 	Services::AppHost::Current().Suspend();
 
 	auto deferral = e->SuspendingOperation->GetDeferral();
