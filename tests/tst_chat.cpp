@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include <string>
+#include <chrono>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -12,6 +13,7 @@
 #include "Data/bubblelayout.h"
 #include "Data/emoji.h"
 #include "Data/messagewindow.h"
+#include "Data/richtext.h"
 
 using namespace sup::data;
 
@@ -368,4 +370,119 @@ TEST(Emoji, LargeEmoji)
     EXPECT_EQ(largeEmojiCount(L"\xD83D\xDE00 a"), 0);
     EXPECT_EQ(largeEmojiCount(L"\x2642"), 0);  // text style alone
     EXPECT_EQ(largeEmojiCount(L""), 0);
+}
+
+// ---- rich text (WhatsApp's markers, LinkDetector's links) --------------------
+
+namespace {
+
+std::wstring spanText(const RichText &r, const RichSpan &s)
+{
+    return r.text.substr(s.begin, s.end - s.begin);
+}
+
+// The span covering text offset `at`.
+const RichSpan *spanAt(const RichText &r, size_t at)
+{
+    for (size_t i = 0; i < r.spans.size(); ++i)
+        if (r.spans[i].begin <= at && at < r.spans[i].end) return &r.spans[i];
+    return nullptr;
+}
+
+} // namespace
+
+TEST(RichText, BoldItalicStrikeMono)
+{
+    const RichText r = parseRichText(L"*a* _b_ ~c~ ```d```");
+    EXPECT_EQ(r.text, L"a b c d");
+    EXPECT_EQ(spanAt(r, 0)->formats, kBold);
+    EXPECT_EQ(spanAt(r, 1)->formats, 0);
+    EXPECT_EQ(spanAt(r, 2)->formats, kItalic);
+    EXPECT_EQ(spanAt(r, 4)->formats, kStrike);
+    EXPECT_EQ(spanAt(r, 6)->formats, kMono);
+    ASSERT_FALSE(r.spans.empty());
+    EXPECT_EQ(r.spans.front().begin, 0u);
+    EXPECT_EQ(r.spans.back().end, r.text.size());
+}
+
+TEST(RichText, Nested)
+{
+    const RichText r = parseRichText(L"*_both_*");
+    EXPECT_EQ(r.text, L"both");
+    EXPECT_EQ(spanAt(r, 0)->formats, kBold | kItalic);
+}
+
+TEST(RichText, MarkersNeedBoundaries)
+{
+    const wchar_t *const plain[] = {L"2*3*4", L"snake_case_name", L"* a*", L"*a *", L"a*b*", L"*a\nb*", L"**"};
+    for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); ++i)
+    {
+        const RichText r = parseRichText(plain[i]);
+        EXPECT_EQ(r.text, plain[i]);
+        for (size_t s = 0; s < r.spans.size(); ++s)
+            EXPECT_EQ(r.spans[s].formats, 0) << i;
+    }
+    EXPECT_EQ(parseRichText(L"(*yes*)").text, L"(yes)");
+}
+
+TEST(RichText, Links)
+{
+    const RichText r = parseRichText(L"see example.com/a?b=1, mail me@x.org and http://Q.io.");
+    const size_t site = r.text.find(L"example.com");
+    const RichSpan *a = spanAt(r, site);
+    ASSERT_NE(a, nullptr);
+    EXPECT_EQ(a->formats, kLink);
+    EXPECT_EQ(spanText(r, *a), L"example.com/a?b=1");
+    EXPECT_EQ(a->uri, L"http://example.com/a?b=1");
+    const RichSpan *mail = spanAt(r, r.text.find(L"me@x.org"));
+    ASSERT_NE(mail, nullptr);
+    EXPECT_EQ(spanText(r, *mail), L"me@x.org");
+    EXPECT_EQ(mail->uri, L"mailto:me@x.org");
+    const RichSpan *web = spanAt(r, r.text.find(L"http://"));
+    ASSERT_NE(web, nullptr);
+    EXPECT_EQ(spanText(r, *web), L"http://Q.io");
+    EXPECT_EQ(web->uri, L"http://Q.io");
+    EXPECT_EQ(spanAt(r, r.text.find(L"mail "))->formats, 0);
+}
+
+TEST(RichText, NotLinks)
+{
+    const wchar_t *const plain[] = {L"file.txt", L"v1.2.3", L"a.b", L"me@host", L"x.comm"};
+    for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); ++i)
+    {
+        const RichText r = parseRichText(plain[i]);
+        for (size_t s = 0; s < r.spans.size(); ++s)
+            EXPECT_EQ(r.spans[s].formats, 0) << i;
+    }
+}
+
+TEST(RichText, LinkInsideBoldKeepsBoth)
+{
+    const RichText r = parseRichText(L"*see x.com*");
+    EXPECT_EQ(r.text, L"see x.com");
+    EXPECT_EQ(spanAt(r, 0)->formats, kBold);
+    const RichSpan *link = spanAt(r, 4);
+    ASSERT_NE(link, nullptr);
+    EXPECT_EQ(link->formats, kBold | kLink);
+    EXPECT_EQ(link->uri, L"http://x.com");
+}
+
+TEST(RichText, MarkersInsideLinksStay)
+{
+    const RichText r = parseRichText(L"http://a.com/x_y_z ok");
+    EXPECT_EQ(r.text, L"http://a.com/x_y_z ok");
+    EXPECT_EQ(spanText(r, *spanAt(r, 0)), L"http://a.com/x_y_z");
+}
+
+TEST(RichText, LongWordNoBackTracking)
+{
+    std::wstring text = L"*";
+    for (int i = 0; i < 2000; ++i)
+        text += L"a *";
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    const RichText r = parseRichText(text);
+    const long long ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+    EXPECT_LT(ms, 50);
+    EXPECT_EQ(r.text.size(), text.size());
 }
