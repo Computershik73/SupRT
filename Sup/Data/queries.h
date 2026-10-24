@@ -64,6 +64,9 @@ bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std:
 bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error);
 // The groups a person is in with us, latest first (their rows: readChats with these as hints).
 bool readCommonGroupIds(sqlite3 *db, const std::string &jid, std::vector<int64_t> *out, std::string *error);
+// A chat's photos, videos, audio and voice notes - not hidden, not deleted -
+// newest first, at most limit (Sup's chatMedia; its ChatMediaModel kLimit 150).
+bool readChatMedia(sqlite3 *db, const std::string &jid, int limit, std::vector<MediaRow> *out, std::string *error);
 // Which of jids sup.db knows (a contact or a chat), in their order: an
 // address-book number that is someone on WhatsApp.
 bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,

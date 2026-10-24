@@ -13,6 +13,7 @@
 #include "Data/bubblelayout.h"
 #include "Data/chattime.h"
 #include "Data/emoji.h"
+#include "Data/mediagroup.h"
 #include "Data/messagewindow.h"
 #include "Data/preview.h"
 #include "Data/richtext.h"
@@ -683,4 +684,46 @@ TEST(Forward, CanForwardOne)
     MessageRow contact = row(3, 100);
     contact.type = MsgType::Contact;
     EXPECT_FALSE(canForward(contact));
+}
+
+// ---- the media tab's groups, mute's end, media lists (plan U4 task 2) -----------
+
+TEST(MediaGroup, Keys)
+{
+    const int64_t now = 1792843200000LL;  // 2026-10-24 12:00 UTC
+    EXPECT_EQ(mediaGroupKey(1792756800000LL, now, 0).group, MediaGroup::Recent);     // a day ago
+    EXPECT_EQ(mediaGroupKey(1792584000000LL, now, 0).group, MediaGroup::ThisWeek);   // 3 days
+    EXPECT_EQ(mediaGroupKey(1791979200000LL, now, 0).group, MediaGroup::ThisMonth);  // 10 days, October
+    const MediaGroupKey sept = mediaGroupKey(1789387200000LL, now, 0);               // 40 days
+    EXPECT_EQ(sept.group, MediaGroup::Month);
+    EXPECT_EQ(sept.month, 9);
+    EXPECT_EQ(sept.year, 2026);
+    const MediaGroupKey old = mediaGroupKey(1758283200000LL, now, 0);                // 400 days
+    EXPECT_EQ(old.group, MediaGroup::Year);
+    EXPECT_EQ(old.year, 2025);
+    EXPECT_EQ(mediaGroupKey(1760961600000LL, now, 0).group, MediaGroup::Year);       // October a year ago
+}
+
+TEST(MuteEnd, Styles)
+{
+    const int64_t now = 1792843200000LL;  // 2026-10-24 12:00 UTC
+    EXPECT_EQ(muteEndStyle(-1, now, 0), MuteEnd::Forever);
+    EXPECT_EQ(muteEndStyle(1792850400000LL, now, 0), MuteEnd::Today);     // 14:00
+    EXPECT_EQ(muteEndStyle(1792918800000LL, now, 0), MuteEnd::Tomorrow);  // tomorrow 09:00
+    EXPECT_EQ(muteEndStyle(1793102400000LL, now, 0), MuteEnd::Full);      // in 3 days
+}
+
+TEST(MediaDiff, ByIds)
+{
+    std::vector<MediaRow> before(3), after(3);
+    before[0].id = 1; before[1].id = 2; before[2].id = 3;
+    after[0].id = 2; after[1].id = 3; after[2].id = 4;
+    after[1].state = MediaState::Done;  // 3's download finished
+    const MediaDiff d = diffMedia(before, after);
+    ASSERT_EQ(d.added.size(), 1u);
+    EXPECT_EQ(d.added[0], 4);
+    ASSERT_EQ(d.removed.size(), 1u);
+    EXPECT_EQ(d.removed[0], 1);
+    ASSERT_EQ(d.changed.size(), 1u);
+    EXPECT_EQ(d.changed[0], 3);
 }

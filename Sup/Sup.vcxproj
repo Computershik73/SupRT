@@ -188,6 +188,7 @@
     <ClInclude Include="Data\messagewindow.h" />
     <ClInclude Include="Data\bubblelayout.h" />
     <ClInclude Include="Data\emoji.h" />
+    <ClInclude Include="Data\mediagroup.h" />
     <ClInclude Include="Data\richtext.h" />
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
@@ -619,6 +620,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\emoji.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mediagroup.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

@@ -60,6 +60,19 @@ LastSeenStyle lastSeenStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
     return s;
 }
 
+MuteEnd muteEndStyle(int64_t endMs, int64_t nowMs, int64_t utcOffsetMs)
+{
+    if (endMs < 0)
+        return MuteEnd::Forever;
+    const int64_t span = endMs > nowMs ? endMs - nowMs : nowMs - endMs;
+    const int64_t days = localDay(endMs, utcOffsetMs) - localDay(nowMs, utcOffsetMs);
+    if (span < 2 * kDay && days == 0)
+        return MuteEnd::Today;
+    if (span < 2 * kDay && days == 1)
+        return MuteEnd::Tomorrow;
+    return MuteEnd::Full;
+}
+
 int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs)
 {
     return (localDay(nowMs, utcOffsetMs) + 1) * kDay - utcOffsetMs - nowMs;

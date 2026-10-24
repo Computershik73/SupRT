@@ -566,6 +566,50 @@ bool readCommonGroupIds(sqlite3 *db, const std::string &jid, std::vector<int64_t
     }
 }
 
+bool readChatMedia(sqlite3 *db, const std::string &jid, int limit, std::vector<MediaRow> *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        std::vector<MediaRow> rows;
+        Stmt s(db, "SELECT m.id, m.ts, m.type, m.from_me, COALESCE(ct.jid, ''),"
+                   " COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), COALESCE(md.path, ''),"
+                   " COALESCE(m.text, ''), md.state, COALESCE(md.width, 0), COALESCE(md.height, 0),"
+                   " COALESCE(md.duration, 0), COALESCE(md.size, 0)"
+                   " FROM messages m JOIN chats c ON c.id = m.chat JOIN media md ON md.msg = m.id"
+                   " LEFT JOIN contacts ct ON ct.id = m.sender"
+                   " WHERE c.jid = ?1 AND m.type IN (1, 2, 3, 4) AND (m.flags & 5) = 0"
+                   " ORDER BY m.ts DESC, m.id DESC LIMIT ?2");
+        s.bind(1, jid);
+        s.bind(2, static_cast<int64_t>(limit));
+        while (s.step())
+        {
+            MediaRow r;
+            r.id = s.i64(0);
+            r.ts = s.i64(1);
+            r.type = static_cast<MsgType>(s.i64(2));
+            r.fromMe = s.i64(3) != 0;
+            r.senderJid = r.fromMe ? std::string() : s.text(4);
+            r.senderName = r.fromMe ? std::string() : s.text(5);
+            r.path = s.text(6);
+            r.caption = s.text(7);
+            r.state = static_cast<MediaState>(s.i64(8));
+            r.width = static_cast<int>(s.i64(9));
+            r.height = static_cast<int>(s.i64(10));
+            r.duration = static_cast<int>(s.i64(11));
+            r.size = s.i64(12);
+            rows.push_back(r);
+        }
+        out->swap(rows);
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
 bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,
                 std::string *error)
 {

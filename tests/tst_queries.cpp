@@ -574,3 +574,61 @@ TEST(Info, WaJids)
     EXPECT_EQ(known[0], "3@s.whatsapp.net");
     EXPECT_EQ(known[1], "1@s.whatsapp.net");
 }
+
+// ---- a chat's media (plan U4 task 2; Sup's chatMedia) ---------------------------
+
+TEST(Media, TypesNewestFirstNoHidden)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, notify) VALUES (1, 'a@s.whatsapp.net', 'Ann');"
+              "INSERT INTO chats (id, jid, kind) VALUES (1, 'g@g.us', 1);"
+              "INSERT INTO messages (id, chat, wa_id, ts, type, text, sender) VALUES"
+              " (1, 1, 'w1', 10, 0, 'hello', 1), (2, 1, 'w2', 20, 1, 'a photo', 1), (3, 1, 'w3', 30, 2, '', NULL),"
+              " (4, 1, 'w4', 40, 4, '', 1);"
+              "INSERT INTO messages (id, chat, wa_id, ts, type, flags) VALUES (5, 1, 'w5', 50, 1, 1), (6, 1, 'w6', 60, 2, 4);"
+              "UPDATE messages SET from_me = 1 WHERE id = 3;"
+              "INSERT INTO media (msg, mime, size, width, height, duration, state, path) VALUES"
+              " (2, 'image/jpeg', 1000, 640, 480, 0, 2, 'C:/p.jpg'), (3, 'video/mp4', 9000, 320, 240, 12, 0, NULL),"
+              " (4, 'audio/ogg', 500, 0, 0, 3, 2, 'C:/v.opus'), (5, 'image/jpeg', 1, 1, 1, 0, 2, 'x'), (6, 'video/mp4', 1, 1, 1, 1, 2, 'y');");
+    Conn conn(dir.file("sup.db"));
+    std::vector<data::MediaRow> rows;
+    std::string error;
+    ASSERT_TRUE(data::readChatMedia(conn.db, "g@g.us", 150, &rows, &error)) << error;
+    ASSERT_EQ(rows.size(), 3u);
+    EXPECT_EQ(rows[0].id, 4);
+    EXPECT_EQ(rows[0].type, data::MsgType::Voice);
+    EXPECT_EQ(rows[0].duration, 3);
+    EXPECT_EQ(rows[1].id, 3);
+    EXPECT_TRUE(rows[1].fromMe);
+    EXPECT_EQ(rows[1].state, data::MediaState::None);
+    EXPECT_TRUE(rows[1].path.empty());
+    EXPECT_EQ(rows[2].id, 2);
+    EXPECT_EQ(rows[2].type, data::MsgType::Image);
+    EXPECT_EQ(rows[2].path, "C:/p.jpg");
+    EXPECT_EQ(rows[2].state, data::MediaState::Done);
+    EXPECT_EQ(rows[2].width, 640);
+    EXPECT_EQ(rows[2].height, 480);
+    EXPECT_EQ(rows[2].size, 1000);
+    EXPECT_EQ(rows[2].caption, "a photo");
+    EXPECT_EQ(rows[2].senderJid, "a@s.whatsapp.net");
+    EXPECT_EQ(rows[2].senderName, "Ann");
+    EXPECT_EQ(rows[2].ts, 20);
+}
+
+TEST(Media, Limit)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200)"
+              " INSERT INTO messages (id, chat, wa_id, ts, type) SELECT i, 1, 'w' || i, i, 1 FROM n;"
+              "INSERT INTO media (msg, state) SELECT id, 0 FROM messages;");
+    Conn conn(dir.file("sup.db"));
+    std::vector<data::MediaRow> rows;
+    std::string error;
+    ASSERT_TRUE(data::readChatMedia(conn.db, "a@s.whatsapp.net", 150, &rows, &error)) << error;
+    ASSERT_EQ(rows.size(), 150u);
+    EXPECT_EQ(rows[0].id, 200);
+    EXPECT_EQ(rows[149].id, 51);
+}

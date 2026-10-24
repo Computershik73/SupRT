@@ -139,6 +139,23 @@ struct GroupInfo
     bool member = true;         // false: the known members lack us
 };
 
+// One photo, video, audio or voice note of a chat for its media tab and viewer
+// (Sup's MediaRow without the texts made: those are the UI's).
+struct MediaRow
+{
+    int64_t id = 0;
+    int64_t ts = 0;             // ms
+    MsgType type = MsgType::Image;
+    bool fromMe = false;
+    std::string senderJid;      // others' in groups; "" otherwise
+    std::string senderName;     // COALESCE(name, notify); "" -> phoneTitle(senderJid)
+    std::string path;           // the core's file once downloaded
+    std::string caption;        // messages.text
+    MediaState state = MediaState::None;
+    int width = 0, height = 0, duration = 0;
+    int64_t size = 0;
+};
+
 struct ChatsResult
 {
     int64_t seq = 0;

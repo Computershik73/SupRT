@@ -41,6 +41,12 @@ struct LastSeenStyle
 };
 LastSeenStyle lastSeenStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
 
+// "muted until ..." - DateTimeUtils.FormatMuteEndTime 2.16: today's or
+// tomorrow's time within two days, else the full date and time. Sup mutes for
+// ever too (muted_until -1), which 2.16 could not.
+enum class MuteEnd { Forever, Today, Tomorrow, Full };
+MuteEnd muteEndStyle(int64_t endMs, int64_t nowMs, int64_t utcOffsetMs);
+
 // ms from nowMs to the next local midnight (a full day when it is midnight):
 // when "today" ends and the list's times must be made again.
 int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs);
