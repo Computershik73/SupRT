@@ -11,62 +11,35 @@
 #endif
 
 #include <windows.h>
-#include <string.h>
 
 #include "Platform\Clipboard.h"
 
 namespace
 {
-	// CoreWindow.h's ICoreWindowInterop (the desktop SDK's winrt headers, not
-	// on this file's include path).
-	MIDL_INTERFACE("45D64A29-A63E-4CB6-B498-5781D298CB4F")
-	ICoreWindowInterop : public IUnknown
-	{
-	public:
-		virtual HRESULT STDMETHODCALLTYPE get_WindowHandle(HWND *hwnd) = 0;
-		virtual HRESULT STDMETHODCALLTYPE put_MessageHandled(unsigned char value) = 0;
-	};
+	typedef HRESULT (WINAPI *CopyStringToClipboardFn)(PCWSTR text);
+
+	// Resolved once, on the UI thread; the DLL stays loaded.
+	CopyStringToClipboardFn s_copy = nullptr;
+	bool s_resolved = false;
 }
 
-bool Sup::Native::SetClipboardText(IUnknown *coreWindow, const wchar_t *text, size_t length, unsigned long &error)
+bool Sup::Native::SetClipboardText(const wchar_t *text, unsigned long &error)
 {
-	HWND window = nullptr;
-	ICoreWindowInterop *interop = nullptr;
-	HRESULT hr = coreWindow != nullptr ? coreWindow->QueryInterface(__uuidof(ICoreWindowInterop),
-		reinterpret_cast<void **>(&interop)) : E_POINTER;
-	if (FAILED(hr))
+	if (!s_resolved)
 	{
-		error = static_cast<unsigned long>(hr);
-		return false;
+		s_resolved = true;
+		HMODULE module = LoadLibraryExW(L"CommsAppsShared.dll", nullptr, 0);
+		if (module != nullptr)
+		{
+			s_copy = reinterpret_cast<CopyStringToClipboardFn>(GetProcAddress(module, "CopyStringToClipboard"));
+		}
 	}
-	hr = interop->get_WindowHandle(&window);
-	interop->Release();
-	if (FAILED(hr))
-	{
-		error = static_cast<unsigned long>(hr);
-		return false;
-	}
-	const size_t bytes = (length + 1) * sizeof(wchar_t);
-	HGLOBAL block = GlobalAlloc(GMEM_FIXED, bytes);
-	if (block == nullptr)
+	if (s_copy == nullptr)
 	{
 		error = GetLastError();
 		return false;
 	}
-	memcpy(block, text, length * sizeof(wchar_t));
-	static_cast<wchar_t *>(block)[length] = L'\0';
-	if (!OpenClipboard(window))
-	{
-		error = GetLastError();
-		GlobalFree(block);
-		return false;
-	}
-	bool done = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, block) != nullptr;
-	error = done ? 0 : GetLastError();
-	CloseClipboard();
-	if (!done)
-	{
-		GlobalFree(block);  // the clipboard owns it only once SetClipboardData took it
-	}
-	return done;
+	const HRESULT hr = s_copy(text);
+	error = static_cast<unsigned long>(hr);
+	return SUCCEEDED(hr);
 }

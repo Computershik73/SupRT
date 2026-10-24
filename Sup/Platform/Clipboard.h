@@ -1,33 +1,34 @@
 //
 // Clipboard.h
-// Text onto the phone's clipboard. WinRT 8.1 on the phone has no Clipboard
-// (Windows.winmd lacks Windows.ApplicationModel.DataTransfer.Clipboard there)
-// and Silverlight's Clipboard.SetText is AGCore's; the phone's USER32 exports
-// the classic clipboard, which this uses: OpenClipboard on the app's window,
-// EmptyClipboard, SetClipboardData(CF_UNICODETEXT) with a GMEM_FIXED block
-// from KERNELBASE's GlobalAlloc (GlobalLock is not exported there; a fixed
-// block's handle is its address). The window matters: opened without one,
-// EmptyClipboard leaves no owner and SetClipboardData refuses. Its HWND comes
-// from the CoreWindow's ICoreWindowInterop.
+// Text onto the phone's clipboard - the one its keyboard pastes from. WinRT 8.1
+// on the phone has no Clipboard (Windows.winmd lacks it there), Silverlight's
+// AGCore!Clipboard_SetText needs a Silverlight core, and USER32's classic
+// clipboard is a different one: text put there never reached the keyboard's
+// paste (seen on the emulator, 2026-10-24). The phone's own apps copy with
+// CommsAppsShared!CopyStringToClipboard (the Messaging app's "copy"):
+// HRESULT __stdcall (PCWSTR) - "ret 4" in the emulator's x86 build - which
+// sets CF_UNICODETEXT through CoreUIComponents' client of the shell's
+// clipboard.
 //
-// Imported through lib/appimports (spec §7.6); compiled in the desktop
-// partition, without WinRT and the PCH, as AppContainer.cpp.
+// CommsAppsShared.dll is loaded when first needed (LoadLibraryExW from the
+// phone's KERNELBASE, through lib/appimports), not imported: had it failed to
+// load in the app's sandbox, a static import would keep Sup from starting.
 //
-// The namespace is Sup::Native, not Sup::Platform (AppContainer.h says why).
+// Compiled in the desktop partition, without WinRT and the PCH, as
+// AppContainer.cpp. UI thread only. The namespace is Sup::Native, not
+// Sup::Platform (AppContainer.h says why).
 //
 
 #pragma once
 
 #include <stddef.h>
 
-struct IUnknown;
-
 namespace Sup
 {
 	namespace Native
 	{
-		// coreWindow: the thread's CoreWindow as IUnknown. true when the text is
-		// on the clipboard; false and error (GetLastError or an HRESULT) otherwise.
-		bool SetClipboardText(IUnknown *coreWindow, const wchar_t *text, size_t length, unsigned long &error);
+		// true when the text is on the clipboard; false and error (an HRESULT or
+		// GetLastError) otherwise.
+		bool SetClipboardText(const wchar_t *text, unsigned long &error);
 	}
 }

@@ -10,8 +10,7 @@ API приложений, а DLL телефона экспортируют бо�
 | Символ | DLL | Кто использует |
 |---|---|---|
 | `GetTokenInformation` | KERNELBASE.DLL | `Sup/Platform/AppContainer.cpp` — запущено ли приложение в AppContainer (самопроверка этапа 0) |
-| `GlobalAlloc`, `GlobalFree` | KERNELBASE.DLL | `Sup/Platform/Clipboard.cpp` — блок текста для буфера обмена (`GMEM_FIXED`: `GlobalLock` в KERNELBASE нет) |
-| `OpenClipboard`, `EmptyClipboard`, `SetClipboardData`, `CloseClipboard` | USER32.dll | `Sup/Platform/Clipboard.cpp` — «копировать» в меню сообщения: в WinRT 8.1 на телефоне нет `Clipboard` |
+| `LoadLibraryExW` | KERNELBASE.DLL | `Sup/Platform/Clipboard.cpp` — `CommsAppsShared.dll` телефона по требованию (его `CopyStringToClipboard` — «копировать» в меню сообщения: в WinRT 8.1 на телефоне нет `Clipboard`, а буфер USER32 до клавиатуры не доходит) |
 
 Правила:
 
