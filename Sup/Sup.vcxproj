@@ -226,6 +226,13 @@
     </ClInclude>
     <ClInclude Include="ViewModels\MessageItem.h" />
     <ClInclude Include="ViewModels\MessageModel.h" />
+    <ClInclude Include="Controls\HoldGesture.h" />
+    <ClInclude Include="Views\MessageListView.xaml.h">
+      <DependentUpon>MessageListView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ChatPage.xaml.h">
+      <DependentUpon>ChatPage.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -269,6 +276,12 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\ProbePage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MessageListView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatPage.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -533,6 +546,13 @@
     </ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp" />
     <ClCompile Include="ViewModels\MessageModel.cpp" />
+    <ClCompile Include="Controls\HoldGesture.cpp" />
+    <ClCompile Include="Views\MessageListView.xaml.cpp">
+      <DependentUpon>MessageListView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatPage.xaml.cpp">
+      <DependentUpon>ChatPage.xaml</DependentUpon>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

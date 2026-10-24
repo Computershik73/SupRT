@@ -21,7 +21,11 @@
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
                        HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </StackPanel>
-        <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0">
+        <!-- A tap opens the chat; the row's title is where the chat's title
+             flies in from (the continuum: ExitElementContainer here,
+             IsExitElement on ChatItemControl's PART_Title). -->
+        <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0" IsItemClickEnabled="True"
+                  ItemClick="OnRowClick" ContinuumNavigationTransitionInfo.ExitElementContainer="True">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="Margin" Value="0"/>

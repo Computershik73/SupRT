@@ -5940,4 +5940,7 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupStorageFull" xml:space="preserve">
     <value>Der Telefonspeicher ist voll: neue Nachrichten warten auf Platz.</value>
   </data>
+  <data name="SupChannelReadOnly" xml:space="preserve">
+    <value>Du kannst keine Nachrichten an diesen Kanal senden.</value>
+  </data>
 </root>

@@ -1,0 +1,193 @@
+//
+// MessageListView.xaml.cpp
+//
+
+#include "pch.h"
+#include "Views\MessageListView.xaml.h"
+#include "Services\AppHost.h"
+
+using namespace Sup::Views;
+using namespace Sup::Services;
+using namespace Sup::ViewModels;
+
+using namespace Platform;
+using namespace Windows::Foundation;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media;
+
+namespace
+{
+	// At most this far from the bottom (DIP) counts as "at the bottom".
+	const double kAtBottom = 1.0;
+}
+
+MessageListView::MessageListView()
+	: _subscription(0), _heldAt(0)
+{
+	InitializeComponent();
+	List->ItemsSource = AppHost::Current().Messages().Items();
+	List->ContainerContentChanging +=
+		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &MessageListView::OnChanging);
+	WeakReference weak(this);
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (MessageListView^ self = weak.Resolve<MessageListView>())
+		{
+			self->Attach();
+		}
+	});
+	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (MessageListView^ self = weak.Resolve<MessageListView>())
+		{
+			self->Detach();
+		}
+	});
+}
+
+void MessageListView::Attach()
+{
+	if (_subscription != 0)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_subscription = AppHost::Current().Messages().Subscribe([weak]()
+	{
+		if (MessageListView^ self = weak.Resolve<MessageListView>())
+		{
+			self->ShowLoading();
+		}
+	});
+	_scroller = dynamic_cast<ScrollViewer^>(Sup::Controls::SupTitle::TemplatePart(List, L"ScrollViewer"));
+	if (_scroller != nullptr)
+	{
+		_viewToken = _scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(
+			[weak](Object^, ScrollViewerViewChangedEventArgs^)
+		{
+			if (MessageListView^ self = weak.Resolve<MessageListView>())
+			{
+				self->OnViewChanged();
+			}
+		});
+	}
+	_hold = ref new Sup::Controls::HoldGesture(List, [weak](UIElement^ source, Point)
+	{
+		if (MessageListView^ self = weak.Resolve<MessageListView>())
+		{
+			self->OnHeld(source);
+		}
+	});
+	// The platform's Holding too: if a phone does deliver it, whichever of the
+	// two comes first opens the menu (OnHeld drops the second).
+	_holding = ref new Windows::UI::Xaml::Input::HoldingEventHandler([weak](Object^, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e)
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		if (self != nullptr && e->HoldingState == Windows::UI::Input::HoldingState::Started)
+		{
+			self->OnHeld(dynamic_cast<UIElement^>(e->OriginalSource));
+		}
+	});
+	List->AddHandler(UIElement::HoldingEvent, _holding, true);
+	OnViewChanged();  // the mode for where the list stands now (probe S1: not only after a scroll)
+	ShowLoading();
+}
+
+void MessageListView::Detach()
+{
+	if (_subscription == 0)
+	{
+		return;
+	}
+	AppHost::Current().Messages().Unsubscribe(_subscription);
+	_subscription = 0;
+	if (_scroller != nullptr)
+	{
+		_scroller->ViewChanged -= _viewToken;
+		_scroller = nullptr;
+	}
+	if (_hold != nullptr)
+	{
+		_hold->Detach();
+		_hold = nullptr;
+	}
+	List->RemoveHandler(UIElement::HoldingEvent, _holding);
+	_holding = nullptr;
+}
+
+void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
+{
+	(void) sender;
+	// Each container flipped back upright, with a transform of its own.
+	auto container = args->ItemContainer;
+	if (dynamic_cast<ScaleTransform^>(container->RenderTransform) == nullptr)
+	{
+		auto flip = ref new ScaleTransform();
+		flip->ScaleY = -1;
+		container->RenderTransform = flip;
+	}
+}
+
+void MessageListView::OnViewChanged()
+{
+	auto panel = dynamic_cast<ItemsStackPanel^>(List->ItemsPanelRoot);
+	if (_scroller == nullptr || panel == nullptr)
+	{
+		return;
+	}
+	const double offset = _scroller->VerticalOffset;
+	panel->ItemsUpdatingScrollMode = offset <= kAtBottom ? ItemsUpdatingScrollMode::KeepScrollOffset
+		: ItemsUpdatingScrollMode::KeepItemsInView;
+	// Two screens from the far end (the top): the next page.
+	if (_scroller->ScrollableHeight > 0 && offset >= _scroller->ScrollableHeight - 2 * _scroller->ViewportHeight)
+	{
+		AppHost::Current().Messages().LoadOlder();
+	}
+}
+
+void MessageListView::OnHeld(UIElement^ source)
+{
+	const ULONGLONG now = GetTickCount64();
+	if (now - _heldAt < 1500)
+	{
+		return;  // the other recognizer's hold of the same press
+	}
+	_heldAt = now;
+	DependencyObject^ node = source;
+	while (node != nullptr && dynamic_cast<ListViewItem^>(node) == nullptr)
+	{
+		node = VisualTreeHelper::GetParent(node);
+	}
+	auto container = dynamic_cast<ListViewItem^>(node);
+	if (container == nullptr || !Held)
+	{
+		return;
+	}
+	auto item = dynamic_cast<MessageItem^>(List->ItemFromContainer(container));
+	auto bubble = dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot);
+	if (item != nullptr && !item->IsDivider() && bubble != nullptr)
+	{
+		Held(item, bubble);
+	}
+}
+
+void MessageListView::ShowLoading()
+{
+	Loading->Visibility = AppHost::Current().Messages().IsLoading() ? Windows::UI::Xaml::Visibility::Visible
+		: Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void MessageListView::ScrollToBottom()
+{
+	if (List->Items->Size > 0)
+	{
+		List->ScrollIntoView(List->Items->GetAt(0), ScrollIntoViewAlignment::Leading);
+	}
+}
+
+FrameworkElement^ MessageListView::BubbleOf(MessageItem^ item)
+{
+	auto container = dynamic_cast<ListViewItem^>(List->ContainerFromItem(item));
+	return container != nullptr ? dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot) : nullptr;
+}

@@ -5940,4 +5940,7 @@ Get it for free at {0}</value>
   <data name="SupStorageFull" xml:space="preserve">
     <value>The phone's storage is full: new messages wait for space.</value>
   </data>
+  <data name="SupChannelReadOnly" xml:space="preserve">
+    <value>You can't send messages to this channel.</value>
+  </data>
 </root>

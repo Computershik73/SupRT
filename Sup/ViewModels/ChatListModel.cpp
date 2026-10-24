@@ -58,6 +58,19 @@ void ChatListModel::Resume()
 	Nudge();
 }
 
+ChatItem^ ChatListModel::Find(String^ jid) const
+{
+	for (unsigned i = 0; i < _items->Size; ++i)
+	{
+		ChatItem^ item = safe_cast<ChatItem^>(_items->GetAt(i));
+		if (item->Jid == jid)
+		{
+			return item;
+		}
+	}
+	return nullptr;
+}
+
 int ChatListModel::UnreadChats() const
 {
 	int count = 0;

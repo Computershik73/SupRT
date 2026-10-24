@@ -7,6 +7,7 @@
 #include "Services\AppHost.h"
 #include "Controls\Motion.h"
 #include "Data\utf.h"
+#include "Pages\ChatPage.xaml.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -137,6 +138,17 @@ void ChatListPanel::ShowEmpty()
 			text.replace(at, 3, L"\x2795");
 		}
 		EmptyText->Text = ref new String(text.c_str());
+	}
+}
+
+void ChatListPanel::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
+{
+	(void) sender;
+	auto chat = dynamic_cast<ViewModels::ChatItem^>(e->ClickedItem);
+	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (chat != nullptr && frame != nullptr)
+	{
+		frame->Navigate(Sup::Pages::ChatPage::typeid, chat->Jid);
 	}
 }
 

@@ -100,6 +100,9 @@
     <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Controls\HoldGesture.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Views\MessageListView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Pages\ChatPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -176,6 +179,9 @@
     <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Controls\HoldGesture.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Views\MessageListView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Pages\ChatPage.xaml.h"><Filter>Pages</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -192,6 +198,8 @@
     <Page Include="Views\AllContactsList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

@@ -47,6 +47,7 @@ namespace Sup
 			void ShowEmpty();
 			void TryIntro();
 			void RunIntro();
+			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnRowHolding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
 
 			int _subscription;  // ChatListModel's, while on screen

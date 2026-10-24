@@ -51,6 +51,8 @@ namespace Sup
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }
 			// The first answer came: an empty list now means no chats.
 			bool IsLoaded() const { return _gate.epoch() >= 0; }
+			// The row of a chat, or nullptr (not listed yet).
+			ChatItem^ Find(Platform::String^ jid) const;
 			// Chats with something unread (the Metro tab's badge).
 			int UnreadChats() const;
 			// A row shown without a known picture: ask the core for it, once per

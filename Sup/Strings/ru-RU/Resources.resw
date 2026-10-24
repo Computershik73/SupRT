@@ -5940,4 +5940,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupStorageFull" xml:space="preserve">
     <value>Память телефона заполнена: новые сообщения ждут места.</value>
   </data>
+  <data name="SupChannelReadOnly" xml:space="preserve">
+    <value>В этот канал нельзя писать.</value>
+  </data>
 </root>

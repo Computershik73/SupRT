@@ -1,0 +1,46 @@
+<UserControl
+    x:Class="Sup.Views.MessageListView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- The chat's messages: WhatsApp 2.16's inverted list
+         (controls/messagelistcontrol.xaml: a ListBox and each item at
+         ScaleY -1, newest first), as the probe S1 showed it works on WinRT 8.1
+         (spec UI §6.1, §12.1). The flip of each container is code's
+         (ContainerContentChanging): a Transform in a style setter would be
+         one object shared by every container. No container transitions: the
+         theme's add/delete slide runs the wrong way under the flip. The
+         footer - the list's far end, the screen's top - turns while older
+         messages load. -->
+    <ListView x:Name="List" SelectionMode="None" RenderTransformOrigin="0.5,0.5"
+              IsItemClickEnabled="False">
+        <ListView.RenderTransform>
+            <ScaleTransform ScaleY="-1"/>
+        </ListView.RenderTransform>
+        <ListView.ItemContainerTransitions>
+            <TransitionCollection/>
+        </ListView.ItemContainerTransitions>
+        <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem">
+                <Setter Property="Margin" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+            </Style>
+        </ListView.ItemContainerStyle>
+        <ListView.ItemsPanel>
+            <ItemsPanelTemplate>
+                <ItemsStackPanel/>
+            </ItemsPanelTemplate>
+        </ListView.ItemsPanel>
+        <ListView.ItemTemplate>
+            <DataTemplate>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="19.2,4.8" FontSize="18.14"/>
+            </DataTemplate>
+        </ListView.ItemTemplate>
+        <ListView.Footer>
+            <ProgressBar x:Name="Loading" IsIndeterminate="True" Visibility="Collapsed" Margin="0,9.6"/>
+        </ListView.Footer>
+    </ListView>
+</UserControl>

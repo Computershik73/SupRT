@@ -5942,4 +5942,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupStorageFull" xml:space="preserve">
     <value>Telefonun belleği dolu: yeni mesajlar yer bekliyor.</value>
   </data>
+  <data name="SupChannelReadOnly" xml:space="preserve">
+    <value>Bu kanala mesaj gönderemezsiniz.</value>
+  </data>
 </root>

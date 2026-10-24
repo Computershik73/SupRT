@@ -1,0 +1,63 @@
+//
+// MessageListView.xaml.h
+// The chat's inverted message list (spec UI §6.1) over the app's one
+// MessageModel. What the inversion asks of it:
+// - ItemsStackPanel.ItemsUpdatingScrollMode switched by hand, as WinRT 8.1
+//   has no KeepLastItemInView: at the bottom (offset ~0) KeepScrollOffset, so
+//   a new message shows at once; away from it KeepItemsInView, so what is
+//   read does not move. Set when the list loads too, not only on ViewChanged:
+//   before the first scroll the panel was in the wrong mode (probe S1).
+// - Older messages load at the far end (offset near ScrollableHeight).
+// - A hold: the platform's Holding and HoldGesture both listen on the list;
+//   the first to fire gets Held the item and its bubble, the other is
+//   dropped. The probe S1 saw no Holding under the flip, but its emulator
+//   passed a press on only with the release (2026-10-24: press and release
+//   came in the same millisecond, on any element) - which is right on a
+//   phone is not known yet; one of the two is.
+// UI thread only; heard from Loaded to Unloaded.
+//
+
+#pragma once
+
+#include <functional>
+
+#include "Views\MessageListView.g.h"
+#include "Controls\HoldGesture.h"
+#include "ViewModels\MessageItem.h"
+
+namespace Sup
+{
+	namespace Views
+	{
+		[Windows::Foundation::Metadata::WebHostHidden]
+		public ref class MessageListView sealed
+		{
+		public:
+			MessageListView();
+
+		internal:
+			// A bubble held: its item and the element to show a menu at.
+			std::function<void(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ bubble)> Held;
+			// The newest message to the bottom (after sending).
+			void ScrollToBottom();
+			// The list's item container's bubble for an item, or nullptr.
+			Windows::UI::Xaml::FrameworkElement^ BubbleOf(ViewModels::MessageItem^ item);
+
+		private:
+			void Attach();
+			void Detach();
+			void OnChanging(Windows::UI::Xaml::Controls::ListViewBase^ sender,
+				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
+			void OnViewChanged();
+			void OnHeld(Windows::UI::Xaml::UIElement^ source);
+			void ShowLoading();
+
+			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;
+			Windows::Foundation::EventRegistrationToken _viewToken;
+			Controls::HoldGesture^ _hold;
+			Windows::UI::Xaml::Input::HoldingEventHandler^ _holding;
+			ULONGLONG _heldAt;  // the last hold, from either recognizer
+			int _subscription;  // MessageModel's
+		};
+	}
+}
