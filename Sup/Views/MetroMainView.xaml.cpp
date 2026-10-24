@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Views\MetroMainView.xaml.h"
 #include "Controls\Motion.h"
+#include "Pages\RecipientPickerPage.xaml.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
@@ -233,7 +234,16 @@ void MetroMainView::FillAppBar(int tab)
 	else
 	{
 		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
-		bar->PrimaryCommands->Append(BarButton(L"add.png", L"NewConvo", false));
+		// NewConvoButton_Click: a contact in the picker, then the chat with them.
+		AppBarButton^ add = BarButton(L"add.png", L"NewConvo", true);
+		add->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			Sup::Pages::RecipientPickerPage::Start(L"NewConvoTitle", false, [](String^ jid, String^)
+			{
+				Sup::App::ShowChat(jid);
+			});
+		});
+		bar->PrimaryCommands->Append(add);
 		bar->PrimaryCommands->Append(BarButton(L"newgroup.png", L"CreateGroup", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));

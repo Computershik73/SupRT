@@ -95,20 +95,36 @@ String^ Localizer::GetLower(String^ key) const
 {
 	String^ value = Get(key);
 	std::wstring tag = _language->Data();
-	if (tag.compare(0, 2, L"de") == 0 || value->IsEmpty())
+	if (tag.compare(0, 2, L"de") == 0)
 	{
 		return value;
 	}
-	const int n = LCMapStringEx(tag.c_str(), LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING, value->Data(),
-		static_cast<int>(value->Length()), nullptr, 0, nullptr, nullptr, 0);
+	return MapCase(value, LCMAP_LOWERCASE);
+}
+
+String^ Localizer::GetUpper(String^ key) const
+{
+	return MapCase(Get(key), LCMAP_UPPERCASE);
+}
+
+String^ Localizer::MapCase(String^ value, unsigned long flags) const
+{
+	if (value->IsEmpty())
+	{
+		return value;
+	}
+	std::wstring tag = _language->Data();
+	flags |= LCMAP_LINGUISTIC_CASING;
+	const int n = LCMapStringEx(tag.c_str(), flags, value->Data(), static_cast<int>(value->Length()), nullptr, 0,
+		nullptr, nullptr, 0);
 	if (n <= 0)
 	{
 		return value;
 	}
-	std::wstring lower(static_cast<size_t>(n), L'\0');
-	LCMapStringEx(tag.c_str(), LCMAP_LOWERCASE | LCMAP_LINGUISTIC_CASING, value->Data(),
-		static_cast<int>(value->Length()), &lower[0], n, nullptr, nullptr, 0);
-	return ref new String(lower.c_str(), static_cast<unsigned>(lower.size()));
+	std::wstring mapped(static_cast<size_t>(n), L'\0');
+	LCMapStringEx(tag.c_str(), flags, value->Data(), static_cast<int>(value->Length()), &mapped[0], n, nullptr,
+		nullptr, 0);
+	return ref new String(mapped.c_str(), static_cast<unsigned>(mapped.size()));
 }
 
 String^ Localizer::Get(String^ key) const

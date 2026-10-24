@@ -245,6 +245,27 @@ void App::ShowSetup()
 	rootFrame->BackStack->Clear();
 }
 
+void App::ShowChat(String^ jid)
+{
+	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (rootFrame == nullptr || !rootFrame->Navigate(Pages::ChatPage::typeid, jid))
+	{
+		return;
+	}
+	// Everything after the main page goes (the picker, the chat it came from).
+	auto stack = rootFrame->BackStack;
+	unsigned keep = 0;
+	while (keep < stack->Size && stack->GetAt(keep)->SourcePageType.Name != Pages::MainPage::typeid->FullName)
+	{
+		++keep;
+	}
+	keep = keep < stack->Size ? keep + 1 : 0;
+	while (stack->Size > keep)
+	{
+		stack->RemoveAt(stack->Size - 1);
+	}
+}
+
 void App::ShowMain(bool fromSetup)
 {
 	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);

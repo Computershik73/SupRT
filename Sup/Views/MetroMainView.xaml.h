@@ -9,7 +9,8 @@
 //
 // Each tab has its commands, as ContactsPage's app bars (MainMenu, FavsMenu,
 // AllMenu of contactspage.xaml): WhatsApp's PNGs as BitmapIcon, the labels in
-// lower case; what has no feature yet is disabled - settings works. They go
+// lower case; what has no feature yet is disabled - settings and "new chat"
+// (the recipient picker's contacts, then the chat) work. They go
 // into the page's one CommandBar (ShowAppBar), never a bar of their own: on
 // WP8.1 a Page.BottomAppBar replaced while the page comes on screen hides the
 // app bar for good (MainPage.xaml.h). Made anew on a tab change and after a

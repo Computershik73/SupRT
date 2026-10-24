@@ -1,5 +1,6 @@
 #include "Data/bubblelayout.h"
 
+#include <algorithm>
 #include <string>
 
 #include "Data/emoji.h"
@@ -91,6 +92,51 @@ namespace sup { namespace data {
 bool canRevoke(const MessageRow &r, int64_t nowMs)
 {
     return r.fromMe && r.status >= MsgStatus::ServerAck && !(r.flags & kRevoked) && nowMs - r.ts < kRevokeMs;
+}
+
+bool canForward(const MessageRow &r)
+{
+    if (r.flags & kRevoked)
+        return false;
+    switch (r.type) {
+    case MsgType::Text:
+        return true;
+    case MsgType::Image: case MsgType::Video: case MsgType::Audio: case MsgType::Voice:
+    case MsgType::Document: case MsgType::Sticker:
+        return r.hasMedia;
+    default:
+        return false;  // places, contacts, polls, the unknown: nothing sends them
+    }
+}
+
+bool forwardPlan(const std::vector<MessageRow> &rows, std::vector<ForwardItem> *out)
+{
+    out->clear();
+    std::vector<const MessageRow *> sorted;
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const MessageRow &r = rows[i];
+        if (!canForward(r) || (r.type != MsgType::Text && (r.mediaState != MediaState::Done || r.mediaPath.empty())))
+            return false;
+        sorted.push_back(&r);
+    }
+    if (sorted.empty())
+        return false;
+    std::stable_sort(sorted.begin(), sorted.end(), [](const MessageRow *a, const MessageRow *b) {
+        return a->ts != b->ts ? a->ts < b->ts : a->id < b->id;
+    });
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        const MessageRow &r = *sorted[i];
+        ForwardItem item;
+        item.media = r.type != MsgType::Text;
+        item.type = r.type == MsgType::Voice ? MsgType::Audio : r.type;
+        if (item.media)
+            item.path = r.mediaPath;
+        // A caption goes with a picture or a video; a document's text is its name.
+        if (!item.media || r.type == MsgType::Image || r.type == MsgType::Video)
+            item.text = r.text;
+        out->push_back(item);
+    }
+    return true;
 }
 
 }} // namespace sup::data

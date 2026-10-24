@@ -255,6 +255,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Services\PickerContinuation.h" />
+    <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
+      <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClInclude>
@@ -316,6 +319,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\AttachPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\RecipientPickerPage.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -645,6 +651,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp" />
+    <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
+      <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClCompile>

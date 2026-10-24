@@ -104,6 +104,7 @@
     <ClCompile Include="Controls\HoldGesture.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Views\MessageListView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\ChatPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Controls\MessageBubble.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\MessageFooter.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\RichParagraph.cpp"><Filter>Controls</Filter></ClCompile>
@@ -204,6 +205,7 @@
     <ClInclude Include="Controls\HoldGesture.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Views\MessageListView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\ChatPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Controls\MessageBubble.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\MessageFooter.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\RichParagraph.h"><Filter>Controls</Filter></ClInclude>
@@ -243,6 +245,7 @@
     <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatInputPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>

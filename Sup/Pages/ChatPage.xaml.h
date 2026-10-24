@@ -15,10 +15,12 @@
 // A held bubble opens WhatsApp's message menu (MessageMenu.GetMessageMenuItems
 // 2.16, with 2.18's "delete for everyone"): star (Sup has no stars yet: off),
 // copy (texts; the phone's clipboard through Platform/), delete (asks; ours on
-// the server and younger than 60 h may go for everyone), forward, "message
-// <author>" (someone else's in a group), info (ours; U5: off). "Select
-// messages" in the app bar's menu turns the list's check boxes on, and the
-// bar into forward / copy / delete for the selection, as 2.16's select-mode
+// the server and younger than 60 h may go for everyone), forward (texts and
+// files: the recipient picker, "forward to ...?", then that chat over the main
+// page; one not downloaded stops all with BadForward), "message <author>"
+// (someone else's in a group), info (ours; U5: off). "Select messages" in the
+// app bar's menu turns the list's check boxes on, and the bar into forward
+// (1 to 10, as 2.16) / copy / delete for the selection, as 2.16's select-mode
 // bar; Back leaves it. "Reply" puts the quote over the input box.
 //
 // The input (2.16's ChatPage.InputMode): the box with the phone's keyboard,
@@ -76,6 +78,7 @@ namespace Sup
 			void SetSelecting(bool on);
 			void Copy(const std::vector<ViewModels::MessageItem^> &items);
 			void ConfirmDelete(const std::vector<ViewModels::MessageItem^> &items);
+			void Forward(const std::vector<ViewModels::MessageItem^> &items);
 			void OpenChat(Platform::String^ jid);
 			void Send();
 			void UpdateSend();

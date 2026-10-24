@@ -28,6 +28,10 @@ namespace Sup
 		// the wizard just signed in, "Sup" is already in place).
 		static void ShowSetup();
 		static void ShowMain(bool fromSetup);
+		// A chat right over the main page, whatever was between (2.16's
+		// NavUtils.NavigateToChat, clearStackTo ContactsPage): after a forward
+		// or a new chat, Back leads to the main page.
+		static void ShowChat(Platform::String^ jid);
 		// fn once the launch's splash screen is gone (at once if it is): an
 		// intro begun before plays under it - the splash stays a few hundred
 		// milliseconds after the first page is drawn. UI thread.

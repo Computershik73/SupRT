@@ -56,4 +56,23 @@ MessageKind messageKind(const MessageRow &r);
 const int64_t kRevokeMs = 60 * 3600 * 1000LL;
 bool canRevoke(const MessageRow &r, int64_t nowMs);
 
+// Forwarding (2.16's ChooseRecipientAndForwardExisting / ForwardMessages_Click).
+// What one forwarded message becomes: a text (SendText) or a file the core
+// has (SendMedia, with an image's or a video's caption). Against 2.16: a
+// voice note goes as audio (Sup's SendMedia sends no voice notes); places and
+// contacts cannot go (no command sends them yet).
+struct ForwardItem
+{
+    bool media;
+    MsgType type;        // media: what SendMedia is told
+    std::string path;    // media: the core's file
+    std::string text;    // the text, or a media's caption
+};
+// The menu's "forward": a message of a kind that can go (downloaded or not).
+bool canForward(const MessageRow &r);
+// All of them in order (time, then id), or false and nothing when one cannot
+// go - not that kind, or its file not downloaded: 2.16 refused them all with
+// BadForward.
+bool forwardPlan(const std::vector<MessageRow> &rows, std::vector<ForwardItem> *out);
+
 }} // namespace sup::data

@@ -6,6 +6,7 @@
 #include "Pages\ChatPage.xaml.h"
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
+#include "Pages\RecipientPickerPage.xaml.h"
 #include "Platform\Clipboard.h"
 #include "Services\PickerContinuation.h"
 
@@ -73,6 +74,22 @@ namespace
 		button->Icon = bitmap;
 		button->Label = label;
 		return button;
+	}
+
+	// A chat not in the list yet (a new chat, a group's author): the address
+	// book's name, else the number - what sup.db's header will say once it exists.
+	String^ ContactTitle(String^ jid)
+	{
+		auto contacts = AppHost::Current().Contacts().Items();
+		for (unsigned i = 0; i < contacts->Size; ++i)
+		{
+			auto person = dynamic_cast<ContactItem^>(contacts->GetAt(i));
+			if (person != nullptr && person->Jid == jid)
+			{
+				return person->Name;
+			}
+		}
+		return Str(sup::data::phoneTitle(Utf8(jid)));
 	}
 
 	bool IsText(MessageItem^ item)
@@ -144,8 +161,9 @@ ChatPage::ChatPage()
 		ChatPage^ self = weak.Resolve<ChatPage>();
 		if (self != nullptr && self->_selecting)
 		{
-			const bool any = !self->Messages->Selected().empty();
-			self->_forwardSelected->IsEnabled = false;  // forwarding: the recipient picker (U3 task 15)
+			const size_t count = self->Messages->Selected().size();
+			const bool any = count > 0;
+			self->_forwardSelected->IsEnabled = any && count <= 10;  // 2.16's select mode: at most 10
 			self->_copySelected->IsEnabled = any;
 			self->_deleteSelected->IsEnabled = any;
 		}
@@ -176,7 +194,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	SetAttach(false);
 	// The row's title and count at once; the header follows from sup.db.
 	ChatItem^ row = AppHost::Current().Chats().Find(_jid);
-	ChatTitle->Text = row != nullptr ? row->Title : Str(sup::data::phoneTitle(Utf8(_jid)));
+	ChatTitle->Text = row != nullptr ? row->Title : ContactTitle(_jid);
 	_presence = nullptr;
 	_activity = false;
 	_tipOver = false;
@@ -508,9 +526,17 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 		}
 	});
 	menu->Items->Append(remove);
-	if (real)
+	if (sup::data::canForward(row))
 	{
-		menu->Items->Append(MenuItem(loc.Get(L"Forward"), false));  // the recipient picker: task 15
+		MenuFlyoutItem^ forward = MenuItem(loc.Get(L"Forward"), true);
+		forward->Click += ref new RoutedEventHandler([weak, item](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->Forward(std::vector<MessageItem^>(1, item));
+			}
+		});
+		menu->Items->Append(forward);
 	}
 	// Someone else's message in a group: a chat with its author.
 	if (item->IsGroup() && !row.fromMe && !row.senderJid.empty())
@@ -551,6 +577,13 @@ void ChatPage::ShowBar()
 		_forwardSelected->IsEnabled = false;
 		_copySelected->IsEnabled = false;
 		_deleteSelected->IsEnabled = false;
+		_forwardSelected->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->Forward(self->Messages->Selected());
+			}
+		});
 		_copySelected->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 		{
 			if (ChatPage^ self = weak.Resolve<ChatPage>())
@@ -736,6 +769,83 @@ void ChatPage::ConfirmDelete(const std::vector<MessageItem^> &items)
 		{
 			self->SetSelecting(false);
 		}
+	});
+}
+
+void ChatPage::Forward(const std::vector<MessageItem^> &items)
+{
+	// 2.16's ForwardMessages_Click / ChooseRecipientAndForwardExisting: the
+	// selection ends; one message that cannot go (Data/bubblelayout's
+	// forwardPlan) stops them all with BadForward; else the recipient picker,
+	// "forward to <name>?" (yes / no, UIUtils.Decision), the messages in their
+	// order, and the recipient's chat over the main page (SendTo).
+	SetSelecting(false);
+	std::vector<sup::data::MessageRow> rows;
+	for (size_t i = 0; i < items.size(); ++i)
+	{
+		rows.push_back(items[i]->Row());
+	}
+	auto plan = std::make_shared<std::vector<sup::data::ForwardItem>>();
+	Localizer &loc = AppHost::Current().Localizer();
+	if (!sup::data::forwardPlan(rows, plan.get()))
+	{
+		auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Get(L"BadForward"));
+		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+		});
+		return;
+	}
+	RecipientPickerPage::Start(L"Forward", true, [plan](String^ jid, String^ title)
+	{
+		Localizer &loc = AppHost::Current().Localizer();
+		const bool group = std::wstring(jid->Data()).find(L"@g.us") != std::wstring::npos;
+		const bool several = plan->size() > 1;
+		const wchar_t *key = group ? (several ? L"ConfirmForwardTheseToGroup" : L"ConfirmForwardToGroup")
+			: (several ? L"ConfirmForwardThese" : L"ConfirmForward");
+		auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Format(ref new String(key), title));
+		Windows::UI::Popups::IUICommand^ yes = ref new Windows::UI::Popups::UICommand(loc.Get(L"Yes"));
+		dialog->Commands->Append(yes);
+		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(loc.Get(L"No")));
+		dialog->DefaultCommandIndex = 0;
+		dialog->CancelCommandIndex = 1;
+		concurrency::create_task(dialog->ShowAsync()).then([plan, jid, yes](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			Windows::UI::Popups::IUICommand^ answer;
+			try
+			{
+				answer = t.get();
+			}
+			catch (Exception^)
+			{
+				return;
+			}
+			if (answer != yes)
+			{
+				return;  // no, or Back: the picker stays
+			}
+			ControlClient &client = AppHost::Current().Client();
+			const std::string to = Utf8(jid);
+			for (size_t i = 0; i < plan->size(); ++i)
+			{
+				const sup::data::ForwardItem &f = (*plan)[i];
+				if (f.media)
+				{
+					client.SendMedia(to, f.path, static_cast<int>(f.type), f.text);
+				}
+				else
+				{
+					client.SendText(to, f.text, 0);
+				}
+			}
+			Sup::App::ShowChat(jid);
+		});
 	});
 }
 

@@ -35,6 +35,9 @@ namespace Sup
 			// lower case, by the language's rules - but German's, as it is
 			// (Extensions.ToLangFriendlyLower).
 			Platform::String^ GetLower(Platform::String^ key) const;
+			// PageTitlePanel's small title: the string in upper case, by the
+			// language's rules (German's too).
+			Platform::String^ GetUpper(Platform::String^ key) const;
 			// A string with a count (keys ...Plural): the form WhatsApp's rules
 			// pick for n in the language of the moment, {0} replaced by n
 			// (Data/plurals, Plurals.GetString).
@@ -53,6 +56,8 @@ namespace Sup
 		private:
 			Localizer(const Localizer &);
 			Localizer &operator=(const Localizer &);
+			// LCMapStringEx in the language of the moment (flags: LCMAP_*CASE).
+			Platform::String^ MapCase(Platform::String^ value, unsigned long flags) const;
 
 			Windows::ApplicationModel::Resources::Core::ResourceMap^ _map;
 			Windows::ApplicationModel::Resources::Core::ResourceContext^ _context;

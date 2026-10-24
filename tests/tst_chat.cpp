@@ -602,3 +602,85 @@ TEST(MessageKind, ByTypeFlagsAndEmoji)
     r.type = MsgType::Other;
     EXPECT_EQ(messageKind(r), MessageKind::Unsupported);
 }
+
+// ---- forwarding (2.16's SendMessage.ChooseRecipientAndForwardExisting) ---------
+
+TEST(Forward, TextsAndDownloadedMediaInOrder)
+{
+    std::vector<MessageRow> rows;
+    MessageRow photo = row(5, 200);
+    photo.type = MsgType::Image;
+    photo.hasMedia = true;
+    photo.mediaState = MediaState::Done;
+    photo.mediaPath = "C:\sup\media\a.jpg";
+    photo.text = "caption";
+    rows.push_back(photo);
+    MessageRow text = row(3, 100, true);
+    text.text = "hello";
+    rows.push_back(text);
+    MessageRow voice = row(4, 200);  // same ts as the photo, smaller id: before it
+    voice.type = MsgType::Voice;
+    voice.hasMedia = true;
+    voice.mediaState = MediaState::Done;
+    voice.mediaPath = "C:\sup\media\v.opus";
+    rows.push_back(voice);
+    MessageRow doc = row(6, 300);
+    doc.type = MsgType::Document;
+    doc.hasMedia = true;
+    doc.mediaState = MediaState::Done;
+    doc.mediaPath = "C:\sup\media\r.pdf";
+    doc.text = "report.pdf";  // a document's text is its file name, no caption
+    rows.push_back(doc);
+
+    std::vector<ForwardItem> plan;
+    ASSERT_TRUE(forwardPlan(rows, &plan));
+    ASSERT_EQ(plan.size(), 4u);
+    EXPECT_FALSE(plan[0].media);
+    EXPECT_EQ(plan[0].text, "hello");
+    EXPECT_TRUE(plan[1].media);
+    EXPECT_EQ(plan[1].type, MsgType::Audio);  // the core sends no voice notes
+    EXPECT_EQ(plan[1].path, "C:\sup\media\v.opus");
+    EXPECT_EQ(plan[2].type, MsgType::Image);
+    EXPECT_EQ(plan[2].text, "caption");
+    EXPECT_EQ(plan[3].type, MsgType::Document);
+    EXPECT_EQ(plan[3].text, "");
+}
+
+TEST(Forward, BadForwardRefusesAll)
+{
+    // 2.16's ForwardMessages_Click: one message that cannot go stops them all.
+    MessageRow text = row(1, 100);
+    text.text = "hi";
+    MessageRow photo = row(2, 200);
+    photo.type = MsgType::Image;
+    photo.hasMedia = true;
+    photo.mediaState = MediaState::None;  // not downloaded
+    std::vector<MessageRow> rows(1, text);
+    rows.push_back(photo);
+    std::vector<ForwardItem> plan;
+    EXPECT_FALSE(forwardPlan(rows, &plan));
+    EXPECT_TRUE(plan.empty());
+
+    MessageRow place = row(3, 100);
+    place.type = MsgType::Location;  // nothing in Sup sends a place
+    EXPECT_FALSE(forwardPlan(std::vector<MessageRow>(1, place), &plan));
+    MessageRow gone = text;
+    gone.flags = kRevoked;
+    EXPECT_FALSE(forwardPlan(std::vector<MessageRow>(1, gone), &plan));
+    EXPECT_FALSE(forwardPlan(std::vector<MessageRow>(), &plan));
+}
+
+TEST(Forward, CanForwardOne)
+{
+    MessageRow text = row(1, 100);
+    text.text = "hi";
+    EXPECT_TRUE(canForward(text));
+    MessageRow loading = row(2, 100);
+    loading.type = MsgType::Video;
+    loading.hasMedia = true;
+    loading.mediaState = MediaState::Loading;
+    EXPECT_TRUE(canForward(loading));  // the menu shows it; BadForward says why at the tap
+    MessageRow contact = row(3, 100);
+    contact.type = MsgType::Contact;
+    EXPECT_FALSE(canForward(contact));
+}
