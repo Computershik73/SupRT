@@ -400,6 +400,11 @@
     <Image Include="Assets\Wa\keyboard.png" />
     <Image Include="Assets\Wa\sendmsg.png" />
     <Image Include="Assets\Wa\dismiss.png" />
+    <Image Include="Assets\Wa\overflowdots.png" />
+    <Image Include="Assets\Wa\media-overlay.png" />
+    <Image Include="Assets\Wa\icon-save.png" />
+    <Image Include="Assets\Wa\icon-contact.png" />
+    <Image Include="Assets\Wa\encrypted.scale-240.png" />
     <Image Include="Assets\Wa\attach-camera.png" />
     <Image Include="Assets\Wa\attach-picture.png" />
     <Image Include="Assets\Wa\attach-doc.png" />

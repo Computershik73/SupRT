@@ -62,3 +62,9 @@
 218:assets/notheme/attach-location.png attach-location
 # The in-app banner (InAppNotificationPanelViewModel.IconSource)
 216:assets/dark/whatsapp-icon.png whatsapp-icon
+# The info pages and the viewer (plan U4)
+216:assets/dark/encrypted.png encrypted
+216:icon-contact.png icon-contact
+216:icon-save.png icon-save
+216:media-view-bottom-overlay.png media-overlay
+216:overflowdots.png overflowdots

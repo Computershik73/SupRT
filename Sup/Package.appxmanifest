@@ -40,6 +40,9 @@
   </Applications>
   <Capabilities>
     <Capability Name="internetClientServer" />
+    <!-- Saving a chat's photos and videos (plan U4: the viewer, the profile photo). -->
+    <Capability Name="picturesLibrary" />
+    <Capability Name="videosLibrary" />
     <!-- The phone's address book: the main page's "all" tab (spec UI §5.2). -->
     <m3:Capability Name="contacts" />
   </Capabilities>

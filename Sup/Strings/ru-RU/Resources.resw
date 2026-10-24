@@ -5946,4 +5946,16 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupEdited" xml:space="preserve">
     <value>изм.</value>
   </data>
+  <data name="SupTellFriendSmsBody" xml:space="preserve">
+    <value>Попробуйте WhatsApp Messenger для смартфона. Скачайте его сегодня: {0}</value>
+  </data>
+  <data name="SupCallNumber" xml:space="preserve">
+    <value>позвонить</value>
+  </data>
+  <data name="SupSmsNumber" xml:space="preserve">
+    <value>SMS</value>
+  </data>
+  <data name="SupMutedForever" xml:space="preserve">
+    <value>всегда</value>
+  </data>
 </root>

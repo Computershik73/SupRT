@@ -319,6 +319,11 @@
     <Image Include="Assets\Wa\keyboard.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\sendmsg.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\dismiss.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\overflowdots.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\media-overlay.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\icon-save.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\icon-contact.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\encrypted.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\attach-camera.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\attach-picture.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\attach-doc.png"><Filter>Assets</Filter></Image>

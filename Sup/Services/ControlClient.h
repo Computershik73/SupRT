@@ -11,7 +11,8 @@
 // NetworkChanged, the lifecycle frames (SetForeground, Suspend, Resume),
 // SelfTest, and the chat's (plan U3): SendText, SendMedia, DeleteMessage,
 // React, SetActiveChat, FetchHistory, DownloadMedia, Thumbnail; with the
-// core's ThumbData, Progress and Presence handed to their subscribers.
+// core's ThumbData, Progress and Presence handed to their subscribers; and
+// the info pages' (plan U4): FetchProfile, with Profile to its subscribers.
 // Commands come with their features.
 //
 
@@ -86,6 +87,11 @@ namespace Sup
 			void UnsubscribeProgress(int id);
 			int SubscribePresence(std::function<void(const sup::wire::Presence &)> fn);
 			void UnsubscribePresence(int id);
+			// A chat's full picture and about text: Profile once with what is kept,
+			// again when the server answered.
+			void FetchProfile(const std::string &jid);
+			int SubscribeProfile(std::function<void(const sup::wire::Profile &)> fn);
+			void UnsubscribeProfile(int id);
 
 			// A frame whose Reply goes to done (once, on the UI thread). reqId: the
 			// frame's, from NextReqId.
@@ -156,6 +162,7 @@ namespace Sup
 			std::vector<std::pair<int, std::function<void(int64_t, const std::string &)> > > _thumbSubscribers;
 			std::vector<std::pair<int, std::function<void(int64_t, int64_t, int64_t)> > > _progressSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::Presence &)> > > _presenceSubscribers;
+			std::vector<std::pair<int, std::function<void(const sup::wire::Profile &)> > > _profileSubscribers;
 			int _nextSubscription;
 			bool _ready;
 		};

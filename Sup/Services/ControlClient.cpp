@@ -150,6 +150,23 @@ void ControlClient::DownloadMedia(int64_t msgId)
 	Send(m);
 }
 
+void ControlClient::FetchProfile(const std::string &jid)
+{
+	wire::FetchProfile m;
+	m.jid = jid;
+	Send(m);
+}
+
+int ControlClient::SubscribeProfile(std::function<void(const wire::Profile &)> fn)
+{
+	return Add(_profileSubscribers, fn);
+}
+
+void ControlClient::UnsubscribeProfile(int id)
+{
+	Remove(_profileSubscribers, id);
+}
+
 void ControlClient::Thumbnail(int64_t msgId)
 {
 	wire::Thumbnail m;
@@ -330,6 +347,17 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			for (size_t i = 0; i < subscribers.size(); ++i)
 			{
 				subscribers[i].second(changed.seq, changed.chats);
+			}
+			break;
+		}
+	case wire::Type::Profile:
+		{
+			wire::Profile profile;
+			wire::decode(frame.body, profile);
+			std::vector<std::pair<int, std::function<void(const wire::Profile &)> > > subscribers = _profileSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(profile);
 			}
 			break;
 		}

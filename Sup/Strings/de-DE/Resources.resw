@@ -5946,4 +5946,16 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupEdited" xml:space="preserve">
     <value>bearbeitet</value>
   </data>
+  <data name="SupTellFriendSmsBody" xml:space="preserve">
+    <value>Probier WhatsApp Messenger für dein Smartphone aus. Lade es dir noch heute herunter: {0}</value>
+  </data>
+  <data name="SupCallNumber" xml:space="preserve">
+    <value>anrufen</value>
+  </data>
+  <data name="SupSmsNumber" xml:space="preserve">
+    <value>SMS</value>
+  </data>
+  <data name="SupMutedForever" xml:space="preserve">
+    <value>immer</value>
+  </data>
 </root>

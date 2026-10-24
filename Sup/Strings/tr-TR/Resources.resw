@@ -5948,4 +5948,16 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupEdited" xml:space="preserve">
     <value>düzenlendi</value>
   </data>
+  <data name="SupTellFriendSmsBody" xml:space="preserve">
+    <value>Akıllı telefonun için WhatsApp Messenger'ı dene. Bugün {0} adresinden indir</value>
+  </data>
+  <data name="SupCallNumber" xml:space="preserve">
+    <value>ara</value>
+  </data>
+  <data name="SupSmsNumber" xml:space="preserve">
+    <value>SMS</value>
+  </data>
+  <data name="SupMutedForever" xml:space="preserve">
+    <value>her zaman</value>
+  </data>
 </root>
