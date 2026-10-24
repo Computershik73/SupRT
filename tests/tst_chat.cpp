@@ -297,6 +297,27 @@ TEST(BubbleLayout, RegroupAfterRemove)
     EXPECT_EQ(g[1], Grouped::Bottom);
 }
 
+// ---- the message menu (Sup's MessageModel::actions) ------------------------------
+
+TEST(MessageMenu, RevokeOursOnTheServerWithin60Hours)
+{
+    const int64_t now = 1800000000000LL, hour = 3600 * 1000LL;
+    MessageRow r = row(1, now - 59 * hour, true);
+    r.status = MsgStatus::Delivered;
+    EXPECT_TRUE(canRevoke(r, now));
+    r.ts = now - 61 * hour;
+    EXPECT_FALSE(canRevoke(r, now));       // too old
+    r.ts = now - hour;
+    r.status = MsgStatus::Pending;
+    EXPECT_FALSE(canRevoke(r, now));       // not on the server yet
+    r.status = MsgStatus::Read;
+    r.flags = kRevoked;
+    EXPECT_FALSE(canRevoke(r, now));       // deleted already
+    MessageRow theirs = row(2, now - hour, false);
+    theirs.status = MsgStatus::Delivered;
+    EXPECT_FALSE(canRevoke(theirs, now));  // not ours
+}
+
 // ---- emoji pieces (UTS #51) ---------------------------------------------------
 
 namespace {

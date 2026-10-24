@@ -53,7 +53,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:MessageBubble">
-                    <Grid>
+                    <Grid x:Name="PART_Root">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="19.2"/>
                             <ColumnDefinition Width="0.25*"/>

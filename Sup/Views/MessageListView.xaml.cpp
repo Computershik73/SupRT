@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Views\MessageListView.xaml.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
@@ -23,13 +24,21 @@ namespace
 }
 
 MessageListView::MessageListView()
-	: _subscription(0), _heldAt(0)
+	: _subscription(0), _heldAt(0), _selecting(false)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Messages().Items();
 	List->ContainerContentChanging +=
 		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &MessageListView::OnChanging);
 	WeakReference weak(this);
+	List->SelectionChanged += ref new SelectionChangedEventHandler([weak](Object^, SelectionChangedEventArgs^)
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		if (self != nullptr && self->SelectionChanged)
+		{
+			self->SelectionChanged();
+		}
+	});
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		if (MessageListView^ self = weak.Resolve<MessageListView>())
@@ -159,6 +168,10 @@ void MessageListView::OnViewChanged()
 
 void MessageListView::OnHeld(UIElement^ source)
 {
+	if (_selecting)
+	{
+		return;  // a hold while selecting is a tap on a check box's row
+	}
 	const ULONGLONG now = GetTickCount64();
 	if (now - _heldAt < 1500)
 	{
@@ -203,4 +216,47 @@ FrameworkElement^ MessageListView::BubbleOf(MessageItem^ item)
 {
 	auto container = dynamic_cast<ListViewItem^>(List->ContainerFromItem(item));
 	return container != nullptr ? dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot) : nullptr;
+}
+
+void MessageListView::SetSelecting(bool on)
+{
+	if (on == _selecting)
+	{
+		return;
+	}
+	_selecting = on;
+	Sup::Controls::SetBubblesSelecting(on);
+	List->SelectionMode = on ? ListViewSelectionMode::Multiple : ListViewSelectionMode::None;
+	// The bubbles on screen take the narrower (or wider) row now; the others as they come.
+	for (unsigned i = 0; i < List->Items->Size; ++i)
+	{
+		auto container = dynamic_cast<ListViewItem^>(List->ContainerFromIndex(i));
+		auto bubble = container != nullptr ? dynamic_cast<Sup::Controls::MessageBubble^>(container->ContentTemplateRoot) : nullptr;
+		if (bubble != nullptr)
+		{
+			bubble->Refresh();
+		}
+	}
+}
+
+std::vector<MessageItem^> MessageListView::Selected()
+{
+	std::vector<MessageItem^> selected;
+	if (!_selecting)
+	{
+		return selected;
+	}
+	// The list is newest first: walked from its end, oldest first.
+	auto items = List->Items;
+	auto chosen = List->SelectedItems;
+	for (unsigned i = items->Size; i-- > 0;)
+	{
+		auto item = dynamic_cast<MessageItem^>(items->GetAt(i));
+		unsigned at;
+		if (item != nullptr && !item->IsDivider() && chosen->IndexOf(item, &at))
+		{
+			selected.push_back(item);
+		}
+	}
+	return selected;
 }

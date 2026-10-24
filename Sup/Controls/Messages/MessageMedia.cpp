@@ -22,9 +22,25 @@ using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Imaging;
 
+namespace
+{
+	bool s_selecting = false;  // UI thread only
+}
+
+void Sup::Controls::SetBubblesSelecting(bool on)
+{
+	s_selecting = on;
+}
+
+bool Sup::Controls::BubblesSelecting()
+{
+	return s_selecting;
+}
+
 double Sup::Controls::BubbleContentWidth()
 {
-	return (Window::Current->Bounds.Width - 2 * 19.2) * 0.75 - 2 * 9.6;
+	const double row = s_selecting ? Window::Current->Bounds.Width - kSelectShift : Window::Current->Bounds.Width - 2 * 19.2;
+	return row * 0.75 - 2 * 9.6;
 }
 
 String^ Sup::Controls::MediaPath(const MessageRow &row)

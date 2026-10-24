@@ -47,6 +47,7 @@
     <ClCompile Include="Services\InProcCoreLink.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\SelfTest.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Platform\AppContainer.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\Clipboard.cpp"><Filter>Platform</Filter></ClCompile>
     <ClCompile Include="Data\utf.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\phoneformat.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\plurals.cpp"><Filter>Data</Filter></ClCompile>
@@ -133,6 +134,7 @@
     <ClInclude Include="Services\InProcCoreLink.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\SelfTest.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Platform\AppContainer.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\Clipboard.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Data\utf.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared</Filter></ClInclude>
@@ -289,6 +291,13 @@
     <Image Include="Assets\Wa\mic-green.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\mic-grey.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\play.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attachment.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\copy.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\delete.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\emoji.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\forward.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\keyboard.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\sendmsg.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

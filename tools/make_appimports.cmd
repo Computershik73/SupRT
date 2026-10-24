@@ -7,7 +7,7 @@ setlocal
 if not defined LLVM_MINGW set LLVM_MINGW=C:\tools\llvm-mingw-20261006-msvcrt-x86_64
 set DLLTOOL=%LLVM_MINGW%\bin\llvm-dlltool.exe
 cd /d "%~dp0..\lib\appimports"
-for %%d in (kernelbase) do (
+for %%d in (kernelbase user32) do (
   "%DLLTOOL%" -m arm -d %%d_app.def -l ARM\%%d_app.lib || exit /b 1
   "%DLLTOOL%" -m i386 -k -d %%d_app_x86.def -l Win32\%%d_app.lib || exit /b 1
 )

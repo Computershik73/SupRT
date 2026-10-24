@@ -16,6 +16,8 @@
 //   phone is not known yet; one of the two is.
 // - A quote's tap scrolls to the quoted message (MessageBubble::QuoteTapped,
 //   set while the list is loaded).
+// - Selecting (ChatPage's "select messages"): the list's own Multiple mode,
+//   the phone's check boxes; holds are not heard meanwhile.
 // UI thread only; heard from Loaded to Unloaded.
 //
 
@@ -44,6 +46,13 @@ namespace Sup
 			void ScrollToBottom();
 			// The list's item container's bubble for an item, or nullptr.
 			Windows::UI::Xaml::FrameworkElement^ BubbleOf(ViewModels::MessageItem^ item);
+			// Messages selected with check boxes (on) or not (off: the selection goes).
+			void SetSelecting(bool on);
+			bool IsSelecting() const { return _selecting; }
+			// The selected messages, oldest first, without the "unread" divider.
+			std::vector<ViewModels::MessageItem^> Selected();
+			// The selection changed.
+			std::function<void()> SelectionChanged;
 
 		private:
 			void Attach();
@@ -60,6 +69,7 @@ namespace Sup
 			Windows::UI::Xaml::Input::HoldingEventHandler^ _holding;
 			ULONGLONG _heldAt;  // the last hold, from either recognizer
 			int _subscription;  // MessageModel's
+			bool _selecting;
 		};
 	}
 }

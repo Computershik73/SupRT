@@ -93,7 +93,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;user32_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -148,6 +148,7 @@
     <ClInclude Include="Services\InProcCoreLink.h" />
     <ClInclude Include="Services\SelfTest.h" />
     <ClInclude Include="Platform\AppContainer.h" />
+    <ClInclude Include="Platform\Clipboard.h" />
     <ClInclude Include="Data\utf.h" />
     <ClInclude Include="..\Shared\sup_core.h" />
     <ClInclude Include="..\Shared\wire\wire.h" />
@@ -363,6 +364,13 @@
     <Image Include="Assets\Wa\mic-green.png" />
     <Image Include="Assets\Wa\mic-grey.png" />
     <Image Include="Assets\Wa\play.png" />
+    <Image Include="Assets\Wa\attachment.png" />
+    <Image Include="Assets\Wa\copy.scale-240.png" />
+    <Image Include="Assets\Wa\delete.png" />
+    <Image Include="Assets\Wa\emoji.png" />
+    <Image Include="Assets\Wa\forward.scale-240.png" />
+    <Image Include="Assets\Wa\keyboard.png" />
+    <Image Include="Assets\Wa\sendmsg.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -484,6 +492,12 @@
        (the Phone kit's windows.h has no desktop half). -->
   <ItemGroup>
     <ClCompile Include="Platform\AppContainer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\Clipboard.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

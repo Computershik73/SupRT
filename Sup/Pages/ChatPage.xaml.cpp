@@ -4,7 +4,9 @@
 
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Data\bubblelayout.h"
 #include "Data\utf.h"
+#include "Platform\Clipboard.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Pages;
@@ -49,10 +51,34 @@ namespace
 		t.Duration = ticks;
 		return t;
 	}
+
+	MenuFlyoutItem^ MenuItem(String^ text, bool enabled)
+	{
+		auto item = ref new MenuFlyoutItem();
+		item->Text = text;
+		item->IsEnabled = enabled;
+		return item;
+	}
+
+	AppBarButton^ BarButton(const wchar_t *icon, String^ label)
+	{
+		auto bitmap = ref new BitmapIcon();
+		bitmap->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Wa/") + ref new String(icon));
+		auto button = ref new AppBarButton();
+		button->Icon = bitmap;
+		button->Label = label;
+		return button;
+	}
+
+	bool IsText(MessageItem^ item)
+	{
+		const sup::data::MessageKind kind = item->KindOf();
+		return kind == sup::data::MessageKind::Text || kind == sup::data::MessageKind::LargeEmoji;
+	}
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0)
 {
 	InitializeComponent();
@@ -99,6 +125,17 @@ ChatPage::ChatPage()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			self->OnHeld(item, bubble);
+		}
+	};
+	Messages->SelectionChanged = [weak]()
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && self->_selecting)
+		{
+			const bool any = !self->Messages->Selected().empty();
+			self->_forwardSelected->IsEnabled = false;  // forwarding: the recipient picker (U3 task 15)
+			self->_copySelected->IsEnabled = any;
+			self->_deleteSelected->IsEnabled = any;
 		}
 	};
 }
@@ -173,7 +210,16 @@ void ChatPage::Attach()
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
 		ChatPage^ self = weak.Resolve<ChatPage>();
-		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (self->_selecting)
+		{
+			args->Handled = true;  // Back leaves the selection first (2.16's OnBackKeyPress)
+			self->SetSelecting(false);
+		}
+		else if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
 			self->Frame->GoBack();
@@ -191,6 +237,7 @@ void ChatPage::Attach()
 		}
 	});
 	ShowHeader();
+	ShowBar();
 }
 
 void ChatPage::Detach()
@@ -205,6 +252,7 @@ void ChatPage::Detach()
 	host.Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
+	SetSelecting(false);
 }
 
 void ChatPage::ShowHeader()
@@ -352,14 +400,229 @@ void ChatPage::OnPresence(const sup::wire::Presence &p)
 
 void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 {
-	// The menu proper is task 12's (the clipboard is the phone's, through
-	// Platform/); here an item to see the menu stand at the held bubble the
-	// right way up under the flipped list (spec UI §12.1).
-	(void) item;
+	if (_selecting)
+	{
+		return;
+	}
 	Localizer &loc = AppHost::Current().Localizer();
+	const sup::data::MessageRow &row = item->Row();
+	const sup::data::MessageKind kind = item->KindOf();
+	const bool real = kind != sup::data::MessageKind::Revoked && kind != sup::data::MessageKind::Unsupported;
+	WeakReference weak(this);
 	auto menu = ref new MenuFlyout();
-	auto copy = ref new MenuFlyoutItem();
-	copy->Text = loc.GetLower(L"Copy");
-	menu->Items->Append(copy);
+	menu->Items->Append(MenuItem(loc.Get(L"StarLower"), false));  // no stars in Sup yet
+	if (IsText(item))
+	{
+		MenuFlyoutItem^ copy = MenuItem(loc.Get(L"Copy"), true);
+		copy->Click += ref new RoutedEventHandler([weak, item](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->Copy(std::vector<MessageItem^>(1, item));
+			}
+		});
+		menu->Items->Append(copy);
+	}
+	MenuFlyoutItem^ remove = MenuItem(loc.Get(L"Delete"), true);
+	remove->Click += ref new RoutedEventHandler([weak, item](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->ConfirmDelete(std::vector<MessageItem^>(1, item));
+		}
+	});
+	menu->Items->Append(remove);
+	if (real)
+	{
+		menu->Items->Append(MenuItem(loc.Get(L"Forward"), false));  // the recipient picker: task 15
+	}
+	// Someone else's message in a group: a chat with its author.
+	if (item->IsGroup() && !row.fromMe && !row.senderJid.empty())
+	{
+		String^ jid = Str(row.senderJid);
+		MenuFlyoutItem^ open = MenuItem(loc.Format(L"OpenSender", item->Author), true);
+		open->Click += ref new RoutedEventHandler([weak, jid](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->OpenChat(jid);
+			}
+		});
+		menu->Items->Append(open);
+	}
+	if (row.fromMe && real)
+	{
+		menu->Items->Append(MenuItem(loc.Get(L"MessageDetails"), false));  // MessageDetailPage: U5
+	}
 	menu->ShowAt(bubble);
+}
+
+void ChatPage::ShowBar()
+{
+	// The page's one CommandBar, its commands made again (MainPage.xaml.h: a
+	// replaced BottomAppBar hides for good on WP8.1).
+	auto bar = safe_cast<CommandBar^>(BottomAppBar);
+	Localizer &loc = AppHost::Current().Localizer();
+	bar->PrimaryCommands->Clear();
+	bar->SecondaryCommands->Clear();
+	WeakReference weak(this);
+	if (_selecting)
+	{
+		// InitSelectModeAppBar: forward, copy, delete.
+		_forwardSelected = BarButton(L"forward.png", loc.GetLower(L"Forward"));
+		_copySelected = BarButton(L"copy.png", loc.GetLower(L"Copy"));
+		_deleteSelected = BarButton(L"delete.png", loc.GetLower(L"Delete"));
+		_forwardSelected->IsEnabled = false;
+		_copySelected->IsEnabled = false;
+		_deleteSelected->IsEnabled = false;
+		_copySelected->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				std::vector<MessageItem^> items = self->Messages->Selected();
+				self->SetSelecting(false);
+				self->Copy(items);
+			}
+		});
+		_deleteSelected->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->ConfirmDelete(self->Messages->Selected());
+			}
+		});
+		bar->PrimaryCommands->Append(_forwardSelected);
+		bar->PrimaryCommands->Append(_copySelected);
+		bar->PrimaryCommands->Append(_deleteSelected);
+		return;
+	}
+	auto select = ref new AppBarButton();
+	select->Label = loc.GetLower(L"SelectMessages");
+	select->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->SetSelecting(true);
+		}
+	});
+	bar->SecondaryCommands->Append(select);
+}
+
+void ChatPage::SetSelecting(bool on)
+{
+	if (on == _selecting)
+	{
+		return;
+	}
+	_selecting = on;
+	Messages->SetSelecting(on);
+	ShowBar();
+}
+
+void ChatPage::Copy(const std::vector<MessageItem^> &items)
+{
+	// One text as it is; several as 2.16's CopyMessages_Click: "<time>: <who>:
+	// <text>" a line each, texts only (the time is the bubble's).
+	AppHost &host = AppHost::Current();
+	std::wstring text;
+	int texts = 0;
+	for (size_t i = 0; i < items.size(); ++i)
+	{
+		if (!IsText(items[i]))
+		{
+			continue;
+		}
+		const std::wstring body = sup::data::utf16(items[i]->Row().text);
+		if (items.size() == 1)
+		{
+			text = body;
+		}
+		else
+		{
+			String^ who = items[i]->FromMe ? host.Localizer().Get(L"You")
+				: !items[i]->Author->IsEmpty() ? items[i]->Author : ChatTitle->Text;
+			if (texts > 0)
+			{
+				text += L"\n";
+			}
+			text += std::wstring(items[i]->Time->Data()) + L": " + who->Data() + L": " + body;
+		}
+		++texts;
+	}
+	if (texts == 0)
+	{
+		return;
+	}
+	unsigned long error = 0;
+	if (!Sup::Native::SetClipboardText(reinterpret_cast<IUnknown *>(Window::Current->CoreWindow), text.c_str(),
+		text.size(), error))
+	{
+		OutputDebugStringW((L"clipboard: error " + std::to_wstring(error) + L"\n").c_str());
+	}
+}
+
+void ChatPage::ConfirmDelete(const std::vector<MessageItem^> &items)
+{
+	if (items.empty())
+	{
+		return;
+	}
+	// One message: DeleteSingleMessageConfirm; several: the plural's. For
+	// everyone only when each of them may go so (2.18's CanRevoke).
+	AppHost &host = AppHost::Current();
+	Localizer &loc = host.Localizer();
+	const int64_t now = Sup::Services::Format::NowMs();
+	bool everyone = true;
+	for (size_t i = 0; i < items.size(); ++i)
+	{
+		everyone = everyone && sup::data::canRevoke(items[i]->Row(), now);
+	}
+	auto dialog = ref new ContentDialog();
+	auto text = ref new TextBlock();
+	text->Text = items.size() == 1 ? loc.Get(L"DeleteSingleMessageConfirm")
+		: loc.GetPlural(L"DeleteMultipleMessagesConfirmPlural", static_cast<int64_t>(items.size()));
+	text->TextWrapping = TextWrapping::Wrap;
+	text->FontSize = 19.2;
+	dialog->Content = text;
+	dialog->PrimaryButtonText = loc.Get(L"DeleteForSelfButton");
+	dialog->SecondaryButtonText = everyone ? loc.Get(L"DeleteForEveryoneButton") : loc.Get(L"Cancel");
+	std::vector<int64_t> ids;
+	for (size_t i = 0; i < items.size(); ++i)
+	{
+		ids.push_back(items[i]->Id());
+	}
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak, ids, everyone](concurrency::task<ContentDialogResult> t)
+	{
+		ContentDialogResult result;
+		try
+		{
+			result = t.get();
+		}
+		catch (Exception^)
+		{
+			return;
+		}
+		if (result == ContentDialogResult::None || (result == ContentDialogResult::Secondary && !everyone))
+		{
+			return;  // Back or "cancel"
+		}
+		const bool forEveryone = result == ContentDialogResult::Secondary;
+		for (size_t i = 0; i < ids.size(); ++i)
+		{
+			AppHost::Current().Client().DeleteMessage(ids[i], forEveryone);
+		}
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->SetSelecting(false);
+		}
+	});
+}
+
+void ChatPage::OpenChat(String^ jid)
+{
+	if (Frame != nullptr)
+	{
+		Frame->Navigate(ChatPage::typeid, jid);
+	}
 }

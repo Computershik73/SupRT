@@ -1,3 +1,5 @@
 LIBRARY KERNELBASE.DLL
 EXPORTS
     GetTokenInformation@20
+    GlobalAlloc@8
+    GlobalFree@4

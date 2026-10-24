@@ -6,6 +6,7 @@
 //   (480 - 48) x 0.75 - 24 on its fixed 480 - made from WinRT's own width the
 //   same way, in the bubble's columns: (width - 2 x 19.2) x 0.75 - 2 x 9.6.
 //   Pictures, audio, documents, contacts and places take it whole, as there.
+//   With check boxes shown the row is narrower (SetBubblesSelecting).
 // - MediaPath: the core's file as an ms-appdata URI (Data/rows localFileUri),
 //   which both BitmapImage and StorageFile take.
 // - OpenOrDownload: a tap on a media message - not on the phone yet: the
@@ -35,6 +36,14 @@ namespace Sup
 	namespace Controls
 	{
 		double BubbleContentWidth();
+		// The list shows check boxes (MessageListView::SetSelecting): the phone's
+		// ListViewItem moves each row's content right by ListViewItemContentTranslateX
+		// (40.5, generic.xaml 8.1) without narrowing it, so a bubble drops its side
+		// margins and keeps that much free at its right - WhatsApp's "no side
+		// columns in a selectable list".
+		void SetBubblesSelecting(bool on);
+		bool BubblesSelecting();
+		const double kSelectShift = 40.5;
 		// The downloaded file as an ms-appdata URI; nullptr when there is none.
 		Platform::String^ MediaPath(const sup::data::MessageRow &row);
 		// The file is on the phone: downloaded, or ours.

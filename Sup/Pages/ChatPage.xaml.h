@@ -12,6 +12,15 @@
 // (200 ms each). "Typing" lapses after 25 s without news, as WhatsApp's
 // composing timeout.
 //
+// A held bubble opens WhatsApp's message menu (MessageMenu.GetMessageMenuItems
+// 2.16, with 2.18's "delete for everyone"): star (Sup has no stars yet: off),
+// copy (texts; the phone's clipboard through Platform/), delete (asks; ours on
+// the server and younger than 60 h may go for everyone), forward, "message
+// <author>" (someone else's in a group), info (ours; U5: off). "Select
+// messages" in the app bar's menu turns the list's check boxes on, and the
+// bar into forward / copy / delete for the selection, as 2.16's select-mode
+// bar; Back leaves it.
+//
 // The status bar is shown and see-through (WhatsApp's SystemTray.Opacity 0),
 // set on Loaded as every screen does (spec §7.5). Back and the core are heard
 // from Loaded to Unloaded. UI thread only.
@@ -45,8 +54,17 @@ namespace Sup
 			void SetSubtitle(Platform::String^ text, bool activity);
 			void OnPresence(const sup::wire::Presence &p);
 			void OnHeld(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ bubble);
+			void ShowBar();
+			void SetSelecting(bool on);
+			void Copy(const std::vector<ViewModels::MessageItem^> &items);
+			void ConfirmDelete(const std::vector<ViewModels::MessageItem^> &items);
+			void OpenChat(Platform::String^ jid);
 
 			Platform::String^ _jid;
+			bool _selecting;
+			Windows::UI::Xaml::Controls::AppBarButton^ _forwardSelected;  // the select-mode bar's
+			Windows::UI::Xaml::Controls::AppBarButton^ _copySelected;
+			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;
 			bool _tipOver;                   // the 2.5 s "tap for info" passed
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording

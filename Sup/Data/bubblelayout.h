@@ -50,4 +50,10 @@ enum class MessageKind
 };
 MessageKind messageKind(const MessageRow &r);
 
+// The menu's "delete for everyone" (Sup's MessageModel::actions, WhatsApp 2.18's
+// CanRevoke): ours, on the server (sent at least), not deleted already, and
+// younger than Sup's 60 hours (WhatsApp's own limit since 2018).
+const int64_t kRevokeMs = 60 * 3600 * 1000LL;
+bool canRevoke(const MessageRow &r, int64_t nowMs);
+
 }} // namespace sup::data

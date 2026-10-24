@@ -85,3 +85,12 @@ MessageKind messageKind(const MessageRow &r)
 }
 
 }} // namespace sup::data
+
+namespace sup { namespace data {
+
+bool canRevoke(const MessageRow &r, int64_t nowMs)
+{
+    return r.fromMe && r.status >= MsgStatus::ServerAck && !(r.flags & kRevoked) && nowMs - r.ts < kRevokeMs;
+}
+
+}} // namespace sup::data

@@ -1,0 +1,6 @@
+LIBRARY USER32.dll
+EXPORTS
+    OpenClipboard@4
+    EmptyClipboard@0
+    SetClipboardData@8
+    CloseClipboard@0

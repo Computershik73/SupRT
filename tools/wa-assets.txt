@@ -44,3 +44,10 @@
 216:mic-green-hd.png mic-green
 216:mic-blue-hd.png mic-blue
 216:location_wp.png location
+216:assets/dark/forward.png forward
+216:assets/dark/copy.png copy
+216:delete.png delete
+216:sendmsg.png sendmsg
+216:attachment.png attachment
+216:emoji.png emoji
+216:keyboard.png keyboard

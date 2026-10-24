@@ -58,6 +58,8 @@ namespace Sup
 			// A quote was tapped: the quoted message's id. Set by the list on the
 			// UI thread while it is loaded (one chat page).
 			static std::function<void(int64_t)> QuoteTapped;
+			// Fills it again: the list's check boxes came or went (SetBubblesSelecting).
+			void Refresh() { Show(); }
 
 		protected:
 			virtual void OnApplyTemplate() override;
@@ -76,6 +78,7 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _token;
 			Windows::UI::Xaml::Controls::Control^ _views[13];  // by sup::data::MessageKind
 
+			Windows::UI::Xaml::Controls::Grid^ _root;
 			Windows::UI::Xaml::Controls::Grid^ _bubble;
 			Windows::UI::Xaml::Shapes::Polygon^ _tail;
 			Windows::UI::Xaml::Media::CompositeTransform^ _tailTransform;

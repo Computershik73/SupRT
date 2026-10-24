@@ -23,6 +23,11 @@
         </TransitionCollection>
     </Page.Transitions>
 
+    <!-- The page's one app bar; code fills its commands (ShowBar). -->
+    <Page.BottomAppBar>
+        <CommandBar/>
+    </Page.BottomAppBar>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

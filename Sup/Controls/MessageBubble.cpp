@@ -10,6 +10,7 @@
 #include "Controls\Messages\ImageMessageView.h"
 #include "Controls\Messages\LargeEmojiMessageView.h"
 #include "Controls\Messages\LocationMessageView.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Controls\Messages\QuotedMessageView.h"
 #include "Controls\Messages\RevokedMessageView.h"
 #include "Controls\Messages\StickerMessageView.h"
@@ -76,6 +77,7 @@ void MessageBubble::Item::set(Object^ value)
 void MessageBubble::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
+	_root = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Root"));
 	_bubble = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Bubble"));
 	_tail = dynamic_cast<Polygon^>(GetTemplateChild(L"PART_Tail"));
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
@@ -237,6 +239,11 @@ void MessageBubble::Show()
 	{
 		return;  // no template yet: OnApplyTemplate shows it
 	}
+	// Check boxes shown: no side columns, the row's shift kept free (MessageMedia.h).
+	const bool selecting = BubblesSelecting();
+	_root->ColumnDefinitions->GetAt(0)->Width = GridLength(selecting ? 0 : 19.2);
+	_root->ColumnDefinitions->GetAt(4)->Width = GridLength(selecting ? 0 : 19.2);
+	_root->Margin = Thickness(0, 0, selecting ? kSelectShift : 0, 0);
 	if (item->IsDivider())
 	{
 		ShowDivider(item);
