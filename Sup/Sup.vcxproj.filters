@@ -128,6 +128,9 @@
     <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MediaItem.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -232,6 +235,9 @@
     <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MediaItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />

@@ -47,6 +47,7 @@
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
+#include "ViewModels\MediaItem.h"
 #include "ViewModels\MessageItem.h"
 #include "ViewModels\PhoneContacts.h"
 

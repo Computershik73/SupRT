@@ -257,6 +257,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Services\PickerContinuation.h" />
+    <ClInclude Include="ViewModels\MediaItem.h" />
+    <ClInclude Include="ViewModels\MediaModel.h" />
+    <ClInclude Include="ViewModels\InfoModel.h" />
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
@@ -675,6 +678,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp" />
+    <ClCompile Include="ViewModels\MediaItem.cpp" />
+    <ClCompile Include="ViewModels\MediaModel.cpp" />
+    <ClCompile Include="ViewModels\InfoModel.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
     </ClCompile>
