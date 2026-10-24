@@ -19,7 +19,18 @@
 // <author>" (someone else's in a group), info (ours; U5: off). "Select
 // messages" in the app bar's menu turns the list's check boxes on, and the
 // bar into forward / copy / delete for the selection, as 2.16's select-mode
-// bar; Back leaves it.
+// bar; Back leaves it. "Reply" puts the quote over the input box.
+//
+// The input (2.16's ChatPage.InputMode): the box with the phone's keyboard,
+// or the attach panel in the keyboard's place (the app bar's attach button,
+// which turns into the keyboard button meanwhile; Back closes the panel).
+// The page shrinks above the keyboard itself (InputPane.Showing,
+// EnsuredFocusedElementInView) and remembers its height for the panel - 0.4
+// of the page before the keyboard was ever seen. Send: SendText with the
+// reply's message, the box emptied, the list to its newest. The box's text
+// is kept per chat in memory while the app lives (no drafts in sup.db).
+// Opening another chat on this page (a group author's) and coming back
+// reopens the first: the page is one for all chats.
 //
 // The status bar is shown and see-through (WhatsApp's SystemTray.Opacity 0),
 // set on Loaded as every screen does (spec §7.5). Back and the core are heard
@@ -28,7 +39,11 @@
 
 #pragma once
 
+#include <map>
+#include <string>
+
 #include "Pages\ChatPage.g.h"
+#include "Views\ChatInputPanel.xaml.h"
 #include "Views\MessageListView.xaml.h"
 #include "wire\protocol.h"
 
@@ -59,9 +74,21 @@ namespace Sup
 			void Copy(const std::vector<ViewModels::MessageItem^> &items);
 			void ConfirmDelete(const std::vector<ViewModels::MessageItem^> &items);
 			void OpenChat(Platform::String^ jid);
+			void Send();
+			void UpdateSend();
+			void SetAttach(bool on);
+			void OnKeyboard(bool shown, double height);
+			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
 
 			Platform::String^ _jid;
 			bool _selecting;
+			bool _readOnly;
+			double _keyboard;                // the keyboard's last height; 0: not seen yet
+			std::map<std::wstring, std::wstring> _drafts;  // jid -> the box's text
+			Windows::UI::Xaml::Controls::AppBarButton^ _send;
+			Windows::UI::Xaml::Controls::AppBarButton^ _attach;
+			Windows::Foundation::EventRegistrationToken _showingToken;
+			Windows::Foundation::EventRegistrationToken _hidingToken;
 			Windows::UI::Xaml::Controls::AppBarButton^ _forwardSelected;  // the select-mode bar's
 			Windows::UI::Xaml::Controls::AppBarButton^ _copySelected;
 			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;

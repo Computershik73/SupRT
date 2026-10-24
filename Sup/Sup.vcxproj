@@ -93,7 +93,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;user32_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -250,6 +250,10 @@
     <ClInclude Include="Controls\Messages\RevokedMessageView.h" />
     <ClInclude Include="Controls\Messages\UnsupportedMessageView.h" />
     <ClInclude Include="Controls\Messages\QuotedMessageView.h" />
+    <ClInclude Include="Controls\WaInputBox.h" />
+    <ClInclude Include="Views\ChatInputPanel.xaml.h">
+      <DependentUpon>ChatInputPanel.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -302,6 +306,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\ChatPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ChatInputPanel.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -371,6 +378,7 @@
     <Image Include="Assets\Wa\forward.scale-240.png" />
     <Image Include="Assets\Wa\keyboard.png" />
     <Image Include="Assets\Wa\sendmsg.png" />
+    <Image Include="Assets\Wa\dismiss.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -619,6 +627,10 @@
     <ClCompile Include="Controls\Messages\RevokedMessageView.cpp" />
     <ClCompile Include="Controls\Messages\UnsupportedMessageView.cpp" />
     <ClCompile Include="Controls\Messages\QuotedMessageView.cpp" />
+    <ClCompile Include="Controls\WaInputBox.cpp" />
+    <ClCompile Include="Views\ChatInputPanel.xaml.cpp">
+      <DependentUpon>ChatInputPanel.xaml</DependentUpon>
+    </ClCompile>
   </ItemGroup>
 
   <ItemGroup>

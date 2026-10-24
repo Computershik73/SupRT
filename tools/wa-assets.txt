@@ -51,3 +51,4 @@
 216:attachment.png attachment
 216:emoji.png emoji
 216:keyboard.png keyboard
+218:assets/notheme/x.png dismiss

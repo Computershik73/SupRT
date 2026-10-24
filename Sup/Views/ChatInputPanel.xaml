@@ -1,0 +1,41 @@
+<UserControl
+    x:Class="Sup.Views.ChatInputPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- WhatsApp 2.16's ChatInputPanel without its voice recording (the voice
+         stage's): the input box at 4 above and 8 below x 0.8 (TextInputPanel),
+         at most 190 -> 152 high, between the page's 24 -> 19.2 margins. Above it
+         the reply being written - 2.18's QuotedMessageViewPanel composing: no
+         panel colour, the bar and texts in the foreground, its dismiss "x" at
+         12 x 0.8 from the right. Under it the room the attach panel takes in
+         place of the keyboard (ChatPage.InputMode.Attachment). -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="ReplyPanel" Margin="19.2,3.2,19.2,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3.2"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Fill="{ThemeResource PhoneForegroundBrush}"/>
+            <StackPanel Grid.Column="1" Margin="4.8,0,0,2.4">
+                <TextBlock x:Name="ReplyAuthor" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                           FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ReplyText" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Button Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" Width="25.6" Height="25.6"
+                    Margin="9.6,0" VerticalAlignment="Center" Click="OnDismissReply">
+                <BitmapIcon UriSource="ms-appx:///Assets/Wa/dismiss.png" Foreground="{ThemeResource PhoneForegroundBrush}"/>
+            </Button>
+        </Grid>
+        <c:WaInputBox x:Name="Box" Grid.Row="1" Margin="19.2,3.2,19.2,6.4" MaxHeight="152"/>
+        <Grid x:Name="AttachHost" Grid.Row="2" Visibility="Collapsed"/>
+    </Grid>
+</UserControl>

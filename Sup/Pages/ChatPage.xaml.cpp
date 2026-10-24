@@ -7,6 +7,8 @@
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
 #include "Platform\Clipboard.h"
+
+#include <cwctype>
 #include "Services\AppHost.h"
 
 using namespace Sup::Pages;
@@ -78,7 +80,7 @@ namespace
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0)
 {
 	InitializeComponent();
@@ -127,6 +129,13 @@ ChatPage::ChatPage()
 			self->OnHeld(item, bubble);
 		}
 	};
+	Input->TextChanged = [weak]()
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->UpdateSend();
+		}
+	};
 	Messages->SelectionChanged = [weak]()
 	{
 		ChatPage^ self = weak.Resolve<ChatPage>();
@@ -143,15 +152,25 @@ ChatPage::ChatPage()
 void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
-	if (e->NavigationMode == NavigationMode::Back)
+	String^ jid = dynamic_cast<String^>(e->Parameter);
+	if (jid == nullptr)
+	{
+		jid = L"";
+	}
+	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
 		return;  // back from a page on top of it: the chat is still open
 	}
-	_jid = dynamic_cast<String^>(e->Parameter);
-	if (_jid == nullptr)
+	// The box's text stays with the chat it was written in.
+	if (!_jid->IsEmpty())
 	{
-		_jid = L"";
+		_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
 	}
+	_jid = jid;
+	auto draft = _drafts.find(std::wstring(_jid->Data()));
+	Input->SetText(draft != _drafts.end() ? ref new String(draft->second.c_str()) : ref new String(L""));
+	Input->SetReply(nullptr, nullptr);
+	SetAttach(false);
 	// The row's title and count at once; the header follows from sup.db.
 	ChatItem^ row = AppHost::Current().Chats().Find(_jid);
 	ChatTitle->Text = row != nullptr ? row->Title : Str(sup::data::phoneTitle(Utf8(_jid)));
@@ -170,7 +189,9 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
-	if (e->NavigationMode == NavigationMode::Back)
+	_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
+	// Back to another chat on this same page: OnNavigatedTo opens it.
+	if (e->NavigationMode == NavigationMode::Back && e->SourcePageType.Name != ChatPage::typeid->FullName)
 	{
 		AppHost::Current().Messages().Close();
 		_tipTimer->Stop();
@@ -219,6 +240,11 @@ void ChatPage::Attach()
 			args->Handled = true;  // Back leaves the selection first (2.16's OnBackKeyPress)
 			self->SetSelecting(false);
 		}
+		else if (self->Input->AttachShown())
+		{
+			args->Handled = true;  // then the attach panel
+			self->SetAttach(false);
+		}
 		else if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
@@ -236,6 +262,25 @@ void ChatPage::Attach()
 		{
 		}
 	});
+	auto pane = Windows::UI::ViewManagement::InputPane::GetForCurrentView();
+	_showingToken = pane->Showing += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
+		[weak](InputPane^, InputPaneVisibilityEventArgs^ args)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			args->EnsuredFocusedElementInView = true;  // the page makes its own room
+			self->OnKeyboard(true, args->OccludedRect.Height);
+		}
+	});
+	_hidingToken = pane->Hiding += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
+		[weak](InputPane^, InputPaneVisibilityEventArgs^ args)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			args->EnsuredFocusedElementInView = true;
+			self->OnKeyboard(false, 0);
+		}
+	});
 	ShowHeader();
 	ShowBar();
 }
@@ -251,6 +296,10 @@ void ChatPage::Detach()
 	host.Client().UnsubscribePresence(_presenceSubscription);
 	host.Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;
+	auto pane = Windows::UI::ViewManagement::InputPane::GetForCurrentView();
+	pane->Showing -= _showingToken;
+	pane->Hiding -= _hidingToken;
+	OnKeyboard(false, 0);
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
 	SetSelecting(false);
 }
@@ -267,6 +316,12 @@ void ChatPage::ShowHeader()
 	const bool channel = h.kind == sup::data::ChatKind::Newsletter;
 	const bool readOnly = h.chatId != 0 && (channel || !h.member);
 	ReadOnlyPanel->Visibility = readOnly ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	Input->Visibility = readOnly ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+	if (readOnly != _readOnly)
+	{
+		_readOnly = readOnly;
+		ShowBar();
+	}
 	if (readOnly)
 	{
 		ReadOnlyText->Text = host.Localizer().Get(channel ? L"SupChannelReadOnly" : L"ReadOnlyGroupHelpText");
@@ -411,6 +466,20 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 	WeakReference weak(this);
 	auto menu = ref new MenuFlyout();
 	menu->Items->Append(MenuItem(loc.Get(L"StarLower"), false));  // no stars in Sup yet
+	if (real && !_readOnly)
+	{
+		MenuFlyoutItem^ reply = MenuItem(loc.Get(L"ReplyToMessage"), true);
+		reply->Click += ref new RoutedEventHandler([weak, item](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->Input->SetReply(item, self->AuthorOf(item));
+				self->SetAttach(false);
+				self->Input->FocusText();
+			}
+		});
+		menu->Items->Append(reply);
+	}
 	if (IsText(item))
 	{
 		MenuFlyoutItem^ copy = MenuItem(loc.Get(L"Copy"), true);
@@ -496,6 +565,51 @@ void ChatPage::ShowBar()
 		bar->PrimaryCommands->Append(_deleteSelected);
 		return;
 	}
+	// The default bar: send, attach (keyboard while the panel is open), emoji
+	// (WhatsApp's keyboard is U5; the phone's has an emoji key: off).
+	_send = BarButton(L"sendmsg.png", loc.GetLower(L"Send"));
+	_send->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->Send();
+		}
+	});
+	_attach = BarButton(Input->AttachShown() ? L"keyboard.png" : L"attachment.png", loc.GetLower(L"Attach"));
+	_attach->IsEnabled = !_readOnly;
+	_attach->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (self->Input->AttachShown())
+		{
+			self->SetAttach(false);  // the keyboard button: the keyboard back
+			self->Input->FocusText();
+		}
+		else
+		{
+			self->SetAttach(true);
+		}
+	});
+	AppBarButton^ emoji = BarButton(L"emoji.png", loc.GetLower(L"Emoji"));
+	emoji->IsEnabled = false;
+	bar->PrimaryCommands->Append(_send);
+	bar->PrimaryCommands->Append(_attach);
+	bar->PrimaryCommands->Append(emoji);
+	UpdateSend();
+	// Its menu: the chat's info (U4), a tile, the wallpaper - off; select messages.
+	const bool group = AppHost::Current().Messages().Header().kind == sup::data::ChatKind::Group;
+	const wchar_t *off[] = { group ? L"GroupInfo" : L"Info", L"CreateConversationTile", L"WallpaperSettings" };
+	for (size_t i = 0; i < sizeof off / sizeof off[0]; ++i)
+	{
+		auto item = ref new AppBarButton();
+		item->Label = loc.GetLower(ref new String(off[i]));
+		item->IsEnabled = false;
+		bar->SecondaryCommands->Append(item);
+	}
 	auto select = ref new AppBarButton();
 	select->Label = loc.GetLower(L"SelectMessages");
 	select->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -554,8 +668,7 @@ void ChatPage::Copy(const std::vector<MessageItem^> &items)
 		return;
 	}
 	unsigned long error = 0;
-	if (!Sup::Native::SetClipboardText(reinterpret_cast<IUnknown *>(Window::Current->CoreWindow), text.c_str(),
-		text.size(), error))
+	if (!Sup::Native::SetClipboardText(text.c_str(), error))
 	{
 		OutputDebugStringW((L"clipboard: error " + std::to_wstring(error) + L"\n").c_str());
 	}
@@ -625,4 +738,86 @@ void ChatPage::OpenChat(String^ jid)
 	{
 		Frame->Navigate(ChatPage::typeid, jid);
 	}
+}
+
+String^ ChatPage::AuthorOf(MessageItem^ item)
+{
+	// A quote's author as the bubble names it: "You", a group's author, else the chat.
+	return item->FromMe ? AppHost::Current().Localizer().Get(L"You") : !item->Author->IsEmpty() ? item->Author
+		: ChatTitle->Text;
+}
+
+void ChatPage::UpdateSend()
+{
+	if (_send == nullptr || _selecting)
+	{
+		return;
+	}
+	String^ text = Input->Text();
+	bool empty = true;
+	for (unsigned i = 0; i < text->Length() && empty; ++i)
+	{
+		empty = iswspace(text->Data()[i]) != 0;
+	}
+	_send->IsEnabled = !empty && !_readOnly;
+}
+
+void ChatPage::Send()
+{
+	String^ text = Input->Text();
+	if (text->IsEmpty() || _readOnly)
+	{
+		return;
+	}
+	// The phone's keyboard writes "\r" for a new line; WhatsApp's are "\n".
+	std::wstring body(text->Data(), text->Length());
+	for (size_t i = 0; i < body.size(); ++i)
+	{
+		if (body[i] == L'\r')
+		{
+			body[i] = L'\n';
+		}
+	}
+	MessageItem^ reply = Input->Reply();
+	AppHost::Current().Client().SendText(Utf8(_jid), sup::data::utf8(body.data(), body.size()), reply != nullptr ? reply->Id() : 0);
+	Input->SetText(L"");
+	Input->SetReply(nullptr, nullptr);
+	_drafts.erase(std::wstring(_jid->Data()));
+	Messages->ScrollToBottom();
+}
+
+void ChatPage::SetAttach(bool on)
+{
+	if (on == Input->AttachShown())
+	{
+		return;
+	}
+	if (on)
+	{
+		// The panel in the keyboard's place: its height, or 0.4 of the page before
+		// the keyboard was seen; the keyboard goes as the focus leaves the box.
+		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4);
+		Focus(Windows::UI::Xaml::FocusState::Programmatic);
+	}
+	else
+	{
+		Input->ShowAttach(0);
+	}
+	if (_attach != nullptr)
+	{
+		auto icon = ref new BitmapIcon();
+		icon->UriSource = ref new Uri(on ? L"ms-appx:///Assets/Wa/keyboard.png" : L"ms-appx:///Assets/Wa/attachment.png");
+		_attach->Icon = icon;
+	}
+}
+
+void ChatPage::OnKeyboard(bool shown, double height)
+{
+	// The page ends at the keyboard's top: the list shrinks, the box stays in sight.
+	if (shown)
+	{
+		_keyboard = height;
+		SetAttach(false);
+	}
+	LayoutRoot->Margin = Thickness(0, 0, 0, shown ? height : 0);
 }

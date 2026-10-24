@@ -42,6 +42,7 @@
 #include "Controls\NoiseBackground.h"
 #include "Controls\SupTitle.h"
 #include "Controls\UserItemControl.h"
+#include "Controls\WaInputBox.h"
 #include "Controls\WaPageTitle.h"
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactGroups.h"
