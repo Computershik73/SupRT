@@ -124,6 +124,7 @@
     <ClCompile Include="Controls\WaInputBox.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -225,6 +226,7 @@
     <ClInclude Include="Controls\WaInputBox.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Views\ChatInputPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -248,6 +250,7 @@
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatInputPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />
@@ -318,6 +321,7 @@
     <Image Include="Assets\Wa\attach-contact.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\attach-audio.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\attach-location.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\whatsapp-icon.scale-240.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

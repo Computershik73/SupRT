@@ -60,3 +60,5 @@
 218:assets/notheme/attach-contact.png attach-contact
 218:assets/notheme/attach-audio.png attach-audio
 218:assets/notheme/attach-location.png attach-location
+# The in-app banner (InAppNotificationPanelViewModel.IconSource)
+216:assets/dark/whatsapp-icon.png whatsapp-icon

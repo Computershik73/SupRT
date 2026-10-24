@@ -61,6 +61,10 @@ namespace Sup
 			// fn runs after every change of the list; it may unsubscribe from inside.
 			int Subscribe(std::function<void()> fn);
 			void Unsubscribe(int id);
+			// A merge brought someone's new message (Data/chatlistmerge's
+			// newIncoming): its chat's row, once the list has changed. One
+			// listener, the in-app banner (Views/InAppBanner).
+			std::function<void(ChatItem^)> Incoming;
 
 		private:
 			ChatListModel(const ChatListModel &);

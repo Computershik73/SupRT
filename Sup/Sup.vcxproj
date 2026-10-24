@@ -258,6 +258,9 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\InAppBanner.xaml.h">
+      <DependentUpon>InAppBanner.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClInclude>
@@ -322,6 +325,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\InAppBanner.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -398,6 +404,7 @@
     <Image Include="Assets\Wa\attach-contact.png" />
     <Image Include="Assets\Wa\attach-audio.png" />
     <Image Include="Assets\Wa\attach-location.png" />
+    <Image Include="Assets\Wa\whatsapp-icon.scale-240.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -653,6 +660,9 @@
     <ClCompile Include="Services\PickerContinuation.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\InAppBanner.xaml.cpp">
+      <DependentUpon>InAppBanner.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
       <DependentUpon>AttachPanel.xaml</DependentUpon>

@@ -11,6 +11,7 @@
 #include "Pages\SetupPage.xaml.h"
 #include "Services\AppHost.h"
 #include "Services\PickerContinuation.h"
+#include "Views\InAppBanner.xaml.h"
 
 using namespace Sup;
 using namespace Sup::Common;
@@ -119,6 +120,7 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 
 	rootFrame = ref new Frame();
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
+	Views::InAppBanner::Watch();
 	rootFrame->CacheSize = 1;
 
 	auto prerequisite = task<void>([](){});

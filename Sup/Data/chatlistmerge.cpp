@@ -96,6 +96,25 @@ std::vector<ChatRow> listedSorted(const std::vector<ChatRow> &rows)
     return out;
 }
 
+std::vector<int64_t> newIncoming(const std::vector<ChatRow> &listed, const std::vector<ChatRow> &answer, int64_t nowMs)
+{
+    std::vector<int64_t> ids;
+    for (size_t i = 0; i < answer.size(); ++i) {
+        const ChatRow &r = answer[i];
+        const bool muted = r.mutedUntil == -1 || r.mutedUntil > nowMs;
+        if (!r.hasLast || r.lastFromMe || r.unread <= 0 || muted || r.archived || r.kind == ChatKind::Newsletter)
+            continue;
+        const ChatRow *before = nullptr;
+        for (size_t k = 0; k < listed.size() && before == nullptr; ++k) {
+            if (listed[k].id == r.id)
+                before = &listed[k];
+        }
+        if (before == nullptr || (r.lastTs > before->lastTs && r.unread > before->unread))
+            ids.push_back(r.id);
+    }
+    return ids;
+}
+
 std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r)
 {
     std::vector<ListOp> ops;

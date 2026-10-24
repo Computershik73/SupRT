@@ -185,6 +185,7 @@ void ChatListModel::Apply(const ChatsResult &r)
 		}
 	case RefreshGate::Merge:
 		{
+			const std::vector<int64_t> news = newIncoming(_rows, r.rows, Services::Format::NowMs());
 			const std::vector<ListOp> ops = mergeChats(&_rows, r);
 			for (size_t i = 0; i < ops.size(); ++i)
 			{
@@ -222,6 +223,18 @@ void ChatListModel::Apply(const ChatsResult &r)
 			if (!ops.empty())
 			{
 				Notify();
+			}
+			for (size_t i = 0; i < news.size() && Incoming; ++i)
+			{
+				for (unsigned k = 0; k < _items->Size; ++k)
+				{
+					ChatItem^ item = safe_cast<ChatItem^>(_items->GetAt(k));
+					if (item->Id() == news[i])
+					{
+						Incoming(item);
+						break;
+					}
+				}
 			}
 			break;
 		}

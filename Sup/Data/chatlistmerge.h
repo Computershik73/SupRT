@@ -49,6 +49,14 @@ struct ListOp
 // row that stays where it was gets only an Update.
 std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r);
 
+// The chats of a partial answer with news for WhatsApp 2.16's in-app banner
+// (App's new-message alert -> InAppToast.ShowForMessage), checked against the
+// rows listed before the merge: a later last message, not ours, more unread
+// than before (a chat new to the list: any), not muted at nowMs. Channels
+// and archived chats stay quiet (2.16 had neither to alert for). The
+// answer's order.
+std::vector<int64_t> newIncoming(const std::vector<ChatRow> &listed, const std::vector<ChatRow> &answer, int64_t nowMs);
+
 struct RefreshRequest
 {
     bool full;                    // every chat: since is -1, no hints

@@ -886,3 +886,56 @@ TEST(Rows, LocalFileUri)
     EXPECT_EQ(localFileUri(local, "D:\\elsewhere\\x.jpg"), "");  // outside LocalState: not readable
     EXPECT_EQ(localFileUri(local, ""), "");
 }
+
+// ---- the in-app banner's news (2.16 App's new-message alert, InAppToast) -------
+
+namespace {
+
+ChatRow incoming(int64_t id, int64_t ts, int unread)
+{
+    ChatRow r = chat(id, ts);
+    r.hasLast = true;
+    r.unread = unread;
+    return r;
+}
+
+} // namespace
+
+TEST(NewIncoming, NewerUnreadFromOthers)
+{
+    const int64_t now = 1800000000000LL;
+    std::vector<ChatRow> listed;
+    listed.push_back(incoming(1, 100, 0));
+    listed.push_back(incoming(2, 100, 1));
+    listed.push_back(incoming(3, 100, 0));
+    std::vector<ChatRow> answer;
+    answer.push_back(incoming(1, 200, 1));  // a new message: yes
+    answer.push_back(incoming(2, 100, 0));  // read on the phone: no
+    ChatRow ours = incoming(3, 200, 0);
+    ours.lastFromMe = true;                 // our own, from the phone: no
+    answer.push_back(ours);
+    answer.push_back(incoming(4, 200, 1));  // a chat new to the list: yes
+    const std::vector<int64_t> ids = newIncoming(listed, answer, now);
+    ASSERT_EQ(ids.size(), 2u);
+    EXPECT_EQ(ids[0], 1);
+    EXPECT_EQ(ids[1], 4);
+}
+
+TEST(NewIncoming, MutedChannelsAndArchivedStayQuiet)
+{
+    const int64_t now = 1800000000000LL;
+    std::vector<ChatRow> listed(1, incoming(1, 100, 0));
+    ChatRow muted = incoming(1, 200, 1);
+    muted.mutedUntil = now + 1000;
+    EXPECT_TRUE(newIncoming(listed, std::vector<ChatRow>(1, muted), now).empty());
+    muted.mutedUntil = -1;  // for ever
+    EXPECT_TRUE(newIncoming(listed, std::vector<ChatRow>(1, muted), now).empty());
+    muted.mutedUntil = now - 1;  // over
+    EXPECT_EQ(newIncoming(listed, std::vector<ChatRow>(1, muted), now).size(), 1u);
+    ChatRow channel = incoming(1, 200, 1);
+    channel.kind = ChatKind::Newsletter;
+    EXPECT_TRUE(newIncoming(listed, std::vector<ChatRow>(1, channel), now).empty());
+    ChatRow archived = incoming(1, 200, 1);
+    archived.archived = true;
+    EXPECT_TRUE(newIncoming(listed, std::vector<ChatRow>(1, archived), now).empty());
+}
