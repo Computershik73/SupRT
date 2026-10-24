@@ -8,8 +8,11 @@
 // is no lock here, and none may be added.
 //
 // So far: Hello, State, Changed, Login, Logout, FetchAvatar, RequestPairingCode,
-// NetworkChanged, the lifecycle frames (SetForeground, Suspend, Resume) and
-// SelfTest. Commands come with their features.
+// NetworkChanged, the lifecycle frames (SetForeground, Suspend, Resume),
+// SelfTest, and the chat's (plan U3): SendText, SendMedia, DeleteMessage,
+// React, SetActiveChat, FetchHistory, DownloadMedia, Thumbnail; with the
+// core's ThumbData, Progress and Presence handed to their subscribers.
+// Commands come with their features.
 //
 
 #pragma once
@@ -61,6 +64,29 @@ namespace Sup
 			void RequestPairingCode(const std::string &phone, std::function<void(const sup::wire::Reply &)> done);
 			void NetworkChanged(bool up);
 
+			// The chat's commands (plan U3). jid, text and paths UTF-8; message ids
+			// are sup.db's. None waits for its Reply: what they change comes back
+			// through sup.db (Changed) or the notifications below.
+			void SendText(const std::string &jid, const std::string &text, int64_t quotedMsgId);
+			// type: sup::data::MsgType Image, Video, Audio, Document or Sticker.
+			void SendMedia(const std::string &jid, const std::string &path, int type, const std::string &caption);
+			void DeleteMessage(int64_t msgId, bool forEveryone);
+			void React(int64_t msgId, const std::string &emoji);
+			// The chat on screen ("" none): no notifications for it, presence watched.
+			void SetActiveChat(const std::string &jid);
+			void FetchHistory(const std::string &jid);
+			void DownloadMedia(int64_t msgId);
+			// Its preview, never stored: the answer comes to SubscribeThumb.
+			void Thumbnail(int64_t msgId);
+
+			// The core's notifications for the chat; same rules as Subscribe.
+			int SubscribeThumb(std::function<void(int64_t msgId, const std::string &jpeg)> fn);
+			void UnsubscribeThumb(int id);
+			int SubscribeProgress(std::function<void(int64_t msgId, int64_t done, int64_t total)> fn);
+			void UnsubscribeProgress(int id);
+			int SubscribePresence(std::function<void(const sup::wire::Presence &)> fn);
+			void UnsubscribePresence(int id);
+
 			// A frame whose Reply goes to done (once, on the UI thread). reqId: the
 			// frame's, from NextReqId.
 			void Request(const std::string &frame, uint32_t reqId, std::function<void(const sup::wire::Reply &)> done);
@@ -86,6 +112,24 @@ namespace Sup
 			void UnsubscribeChanged(int id);
 
 		private:
+			// Subscribe / Unsubscribe for any of the lists below.
+			template <typename F> int Add(std::vector<std::pair<int, F> > &list, F fn)
+			{
+				list.push_back(std::make_pair(++_nextSubscription, fn));
+				return _nextSubscription;
+			}
+			template <typename F> static void Remove(std::vector<std::pair<int, F> > &list, int id)
+			{
+				for (size_t i = 0; i < list.size(); ++i)
+				{
+					if (list[i].first == id)
+					{
+						list.erase(list.begin() + i);
+						return;
+					}
+				}
+			}
+
 			ControlClient(const ControlClient &);
 			ControlClient &operator=(const ControlClient &);
 
@@ -109,6 +153,9 @@ namespace Sup
 			std::map<uint32_t, std::function<void(const sup::wire::Reply &)> > _pending;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			std::vector<std::pair<int, std::function<void(int64_t, const std::vector<int64_t> &)> > > _changedSubscribers;
+			std::vector<std::pair<int, std::function<void(int64_t, const std::string &)> > > _thumbSubscribers;
+			std::vector<std::pair<int, std::function<void(int64_t, int64_t, int64_t)> > > _progressSubscribers;
+			std::vector<std::pair<int, std::function<void(const sup::wire::Presence &)> > > _presenceSubscribers;
 			int _nextSubscription;
 			bool _ready;
 		};

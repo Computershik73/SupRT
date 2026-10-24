@@ -94,6 +94,99 @@ void ControlClient::NetworkChanged(bool up)
 	Send(m);
 }
 
+void ControlClient::SendText(const std::string &jid, const std::string &text, int64_t quotedMsgId)
+{
+	wire::SendText m;
+	m.jid = jid;
+	m.text = text;
+	m.quotedMsgId = quotedMsgId;
+	Send(m);
+}
+
+void ControlClient::SendMedia(const std::string &jid, const std::string &path, int type, const std::string &caption)
+{
+	wire::SendMedia m;
+	m.jid = jid;
+	m.path = path;
+	m.type = type;
+	m.caption = caption;
+	Send(m);
+}
+
+void ControlClient::DeleteMessage(int64_t msgId, bool forEveryone)
+{
+	wire::DeleteMessage m;
+	m.msgId = msgId;
+	m.forEveryone = forEveryone;
+	Send(m);
+}
+
+void ControlClient::React(int64_t msgId, const std::string &emoji)
+{
+	wire::React m;
+	m.msgId = msgId;
+	m.emoji = emoji;
+	Send(m);
+}
+
+void ControlClient::SetActiveChat(const std::string &jid)
+{
+	wire::SetActiveChat m;
+	m.jid = jid;
+	Send(m);
+}
+
+void ControlClient::FetchHistory(const std::string &jid)
+{
+	wire::FetchHistory m;
+	m.jid = jid;
+	Send(m);
+}
+
+void ControlClient::DownloadMedia(int64_t msgId)
+{
+	wire::DownloadMedia m;
+	m.msgId = msgId;
+	Send(m);
+}
+
+void ControlClient::Thumbnail(int64_t msgId)
+{
+	wire::Thumbnail m;
+	m.msgId = msgId;
+	Send(m);
+}
+
+int ControlClient::SubscribeThumb(std::function<void(int64_t, const std::string &)> fn)
+{
+	return Add(_thumbSubscribers, fn);
+}
+
+void ControlClient::UnsubscribeThumb(int id)
+{
+	Remove(_thumbSubscribers, id);
+}
+
+int ControlClient::SubscribeProgress(std::function<void(int64_t, int64_t, int64_t)> fn)
+{
+	return Add(_progressSubscribers, fn);
+}
+
+void ControlClient::UnsubscribeProgress(int id)
+{
+	Remove(_progressSubscribers, id);
+}
+
+int ControlClient::SubscribePresence(std::function<void(const wire::Presence &)> fn)
+{
+	return Add(_presenceSubscribers, fn);
+}
+
+void ControlClient::UnsubscribePresence(int id)
+{
+	Remove(_presenceSubscribers, id);
+}
+
 void ControlClient::Request(const std::string &frame, uint32_t reqId, std::function<void(const wire::Reply &)> done)
 {
 	_pending[reqId] = done;
@@ -237,6 +330,43 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			for (size_t i = 0; i < subscribers.size(); ++i)
 			{
 				subscribers[i].second(changed.seq, changed.chats);
+			}
+			break;
+		}
+	case wire::Type::ThumbData:
+		{
+			wire::ThumbData thumb;
+			wire::decode(frame.body, thumb);
+			// Copies, as above: a subscriber may unsubscribe from inside.
+			std::vector<std::pair<int, std::function<void(int64_t, const std::string &)> > > subscribers =
+				_thumbSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(thumb.msgId, thumb.jpeg);
+			}
+			break;
+		}
+	case wire::Type::Progress:
+		{
+			wire::Progress progress;
+			wire::decode(frame.body, progress);
+			std::vector<std::pair<int, std::function<void(int64_t, int64_t, int64_t)> > > subscribers =
+				_progressSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(progress.msgId, progress.done, progress.total);
+			}
+			break;
+		}
+	case wire::Type::Presence:
+		{
+			wire::Presence presence;
+			wire::decode(frame.body, presence);
+			std::vector<std::pair<int, std::function<void(const wire::Presence &)> > > subscribers =
+				_presenceSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(presence);
 			}
 			break;
 		}
