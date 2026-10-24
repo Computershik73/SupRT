@@ -33,6 +33,33 @@ ChatTimeStyle chatTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
     return ChatTimeStyle::FullDate;
 }
 
+BubbleTimeStyle bubbleTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
+{
+    BubbleTimeStyle s;
+    s.date = chatTimeStyle(tsMs, nowMs, utcOffsetMs);
+    s.withTime = s.date != ChatTimeStyle::None && s.date != ChatTimeStyle::Time;
+    return s;
+}
+
+LastSeenStyle lastSeenStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
+{
+    LastSeenStyle s;
+    s.day = LastSeenDay::Other;
+    s.date = chatTimeStyle(tsMs, nowMs, utcOffsetMs);
+    s.withTime = s.date == ChatTimeStyle::Weekday || s.date == ChatTimeStyle::ShortDate;
+    const int64_t span = nowMs > tsMs ? nowMs - tsMs : tsMs - nowMs;
+    if (tsMs > 0 && span < 2 * kDay)
+    {
+        // WhatsApp compared DayOfYear (wrong across New Year); local days here.
+        const int64_t days = localDay(nowMs, utcOffsetMs) - localDay(tsMs, utcOffsetMs);
+        if (days == 0)
+            s.day = LastSeenDay::Today;
+        else if (days == 1)
+            s.day = LastSeenDay::Yesterday;
+    }
+    return s;
+}
+
 int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs)
 {
     return (localDay(nowMs, utcOffsetMs) + 1) * kDay - utcOffsetMs - nowMs;

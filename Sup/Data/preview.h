@@ -42,4 +42,8 @@ Preview previewOf(const ChatRow &r);
 // "m:ss", "h:mm:ss" from an hour on (DateTimeUtils.FormatDuration); "" when < 0.
 std::string formatDuration(int seconds);
 
+// Utils.FileSizeFormatter 2.16: "512 bytes", "1.5 KB" (one decimal below 10,
+// two below 1), "12 MB", "1.5 GB"; "" for none. decimalPoint: the language's.
+std::string formatFileSize(int64_t bytes, char decimalPoint = '.');
+
 }} // namespace sup::data

@@ -68,6 +68,29 @@ String^ Localizer::GetPlural(String^ key, int64_t n) const
 	return ref new String(form.c_str(), static_cast<unsigned>(form.size()));
 }
 
+String^ Localizer::Format(String^ key, String^ a0, String^ a1) const
+{
+	// Both places found in the resource first: an argument holding "{1}"
+	// (someone's name) is not filled in again.
+	std::wstring text = Get(key)->Data();
+	size_t at0 = a0 != nullptr ? text.find(L"{0}") : std::wstring::npos;
+	size_t at1 = a1 != nullptr ? text.find(L"{1}") : std::wstring::npos;
+	if (at1 != std::wstring::npos && (at0 == std::wstring::npos || at1 > at0))
+	{
+		text.replace(at1, 3, a1->Data(), a1->Length());
+		at1 = std::wstring::npos;
+	}
+	if (at0 != std::wstring::npos)
+	{
+		text.replace(at0, 3, a0->Data(), a0->Length());
+	}
+	if (at1 != std::wstring::npos)
+	{
+		text.replace(at1, 3, a1->Data(), a1->Length());
+	}
+	return ref new String(text.c_str(), static_cast<unsigned>(text.size()));
+}
+
 String^ Localizer::GetLower(String^ key) const
 {
 	String^ value = Get(key);

@@ -39,6 +39,10 @@ namespace Sup
 			// pick for n in the language of the moment, {0} replaced by n
 			// (Data/plurals, Plurals.GetString).
 			Platform::String^ GetPlural(Platform::String^ key, int64_t n) const;
+			// The string with {0} and {1} replaced (WhatsApp's string.Format of
+			// its resources, Bidi.Format without the direction marks: no RTL
+			// language here, main spec §8.7).
+			Platform::String^ Format(Platform::String^ key, Platform::String^ a0, Platform::String^ a1 = nullptr) const;
 			Platform::String^ Language() const { return _language; }
 
 			// fn runs after every SetLanguage, once Loc.Key strings are switched;

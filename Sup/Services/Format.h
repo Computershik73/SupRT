@@ -1,6 +1,7 @@
 //
 // Format.h
-// Times as the chat list shows them (spec §8.7, §9): which kind of time is
+// Times as the chat list, a bubble's footer and "last seen" show them (spec
+// §8.7, §9, UI §6.2): which kind of time is
 // WhatsApp's rule (Data/chattime, host-tested); the words are the system's
 // DateTimeFormatter in the interface language, so "Mon" and "22.10" read as
 // the phone reads them in that language, and the local time zone is the
@@ -14,6 +15,7 @@
 
 #include <stdint.h>
 
+#include "Data\chattime.h"
 #include "Services\Localizer.h"
 
 namespace Sup
@@ -27,6 +29,13 @@ namespace Sup
 
 			// "12:34", "Mon", "22.10", "22.10.2026"; "" for no time (tsMs <= 0).
 			Platform::String^ ChatTime(int64_t tsMs);
+			// A bubble's footer (FormatCompact, TimeDisplay.Always): "12:34",
+			// "Mon 12:34", "22.10 12:34", "22.10.2026 12:34".
+			Platform::String^ BubbleTime(int64_t tsMs);
+			// Presence's "last seen ..." words without the "last seen": "today at
+			// 12:34", "yesterday at 9:05", "Mon 12:34", "22.10.2026"
+			// (FormatLastSeen); "" when unknown (0).
+			Platform::String^ LastSeen(int64_t unixSeconds);
 
 			// Now, ms since the epoch (UTC), and the local zone's offset from
 			// UTC now (positive east), in ms.
@@ -38,6 +47,7 @@ namespace Sup
 			Format &operator=(const Format &);
 
 			void Prepare();
+			Platform::String^ DateOf(sup::data::ChatTimeStyle style, int64_t tsMs);
 
 			Services::Localizer &_localizer;
 			Platform::String^ _language;  // of the formatters below

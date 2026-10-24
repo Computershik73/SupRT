@@ -72,11 +72,11 @@ void Format::Prepare()
 
 String^ Format::ChatTime(int64_t tsMs)
 {
-	const ChatTimeStyle style = chatTimeStyle(tsMs, NowMs(), UtcOffsetMs());
-	if (style == ChatTimeStyle::None)
-	{
-		return L"";
-	}
+	return DateOf(chatTimeStyle(tsMs, NowMs(), UtcOffsetMs()), tsMs);
+}
+
+String^ Format::DateOf(ChatTimeStyle style, int64_t tsMs)
+{
 	Prepare();
 	DateTime when;
 	when.UniversalTime = tsMs * 10000 + kUnixEpochTicks;
@@ -85,6 +85,31 @@ String^ Format::ChatTime(int64_t tsMs)
 	case ChatTimeStyle::Time: return _time->Format(when);
 	case ChatTimeStyle::Weekday: return _weekday->Format(when);
 	case ChatTimeStyle::ShortDate: return _shortDate->Format(when);
-	default: return _fullDate->Format(when);
+	case ChatTimeStyle::FullDate: return _fullDate->Format(when);
+	default: return L"";
 	}
+}
+
+String^ Format::BubbleTime(int64_t tsMs)
+{
+	const BubbleTimeStyle style = bubbleTimeStyle(tsMs, NowMs(), UtcOffsetMs());
+	String^ date = DateOf(style.date, tsMs);
+	return style.withTime ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
+}
+
+String^ Format::LastSeen(int64_t unixSeconds)
+{
+	if (unixSeconds <= 0)
+	{
+		return L"";
+	}
+	const int64_t tsMs = unixSeconds * 1000;
+	const LastSeenStyle style = lastSeenStyle(tsMs, NowMs(), UtcOffsetMs());
+	if (style.day != LastSeenDay::Other)
+	{
+		return _localizer.Format(L"TimeFormatWithAt", _localizer.Get(style.day == LastSeenDay::Today ? L"Today"
+			: L"Yesterday"), DateOf(ChatTimeStyle::Time, tsMs));
+	}
+	String^ date = DateOf(style.date, tsMs);
+	return style.withTime ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
 }

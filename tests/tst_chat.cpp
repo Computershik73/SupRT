@@ -11,8 +11,10 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/chattime.h"
 #include "Data/emoji.h"
 #include "Data/messagewindow.h"
+#include "Data/preview.h"
 #include "Data/richtext.h"
 
 using namespace sup::data;
@@ -485,4 +487,61 @@ TEST(RichText, LongWordNoBackTracking)
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
     EXPECT_LT(ms, 50);
     EXPECT_EQ(r.text.size(), text.size());
+}
+
+// ---- a bubble's time, last seen, file sizes --------------------------------
+
+namespace {
+
+const int64_t kHourMs = 3600 * 1000;
+const int64_t kDayMs = 24 * kHourMs;
+// 2026-10-24 12:00 UTC, in a zone 3 hours east.
+const int64_t kNow = 1792843200000LL;
+const int64_t kOffset = 3 * kHourMs;
+
+} // namespace
+
+TEST(BubbleTime, SameDayIsTime)
+{
+    const BubbleTimeStyle s = bubbleTimeStyle(kNow - 5 * kHourMs, kNow, kOffset);
+    EXPECT_EQ(s.date, ChatTimeStyle::Time);
+    EXPECT_FALSE(s.withTime);
+}
+
+TEST(BubbleTime, OlderAddsTime)
+{
+    BubbleTimeStyle s = bubbleTimeStyle(kNow - 3 * kDayMs, kNow, kOffset);
+    EXPECT_EQ(s.date, ChatTimeStyle::Weekday);
+    EXPECT_TRUE(s.withTime);
+    s = bubbleTimeStyle(kNow - 20 * kDayMs, kNow, kOffset);
+    EXPECT_EQ(s.date, ChatTimeStyle::ShortDate);
+    EXPECT_TRUE(s.withTime);
+    s = bubbleTimeStyle(kNow - 40 * kDayMs, kNow, kOffset);
+    EXPECT_EQ(s.date, ChatTimeStyle::FullDate);
+    EXPECT_TRUE(s.withTime);
+}
+
+TEST(LastSeen, TodayYesterdayThenDates)
+{
+    // local now 15:00: 16 hours ago is yesterday 23:00, 14 hours ago today 01:00
+    EXPECT_EQ(lastSeenStyle(kNow - 14 * kHourMs, kNow, kOffset).day, LastSeenDay::Today);
+    EXPECT_EQ(lastSeenStyle(kNow - 16 * kHourMs, kNow, kOffset).day, LastSeenDay::Yesterday);
+    const LastSeenStyle week = lastSeenStyle(kNow - 3 * kDayMs, kNow, kOffset);
+    EXPECT_EQ(week.day, LastSeenDay::Other);
+    EXPECT_EQ(week.date, ChatTimeStyle::Weekday);
+    EXPECT_TRUE(week.withTime);
+    const LastSeenStyle old = lastSeenStyle(kNow - 40 * kDayMs, kNow, kOffset);
+    EXPECT_EQ(old.date, ChatTimeStyle::FullDate);
+    EXPECT_FALSE(old.withTime);  // SameMonthOnly
+}
+
+TEST(FileSize, Units)
+{
+    EXPECT_EQ(formatFileSize(0), "");
+    EXPECT_EQ(formatFileSize(512), "512 bytes");
+    EXPECT_EQ(formatFileSize(1536), "1.5 KB");
+    EXPECT_EQ(formatFileSize(1536, ','), "1,5 KB");
+    EXPECT_EQ(formatFileSize(300 * 1024), "300 KB");
+    EXPECT_EQ(formatFileSize(12LL * 1024 * 1024), "12 MB");
+    EXPECT_EQ(formatFileSize(3LL * 1024 * 1024 * 1024 / 2), "1.5 GB");
 }

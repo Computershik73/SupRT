@@ -19,6 +19,28 @@ enum class ChatTimeStyle { None, Time, Weekday, ShortDate, FullDate };
 // now (positive east of Greenwich), which says where local days begin.
 ChatTimeStyle chatTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
 
+// A bubble's time - DateTimeUtils.FormatCompact(t, TimeDisplay.Always) of
+// its footer (2.16 has no day separators, spec UI §6.2): the same choice as
+// the list's, and the time after any date ("Mon 12:34").
+struct BubbleTimeStyle
+{
+    ChatTimeStyle date;
+    bool withTime;  // a time after the date
+};
+BubbleTimeStyle bubbleTimeStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
+
+// "last seen ..." - DateTimeUtils.FormatLastSeen: today / yesterday at a time
+// (within two days, by local day), else the list's choice with the time up
+// to a month back (TimeDisplay.SameMonthOnly).
+enum class LastSeenDay { Other, Today, Yesterday };
+struct LastSeenStyle
+{
+    LastSeenDay day;
+    ChatTimeStyle date;  // LastSeenDay::Other
+    bool withTime;
+};
+LastSeenStyle lastSeenStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
+
 // ms from nowMs to the next local midnight (a full day when it is midnight):
 // when "today" ends and the list's times must be made again.
 int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs);

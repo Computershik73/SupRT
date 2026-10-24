@@ -1,5 +1,8 @@
 #include "Data/preview.h"
 
+#include <iomanip>
+#include <sstream>
+
 namespace sup { namespace data {
 
 namespace {
@@ -98,6 +101,30 @@ Preview previewOf(const ChatRow &r)
     case MsgType::Other: break;
     }
     return make("UnsupportedMessage", std::string(), PreviewIcon::None);
+}
+
+std::string formatFileSize(int64_t bytes, char decimalPoint)
+{
+    if (bytes <= 0)
+        return std::string();
+    if (bytes < 1024)
+        return std::to_string(bytes) + " bytes";
+    const char *const units[] = {"KB", "MB", "GB"};
+    double amount = bytes / 1024.0;
+    int unit = 0;
+    while (amount >= 1024.0 && unit < 2)
+    {
+        amount /= 1024.0;
+        ++unit;
+    }
+    // A stream in the classic locale (MSVC 2013 has no snprintf): "1.5".
+    std::ostringstream text;
+    text << std::fixed << std::setprecision(amount < 1.0 ? 2 : amount < 10.0 ? 1 : 0) << amount << ' ' << units[unit];
+    std::string out = text.str();
+    const size_t dot = out.find('.');
+    if (dot != std::string::npos)
+        out[dot] = decimalPoint;
+    return out;
 }
 
 }} // namespace sup::data
