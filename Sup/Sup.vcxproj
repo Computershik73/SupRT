@@ -183,6 +183,7 @@
     <ClInclude Include="Data\chatlistmerge.h" />
     <ClInclude Include="Data\queries.h" />
     <ClInclude Include="Data\reader.h" />
+    <ClInclude Include="Data\messagewindow.h" />
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
     <ClInclude Include="ViewModels\ChatListModel.h" />
@@ -500,6 +501,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\reloadgate.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\messagewindow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
