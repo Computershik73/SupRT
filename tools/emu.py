@@ -11,7 +11,12 @@ Everything here was found the hard way while running Sup on the emulators
 - The desktop is read with BitBlt from the screen after the window is brought
   to the front: PrintWindow of XDE gives a white picture.
 - A tap or a hold is the mouse (SetCursorPos + mouse_event down/up); a long
-  mouse press is the phone's Holding on the main page.
+  mouse press is the phone's Holding on the main page. Inside a ListView over
+  a ScrollViewer (the chat's message list) XDE holds a synthesized press back
+  until the release - mouse_event, SendInput and InjectTouchInput alike, with
+  or without moves (2026-10-24: PointerPoint timestamps of press and release
+  equal) - so a hold there needs a person's hand on the emulator (a real mouse
+  press arrives at once) or a phone.
 - Mouse MOVES never reach the phone (neither SetCursorPos nor mouse_event
   MOVE while a button is down): drags, flicks and scrolls are real touch
   input (InjectTouchInput), with a 1 px jitter while held still - XDE passes
