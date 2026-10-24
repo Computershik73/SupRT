@@ -34,6 +34,10 @@ public:
     ~Stmt() { sqlite3_finalize(_s); }
 
     void bind(int i, int64_t v) { check(_db, sqlite3_bind_int64(_s, i, v)); }
+    void bind(int i, const std::string &v)
+    {
+        check(_db, sqlite3_bind_text(_s, i, v.data(), static_cast<int>(v.size()), SQLITE_TRANSIENT));
+    }
     bool step()
     {
         const int rc = sqlite3_step(_s);
@@ -46,6 +50,11 @@ public:
     {
         const unsigned char *t = sqlite3_column_text(_s, col);
         return t ? std::string(reinterpret_cast<const char *>(t), sqlite3_column_bytes(_s, col)) : std::string();
+    }
+    std::string blob(int col) const
+    {
+        const void *b = sqlite3_column_blob(_s, col);
+        return b ? std::string(static_cast<const char *>(b), sqlite3_column_bytes(_s, col)) : std::string();
     }
 
 private:
@@ -96,6 +105,83 @@ private:
 
     sqlite3 *_db;
 };
+
+// Sup's kMsgColumns (sup/src/client/queries.cpp), on the same joins; SupRT
+// adds media.mime (a document's type) and makes no texts here.
+const char *const kMsgColumns =
+    "SELECT m.id, m.text, m.ts, m.from_me, m.status, m.type, m.flags,"
+    " COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), ct.jid,"
+    " COALESCE(md.state, 0), COALESCE(md.path, ''), COALESCE(md.width, 0), COALESCE(md.height, 0),"
+    " COALESCE(md.duration, 0), COALESCE(md.size, 0), md.msg IS NOT NULL, COALESCE(md.mime, ''),"
+    // 17: reactions, grouped, most used first; 18/19: members who read it / members (groups)
+    " (SELECT group_concat(e, '  ') FROM (SELECT CASE WHEN count(*) > 1 THEN emoji || ' ' || count(*) ELSE emoji END e"
+    "  FROM reactions WHERE msg = m.id GROUP BY emoji ORDER BY count(*) DESC, emoji)),"
+    " (SELECT count(*) FROM receipts WHERE msg = m.id AND status >= 4),"
+    " (SELECT count(*) FROM members WHERE chat = m.chat),"
+    " md.waveform,"  // 20
+    // 21..26: the quote of a reply - the quoted message when stored, else what the reply carried
+    " m.quoted_wa_id IS NOT NULL, COALESCE(q.id, 0), COALESCE(q.from_me, 0), COALESCE(m.quoted_text, q.text, ''),"
+    " COALESCE(NULLIF(qc.name, ''), NULLIF(qc.notify, ''), NULLIF(qs.name, ''), NULLIF(qs.notify, ''), ''),"
+    " COALESCE(qc.jid, m.quoted_sender, '')"
+    " FROM messages m LEFT JOIN contacts ct ON ct.id = m.sender LEFT JOIN media md ON md.msg = m.id"
+    " LEFT JOIN messages q ON q.chat = m.chat AND q.wa_id = m.quoted_wa_id LEFT JOIN contacts qc ON qc.id = q.sender"
+    " LEFT JOIN contacts qs ON qs.jid = m.quoted_sender ";
+
+MessageRow msgRow(const Stmt &s, bool group)
+{
+    MessageRow r;
+    r.id = s.i64(0);
+    r.text = s.text(1);
+    r.ts = s.i64(2);
+    r.fromMe = s.i64(3) != 0;
+    r.status = static_cast<MsgStatus>(s.i64(4));
+    r.type = static_cast<MsgType>(s.i64(5));
+    r.flags = static_cast<int>(s.i64(6));
+    if (group && !r.fromMe && !s.isNull(8))
+    {
+        r.senderName = s.text(7);
+        r.senderJid = s.text(8);
+    }
+    r.hasMedia = s.i64(15) != 0;
+    if (r.hasMedia)
+    {
+        r.mediaState = static_cast<MediaState>(s.i64(9));
+        r.mediaPath = s.text(10);
+        r.width = static_cast<int>(s.i64(11));
+        r.height = static_cast<int>(s.i64(12));
+        r.duration = static_cast<int>(s.i64(13));
+        r.size = s.i64(14);
+        r.mime = s.text(16);
+        r.waveform = s.blob(20);
+    }
+    r.reactions = s.text(17);
+    // A group's "read" (the server's) means someone read it: shown when all did (Sup).
+    const int64_t readers = s.i64(18), members = s.i64(19);
+    if (group && r.fromMe && r.status >= MsgStatus::Read && members > 1 && readers < members - 1)
+        r.status = MsgStatus::Delivered;
+    r.hasQuote = s.i64(21) != 0;
+    if (r.hasQuote)
+    {
+        r.quotedId = s.i64(22);
+        r.quotedFromMe = s.i64(23) != 0;
+        r.quotedText = s.text(24);
+        r.quotedSenderName = s.text(25);
+        r.quotedSenderJid = s.text(26);
+    }
+    return r;
+}
+
+// The chat's id and kind into r; false when there is none.
+bool chatOf(sqlite3 *db, const std::string &jid, MessagesResult *r)
+{
+    Stmt s(db, "SELECT id, kind FROM chats WHERE jid = ?1");
+    s.bind(1, jid);
+    if (!s.step())
+        return false;
+    r->chatId = s.i64(0);
+    r->kind = static_cast<ChatKind>(s.i64(1));
+    return true;
+}
 
 } // namespace
 
@@ -232,6 +318,139 @@ bool readContacts(sqlite3 *db, int64_t knownEpoch, int64_t knownSeq, ContactsRes
         out->epoch = r.epoch;
         out->seq = r.seq;
         out->changed = r.changed;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t beforeId, int limit,
+                  MessagesResult *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        MessagesResult r;
+        r.seq = snap.seq;
+        r.epoch = snap.epoch;
+        if (chatOf(db, jid, &r))
+        {
+            std::string sql = std::string(kMsgColumns) + "WHERE m.chat = ?1 AND (m.flags & 1) = 0";
+            if (beforeTs >= 0)
+                sql += " AND (m.ts < ?3 OR (m.ts = ?3 AND m.id < ?4))";
+            sql += " ORDER BY m.ts DESC, m.id DESC LIMIT ?2";
+            Stmt s(db, sql);
+            s.bind(1, r.chatId);
+            s.bind(2, static_cast<int64_t>(limit));
+            if (beforeTs >= 0)
+            {
+                s.bind(3, beforeTs);
+                s.bind(4, beforeId);
+            }
+            const bool group = r.kind == ChatKind::Group;
+            while (s.step())
+                r.rows.push_back(msgRow(s, group));
+            std::reverse(r.rows.begin(), r.rows.end());
+        }
+        r.reachedStart = static_cast<int>(r.rows.size()) < limit;
+        out->rows.swap(r.rows);
+        out->seq = r.seq;
+        out->epoch = r.epoch;
+        out->chatId = r.chatId;
+        out->kind = r.kind;
+        out->reachedStart = r.reachedStart;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,
+                         std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        MessagesResult r;
+        r.seq = snap.seq;
+        r.epoch = snap.epoch;
+        if (chatOf(db, jid, &r))
+        {
+            Stmt s(db, std::string(kMsgColumns) + "WHERE m.chat = ?1 AND m.seq > ?2 ORDER BY m.ts, m.id");
+            s.bind(1, r.chatId);
+            s.bind(2, sinceSeq);
+            const bool group = r.kind == ChatKind::Group;
+            while (s.step())
+                r.rows.push_back(msgRow(s, group));
+        }
+        out->rows.swap(r.rows);
+        out->seq = r.seq;
+        out->epoch = r.epoch;
+        out->chatId = r.chatId;
+        out->kind = r.kind;
+        out->reachedStart = false;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, ChatHeader *out,
+                    std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        ChatHeader h;
+        Stmt c(db, "SELECT c.id, c.kind,"
+                   " COALESCE(NULLIF(ct.name, ''), NULLIF(c.name, ''), NULLIF(ct.notify, ''), ''),"
+                   " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL"
+                   " FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid WHERE c.jid = ?1");
+        c.bind(1, jid);
+        if (c.step())
+        {
+            h.chatId = c.i64(0);
+            h.kind = static_cast<ChatKind>(c.i64(1));
+            h.title = c.text(2);
+            if (h.title.empty())
+                h.title = phoneTitle(jid);
+            h.avatarPath = c.text(3);
+            h.avatarKnown = c.i64(4) != 0;
+        }
+        if (h.chatId != 0 && h.kind == ChatKind::Group)
+        {
+            Stmt m(db, "SELECT COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), ct.jid"
+                       " FROM members mb JOIN contacts ct ON ct.id = mb.contact WHERE mb.chat = ?1");
+            m.bind(1, h.chatId);
+            bool any = false, us = false;
+            while (m.step())
+            {
+                any = true;
+                const std::string memberJid = m.text(1);
+                if (!me.empty() && memberJid == me)
+                {
+                    us = true;
+                    continue;
+                }
+                const std::string name = m.text(0);
+                h.members.push_back(name.empty() ? phoneTitle(memberJid) : name);
+            }
+            // Unknown members (none stored yet) or an unknown `me`: not read-only.
+            h.member = !any || me.empty() || us;
+            std::sort(h.members.begin(), h.members.end());
+            if (h.members.size() > 8)
+                h.members.resize(8);
+        }
+        *out = h;
         return true;
     }
     catch (const Failure &f)

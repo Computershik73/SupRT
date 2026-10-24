@@ -27,6 +27,9 @@ enum class MsgStatus { Error = 0, Pending = 1, ServerAck = 2, Delivered = 3, Rea
 // messages.flags bits.
 enum MsgFlag { kHidden = 1, kEdited = 2, kRevoked = 4, kGif = 8 };
 
+// media.state: the core's download (or our upload's file) of a media message.
+enum class MediaState { None = 0, Loading = 1, Done = 2, Failed = 3 };
+
 struct ChatRow
 {
     int64_t id = 0;
@@ -55,6 +58,59 @@ struct ContactRow
     int64_t id = 0;
     std::string jid;
     std::string name;
+};
+
+// One message of a chat as sup.db has it (Sup's MsgRow, without the texts made
+// for the screen: those are the UI's, in the language of the moment).
+struct MessageRow
+{
+    int64_t id = 0;
+    int64_t ts = 0;             // ms
+    bool fromMe = false;
+    MsgStatus status = MsgStatus::Error;  // a group's "read" only once all others read it (Sup)
+    MsgType type = MsgType::Text;
+    int flags = 0;              // MsgFlag
+    std::string text;           // as stored: the text, a caption, a file's or place's or contact's name
+    std::string senderJid;      // someone else's message in a group; "" otherwise
+    std::string senderName;     // their name or push name; "" -> phoneTitle(senderJid)
+    bool hasMedia = false;      // a media row exists
+    MediaState mediaState = MediaState::None;
+    std::string mediaPath;      // the file, as the core wrote it (UTF-8); "" not here
+    std::string mime;
+    int width = 0;
+    int height = 0;
+    int duration = 0;           // seconds
+    int64_t size = 0;           // bytes
+    std::string waveform;       // voice: 0..100 levels, one per byte
+    std::string reactions;      // grouped, most used first: "👍 2  ❤"; "" none
+    bool hasQuote = false;      // a reply
+    int64_t quotedId = 0;       // the quoted message when stored; 0 otherwise
+    bool quotedFromMe = false;
+    std::string quotedText;
+    std::string quotedSenderJid;
+    std::string quotedSenderName;  // "" -> phoneTitle(quotedSenderJid), or ours/unknown
+};
+
+struct MessagesResult
+{
+    int64_t seq = 0;
+    int64_t epoch = 0;
+    int64_t chatId = 0;         // 0: no such chat
+    ChatKind kind = ChatKind::User;
+    bool reachedStart = false;  // nothing older is stored
+    std::vector<MessageRow> rows;  // oldest first
+};
+
+// What a chat page shows above its messages.
+struct ChatHeader
+{
+    int64_t chatId = 0;         // 0: no such chat
+    ChatKind kind = ChatKind::User;
+    std::string title;          // as ChatRow.title
+    std::string avatarPath;
+    bool avatarKnown = false;
+    std::vector<std::string> members;  // a group's, without us: names (or numbers) by name, at most 8
+    bool member = true;         // false: a group whose known members lack us (we cannot write)
 };
 
 struct ChatsResult
