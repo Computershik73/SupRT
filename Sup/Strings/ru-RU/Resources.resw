@@ -5943,4 +5943,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupChannelReadOnly" xml:space="preserve">
     <value>В этот канал нельзя писать.</value>
   </data>
+  <data name="SupEdited" xml:space="preserve">
+    <value>изм.</value>
+  </data>
 </root>

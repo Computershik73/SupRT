@@ -28,6 +28,7 @@
 #include <string>
 
 #include "Data\bubblelayout.h"
+#include "Data\richtext.h"
 #include "Data\rows.h"
 
 namespace Sup
@@ -85,6 +86,9 @@ namespace Sup
 			bool ThumbAsked() const { return _thumbAsked; }
 			void MarkThumbAsked() { _thumbAsked = true; }
 			void SetProgress(double progress);
+			// Text with WhatsApp's markers and links (Data/richtext), made once
+			// per row, when a bubble first shows it.
+			const sup::data::RichText &Rich();
 
 		private:
 			bool MakeTexts();
@@ -104,6 +108,8 @@ namespace Sup
 			double _progress;
 			std::string _thumb;
 			bool _thumbAsked;
+			sup::data::RichText _rich;
+			bool _richMade;
 		};
 	}
 }

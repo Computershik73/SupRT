@@ -233,6 +233,12 @@
     <ClInclude Include="Pages\ChatPage.xaml.h">
       <DependentUpon>ChatPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Controls\MessageBubble.h" />
+    <ClInclude Include="Controls\MessageFooter.h" />
+    <ClInclude Include="Controls\Messages\RichParagraph.h" />
+    <ClInclude Include="Controls\Messages\TextMessageView.h" />
+    <ClInclude Include="Controls\Messages\LargeEmojiMessageView.h" />
+    <ClInclude Include="Controls\Messages\UnreadDividerView.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -249,6 +255,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Themes\WhatsApp.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Messages.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SetupPage.xaml">
@@ -327,6 +336,7 @@
     <Image Include="Assets\Wa\newgroup.png" />
     <Image Include="Assets\Wa\search.png" />
     <Image Include="Assets\Wa\title-msg.scale-240.png" />
+    <Image Include="Assets\Wa\unread-arrow.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -553,6 +563,12 @@
     <ClCompile Include="Pages\ChatPage.xaml.cpp">
       <DependentUpon>ChatPage.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="Controls\MessageBubble.cpp" />
+    <ClCompile Include="Controls\MessageFooter.cpp" />
+    <ClCompile Include="Controls\Messages\RichParagraph.cpp" />
+    <ClCompile Include="Controls\Messages\TextMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\LargeEmojiMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\UnreadDividerView.cpp" />
   </ItemGroup>
 
   <ItemGroup>

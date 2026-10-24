@@ -36,7 +36,7 @@
         </ListView.ItemsPanel>
         <ListView.ItemTemplate>
             <DataTemplate>
-                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="19.2,4.8" FontSize="18.14"/>
+                <c:MessageBubble Item="{Binding}"/>
             </DataTemplate>
         </ListView.ItemTemplate>
         <ListView.Footer>

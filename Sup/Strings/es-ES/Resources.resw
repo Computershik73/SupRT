@@ -5943,4 +5943,7 @@ Obtenla gratis en {0}</value>
   <data name="SupChannelReadOnly" xml:space="preserve">
     <value>No puedes enviar mensajes a este canal.</value>
   </data>
+  <data name="SupEdited" xml:space="preserve">
+    <value>editado</value>
+  </data>
 </root>

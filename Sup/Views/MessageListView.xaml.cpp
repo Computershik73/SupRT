@@ -165,7 +165,9 @@ void MessageListView::OnHeld(UIElement^ source)
 		return;
 	}
 	auto item = dynamic_cast<MessageItem^>(List->ItemFromContainer(container));
-	auto bubble = dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot);
+	// The bubble itself, not its row: the menu stands at it.
+	auto row = dynamic_cast<Sup::Controls::MessageBubble^>(container->ContentTemplateRoot);
+	FrameworkElement^ bubble = row != nullptr ? row->BubblePart() : nullptr;
 	if (item != nullptr && !item->IsDivider() && bubble != nullptr)
 	{
 		Held(item, bubble);

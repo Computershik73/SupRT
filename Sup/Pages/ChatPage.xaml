@@ -36,11 +36,11 @@
              RichTextBox's padding); the subtitle 20 -> 16, margins 0,-4,0,2
              -> 0,-3.2,0,1.6. -->
         <StackPanel x:Name="TopBanner" Margin="19.2,0,19.2,0" Background="Transparent">
-            <TextBlock x:Name="ChatTitle" FontFamily="Segoe WP" FontWeight="Medium"
+            <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
                        FontSize="{ThemeResource TextStyleLargeFontSize}" Margin="0,3.2,0,0"
                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                        ContinuumNavigationTransitionInfo.IsEntranceElement="True"/>
-            <TextBlock x:Name="ChatSubtitle" FontFamily="Segoe WP" FontSize="16" Margin="0,-3.2,0,1.6"
+            <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16" Margin="0,-3.2,0,1.6"
                        Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis"/>
         </StackPanel>

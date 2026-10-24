@@ -1,0 +1,142 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- The chat's bubbles (spec UI §6): WhatsApp 2.16's MessageBubbleContainer,
+         MessageBubble, MessageFooterPanel and its MessageViewPanels, which it
+         built in code, as templates here - its numbers x 0.8 (spec UI §3.1),
+         code fills the parts. Apart from Themes/WhatsApp.xaml (spec UI §15:
+         split when it grows); merged after it, so the Wa* keys are seen. -->
+
+    <!-- UnreadDividerViewModel on the dark theme: a band of white at 38/255
+         and text 153,153,153 - constant here, as the theme is. -->
+    <SolidColorBrush x:Key="WaDividerBrush" Color="#26FFFFFF"/>
+    <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF999999"/>
+
+    <!-- MessageBubbleContainer + MessageBubble: columns 24 (none in a
+         selectable list: the phone's ListViewItem draws the check box and
+         moves the content itself) / 0.25* / 0.5* / 0.25* / 24 - an incoming
+         bubble takes columns 1-2 (the left 75 %), ours 2-3, the divider all
+         five (code sets which). Rows: the incoming tail, the author, the
+         content and footer, our tail; under them the reactions (Sup's, spec
+         UI §7). The tail: (0,0) (0,12) (18,12) with 12 at its sides, turned
+         180° under ours. The background spans the author and the content. -->
+    <Style TargetType="c:MessageBubble">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MessageBubble">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="19.2"/>
+                            <ColumnDefinition Width="0.25*"/>
+                            <ColumnDefinition Width="0.5*"/>
+                            <ColumnDefinition Width="0.25*"/>
+                            <ColumnDefinition Width="19.2"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="PART_Bubble" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 14.4,9.6" Margin="9.6,0" HorizontalAlignment="Left"
+                                     RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
+                                <Polygon.RenderTransform>
+                                    <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
+                                </Polygon.RenderTransform>
+                            </Polygon>
+                            <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="2" Fill="{ThemeResource PhoneAccentBrush}"/>
+                            <!-- The author: SmallTextFontSize 18.667 -> 14.93,
+                                 MetadataBrush, margins 12-12,4,0,4 x 0.8 (its -12
+                                 made up for its RichTextBox's padding). -->
+                            <TextBlock x:Name="PART_Author" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                       FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
+                                       Margin="9.6,3.2,9.6,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       HorizontalAlignment="Left" Visibility="Collapsed"/>
+                            <Border x:Name="PART_Content" Grid.Row="2" Margin="9.6"/>
+                            <!-- FooterMargin 0,0,6,6 x 0.8. -->
+                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="2" Margin="0,0,4.8,4.8"
+                                             HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
+                            <TextBlock x:Name="PART_Reactions" Grid.Row="4" FontFamily="{StaticResource WaTextFontFamily}"
+                                       FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
+                                       HorizontalAlignment="Left" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- MessageFooterPanel: "edited" (Sup's), the time (SmallTextFontSize,
+         MetadataBrush) and our status icon 25x18 -> 20x14.4 with 6,0,0,3 ->
+         4.8,0,0,2.4 - WhatsApp's white PNGs as they are, the read ones blue. -->
+    <Style TargetType="c:MessageFooter">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MessageFooter">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="PART_Edited" FontSize="{StaticResource WaFontSizeSmall}"
+                                   Foreground="{StaticResource WaMetadataBrush}" Margin="0,0,4.8,0"
+                                   VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Time" FontSize="{StaticResource WaFontSizeSmall}"
+                                   Foreground="{StaticResource WaMetadataBrush}" VerticalAlignment="Bottom"/>
+                        <Image x:Name="PART_Status" Width="20" Height="14.4" Margin="4.8,0,0,2.4" Stretch="UniformToFill"
+                               VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- TextMessageViewPanel: the text white, wrapped, at the chat's text size
+         (Settings "font size", PhoneFontSizeMedium 22.667 -> 18.14 by
+         default), 4 x 0.8 below the author or the bubble's edge (-2 x 0.8
+         under an author: code's). Its runs are code's: markers, links, emoji
+         pieces in their own font, and at its end the footer's room. -->
+    <Style TargetType="c:TextMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:TextMessageView">
+                    <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="{ThemeResource TextStyleLargeFontSize}" Foreground="White"
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,3.2,0,0"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- LargeEmojiMessageViewPanel: one to three emoji at 128 -> 102.4, no
+         bubble; the footer's room after them as in a text. -->
+    <Style TargetType="c:LargeEmojiMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:LargeEmojiMessageView">
+                    <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaEmojiFontFamily}" FontSize="102.4"
+                                   Foreground="White" TextWrapping="Wrap" IsTextSelectionEnabled="False"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- UnreadDividerViewPanel: the whole width, the arrow 26.4x16 -> 21.12x12.8
+         at the left, the count centred, 24 -> 19.2. -->
+    <Style TargetType="c:UnreadDividerView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:UnreadDividerView">
+                    <Grid>
+                        <Image Source="ms-appx:///Assets/Wa/unread-arrow.png" Width="21.12" Height="12.8"
+                               Stretch="UniformToFill" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PART_Text" FontSize="19.2" Foreground="{StaticResource WaDividerTextBrush}"
+                                   HorizontalAlignment="Center" TextWrapping="NoWrap"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

@@ -13,6 +13,7 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Sup.xaml"/>
                 <ResourceDictionary Source="Themes/WhatsApp.xaml"/>
+                <ResourceDictionary Source="Themes/Messages.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

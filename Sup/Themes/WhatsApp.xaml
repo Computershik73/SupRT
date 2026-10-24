@@ -18,6 +18,15 @@
          ExtraExtraLarge 72 -> PivotHeaderItemFontSize 57. Only Small has no
          key of its own. -->
 
+    <!-- The packaged COLR emoji font (spec UI §6.8): every text people wrote
+         (names, previews, bubbles) takes a list - letters from Segoe WP, emoji
+         from ours before the system's fallback, which lacks the newer ones
+         (a chat row showed a box for 🥵); emoji pieces of a bubble take ours
+         alone - Segoe WP has "1" and would break 1️⃣. -->
+    <FontFamily x:Key="WaTextFontFamily">Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+    <FontFamily x:Key="WaLightTextFontFamily">Segoe WP SemiLight, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+    <FontFamily x:Key="WaEmojiFontFamily">ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+
     <!-- PhoneFontSizeSmall 18.667 x 0.8. -->
     <x:Double x:Key="WaFontSizeSmall">14.933</x:Double>
 
@@ -174,7 +183,7 @@
                               Background="{StaticResource WaChromeBrush}">
                             <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
                         </Grid>
-                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="Segoe WP SemiLight"
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaLightTextFontFamily}"
                                    FontSize="{ThemeResource TextStyleExtraLargeFontSize}" VerticalAlignment="Center"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </Grid>
@@ -223,7 +232,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Title" FontFamily="Segoe WP SemiLight"
+                                <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaLightTextFontFamily}"
                                            ContinuumNavigationTransitionInfo.IsExitElement="True"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
@@ -254,7 +263,8 @@
                                     <BitmapIcon x:Name="PART_MediaIcon" Width="19.2" Height="19.2"/>
                                     <Image x:Name="PART_MediaImage" Width="13.12" Height="19.2" Stretch="UniformToFill"/>
                                 </Grid>
-                                <TextBlock x:Name="PART_Preview" Grid.Column="2" FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                <TextBlock x:Name="PART_Preview" Grid.Column="2" FontFamily="{StaticResource WaTextFontFamily}"
+                                           FontSize="{ThemeResource TextStyleMediumFontSize}"
                                            Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
                                 <BitmapIcon x:Name="PART_Muted" Grid.Column="3" Width="19.2" Height="19.2" Margin="9.6,1.6,0,-1.6"

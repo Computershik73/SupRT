@@ -30,7 +30,7 @@ namespace
 
 MessageItem::MessageItem()
 	: _kind(MessageKind::Text), _grouped(Grouped::None), _group(false), _text(L""), _author(L""), _time(L""),
-	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false)
+	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false), _richMade(false)
 {
 }
 
@@ -53,6 +53,7 @@ void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool group)
 	_author = group && !row.fromMe ? Who(row.senderName, row.senderJid) : L"";
 	_quoteText = Str(row.quotedText);
 	_reactions = Str(row.reactions);
+	_richMade = false;
 	if (row.mediaState != MediaState::Loading && !(row.fromMe && row.status == MsgStatus::Pending))
 	{
 		_progress = -1;  // neither downloading nor uploading any more (Sup)
@@ -112,10 +113,24 @@ bool MessageItem::MakeTexts()
 	String^ text = _kind == MessageKind::Revoked ? host.Localizer().Get(_row.fromMe ? L"SentDeleted" : L"ReceivedDeleted")
 		: _text;
 	const bool changed = time != _time || quoteAuthor != _quoteAuthor || text != _text;
+	if (text != _text)
+	{
+		_richMade = false;
+	}
 	_text = text;
 	_time = time;
 	_quoteAuthor = quoteAuthor;
 	return changed;
+}
+
+const RichText &MessageItem::Rich()
+{
+	if (!_richMade)
+	{
+		_rich = parseRichText(std::wstring(_text->Data(), _text->Length()));
+		_richMade = true;
+	}
+	return _rich;
 }
 
 void MessageItem::Raise(String^ name)

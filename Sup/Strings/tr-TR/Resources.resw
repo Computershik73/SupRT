@@ -5945,4 +5945,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupChannelReadOnly" xml:space="preserve">
     <value>Bu kanala mesaj gönderemezsiniz.</value>
   </data>
+  <data name="SupEdited" xml:space="preserve">
+    <value>düzenlendi</value>
+  </data>
 </root>
