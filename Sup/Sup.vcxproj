@@ -224,6 +224,8 @@
     <ClInclude Include="Pages\ProbePage.xaml.h">
       <DependentUpon>ProbePage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="ViewModels\MessageItem.h" />
+    <ClInclude Include="ViewModels\MessageModel.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -529,6 +531,8 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
+    <ClCompile Include="ViewModels\MessageItem.cpp" />
+    <ClCompile Include="ViewModels\MessageModel.cpp" />
   </ItemGroup>
 
   <ItemGroup>

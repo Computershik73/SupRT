@@ -40,4 +40,14 @@ struct BubbleLayout
 
 BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group);
 
+// The view inside a bubble (spec UI §6.2, MessageViewPanel.GetViewType 2.16
+// with 2.18's revoked and stickers): by type, "deleted for everyone" first,
+// and a text of one to three emoji alone is LargeEmoji (Data/emoji). Divider
+// is the "N unread" line - no row has it, the UI model makes it.
+enum class MessageKind
+{
+    Text, LargeEmoji, Image, Video, Audio, Voice, Document, Contact, Location, Sticker, Revoked, Unsupported, Divider
+};
+MessageKind messageKind(const MessageRow &r);
+
 }} // namespace sup::data

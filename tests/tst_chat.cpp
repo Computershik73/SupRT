@@ -545,3 +545,39 @@ TEST(FileSize, Units)
     EXPECT_EQ(formatFileSize(12LL * 1024 * 1024), "12 MB");
     EXPECT_EQ(formatFileSize(3LL * 1024 * 1024 * 1024 / 2), "1.5 GB");
 }
+
+// ---- which view a message gets ------------------------------------------------
+
+TEST(MessageKind, ByTypeFlagsAndEmoji)
+{
+    MessageRow r;
+    r.text = "hello";
+    EXPECT_EQ(messageKind(r), MessageKind::Text);
+    r.text = "\xF0\x9F\x98\x80";  // 😀
+    EXPECT_EQ(messageKind(r), MessageKind::LargeEmoji);
+    r.flags = kRevoked;
+    EXPECT_EQ(messageKind(r), MessageKind::Revoked);
+    r.flags = kEdited;
+    r.type = MsgType::Image;
+    EXPECT_EQ(messageKind(r), MessageKind::Image);  // a caption of one emoji stays a photo
+    r.type = MsgType::Video;
+    r.flags = kGif;
+    EXPECT_EQ(messageKind(r), MessageKind::Video);
+    r.flags = 0;
+    r.type = MsgType::Voice;
+    EXPECT_EQ(messageKind(r), MessageKind::Voice);
+    r.type = MsgType::Audio;
+    EXPECT_EQ(messageKind(r), MessageKind::Audio);
+    r.type = MsgType::Document;
+    EXPECT_EQ(messageKind(r), MessageKind::Document);
+    r.type = MsgType::Contact;
+    EXPECT_EQ(messageKind(r), MessageKind::Contact);
+    r.type = MsgType::Location;
+    EXPECT_EQ(messageKind(r), MessageKind::Location);
+    r.type = MsgType::Sticker;
+    EXPECT_EQ(messageKind(r), MessageKind::Sticker);
+    r.type = MsgType::Poll;
+    EXPECT_EQ(messageKind(r), MessageKind::Unsupported);
+    r.type = MsgType::Other;
+    EXPECT_EQ(messageKind(r), MessageKind::Unsupported);
+}

@@ -2,6 +2,9 @@
 
 #include <string>
 
+#include "Data/emoji.h"
+#include "Data/utf.h"
+
 namespace sup { namespace data {
 
 namespace {
@@ -60,6 +63,25 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
     l.header = group && !r.fromMe && (g == Grouped::None || g == Grouped::Top);
     l.contentTop = l.header ? 0 : 9.6;
     return l;
+}
+
+MessageKind messageKind(const MessageRow &r)
+{
+    if (r.flags & kRevoked)
+        return MessageKind::Revoked;
+    switch (r.type)
+    {
+    case MsgType::Text: return largeEmojiCount(utf16(r.text)) > 0 ? MessageKind::LargeEmoji : MessageKind::Text;
+    case MsgType::Image: return MessageKind::Image;
+    case MsgType::Video: return MessageKind::Video;
+    case MsgType::Audio: return MessageKind::Audio;
+    case MsgType::Voice: return MessageKind::Voice;
+    case MsgType::Document: return MessageKind::Document;
+    case MsgType::Sticker: return MessageKind::Sticker;
+    case MsgType::Location: return MessageKind::Location;
+    case MsgType::Contact: return MessageKind::Contact;
+    default: return MessageKind::Unsupported;  // polls, and what Sup does not know
+    }
 }
 
 }} // namespace sup::data

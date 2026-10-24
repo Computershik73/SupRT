@@ -22,6 +22,7 @@
 #include "Services\Settings.h"
 #include "ViewModels\ChatListModel.h"
 #include "ViewModels\ContactListModel.h"
+#include "ViewModels\MessageModel.h"
 
 namespace Sup
 {
@@ -43,6 +44,7 @@ namespace Sup
 			sup::data::Reader &Reader() { return _reader; }
 			ViewModels::ChatListModel &Chats() { return _chats; }
 			ViewModels::ContactListModel &Contacts() { return _contacts; }
+			ViewModels::MessageModel &Messages() { return _messages; }
 			// ApplicationData's LocalFolder (LocalState), UTF-8: the core's files
 			// are under it (Data/rows localFileUri).
 			const std::string &LocalFolder() const { return _localFolder; }
@@ -67,6 +69,7 @@ namespace Sup
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;
+			ViewModels::MessageModel _messages;     // the one chat page's
 		};
 	}
 }

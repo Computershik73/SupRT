@@ -1,0 +1,124 @@
+//
+// MessageItem.cpp
+//
+
+#include "pch.h"
+#include "ViewModels\MessageItem.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+
+using namespace Sup::ViewModels;
+using namespace sup::data;
+
+using namespace Platform;
+using namespace Windows::UI::Xaml::Data;
+
+namespace
+{
+	String^ Str(const std::string &utf8)
+	{
+		const std::wstring s = sup::data::utf16(utf8);
+		return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
+	}
+
+	// A name, else the number (Sup's phoneTitle); "" when neither is known.
+	String^ Who(const std::string &name, const std::string &jid)
+	{
+		return Str(!name.empty() ? name : !jid.empty() ? phoneTitle(jid) : std::string());
+	}
+}
+
+MessageItem::MessageItem()
+	: _kind(MessageKind::Text), _grouped(Grouped::None), _group(false), _text(L""), _author(L""), _time(L""),
+	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false)
+{
+}
+
+MessageItem^ MessageItem::Divider(int unreadCount)
+{
+	MessageItem^ item = ref new MessageItem();
+	item->_kind = MessageKind::Divider;
+	item->_row.id = -1;
+	item->_unreadCount = unreadCount;
+	return item;
+}
+
+void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool group)
+{
+	_row = row;
+	_kind = messageKind(row);
+	_grouped = grouped;
+	_group = group;
+	_text = Str(row.text);
+	_author = group && !row.fromMe ? Who(row.senderName, row.senderJid) : L"";
+	_quoteText = Str(row.quotedText);
+	_reactions = Str(row.reactions);
+	if (row.mediaState != MediaState::Loading && !(row.fromMe && row.status == MsgStatus::Pending))
+	{
+		_progress = -1;  // neither downloading nor uploading any more (Sup)
+	}
+	MakeTexts();
+	Raise(L"");
+}
+
+void MessageItem::SetGrouped(Grouped grouped)
+{
+	if (grouped == _grouped)
+	{
+		return;
+	}
+	_grouped = grouped;
+	Raise(L"");
+}
+
+void MessageItem::Refresh()
+{
+	if (MakeTexts())
+	{
+		Raise(L"");
+	}
+}
+
+void MessageItem::SetThumb(const std::string &jpeg)
+{
+	_thumb = jpeg;
+	Raise(L"Thumb");
+}
+
+void MessageItem::SetProgress(double progress)
+{
+	if (progress == _progress)
+	{
+		return;
+	}
+	_progress = progress;
+	Raise(L"Progress");
+}
+
+bool MessageItem::MakeTexts()
+{
+	if (IsDivider())
+	{
+		return false;
+	}
+	Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
+	String^ time = host.Format().BubbleTime(_row.ts);
+	String^ quoteAuthor = L"";
+	if (_row.hasQuote)
+	{
+		quoteAuthor = _row.quotedFromMe ? host.Localizer().Get(L"You") : Who(_row.quotedSenderName, _row.quotedSenderJid);
+	}
+	// 2.18's RevokedMessageViewPanel words, in the language of the moment.
+	String^ text = _kind == MessageKind::Revoked ? host.Localizer().Get(_row.fromMe ? L"SentDeleted" : L"ReceivedDeleted")
+		: _text;
+	const bool changed = time != _time || quoteAuthor != _quoteAuthor || text != _text;
+	_text = text;
+	_time = time;
+	_quoteAuthor = quoteAuthor;
+	return changed;
+}
+
+void MessageItem::Raise(String^ name)
+{
+	PropertyChanged(this, ref new PropertyChangedEventArgs(name));
+}

@@ -98,6 +98,8 @@
     <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MessageModel.cpp"><Filter>ViewModels</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -172,6 +174,8 @@
     <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MessageItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MessageModel.h"><Filter>ViewModels</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
