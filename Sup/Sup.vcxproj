@@ -164,6 +164,7 @@
     <ClInclude Include="Data\plurals.h" />
     <ClInclude Include="Data\reloadgate.h" />
     <None Include="Data\phoneformats.inc" />
+    <None Include="Data\emojitables.inc" />
     <ClInclude Include="Services\SrwLock.h" />
     <ClInclude Include="Controls\NoiseRenderer.h" />
     <ClInclude Include="Controls\NoiseBackground.h" />
@@ -185,6 +186,7 @@
     <ClInclude Include="Data\reader.h" />
     <ClInclude Include="Data\messagewindow.h" />
     <ClInclude Include="Data\bubblelayout.h" />
+    <ClInclude Include="Data\emoji.h" />
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
     <ClInclude Include="ViewModels\ChatListModel.h" />
@@ -512,6 +514,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\bubblelayout.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\emoji.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

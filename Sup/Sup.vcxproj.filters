@@ -77,6 +77,7 @@
     <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\messagewindow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\bubblelayout.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\emoji.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Services\Format.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -126,6 +127,7 @@
     <ClInclude Include="Data\plurals.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\reloadgate.h"><Filter>Data</Filter></ClInclude>
     <None Include="Data\phoneformats.inc"><Filter>Data</Filter></None>
+    <None Include="Data\emojitables.inc"><Filter>Data</Filter></None>
     <ClInclude Include="Services\SrwLock.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Controls\NoiseRenderer.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
@@ -147,6 +149,7 @@
     <ClInclude Include="Data\reader.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\messagewindow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\bubblelayout.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\emoji.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatListModel.h"><Filter>ViewModels</Filter></ClInclude>

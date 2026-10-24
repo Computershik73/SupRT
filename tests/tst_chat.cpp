@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/emoji.h"
 #include "Data/messagewindow.h"
 
 using namespace sup::data;
@@ -290,4 +291,81 @@ TEST(BubbleLayout, RegroupAfterRemove)
     const std::vector<Grouped> g = groupPositions(rows, true);
     EXPECT_EQ(g[0], Grouped::Top);
     EXPECT_EQ(g[1], Grouped::Bottom);
+}
+
+// ---- emoji pieces (UTS #51) ---------------------------------------------------
+
+namespace {
+
+std::wstring piece(const std::wstring &text, const TextPiece &p)
+{
+    return text.substr(p.begin, p.end - p.begin);
+}
+
+} // namespace
+
+TEST(Emoji, SegmentsZwjAndFlags)
+{
+    // a 👨‍👩‍👧 b 🇷🇺🏳️‍🌈
+    const std::wstring text = L"a \xD83D\xDC68\x200D\xD83D\xDC69\x200D\xD83D\xDC67 b "
+                              L"\xD83C\xDDF7\xD83C\xDDFA\xD83C\xDFF3\xFE0F\x200D\xD83C\xDF08";
+    const std::vector<TextPiece> p = splitEmoji(text);
+    ASSERT_EQ(p.size(), 4u);
+    EXPECT_FALSE(p[0].emoji);
+    EXPECT_EQ(piece(text, p[0]), L"a ");
+    EXPECT_TRUE(p[1].emoji);
+    EXPECT_EQ(p[1].end - p[1].begin, 8u);
+    EXPECT_FALSE(p[2].emoji);
+    EXPECT_EQ(piece(text, p[2]), L" b ");
+    EXPECT_TRUE(p[3].emoji);
+    EXPECT_EQ(p[3].end, text.size());
+}
+
+TEST(Emoji, TextStyleStaysText)
+{
+    const std::wstring plain = L"\xA9 \x2642 1 \x2764";  // © ♂ 1 ❤
+    const std::vector<TextPiece> p = splitEmoji(plain);
+    ASSERT_EQ(p.size(), 1u);
+    EXPECT_FALSE(p[0].emoji);
+    EXPECT_EQ(p[0].end, plain.size());
+
+    // ❤️ 1️⃣ 🤦‍♂️
+    const std::wstring styled = L"\x2764\xFE0F 1\xFE0F\x20E3 \xD83E\xDD26\x200D\x2642\xFE0F";
+    const std::vector<TextPiece> q = splitEmoji(styled);
+    ASSERT_EQ(q.size(), 5u);
+    EXPECT_TRUE(q[0].emoji);
+    EXPECT_EQ(piece(styled, q[0]), L"\x2764\xFE0F");
+    EXPECT_FALSE(q[1].emoji);
+    EXPECT_TRUE(q[2].emoji);
+    EXPECT_EQ(piece(styled, q[2]), L"1\xFE0F\x20E3");
+    EXPECT_FALSE(q[3].emoji);
+    EXPECT_TRUE(q[4].emoji);
+    EXPECT_EQ(piece(styled, q[4]), L"\xD83E\xDD26\x200D\x2642\xFE0F");
+}
+
+TEST(Emoji, SkinToneJoins)
+{
+    const std::wstring text = L"\xD83D\xDC4D\xD83C\xDFFD";  // 👍🏽
+    const std::vector<TextPiece> p = splitEmoji(text);
+    ASSERT_EQ(p.size(), 1u);
+    EXPECT_TRUE(p[0].emoji);
+    EXPECT_EQ(p[0].end - p[0].begin, 4u);
+}
+
+TEST(Emoji, BrokenSurrogatesAreText)
+{
+    const std::wstring text = L"x\xD83Dy\xDC4D";
+    const std::vector<TextPiece> p = splitEmoji(text);
+    ASSERT_EQ(p.size(), 1u);
+    EXPECT_FALSE(p[0].emoji);
+}
+
+TEST(Emoji, LargeEmoji)
+{
+    EXPECT_EQ(largeEmojiCount(L"\xD83D\xDE00"), 1);                                           // 😀
+    EXPECT_EQ(largeEmojiCount(L"\xD83D\xDE00 \xD83D\xDC4D\xD83C\xDFFD \xD83C\xDDF7\xD83C\xDDFA"), 3);
+    EXPECT_EQ(largeEmojiCount(L"\xD83D\xDE00\xD83D\xDE00\xD83D\xDE00\xD83D\xDE00"), 0);
+    EXPECT_EQ(largeEmojiCount(L"\xD83D\xDE00 a"), 0);
+    EXPECT_EQ(largeEmojiCount(L"\x2642"), 0);  // text style alone
+    EXPECT_EQ(largeEmojiCount(L""), 0);
 }
