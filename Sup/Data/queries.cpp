@@ -44,6 +44,8 @@ public:
         check(_db, rc);
         return rc == SQLITE_ROW;
     }
+    // Ready to run again with new bindings.
+    void reset() { sqlite3_reset(_s); sqlite3_clear_bindings(_s); }
     int64_t i64(int col) const { return sqlite3_column_int64(_s, col); }
     bool isNull(int col) const { return sqlite3_column_type(_s, col) == SQLITE_NULL; }
     std::string text(int col) const
@@ -451,6 +453,135 @@ bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, 
                 h.members.resize(8);
         }
         *out = h;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        ContactInfo c;
+        c.jid = jid;
+        Stmt ct(db, "SELECT COALESCE(name, ''), COALESCE(notify, ''), COALESCE(avatar_path, '') FROM contacts"
+                    " WHERE jid = ?1");
+        ct.bind(1, jid);
+        if (ct.step())
+        {
+            c.name = ct.text(0);
+            c.notify = ct.text(1);
+            c.avatarPath = ct.text(2);
+        }
+        Stmt ch(db, "SELECT c.id, COALESCE(c.muted_until, 0),"
+                    " EXISTS (SELECT 1 FROM messages m WHERE m.chat = c.id) FROM chats c WHERE c.jid = ?1");
+        ch.bind(1, jid);
+        if (ch.step())
+        {
+            c.chatId = ch.i64(0);
+            c.mutedUntil = ch.i64(1);
+            c.hasMessages = ch.i64(2) != 0;
+        }
+        *out = c;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        GroupInfo g;
+        g.jid = jid;
+        Stmt c(db, "SELECT c.id, COALESCE(c.name, ''), COALESCE(ct.avatar_path, ''), COALESCE(c.muted_until, 0)"
+                   " FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid WHERE c.jid = ?1");
+        c.bind(1, jid);
+        if (c.step())
+        {
+            g.chatId = c.i64(0);
+            g.subject = c.text(1);
+            g.avatarPath = c.text(2);
+            g.mutedUntil = c.i64(3);
+        }
+        if (g.chatId != 0)
+        {
+            // Sup's order: the creator and admins first, then the named, by name.
+            Stmt m(db, "SELECT ct.jid, COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), mb.role"
+                       " FROM members mb JOIN contacts ct ON ct.id = mb.contact WHERE mb.chat = ?1"
+                       " ORDER BY mb.role DESC, COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, '')) IS NULL,"
+                       " COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ct.jid)");
+            m.bind(1, g.chatId);
+            bool us = false;
+            while (m.step())
+            {
+                MemberRow r;
+                r.jid = m.text(0);
+                r.name = m.text(1);
+                r.role = static_cast<int>(m.i64(2));
+                r.me = !me.empty() && r.jid == me;
+                us = us || r.me;
+                g.members.push_back(r);
+            }
+            g.member = g.members.empty() || me.empty() || us;
+        }
+        *out = g;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readCommonGroupIds(sqlite3 *db, const std::string &jid, std::vector<int64_t> *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        std::vector<int64_t> ids;
+        Stmt s(db, "SELECT c.id FROM members mb JOIN contacts ct ON ct.id = mb.contact JOIN chats c ON c.id = mb.chat"
+                   " WHERE ct.jid = ?1 ORDER BY c.last_ts DESC");
+        s.bind(1, jid);
+        while (s.step())
+            ids.push_back(s.i64(0));
+        out->swap(ids);
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,
+                std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        std::vector<std::string> found;
+        Stmt s(db, "SELECT EXISTS (SELECT 1 FROM contacts WHERE jid = ?1) OR EXISTS (SELECT 1 FROM chats WHERE jid = ?1)");
+        for (size_t i = 0; i < jids.size(); ++i)
+        {
+            s.reset();
+            s.bind(1, jids[i]);
+            if (s.step() && s.i64(0) != 0)
+                found.push_back(jids[i]);
+        }
+        known->swap(found);
         return true;
     }
     catch (const Failure &f)

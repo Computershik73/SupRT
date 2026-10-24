@@ -57,4 +57,16 @@ bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, 
 bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, ChatHeader *out,
                     std::string *error);
 
+// The info pages (plan U4), Sup's groupInfo. A person: their contact row and
+// chat, if any (none: only jid set). A group: subject, picture, and every
+// known member with us marked.
+bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error);
+bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error);
+// The groups a person is in with us, latest first (their rows: readChats with these as hints).
+bool readCommonGroupIds(sqlite3 *db, const std::string &jid, std::vector<int64_t> *out, std::string *error);
+// Which of jids sup.db knows (a contact or a chat), in their order: an
+// address-book number that is someone on WhatsApp.
+bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,
+                std::string *error);
+
 }} // namespace sup::data

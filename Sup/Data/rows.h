@@ -113,6 +113,32 @@ struct ChatHeader
     bool member = true;         // false: a group whose known members lack us (we cannot write)
 };
 
+// The info pages (plan U4): a person, and a group with its members (Sup's groupInfo).
+struct MemberRow
+{
+    std::string jid;
+    std::string name;           // the address book's or the push name; "": not named (UI: phoneTitle)
+    int role = 0;               // 0 member, 1 admin, 2 creator
+    bool me = false;
+};
+
+struct ContactInfo
+{
+    int64_t chatId = 0;         // 0: no chat with them
+    std::string jid, name, notify, avatarPath;
+    int64_t mutedUntil = 0;     // ms; -1: for ever
+    bool hasMessages = false;
+};
+
+struct GroupInfo
+{
+    int64_t chatId = 0;         // 0: no such chat
+    std::string jid, subject, avatarPath;
+    int64_t mutedUntil = 0;
+    std::vector<MemberRow> members;  // role desc, named first, by name (Sup)
+    bool member = true;         // false: the known members lack us
+};
+
 struct ChatsResult
 {
     int64_t seq = 0;

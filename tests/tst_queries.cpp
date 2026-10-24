@@ -453,3 +453,124 @@ TEST(ChatHeader, GroupMembersAndMe)
     ASSERT_TRUE(data::readChatHeader(conn.db, "x@s.whatsapp.net", "me@s.whatsapp.net", &h, &error)) << error;
     EXPECT_EQ(h.chatId, 0);
 }
+
+// ---- the info pages (plan U4 task 1; Sup's groupInfo) ---------------------------
+
+TEST(Info, ContactWithChat)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name, notify, avatar_path) VALUES (1, 'a@s.whatsapp.net', 'Anna', 'A', 'a.jpg');"
+              "INSERT INTO chats (id, jid, muted_until) VALUES (7, 'a@s.whatsapp.net', 5);"
+              "INSERT INTO messages (chat, wa_id, ts, text) VALUES (7, 'm1', 10, 'hi');");
+    Conn conn(dir.file("sup.db"));
+    data::ContactInfo c;
+    std::string error;
+    ASSERT_TRUE(data::readContactInfo(conn.db, "a@s.whatsapp.net", &c, &error)) << error;
+    EXPECT_EQ(c.chatId, 7);
+    EXPECT_EQ(c.jid, "a@s.whatsapp.net");
+    EXPECT_EQ(c.name, "Anna");
+    EXPECT_EQ(c.notify, "A");
+    EXPECT_EQ(c.avatarPath, "a.jpg");
+    EXPECT_EQ(c.mutedUntil, 5);
+    EXPECT_TRUE(c.hasMessages);
+}
+
+TEST(Info, ContactWithoutChat)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name) VALUES (1, 'b@s.whatsapp.net', 'Boris');");
+    Conn conn(dir.file("sup.db"));
+    data::ContactInfo c;
+    std::string error;
+    ASSERT_TRUE(data::readContactInfo(conn.db, "b@s.whatsapp.net", &c, &error)) << error;
+    EXPECT_EQ(c.chatId, 0);
+    EXPECT_EQ(c.name, "Boris");
+    EXPECT_FALSE(c.hasMessages);
+
+    data::ContactInfo none;
+    ASSERT_TRUE(data::readContactInfo(conn.db, "x@s.whatsapp.net", &none, &error)) << error;
+    EXPECT_EQ(none.jid, "x@s.whatsapp.net");
+    EXPECT_EQ(none.chatId, 0);
+    EXPECT_TRUE(none.name.empty());
+    EXPECT_TRUE(none.avatarPath.empty());
+}
+
+TEST(Info, GroupMembersOrderAndMe)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name) VALUES (1, '1@s.whatsapp.net', 'Zoe');"
+              "INSERT INTO contacts (id, jid, name) VALUES (2, '2@s.whatsapp.net', 'Adam');"
+              "INSERT INTO contacts (id, jid) VALUES (3, '3@s.whatsapp.net');"
+              "INSERT INTO contacts (id, jid, name) VALUES (4, 'me@s.whatsapp.net', 'Me');"
+              "INSERT INTO contacts (id, jid, name) VALUES (5, '5@s.whatsapp.net', 'Bob');"
+              "INSERT INTO contacts (id, jid, avatar_path) VALUES (6, 'g@g.us', 'g.jpg');"
+              "INSERT INTO chats (id, jid, kind, name, muted_until) VALUES (1, 'g@g.us', 1, 'Team', -1);"
+              "INSERT INTO members (chat, contact, role) VALUES (1, 1, 0), (1, 2, 0), (1, 3, 0), (1, 4, 1), (1, 5, 2);"
+              "INSERT INTO chats (id, jid, kind, name) VALUES (2, 'h@g.us', 1, 'Left');"
+              "INSERT INTO members (chat, contact) VALUES (2, 1);"
+              "INSERT INTO chats (id, jid, kind, name) VALUES (3, 'u@g.us', 1, 'Unknown');");
+    Conn conn(dir.file("sup.db"));
+    data::GroupInfo g;
+    std::string error;
+    ASSERT_TRUE(data::readGroupInfo(conn.db, "g@g.us", "me@s.whatsapp.net", &g, &error)) << error;
+    EXPECT_EQ(g.chatId, 1);
+    EXPECT_EQ(g.subject, "Team");
+    EXPECT_EQ(g.avatarPath, "g.jpg");
+    EXPECT_EQ(g.mutedUntil, -1);
+    ASSERT_EQ(g.members.size(), 5u);
+    EXPECT_EQ(g.members[0].jid, "5@s.whatsapp.net");  // creator
+    EXPECT_EQ(g.members[0].role, 2);
+    EXPECT_EQ(g.members[1].jid, "me@s.whatsapp.net");  // admin
+    EXPECT_TRUE(g.members[1].me);
+    EXPECT_EQ(g.members[2].name, "Adam");              // named members by name
+    EXPECT_EQ(g.members[3].name, "Zoe");
+    EXPECT_EQ(g.members[4].jid, "3@s.whatsapp.net");   // unnamed last
+    EXPECT_TRUE(g.members[4].name.empty());
+    EXPECT_FALSE(g.members[2].me);
+    EXPECT_TRUE(g.member);
+
+    ASSERT_TRUE(data::readGroupInfo(conn.db, "h@g.us", "me@s.whatsapp.net", &g, &error)) << error;
+    EXPECT_FALSE(g.member);
+    ASSERT_TRUE(data::readGroupInfo(conn.db, "u@g.us", "me@s.whatsapp.net", &g, &error)) << error;
+    EXPECT_TRUE(g.member);
+    EXPECT_TRUE(g.members.empty());
+}
+
+TEST(Info, CommonGroups)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "INSERT INTO chats (id, jid, kind, last_ts) VALUES (1, 'g1@g.us', 1, 100), (2, 'g2@g.us', 1, 300),"
+              " (3, 'g3@g.us', 1, 200);"
+              "INSERT INTO members (chat, contact) VALUES (1, 1), (2, 1);");
+    Conn conn(dir.file("sup.db"));
+    std::vector<int64_t> ids;
+    std::string error;
+    ASSERT_TRUE(data::readCommonGroupIds(conn.db, "a@s.whatsapp.net", &ids, &error)) << error;
+    ASSERT_EQ(ids.size(), 2u);
+    EXPECT_EQ(ids[0], 2);
+    EXPECT_EQ(ids[1], 1);
+}
+
+TEST(Info, WaJids)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid) VALUES (1, '1@s.whatsapp.net');"
+              "INSERT INTO chats (id, jid) VALUES (1, '3@s.whatsapp.net');");
+    Conn conn(dir.file("sup.db"));
+    std::vector<std::string> in;
+    in.push_back("3@s.whatsapp.net");
+    in.push_back("2@s.whatsapp.net");
+    in.push_back("1@s.whatsapp.net");
+    std::vector<std::string> known;
+    std::string error;
+    ASSERT_TRUE(data::readWaJids(conn.db, in, &known, &error)) << error;
+    ASSERT_EQ(known.size(), 2u);
+    EXPECT_EQ(known[0], "3@s.whatsapp.net");
+    EXPECT_EQ(known[1], "1@s.whatsapp.net");
+}
