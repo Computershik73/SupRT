@@ -239,6 +239,16 @@
     <ClInclude Include="Controls\Messages\TextMessageView.h" />
     <ClInclude Include="Controls\Messages\LargeEmojiMessageView.h" />
     <ClInclude Include="Controls\Messages\UnreadDividerView.h" />
+    <ClInclude Include="Controls\Messages\MessageMedia.h" />
+    <ClInclude Include="Controls\Messages\ImageMessageView.h" />
+    <ClInclude Include="Controls\Messages\AudioMessageView.h" />
+    <ClInclude Include="Controls\Messages\DocumentMessageView.h" />
+    <ClInclude Include="Controls\Messages\ContactMessageView.h" />
+    <ClInclude Include="Controls\Messages\LocationMessageView.h" />
+    <ClInclude Include="Controls\Messages\StickerMessageView.h" />
+    <ClInclude Include="Controls\Messages\RevokedMessageView.h" />
+    <ClInclude Include="Controls\Messages\UnsupportedMessageView.h" />
+    <ClInclude Include="Controls\Messages\QuotedMessageView.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -337,6 +347,22 @@
     <Image Include="Assets\Wa\search.png" />
     <Image Include="Assets\Wa\title-msg.scale-240.png" />
     <Image Include="Assets\Wa\unread-arrow.png" />
+    <Image Include="Assets\Wa\audio.png" />
+    <Image Include="Assets\Wa\doc-doc.scale-240.png" />
+    <Image Include="Assets\Wa\doc-file.scale-240.png" />
+    <Image Include="Assets\Wa\doc-pdf.scale-240.png" />
+    <Image Include="Assets\Wa\doc-ppt.scale-240.png" />
+    <Image Include="Assets\Wa\doc-xls.scale-240.png" />
+    <Image Include="Assets\Wa\download.png" />
+    <Image Include="Assets\Wa\inline-solid-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-clock.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-double-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-error.scale-240.png" />
+    <Image Include="Assets\Wa\location.png" />
+    <Image Include="Assets\Wa\mic-blue.png" />
+    <Image Include="Assets\Wa\mic-green.png" />
+    <Image Include="Assets\Wa\mic-grey.png" />
+    <Image Include="Assets\Wa\play.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -569,6 +595,16 @@
     <ClCompile Include="Controls\Messages\TextMessageView.cpp" />
     <ClCompile Include="Controls\Messages\LargeEmojiMessageView.cpp" />
     <ClCompile Include="Controls\Messages\UnreadDividerView.cpp" />
+    <ClCompile Include="Controls\Messages\MessageMedia.cpp" />
+    <ClCompile Include="Controls\Messages\ImageMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\AudioMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\DocumentMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\ContactMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\LocationMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\StickerMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\RevokedMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\UnsupportedMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\QuotedMessageView.cpp" />
   </ItemGroup>
 
   <ItemGroup>

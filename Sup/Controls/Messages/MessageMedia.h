@@ -1,0 +1,66 @@
+//
+// MessageMedia.h
+// What the media views of a bubble share (spec UI §6.2, plan U3 task 11):
+//
+// - BubbleContentWidth: WhatsApp's MessageViewModel.DefaultContentWidth -
+//   (480 - 48) x 0.75 - 24 on its fixed 480 - made from WinRT's own width the
+//   same way, in the bubble's columns: (width - 2 x 19.2) x 0.75 - 2 x 9.6.
+//   Pictures, audio, documents, contacts and places take it whole, as there.
+// - MediaPath: the core's file as an ms-appdata URI (Data/rows localFileUri),
+//   which both BitmapImage and StorageFile take.
+// - OpenOrDownload: a tap on a media message - not on the phone yet: the
+//   core downloads it (MessageModel::Download); there: the phone's app for
+//   its type opens it (Launcher), as Sup has no viewer of its own yet (U4).
+// - PictureLoader: a bubble's picture, decoded at the width it is shown
+//   (DecodePixelWidth in raw pixels) off the UI thread by BitmapImage's own
+//   SetSourceAsync - from the downloaded file for a photo, else from the
+//   core's preview JPEG (ThumbData), asked for once when missing. The file is
+//   read into memory first: a BitmapImage given its URI kept it open, and the
+//   phone's Photos could not open it then (a sharing violation). A load
+//   started for an earlier message of a recycled bubble is dropped by a
+//   generation number; the loader's state outlives it in a shared_ptr, so a
+//   late continuation never touches a freed view.
+//
+// UI thread only.
+//
+
+#pragma once
+
+#include <memory>
+
+#include "ViewModels\MessageItem.h"
+
+namespace Sup
+{
+	namespace Controls
+	{
+		double BubbleContentWidth();
+		// The downloaded file as an ms-appdata URI; nullptr when there is none.
+		Platform::String^ MediaPath(const sup::data::MessageRow &row);
+		// The file is on the phone: downloaded, or ours.
+		bool MediaHere(const sup::data::MessageRow &row);
+		// A download or an upload runs.
+		bool MediaMoving(ViewModels::MessageItem^ item);
+		void OpenOrDownload(ViewModels::MessageItem^ item);
+
+		class PictureLoader
+		{
+		public:
+			explicit PictureLoader(Windows::UI::Xaml::Controls::Image^ target);
+			// The item's picture at width DIP: its file if fromFile and downloaded,
+			// else its preview (asked for when missing). Again for the same item and
+			// source: nothing. Returns whether a picture is (or will be) shown.
+			bool Load(ViewModels::MessageItem^ item, double width, bool fromFile);
+			void Clear();
+
+		private:
+			PictureLoader(const PictureLoader &);
+			PictureLoader &operator=(const PictureLoader &);
+
+			Windows::UI::Xaml::Controls::Image^ _target;
+			std::shared_ptr<unsigned> _generation;
+			int64_t _id;      // the message shown or loading
+			int _source;      // 0 none, 1 preview, 2 file
+		};
+	}
+}

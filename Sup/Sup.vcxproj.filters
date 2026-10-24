@@ -109,6 +109,16 @@
     <ClCompile Include="Controls\Messages\TextMessageView.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\LargeEmojiMessageView.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\UnreadDividerView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\MessageMedia.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\ImageMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\AudioMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\DocumentMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\ContactMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\LocationMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\StickerMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\RevokedMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\UnsupportedMessageView.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\QuotedMessageView.cpp"><Filter>Controls</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -194,6 +204,16 @@
     <ClInclude Include="Controls\Messages\TextMessageView.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\LargeEmojiMessageView.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\UnreadDividerView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\MessageMedia.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\ImageMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\AudioMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\DocumentMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\ContactMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\LocationMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\StickerMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\RevokedMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\UnsupportedMessageView.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\QuotedMessageView.h"><Filter>Controls</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -253,6 +273,22 @@
     <Image Include="Assets\Wa\search.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\title-msg.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\unread-arrow.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\audio.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\doc-doc.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\doc-file.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\doc-pdf.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\doc-ppt.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\doc-xls.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\download.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-check.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-clock.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-double-check.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-error.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\location.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\mic-blue.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\mic-green.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\mic-grey.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\play.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

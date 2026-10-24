@@ -90,6 +90,16 @@ void MessageListView::Attach()
 		}
 	});
 	List->AddHandler(UIElement::HoldingEvent, _holding, true);
+	// A quote's tap: to the quoted message, when the window has it.
+	Sup::Controls::MessageBubble::QuoteTapped = [weak](int64_t id)
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		MessageItem^ item = AppHost::Current().Messages().Find(id);
+		if (self != nullptr && item != nullptr)
+		{
+			self->List->ScrollIntoView(item);
+		}
+	};
 	OnViewChanged();  // the mode for where the list stands now (probe S1: not only after a scroll)
 	ShowLoading();
 }
@@ -114,6 +124,7 @@ void MessageListView::Detach()
 	}
 	List->RemoveHandler(UIElement::HoldingEvent, _holding);
 	_holding = nullptr;
+	Sup::Controls::MessageBubble::QuoteTapped = nullptr;
 }
 
 void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)

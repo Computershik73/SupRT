@@ -38,7 +38,7 @@ namespace
 }
 
 MessageFooter::MessageFooter()
-	: _shownId(0), _shownIcon(nullptr)
+	: _onPicture(false), _shownId(0), _shownIcon(nullptr)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageFooter";
 }
@@ -54,10 +54,17 @@ void MessageFooter::OnApplyTemplate()
 	Fill(false);
 }
 
-void MessageFooter::Show(MessageItem^ item)
+void MessageFooter::Show(MessageItem^ item, bool onPicture)
 {
 	_item = item;
-	Fill(item != nullptr && item->Id() == _shownId);
+	bool animate = item != nullptr && item->Id() == _shownId;
+	if (onPicture != _onPicture)
+	{
+		_onPicture = onPicture;
+		_shownIcon = nullptr;  // the other set of icons, at once
+		animate = false;
+	}
+	Fill(animate);
 }
 
 double MessageFooter::Width()
@@ -74,10 +81,11 @@ const wchar_t *MessageFooter::StatusIcon() const
 	// are on a bubble, the blue checks once read or played.
 	switch (_item->Status)
 	{
-	case kError: return L"ms-appx:///Assets/Wa/inline-error.png";
-	case kPending: return L"ms-appx:///Assets/Wa/inline-clock.png";
-	case kServerAck: return L"ms-appx:///Assets/Wa/inline-check.png";
-	case kDelivered: return L"ms-appx:///Assets/Wa/inline-double-check.png";
+	case kError: return _onPicture ? L"ms-appx:///Assets/Wa/inline-solid-error.png" : L"ms-appx:///Assets/Wa/inline-error.png";
+	case kPending: return _onPicture ? L"ms-appx:///Assets/Wa/inline-solid-clock.png" : L"ms-appx:///Assets/Wa/inline-clock.png";
+	case kServerAck: return _onPicture ? L"ms-appx:///Assets/Wa/inline-solid-check.png" : L"ms-appx:///Assets/Wa/inline-check.png";
+	case kDelivered:
+		return _onPicture ? L"ms-appx:///Assets/Wa/inline-solid-double-check.png" : L"ms-appx:///Assets/Wa/inline-double-check.png";
 	default: return L"ms-appx:///Assets/Wa/inline-blue-checks.png";
 	}
 }
@@ -89,6 +97,12 @@ void MessageFooter::Fill(bool animate)
 		return;  // no template yet: OnApplyTemplate fills it
 	}
 	_time->Text = _item->Time;
+	// MessageViewModel.FooterForegroundBrush.
+	Windows::UI::Xaml::Media::Brush^ text = _onPicture ? safe_cast<Windows::UI::Xaml::Media::Brush^>(
+		Application::Current->Resources->Lookup(L"WaWhiteBrush")) : safe_cast<Windows::UI::Xaml::Media::Brush^>(
+		Application::Current->Resources->Lookup(L"WaMetadataBrush"));
+	_time->Foreground = text;
+	_edited->Foreground = text;
 	const bool edited = _item->Edited;
 	_edited->Visibility = edited ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	if (edited)

@@ -36,6 +36,9 @@ namespace Sup
 			// 12:34", "yesterday at 9:05", "Mon 12:34", "22.10.2026"
 			// (FormatLastSeen); "" when unknown (0).
 			Platform::String^ LastSeen(int64_t unixSeconds);
+			// A file's size (Utils.FileSizeFormatter: "1.5 MB") with the language's
+			// decimal mark; "" for none.
+			Platform::String^ FileSize(int64_t bytes);
 
 			// Now, ms since the epoch (UTC), and the local zone's offset from
 			// UTC now (positive east), in ms.
@@ -55,6 +58,7 @@ namespace Sup
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _weekday;
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _shortDate;
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _fullDate;
+			char _decimalPoint;  // the language's, as DecimalFormatter writes 1.5
 		};
 	}
 }

@@ -1,0 +1,176 @@
+//
+// MessageMedia.cpp
+//
+
+#include "pch.h"
+#include "Controls\Messages\MessageMedia.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+
+#include <cmath>
+
+using namespace Sup::Controls;
+using namespace Sup::ViewModels;
+using namespace sup::data;
+
+using namespace concurrency;
+using namespace Platform;
+using namespace Windows::Foundation;
+using namespace Windows::Storage;
+using namespace Windows::Storage::Streams;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media::Imaging;
+
+double Sup::Controls::BubbleContentWidth()
+{
+	return (Window::Current->Bounds.Width - 2 * 19.2) * 0.75 - 2 * 9.6;
+}
+
+String^ Sup::Controls::MediaPath(const MessageRow &row)
+{
+	if (!MediaHere(row))
+	{
+		return nullptr;
+	}
+	// ms-appdata:///local/...: the core's files are under LocalFolder.
+	const std::wstring uri = utf16(localFileUri(Sup::Services::AppHost::Current().LocalFolder(), row.mediaPath));
+	return uri.empty() ? nullptr : ref new String(uri.c_str(), static_cast<unsigned>(uri.size()));
+}
+
+bool Sup::Controls::MediaHere(const MessageRow &row)
+{
+	return !row.mediaPath.empty() && (row.mediaState == MediaState::Done || row.fromMe);
+}
+
+bool Sup::Controls::MediaMoving(MessageItem^ item)
+{
+	const MessageRow &row = item->Row();
+	return row.mediaState == MediaState::Loading || item->Progress >= 0;
+}
+
+void Sup::Controls::OpenOrDownload(MessageItem^ item)
+{
+	const MessageRow &row = item->Row();
+	String^ uri = MediaPath(row);
+	if (uri != nullptr)
+	{
+		create_task(StorageFile::GetFileFromApplicationUriAsync(ref new Uri(uri))).then([](StorageFile^ file)
+		{
+			return Windows::System::Launcher::LaunchFileAsync(file);
+		}).then([](task<bool> t)
+		{
+			try
+			{
+				t.get();  // false: no app on the phone opens this type
+			}
+			catch (Exception^)
+			{
+			}
+		});
+		return;
+	}
+	// Ours too: sent from the phone, the file is not on this one.
+	if (row.hasMedia && !MediaMoving(item) && !(row.fromMe && row.status == MsgStatus::Pending))
+	{
+		Sup::Services::AppHost::Current().Messages().Download(item);
+	}
+}
+
+PictureLoader::PictureLoader(Image^ target)
+	: _target(target), _generation(std::make_shared<unsigned>(0)), _id(0), _source(0)
+{
+}
+
+void PictureLoader::Clear()
+{
+	++*_generation;
+	_id = 0;
+	_source = 0;
+	_target->Source = nullptr;
+}
+
+bool PictureLoader::Load(MessageItem^ item, double width, bool fromFile)
+{
+	const MessageRow &row = item->Row();
+	String^ file = fromFile ? MediaPath(row) : nullptr;
+	const int source = file != nullptr ? 2 : !item->Thumb().empty() ? 1 : 0;
+	if (item->Id() == _id && source == _source)
+	{
+		return source != 0;
+	}
+	if (item->Id() != _id)
+	{
+		_target->Source = nullptr;  // not the last message's picture meanwhile
+	}
+	++*_generation;
+	_id = item->Id();
+	_source = source;
+	if (source == 0)
+	{
+		Sup::Services::AppHost::Current().Messages().RequestThumb(item);
+		return false;
+	}
+	auto bitmap = ref new BitmapImage();
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	bitmap->DecodePixelWidth = static_cast<int>(std::ceil(width * scale));
+	auto stream = ref new InMemoryRandomAccessStream();
+	task<void> filled;
+	if (source == 2)
+	{
+		// The file read into memory first: a BitmapImage given the file's URI keeps
+		// it open, and the phone's apps then cannot open it (Launcher: a sharing
+		// violation, seen on the emulator).
+		filled = create_task(StorageFile::GetFileFromApplicationUriAsync(ref new Uri(file))).then([](StorageFile^ f)
+		{
+			return FileIO::ReadBufferAsync(f);
+		}).then([stream](IBuffer^ bytes)
+		{
+			return stream->WriteAsync(bytes);
+		}).then([](unsigned) {});
+	}
+	else
+	{
+		// The preview's bytes.
+		const std::string &jpeg = item->Thumb();
+		auto writer = ref new DataWriter(stream);
+		writer->WriteBytes(ArrayReference<unsigned char>(reinterpret_cast<unsigned char *>(const_cast<char *>(jpeg.data())),
+			static_cast<unsigned>(jpeg.size())));
+		filled = create_task(writer->StoreAsync()).then([writer](unsigned)
+		{
+			writer->DetachStream();
+		});
+	}
+	std::shared_ptr<unsigned> generation = _generation;
+	const unsigned mine = *generation;
+	WeakReference target(_target);
+	filled.then([stream, bitmap, generation, mine]()
+	{
+		if (*generation != mine)
+		{
+			cancel_current_task();  // another message's picture is wanted now
+		}
+		stream->Seek(0);
+		return bitmap->SetSourceAsync(stream);  // decoded off the UI thread
+	}).then([generation, mine, target, bitmap](task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+			return;  // gone, or not a picture WinRT decodes
+		}
+		catch (const task_canceled &)
+		{
+			return;
+		}
+		Image^ image = target.Resolve<Image>();
+		if (image != nullptr && *generation == mine)
+		{
+			image->Source = bitmap;
+		}
+	});
+	return true;
+}

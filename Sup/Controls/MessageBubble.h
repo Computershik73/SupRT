@@ -10,7 +10,11 @@
 // The inside is a view per kind (Controls/Messages): the bubble keeps each
 // view it has made and swaps one in only when the kind changes - a recycled
 // row of the same kind fills the view it has (WhatsApp's MessageViewPanel
-// pool, per bubble here: no shared static list of XAML objects).
+// pool, per bubble here: no shared static list of XAML objects). A reply's
+// quote stands above the view. Each kind brings its own margins and footer
+// place (WhatsApp's ViewPanelMargin / FooterMargin per view model): media
+// take the content width whole, a photo's footer lies on it, stickers and
+// large emoji have no bubble.
 //
 //   <c:MessageBubble Item="{Binding}"/>   (in the list's DataTemplate)
 //
@@ -51,6 +55,9 @@ namespace Sup
 			static void Register();
 			// The bubble itself (not the whole row): where a menu stands.
 			Windows::UI::Xaml::FrameworkElement^ BubblePart() { return _bubble; }
+			// A quote was tapped: the quoted message's id. Set by the list on the
+			// UI thread while it is loaded (one chat page).
+			static std::function<void(int64_t)> QuoteTapped;
 
 		protected:
 			virtual void OnApplyTemplate() override;
@@ -62,6 +69,8 @@ namespace Sup
 			void Show();
 			void ShowDivider(ViewModels::MessageItem^ item);
 			Windows::UI::Xaml::Controls::Control^ ViewFor(sup::data::MessageKind kind);
+			void ShowQuote(ViewModels::MessageItem^ item);
+			void ShowProgress();
 
 			ViewModels::MessageItem^ _item;
 			Windows::Foundation::EventRegistrationToken _token;
@@ -73,6 +82,9 @@ namespace Sup
 			Windows::UI::Xaml::Shapes::Rectangle^ _background;
 			Windows::UI::Xaml::Controls::TextBlock^ _author;
 			Windows::UI::Xaml::Controls::Border^ _content;
+			Windows::UI::Xaml::Controls::Grid^ _inside;   // the quote above the view
+			Windows::UI::Xaml::Controls::Control^ _quote;
+			Windows::UI::Xaml::Controls::Control^ _view;  // the one shown
 			MessageFooter^ _footer;
 			Windows::UI::Xaml::Controls::TextBlock^ _reactions;
 			Windows::UI::Xaml::Media::Brush^ _incoming;   // the theme's, once per bubble

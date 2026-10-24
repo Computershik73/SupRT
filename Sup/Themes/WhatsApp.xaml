@@ -46,6 +46,10 @@
     <SolidColorBrush x:Key="WaDarkAccentBrush" Color="#FF054139"/>
     <SolidColorBrush x:Key="WaDarkerAccentBrush" Color="#FF021E1A"/>
     <SolidColorBrush x:Key="WaDarkAccentMetadataBrush" Color="#A5054139"/>
+    <SolidColorBrush x:Key="WaWhiteBrush" Color="White"/>
+    <!-- The panels of a bubble's documents, contacts, places, audio and quotes:
+         white at 51/255 (their code's Color.FromArgb(51, 255, 255, 255)). -->
+    <SolidColorBrush x:Key="WaPanelBrush" Color="#33FFFFFF"/>
 
     <!-- PhoneTextNormalStyle / PhoneTextLargeStyle / PhoneTextSubtleStyle
          without PhoneHorizontalMargin: WhatsApp sets its margins itself. -->

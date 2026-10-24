@@ -5,6 +5,8 @@
 #include "pch.h"
 #include "Services\Format.h"
 #include "Data\chattime.h"
+#include "Data\preview.h"
+#include "Data\utf.h"
 
 using namespace Sup::Services;
 using namespace sup::data;
@@ -26,7 +28,7 @@ namespace
 }
 
 Format::Format(Localizer &localizer)
-	: _localizer(localizer)
+	: _localizer(localizer), _decimalPoint('.')
 {
 }
 
@@ -67,6 +69,11 @@ void Format::Prepare()
 	// Numeric, in the language's order: WhatsApp's CompactDateFormat (d.M / M/d).
 	_shortDate = ref new DateTimeFormatter(L"month.numeric day", languages);
 	_fullDate = ref new DateTimeFormatter(L"shortdate", languages);
+	auto decimal = ref new Windows::Globalization::NumberFormatting::DecimalFormatter(languages, L"ZZ");
+	decimal->FractionDigits = 1;
+	decimal->IsGrouped = false;
+	String^ half = decimal->Format(1.5);
+	_decimalPoint = half->Length() == 3 && half->Data()[1] < 128 ? static_cast<char>(half->Data()[1]) : '.';
 	_language = language;
 }
 
@@ -112,4 +119,11 @@ String^ Format::LastSeen(int64_t unixSeconds)
 	}
 	String^ date = DateOf(style.date, tsMs);
 	return style.withTime ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
+}
+
+String^ Format::FileSize(int64_t bytes)
+{
+	Prepare();
+	const std::wstring s = utf16(formatFileSize(bytes, _decimalPoint));
+	return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
 }

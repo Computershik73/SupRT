@@ -14,6 +14,8 @@
 //   passed a press on only with the release (2026-10-24: press and release
 //   came in the same millisecond, on any element) - which is right on a
 //   phone is not known yet; one of the two is.
+// - A quote's tap scrolls to the quoted message (MessageBubble::QuoteTapped,
+//   set while the list is loaded).
 // UI thread only; heard from Loaded to Unloaded.
 //
 

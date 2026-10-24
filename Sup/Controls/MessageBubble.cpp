@@ -4,9 +4,18 @@
 
 #include "pch.h"
 #include "Controls\MessageBubble.h"
+#include "Controls\Messages\AudioMessageView.h"
+#include "Controls\Messages\ContactMessageView.h"
+#include "Controls\Messages\DocumentMessageView.h"
+#include "Controls\Messages\ImageMessageView.h"
 #include "Controls\Messages\LargeEmojiMessageView.h"
+#include "Controls\Messages\LocationMessageView.h"
+#include "Controls\Messages\QuotedMessageView.h"
+#include "Controls\Messages\RevokedMessageView.h"
+#include "Controls\Messages\StickerMessageView.h"
 #include "Controls\Messages\TextMessageView.h"
 #include "Controls\Messages\UnreadDividerView.h"
+#include "Controls\Messages\UnsupportedMessageView.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Controls;
@@ -21,6 +30,7 @@ using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Shapes;
 
 DependencyProperty^ MessageBubble::s_itemProperty = nullptr;
+std::function<void(int64_t)> MessageBubble::QuoteTapped;
 
 namespace
 {
@@ -72,6 +82,16 @@ void MessageBubble::OnApplyTemplate()
 	_background = dynamic_cast<Rectangle^>(GetTemplateChild(L"PART_Background"));
 	_author = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Author"));
 	_content = dynamic_cast<Border^>(GetTemplateChild(L"PART_Content"));
+	_inside = ref new Grid();
+	auto quoteRow = ref new RowDefinition();
+	quoteRow->Height = GridLength(0, GridUnitType::Auto);
+	auto viewRow = ref new RowDefinition();
+	viewRow->Height = GridLength(0, GridUnitType::Auto);
+	_inside->RowDefinitions->Append(quoteRow);
+	_inside->RowDefinitions->Append(viewRow);
+	_content->Child = _inside;
+	_view = nullptr;
+	_quote = nullptr;
 	_footer = dynamic_cast<MessageFooter^>(GetTemplateChild(L"PART_Footer"));
 	_reactions = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Reactions"));
 	_incoming = Resource(L"PhoneAccentBrush");
@@ -104,24 +124,21 @@ void MessageBubble::Listen(MessageItem^ item)
 			{
 				return;
 			}
-			// A preview or a transfer moved: only the view's part (task 11's views).
-			if (e->PropertyName == L"Thumb" || e->PropertyName == L"Progress")
+			// A transfer moved: only the view's bar (it ticks many times a second).
+			if (e->PropertyName == L"Progress")
 			{
+				self->ShowProgress();
 				return;
 			}
-			self->Show();
+			self->Show();  // "" or a preview came (the footer may go onto it)
 		});
 	}
 }
 
 Control^ MessageBubble::ViewFor(MessageKind kind)
 {
-	// The kinds without a view of their own yet show their text.
-	MessageKind as = kind;
-	if (as != MessageKind::LargeEmoji && as != MessageKind::Divider)
-	{
-		as = MessageKind::Text;
-	}
+	// A photo and a video share a view, as a voice message and an audio file.
+	MessageKind as = kind == MessageKind::Video ? MessageKind::Image : kind == MessageKind::Voice ? MessageKind::Audio : kind;
 	Control^ &view = _views[static_cast<int>(as)];
 	if (view == nullptr)
 	{
@@ -129,14 +146,69 @@ Control^ MessageBubble::ViewFor(MessageKind kind)
 		{
 		case MessageKind::LargeEmoji: view = ref new LargeEmojiMessageView(); break;
 		case MessageKind::Divider: view = ref new UnreadDividerView(); break;
+		case MessageKind::Image: view = ref new ImageMessageView(); break;
+		case MessageKind::Audio: view = ref new AudioMessageView(); break;
+		case MessageKind::Document: view = ref new DocumentMessageView(); break;
+		case MessageKind::Contact: view = ref new ContactMessageView(); break;
+		case MessageKind::Location: view = ref new LocationMessageView(); break;
+		case MessageKind::Sticker: view = ref new StickerMessageView(); break;
+		case MessageKind::Revoked: view = ref new RevokedMessageView(); break;
+		case MessageKind::Unsupported: view = ref new UnsupportedMessageView(); break;
 		default: view = ref new TextMessageView(); break;
 		}
+		Grid::SetRow(view, 1);
 	}
-	if (_content->Child != view)
+	if (_view != view)
 	{
-		_content->Child = view;
+		if (_view != nullptr)
+		{
+			unsigned at;
+			if (_inside->Children->IndexOf(_view, &at))
+			{
+				_inside->Children->RemoveAt(at);
+			}
+		}
+		_inside->Children->Append(view);
+		_view = view;
 	}
 	return view;
+}
+
+void MessageBubble::ShowQuote(MessageItem^ item)
+{
+	const bool shown = item->HasQuote && !item->IsDivider();
+	if (!shown)
+	{
+		if (_quote != nullptr)
+		{
+			_quote->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+		return;
+	}
+	if (_quote == nullptr)
+	{
+		_quote = ref new QuotedMessageView();
+		_quote->Margin = Thickness(0, 0, 0, 4.8);  // to the content
+		_inside->Children->Append(_quote);
+	}
+	_quote->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	safe_cast<QuotedMessageView^>(_quote)->Show(item);
+}
+
+void MessageBubble::ShowProgress()
+{
+	if (auto image = dynamic_cast<ImageMessageView^>(_view))
+	{
+		image->ShowProgress();
+	}
+	else if (auto audio = dynamic_cast<AudioMessageView^>(_view))
+	{
+		audio->ShowProgress();
+	}
+	else if (auto document = dynamic_cast<DocumentMessageView^>(_view))
+	{
+		document->ShowProgress();
+	}
 }
 
 void MessageBubble::ShowDivider(MessageItem^ item)
@@ -153,6 +225,7 @@ void MessageBubble::ShowDivider(MessageItem^ item)
 	_footer->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	_reactions->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	_content->Margin = Thickness(19.2, 9.6, 19.2, 9.6);
+	ShowQuote(item);
 	auto view = safe_cast<UnreadDividerView^>(ViewFor(MessageKind::Divider));
 	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount));
 }
@@ -171,7 +244,7 @@ void MessageBubble::Show()
 	}
 	const sup::data::BubbleLayout layout = item->Layout();
 	const MessageKind kind = item->KindOf();
-	const bool bare = kind == MessageKind::LargeEmoji;  // no bubble around it
+	const bool bare = kind == MessageKind::LargeEmoji || kind == MessageKind::Sticker;  // no bubble around it
 
 	// MessageBubbleContainer.Render: incoming in columns 1-2, ours in 2-3.
 	Grid::SetColumn(_bubble, layout.outgoing ? 2 : 1);
@@ -202,23 +275,79 @@ void MessageBubble::Show()
 		_author->Text = item->Author;
 	}
 
-	// ViewPanelMargin: 12 x 0.8 around, none above under an author.
-	_content->Margin = Thickness(9.6, header ? 0 : layout.contentTop, 9.6, 9.6);
+	// ViewPanelMargin: 12 x 0.8 around, none above under an author; audio 6 x 0.8
+	// (AudioMessageViewModel); a document's bottom is its info line, level with
+	// the footer (25.6 there for WhatsApp's footer line under it).
+	const double top = header ? 0 : layout.contentTop;
+	const bool audio = kind == MessageKind::Audio || kind == MessageKind::Voice;
+	_content->Margin = audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
+		: kind == MessageKind::Document ? Thickness(9.6, top, 9.6, 4.8)
+		: Thickness(9.6, top, 9.6, 9.6);
+	ShowQuote(item);
 
+	// The footer as filled for a text (its room is measured so); a photo's may
+	// then go onto the picture.
 	_footer->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	_footer->Show(item);
+	_footer->Show(item, false);
 	const Windows::Foundation::Size room(static_cast<float>(_footer->Width() + kFooterGap),
 		_footer->DesiredSize.Height);  // Width() measured it
 
+	// FooterMargin per view model x 0.8: the bubble's 6, a picture's, a
+	// contact's or a place's 15, audio's 9, theirs voice past its picture.
+	Thickness footerMargin(0, 0, 4.8, 4.8);
 	Control^ view = ViewFor(kind);
-	if (kind == MessageKind::LargeEmoji)
+	switch (kind)
 	{
+	case MessageKind::LargeEmoji:
 		safe_cast<LargeEmojiMessageView^>(view)->Show(item, room);
-	}
-	else
-	{
+		break;
+	case MessageKind::Image:
+	case MessageKind::Video:
+		{
+			auto image = safe_cast<ImageMessageView^>(view);
+			image->Show(item, room);
+			if (image->FooterOnPicture())
+			{
+				_footer->Show(item, true);
+				footerMargin = Thickness(0, 0, 12, 12);
+			}
+		}
+		break;
+	case MessageKind::Audio:
+	case MessageKind::Voice:
+		{
+			auto audioView = safe_cast<AudioMessageView^>(view);
+			audioView->Show(item);
+			const double right = audioView->FooterRight();
+			footerMargin = Thickness(0, 0, right, kind == MessageKind::Voice ? 4.8 : 7.2);
+		}
+		break;
+	case MessageKind::Document:
+		safe_cast<DocumentMessageView^>(view)->Show(item);
+		footerMargin = Thickness(0, 0, 9.6, 4.8);
+		break;
+	case MessageKind::Contact:
+		safe_cast<ContactMessageView^>(view)->Show(item);
+		footerMargin = Thickness(0, 0, 12, 12);
+		break;
+	case MessageKind::Location:
+		safe_cast<LocationMessageView^>(view)->Show(item, room.Width);
+		footerMargin = Thickness(0, 0, 12, 12);
+		break;
+	case MessageKind::Sticker:
+		safe_cast<StickerMessageView^>(view)->Show(item);
+		break;
+	case MessageKind::Revoked:
+		safe_cast<RevokedMessageView^>(view)->Show(item, room, header);
+		break;
+	case MessageKind::Unsupported:
+		safe_cast<UnsupportedMessageView^>(view)->Show(item, room, header);
+		break;
+	default:
 		safe_cast<TextMessageView^>(view)->Show(item, room, header);
+		break;
 	}
+	_footer->Margin = footerMargin;
 
 	const bool reactions = !item->Reactions->IsEmpty();
 	_reactions->Visibility = Shown(reactions);

@@ -7,6 +7,10 @@
 // each, PerformAnimatedStatusUpdate); a bubble filled for another message
 // shows it at once.
 //
+// Over a picture (a photo or video without a caption: ShouldUseFooterProtection)
+// the time is white and the icons are WhatsApp's solid ones (InlineSolidWhite*),
+// on the picture's shade.
+//
 // The text before it keeps room for it at the end of its last line (spec UI
 // §6.3): Width() measures the footer as filled, once its template is there.
 //
@@ -28,7 +32,7 @@ namespace Sup
 			MessageFooter();
 
 		internal:
-			void Show(ViewModels::MessageItem^ item);
+			void Show(ViewModels::MessageItem^ item, bool onPicture);
 			// Its width as filled now (DIP).
 			double Width();
 
@@ -40,6 +44,7 @@ namespace Sup
 			const wchar_t *StatusIcon() const;
 
 			ViewModels::MessageItem^ _item;
+			bool _onPicture;
 			int64_t _shownId;            // the message the status icon shows
 			const wchar_t *_shownIcon;   // and which icon it has
 			Windows::UI::Xaml::Controls::TextBlock^ _edited;
