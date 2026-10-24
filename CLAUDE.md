@@ -72,6 +72,11 @@ tests/build.cmd
   `restore --install <package>` puts it on a fresh install and launches it. LocalSettings is out of
   ISETool's reach, so the copy carries `debug-settings.txt`, which a Debug build takes once at
   launch (`Services/Settings.cpp`). Device indexes: `emu-data.py list`.
+- The emulator is driven by `python -I tools/emu.py` (`build`, `deploy` - a fresh install with
+  the saved sign-in, `shot`, `tap`, `hold`, `swipe`, `flick`, `back`, `key`, `type`, `wait`,
+  `burst`): coordinates are the phone screen's as `shot` saves it; drags are real touch input
+  (mouse moves never reach XDE), keys need a click in its window first, `/update` fails there
+  (0x81030137) - its docstring has the rest. Tests: `python -I tools/test_emu.py`.
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
   the core (plus the `Shared/` files it compiles and the build scripts) by folder in
