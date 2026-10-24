@@ -63,6 +63,13 @@
         <Setter Property="FontSize" Value="{ThemeResource TextStyleExtraLargeFontSize}"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
     </Style>
+    <!-- PhoneTextExtraLargeStyle (SemiLight 42.667 -> 34.13): the titles of
+         the info pages' items (ChatInfoTabHeader, "subject", "participants"). -->
+    <Style x:Key="WaTextExtraLargeStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe WP SemiLight"/>
+        <Setter Property="FontSize" Value="{ThemeResource TextStyleExtraExtraLargeFontSize}"/>
+        <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+    </Style>
     <Style x:Key="WaTextSubtleStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe WP"/>
         <Setter Property="FontSize" Value="{ThemeResource TextStyleMediumFontSize}"/>
@@ -187,9 +194,26 @@
                               Background="{StaticResource WaChromeBrush}">
                             <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
                         </Grid>
-                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}" VerticalAlignment="Center"
-                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PART_UpperRight" Grid.Column="1" Margin="9.6,0,0,4.8"
+                                           VerticalAlignment="Bottom" Visibility="Collapsed"
+                                           FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                           Foreground="{ThemeResource PhoneAccentBrush}"/>
+                            </Grid>
+                            <TextBlock x:Name="PART_LowerRight" HorizontalAlignment="Right" Visibility="Collapsed"
+                                       FontFamily="{StaticResource WaTextFontFamily}"
+                                       FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                       Foreground="{StaticResource WaSubtleBrush}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

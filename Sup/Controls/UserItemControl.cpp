@@ -43,6 +43,8 @@ void UserItemControl::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
 	_name = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Name"));
+	_upperRight = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_UpperRight"));
+	_lowerRight = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_LowerRight"));
 	Show();
 }
 
@@ -60,4 +62,16 @@ void UserItemControl::Show()
 		return;  // no template yet: OnApplyTemplate shows it
 	}
 	_name->Text = item != nullptr ? item->Name : L"";
+	String^ upper = item != nullptr ? item->UpperRight : L"";
+	String^ lower = item != nullptr ? item->LowerRight : L"";
+	if (_upperRight != nullptr)
+	{
+		_upperRight->Text = upper;
+		_upperRight->Visibility = upper->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+	}
+	if (_lowerRight != nullptr)
+	{
+		_lowerRight->Text = lower;
+		_lowerRight->Visibility = lower->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+	}
 }

@@ -46,6 +46,18 @@ namespace Sup
 		const double kSelectShift = 40.5;
 		// The downloaded file as an ms-appdata URI; nullptr when there is none.
 		Platform::String^ MediaPath(const sup::data::MessageRow &row);
+		// Any of the core's files (an avatar, a profile photo, a chat's media) as
+		// an ms-appdata URI; nullptr for none or one outside LocalFolder.
+		Platform::String^ LocalUri(const std::string &corePath);
+		// A picture decoded at pixelWidth raw pixels off the UI thread - from a
+		// file (read into memory first, the rule above) or from JPEG bytes;
+		// done(nullptr) when it could not be read or decoded. done runs on the
+		// UI thread; the caller drops late answers itself (U4's info pages,
+		// media grid and viewer).
+		void DecodePicture(Platform::String^ uri, int pixelWidth,
+			std::function<void(Windows::UI::Xaml::Media::ImageSource^)> done);
+		void DecodeJpeg(const std::string &jpeg, int pixelWidth,
+			std::function<void(Windows::UI::Xaml::Media::ImageSource^)> done);
 		// The file is on the phone: downloaded, or ours.
 		bool MediaHere(const sup::data::MessageRow &row);
 		// A download or an upload runs.

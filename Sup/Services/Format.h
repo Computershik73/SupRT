@@ -36,6 +36,9 @@ namespace Sup
 			// 12:34", "yesterday at 9:05", "Mon 12:34", "22.10.2026"
 			// (FormatLastSeen); "" when unknown (0).
 			Platform::String^ LastSeen(int64_t unixSeconds);
+			// "muted until ..."'s time (FormatMuteEndTime 2.16): "today at 12:34",
+			// "tomorrow at 9:00", "22.10.2026 12:34"; "always" for -1.
+			Platform::String^ MuteEnd(int64_t endMs);
 			// A file's size (Utils.FileSizeFormatter: "1.5 MB") with the language's
 			// decimal mark; "" for none.
 			Platform::String^ FileSize(int64_t bytes);

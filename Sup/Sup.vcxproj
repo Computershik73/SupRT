@@ -269,6 +269,12 @@
     <ClInclude Include="Views\AttachPanel.xaml.h">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\ProfilePhoto.xaml.h">
+      <DependentUpon>ProfilePhoto.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\ChatInfoTabHeader.xaml.h">
+      <DependentUpon>ChatInfoTabHeader.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -327,6 +333,12 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\AttachPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ProfilePhoto.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ChatInfoTabHeader.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
@@ -689,6 +701,12 @@
     </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ProfilePhoto.xaml.cpp">
+      <DependentUpon>ProfilePhoto.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
+      <DependentUpon>ChatInfoTabHeader.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 

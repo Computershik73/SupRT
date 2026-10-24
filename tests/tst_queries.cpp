@@ -504,11 +504,12 @@ TEST(Info, GroupMembersOrderAndMe)
     core.exec("INSERT INTO contacts (id, jid, name) VALUES (1, '1@s.whatsapp.net', 'Zoe');"
               "INSERT INTO contacts (id, jid, name) VALUES (2, '2@s.whatsapp.net', 'Adam');"
               "INSERT INTO contacts (id, jid) VALUES (3, '3@s.whatsapp.net');"
+              "INSERT INTO contacts (id, jid, notify) VALUES (7, '7@s.whatsapp.net', 'Pushy');"
               "INSERT INTO contacts (id, jid, name) VALUES (4, 'me@s.whatsapp.net', 'Me');"
               "INSERT INTO contacts (id, jid, name) VALUES (5, '5@s.whatsapp.net', 'Bob');"
               "INSERT INTO contacts (id, jid, avatar_path) VALUES (6, 'g@g.us', 'g.jpg');"
               "INSERT INTO chats (id, jid, kind, name, muted_until) VALUES (1, 'g@g.us', 1, 'Team', -1);"
-              "INSERT INTO members (chat, contact, role) VALUES (1, 1, 0), (1, 2, 0), (1, 3, 0), (1, 4, 1), (1, 5, 2);"
+              "INSERT INTO members (chat, contact, role) VALUES (1, 1, 0), (1, 2, 0), (1, 3, 0), (1, 4, 1), (1, 5, 2), (1, 7, 0);"
               "INSERT INTO chats (id, jid, kind, name) VALUES (2, 'h@g.us', 1, 'Left');"
               "INSERT INTO members (chat, contact) VALUES (2, 1);"
               "INSERT INTO chats (id, jid, kind, name) VALUES (3, 'u@g.us', 1, 'Unknown');");
@@ -520,15 +521,19 @@ TEST(Info, GroupMembersOrderAndMe)
     EXPECT_EQ(g.subject, "Team");
     EXPECT_EQ(g.avatarPath, "g.jpg");
     EXPECT_EQ(g.mutedUntil, -1);
-    ASSERT_EQ(g.members.size(), 5u);
+    ASSERT_EQ(g.members.size(), 6u);
     EXPECT_EQ(g.members[0].jid, "5@s.whatsapp.net");  // creator
     EXPECT_EQ(g.members[0].role, 2);
     EXPECT_EQ(g.members[1].jid, "me@s.whatsapp.net");  // admin
     EXPECT_TRUE(g.members[1].me);
     EXPECT_EQ(g.members[2].name, "Adam");              // named members by name
-    EXPECT_EQ(g.members[3].name, "Zoe");
-    EXPECT_EQ(g.members[4].jid, "3@s.whatsapp.net");   // unnamed last
-    EXPECT_TRUE(g.members[4].name.empty());
+    EXPECT_EQ(g.members[3].name, "Pushy");             // the push name sorts with the names...
+    EXPECT_TRUE(g.members[3].bookName.empty());        // ...but is not the address book's
+    EXPECT_EQ(g.members[3].notify, "Pushy");
+    EXPECT_EQ(g.members[4].name, "Zoe");
+    EXPECT_EQ(g.members[4].bookName, "Zoe");
+    EXPECT_EQ(g.members[5].jid, "3@s.whatsapp.net");   // unnamed last
+    EXPECT_TRUE(g.members[5].name.empty());
     EXPECT_FALSE(g.members[2].me);
     EXPECT_TRUE(g.member);
 

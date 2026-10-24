@@ -121,6 +121,22 @@ String^ Format::LastSeen(int64_t unixSeconds)
 	return style.withTime ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
 }
 
+String^ Format::MuteEnd(int64_t endMs)
+{
+	const sup::data::MuteEnd style = muteEndStyle(endMs, NowMs(), UtcOffsetMs());
+	switch (style)
+	{
+	case sup::data::MuteEnd::Forever:
+		return _localizer.Get(L"SupMutedForever");
+	case sup::data::MuteEnd::Today:
+	case sup::data::MuteEnd::Tomorrow:
+		return _localizer.Format(L"TimeFormatWithAt",
+			_localizer.Get(style == sup::data::MuteEnd::Today ? L"Today" : L"Tomorrow"), DateOf(ChatTimeStyle::Time, endMs));
+	default:
+		return DateOf(ChatTimeStyle::FullDate, endMs) + L" " + DateOf(ChatTimeStyle::Time, endMs);
+	}
+}
+
 String^ Format::FileSize(int64_t bytes)
 {
 	Prepare();

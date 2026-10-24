@@ -1,0 +1,45 @@
+<UserControl
+    x:Class="Sup.Views.ChatInfoTabHeader"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- WhatsApp 2.16's ChatInfoTabHeader (controls/chatinfotabheader.xaml) x 0.8:
+         each item a title in PhoneTextExtraLargeStyle and its state in
+         PhoneTextLargeStyle, subtle; 12 -> 9.6 between them, 6 -> 4.8 above and
+         below. Starred messages, custom notifications and "save media" are
+         not here: 2.16 hid them without stars, CustomTones or the setting, and
+         Sup has none (design U4 §4.1). Encryption's icon 45 -> 36 at the top
+         right, 6,6,-12,0 -> 4.8,4.8,-9.6,0; its text the default size, wrapped. -->
+    <StackPanel Margin="0,4.8,0,4.8">
+        <Button x:Name="CommonGroups" Style="{StaticResource WaBareButtonStyle}" Visibility="Collapsed"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="OnCommonGroups">
+            <StackPanel>
+                <TextBlock x:Name="CommonGroupsTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+                <TextBlock x:Name="CommonGroupsState" Style="{StaticResource WaTextLargeStyle}"
+                           Foreground="{StaticResource WaSubtleBrush}"/>
+            </StackPanel>
+        </Button>
+        <StackPanel x:Name="Mute" Margin="0,9.6,0,0">
+            <TextBlock x:Name="MuteTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+            <TextBlock x:Name="MuteState" Style="{StaticResource WaTextLargeStyle}"/>
+        </StackPanel>
+        <Button Style="{StaticResource WaBareButtonStyle}" Margin="0,9.6,0,0" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch" Click="OnEncryption">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Image Grid.Column="1" Grid.RowSpan="2" Source="ms-appx:///Assets/Wa/encrypted.png" Width="36"
+                       Height="36" Margin="4.8,4.8,-9.6,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                <TextBlock x:Name="EncryptionTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+                <TextBlock x:Name="EncryptionState" Grid.Row="1" Style="{StaticResource WaTextSubtleStyle}"
+                           TextWrapping="Wrap"/>
+            </Grid>
+        </Button>
+    </StackPanel>
+</UserControl>

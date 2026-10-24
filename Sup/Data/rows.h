@@ -118,6 +118,8 @@ struct MemberRow
 {
     std::string jid;
     std::string name;           // the address book's or the push name; "": not named (UI: phoneTitle)
+    std::string bookName;       // the address book's alone
+    std::string notify;         // the push name (2.16 showed "~name" for people not in the book)
     int role = 0;               // 0 member, 1 admin, 2 creator
     bool me = false;
 };

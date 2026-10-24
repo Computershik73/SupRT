@@ -517,7 +517,8 @@ bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, G
         if (g.chatId != 0)
         {
             // Sup's order: the creator and admins first, then the named, by name.
-            Stmt m(db, "SELECT ct.jid, COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), mb.role"
+            Stmt m(db, "SELECT ct.jid, COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ''), mb.role,"
+                       " COALESCE(ct.name, ''), COALESCE(ct.notify, '')"
                        " FROM members mb JOIN contacts ct ON ct.id = mb.contact WHERE mb.chat = ?1"
                        " ORDER BY mb.role DESC, COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, '')) IS NULL,"
                        " COALESCE(NULLIF(ct.name, ''), NULLIF(ct.notify, ''), ct.jid)");
@@ -529,6 +530,8 @@ bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, G
                 r.jid = m.text(0);
                 r.name = m.text(1);
                 r.role = static_cast<int>(m.i64(2));
+                r.bookName = m.text(3);
+                r.notify = m.text(4);
                 r.me = !me.empty() && r.jid == me;
                 us = us || r.me;
                 g.members.push_back(r);

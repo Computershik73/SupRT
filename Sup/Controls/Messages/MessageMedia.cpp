@@ -20,6 +20,7 @@ using namespace Windows::Storage;
 using namespace Windows::Storage::Streams;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Media::Imaging;
 
 namespace
@@ -49,9 +50,76 @@ String^ Sup::Controls::MediaPath(const MessageRow &row)
 	{
 		return nullptr;
 	}
+	return LocalUri(row.mediaPath);
+}
+
+String^ Sup::Controls::LocalUri(const std::string &corePath)
+{
+	if (corePath.empty())
+	{
+		return nullptr;
+	}
 	// ms-appdata:///local/...: the core's files are under LocalFolder.
-	const std::wstring uri = utf16(localFileUri(Sup::Services::AppHost::Current().LocalFolder(), row.mediaPath));
+	const std::wstring uri = utf16(localFileUri(Sup::Services::AppHost::Current().LocalFolder(), corePath));
 	return uri.empty() ? nullptr : ref new String(uri.c_str(), static_cast<unsigned>(uri.size()));
+}
+
+namespace
+{
+	void DecodeStream(InMemoryRandomAccessStream^ stream, task<void> filled, int pixelWidth,
+		std::function<void(ImageSource^)> done)
+	{
+		auto bitmap = ref new BitmapImage();
+		bitmap->DecodePixelWidth = pixelWidth;
+		filled.then([stream, bitmap]()
+		{
+			stream->Seek(0);
+			return bitmap->SetSourceAsync(stream);
+		}).then([bitmap, done](task<void> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+				done(nullptr);
+				return;
+			}
+			done(bitmap);
+		}, task_continuation_context::use_current());
+	}
+}
+
+void Sup::Controls::DecodePicture(String^ uri, int pixelWidth, std::function<void(ImageSource^)> done)
+{
+	if (uri == nullptr)
+	{
+		done(nullptr);
+		return;
+	}
+	auto stream = ref new InMemoryRandomAccessStream();
+	task<void> filled = create_task(StorageFile::GetFileFromApplicationUriAsync(ref new Uri(uri))).then([](StorageFile^ f)
+	{
+		return FileIO::ReadBufferAsync(f);
+	}).then([stream](IBuffer^ bytes)
+	{
+		return stream->WriteAsync(bytes);
+	}).then([](unsigned) {});
+	DecodeStream(stream, filled, pixelWidth, done);
+}
+
+void Sup::Controls::DecodeJpeg(const std::string &jpeg, int pixelWidth, std::function<void(ImageSource^)> done)
+{
+	auto stream = ref new InMemoryRandomAccessStream();
+	auto writer = ref new DataWriter(stream);
+	writer->WriteBytes(ArrayReference<unsigned char>(reinterpret_cast<unsigned char *>(const_cast<char *>(jpeg.data())),
+		static_cast<unsigned>(jpeg.size())));
+	task<void> filled = create_task(writer->StoreAsync()).then([writer](unsigned)
+	{
+		writer->DetachStream();
+	});
+	DecodeStream(stream, filled, pixelWidth, done);
 }
 
 bool Sup::Controls::MediaHere(const MessageRow &row)

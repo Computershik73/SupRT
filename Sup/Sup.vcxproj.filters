@@ -126,6 +126,8 @@
     <ClCompile Include="Controls\WaInputBox.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="ViewModels\MediaItem.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -233,6 +235,8 @@
     <ClInclude Include="Controls\WaInputBox.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Views\ChatInputPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ChatInfoTabHeader.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\MediaItem.h"><Filter>ViewModels</Filter></ClInclude>
@@ -260,6 +264,8 @@
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatInputPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
