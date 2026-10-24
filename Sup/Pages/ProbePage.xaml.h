@@ -7,7 +7,8 @@
 //        inverted LongListSelector needed: KeepScrollOffset at the bottom,
 //        KeepItemsInView away from it (8.1 has no KeepLastItemInView);
 //   S2 - emoji through the packaged COLR font, in TextBlock, RichTextBlock
-//        and TextBox, and 500 rows of them;
+//        and TextBox, in a RichTextBlock whose emoji are runs of that font
+//        alone (as the bubbles will have them), and 500 rows of them;
 //   S3 - the device's scale of resources (which of scale-100/140/240 MRT
 //        picks) and WhatsApp's app bar PNG beside a system glyph;
 //   S4 - the room for a bubble's time: an InlineUIContainer of its width or
@@ -20,7 +21,7 @@
 // Frames per second are counted from CompositionTarget::Rendering.
 //
 // Debug only (Settings shows its button without NDEBUG). Removed once the
-// results are in the spec (plan 2026-10-23-ui216, task 11). UI thread only.
+// phone has run it too (spec UI §12.1: kept until then). UI thread only.
 //
 
 #pragma once

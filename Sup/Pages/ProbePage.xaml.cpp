@@ -22,11 +22,23 @@ using namespace Windows::UI::Xaml::Media;
 namespace
 {
 	// Ёж, 😀 (2010), 🥰 (2018), 🫠 (2021), 👍🏽 (skin tone), 👨‍👩‍👧 (ZWJ),
-	// 🇷🇺 (flag), 1️⃣ (keycap), ❤ (text), ❤️ (emoji), 🏳️‍🌈 (ZWJ + VS16).
+	// 🇷🇺 (flag), 1️⃣ (keycap), ❤ (text), ❤️ (emoji), 🏳️‍🌈 (ZWJ + VS16),
+	// 🤦‍♂️ (ZWJ with U+2642, which Segoe WP has).
 	const wchar_t kSample[] =
 		L"\x0401\x0436 \U0001F600 \U0001F970 \U0001FAE0 \U0001F44D\U0001F3FD "
 		L"\U0001F468\x200D\U0001F469\x200D\U0001F467 \U0001F1F7\U0001F1FA 1\xFE0F\x20E3 "
-		L"\x2764 \x2764\xFE0F \U0001F3F3\xFE0F\x200D\U0001F308";
+		L"\x2764 \x2764\xFE0F \U0001F3F3\xFE0F\x200D\U0001F308 \U0001F926\x200D\x2642\xFE0F";
+
+	// The same sample cut by hand into text and emoji: the emoji runs (odd
+	// pieces) get the emoji font alone, so no character of a sequence falls
+	// back to Segoe WP (it has U+2642, maybe U+FE0F) and splits the run - the
+	// suspected cause of the rainbow flag coming apart.
+	const wchar_t *const kPieces[] = {
+		L"\x0401\x0436 ", L"\U0001F600", L" ", L"\U0001F970", L" ", L"\U0001FAE0", L" ", L"\U0001F44D\U0001F3FD", L" ",
+		L"\U0001F468\x200D\U0001F469\x200D\U0001F467", L" ", L"\U0001F1F7\U0001F1FA", L" ", L"1\xFE0F\x20E3", L" ",
+		L"\x2764", L" ", L"\x2764\xFE0F", L" ", L"\U0001F3F3\xFE0F\x200D\U0001F308", L" ",
+		L"\U0001F926\x200D\x2642\xFE0F", L" end"
+	};
 
 	const wchar_t kSentence[] = L"Lorem ipsum dolor sit amet, consectetur adipiscing elit. ";
 
@@ -336,6 +348,19 @@ void ProbePage::FillS2()
 	auto paragraph = ref new Paragraph();
 	paragraph->Inlines->Append(run);
 	S2Rich->Blocks->Append(paragraph);
+	auto pieces = ref new Paragraph();
+	auto emojiFont = safe_cast<Windows::UI::Xaml::Media::FontFamily^>(Resources->Lookup(L"ProbeEmojiOnlyFont"));
+	for (size_t i = 0; i < _countof(kPieces); ++i)
+	{
+		auto piece = ref new Run();
+		piece->Text = ref new String(kPieces[i]);
+		if (i % 2 == 1)
+		{
+			piece->FontFamily = emojiFont;
+		}
+		pieces->Inlines->Append(piece);
+	}
+	S2Runs->Blocks->Append(pieces);
 	S2Box->Text = sample;
 	S2System->Text = sample;
 	S2Large->Text = sample;

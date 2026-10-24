@@ -60,8 +60,12 @@ tests/build.cmd
   `Sup/Controls/NoiseVs.h`/`NoisePs.h` after a change to `Noise.hlsl`; `tools/import-resx.py`
   re-imports WhatsApp's strings into en-US (keys `Sup` + uppercase are kept);
   `tools/import-wa-assets.py` puts the PNGs listed in `tools/wa-assets.txt` from the 2.16 (and
-  2.18) XAP into `Sup/Assets/Wa` as `.scale-100` (wvga) / `.scale-240` (hd) - its items go into
-  `Sup.vcxproj`. Its tests: `python -I tools/test_import_wa_assets.py`.
+  2.18) XAP into `Sup/Assets/Wa` as `.scale-240` (hd; wvga is left - an 8.1 phone has no scale
+  100) - its items go into `Sup.vcxproj`. Its tests: `python -I tools/test_import_wa_assets.py`.
+  `tools/patch-emoji-font.py` makes `Sup/Assets/Fonts/TwemojiMozilla.ttf` from Twemoji Mozilla
+  0.7.0: blank spaces and FE0F-less twins of its ligatures, which DirectWrite 8.1 needs (UI spec
+  §6.8). fontTools is in the user's site-packages, so `python -E`, also for
+  `tools/test_patch_emoji_font.py`.
 - A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
   the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
   SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);

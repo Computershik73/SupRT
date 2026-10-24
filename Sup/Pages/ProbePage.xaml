@@ -1,4 +1,4 @@
-<Page
+﻿<Page
     x:Class="Sup.Pages.ProbePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,6 +9,7 @@
          from Settings; removed once the results are in the spec. The emoji
          font's family is "Twemoji Mozilla" (its name table, nameID 1). -->
     <Page.Resources>
+        <FontFamily x:Key="ProbeEmojiOnlyFont">ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
         <FontFamily x:Key="ProbeEmojiFont">Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     </Page.Resources>
 
@@ -70,6 +71,8 @@
                         <RichTextBlock x:Name="S2Rich" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14"/>
                         <TextBlock Text="TextBox, font:" FontSize="14.93"/>
                         <TextBox x:Name="S2Box" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14" TextWrapping="Wrap"/>
+                        <TextBlock Text="RichTextBlock, emoji in runs of the font alone:" FontSize="14.93"/>
+                        <RichTextBlock x:Name="S2Runs" FontFamily="Segoe WP" FontSize="18.14"/>
                         <TextBlock Text="TextBlock, system font:" FontSize="14.93"/>
                         <TextBlock x:Name="S2System" FontSize="18.14" TextWrapping="Wrap"/>
                         <TextBlock x:Name="S2Large" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="102.4" TextWrapping="Wrap"

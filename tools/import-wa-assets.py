@@ -3,8 +3,10 @@
 WhatsApp chose a picture itself (AssetStore.LoadAsset): Images/assets/hd/ or
 Images/assets/wvga/ by the screen, dark/light/notheme by the theme. WinRT's
 resource system (MRT) does the first by the file's name: hd becomes
-<name>.scale-240.png and wvga <name>.scale-100.png, and the phone takes the
-one of its scale or the nearest larger. The theme is always dark here, so the
+<name>.scale-240.png, and the phone takes the one of its scale or the nearest
+larger. wvga is left: an 8.1 phone never has scale 100 (WVGA is 120, and
+picks 140 or larger - spec UI §12.1), so a scale-100 file would only weigh
+the package. The theme is always dark here, so the
 list names which of dark/notheme to take. Pictures at the root of Images/
 come in one size and stay unqualified. A few of Sup's features exist only in
 WhatsApp 2.18 (spec UI §7); those come from its XAP, whose Images/assets/
@@ -14,7 +16,7 @@ The list (tools/wa-assets.txt) has one "<source> <name>" per line:
   216:assets/<theme>/<file>   - Images/assets/{wvga,hd}/<theme>/<file> of 2.16
   216:<file>                  - Images/<file> of 2.16
   218:<path>                  - Images/<path> of 2.18
-A source found in neither size is an error, and then nothing is written.
+A source without its hd file is an error, and then nothing is written.
 
     python -I tools/import-wa-assets.py --xap216 whatsapp.xap --xap218 WhatsApp_v2_18_370_0.xap \
         --list tools/wa-assets.txt --out Sup/Assets/Wa [--items]
@@ -35,12 +37,8 @@ def plan(line, xaps):
     names = set(xaps[version].namelist())
     if version == "216" and path.startswith("assets/"):
         rest = path[len("assets/"):]
-        found = []
-        for folder, scale in (("wvga", "100"), ("hd", "240")):
-            member = "Images/assets/%s/%s" % (folder, rest)
-            if member in names:
-                found.append((member, "%s.scale-%s.png" % (name, scale)))
-        return found or None
+        member = "Images/assets/hd/" + rest
+        return [(member, name + ".scale-240.png")] if member in names else None
     member = "Images/" + path
     return [(member, name + ".png")] if member in names else None
 

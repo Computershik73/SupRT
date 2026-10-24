@@ -66,17 +66,18 @@ class ImportWaAssets(unittest.TestCase):
         with open(os.path.join(self.out, name), "rb") as f:
             return f.read()
 
-    def test_hd_and_wvga_become_scale_240_and_100(self):
+    def test_hd_becomes_scale_240_and_wvga_is_left(self):
         code, _, _ = self.run_list(["216:assets/dark/inline-check.png inline-check"])
         self.assertEqual(code, 0)
-        self.assertEqual(self.files(), ["inline-check.scale-100.png", "inline-check.scale-240.png"])
+        self.assertEqual(self.files(), ["inline-check.scale-240.png"])
         self.assertEqual(self.read("inline-check.scale-240.png"), b"hd-check")
-        self.assertEqual(self.read("inline-check.scale-100.png"), b"wvga-check")
 
-    def test_only_hd_gives_only_scale_240(self):
-        code, _, _ = self.run_list(["216:assets/dark/title-msg.png title-msg"])
-        self.assertEqual(code, 0)
-        self.assertEqual(self.files(), ["title-msg.scale-240.png"])
+    def test_only_wvga_fails(self):
+        self.xap216 = self.zip("216.xap", {"Images/assets/wvga/dark/only-wvga.png": b"wvga"})
+        code, _, err = self.run_list(["216:assets/dark/only-wvga.png only-wvga"])
+        self.assertEqual(code, 1)
+        self.assertIn("assets/dark/only-wvga.png", err)
+        self.assertEqual(self.files(), [])
 
     def test_root_image_is_unqualified(self):
         code, _, _ = self.run_list(["216:search.png search"])
@@ -107,7 +108,6 @@ class ImportWaAssets(unittest.TestCase):
                                      items=True)
         self.assertEqual(code, 0)
         self.assertEqual(out.splitlines(), [
-            '<Image Include="Assets\\Wa\\inline-check.scale-100.png" />',
             '<Image Include="Assets\\Wa\\inline-check.scale-240.png" />',
             '<Image Include="Assets\\Wa\\search.png" />',
         ])
