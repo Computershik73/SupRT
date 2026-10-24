@@ -16,6 +16,7 @@
 #include "Data/chattime.h"
 #include "Data/languages.h"
 #include "Data/noisemath.h"
+#include "Data/phonematch.h"
 #include "Data/phoneformat.h"
 #include "Data/plurals.h"
 #include "Data/preview.h"
@@ -938,4 +939,26 @@ TEST(NewIncoming, MutedChannelsAndArchivedStayQuiet)
     ChatRow archived = incoming(1, 200, 1);
     archived.archived = true;
     EXPECT_TRUE(newIncoming(listed, std::vector<ChatRow>(1, archived), now).empty());
+}
+
+// ---- an address-book number as a WhatsApp JID (plan U4 task 3) ------------------
+
+TEST(PhoneMatch, LocalAndInternational)
+{
+    const std::string me = "79001234567@s.whatsapp.net";
+    EXPECT_EQ(internationalDigits("+7 (912) 345-67-89", me), "79123456789");
+    EXPECT_EQ(internationalDigits("8 912 345 67 89", me), "79123456789");
+    EXPECT_EQ(internationalDigits("0049 30 1234567", me), "49301234567");
+    EXPECT_EQ(internationalDigits("912-345-67-89", me), "79123456789");
+    EXPECT_EQ(internationalDigits("123", me), "");
+    EXPECT_EQ(internationalDigits("030 1234567", "4915112345678@s.whatsapp.net"), "49301234567");
+    EXPECT_EQ(userJid("79123456789"), "79123456789@s.whatsapp.net");
+}
+
+TEST(PhoneMatch, CallingCodeOf)
+{
+    EXPECT_EQ(callingCodeOf("79001234567"), "7");
+    EXPECT_EQ(callingCodeOf("4915112345678"), "49");
+    EXPECT_EQ(callingCodeOf("12015550123"), "1");
+    EXPECT_EQ(callingCodeOf(""), "");
 }

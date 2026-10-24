@@ -1,0 +1,39 @@
+#include "Data/phonematch.h"
+
+#include "Data/phoneformat.h"
+
+namespace sup { namespace data {
+
+std::string internationalDigits(const std::string &number, const std::string &myJid)
+{
+    std::string digits;
+    bool plus = false;
+    for (size_t i = 0; i < number.size(); ++i)
+    {
+        const char c = number[i];
+        if (c >= '0' && c <= '9')
+            digits += c;
+        else if (c == '+' && digits.empty())
+            plus = true;
+    }
+    if (digits.size() < 6)
+        return std::string();
+    if (plus)
+        return digits;
+    if (digits.compare(0, 2, "00") == 0)
+        return digits.substr(2);
+    const std::string mine = myJid.substr(0, myJid.find('@'));
+    const std::string code = callingCodeOf(mine);
+    if (code.empty())
+        return digits;
+    if (digits[0] == '0' || (code == "7" && digits[0] == '8'))
+        digits.erase(0, 1);
+    return code + digits;
+}
+
+std::string userJid(const std::string &digits)
+{
+    return digits + "@s.whatsapp.net";
+}
+
+}} // namespace sup::data

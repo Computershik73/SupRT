@@ -90,6 +90,12 @@ std::string rest(const Format &f, size_t typed)
 
 } // namespace
 
+std::string callingCodeOf(const std::string &digits)
+{
+    const Format *f = digits.empty() ? nullptr : byCode(digits);
+    return f != nullptr ? std::string(f->code) : std::string();
+}
+
 std::string regionOfTag(const std::string &tag)
 {
     const size_t dash = tag.find('-');

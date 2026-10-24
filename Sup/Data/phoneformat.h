@@ -23,6 +23,9 @@ namespace sup { namespace data {
 // "ru-RU" -> "RU"; "" when the tag names no region.
 std::string regionOfTag(const std::string &tag);
 
+// The calling code the international digits begin with ("7", "49"); "" none.
+std::string callingCodeOf(const std::string &digits);
+
 // The placeholder: the region's example, code and all ("7 912 345-67-89");
 // "" for a region not in the table.
 std::string phoneExample(const std::string &region);
