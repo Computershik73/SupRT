@@ -52,3 +52,11 @@
 216:emoji.png emoji
 216:keyboard.png keyboard
 218:assets/notheme/x.png dismiss
+# The attach panel's tiles: 2.16 has them hd only for the document; 2.18's
+# notheme set is the hd one (its attach-doc is 2.16's hd byte for byte).
+218:assets/notheme/attach-doc.png attach-doc
+218:assets/notheme/attach-camera.png attach-camera
+218:assets/notheme/attach-picture.png attach-picture
+218:assets/notheme/attach-contact.png attach-contact
+218:assets/notheme/attach-audio.png attach-audio
+218:assets/notheme/attach-location.png attach-location

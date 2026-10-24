@@ -7,8 +7,11 @@
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
 #include "Platform\Clipboard.h"
+#include "Services\PickerContinuation.h"
 
+#include <algorithm>
 #include <cwctype>
+#include <limits>
 #include "Services\AppHost.h"
 
 using namespace Sup::Pages;
@@ -226,6 +229,10 @@ void ChatPage::Attach()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			self->ShowHeader();
+			if (self->_attachPanel != nullptr)
+			{
+				self->_attachPanel->Refresh();
+			}
 		}
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
@@ -796,7 +803,25 @@ void ChatPage::SetAttach(bool on)
 	{
 		// The panel in the keyboard's place: its height, or 0.4 of the page before
 		// the keyboard was seen; the keyboard goes as the focus leaves the box.
-		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4);
+		if (_attachPanel == nullptr)
+		{
+			// Made when first wanted: most chats never open it.
+			_attachPanel = ref new Views::AttachPanel();
+			WeakReference weak(this);
+			_attachPanel->Chosen = [weak](int kind)
+			{
+				if (ChatPage^ self = weak.Resolve<ChatPage>())
+				{
+					self->SetAttach(false);
+					PickerContinuation::Pick(self->_jid, static_cast<PickerContinuation::Kind>(kind));
+				}
+			};
+			Input->AttachPanelHost()->Children->Append(_attachPanel);
+		}
+		// Never less than its two rows of tiles: 0.4 of a WVGA page cut the second.
+		_attachPanel->Measure(Size(static_cast<float>(ActualWidth), (std::numeric_limits<float>::infinity)()));
+		Input->ShowAttach((std::max)(_keyboard > 0 ? _keyboard : ActualHeight * 0.4,
+			static_cast<double>(_attachPanel->DesiredSize.Height)));
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
 	else

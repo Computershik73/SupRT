@@ -24,6 +24,8 @@
 // The input (2.16's ChatPage.InputMode): the box with the phone's keyboard,
 // or the attach panel in the keyboard's place (the app bar's attach button,
 // which turns into the keyboard button meanwhile; Back closes the panel).
+// A tile closes the panel and opens the phone's picker (PickerContinuation:
+// the app leaves, and the file is sent when it comes back to App::OnActivated).
 // The page shrinks above the keyboard itself (InputPane.Showing,
 // EnsuredFocusedElementInView) and remembers its height for the panel - 0.4
 // of the page before the keyboard was ever seen. Send: SendText with the
@@ -43,6 +45,7 @@
 #include <string>
 
 #include "Pages\ChatPage.g.h"
+#include "Views\AttachPanel.xaml.h"
 #include "Views\ChatInputPanel.xaml.h"
 #include "Views\MessageListView.xaml.h"
 #include "wire\protocol.h"
@@ -87,6 +90,7 @@ namespace Sup
 			std::map<std::wstring, std::wstring> _drafts;  // jid -> the box's text
 			Windows::UI::Xaml::Controls::AppBarButton^ _send;
 			Windows::UI::Xaml::Controls::AppBarButton^ _attach;
+			Views::AttachPanel^ _attachPanel;  // nullptr until first opened
 			Windows::Foundation::EventRegistrationToken _showingToken;
 			Windows::Foundation::EventRegistrationToken _hidingToken;
 			Windows::UI::Xaml::Controls::AppBarButton^ _forwardSelected;  // the select-mode bar's

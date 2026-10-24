@@ -254,6 +254,10 @@
     <ClInclude Include="Views\ChatInputPanel.xaml.h">
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Services\PickerContinuation.h" />
+    <ClInclude Include="Views\AttachPanel.xaml.h">
+      <DependentUpon>AttachPanel.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -309,6 +313,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\ChatInputPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\AttachPanel.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -379,6 +386,12 @@
     <Image Include="Assets\Wa\keyboard.png" />
     <Image Include="Assets\Wa\sendmsg.png" />
     <Image Include="Assets\Wa\dismiss.png" />
+    <Image Include="Assets\Wa\attach-camera.png" />
+    <Image Include="Assets\Wa\attach-picture.png" />
+    <Image Include="Assets\Wa\attach-doc.png" />
+    <Image Include="Assets\Wa\attach-contact.png" />
+    <Image Include="Assets\Wa\attach-audio.png" />
+    <Image Include="Assets\Wa\attach-location.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -630,6 +643,10 @@
     <ClCompile Include="Controls\WaInputBox.cpp" />
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp">
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Services\PickerContinuation.cpp" />
+    <ClCompile Include="Views\AttachPanel.xaml.cpp">
+      <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 

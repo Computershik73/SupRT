@@ -122,6 +122,8 @@
     <ClCompile Include="Controls\Messages\QuotedMessageView.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\WaInputBox.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -220,6 +222,8 @@
     <ClInclude Include="Controls\Messages\QuotedMessageView.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\WaInputBox.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Views\ChatInputPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -240,6 +244,7 @@
     <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatInputPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />
@@ -304,6 +309,12 @@
     <Image Include="Assets\Wa\keyboard.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\sendmsg.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\dismiss.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-camera.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-picture.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-doc.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-contact.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-audio.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\attach-location.png"><Filter>Assets</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Core</Filter></None>

@@ -6,9 +6,11 @@
 
 #include "pch.h"
 #include "Controls\Loc.h"
+#include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Pages\SetupPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Services\PickerContinuation.h"
 
 using namespace Sup;
 using namespace Sup::Common;
@@ -70,7 +72,25 @@ void App::OnLaunched(LaunchActivatedEventArgs^ e)
 		DebugSettings->EnableFrameRateCounter = true;
 	}
 #endif
+	Open(e, e->Arguments, L"");
+}
 
+void App::OnActivated(IActivatedEventArgs^ e)
+{
+	Application::OnActivated(e);
+	if (e->Kind != ActivationKind::PickFileContinuation)
+	{
+		return;
+	}
+	auto picked = safe_cast<FileOpenPickerContinuationEventArgs^>(e);
+	// The services first (a cold start brings them up here): the send queues
+	// in the control client until the core is open.
+	Open(e, L"", Services::PickerContinuation::JidOf(picked));
+	Services::PickerContinuation::Continue(picked);
+}
+
+void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
+{
 	// Dismissed comes on another thread: to the UI thread with it.
 	if (!g_splashGone && e->SplashScreen != nullptr)
 	{
@@ -135,10 +155,17 @@ void App::OnLaunched(LaunchActivatedEventArgs^ e)
 			// Signed in through the wizard before: the main page; else the wizard.
 			const bool setupDone = Services::AppHost::Current().Settings().SetupDone();
 			TypeName first = setupDone ? Pages::MainPage::typeid : Pages::SetupPage::typeid;
-			if (!rootFrame->Navigate(first, e->Arguments))
+			if (!rootFrame->Navigate(first, arguments))
 			{
 				throw ref new FailureException("Failed to create initial page");
 			}
+		}
+		// Back from a picker after the system closed the app: its chat over the
+		// main page, unless the restored stack already ends in a chat.
+		if (!chat->IsEmpty() && Services::AppHost::Current().Settings().SetupDone()
+			&& dynamic_cast<Pages::ChatPage^>(rootFrame->Content) == nullptr)
+		{
+			rootFrame->Navigate(Pages::ChatPage::typeid, chat);
 		}
 
 		Window::Current->Content = rootFrame;

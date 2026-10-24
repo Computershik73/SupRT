@@ -1,7 +1,8 @@
 //
 // App.xaml.h
-// The application: launch, the frame, suspension, and the one AppHost that
-// owns the app's services (spec §7.1).
+// The application: launch, the return from the phone's file picker (WP8.1's
+// AndContinue pickers come back as an activation), the frame, suspension, and
+// the one AppHost that owns the app's services (spec §7.1).
 //
 
 #pragma once
@@ -16,6 +17,10 @@ namespace Sup
 		App();
 
 		virtual void OnLaunched(Windows::ApplicationModel::Activation::LaunchActivatedEventArgs^ e) override;
+		// Back from the phone's file picker (PickFileContinuation): a running app
+		// just sends the file; one the system closed meanwhile starts as a launch
+		// would and opens the chat the pick was for first.
+		virtual void OnActivated(Windows::ApplicationModel::Activation::IActivatedEventArgs^ e) override;
 
 	internal:
 		// The two ways in (spec §7.4), each with the back stack cleared: the
@@ -32,6 +37,9 @@ namespace Sup
 		Windows::UI::Xaml::Media::Animation::TransitionCollection^ _transitions;
 		Windows::Foundation::EventRegistrationToken _firstNavigatedToken;
 
+		// The window's content for any activation: the services, the frame, the
+		// first page; then chat (a JID, "" none) on top of the main page.
+		void Open(Windows::ApplicationModel::Activation::IActivatedEventArgs^ e, Platform::String^ arguments, Platform::String^ chat);
 		void OnSuspending(Platform::Object^ sender, Windows::ApplicationModel::SuspendingEventArgs^ e);
 		void OnResuming(Platform::Object^ sender, Platform::Object^ e);
 		void RootFrame_FirstNavigated(Platform::Object^ sender, Windows::UI::Xaml::Navigation::NavigationEventArgs^ e);
