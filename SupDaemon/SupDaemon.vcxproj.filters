@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Build">
+      <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\ipc">
+      <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\wire">
+      <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="supd.cpp" />
+    <ClCompile Include="service.cpp" />
+    <ClCompile Include="relay.cpp" />
+    <ClCompile Include="pipeclient.cpp" />
+    <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared\ipc</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="service.h" />
+    <ClInclude Include="relay.h" />
+    <ClInclude Include="pipeclient.h" />
+    <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared\ipc</Filter></ClInclude>
+    <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared\wire</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared\wire</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="CMakeLists.txt"><Filter>Build</Filter></None>
+    <None Include="build.cmd"><Filter>Build</Filter></None>
+  </ItemGroup>
+</Project>

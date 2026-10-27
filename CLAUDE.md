@@ -59,6 +59,9 @@ SupCore/build.cmd ARM Debug        # -> SupCore/out/ARM/Debug: SupCore.dll/.lib,
 SupCore/build.cmd ARM Release      # the shipping core: -O3, LTO over everything, gc-sections, stripped
 SupCore/build.cmd ARM Debug clean
 
+# The background daemon alone (ARM only; needs SupCore built first)
+SupDaemon/build.cmd ARM Debug      # -> SupDaemon/out/ARM/Debug: supd.exe + SupCore.dll, sqlite3.dll, cacert.pem
+
 # Host tests (llvm-mingw x86_64 + googletest from deps/baileys-cpp) -> tests/out, then ctest
 tests/build.cmd
 ```
@@ -114,10 +117,18 @@ tests/build.cmd
   `Dispatcher`). Include roots are Sup's (`common/`, `SupCore/`, `Shared/`). Everything but
   `api.cpp` is the static library `supcore`, linked by `SupCore.dll` and by the host tests.
 - **`sqlite3.dll`** — one SQLite per process, built like the core.
+- **`supd.exe`** — the background daemon (`SupDaemon/`, design
+  `docs/superpowers/specs/2026-10-27-background-daemon-design.md`): an NT service (SYSTEM,
+  outside the app package) with its own CMake tree and Makefile project, ARM only. It loads the
+  same `SupCore.dll` through `SupCore.lib` and relays frames between the C ABI and a named pipe the
+  app serves (`Sup/Platform/NamedPipe`, `Services/PipeCoreLink`); `Settings::Background` picks that
+  link over `InProcCoreLink`, and then no core runs in the app. Host-tested in `tst_pipe`,
+  `tst_relay`, `tst_apppipe`, `tst_supd_args`.
 - The seam is **Sup's control protocol** (`Shared/wire`: frames `Hello`, `Reply`, `State`,
   `Changed`, commands) passed through a tiny C ABI (`Shared/sup_core.h`). The core is the only
-  writer of `sup.db`; the app reads it read-only and catches up by `seq`. A future daemon moves the
-  same DLL into a service exe and the same frames onto a pipe — the app does not change.
+  writer of `sup.db`; the app reads it read-only and catches up by `seq`. With the daemon the same
+  DLL runs in `supd.exe` and the same frames go over the pipe (`Shared/ipc/framestream`) — the
+  app's `ControlClient` does not change.
 
 ## References (read-only — never edit them)
 

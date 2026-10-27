@@ -27,6 +27,9 @@ BundleArtifacts/
 /tests/out.lock
 /SupCore/Debug-*/
 /SupCore/Release-*/
+/SupDaemon/out/
+/SupDaemon/Debug-*/
+/SupDaemon/Release-*/
 /build-*/
 
 # Tooling

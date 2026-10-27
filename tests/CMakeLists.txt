@@ -39,26 +39,26 @@ sup_test(tst_framestream tst_framestream.cpp ${SUP_ROOT}/Shared/ipc/framestream.
 
 # Named-pipe transport, daemon side (plan task 3). The app's PipeServer is MSVC
 # and verified on device; here a test server exercises PipeClient over a pipe.
-sup_test(tst_pipe tst_pipe.cpp ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
-target_include_directories(tst_pipe PRIVATE ${SUP_ROOT}/SupCore/supd)
+sup_test(tst_pipe tst_pipe.cpp ${SUP_ROOT}/SupDaemon/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+target_include_directories(tst_pipe PRIVATE ${SUP_ROOT}/SupDaemon)
 
 # supd service arg helpers (plan task 4). SCM code links on host (advapi32) but
 # is exercised on device; the test only calls the pure parsers.
-sup_test(tst_supd_args tst_supd_args.cpp ${SUP_ROOT}/SupCore/supd/service.cpp)
-target_include_directories(tst_supd_args PRIVATE ${SUP_ROOT}/SupCore/supd)
+sup_test(tst_supd_args tst_supd_args.cpp ${SUP_ROOT}/SupDaemon/service.cpp)
+target_include_directories(tst_supd_args PRIVATE ${SUP_ROOT}/SupDaemon)
 
 # supd relay C ABI <-> pipe (plan task 5) over a stub of the C ABI: SUP_CORE_BUILD
 # makes sup_core.h declare the stub's exports instead of SupCore.dll imports.
-sup_test(tst_relay tst_relay.cpp ${SUP_ROOT}/SupCore/supd/relay.cpp
-  ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp ${SUP_WIRE})
-target_include_directories(tst_relay PRIVATE ${SUP_ROOT}/SupCore/supd)
+sup_test(tst_relay tst_relay.cpp ${SUP_ROOT}/SupDaemon/relay.cpp
+  ${SUP_ROOT}/SupDaemon/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp ${SUP_WIRE})
+target_include_directories(tst_relay PRIVATE ${SUP_ROOT}/SupDaemon)
 target_compile_definitions(tst_relay PRIVATE SUP_CORE_BUILD)
 
 # Both ends of the daemon's channel (plan task 6): the app's Platform/NamedPipe
 # (plain Win32, MSVC in the app) against supd's PipeClient.
 sup_test(tst_apppipe tst_apppipe.cpp ${SUP_ROOT}/Sup/Platform/NamedPipe.cpp
-  ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
-target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupCore/supd)
+  ${SUP_ROOT}/SupDaemon/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupDaemon)
 
 # Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.

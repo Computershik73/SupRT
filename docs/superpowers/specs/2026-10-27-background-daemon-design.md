@@ -131,8 +131,10 @@ CMD Injector. Решение 2026-10-27 — **авто с откатом на к
 **Меняется / добавляется:**
 - `Sup/Services/PipeCoreLink.{h,cpp}` — линк по каналу (параллель `InProcCoreLink`);
   выбор линка по состоянию фона в `AppHost`.
-- `supd.exe` — новая сервисная цель в сборке SupCore (тонкая запись + ретрансляция
-  кадров C ABI ↔ pipe + тосты из `notify::collect()`).
+- `supd.exe` — отдельный подпроект `SupDaemon/` (своё CMake-дерево и Makefile-проект в
+  `Sup.sln`, зависит от `SupCore`, ядро — только через `SupCore.lib`/C ABI, как приложение):
+  тонкая запись + ретрансляция кадров C ABI ↔ pipe + тосты из `notify::collect()`.
+  Канал приложения — `Sup/Platform/NamedPipe` (сервер), демона — `SupDaemon/pipeclient`.
 - Настройки: тумблер фона + флоу установки (telnet-привод + ручной откат).
 
 **Не меняется (контракт §14):** протокол (`Shared/wire`), `ControlClient`, модели, `Reader`

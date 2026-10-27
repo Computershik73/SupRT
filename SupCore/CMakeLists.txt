@@ -133,24 +133,6 @@ target_link_libraries(SupCore PRIVATE supcore)
 import_lib(SupCore)
 phone_link(SupCore LOCAL $<TARGET_FILE:sqlite3>)
 
-# ---- supd.exe - the background daemon (design 2026-10-27). Links SupCore by
-# its import lib and (later tasks) relays frames over a pipe. Task 1: skeleton.
-# ARM only: the daemon is a phone/NT-service thing (SCM + CMD Injector on a real
-# device, which the x86 emulator does not run), and an i686 EXE here pulls CRT
-# startup glue (__p___initenv/__p__commode/__p__fmode) the emulator's msvcrt
-# does not export. Host tests build on desktop msvcrt and are unaffected.
-set(_supd_dep)
-if(SUP_PHONE_ARCH STREQUAL "arm")
-  add_executable(supd supd/supd.cpp supd/service.cpp supd/relay.cpp supd/pipeclient.cpp
-    ${SUP_ROOT}/Shared/wire/wire.cpp ${SUP_ROOT}/Shared/wire/protocol.cpp
-    ${SUP_ROOT}/Shared/ipc/framestream.cpp)
-  target_include_directories(supd PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/supd ${SUP_ROOT}/Shared)
-  target_compile_options(supd PRIVATE -Wall -Wextra)
-  target_link_libraries(supd PRIVATE SupCore)
-  phone_link(supd LOCAL $<TARGET_FILE:SupCore> $<TARGET_FILE:sqlite3>)
-  set(_supd_dep supd)
-endif()
-
-add_custom_target(supcore_all ALL DEPENDS SupCore sqlite3 ${_supd_dep}
+add_custom_target(supcore_all ALL DEPENDS SupCore sqlite3
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SUP_CACERT_PEM} ${SUP_OUT}/cacert.pem
   VERBATIM)

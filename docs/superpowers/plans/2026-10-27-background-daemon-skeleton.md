@@ -32,7 +32,7 @@
 ## Task 1: `supd.exe` — сборочная цель и каркас входа
 
 **Files:**
-- Create: `SupCore/supd/supd.cpp` (entry: разбор глагола / сервисный диспетчер)
+- Create: `SupDaemon/supd.cpp` (entry: разбор глагола / сервисный диспетчер)
 - Modify: `SupCore/CMakeLists.txt` (цель `supd`, `phone_link(supd LOCAL $<TARGET_FILE:SupCore>)`), `SupCore.vcxproj.filters` (новые исходники в дерево)
 - Test: on-device verification (SCM/exe недоступны host)
 
@@ -87,7 +87,7 @@
 
 **Files:**
 - Create: `Sup/Services/PipeServer.h`, `Sup/Services/PipeServer.cpp` (Win32, сторона приложения: сервер + DACL + анонс)
-- Create: `SupCore/supd/pipeclient.h`, `SupCore/supd/pipeclient.cpp` (Win32, сторона демона: дозвон)
+- Create: `SupDaemon/pipeclient.h`, `SupDaemon/pipeclient.cpp` (Win32, сторона демона: дозвон)
 - Modify: `Sup/Sup.vcxproj`(.filters), `SupCore/CMakeLists.txt`, `SupCore.vcxproj.filters`
 - Test: `tests/tst_pipe.cpp` (десктоп-петля llvm-mingw: тестовый сервер + `pipeclient`)
 
@@ -112,8 +112,8 @@
 ## Task 4: Жизненный цикл сервиса в `supd`
 
 **Files:**
-- Create: `SupCore/supd/service.h`, `SupCore/supd/service.cpp` (SCM-обёртки + сервисный диспетчер)
-- Modify: `SupCore/supd/supd.cpp` (разбор глаголов)
+- Create: `SupDaemon/service.h`, `SupDaemon/service.cpp` (SCM-обёртки + сервисный диспетчер)
+- Modify: `SupDaemon/supd.cpp` (разбор глаголов)
 - Test: `tests/tst_supd_args.cpp` (чистый разбор глагола/очистка аргумента — host); SCM — на устройстве
 
 **Interfaces:**
@@ -133,8 +133,8 @@
 ## Task 5: Реле C ABI ↔ канал в демоне
 
 **Files:**
-- Create: `SupCore/supd/relay.h`, `SupCore/supd/relay.cpp`
-- Modify: `SupCore/supd/supd.cpp` (сервисная ветка запускает реле)
+- Create: `SupDaemon/relay.h`, `SupDaemon/relay.cpp`
+- Modify: `SupDaemon/supd.cpp` (сервисная ветка запускает реле)
 - Test: `tests/tst_relay.cpp` (реле поверх заглушки ядра + петли канала, host)
 
 **Interfaces:**
@@ -179,8 +179,8 @@
 
 **Files:**
 - Create: `Shared/ipc/heartbeat.h`, `Shared/ipc/heartbeat.cpp` (чистая `HeartbeatSchedule` — расчёт интервала по состоянию ОС)
-- Create: `SupCore/supd/heartbeat_win.cpp` (WinAPI-петля: waitable timer + события сервис-контроллера)
-- Modify: `SupCore/supd/service.cpp` (обработчик принимает `SERVICE_CONTROL_POWEREVENT`), `SupCore/supd/relay.cpp` (петля крутит heartbeat)
+- Create: `SupDaemon/heartbeat_win.cpp` (WinAPI-петля: waitable timer + события сервис-контроллера)
+- Modify: `SupDaemon/service.cpp` (обработчик принимает `SERVICE_CONTROL_POWEREVENT`), `SupDaemon/relay.cpp` (петля крутит heartbeat)
 - Test: `tests/tst_heartbeat.cpp` (чистый расчёт интервала, host)
 
 **Interfaces:**
