@@ -94,6 +94,86 @@ TEST(Pipe, DialSendEcho)
     client.close();
 }
 
+// The relay always has a read pending while the core sends. On a synchronous
+// handle Windows serializes the two, so send() would wait for the app to write
+// first. The server here stays silent for 2 s, then writes "wake" (which frees
+// a serialized send); a working send gets "ping" echoed long before that.
+TEST(Pipe, SendWhileReaderBlocked)
+{
+    const std::wstring name = uniqueName() + L"-blocked";
+    const std::wstring full = L"\\\\.\\pipe\\" + name;
+    HANDLE srv = CreateNamedPipeW(full.c_str(), PIPE_ACCESS_DUPLEX,
+                                  PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                                  1, 4096, 4096, 0, NULL);
+    ASSERT_NE(INVALID_HANDLE_VALUE, srv);
+    std::thread server([srv]() {
+        ConnectNamedPipe(srv, NULL);
+        DWORD avail = 0;
+        for (int i = 0; i < 100 && !avail; ++i) {
+            PeekNamedPipe(srv, NULL, 0, NULL, &avail, NULL);
+            if (!avail) Sleep(20);
+        }
+        if (!avail) {
+            const std::string wake = FrameStream::wrap("wake");
+            DWORD wrote = 0;
+            WriteFile(srv, wake.data(), (DWORD)wake.size(), &wrote, NULL);
+        }
+        FrameStream in;
+        bool done = false;
+        in.onFrame = [&](const std::string &f) {
+            const std::string out = FrameStream::wrap(f);
+            DWORD wrote = 0;
+            WriteFile(srv, out.data(), (DWORD)out.size(), &wrote, NULL);
+            done = true;
+        };
+        char buf[512];
+        DWORD got = 0;
+        while (!done && ReadFile(srv, buf, sizeof buf, &got, NULL) && got > 0)
+            in.feed(reinterpret_cast<const unsigned char *>(buf), got);
+        FlushFileBuffers(srv);
+    });
+
+    PipeClient client;
+    std::mutex m;
+    std::condition_variable cv;
+    std::string first;
+    client.onFrame = [&](const std::string &f) {
+        std::lock_guard<std::mutex> lk(m);
+        if (first.empty()) first = f;
+        cv.notify_one();
+    };
+    ASSERT_TRUE(client.dial(name));
+    Sleep(100);                       // the reader is now inside ReadFile
+    ASSERT_TRUE(client.send("ping"));
+    {
+        std::unique_lock<std::mutex> lk(m);
+        ASSERT_TRUE(cv.wait_for(lk, std::chrono::seconds(5), [&] { return !first.empty(); }));
+        EXPECT_EQ("ping", first);
+    }
+    client.close();
+    server.join();
+    CloseHandle(srv);
+}
+
+// The relay re-dials when the app goes away: brokenEvent() must fire.
+TEST(Pipe, BrokenWhenServerCloses)
+{
+    const std::wstring name = uniqueName() + L"-broken";
+    const std::wstring full = L"\\\\.\\pipe\\" + name;
+    HANDLE srv = CreateNamedPipeW(full.c_str(), PIPE_ACCESS_DUPLEX,
+                                  PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                                  1, 4096, 4096, 0, NULL);
+    ASSERT_NE(INVALID_HANDLE_VALUE, srv);
+    PipeClient client;
+    ASSERT_TRUE(client.dial(name));
+    EXPECT_EQ(WAIT_TIMEOUT, WaitForSingleObject(client.brokenEvent(), 50));
+    DisconnectNamedPipe(srv);
+    CloseHandle(srv);
+    EXPECT_EQ(WAIT_OBJECT_0, WaitForSingleObject(client.brokenEvent(), 2000));
+    EXPECT_FALSE(client.send("late"));
+    client.close();
+}
+
 TEST(Pipe, DialMissingServerFails)
 {
     PipeClient client;
