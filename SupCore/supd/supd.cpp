@@ -3,36 +3,92 @@
 //
 // Нативная сервисная запись (llvm-mingw armv7): линкует ту же SupCore.dll по
 // C ABI и переправляет кадры между C ABI и именованным каналом, который
-// обслуживает приложение. Живёт ВНЕ папки установки приложения: из неё SCM
-// недоступен.
+// обслуживает приложение (Relay). Живёт ВНЕ папки установки приложения: из неё
+// SCM недоступен.
 //
-// Без аргументов exe запущен службой (SCM) -> runService(). С глаголом - им
-// управляют с устройства (через CMD Injector / приложение): install/start/
-// stop/status/remove/version. `console` (реле на переднем плане) наполняет
-// задача 5.
+// `run <dataDir>` - так его запускает SCM (install регистрирует эту строку).
+// `console <dataDir>` - то же реле на переднем плане (отладка через CMD
+// Injector), Ctrl+C останавливает. Остальные глаголы управляют службой.
+// Одно ядро на sup.db: именованный мьютекс не пускает второй run/console.
 #include <cstdio>
 #include <string>
 
+#include "relay.h"
 #include "service.h"
 #include "sup_core.h"
 
 using namespace sup::supd;
 
+namespace {
+
+HANDLE g_consoleStop;
+
+BOOL WINAPI onConsoleCtrl(DWORD)
+{
+    SetEvent(g_consoleStop);
+    return TRUE;
+}
+
+// cacert.pem ships next to supd.exe (SupCore/out has it beside SupCore.dll).
+std::wstring caFileBesideExe()
+{
+    wchar_t self[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(NULL, self, MAX_PATH);
+    std::wstring p(self, n);
+    const size_t slash = p.find_last_of(L'\\');
+    return (slash == std::wstring::npos ? std::wstring() : p.substr(0, slash + 1)) + L"cacert.pem";
+}
+
+int relay(const std::wstring &dataDir, HANDLE stop)
+{
+    HANDLE one = CreateMutexW(NULL, TRUE, L"Global\\SupRT.supd");
+    if (!one || GetLastError() == ERROR_ALREADY_EXISTS) {
+        printf("supd: another daemon already owns sup.db\n");
+        if (one) CloseHandle(one);
+        return 1;
+    }
+    const std::wstring ca = caFileBesideExe();
+    sup_core_config cfg = {};
+    cfg.size = sizeof cfg;
+    cfg.data_dir = dataDir.c_str();
+    cfg.ca_file = ca.c_str();
+    cfg.log_categories = "wa,db,ipc";
+    Relay r(cfg);
+    const bool ok = r.run(dataDir + L"\\ui\\ui.pipe", stop);
+    if (!ok) printf("supd: core did not open in %ls\n", dataDir.c_str());
+    ReleaseMutex(one);
+    CloseHandle(one);
+    return ok ? 0 : 1;
+}
+
+} // namespace
+
 int main(int argc, char **argv)
 {
-    if (argc < 2) {          // launched by the service controller
-        runService();
-        return 0;
-    }
-    const std::string verb = cleanArg(argv[1]);
+    const std::string verb = argc >= 2 ? cleanArg(argv[1]) : std::string();
+    const std::string arg2 = argc >= 3 ? cleanArg(argv[2]) : std::string();
     switch (parseVerb(verb)) {
     case Verb::Version: printf("supd abi=%u\n", sup_core_abi()); return 0;
-    case Verb::Install: return doInstall(argc >= 3 ? cleanArg(argv[2]) : std::string());
+    case Verb::Install: return doInstall(arg2, argc >= 4 ? cleanArg(argv[3]) : std::string());
     case Verb::Start:   return doStart();
     case Verb::Stop:    return doStop();
     case Verb::Status:  return doStatus();
     case Verb::Remove:  return doRemove();
-    case Verb::Console: printf("console: relay comes in task 5\n"); return 0;
-    default:            printf("supd: unknown verb (install/start/stop/status/remove/version)\n"); return 2;
+    case Verb::Run: {
+        const std::wstring dataDir = widen(arg2);
+        runService([&dataDir](HANDLE stop) { relay(dataDir, stop); });
+        return 0;
+    }
+    case Verb::Console: {
+        if (arg2.empty()) { printf("supd console <LocalState\\sup>\n"); return 2; }
+        g_consoleStop = CreateEventW(NULL, TRUE, FALSE, NULL);
+        SetConsoleCtrlHandler(onConsoleCtrl, TRUE);
+        const int rc = relay(widen(arg2), g_consoleStop);
+        CloseHandle(g_consoleStop);
+        return rc;
+    }
+    default:
+        printf("supd: install <LocalState\\sup> [image] | start | stop | status | remove | console <dir> | version\n");
+        return 2;
     }
 }

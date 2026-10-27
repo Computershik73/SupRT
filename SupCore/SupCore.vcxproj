@@ -80,6 +80,11 @@
     <ClCompile Include="store\writer.cpp" />
     <ClCompile Include="..\Shared\wire\protocol.cpp" />
     <ClCompile Include="..\Shared\wire\wire.cpp" />
+    <ClCompile Include="supd\supd.cpp" />
+    <ClCompile Include="supd\service.cpp" />
+    <ClCompile Include="supd\relay.cpp" />
+    <ClCompile Include="supd\pipeclient.cpp" />
+    <ClCompile Include="..\Shared\ipc\framestream.cpp" />
     <ClInclude Include="auth\authstore.h" />
     <ClInclude Include="chat\files.h" />
     <ClInclude Include="chat\messenger.h" />
@@ -92,6 +97,10 @@
     <ClInclude Include="common\threading\job.h" />
     <ClInclude Include="common\threading\thread.h" />
     <ClInclude Include="host\corehost.h" />
+    <ClInclude Include="supd\service.h" />
+    <ClInclude Include="supd\relay.h" />
+    <ClInclude Include="supd\pipeclient.h" />
+    <ClInclude Include="..\Shared\ipc\framestream.h" />
     <ClInclude Include="host\dispatcher.h" />
     <ClInclude Include="host\selftest.h" />
     <ClInclude Include="ingest\ingest.h" />

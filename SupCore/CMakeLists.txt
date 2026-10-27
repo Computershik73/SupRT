@@ -141,7 +141,8 @@ phone_link(SupCore LOCAL $<TARGET_FILE:sqlite3>)
 # does not export. Host tests build on desktop msvcrt and are unaffected.
 set(_supd_dep)
 if(SUP_PHONE_ARCH STREQUAL "arm")
-  add_executable(supd supd/supd.cpp supd/service.cpp)
+  add_executable(supd supd/supd.cpp supd/service.cpp supd/relay.cpp supd/pipeclient.cpp
+    ${SUP_ROOT}/Shared/ipc/framestream.cpp)
   target_include_directories(supd PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/supd ${SUP_ROOT}/Shared)
   target_compile_options(supd PRIVATE -Wall -Wextra)
   target_link_libraries(supd PRIVATE SupCore)

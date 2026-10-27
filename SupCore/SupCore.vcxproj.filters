@@ -13,6 +13,12 @@
     <Filter Include="Shared\wire">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000004}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Shared\ipc">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000020}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="supd">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000021}</UniqueIdentifier>
+    </Filter>
     <Filter Include="auth">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000005}</UniqueIdentifier>
     </Filter>
@@ -75,6 +81,11 @@
     <ClCompile Include="store\writer.cpp"><Filter>store</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
+    <ClCompile Include="supd\supd.cpp"><Filter>supd</Filter></ClCompile>
+    <ClCompile Include="supd\service.cpp"><Filter>supd</Filter></ClCompile>
+    <ClCompile Include="supd\relay.cpp"><Filter>supd</Filter></ClCompile>
+    <ClCompile Include="supd\pipeclient.cpp"><Filter>supd</Filter></ClCompile>
+    <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared\ipc</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="auth\authstore.h"><Filter>auth</Filter></ClInclude>
@@ -89,6 +100,10 @@
     <ClInclude Include="common\threading\job.h"><Filter>common\threading</Filter></ClInclude>
     <ClInclude Include="common\threading\thread.h"><Filter>common\threading</Filter></ClInclude>
     <ClInclude Include="host\corehost.h"><Filter>host</Filter></ClInclude>
+    <ClInclude Include="supd\service.h"><Filter>supd</Filter></ClInclude>
+    <ClInclude Include="supd\relay.h"><Filter>supd</Filter></ClInclude>
+    <ClInclude Include="supd\pipeclient.h"><Filter>supd</Filter></ClInclude>
+    <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared\ipc</Filter></ClInclude>
     <ClInclude Include="host\dispatcher.h"><Filter>host</Filter></ClInclude>
     <ClInclude Include="host\selftest.h"><Filter>host</Filter></ClInclude>
     <ClInclude Include="ingest\ingest.h"><Filter>ingest</Filter></ClInclude>

@@ -31,13 +31,10 @@ Verb parseVerb(const std::string &v)
     if (v == "status") return Verb::Status;
     if (v == "remove") return Verb::Remove;
     if (v == "console") return Verb::Console;
+    if (v == "run") return Verb::Run;
     if (v == "version") return Verb::Version;
     return Verb::Unknown;
 }
-
-// ----- SCM lifecycle (device) ---------------------------------------------
-
-namespace {
 
 std::wstring widen(const std::string &s)
 {
@@ -47,6 +44,15 @@ std::wstring widen(const std::string &s)
     if (n) MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, &w[0], n);
     return w;
 }
+
+std::wstring serviceCommandLine(const std::wstring &image, const std::wstring &dataDir)
+{
+    return L"\"" + image + L"\" run \"" + dataDir + L"\"";
+}
+
+// ----- SCM lifecycle (device) ---------------------------------------------
+
+namespace {
 
 SC_HANDLE openService(DWORD access)
 {
@@ -60,15 +66,22 @@ SC_HANDLE openService(DWORD access)
 
 } // namespace
 
-int doInstall(const std::string &image)
+int doInstall(const std::string &dataDir, const std::string &image)
 {
     wchar_t self[MAX_PATH];
-    std::wstring path = image.empty() ? (GetModuleFileNameW(NULL, self, MAX_PATH), std::wstring(self))
-                                      : widen(image);
-    if (!image.empty() && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+    const std::wstring exe = image.empty() ? (GetModuleFileNameW(NULL, self, MAX_PATH), std::wstring(self))
+                                           : widen(image);
+    if (!image.empty() && GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
         printf("install failed: no such image: %lu\n", GetLastError());
         return 1;
     }
+    const std::wstring data = widen(dataDir);
+    const DWORD attr = data.empty() ? INVALID_FILE_ATTRIBUTES : GetFileAttributesW(data.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        printf("install failed: no such data folder (supd install <LocalState\\sup> [image])\n");
+        return 1;
+    }
+    const std::wstring path = serviceCommandLine(exe, data);
     SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE);
     if (!scm) { printf("no service manager: %lu\n", GetLastError()); return 1; }
     SC_HANDLE svc = CreateServiceW(scm, kServiceName, kServiceName, SERVICE_ALL_ACCESS,
@@ -144,13 +157,14 @@ int doRemove()
     return 0;
 }
 
-// ----- the service body (minimal; Task 5 plugs in the relay) ---------------
+// ----- the service body --------------------------------------------------------
 
 namespace {
 
 SERVICE_STATUS_HANDLE g_statusHandle;
 SERVICE_STATUS g_status;
 HANDLE g_stopEvent;
+std::function<void(HANDLE)> g_body;
 
 void setState(DWORD state)
 {
@@ -178,15 +192,16 @@ void WINAPI serviceEntry(DWORD, LPWSTR *)
     if (!g_statusHandle) return;
     g_stopEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
     setState(SERVICE_RUNNING);
-    WaitForSingleObject(g_stopEvent, INFINITE);   // Task 5 runs the relay here
+    g_body(g_stopEvent);
     setState(SERVICE_STOPPED);
     CloseHandle(g_stopEvent);
 }
 
 } // namespace
 
-void runService()
+void runService(const std::function<void(HANDLE stop)> &body)
 {
+    g_body = body;
     SERVICE_TABLE_ENTRYW table[] = {
         { const_cast<LPWSTR>(kServiceName), serviceEntry },
         { NULL, NULL }

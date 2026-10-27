@@ -21,3 +21,16 @@ TEST(SupdArgs, VerbParse)
     EXPECT_EQ(Verb::Unknown, parseVerb("wat"));
     EXPECT_EQ(Verb::None, parseVerb(""));
 }
+
+TEST(SupdArgs, RunVerb)
+{
+    EXPECT_EQ(Verb::Run, parseVerb("run"));
+}
+
+// SCM hands the binary path's arguments to main(): both paths quoted, the data
+// folder after the `run` verb (Package folders have no spaces, Documents can).
+TEST(SupdArgs, ServiceCommandLineQuotesPaths)
+{
+    EXPECT_EQ(L"\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" run \"C:\\a b\\sup\"",
+              serviceCommandLine(L"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe", L"C:\\a b\\sup"));
+}
