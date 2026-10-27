@@ -19,6 +19,7 @@
 #include "Services\InProcCoreLink.h"
 #include "Services\Localizer.h"
 #include "Services\NetworkMonitor.h"
+#include "Services\PipeCoreLink.h"
 #include "Services\Settings.h"
 #include "ViewModels\ChatListModel.h"
 #include "ViewModels\ContactListModel.h"
@@ -64,8 +65,14 @@ namespace Sup
 			Services::Localizer _localizer;  // in Settings' language from the start
 			Services::Format _format;
 			NetworkMonitor _network;
+			// The core in this process, or in supd.exe when the background is on
+			// (Settings::Background, read once at launch): never both - sup.db
+			// has one writer. The other link is built and never opened.
 			InProcCoreLink _link;
-			ControlClient _client;  // after _link: it registers itself as the link's sink
+			PipeCoreLink _pipeLink;
+			bool _background;
+			CoreLink &_activeLink;
+			ControlClient _client;  // after _activeLink: it registers itself as the link's sink
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;

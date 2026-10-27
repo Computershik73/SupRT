@@ -1,0 +1,53 @@
+//
+// PipeCoreLink.h
+// CoreLink to the core inside supd.exe, the background daemon (дизайн фона
+// §3), over the pipe this app serves (Platform/NamedPipe.h says why the app
+// serves). The same frames as InProcCoreLink; ControlClient does not know
+// which link it has. AppHost picks this one when the background is on - then
+// no core runs in this process: sup.db has one writer.
+//
+// Threads: Open and Post on the UI thread. Listening (the token, the pipe,
+// the announce file) runs on the thread pool; frames from the daemon arrive on
+// the pipe's thread and are copied to the UI thread, where the sink runs.
+//
+// Hello is the pipe's greeting, not a queued frame: the daemon's core outlives
+// this app and a reconnect (the daemon restarted, or dropped a frozen app)
+// must handshake again, before anything else on the new connection.
+//
+// Lifetime: one per process (AppHost), never deleted - as InProcCoreLink.
+//
+
+#pragma once
+
+#include <functional>
+#include <string>
+
+#include "Platform\NamedPipe.h"
+#include "Services\CoreLink.h"
+
+namespace Sup
+{
+	namespace Services
+	{
+		class PipeCoreLink : public CoreLink
+		{
+		public:
+			explicit PipeCoreLink(Windows::UI::Core::CoreDispatcher^ dispatcher);
+
+			// UI thread, once. done(result) runs on the UI thread: SUP_OK when the
+			// pipe is served (the daemon dials it in its own time), SUP_E_IO if not.
+			void Open(std::function<void(int result)> done);
+
+			virtual void Post(const std::string &frame) override;
+
+		private:
+			PipeCoreLink(const PipeCoreLink &);
+			PipeCoreLink &operator=(const PipeCoreLink &);
+
+			void OnFrame(const std::string &frame);
+
+			Windows::UI::Core::CoreDispatcher^ _dispatcher;
+			Native::PipeServer _server;
+		};
+	}
+}

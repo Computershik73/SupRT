@@ -48,6 +48,9 @@
     <ClCompile Include="Services\SelfTest.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Platform\AppContainer.cpp"><Filter>Platform</Filter></ClCompile>
     <ClCompile Include="Platform\Clipboard.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\NamedPipe.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Services\PipeCoreLink.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="Data\utf.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\phoneformat.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\plurals.cpp"><Filter>Data</Filter></ClCompile>
@@ -148,6 +151,9 @@
     <ClInclude Include="Services\SelfTest.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Platform\AppContainer.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Platform\Clipboard.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\NamedPipe.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Services\PipeCoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="Data\utf.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared</Filter></ClInclude>

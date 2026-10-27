@@ -149,6 +149,9 @@
     <ClInclude Include="Services\SelfTest.h" />
     <ClInclude Include="Platform\AppContainer.h" />
     <ClInclude Include="Platform\Clipboard.h" />
+    <ClInclude Include="Platform\NamedPipe.h" />
+    <ClInclude Include="Services\PipeCoreLink.h" />
+    <ClInclude Include="..\Shared\ipc\framestream.h" />
     <ClInclude Include="Data\utf.h" />
     <ClInclude Include="..\Shared\sup_core.h" />
     <ClInclude Include="..\Shared\wire\wire.h" />
@@ -464,6 +467,7 @@
     <ClCompile Include="Services\AppHost.cpp" />
     <ClCompile Include="Services\ControlClient.cpp" />
     <ClCompile Include="Services\InProcCoreLink.cpp" />
+    <ClCompile Include="Services\PipeCoreLink.cpp" />
     <ClCompile Include="Services\SelfTest.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
@@ -539,6 +543,11 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
+    <ClCompile Include="..\Shared\ipc\framestream.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
   </ItemGroup>
 
   <!-- Platform/: Win32 the SDK leaves out of the app partition, imported from
@@ -554,6 +563,12 @@
       <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <ClCompile Include="Platform\Clipboard.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\NamedPipe.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

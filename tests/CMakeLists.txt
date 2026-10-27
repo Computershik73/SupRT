@@ -54,6 +54,12 @@ sup_test(tst_relay tst_relay.cpp ${SUP_ROOT}/SupCore/supd/relay.cpp
 target_include_directories(tst_relay PRIVATE ${SUP_ROOT}/SupCore/supd)
 target_compile_definitions(tst_relay PRIVATE SUP_CORE_BUILD)
 
+# Both ends of the daemon's channel (plan task 6): the app's Platform/NamedPipe
+# (plain Win32, MSVC in the app) against supd's PipeClient.
+sup_test(tst_apppipe tst_apppipe.cpp ${SUP_ROOT}/Sup/Platform/NamedPipe.cpp
+  ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupCore/supd)
+
 # Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)

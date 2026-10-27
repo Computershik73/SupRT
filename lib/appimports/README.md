@@ -10,6 +10,8 @@ API приложений, а DLL телефона экспортируют бо�
 | Символ | DLL | Кто использует |
 |---|---|---|
 | `GetTokenInformation` | KERNELBASE.DLL | `Sup/Platform/AppContainer.cpp` — запущено ли приложение в AppContainer (самопроверка этапа 0) |
+| `CreateNamedPipeW`, `ConnectNamedPipe`, `DisconnectNamedPipe` | KERNELBASE.DLL | `Sup/Platform/NamedPipe.cpp` — канал, который приложение обслуживает для фонового демона `supd.exe` (в SDK 8.1 именованных каналов нет) |
+| `InitializeAcl`, `AddAccessAllowedAce`, `InitializeSecurityDescriptor`, `SetSecurityDescriptorDacl`, `GetLengthSid`, `CreateWellKnownSid` | KERNELBASE.DLL | `Sup/Platform/NamedPipe.cpp` — DACL канала: SYSTEM + пользователь и пакет приложения (без SDDL: не нужны SECHOST и `LocalFree`) |
 | `LoadLibraryExW` | KERNELBASE.DLL | `Sup/Platform/Clipboard.cpp` — `CommsAppsShared.dll` телефона по требованию (его `CopyStringToClipboard` — «копировать» в меню сообщения: в WinRT 8.1 на телефоне нет `Clipboard`, а буфер USER32 до клавиатуры не доходит) |
 
 Правила:

@@ -28,6 +28,10 @@ namespace Sup
 			void SetPrefsDone(bool done);
 			bool SetupDone() const;               // signed in through the wizard
 			void SetSetupDone(bool done);
+			// The core lives in supd.exe, not in this process (AppHost, read at
+			// launch). Off by default; the toggle and supd's install come later.
+			bool Background() const;
+			void SetBackground(bool on);
 
 		private:
 			Settings(const Settings &);

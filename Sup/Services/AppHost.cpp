@@ -53,6 +53,17 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	host->_contacts.Start();
 	host->_messages.Start();
 	host->_client.Hello();  // queued until the core is open
+	if (host->_background)
+	{
+		host->_pipeLink.Open([host](int result)
+		{
+			if (result != SUP_OK)
+			{
+				host->_client.Fail("the background daemon's pipe did not open: code " + std::to_string(result));
+			}
+		});
+		return;
+	}
 	host->_link.Open([host](int result)
 	{
 		if (result != SUP_OK)
@@ -69,7 +80,10 @@ AppHost &AppHost::Current()
 
 AppHost::AppHost(CoreDispatcher^ dispatcher)
 	: _localFolder(sup::data::utf8(std::wstring(ApplicationData::Current->LocalFolder->Path->Data()))),
-	  _format(_localizer), _network(dispatcher), _link(dispatcher), _client(_link),
+	  _format(_localizer), _network(dispatcher), _link(dispatcher), _pipeLink(dispatcher),
+	  _background(_settings.Background()),
+	  _activeLink(_background ? static_cast<CoreLink &>(_pipeLink) : static_cast<CoreLink &>(_link)),
+	  _client(_activeLink),
 	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
 	  {
 		  // From the Reader's thread: CoreDispatcher is agile.

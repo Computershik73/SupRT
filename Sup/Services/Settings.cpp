@@ -19,6 +19,7 @@ namespace
 	const wchar_t *const kMainStyle = L"ui.mainStyle";
 	const wchar_t *const kPrefsDone = L"setup.prefsDone";
 	const wchar_t *const kSetupDone = L"setup.done";
+	const wchar_t *const kBackground = L"daemon.background";
 
 	bool Flag(Windows::Foundation::Collections::IPropertySet^ values, const wchar_t *key)
 	{
@@ -29,7 +30,8 @@ namespace
 #ifdef _DEBUG
 	// tools/emu-data.py puts a signed-in LocalFolder back on a fresh emulator,
 	// but LocalSettings - these values - is out of ISETool's reach. So it also
-	// leaves LocalFolder\debug-settings.txt ("<language tag> <style>"), taken
+	// leaves LocalFolder\debug-settings.txt ("<language tag> <style> [<background
+	// 0|1>]" - the last one is how the daemon's device check turns it on), taken
 	// here once, before anything reads the settings, and deleted. A read of a
 	// few bytes at launch on the UI thread: Debug only, and only on a fresh
 	// install (no setup.done yet).
@@ -48,13 +50,15 @@ namespace
 		}
 		wchar_t tag[32] = {};
 		int style = 0;
-		const int read = fwscanf_s(file, L"%31ls %d", tag, static_cast<unsigned>(_countof(tag)), &style);
+		int background = 0;
+		const int read = fwscanf_s(file, L"%31ls %d %d", tag, static_cast<unsigned>(_countof(tag)), &style, &background);
 		fclose(file);
 		_wremove(path.c_str());
-		if (read != 2)
+		if (read < 2)
 		{
 			return;
 		}
+		values->Insert(ref new String(kBackground), PropertyValue::CreateBoolean(read == 3 && background != 0));
 		values->Insert(ref new String(kLanguage), ref new String(tag));
 		values->Insert(ref new String(kMainStyle), PropertyValue::CreateInt32(style));
 		values->Insert(ref new String(kPrefsDone), PropertyValue::CreateBoolean(true));
@@ -101,6 +105,16 @@ bool Settings::PrefsDone() const
 void Settings::SetPrefsDone(bool done)
 {
 	_values->Insert(ref new String(kPrefsDone), PropertyValue::CreateBoolean(done));
+}
+
+bool Settings::Background() const
+{
+	return Flag(_values, kBackground);
+}
+
+void Settings::SetBackground(bool on)
+{
+	_values->Insert(ref new String(kBackground), PropertyValue::CreateBoolean(on));
 }
 
 bool Settings::SetupDone() const
