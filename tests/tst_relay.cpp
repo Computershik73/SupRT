@@ -15,6 +15,8 @@
 #include "gtest/gtest.h"
 #include "ipc/framestream.h"
 #include "relay.h"
+#include "wire/protocol.h"
+#include "wire/wire.h"
 #include "sup_core.h"
 
 using sup::ipc::FrameStream;
@@ -110,18 +112,29 @@ struct AppServer {
         DWORD wrote = 0;
         WriteFile(h, out.data(), (DWORD)out.size(), &wrote, NULL);
     }
+    // The next frame, or "" after 5 s: a missing answer fails, never hangs.
+    // One stream for the server's life - one read may carry two frames.
     std::string readFrame()
     {
-        FrameStream in;
-        std::string got;
-        bool done = false;
-        in.onFrame = [&](const std::string &f) { if (!done) { got = f; done = true; } };
+        in.onFrame = [this](const std::string &f) { frames.push_back(f); };
         char buf[512];
-        DWORD n = 0;
-        while (!done && ReadFile(h, buf, sizeof buf, &n, NULL) && n > 0)
+        for (int i = 0; i < 250 && frames.empty(); ++i) {
+            DWORD avail = 0, n = 0;
+            if (!PeekNamedPipe(h, NULL, 0, NULL, &avail, NULL))
+                break;
+            if (!avail) { Sleep(20); continue; }
+            if (!ReadFile(h, buf, avail < sizeof buf ? avail : sizeof buf, &n, NULL) || !n)
+                break;
             in.feed(reinterpret_cast<const unsigned char *>(buf), n);
-        return got;
+        }
+        if (frames.empty())
+            return std::string();
+        const std::string f = frames.front();
+        frames.erase(frames.begin());
+        return f;
     }
+    FrameStream in;
+    std::vector<std::string> frames;
     ~AppServer() { CloseHandle(h); }
 };
 
@@ -187,6 +200,38 @@ TEST(Relay, CoreCallbackReachesPipe)
     EXPECT_EQ("state", app.readFrame());
     got = true;
     core.join();
+    DeleteFileW(announce.c_str());
+}
+
+// The app sends Suspend when the phone freezes it; in-process that lets the
+// core close its socket. Behind the daemon the session must stay up - that is
+// the point of the daemon - so the relay answers Suspend/Resume itself.
+TEST(Relay, SuspendResumeAnsweredNotPosted)
+{
+    const std::wstring announce = tempPath(L"sup-relay-d-");
+    const std::string name = "sup-relay-test-d-" + std::to_string(GetCurrentProcessId());
+    writeAnnounce(announce, name);
+    AppServer app(name);
+    RunningRelay r(announce);
+    ASSERT_TRUE(app.accept());
+
+    app.write(sup::wire::encode(41, sup::wire::Suspend()));
+    app.write(sup::wire::encode(42, sup::wire::Resume()));
+    app.write(sup::wire::encode(43, sup::wire::Logout()));
+    for (uint32_t want = 41; want <= 42; ++want) {
+        sup::wire::FrameBuffer fb;
+        const std::string got = app.readFrame();
+        fb.append(got.data(), got.size());
+        sup::wire::Frame f;
+        ASSERT_TRUE(fb.next(&f));
+        EXPECT_EQ(sup::wire::Type::Reply, f.type);
+        EXPECT_EQ(want, f.reqId);
+    }
+    std::unique_lock<std::mutex> lk(g_m);
+    ASSERT_TRUE(g_cv.wait_for(lk, std::chrono::seconds(5), [] { return !g_posted.empty(); }));
+    ASSERT_EQ(1u, g_posted.size());     // only Logout reached the core
+    EXPECT_EQ(sup::wire::encode(43, sup::wire::Logout()), g_posted[0]);
+    lk.unlock();
     DeleteFileW(announce.c_str());
 }
 

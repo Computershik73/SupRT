@@ -28,7 +28,7 @@ function(sup_test name)
   add_executable(${name} ${ARGN})
   target_include_directories(${name} PRIVATE ${SUP_ROOT}/Shared)
   target_link_libraries(${name} PRIVATE GTest::gtest_main)
-  gtest_discover_tests(${name})
+  gtest_discover_tests(${name} PROPERTIES TIMEOUT 60)  # a hung pipe test fails, not stalls
 endfunction()
 
 sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
@@ -50,7 +50,7 @@ target_include_directories(tst_supd_args PRIVATE ${SUP_ROOT}/SupCore/supd)
 # supd relay C ABI <-> pipe (plan task 5) over a stub of the C ABI: SUP_CORE_BUILD
 # makes sup_core.h declare the stub's exports instead of SupCore.dll imports.
 sup_test(tst_relay tst_relay.cpp ${SUP_ROOT}/SupCore/supd/relay.cpp
-  ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+  ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp ${SUP_WIRE})
 target_include_directories(tst_relay PRIVATE ${SUP_ROOT}/SupCore/supd)
 target_compile_definitions(tst_relay PRIVATE SUP_CORE_BUILD)
 

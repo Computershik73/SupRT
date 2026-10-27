@@ -1,7 +1,32 @@
 #include "relay.h"
 
+#include "wire/protocol.h"
+#include "wire/wire.h"
+
 namespace sup {
 namespace supd {
+
+namespace {
+
+// Suspend/Resume follow the app's process, not the session: the phone froze
+// or woke the app. Behind the daemon the session stays up, so they are
+// answered here and never reach the core (in-process they close the socket).
+bool isLifecycle(const std::string &f, uint32_t &reqId)
+{
+    try {
+        wire::FrameBuffer fb;
+        fb.append(f.data(), f.size());
+        wire::Frame frame;
+        if (!fb.next(&frame))
+            return false;
+        reqId = frame.reqId;
+        return frame.type == wire::Type::Suspend || frame.type == wire::Type::Resume;
+    } catch (...) {
+        return false;   // malformed: the core reports it as it always has
+    }
+}
+
+} // namespace
 
 Relay::Relay(const sup_core_config &cfg) : _cfg(cfg), _core(NULL) {}
 
@@ -38,7 +63,11 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
     if (sup_core_open(&_cfg, &Relay::onCore, this, &_core) != SUP_OK)
         return false;
     _pipe.onFrame = [this](const std::string &f) {
-        sup_core_post(_core, reinterpret_cast<const unsigned char *>(f.data()), (unsigned)f.size());
+        uint32_t reqId = 0;
+        if (isLifecycle(f, reqId))
+            _pipe.send(wire::encode(reqId, wire::Reply()));
+        else
+            sup_core_post(_core, reinterpret_cast<const unsigned char *>(f.data()), (unsigned)f.size());
     };
     DWORD backoff = kMinBackoffMs;
     for (;;) {

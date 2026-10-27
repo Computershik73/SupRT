@@ -7,7 +7,9 @@
 // The app serves the pipe (дизайн §3) and may not be running, so the relay
 // dials with backoff and re-dials after every break. The pipe name is read
 // from the app's announce file before each dial: the app writes it when it
-// serves. Frames the core emits while no app is connected are dropped - a new
+// serves. Suspend/Resume from the app are answered here, not posted: they
+// mean the app froze, and the session must outlive that. Frames the core
+// emits while no app is connected are dropped - a new
 // app session starts with Hello and catches up by seq from sup.db (§14).
 #pragma once
 
