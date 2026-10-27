@@ -34,6 +34,9 @@ endfunction()
 sup_test(tst_wire tst_wire.cpp ${SUP_WIRE})
 add_dependencies(tst_wire wire_cxx11)
 
+# Shared/ipc: FrameStream (plan task 2), pure C++ shared by app and daemon.
+sup_test(tst_framestream tst_framestream.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+
 # Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
