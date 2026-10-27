@@ -10,9 +10,11 @@
 // the announce file) runs on the thread pool; frames from the daemon arrive on
 // the pipe's thread and are copied to the UI thread, where the sink runs.
 //
-// Hello is the pipe's greeting, not a queued frame: the daemon's core outlives
-// this app and a reconnect (the daemon restarted, or dropped a frozen app)
-// must handshake again, before anything else on the new connection.
+// Hello and the last SetForeground are the pipe's greeting, not queued
+// frames: the daemon's core outlives this app and a reconnect (the daemon
+// restarted, or dropped a frozen app) must handshake again before anything
+// else - and say whether the app is in front, since supd tells the core
+// "away" whenever the pipe breaks.
 //
 // Lifetime: one per process (AppHost), never deleted - as InProcCoreLink.
 //

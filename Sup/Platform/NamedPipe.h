@@ -20,8 +20,10 @@
 // Send is any thread: frames queue and the pipe thread writes them in order.
 // Frames queued while no daemon is connected wait for the next one; a frame
 // written into a link that then breaks is lost (the core re-syncs on Hello).
-// The greeting (the Hello) goes first on every connection: the daemon's core
-// outlives this app, a reconnect must handshake again.
+// The greeting goes first on every connection: the daemon's core outlives
+// this app, so a reconnect must handshake again and restate what the core
+// must not guess - kGreetings slots, sent in slot order (PipeCoreLink: the
+// Hello, then the last SetForeground).
 //
 // The namespace is Sup::Native, not Sup::Platform (see AppContainer.h).
 //
@@ -57,8 +59,9 @@ namespace Sup
 			bool Listen(const std::wstring &name, const std::wstring &announce, FrameFn onFrame);
 
 			void Send(const std::string &frame);
-			// Replaces the greeting; sent now too if a daemon is connected.
-			void Greet(const std::string &frame);
+			static const int kGreetings = 2;
+			// Replaces greeting `slot`; sent now too if a daemon is connected.
+			void Greet(int slot, const std::string &frame);
 
 		private:
 			PipeServer(const PipeServer &);
@@ -78,7 +81,7 @@ namespace Sup
 
 			std::mutex _lock;     // guards the three below; never held across I/O
 			std::deque<std::string> _out;
-			std::string _greeting;
+			std::string _greeting[kGreetings];
 			bool _connected;
 		};
 	}

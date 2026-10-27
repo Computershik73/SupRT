@@ -229,12 +229,16 @@ void PipeServer::Send(const std::string &frame)
 	SetEvent(_outReady);
 }
 
-void PipeServer::Greet(const std::string &frame)
+void PipeServer::Greet(int slot, const std::string &frame)
 {
+	if (slot < 0 || slot >= kGreetings)
+	{
+		return;
+	}
 	bool now;
 	{
 		std::lock_guard<std::mutex> lk(_lock);
-		_greeting = frame;
+		_greeting[slot] = frame;
 		now = _connected;
 		if (now)
 		{
@@ -290,9 +294,12 @@ bool PipeServer::Pump()
 	{
 		std::lock_guard<std::mutex> lk(_lock);
 		_connected = true;
-		if (!_greeting.empty())
+		for (int i = kGreetings - 1; i >= 0; --i)
 		{
-			_out.push_front(_greeting);
+			if (!_greeting[i].empty())
+			{
+				_out.push_front(_greeting[i]);
+			}
 		}
 	}
 	SetEvent(_outReady);

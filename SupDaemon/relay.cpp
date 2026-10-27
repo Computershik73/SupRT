@@ -78,6 +78,13 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
             if (WaitForMultipleObjects(2, wait, FALSE, INFINITE) == WAIT_OBJECT_0)
                 break;
             _pipe.close();
+            // The app may have died in front: for the core it is away now. A
+            // live app says SetForeground(true) again when it reconnects.
+            // reqId 0: no app request has it, its Reply is ignored.
+            wire::SetForeground away;
+            away.on = false;
+            const std::string f = wire::encode(0, away);
+            sup_core_post(_core, reinterpret_cast<const unsigned char *>(f.data()), (unsigned)f.size());
             continue;          // the app usually re-serves at once
         }
         if (WaitForSingleObject(stop, backoff) == WAIT_OBJECT_0)

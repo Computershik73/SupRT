@@ -235,6 +235,38 @@ TEST(Relay, SuspendResumeAnsweredNotPosted)
     DeleteFileW(announce.c_str());
 }
 
+// The app died in front (a crash, a kill): its last word to the core was
+// SetForeground(true). With the pipe gone the relay tells the core the UI is
+// away, or the core would keep holding back what it does for a closed app.
+TEST(Relay, AppGoneMeansBackground)
+{
+    const std::wstring announce = tempPath(L"sup-relay-e-");
+    const std::string name = "sup-relay-test-e-" + std::to_string(GetCurrentProcessId());
+    writeAnnounce(announce, name);
+    RunningRelay r(announce);
+    {
+        AppServer app(name);
+        ASSERT_TRUE(app.accept());
+        sup::wire::SetForeground fg;
+        fg.on = true;
+        app.write(sup::wire::encode(5, fg));
+        std::unique_lock<std::mutex> lk(g_m);
+        ASSERT_TRUE(g_cv.wait_for(lk, std::chrono::seconds(5), [] { return g_posted.size() >= 1; }));
+        DeleteFileW(announce.c_str());   // no app to come back to
+    }                                    // the app's end closes
+    std::unique_lock<std::mutex> lk(g_m);
+    ASSERT_TRUE(g_cv.wait_for(lk, std::chrono::seconds(5), [] { return g_posted.size() >= 2; }));
+    sup::wire::FrameBuffer fb;
+    fb.append(g_posted[1].data(), g_posted[1].size());
+    sup::wire::Frame f;
+    ASSERT_TRUE(fb.next(&f));
+    ASSERT_EQ(sup::wire::Type::SetForeground, f.type);
+    sup::wire::SetForeground m;
+    m.on = true;
+    sup::wire::decode(f.body, m);
+    EXPECT_FALSE(m.on);
+}
+
 TEST(Relay, StopClosesCore)
 {
     const std::wstring announce = tempPath(L"sup-relay-c-");

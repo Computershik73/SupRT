@@ -18,18 +18,23 @@ namespace
 {
 	const wchar_t *const kPipeLeaf = L"SupRT.ui";
 
-	bool IsHello(const std::string &frame)
+	// The greeting slot of a frame (Native::PipeServer), or -1: an ordinary frame.
+	int GreetingSlot(const std::string &frame)
 	{
 		try
 		{
 			sup::wire::FrameBuffer buffer;
 			buffer.append(frame.data(), frame.size());
 			sup::wire::Frame f;
-			return buffer.next(&f) && f.type == sup::wire::Type::Hello;
+			if (!buffer.next(&f))
+			{
+				return -1;
+			}
+			return f.type == sup::wire::Type::Hello ? 0 : f.type == sup::wire::Type::SetForeground ? 1 : -1;
 		}
 		catch (...)
 		{
-			return false;
+			return -1;
 		}
 	}
 }
@@ -62,9 +67,10 @@ void PipeCoreLink::Open(std::function<void(int result)> done)
 void PipeCoreLink::Post(const std::string &frame)
 {
 	// Both only queue: the pipe's thread writes.
-	if (IsHello(frame))
+	const int slot = GreetingSlot(frame);
+	if (slot >= 0)
 	{
-		_server.Greet(frame);
+		_server.Greet(slot, frame);
 	}
 	else
 	{

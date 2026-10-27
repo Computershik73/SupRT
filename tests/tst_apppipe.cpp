@@ -73,7 +73,8 @@ TEST(AppPipe, GreetingFirstQueueKeptBothWays)
 
     Inbox app;
     PipeServer server;
-    server.Greet("hello");
+    server.Greet(0, "hello");
+    server.Greet(1, "fg-on");
     server.Send("queued-before-daemon");
     ASSERT_TRUE(server.Listen(name, announce, [&](const std::string &f) { app.push(f); }));
     EXPECT_EQ(std::string(name.begin(), name.end()), readFile(announce));
@@ -82,19 +83,27 @@ TEST(AppPipe, GreetingFirstQueueKeptBothWays)
     PipeClient client;
     client.onFrame = [&](const std::string &f) { daemon.push(f); };
     ASSERT_TRUE(dialSoon(client, name));
-    ASSERT_TRUE(daemon.waitFor(2));
+    ASSERT_TRUE(daemon.waitFor(3));
     EXPECT_EQ("hello", daemon.frames[0]);
-    EXPECT_EQ("queued-before-daemon", daemon.frames[1]);
+    EXPECT_EQ("fg-on", daemon.frames[1]);
+    EXPECT_EQ("queued-before-daemon", daemon.frames[2]);
 
     ASSERT_TRUE(client.send("from-daemon"));
     ASSERT_TRUE(app.waitFor(1));
     EXPECT_EQ("from-daemon", app.frames[0]);
 
-    // The daemon restarts: the new connection handshakes again.
+    // A greeting replaced while connected goes out now, too.
+    server.Greet(1, "fg-off");
+    ASSERT_TRUE(daemon.waitFor(4));
+    EXPECT_EQ("fg-off", daemon.frames[3]);
+
+    // The daemon restarts: the new connection handshakes again, in order,
+    // with the latest of each.
     client.close();
     ASSERT_TRUE(dialSoon(client, name));
-    ASSERT_TRUE(daemon.waitFor(3));
-    EXPECT_EQ("hello", daemon.frames[2]);
+    ASSERT_TRUE(daemon.waitFor(6));
+    EXPECT_EQ("hello", daemon.frames[4]);
+    EXPECT_EQ("fg-off", daemon.frames[5]);
     client.close();
 }
 
