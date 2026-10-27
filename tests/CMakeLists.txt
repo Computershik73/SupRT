@@ -37,6 +37,11 @@ add_dependencies(tst_wire wire_cxx11)
 # Shared/ipc: FrameStream (plan task 2), pure C++ shared by app and daemon.
 sup_test(tst_framestream tst_framestream.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
 
+# Named-pipe transport, daemon side (plan task 3). The app's PipeServer is MSVC
+# and verified on device; here a test server exercises PipeClient over a pipe.
+sup_test(tst_pipe tst_pipe.cpp ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
+target_include_directories(tst_pipe PRIVATE ${SUP_ROOT}/SupCore/supd)
+
 # Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
