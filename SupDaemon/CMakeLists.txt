@@ -32,6 +32,16 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${SUP_OUT})
 
 add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 
+# Release: SupCore's size flags (its CMakeLists says why) - every function in
+# its own section, lld drops what nothing reaches and folds twins; phone_link
+# strips. No LTO: a few small files, nothing for it to cross. The daemon lives
+# around the clock, so what it maps is RAM taken from a 512 MB phone; most of
+# it is SupCore.dll, measured on the device (plan task 8).
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+  set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG -ffunction-sections -fdata-sections")
+  add_link_options(-Wl,--gc-sections -Wl,--icf=safe)
+endif()
+
 add_executable(supd supd.cpp service.cpp relay.cpp pipeclient.cpp
   ${SUP_ROOT}/Shared/wire/wire.cpp ${SUP_ROOT}/Shared/wire/protocol.cpp
   ${SUP_ROOT}/Shared/ipc/framestream.cpp)
