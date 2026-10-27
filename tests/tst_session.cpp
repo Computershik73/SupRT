@@ -26,7 +26,8 @@ TEST(Session, beatPingsUnlessSilent)
     ASSERT_EQ(int(onBeat(std::chrono::seconds(121), 60)), int(Beat::Reconnect));
 }
 
-// The host heartbeat is a plain timer; cancel() ends a wait at once.
+// A beat lands in its window (the kernel may move it inside); cancel() ends a
+// wait at once.
 TEST(Session, heartbeatWaitsAndCancels)
 {
     std::unique_ptr<Heartbeat> hb = makeHeartbeat();
@@ -44,6 +45,10 @@ TEST(Session, heartbeatWaitsAndCancels)
     th.join();
     ASSERT_TRUE(!result);
     ASSERT_TRUE(std::chrono::steady_clock::now() - cancelled < std::chrono::milliseconds(1000));
+    // Cancelled for good: the next wait does not sleep at all.
+    const auto again = std::chrono::steady_clock::now();
+    ASSERT_FALSE(hb->wait(30, 60));
+    ASSERT_TRUE(std::chrono::steady_clock::now() - again < std::chrono::milliseconds(500));
 }
 
 TEST(Session, backoffGrowsAndCaps)
