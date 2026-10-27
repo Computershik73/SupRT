@@ -9,6 +9,8 @@
 // both hung (tst_pipe SendWhileReaderBlocked). A write that the app does not
 // drain in kWriteTimeoutMs (a suspended app stops reading) breaks the link
 // instead of stalling the core's dispatch thread; the app re-syncs on Hello.
+// close() also sets an event the reader waits on: CancelIoEx alone missed a
+// reader that was in onFrame between two reads (tst_pipe CloseWhileReaderBusy).
 #pragma once
 
 #include <windows.h>
@@ -54,6 +56,7 @@ private:
     HANDLE _broken;
     HANDLE _readDone;
     HANDLE _writeDone;
+    HANDLE _closing;    // set by close(): the reader may be between two reads
     std::thread _reader;
     FrameStream _in;
 };

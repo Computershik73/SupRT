@@ -7,13 +7,15 @@ PipeClient::PipeClient()
     : _h(INVALID_HANDLE_VALUE),
       _broken(CreateEventW(NULL, TRUE, FALSE, NULL)),
       _readDone(CreateEventW(NULL, TRUE, FALSE, NULL)),
-      _writeDone(CreateEventW(NULL, TRUE, FALSE, NULL))
+      _writeDone(CreateEventW(NULL, TRUE, FALSE, NULL)),
+      _closing(CreateEventW(NULL, TRUE, FALSE, NULL))
 {
 }
 
 PipeClient::~PipeClient()
 {
     close();
+    CloseHandle(_closing);
     CloseHandle(_writeDone);
     CloseHandle(_readDone);
     CloseHandle(_broken);
@@ -33,6 +35,7 @@ bool PipeClient::dial(const std::wstring &name)
             onFrame(f);
     };
     ResetEvent(_broken);
+    ResetEvent(_closing);
     {
         std::lock_guard<std::mutex> lk(_sendLock);
         _h = h;
@@ -71,6 +74,11 @@ void PipeClient::readLoop(HANDLE h)
         DWORD got = 0;
         if (!ReadFile(h, buf, sizeof buf, NULL, &ov) && GetLastError() != ERROR_IO_PENDING)
             break;
+        // Not GetOverlappedResult(TRUE) alone: close() may come while this
+        // thread is in onFrame, with no read pending for it to cancel.
+        HANDLE wait[2] = { _readDone, _closing };
+        if (WaitForMultipleObjects(2, wait, FALSE, INFINITE) != WAIT_OBJECT_0)
+            CancelIoEx(h, &ov);
         if (!GetOverlappedResult(h, &ov, &got, TRUE) || got == 0)
             break;   // server gone, or close() cancelled us
         _in.feed(reinterpret_cast<const unsigned char *>(buf), got);
@@ -90,7 +98,8 @@ void PipeClient::close()
     }
     if (h == INVALID_HANDLE_VALUE)
         return;
-    CancelIoEx(h, NULL);        // wakes the reader's pending ReadFile
+    SetEvent(_closing);         // the reader's next wait, if it is between reads
+    CancelIoEx(h, NULL);        // the reader's pending ReadFile, if it is in one
     if (_reader.joinable())
         _reader.join();
     CloseHandle(h);

@@ -174,6 +174,42 @@ TEST(Pipe, BrokenWhenServerCloses)
     client.close();
 }
 
+// close() while the reader is inside onFrame, between two ReadFiles: there is
+// no read to cancel yet, and the next ReadFile must not park forever - the
+// service's stop waits on this. On a hang the server lets go after 3 s, so
+// the test fails instead of stalling.
+TEST(Pipe, CloseWhileReaderBusy)
+{
+    const std::wstring name = uniqueName() + L"-busy";
+    const std::wstring full = L"\\\\.\\pipe\\" + name;
+    HANDLE srv = CreateNamedPipeW(full.c_str(), PIPE_ACCESS_DUPLEX,
+                                  PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                                  1, 4096, 4096, 0, NULL);
+    ASSERT_NE(INVALID_HANDLE_VALUE, srv);
+    PipeClient client;
+    HANDLE inFrame = CreateEventW(NULL, TRUE, FALSE, NULL);
+    client.onFrame = [&](const std::string &) {
+        SetEvent(inFrame);
+        Sleep(300);              // close() runs now, before the next ReadFile
+    };
+    ASSERT_TRUE(client.dial(name));
+    const std::string f = FrameStream::wrap("one");
+    DWORD wrote = 0;
+    WriteFile(srv, f.data(), (DWORD)f.size(), &wrote, NULL);
+    ASSERT_EQ(WAIT_OBJECT_0, WaitForSingleObject(inFrame, 5000));
+
+    HANDLE closed = CreateEventW(NULL, TRUE, FALSE, NULL);
+    std::thread closer([&]() { client.close(); SetEvent(closed); });
+    const DWORD r = WaitForSingleObject(closed, 3000);
+    if (r != WAIT_OBJECT_0)
+        DisconnectNamedPipe(srv);   // unstick the parked read
+    closer.join();
+    EXPECT_EQ(WAIT_OBJECT_0, r);
+    CloseHandle(closed);
+    CloseHandle(inFrame);
+    CloseHandle(srv);
+}
+
 TEST(Pipe, DialMissingServerFails)
 {
     PipeClient client;
