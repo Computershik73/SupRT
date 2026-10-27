@@ -1,0 +1,199 @@
+#include "service.h"
+
+#include <windows.h>
+
+#include <cstdio>
+
+namespace sup {
+namespace supd {
+
+const wchar_t *const kServiceName = L"SupBackground";
+
+// ----- pure helpers (host-tested) -----------------------------------------
+
+std::string cleanArg(const char *s)
+{
+    std::string a(s ? s : "");
+    size_t b = 0, e = a.size();
+    while (b < e && (unsigned char)a[b] <= ' ')
+        ++b;
+    while (e > b && (unsigned char)a[e - 1] <= ' ')
+        --e;
+    return a.substr(b, e - b);
+}
+
+Verb parseVerb(const std::string &v)
+{
+    if (v.empty()) return Verb::None;
+    if (v == "install") return Verb::Install;
+    if (v == "start") return Verb::Start;
+    if (v == "stop") return Verb::Stop;
+    if (v == "status") return Verb::Status;
+    if (v == "remove") return Verb::Remove;
+    if (v == "console") return Verb::Console;
+    if (v == "version") return Verb::Version;
+    return Verb::Unknown;
+}
+
+// ----- SCM lifecycle (device) ---------------------------------------------
+
+namespace {
+
+std::wstring widen(const std::string &s)
+{
+    if (s.empty()) return std::wstring();
+    int n = MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, NULL, 0);
+    std::wstring w(n ? n - 1 : 0, L'\0');
+    if (n) MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, &w[0], n);
+    return w;
+}
+
+SC_HANDLE openService(DWORD access)
+{
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CONNECT);
+    if (!scm) { printf("no service manager: %lu\n", GetLastError()); return NULL; }
+    SC_HANDLE svc = OpenServiceW(scm, kServiceName, access);
+    if (!svc) printf("not installed: %lu\n", GetLastError());
+    CloseServiceHandle(scm);
+    return svc;
+}
+
+} // namespace
+
+int doInstall(const std::string &image)
+{
+    wchar_t self[MAX_PATH];
+    std::wstring path = image.empty() ? (GetModuleFileNameW(NULL, self, MAX_PATH), std::wstring(self))
+                                      : widen(image);
+    if (!image.empty() && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        printf("install failed: no such image: %lu\n", GetLastError());
+        return 1;
+    }
+    SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE);
+    if (!scm) { printf("no service manager: %lu\n", GetLastError()); return 1; }
+    SC_HANDLE svc = CreateServiceW(scm, kServiceName, kServiceName, SERVICE_ALL_ACCESS,
+                                   SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START,
+                                   SERVICE_ERROR_NORMAL, path.c_str(), NULL, NULL, NULL, NULL, NULL);
+    if (svc) {
+        printf("installed: %ls -> %ls\n", kServiceName, path.c_str());
+        CloseServiceHandle(svc);
+        CloseServiceHandle(scm);
+        return 0;
+    }
+    if (GetLastError() == ERROR_SERVICE_EXISTS) {
+        svc = OpenServiceW(scm, kServiceName, SERVICE_CHANGE_CONFIG);
+        if (svc) {
+            ChangeServiceConfigW(svc, SERVICE_NO_CHANGE, SERVICE_AUTO_START, SERVICE_NO_CHANGE,
+                                 path.c_str(), NULL, NULL, NULL, NULL, NULL, NULL);
+            printf("already installed; image refreshed -> %ls\n", path.c_str());
+            CloseServiceHandle(svc);
+        }
+        CloseServiceHandle(scm);
+        return 0;
+    }
+    printf("install failed: %lu\n", GetLastError());
+    CloseServiceHandle(scm);
+    return 1;
+}
+
+int doStart()
+{
+    SC_HANDLE svc = openService(SERVICE_START);
+    if (!svc) return 1;
+    int rc = 0;
+    if (!StartServiceW(svc, 0, NULL)) {
+        DWORD e = GetLastError();
+        if (e == ERROR_SERVICE_ALREADY_RUNNING) printf("already running\n");
+        else { printf("start failed: %lu\n", e); rc = 1; }
+    } else {
+        printf("start ok\n");
+    }
+    CloseServiceHandle(svc);
+    return rc;
+}
+
+int doStop()
+{
+    SC_HANDLE svc = openService(SERVICE_STOP);
+    if (!svc) return 1;
+    SERVICE_STATUS ss;
+    if (!ControlService(svc, SERVICE_CONTROL_STOP, &ss)) printf("stop failed: %lu\n", GetLastError());
+    else printf("stop requested\n");
+    CloseServiceHandle(svc);
+    return 0;
+}
+
+int doStatus()
+{
+    SC_HANDLE svc = openService(SERVICE_QUERY_STATUS);
+    if (!svc) return 1;   // openService already printed why (not installed)
+    SERVICE_STATUS ss;
+    if (!QueryServiceStatus(svc, &ss)) printf("status failed: %lu\n", GetLastError());
+    else printf("state=%lu\n", ss.dwCurrentState);
+    CloseServiceHandle(svc);
+    return 0;
+}
+
+int doRemove()
+{
+    SC_HANDLE svc = openService(DELETE);
+    if (!svc) return 1;
+    if (!DeleteService(svc)) printf("remove failed: %lu\n", GetLastError());
+    else printf("removed\n");
+    CloseServiceHandle(svc);
+    return 0;
+}
+
+// ----- the service body (minimal; Task 5 plugs in the relay) ---------------
+
+namespace {
+
+SERVICE_STATUS_HANDLE g_statusHandle;
+SERVICE_STATUS g_status;
+HANDLE g_stopEvent;
+
+void setState(DWORD state)
+{
+    g_status.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
+    g_status.dwCurrentState = state;
+    g_status.dwControlsAccepted = (state == SERVICE_RUNNING) ? SERVICE_ACCEPT_STOP : 0;
+    g_status.dwWin32ExitCode = NO_ERROR;
+    g_status.dwWaitHint = 3000;
+    SetServiceStatus(g_statusHandle, &g_status);
+}
+
+DWORD WINAPI ctrlHandler(DWORD ctrl, DWORD, LPVOID, LPVOID)
+{
+    if (ctrl == SERVICE_CONTROL_STOP) {
+        setState(SERVICE_STOP_PENDING);
+        SetEvent(g_stopEvent);
+        return NO_ERROR;
+    }
+    return ERROR_CALL_NOT_IMPLEMENTED;
+}
+
+void WINAPI serviceEntry(DWORD, LPWSTR *)
+{
+    g_statusHandle = RegisterServiceCtrlHandlerExW(kServiceName, ctrlHandler, NULL);
+    if (!g_statusHandle) return;
+    g_stopEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+    setState(SERVICE_RUNNING);
+    WaitForSingleObject(g_stopEvent, INFINITE);   // Task 5 runs the relay here
+    setState(SERVICE_STOPPED);
+    CloseHandle(g_stopEvent);
+}
+
+} // namespace
+
+void runService()
+{
+    SERVICE_TABLE_ENTRYW table[] = {
+        { const_cast<LPWSTR>(kServiceName), serviceEntry },
+        { NULL, NULL }
+    };
+    if (!StartServiceCtrlDispatcherW(table))
+        printf("not started as a service: %lu\n", GetLastError());
+}
+
+} // namespace supd
+} // namespace sup

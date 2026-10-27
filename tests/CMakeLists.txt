@@ -42,6 +42,11 @@ sup_test(tst_framestream tst_framestream.cpp ${SUP_ROOT}/Shared/ipc/framestream.
 sup_test(tst_pipe tst_pipe.cpp ${SUP_ROOT}/SupCore/supd/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp)
 target_include_directories(tst_pipe PRIVATE ${SUP_ROOT}/SupCore/supd)
 
+# supd service arg helpers (plan task 4). SCM code links on host (advapi32) but
+# is exercised on device; the test only calls the pure parsers.
+sup_test(tst_supd_args tst_supd_args.cpp ${SUP_ROOT}/SupCore/supd/service.cpp)
+target_include_directories(tst_supd_args PRIVATE ${SUP_ROOT}/SupCore/supd)
+
 # Sup/Data: the app's plain C++ (MSVC 2013 compiles it too), built as C++11
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
