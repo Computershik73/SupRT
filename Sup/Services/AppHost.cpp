@@ -11,7 +11,9 @@ using namespace Sup::Services;
 using namespace Platform;
 using namespace Windows::Globalization;
 using namespace Windows::Storage;
+using namespace Windows::Foundation;
 using namespace Windows::UI::Core;
+using namespace Windows::UI::Xaml;
 
 AppHost *AppHost::s_current = nullptr;
 
@@ -52,6 +54,7 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	host->_chats.Start();
 	host->_contacts.Start();
 	host->_messages.Start();
+	host->_switch.Use(host->_background ? static_cast<CoreLink &>(host->_pipeLink) : static_cast<CoreLink &>(host->_link));
 	host->_client.Hello();  // queued until the core is open
 	if (host->_background)
 	{
@@ -81,9 +84,8 @@ AppHost &AppHost::Current()
 AppHost::AppHost(CoreDispatcher^ dispatcher)
 	: _localFolder(sup::data::utf8(std::wstring(ApplicationData::Current->LocalFolder->Path->Data()))),
 	  _format(_localizer), _network(dispatcher), _link(dispatcher), _pipeLink(dispatcher),
-	  _background(_settings.Background()),
-	  _activeLink(_background ? static_cast<CoreLink &>(_pipeLink) : static_cast<CoreLink &>(_link)),
-	  _client(_activeLink),
+	  _background(_settings.Background()), _switching(false),
+	  _client(_switch),
 	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
 	  {
 		  // From the Reader's thread: CoreDispatcher is agile.
@@ -119,4 +121,99 @@ void AppHost::Resume()
 	_chats.Resume();
 	_contacts.Resume();
 	_messages.SetForeground(true);
+}
+
+void AppHost::UseBackground(bool on, std::function<void(bool ok)> done)
+{
+	if (_switching || (!on && _pipeLink.DaemonConnected()))
+	{
+		done(false);
+		return;
+	}
+	if (on == _background)
+	{
+		done(true);
+		return;
+	}
+	_switching = true;
+	_background = on;
+	// The new link first: what pages post from now on waits in it, unopened,
+	// behind the new Hello; the old core's frames no longer reach the client.
+	_switch.Use(on ? static_cast<CoreLink &>(_pipeLink) : static_cast<CoreLink &>(_link));
+	_client.Relink();
+	_client.SetForeground(true);  // switched from a page: the app is in front
+	AppHost *host = this;
+	auto opened = [host, on, done](int result)
+	{
+		host->_switching = false;
+		if (result != SUP_OK)
+		{
+			host->_client.Fail((on ? "the background daemon's pipe did not open: code " : "SupCore.dll did not open: code ") +
+				std::to_string(result));
+		}
+		done(result == SUP_OK);
+	};
+	// Closed before the other opens: one core on sup.db.
+	if (on)
+	{
+		_link.Close([host, opened]() { host->_pipeLink.Open(opened); });
+	}
+	else
+	{
+		_pipeLink.Close([host, opened]() { host->_link.Open(opened); });
+	}
+}
+
+namespace
+{
+	// WaitForDaemon's poll; the timer's handler holds this state, Finish ends the cycle.
+	struct DaemonWait
+	{
+		DaemonWait() : ticks(0) {}
+		int ticks;
+		DispatcherTimer^ timer;
+		std::function<bool()> reached;
+		std::function<void(bool)> done;
+
+		void Finish(bool ok)
+		{
+			timer->Stop();
+			timer = nullptr;
+			done(ok);
+		}
+	};
+}
+
+void AppHost::WaitForDaemon(bool connected, std::function<void(bool ok)> done)
+{
+	AppHost *host = this;
+	std::function<bool()> reached = [host, connected]()
+	{
+		const bool on = host->_pipeLink.DaemonConnected();
+		return connected ? on && host->_client.IsReady() : !on;
+	};
+	if (reached())
+	{
+		done(true);
+		return;
+	}
+	std::shared_ptr<DaemonWait> wait = std::make_shared<DaemonWait>();
+	wait->reached = reached;
+	wait->done = done;
+	wait->timer = ref new DispatcherTimer();
+	TimeSpan tick;
+	tick.Duration = 500 * 10000LL;
+	wait->timer->Interval = tick;
+	wait->timer->Tick += ref new EventHandler<Object^>([wait](Object^, Object^)
+	{
+		if (wait->reached())
+		{
+			wait->Finish(true);
+		}
+		else if (++wait->ticks >= 30)  // 15 s
+		{
+			wait->Finish(false);
+		}
+	});
+	wait->timer->Start();
 }

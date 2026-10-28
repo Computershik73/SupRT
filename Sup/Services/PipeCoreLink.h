@@ -37,7 +37,7 @@ namespace Sup
 		public:
 			explicit PipeCoreLink(Windows::UI::Core::CoreDispatcher^ dispatcher);
 
-			// UI thread, once. done(result) runs on the UI thread: SUP_OK when the
+			// UI thread. done(result) runs on the UI thread: SUP_OK when the
 			// pipe is served (the daemon dials it in its own time), SUP_E_IO if not.
 			void Open(std::function<void(int result)> done);
 			// UI thread. Stops serving the pipe (supd sees the app gone and stops

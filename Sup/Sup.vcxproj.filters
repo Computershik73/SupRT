@@ -156,6 +156,7 @@
     <ClInclude Include="Platform\Clipboard.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Platform\NamedPipe.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Services\PipeCoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\SwitchCoreLink.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="Data\utf.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>

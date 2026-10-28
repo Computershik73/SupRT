@@ -1,9 +1,10 @@
 //
 // CoreLink.h
 // The link under ControlClient (spec §7.1, §14): frames go out, frames come
-// back on the UI thread. InProcCoreLink is SupCore.dll inside this process; a
-// PipeCoreLink to a daemon replaces it later and nothing above it notices -
-// which is why ControlClient talks to this class and never to sup_core_*.
+// back on the UI thread. InProcCoreLink is SupCore.dll inside this process,
+// PipeCoreLink the core in supd.exe; SwitchCoreLink moves between them while
+// the app runs and nothing above it notices - which is why ControlClient talks
+// to this class and never to sup_core_*.
 //
 
 #pragma once

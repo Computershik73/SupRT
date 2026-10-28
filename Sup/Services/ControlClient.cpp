@@ -21,6 +21,31 @@ void ControlClient::Hello()
 	_link.Post(wire::encode(_helloReqId, wire::Hello()));
 }
 
+void ControlClient::Relink()
+{
+	_buffer = wire::FrameBuffer();
+	_failure.clear();
+	std::map<uint32_t, std::function<void(const wire::Reply &)> > pending;
+	pending.swap(_pending);
+	// Hello before the refusals: a callback may send its request again, and the
+	// new core must hear the handshake first.
+	Hello();
+	wire::Reply refused;
+	refused.code = wire::ErrorCode::Failed;
+	refused.error = "core switched";
+	for (auto it = pending.begin(); it != pending.end(); ++it)
+	{
+		if (it->second)
+		{
+			it->second(refused);
+		}
+	}
+	if (_selfTestReqId != 0)
+	{
+		FinishSelfTest("core: core switched\n");
+	}
+}
+
 void ControlClient::Login()
 {
 	Send(wire::Login());

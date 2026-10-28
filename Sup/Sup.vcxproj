@@ -151,6 +151,7 @@
     <ClInclude Include="Platform\Clipboard.h" />
     <ClInclude Include="Platform\NamedPipe.h" />
     <ClInclude Include="Services\PipeCoreLink.h" />
+    <ClInclude Include="Services\SwitchCoreLink.h" />
     <ClInclude Include="..\Shared\ipc\framestream.h" />
     <ClInclude Include="Data\utf.h" />
     <ClInclude Include="..\Shared\sup_core.h" />

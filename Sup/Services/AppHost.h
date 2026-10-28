@@ -10,6 +10,11 @@
 // The Reader is the one exception to "UI thread": its own thread reads
 // sup.db; what it posts back comes through the window's dispatcher.
 //
+// One core on sup.db at any moment, the switch included (background setup
+// design §4): UseBackground points ControlClient's SwitchCoreLink at the new
+// link first (what is posted meanwhile waits there, the old core's late frames
+// are dropped), closes the old core, and only then opens the new one.
+//
 
 #pragma once
 
@@ -20,6 +25,7 @@
 #include "Services\Localizer.h"
 #include "Services\NetworkMonitor.h"
 #include "Services\PipeCoreLink.h"
+#include "Services\SwitchCoreLink.h"
 #include "Services\Settings.h"
 #include "ViewModels\ChatListModel.h"
 #include "ViewModels\ContactListModel.h"
@@ -53,6 +59,19 @@ namespace Sup
 			void Suspend();
 			void Resume();
 
+			// Moves the core into supd.exe (on) or back into this process (off)
+			// without a restart; done(ok) on the UI thread when the new link is
+			// open. off is refused (done(false)) while a daemon is on the pipe:
+			// its core still holds sup.db. Also refused while a switch runs.
+			// Settings::Background is the caller's to write.
+			void UseBackground(bool on, std::function<void(bool ok)> done);
+			// The core is supd's now.
+			bool BackgroundActive() const { return _background; }
+			// Polls every 500 ms for up to 15 s: connected - a daemon is on the
+			// pipe and has answered Hello; !connected - no daemon on the pipe.
+			// done(ok) once, on the UI thread.
+			void WaitForDaemon(bool connected, std::function<void(bool ok)> done);
+
 		private:
 			explicit AppHost(Windows::UI::Core::CoreDispatcher^ dispatcher);
 			AppHost(const AppHost &);
@@ -66,13 +85,14 @@ namespace Sup
 			Services::Format _format;
 			NetworkMonitor _network;
 			// The core in this process, or in supd.exe when the background is on
-			// (Settings::Background, read once at launch): never both - sup.db
-			// has one writer. The other link is built and never opened.
+			// (Settings::Background at launch, UseBackground after): never both -
+			// sup.db has one writer. _switch leads to the one in use.
 			InProcCoreLink _link;
 			PipeCoreLink _pipeLink;
+			SwitchCoreLink _switch;
 			bool _background;
-			CoreLink &_activeLink;
-			ControlClient _client;  // after _activeLink: it registers itself as the link's sink
+			bool _switching;        // UseBackground is closing one core and opening the other
+			ControlClient _client;  // after _switch: it registers itself as the link's sink
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;

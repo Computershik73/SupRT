@@ -39,6 +39,12 @@ namespace Sup
 			explicit ControlClient(CoreLink &link);
 
 			void Hello();
+			// The link now leads to another core (AppHost::UseBackground): the old
+			// one's half-read frame is dropped, its unanswered requests and a
+			// running self-test are refused with "core switched" - it will not
+			// answer them - and the handshake starts again. The last State stays
+			// until the new core sends its own, so no page sees a gap.
+			void Relink();
 			// Connect to WhatsApp (QR flow when not paired); the answer is not
 			// waited for - the State that follows says how it goes.
 			void Login();
