@@ -70,7 +70,7 @@ target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupDa
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
   ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/messagewindow.cpp ${SUP_DATA}/bubblelayout.cpp ${SUP_DATA}/emoji.cpp ${SUP_DATA}/mediagroup.cpp ${SUP_DATA}/richtext.cpp ${SUP_DATA}/utf.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/phonematch.cpp ${SUP_DATA}/plurals.cpp
-  ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/reloadgate.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/reader.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp
+  ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/reloadgate.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/reader.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp ${SUP_DATA}/cmdconsole.cpp
   ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})
 target_include_directories(app_data PUBLIC ${SUP_ROOT}/Sup ${SUP_ROOT}/Shared)
@@ -86,6 +86,7 @@ endfunction()
 
 app_test(tst_data tst_data.cpp)
 app_test(tst_chat tst_chat.cpp)
+app_test(tst_console tst_console.cpp)
 
 # The core as SupCore.dll has it (supcore, with its deps built for this PC by
 # the same tree): the suites ported from Sup link it.

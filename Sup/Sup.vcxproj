@@ -158,6 +158,7 @@
     <ClInclude Include="..\Shared\wire\protocol.h" />
     <ClInclude Include="Data\languages.h" />
     <ClInclude Include="Data\setupflow.h" />
+    <ClInclude Include="Data\cmdconsole.h" />
     <ClInclude Include="Data\qr.h" />
     <ClInclude Include="..\Shared\qr\qrcodegen.h" />
     <ClInclude Include="Services\Localizer.h" />
@@ -580,6 +581,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\setupflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\cmdconsole.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

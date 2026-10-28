@@ -59,6 +59,7 @@
     <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="Data\languages.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\setupflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\cmdconsole.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\qr.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="Services\Localizer.cpp"><Filter>Services</Filter></ClCompile>
@@ -160,6 +161,7 @@
     <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="Data\languages.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\setupflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\cmdconsole.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\qr.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="..\Shared\qr\qrcodegen.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="Services\Localizer.h"><Filter>Services</Filter></ClInclude>
