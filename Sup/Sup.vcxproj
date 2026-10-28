@@ -11,6 +11,10 @@
     (built by the SupCore project; Sup.sln orders it first - a dependency, not a
     ProjectReference, whose Debug|ARM SupCore does not have): linked through
     their import libraries, packaged at the package root with cacert.pem.
+  - supd.exe with its own copies of those three from
+    ..\SupDaemon\out\ARM\<Configuration>, in the package's supd\ - ARM only (no x86 supd):
+    the background's install copies them out (Data/supdscript; SCM does not
+    start an image inside a package). Sup.sln builds SupDaemon first.
 -->
 <Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
 
@@ -69,6 +73,7 @@
   <PropertyGroup Label="UserMacros">
     <SupRoot>$(MSBuildThisFileDirectory)..\</SupRoot>
     <SupCoreOut>$(SupRoot)SupCore\out\$(Platform)\$(Configuration)\</SupCoreOut>
+    <SupDaemonOut>$(SupRoot)SupDaemon\out\$(Platform)\$(Configuration)\</SupDaemonOut>
     <!-- check_imports (post-build): the VCLibs framework package the app runs
          against, as the SDK ships it, and the tools it needs. -->
     <SupVcArch Condition="'$(Platform)'=='ARM'">arm</SupVcArch>
@@ -467,6 +472,27 @@
     <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
     <None Include="Assets\Fonts\TwemojiMozilla.ttf">
       <DeploymentContent>true</DeploymentContent>
+    </None>
+  </ItemGroup>
+
+  <!-- supd and its files, which the background's install copies out of the
+       package (Data/supdscript): SCM cannot start an image inside one. -->
+  <ItemGroup Condition="'$(Platform)'=='ARM'">
+    <None Include="$(SupDaemonOut)supd.exe">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>supd\supd.exe</Link>
+    </None>
+    <None Include="$(SupDaemonOut)SupCore.dll">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>supd\SupCore.dll</Link>
+    </None>
+    <None Include="$(SupDaemonOut)sqlite3.dll">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>supd\sqlite3.dll</Link>
+    </None>
+    <None Include="$(SupDaemonOut)cacert.pem">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>supd\cacert.pem</Link>
     </None>
   </ItemGroup>
 

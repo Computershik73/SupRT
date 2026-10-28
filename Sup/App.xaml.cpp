@@ -107,11 +107,22 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 		SplashGone();
 	}
 
+	// A toast's tap: launch is its chat's JID (SupDaemon/toastinfo). Running,
+	// the chat comes over the main page now; a cold start opens it as a
+	// picker's return does, below.
 	auto rootFrame = dynamic_cast<Frame^>(Window::Current->Content);
 	if (rootFrame != nullptr)
 	{
+		if (!arguments->IsEmpty() && Services::AppHost::Current().Settings().SetupDone())
+		{
+			ShowChat(arguments);
+		}
 		Window::Current->Activate();
 		return;
+	}
+	if (chat->IsEmpty())
+	{
+		chat = arguments;
 	}
 
 	// The window's dispatcher exists from here on: the services start now, and

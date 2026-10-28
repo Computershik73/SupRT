@@ -14,6 +14,7 @@
 #include <cwctype>
 #include <limits>
 #include "Services\AppHost.h"
+#include "toasttag.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -205,6 +206,17 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	ReadOnlyPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	AppHost::Current().Messages().Open(Utf8(_jid), row != nullptr ? row->Unread : 0);
 	ShowSubtitle();
+	// Its toast goes from the action center: supd shows it, only the app may
+	// remove it (Shared/toasttag.h). None there is no error.
+	try
+	{
+		Windows::UI::Notifications::ToastNotificationManager::History->Remove(
+			ref new String(sup::toast::tagFor(Utf8(_jid)).c_str()), ref new String(sup::toast::kGroup));
+	}
+	catch (Exception^ ex)
+	{
+		OutputDebugStringW((L"ChatPage: toast not removed: " + ex->Message + L"\n")->Data());
+	}
 }
 
 void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
