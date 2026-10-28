@@ -126,11 +126,13 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
         const std::wstring name = readAnnounce(announceFile);
         if (!name.empty() && _pipe.dial(name)) {
             backoff = kMinBackoffMs;
+            printf("supd: app connected\n");
             HANDLE wait[2] = { stop, _pipe.brokenEvent() };
             if (WaitForMultipleObjects(2, wait, FALSE, INFINITE) == WAIT_OBJECT_0)
                 break;
             _pipe.close();
             _appInFront = false;
+            printf("supd: app gone\n");
             // The app may have died in front: for the core it is away now. A
             // live app says SetForeground(true) again when it reconnects.
             // reqId 0: no app request has it, its Reply is ignored.

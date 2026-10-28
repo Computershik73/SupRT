@@ -92,6 +92,13 @@ int main(int argc, char **argv)
     case Verb::Remove:  return doRemove();
     case Verb::Run: {
         const std::wstring dataDir = widen(arg2);
+        // SCM gives a service no stdout: the lines that say why a toast came
+        // or did not go to logs\supd.log beside core.log, unbuffered as in
+        // console. shortcut: rewritten at each start, no rotation - a size cap
+        // when it runs for weeks.
+        CreateDirectoryW((dataDir + L"\\logs").c_str(), NULL);
+        if (_wfreopen((dataDir + L"\\logs\\supd.log").c_str(), L"w", stdout))
+            setvbuf(stdout, NULL, _IONBF, 0);
         runService([&dataDir](HANDLE stop) { relay(dataDir, stop); });
         return 0;
     }
