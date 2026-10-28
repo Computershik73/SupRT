@@ -87,6 +87,7 @@ endfunction()
 app_test(tst_data tst_data.cpp)
 app_test(tst_chat tst_chat.cpp)
 app_test(tst_console tst_console.cpp)
+app_test(tst_switchlink tst_switchlink.cpp)
 
 # The core as SupCore.dll has it (supcore, with its deps built for this PC by
 # the same tree): the suites ported from Sup link it.
