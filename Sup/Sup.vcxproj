@@ -158,6 +158,7 @@
     <ClInclude Include="..\Shared\wire\protocol.h" />
     <ClInclude Include="Data\languages.h" />
     <ClInclude Include="Data\setupflow.h" />
+    <ClInclude Include="Services\Injector.h" />
     <ClInclude Include="Data\supdscript.h" />
     <ClInclude Include="Data\cmdconsole.h" />
     <ClInclude Include="Data\qr.h" />
@@ -476,6 +477,7 @@
     </ClCompile>
     <ClCompile Include="Services\Localizer.cpp" />
     <ClCompile Include="Services\Settings.cpp" />
+    <ClCompile Include="Services\Injector.cpp" />
     <ClCompile Include="Controls\Loc.cpp" />
     <ClCompile Include="Controls\NoiseRenderer.cpp" />
     <ClCompile Include="Controls\NoiseBackground.cpp" />
