@@ -166,6 +166,11 @@ std::string encode(uint32_t reqId, const SelfTestReport &m)
     return Writer(SelfTestReport::kType, reqId).str(m.text).finish();
 }
 
+std::string encode(uint32_t reqId, const Notify &m)
+{
+    return Writer(Notify::kType, reqId).str(m.jid).str(m.title).str(m.body).i64(m.unread).u8(m.clear ? 1 : 0).finish();
+}
+
 // ----- decode ---------------------------------------------------------------
 
 void decode(const std::string &body, Hello &m)
@@ -373,6 +378,17 @@ void decode(const std::string &body, SelfTestReport &m)
 {
     Reader r(body);
     m.text = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, Notify &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.title = r.str();
+    m.body = r.str();
+    m.unread = r.i64();
+    m.clear = r.u8() != 0;
     done(r);
 }
 

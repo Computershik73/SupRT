@@ -252,6 +252,18 @@ struct SelfTestReport {
     std::string text;
 };
 
+// A notification about a chat (Sup's notify::Alert), sent only when it should
+// show (notify::shouldShow: not the chat on screen while the UI is in front),
+// or to take it back (clear: the chat was read). reqId 0.
+struct Notify {
+    static const Type kType = Type::Notify;
+    std::string jid;
+    std::string title;   // the chat's name
+    std::string body;    // the latest message; "Sender: text" in groups
+    int64_t unread = 0;
+    bool clear = false;
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -282,6 +294,7 @@ std::string encode(uint32_t reqId, const Suspend &m);
 std::string encode(uint32_t reqId, const Resume &m);
 std::string encode(uint32_t reqId, const SelfTest &m);
 std::string encode(uint32_t reqId, const SelfTestReport &m);
+std::string encode(uint32_t reqId, const Notify &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -309,5 +322,6 @@ void decode(const std::string &body, UpdateProfile &m);
 void decode(const std::string &body, Presence &m);
 void decode(const std::string &body, NetworkChanged &m);
 void decode(const std::string &body, SelfTestReport &m);
+void decode(const std::string &body, Notify &m);
 
 }} // namespace sup::wire

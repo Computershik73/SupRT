@@ -132,7 +132,9 @@ bool CoreHost::start(std::string *error)
 
     try {
         chat::Messenger::Hooks hooks;
-        // SupRT: no hooks.alerts - no notifications in v1 (spec §5.1).
+        hooks.alerts = [this](std::vector<notify::Alert> alerts) {  // writer thread
+            dispatcher_.post([this, alerts = std::move(alerts)] { onAlerts(alerts); });
+        };
         hooks.progress = [this](int64_t msgId, int64_t done, int64_t total) {  // media lane
             wire::Progress m;
             m.msgId = msgId;
@@ -348,8 +350,12 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
     case wire::Type::MarkRead: {
         wire::MarkRead m;
         wire::decode(f.body, m);
-        messenger_->markRead(m.jid);  // SupRT: no notification to clear
+        messenger_->markRead(m.jid);
         reply(wire::Reply());
+        notify::Alert cleared;  // read here: its notification goes (Sup's notifier.clear)
+        cleared.jid = m.jid;
+        cleared.clear = true;
+        emitNotify(cleared);
         break;
     }
     case wire::Type::SetForeground: {
@@ -405,7 +411,8 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
     case wire::Type::SetActiveChat: {
         wire::SetActiveChat m;
         wire::decode(f.body, m);
-        messenger_->watchPresence(m.jid);  // SupRT: no notifications to suppress for it
+        messenger_->watchPresence(m.jid);
+        activeChat_ = m.jid;
         reply(wire::Reply());
         break;
     }
@@ -511,6 +518,23 @@ void CoreHost::setBackground(bool on)
     if (!flushArmed_) return;
     if (on) armFlush();  // the waiting one restarts with the longer window, as QTimer::setInterval did
     else flushChanged();
+}
+
+void CoreHost::onAlerts(const std::vector<notify::Alert> &alerts)
+{
+    for (const notify::Alert &a : alerts)
+        if (a.clear || notify::shouldShow(a, !background_, activeChat_)) emitNotify(a);
+}
+
+void CoreHost::emitNotify(const notify::Alert &a)
+{
+    wire::Notify n;
+    n.jid = a.jid;
+    n.title = a.title;
+    n.body = a.body;
+    n.unread = a.unread;
+    n.clear = a.clear;
+    broadcast(wire::encode(0, n));
 }
 
 void CoreHost::onStorageFailed(int code, const std::string &message)

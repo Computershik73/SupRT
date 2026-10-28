@@ -361,6 +361,27 @@ TEST(CoreHost, commandsAreRouted)
     EXPECT_EQ(int(c.reply(id).code), int(wire::ErrorCode::NotImplemented));
 }
 
+// The chat read here: whoever shows its notification (supd's toast) takes it
+// back - Sup's daemon cleared it itself on MarkRead.
+TEST(CoreHost, markReadTakesBackTheNotification)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    ASSERT_TRUE(c.hello());
+    settle(c);
+    wire::MarkRead read;
+    read.jid = A;
+    ASSERT_EQ(c.post(5, read), SUP_OK);
+    EXPECT_TRUE(c.reply(5).ok());
+    SUP_TRY_EXPECT(c.count(wire::Type::Notify) == 1, 2000);
+    std::vector<wire::Frame> n = c.all(wire::Type::Notify);
+    ASSERT_EQ(n.size(), size_t(1));
+    wire::Notify back;
+    wire::decode(n[0].body, back);
+    EXPECT_EQ(back.jid, A);
+    EXPECT_TRUE(back.clear);
+}
+
 TEST(CoreHost, SuspendResumeRouted)
 {
     Core c;

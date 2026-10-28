@@ -75,6 +75,9 @@ enum class Type : uint16_t {
     // phone differ (the emulator refused 6.3 images the phone took).
     SelfTest,        // UI -> core
     SelfTestReport,  // core -> UI
+    // What Sup's daemon showed itself (notify::Alert), for whoever shows it
+    // here: supd as a toast while the app is away. core -> UI.
+    Notify,
 };
 
 struct Error : std::runtime_error {

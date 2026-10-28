@@ -323,3 +323,29 @@ TEST(Wire, SelfTestReportTruncatedThrows)
     SelfTestReport back;
     EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
 }
+
+TEST(Wire, NotifyRoundTrip)
+{
+    Notify n;
+    n.jid = "79001234567@s.whatsapp.net";
+    n.title = "Ann";
+    n.body = "Bob: hi <&>";
+    n.unread = 3;
+    n.clear = false;
+    Frame f = onlyFrame(encode(0, n));
+    EXPECT_EQ(f.type, Type::Notify);
+    Notify back;
+    decode(f.body, back);
+    EXPECT_EQ(back.jid, n.jid);
+    EXPECT_EQ(back.title, n.title);
+    EXPECT_EQ(back.body, n.body);
+    EXPECT_EQ(back.unread, 3);
+    EXPECT_FALSE(back.clear);
+
+    Notify clear;
+    clear.jid = n.jid;
+    clear.clear = true;
+    decode(onlyFrame(encode(0, clear)).body, back);
+    EXPECT_TRUE(back.clear);
+    EXPECT_EQ(back.unread, 0);
+}

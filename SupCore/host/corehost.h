@@ -14,7 +14,9 @@
 // - One client, no connection: a malformed frame restarts the byte stream
 //   instead of dropping a client; a rejected Hello leaves the core waiting
 //   for another.
-// - No notifications in v1 (spec §5.1): the messenger's alerts hook is empty.
+// - Notifications leave as Notify frames (Sup's Daemon::onAlerts filter, its
+//   Notifier is not here): whoever holds the frames shows them - supd as a
+//   toast while the app is away (дизайн фона §4); the app ignores them.
 // - Suspend / Resume / NetworkChanged / SelfTest are SupRT's frames (0x100+).
 //
 // Teardown (stop()): the dispatcher first - it runs what is queued while
@@ -33,6 +35,7 @@
 #include <vector>
 
 #include "host/dispatcher.h"
+#include "notify/alerts.h"
 #include "sup_core.h"
 #include "wire/protocol.h"
 
@@ -98,6 +101,9 @@ private:
     void armFlush();
     void flushChanged();
     void setBackground(bool on);
+    // Sup's Daemon::Private::onAlerts: the ones notify::shouldShow lets through, and clears.
+    void onAlerts(const std::vector<notify::Alert> &alerts);
+    void emitNotify(const notify::Alert &a);
     void onStorageFailed(int code, const std::string &message);
     void emit(const std::string &frame);
     void broadcast(const std::string &frame);
@@ -122,6 +128,7 @@ private:
     bool flushArmed_ = false;
     uint64_t flushGen_ = 0;  // a timer of an older generation does nothing
     bool background_ = false;
+    std::string activeChat_;     // SetActiveChat: its notifications stay quiet in front
 
     std::unique_ptr<store::Writer> writer_;
     std::unique_ptr<ops::Lane> interactive_;
