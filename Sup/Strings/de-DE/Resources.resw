@@ -5959,7 +5959,7 @@ Hol sie dir gratis bei {0}</value>
     <value>immer</value>
   </data>
   <data name="SupBgInstallHeader" xml:space="preserve">
-    <value>mitteilungen im hintergrund</value>
+    <value>hintergrund</value>
   </data>
   <data name="SupBgAuto" xml:space="preserve">
     <value>automatisch installieren</value>
@@ -5999,5 +5999,26 @@ Hol sie dir gratis bei {0}</value>
   </data>
   <data name="SupBgRemoveFailed" xml:space="preserve">
     <value>Der Hintergrunddienst konnte nicht entfernt werden; füge diese Befehle in CMD Injector ein.</value>
+  </data>
+  <data name="SupSetupNotificationsHeader" xml:space="preserve">
+    <value>mitteilungen</value>
+  </data>
+  <data name="SupBgEnable" xml:space="preserve">
+    <value>mitteilungen im hintergrund</value>
+  </data>
+  <data name="SupBgEnableNote" xml:space="preserve">
+    <value>kommen auch, wenn Sup geschlossen ist</value>
+  </data>
+  <data name="SupBgChecking" xml:space="preserve">
+    <value>wird geprüft…</value>
+  </data>
+  <data name="SupBgNeedsInjector" xml:space="preserve">
+    <value>CMD Injector erforderlich</value>
+  </data>
+  <data name="SupBgSkip" xml:space="preserve">
+    <value>überspringen</value>
+  </data>
+  <data name="SupBgInstallHint" xml:space="preserve">
+    <value>Sup richtet seinen Hintergrunddienst über CMD Injector ein; jeder Befehl wird hier angezeigt.</value>
   </data>
 </root>

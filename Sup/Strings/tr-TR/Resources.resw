@@ -5961,7 +5961,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
     <value>her zaman</value>
   </data>
   <data name="SupBgInstallHeader" xml:space="preserve">
-    <value>arka plan bildirimleri</value>
+    <value>arka plan</value>
   </data>
   <data name="SupBgAuto" xml:space="preserve">
     <value>otomatik yükle</value>
@@ -6001,5 +6001,26 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   </data>
   <data name="SupBgRemoveFailed" xml:space="preserve">
     <value>Arka plan hizmeti kaldırılamadı; bu komutları CMD Injector'a yapıştırın.</value>
+  </data>
+  <data name="SupSetupNotificationsHeader" xml:space="preserve">
+    <value>bildirimler</value>
+  </data>
+  <data name="SupBgEnable" xml:space="preserve">
+    <value>arka plan bildirimleri</value>
+  </data>
+  <data name="SupBgEnableNote" xml:space="preserve">
+    <value>Sup kapalıyken de gelir</value>
+  </data>
+  <data name="SupBgChecking" xml:space="preserve">
+    <value>denetleniyor…</value>
+  </data>
+  <data name="SupBgNeedsInjector" xml:space="preserve">
+    <value>CMD Injector gerekli</value>
+  </data>
+  <data name="SupBgSkip" xml:space="preserve">
+    <value>atla</value>
+  </data>
+  <data name="SupBgInstallHint" xml:space="preserve">
+    <value>Sup arka plan hizmetini CMD Injector ile kurar; çalıştırdığı her komut burada gösterilir.</value>
   </data>
 </root>

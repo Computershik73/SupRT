@@ -5959,7 +5959,7 @@ Get it for free at {0}</value>
     <value>always</value>
   </data>
   <data name="SupBgInstallHeader" xml:space="preserve">
-    <value>background notifications</value>
+    <value>background</value>
   </data>
   <data name="SupBgAuto" xml:space="preserve">
     <value>install automatically</value>
@@ -5999,5 +5999,26 @@ Get it for free at {0}</value>
   </data>
   <data name="SupBgRemoveFailed" xml:space="preserve">
     <value>Could not remove the background service; paste these commands into CMD Injector.</value>
+  </data>
+  <data name="SupSetupNotificationsHeader" xml:space="preserve">
+    <value>notifications</value>
+  </data>
+  <data name="SupBgEnable" xml:space="preserve">
+    <value>background notifications</value>
+  </data>
+  <data name="SupBgEnableNote" xml:space="preserve">
+    <value>come even when Sup is closed</value>
+  </data>
+  <data name="SupBgChecking" xml:space="preserve">
+    <value>checking…</value>
+  </data>
+  <data name="SupBgNeedsInjector" xml:space="preserve">
+    <value>CMD Injector required</value>
+  </data>
+  <data name="SupBgSkip" xml:space="preserve">
+    <value>skip</value>
+  </data>
+  <data name="SupBgInstallHint" xml:space="preserve">
+    <value>Sup sets up its background service through CMD Injector; every command it runs is shown here.</value>
   </data>
 </root>

@@ -68,7 +68,7 @@ void BackgroundSetupView::Begin(bool install)
 	Output->Text = L"";
 	if (install)
 	{
-		Show(Choose, nullptr, nullptr);
+		Show(Choose, L"SupBgInstallHint", nullptr);
 		return;
 	}
 	RollBack(nullptr, true);  // the removal is the rollback's, ending in Finished(true)
@@ -198,11 +198,12 @@ void BackgroundSetupView::Install(bool manual)
 	if (script.empty())
 	{
 		Say("the package's path is not ASCII: CMD Injector's console cannot take it");
-		Show(Choose, nullptr, L"SupBgCommandFailed");
+		Show(Choose, L"SupBgInstallHint", L"SupBgCommandFailed");
 		return;
 	}
 	_stopped = false;
 	_problem = nullptr;
+	Output->Text = L"";  // this attempt's lines only
 	Show(Installing, nullptr, nullptr);
 	BackgroundSetupView^ self = this;
 	// The app onto the pipe first: supd starts with no other core on sup.db.
@@ -303,7 +304,7 @@ void BackgroundSetupView::Removed()
 		}
 		else
 		{
-			self->Show(Choose, nullptr, self->_problem);
+			self->Show(Choose, L"SupBgInstallHint", self->_problem);
 		}
 	});
 }
@@ -354,7 +355,7 @@ void BackgroundSetupView::Show(Phase phase, const wchar_t *hint, const wchar_t *
 	StopButton->Visibility = Vis(phase == Installing);
 	Commands->Visibility = Vis(byHand);
 	DoneButton->Visibility = Vis(byHand && _next >= _manual.size());
-	RetryButton->Visibility = Vis(byHand && problem != nullptr);
+	RetryButton->Visibility = Vis(byHand && problem != nullptr && _next > 0);
 }
 
 void BackgroundSetupView::ShowCommands()
@@ -389,6 +390,7 @@ void BackgroundSetupView::ShowCommands()
 		Commands->Children->Append(row);
 	}
 	DoneButton->Visibility = Vis(_next >= _manual.size());
+	RetryButton->Visibility = Vis(Problem->Visibility == Windows::UI::Xaml::Visibility::Visible && _next > 0);
 	ScrollToEnd();
 }
 

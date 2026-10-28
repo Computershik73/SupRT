@@ -5959,7 +5959,7 @@ Obtenla gratis en {0}</value>
     <value>siempre</value>
   </data>
   <data name="SupBgInstallHeader" xml:space="preserve">
-    <value>notificaciones en segundo plano</value>
+    <value>segundo plano</value>
   </data>
   <data name="SupBgAuto" xml:space="preserve">
     <value>instalar automáticamente</value>
@@ -5999,5 +5999,26 @@ Obtenla gratis en {0}</value>
   </data>
   <data name="SupBgRemoveFailed" xml:space="preserve">
     <value>No se pudo eliminar el servicio en segundo plano; pega estos comandos en CMD Injector.</value>
+  </data>
+  <data name="SupSetupNotificationsHeader" xml:space="preserve">
+    <value>notificaciones</value>
+  </data>
+  <data name="SupBgEnable" xml:space="preserve">
+    <value>notificaciones en segundo plano</value>
+  </data>
+  <data name="SupBgEnableNote" xml:space="preserve">
+    <value>llegan incluso con Sup cerrado</value>
+  </data>
+  <data name="SupBgChecking" xml:space="preserve">
+    <value>comprobando…</value>
+  </data>
+  <data name="SupBgNeedsInjector" xml:space="preserve">
+    <value>se necesita CMD Injector</value>
+  </data>
+  <data name="SupBgSkip" xml:space="preserve">
+    <value>omitir</value>
+  </data>
+  <data name="SupBgInstallHint" xml:space="preserve">
+    <value>Sup instala su servicio en segundo plano con CMD Injector; aquí verás cada comando.</value>
   </data>
 </root>

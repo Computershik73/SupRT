@@ -1,14 +1,18 @@
 //
 // SetupPage.xaml.h
-// The first-run wizard (spec §8.3): language -> style -> sign in -> QR code or
-// phone number, until the core reports Open; and again from "sign in" after
-// a logout. Its look and timings are the setup design of WhatsAppUWP (its
+// The first-run wizard (spec §8.3): language -> style -> notifications (->
+// installing supd) -> sign in -> QR code or phone number, until the core
+// reports Open; and again from "sign in" after a logout. Its look and timings are the setup design of WhatsAppUWP (its
 // code is not reused).
 //
 // What a step shows and where "back" goes are decided in Data/setupflow
 // (LoginFlow, host-tested); this page only renders a LoginView, sequences the
 // storyboards and sends what LoginFlow says. "No network" is the last step,
-// reached only from code.
+// reached only from code - but not while supd is being installed: CMD
+// Injector is on the phone, the install goes on offline, and its end must not
+// move the wizard from under "no network". Back on that step goes through
+// BackgroundSetupView::Leave (its rollback), and the step changes when the
+// view says Finished.
 //
 // The pivot has one item, locked for good, and the steps are children of its
 // content shown one at a time; the page moves them itself, as a pivot does:
@@ -34,6 +38,7 @@
 #include "Pages\SetupPage.g.h"
 #include "Data\phoneformat.h"
 #include "Data\setupflow.h"
+#include "Views\BackgroundSetupView.xaml.h"
 
 namespace Sup
 {
@@ -83,6 +88,11 @@ namespace Sup
 			void OnStyleChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnPhoneChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
+			void OnBgEnable(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnBgSkip(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ProbeInjector();
+			void OnBgFinished(bool ok);
+			void GoToWhenFree(int index);
 			void OnBackPressed(Windows::Phone::UI::Input::BackPressedEventArgs^ e);
 
 			sup::data::LoginFlow _flow;
@@ -94,6 +104,7 @@ namespace Sup
 			bool _finishing;
 			int _step;               // the step shown (SetupStep; kOffline)
 			int _resumeStep;         // where "no network" returns to
+			int _probe;              // Injector::Probe's run: an older answer is dropped
 			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's template part "Header"
 			std::string _qrDrawn;
 			std::string _codeShown;

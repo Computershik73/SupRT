@@ -14,6 +14,7 @@
 #include "Data\qr.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\Injector.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -36,7 +37,7 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const int kOffline = 5;            // the "no network" step
+	const int kOffline = 7;            // the "no network" step
 	const double kCheckSeconds = 1.2;  // the ring turns at least this long
 	const double kLeaveSeconds = 0.12; // a step change: the old step goes, then
 	const double kLeaveShift = 40;     // the new one comes in (taps wait it out)
@@ -66,7 +67,7 @@ namespace
 
 SetupPage::SetupPage()
 	: _subscription(0), _networkListener(0), _started(false), _shown(false), _busy(false), _finishing(false),
-	  _step(0), _resumeStep(0), _formattingPhone(false)
+	  _step(0), _resumeStep(0), _probe(0), _formattingPhone(false)
 {
 	InitializeComponent();
 	// Each step slides by a transform of its own: two are on screen while one
@@ -92,6 +93,13 @@ SetupPage::SetupPage()
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
 		{
 			self->Detach();
+		}
+	});
+	BgSetup->Finished += ref new EventHandler<bool>([weak](Object^, bool ok)
+	{
+		if (SetupPage^ self = weak.Resolve<SetupPage>())
+		{
+			self->OnBgFinished(ok);
 		}
 	});
 	Wizard->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
@@ -338,6 +346,80 @@ void SetupPage::GoTo(int index)
 	{
 		EnterLoginStep();
 	}
+	else if (index == int(sup::data::SetupStep::Notifications))
+	{
+		ProbeInjector();
+	}
+}
+
+// A step change the view asked for may come while one is sliding: it waits.
+void SetupPage::GoToWhenFree(int index)
+{
+	if (_busy)
+	{
+		After(0.1, [this, index]() { GoToWhenFree(index); });
+		return;
+	}
+	GoTo(index);
+}
+
+void SetupPage::ProbeInjector()
+{
+	BgButton->IsEnabled = false;
+	Loc::SetKey(BgNote, L"SupBgChecking");
+	const int probe = ++_probe;
+	WeakReference weak(this);
+	Injector::Probe([weak, probe](bool reachable)
+	{
+		SetupPage^ self = weak.Resolve<SetupPage>();
+		if (self == nullptr || probe != self->_probe)
+		{
+			return;
+		}
+		self->BgButton->IsEnabled = reachable;
+		Loc::SetKey(self->BgNote, reachable ? L"SupBgEnableNote" : L"SupBgNeedsInjector");
+	});
+}
+
+void SetupPage::OnBgEnable(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_busy)
+	{
+		return;
+	}
+	GoTo(int(sup::data::SetupStep::BackgroundInstall));
+	BgSetup->Begin(true);
+}
+
+void SetupPage::OnBgSkip(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_busy)
+	{
+		return;
+	}
+	Settings &settings = AppHost::Current().Settings();
+	settings.SetBackground(false);
+	settings.SetPrefsDone(true);
+	GoTo(int(sup::data::SetupStep::Signin));
+}
+
+// Installed (the core is supd's now): on to sign in. Not: back to the choice,
+// the app's own core open again.
+void SetupPage::OnBgFinished(bool ok)
+{
+	if (ok)
+	{
+		AppHost::Current().Settings().SetPrefsDone(true);
+		GoToWhenFree(int(sup::data::SetupStep::Signin));
+	}
+	else
+	{
+		GoToWhenFree(int(sup::data::SetupStep::Notifications));
+	}
 }
 
 void SetupPage::EnterLoginStep()
@@ -367,7 +449,7 @@ void SetupPage::OnNetwork(bool up)
 		return;  // the intro's own check decides
 	}
 	_flow.onNetwork(up);
-	if (!up && Step() != kOffline)
+	if (!up && Step() != kOffline && Step() != int(sup::data::SetupStep::BackgroundInstall))
 	{
 		_resumeStep = Step();
 		Noise->SetPalette(true, true);
@@ -545,8 +627,7 @@ void SetupPage::OnNext(Object^ sender, RoutedEventArgs^ e)
 	else if (Step() == int(sup::data::SetupStep::Style))
 	{
 		settings.SetMainStyle(StyleBox->SelectedIndex >= 0 ? StyleBox->SelectedIndex : 0);
-		settings.SetPrefsDone(true);
-		GoTo(int(sup::data::SetupStep::Signin));
+		GoTo(int(sup::data::SetupStep::Notifications));  // PrefsDone once it is chosen
 	}
 }
 
@@ -554,6 +635,14 @@ void SetupPage::OnBack(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
+	if (Step() == int(sup::data::SetupStep::BackgroundInstall))
+	{
+		if (!_busy)
+		{
+			BgSetup->Leave();  // Finished(false) leads back, once rolled back
+		}
+		return;
+	}
 	const int target = sup::data::backTarget(sup::data::SetupStep(Step()), Step() == kOffline);
 	if (target >= 0)
 	{
@@ -573,6 +662,14 @@ void SetupPage::OnBackPressed(BackPressedEventArgs^ e)
 		return;
 	}
 	e->Handled = true;
+	if (Step() == int(sup::data::SetupStep::BackgroundInstall))
+	{
+		if (!_busy)
+		{
+			BgSetup->Leave();
+		}
+		return;
+	}
 	GoTo(target);
 }
 

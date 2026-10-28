@@ -5959,7 +5959,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
     <value>всегда</value>
   </data>
   <data name="SupBgInstallHeader" xml:space="preserve">
-    <value>фоновые уведомления</value>
+    <value>в фоне</value>
   </data>
   <data name="SupBgAuto" xml:space="preserve">
     <value>установить автоматически</value>
@@ -5999,5 +5999,26 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   </data>
   <data name="SupBgRemoveFailed" xml:space="preserve">
     <value>Не удалось удалить фоновую службу; вставьте эти команды в CMD Injector.</value>
+  </data>
+  <data name="SupSetupNotificationsHeader" xml:space="preserve">
+    <value>уведомления</value>
+  </data>
+  <data name="SupBgEnable" xml:space="preserve">
+    <value>фоновые уведомления</value>
+  </data>
+  <data name="SupBgEnableNote" xml:space="preserve">
+    <value>приходят, даже когда Sup закрыт</value>
+  </data>
+  <data name="SupBgChecking" xml:space="preserve">
+    <value>проверяю…</value>
+  </data>
+  <data name="SupBgNeedsInjector" xml:space="preserve">
+    <value>требуется CMD Injector</value>
+  </data>
+  <data name="SupBgSkip" xml:space="preserve">
+    <value>пропустить</value>
+  </data>
+  <data name="SupBgInstallHint" xml:space="preserve">
+    <value>Sup установит фоновую службу через CMD Injector; каждая команда будет показана здесь.</value>
   </data>
 </root>
