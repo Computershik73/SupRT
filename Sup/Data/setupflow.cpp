@@ -17,7 +17,9 @@ int backTarget(SetupStep step, bool offline)
     {
     case SetupStep::Language: return -1;
     case SetupStep::Style:    return int(SetupStep::Language);
-    case SetupStep::Signin:   return int(SetupStep::Style);
+    case SetupStep::Notifications: return int(SetupStep::Style);
+    case SetupStep::BackgroundInstall:
+    case SetupStep::Signin:   return int(SetupStep::Notifications);
     case SetupStep::Qr:
     case SetupStep::Phone:    return int(SetupStep::Signin);
     }

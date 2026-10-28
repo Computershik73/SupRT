@@ -24,7 +24,7 @@ namespace Sup
 			void SetLanguage(Platform::String^ tag);
 			int MainStyle() const;                // 0 Zune (default), 1 Metro
 			void SetMainStyle(int style);
-			bool PrefsDone() const;               // language and style chosen
+			bool PrefsDone() const;               // language, style and notifications chosen
 			void SetPrefsDone(bool done);
 			bool SetupDone() const;               // signed in through the wizard
 			void SetSetupDone(bool done);

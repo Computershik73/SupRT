@@ -79,9 +79,11 @@ TEST(SetupFlow, FirstStepAndBack)
     EXPECT_EQ(int(firstStep(true)), int(SetupStep::Signin));
     EXPECT_EQ(backTarget(SetupStep::Language, false), -1);
     EXPECT_EQ(backTarget(SetupStep::Style, false), 0);
-    EXPECT_EQ(backTarget(SetupStep::Signin, false), 1);
-    EXPECT_EQ(backTarget(SetupStep::Qr, false), 2);
-    EXPECT_EQ(backTarget(SetupStep::Phone, false), 2);
+    EXPECT_EQ(backTarget(SetupStep::Notifications, false), 1);
+    EXPECT_EQ(backTarget(SetupStep::BackgroundInstall, false), 2);
+    EXPECT_EQ(backTarget(SetupStep::Signin, false), 2);
+    EXPECT_EQ(backTarget(SetupStep::Qr, false), 4);
+    EXPECT_EQ(backTarget(SetupStep::Phone, false), 4);
     EXPECT_EQ(backTarget(SetupStep::Qr, true), -1);
 }
 
