@@ -5958,4 +5958,46 @@ Get it for free at {0}</value>
   <data name="SupMutedForever" xml:space="preserve">
     <value>always</value>
   </data>
+  <data name="SupBgInstallHeader" xml:space="preserve">
+    <value>background notifications</value>
+  </data>
+  <data name="SupBgAuto" xml:space="preserve">
+    <value>install automatically</value>
+  </data>
+  <data name="SupBgManual" xml:space="preserve">
+    <value>install manually</value>
+  </data>
+  <data name="SupBgManualHint" xml:space="preserve">
+    <value>Open CMD Injector and paste these commands one by one.</value>
+  </data>
+  <data name="SupBgCopy" xml:space="preserve">
+    <value>copy</value>
+  </data>
+  <data name="SupBgDone" xml:space="preserve">
+    <value>done</value>
+  </data>
+  <data name="SupBgRetry" xml:space="preserve">
+    <value>try again</value>
+  </data>
+  <data name="SupBgStop" xml:space="preserve">
+    <value>stop</value>
+  </data>
+  <data name="SupBgWaiting" xml:space="preserve">
+    <value>waiting for the background service…</value>
+  </data>
+  <data name="SupBgNoInjector" xml:space="preserve">
+    <value>No connection to CMD Injector. Is it running?</value>
+  </data>
+  <data name="SupBgCommandFailed" xml:space="preserve">
+    <value>A command did not succeed.</value>
+  </data>
+  <data name="SupBgNoDaemon" xml:space="preserve">
+    <value>The background service did not start.</value>
+  </data>
+  <data name="SupBgRemoving" xml:space="preserve">
+    <value>removing the background service…</value>
+  </data>
+  <data name="SupBgRemoveFailed" xml:space="preserve">
+    <value>Could not remove the background service; paste these commands into CMD Injector.</value>
+  </data>
 </root>

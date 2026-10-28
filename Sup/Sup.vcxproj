@@ -273,6 +273,9 @@
     <ClInclude Include="Views\InAppBanner.xaml.h">
       <DependentUpon>InAppBanner.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\BackgroundSetupView.xaml.h">
+      <DependentUpon>BackgroundSetupView.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
     </ClInclude>
@@ -352,6 +355,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\InAppBanner.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\BackgroundSetupView.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -728,6 +734,9 @@
     </ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp">
       <DependentUpon>InAppBanner.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\BackgroundSetupView.xaml.cpp">
+      <DependentUpon>BackgroundSetupView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
       <DependentUpon>AttachPanel.xaml</DependentUpon>

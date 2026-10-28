@@ -1,0 +1,50 @@
+<UserControl
+    x:Class="Sup.Views.BackgroundSetupView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    RequestedTheme="Dark">
+
+    <!-- Installing and removing supd (background setup design §3.2, §3.3): the
+         wizard's look (Themes/Sup.xaml, FlowButton), on whatever dark ground
+         hosts it. Which buttons show is the code's (BackgroundSetupView::Show);
+         the manual commands are built in Commands, what CMD Injector ran and
+         answered goes to Output, as it came. -->
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock x:Name="Hint" Style="{StaticResource SupHintTextStyle}" Visibility="Collapsed"/>
+            <TextBlock x:Name="Problem" Style="{StaticResource SupHintTextStyle}" Foreground="#FFFF8A80"
+                       Margin="19,8,19,0" Visibility="Collapsed"/>
+        </StackPanel>
+        <ScrollViewer x:Name="Scroll" Grid.Row="1" Margin="0,12,0,0" VerticalScrollBarVisibility="Hidden">
+            <StackPanel>
+                <StackPanel x:Name="Commands"/>
+                <TextBlock x:Name="Output" FontFamily="Segoe WP" FontSize="14" Foreground="#99FFFFFF"
+                           TextWrapping="Wrap" Margin="19,0,19,0"/>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2">
+            <c:FlowButton x:Name="AutoButton" c:Loc.Key="SupBgAuto" Click="OnAuto" Visibility="Collapsed">
+                <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+            </c:FlowButton>
+            <c:FlowButton x:Name="ManualButton" c:Loc.Key="SupBgManual" Click="OnManual" Visibility="Collapsed">
+                <c:FlowButton.Icon><SymbolIcon Symbol="Edit"/></c:FlowButton.Icon>
+            </c:FlowButton>
+            <c:FlowButton x:Name="StopButton" c:Loc.Key="SupBgStop" Click="OnStop" Visibility="Collapsed">
+                <c:FlowButton.Icon><SymbolIcon Symbol="Stop"/></c:FlowButton.Icon>
+            </c:FlowButton>
+            <c:FlowButton x:Name="DoneButton" c:Loc.Key="SupBgDone" Click="OnDone" Visibility="Collapsed">
+                <c:FlowButton.Icon><SymbolIcon Symbol="Accept"/></c:FlowButton.Icon>
+            </c:FlowButton>
+            <c:FlowButton x:Name="RetryButton" c:Loc.Key="SupBgRetry" Click="OnRetry" Visibility="Collapsed">
+                <c:FlowButton.Icon><SymbolIcon Symbol="Refresh" Style="{StaticResource SupRefreshGlyphStyle}"/></c:FlowButton.Icon>
+            </c:FlowButton>
+        </StackPanel>
+    </Grid>
+</UserControl>

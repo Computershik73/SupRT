@@ -135,6 +135,7 @@
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\BackgroundSetupView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="ViewModels\MediaItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -251,6 +252,7 @@
     <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatInfoTabHeader.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\BackgroundSetupView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\MediaItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
@@ -280,6 +282,7 @@
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />

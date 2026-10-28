@@ -5960,4 +5960,46 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupMutedForever" xml:space="preserve">
     <value>her zaman</value>
   </data>
+  <data name="SupBgInstallHeader" xml:space="preserve">
+    <value>arka plan bildirimleri</value>
+  </data>
+  <data name="SupBgAuto" xml:space="preserve">
+    <value>otomatik yükle</value>
+  </data>
+  <data name="SupBgManual" xml:space="preserve">
+    <value>elle yükle</value>
+  </data>
+  <data name="SupBgManualHint" xml:space="preserve">
+    <value>CMD Injector'ı açın ve bu komutları sırayla yapıştırın.</value>
+  </data>
+  <data name="SupBgCopy" xml:space="preserve">
+    <value>kopyala</value>
+  </data>
+  <data name="SupBgDone" xml:space="preserve">
+    <value>tamam</value>
+  </data>
+  <data name="SupBgRetry" xml:space="preserve">
+    <value>tekrar dene</value>
+  </data>
+  <data name="SupBgStop" xml:space="preserve">
+    <value>durdur</value>
+  </data>
+  <data name="SupBgWaiting" xml:space="preserve">
+    <value>arka plan hizmeti bekleniyor…</value>
+  </data>
+  <data name="SupBgNoInjector" xml:space="preserve">
+    <value>CMD Injector'a bağlanılamadı. Çalışıyor mu?</value>
+  </data>
+  <data name="SupBgCommandFailed" xml:space="preserve">
+    <value>Bir komut başarısız oldu.</value>
+  </data>
+  <data name="SupBgNoDaemon" xml:space="preserve">
+    <value>Arka plan hizmeti başlamadı.</value>
+  </data>
+  <data name="SupBgRemoving" xml:space="preserve">
+    <value>arka plan hizmeti kaldırılıyor…</value>
+  </data>
+  <data name="SupBgRemoveFailed" xml:space="preserve">
+    <value>Arka plan hizmeti kaldırılamadı; bu komutları CMD Injector'a yapıştırın.</value>
+  </data>
 </root>

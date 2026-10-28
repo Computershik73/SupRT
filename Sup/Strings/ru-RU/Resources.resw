@@ -5958,4 +5958,46 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupMutedForever" xml:space="preserve">
     <value>всегда</value>
   </data>
+  <data name="SupBgInstallHeader" xml:space="preserve">
+    <value>фоновые уведомления</value>
+  </data>
+  <data name="SupBgAuto" xml:space="preserve">
+    <value>установить автоматически</value>
+  </data>
+  <data name="SupBgManual" xml:space="preserve">
+    <value>установить вручную</value>
+  </data>
+  <data name="SupBgManualHint" xml:space="preserve">
+    <value>Откройте CMD Injector и по очереди вставьте эти команды.</value>
+  </data>
+  <data name="SupBgCopy" xml:space="preserve">
+    <value>копировать</value>
+  </data>
+  <data name="SupBgDone" xml:space="preserve">
+    <value>готово</value>
+  </data>
+  <data name="SupBgRetry" xml:space="preserve">
+    <value>ещё раз</value>
+  </data>
+  <data name="SupBgStop" xml:space="preserve">
+    <value>остановить</value>
+  </data>
+  <data name="SupBgWaiting" xml:space="preserve">
+    <value>ждём фоновую службу…</value>
+  </data>
+  <data name="SupBgNoInjector" xml:space="preserve">
+    <value>Нет связи с CMD Injector. Он запущен?</value>
+  </data>
+  <data name="SupBgCommandFailed" xml:space="preserve">
+    <value>Команда не выполнилась.</value>
+  </data>
+  <data name="SupBgNoDaemon" xml:space="preserve">
+    <value>Фоновая служба не запустилась.</value>
+  </data>
+  <data name="SupBgRemoving" xml:space="preserve">
+    <value>удаляем фоновую службу…</value>
+  </data>
+  <data name="SupBgRemoveFailed" xml:space="preserve">
+    <value>Не удалось удалить фоновую службу; вставьте эти команды в CMD Injector.</value>
+  </data>
 </root>

@@ -5958,4 +5958,46 @@ Obtenla gratis en {0}</value>
   <data name="SupMutedForever" xml:space="preserve">
     <value>siempre</value>
   </data>
+  <data name="SupBgInstallHeader" xml:space="preserve">
+    <value>notificaciones en segundo plano</value>
+  </data>
+  <data name="SupBgAuto" xml:space="preserve">
+    <value>instalar automáticamente</value>
+  </data>
+  <data name="SupBgManual" xml:space="preserve">
+    <value>instalar manualmente</value>
+  </data>
+  <data name="SupBgManualHint" xml:space="preserve">
+    <value>Abre CMD Injector y pega estos comandos uno por uno.</value>
+  </data>
+  <data name="SupBgCopy" xml:space="preserve">
+    <value>copiar</value>
+  </data>
+  <data name="SupBgDone" xml:space="preserve">
+    <value>listo</value>
+  </data>
+  <data name="SupBgRetry" xml:space="preserve">
+    <value>reintentar</value>
+  </data>
+  <data name="SupBgStop" xml:space="preserve">
+    <value>detener</value>
+  </data>
+  <data name="SupBgWaiting" xml:space="preserve">
+    <value>esperando al servicio en segundo plano…</value>
+  </data>
+  <data name="SupBgNoInjector" xml:space="preserve">
+    <value>No hay conexión con CMD Injector. ¿Está en ejecución?</value>
+  </data>
+  <data name="SupBgCommandFailed" xml:space="preserve">
+    <value>Un comando no se completó.</value>
+  </data>
+  <data name="SupBgNoDaemon" xml:space="preserve">
+    <value>El servicio en segundo plano no se inició.</value>
+  </data>
+  <data name="SupBgRemoving" xml:space="preserve">
+    <value>eliminando el servicio en segundo plano…</value>
+  </data>
+  <data name="SupBgRemoveFailed" xml:space="preserve">
+    <value>No se pudo eliminar el servicio en segundo plano; pega estos comandos en CMD Injector.</value>
+  </data>
 </root>

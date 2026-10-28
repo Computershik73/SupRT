@@ -5958,4 +5958,46 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupMutedForever" xml:space="preserve">
     <value>immer</value>
   </data>
+  <data name="SupBgInstallHeader" xml:space="preserve">
+    <value>mitteilungen im hintergrund</value>
+  </data>
+  <data name="SupBgAuto" xml:space="preserve">
+    <value>automatisch installieren</value>
+  </data>
+  <data name="SupBgManual" xml:space="preserve">
+    <value>manuell installieren</value>
+  </data>
+  <data name="SupBgManualHint" xml:space="preserve">
+    <value>Öffne CMD Injector und füge diese Befehle nacheinander ein.</value>
+  </data>
+  <data name="SupBgCopy" xml:space="preserve">
+    <value>kopieren</value>
+  </data>
+  <data name="SupBgDone" xml:space="preserve">
+    <value>fertig</value>
+  </data>
+  <data name="SupBgRetry" xml:space="preserve">
+    <value>erneut versuchen</value>
+  </data>
+  <data name="SupBgStop" xml:space="preserve">
+    <value>stoppen</value>
+  </data>
+  <data name="SupBgWaiting" xml:space="preserve">
+    <value>warte auf den Hintergrunddienst…</value>
+  </data>
+  <data name="SupBgNoInjector" xml:space="preserve">
+    <value>Keine Verbindung zu CMD Injector. Läuft es?</value>
+  </data>
+  <data name="SupBgCommandFailed" xml:space="preserve">
+    <value>Ein Befehl ist fehlgeschlagen.</value>
+  </data>
+  <data name="SupBgNoDaemon" xml:space="preserve">
+    <value>Der Hintergrunddienst ist nicht gestartet.</value>
+  </data>
+  <data name="SupBgRemoving" xml:space="preserve">
+    <value>Hintergrunddienst wird entfernt…</value>
+  </data>
+  <data name="SupBgRemoveFailed" xml:space="preserve">
+    <value>Der Hintergrunddienst konnte nicht entfernt werden; füge diese Befehle in CMD Injector ein.</value>
+  </data>
 </root>

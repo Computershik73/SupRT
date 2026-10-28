@@ -40,6 +40,9 @@ namespace Sup
 			Injector(const std::vector<sup::data::Command> &commands, Say say, Done done);
 			void Start();
 			void Stop();
+			// The console answered: something may have been typed. A run that
+			// never connected changed nothing on the phone.
+			bool Connected() const { return _connected; }
 
 			// done(true) if 127.0.0.1:23 accepts within 3 s; called once, on the UI thread.
 			static void Probe(std::function<void(bool reachable)> done);
