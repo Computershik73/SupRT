@@ -6021,4 +6021,13 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupBgInstallHint" xml:space="preserve">
     <value>Sup установит фоновую службу через CMD Injector; каждая команда будет показана здесь.</value>
   </data>
+  <data name="SupBgSetting" xml:space="preserve">
+    <value>фоновые уведомления</value>
+  </data>
+  <data name="SupBgRemove" xml:space="preserve">
+    <value>удалить</value>
+  </data>
+  <data name="SupBgRemoveConfirm" xml:space="preserve">
+    <value>Удалить фоновую службу? Уведомления будут приходить, только пока Sup открыт.</value>
+  </data>
 </root>

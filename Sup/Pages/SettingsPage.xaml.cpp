@@ -4,10 +4,12 @@
 
 #include "pch.h"
 #include "Pages\SettingsPage.xaml.h"
+#include "Pages\BackgroundPage.xaml.h"
 #include "Pages\ProbePage.xaml.h"
 #include "Data\languages.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\Injector.h"
 #include "Services\SelfTest.h"
 
 using namespace Sup::Pages;
@@ -63,6 +65,7 @@ SettingsPage::SettingsPage()
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	StyleBox->SelectedIndex = host.Settings().MainStyle();
+	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
 	_filling = false;
 #ifdef NDEBUG
 	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -128,6 +131,76 @@ void SettingsPage::Attach()
 		}
 	});
 	ShowCore();
+	ProbeInjector();
+}
+
+// The switch only works through CMD Injector, both ways: greyed until it answers.
+void SettingsPage::ProbeInjector()
+{
+	BackgroundSwitch->IsEnabled = false;
+	Sup::Controls::Loc::SetKey(BackgroundNote, L"SupBgChecking");
+	BackgroundNote->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	WeakReference weak(this);
+	Injector::Probe([weak](bool reachable)
+	{
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		self->BackgroundSwitch->IsEnabled = reachable;
+		Sup::Controls::Loc::SetKey(self->BackgroundNote, L"SupBgNeedsInjector");
+		self->BackgroundNote->Visibility = reachable ? Windows::UI::Xaml::Visibility::Collapsed
+			: Windows::UI::Xaml::Visibility::Visible;
+	});
+}
+
+void SettingsPage::OnBackgroundToggled(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_filling || BackgroundSwitch->IsOn == AppHost::Current().Settings().Background())
+	{
+		return;
+	}
+	if (BackgroundSwitch->IsOn)
+	{
+		Frame->Navigate(BackgroundPage::typeid, true);
+		return;
+	}
+	// Off removes supd for good: asked first, as logging out is.
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"SupBgSetting");
+	dialog->Content = loc.Get(L"SupBgRemoveConfirm");
+	dialog->PrimaryButtonText = loc.Get(L"SupBgRemove");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak](concurrency::task<ContentDialogResult> t)
+	{
+		bool remove = false;
+		try
+		{
+			remove = t.get() == ContentDialogResult::Primary;
+		}
+		catch (Exception^)
+		{
+			// The dialog could not be shown (another one is open): nothing done.
+		}
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (remove)
+		{
+			self->Frame->Navigate(BackgroundPage::typeid, false);
+			return;
+		}
+		self->_filling = true;
+		self->BackgroundSwitch->IsOn = true;  // cancelled: still on
+		self->_filling = false;
+	}, concurrency::task_continuation_context::use_current());
 }
 
 void SettingsPage::ShowTitle()

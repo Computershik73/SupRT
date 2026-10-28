@@ -2,8 +2,9 @@
 // SettingsPage.xaml.h
 // Settings (spec §8.3): the language (switched at once, every Loc.Key with
 // it; the main page's own texts follow through Localizer::Subscribe), the
-// main page's style (the main page swaps its view when shown again) and
-// logging out - after a ContentDialog, the Logout frame; the core wipes
+// main page's style (the main page swaps its view when shown again), the
+// background (Pages/BackgroundPage installs or removes supd; greyed while
+// CMD Injector does not answer, as the wizard's step) and logging out - after a ContentDialog, the Logout frame; the core wipes
 // sup.db and its State goes LoggedOut, and AppHost leads back to the wizard.
 // Below them the self-test of phase 0 and the core's ABI and connection,
 // moved here from the old main page.
@@ -35,6 +36,8 @@ namespace Sup
 			void OnLogoutClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnSelfTestClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnProbeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnBackgroundToggled(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ProbeInjector();
 			void ShowSelfTest(const std::string &report);
 
 			void ShowTitle();

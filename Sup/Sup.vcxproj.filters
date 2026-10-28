@@ -106,6 +106,7 @@
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\BackgroundPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageModel.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -223,6 +224,7 @@
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\BackgroundPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageModel.h"><Filter>ViewModels</Filter></ClInclude>
@@ -273,6 +275,7 @@
     <Page Include="Views\FavoriteList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\AllContactsList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\BackgroundPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>

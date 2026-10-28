@@ -6,7 +6,8 @@
     Background="{ThemeResource PhoneBackgroundBrush}">
 
     <!-- Settings (spec §8.3): the least that changes what the wizard chose -
-         the language, the main page's style - and logging out; under them the
+         the language, the main page's style, the background - and logging
+         out; under them the
          core's self-test. The title is WhatsApp's PageTitlePanel
          (Controls/WaPageTitle); the page comes in sliding up, as 2.16's
          settingspage.xaml (SlideTransition SlideUpFadeIn). -->
@@ -38,6 +39,11 @@
                     <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
                     <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
                 </ComboBox>
+
+                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupBgSetting"
+                           Margin="0,9.6,0,0"/>
+                <ToggleSwitch x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled"/>
+                <TextBlock x:Name="BackgroundNote" Style="{StaticResource SupCaptionTextStyle}" Margin="0,0,0,0"/>
 
                 <Button x:Name="LogoutButton" c:Loc.Key="SupSettingsLogout" Click="OnLogoutClick"
                         HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>

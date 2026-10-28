@@ -6023,4 +6023,13 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupBgInstallHint" xml:space="preserve">
     <value>Sup arka plan hizmetini CMD Injector ile kurar; çalıştırdığı her komut burada gösterilir.</value>
   </data>
+  <data name="SupBgSetting" xml:space="preserve">
+    <value>arka plan bildirimleri</value>
+  </data>
+  <data name="SupBgRemove" xml:space="preserve">
+    <value>kaldır</value>
+  </data>
+  <data name="SupBgRemoveConfirm" xml:space="preserve">
+    <value>Arka plan hizmeti kaldırılsın mı? Bildirimler yalnızca Sup açıkken gelir.</value>
+  </data>
 </root>

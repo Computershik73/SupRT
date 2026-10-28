@@ -6021,4 +6021,13 @@ Get it for free at {0}</value>
   <data name="SupBgInstallHint" xml:space="preserve">
     <value>Sup sets up its background service through CMD Injector; every command it runs is shown here.</value>
   </data>
+  <data name="SupBgSetting" xml:space="preserve">
+    <value>background notifications</value>
+  </data>
+  <data name="SupBgRemove" xml:space="preserve">
+    <value>remove</value>
+  </data>
+  <data name="SupBgRemoveConfirm" xml:space="preserve">
+    <value>Remove the background service? Notifications will come only while Sup is open.</value>
+  </data>
 </root>

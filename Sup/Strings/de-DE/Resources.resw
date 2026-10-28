@@ -6021,4 +6021,13 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupBgInstallHint" xml:space="preserve">
     <value>Sup richtet seinen Hintergrunddienst über CMD Injector ein; jeder Befehl wird hier angezeigt.</value>
   </data>
+  <data name="SupBgSetting" xml:space="preserve">
+    <value>mitteilungen im hintergrund</value>
+  </data>
+  <data name="SupBgRemove" xml:space="preserve">
+    <value>entfernen</value>
+  </data>
+  <data name="SupBgRemoveConfirm" xml:space="preserve">
+    <value>Hintergrunddienst entfernen? Mitteilungen kommen dann nur, solange Sup geöffnet ist.</value>
+  </data>
 </root>
