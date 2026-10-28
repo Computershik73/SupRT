@@ -175,6 +175,7 @@ void Toaster::loop()
         }
         if (SUCCEEDED(hr)) hr = notifier->Show(toast);
         report("show", hr);
+        if (SUCCEEDED(hr)) printf("supd: toast shown, tag %ls\n", tag.c_str());
         release(toast2);
         release(toast);
         release(doc);

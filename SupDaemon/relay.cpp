@@ -6,6 +6,8 @@
 
 #include "relay.h"
 
+#include <cstdio>
+
 #include "wire/protocol.h"
 #include "wire/wire.h"
 
@@ -108,6 +110,7 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
                 wire::SetForeground m;
                 wire::decode(frame.body, m);
                 _appInFront = m.on;
+                printf("supd: app %s\n", m.on ? "in front" : "away");
             } catch (...) {
             }
         }

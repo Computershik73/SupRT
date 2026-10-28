@@ -63,6 +63,9 @@ int relay(const std::wstring &dataDir, HANDLE stop)
     Relay r(cfg);
     r.watchNetwork = true;
     r.onNotify = [&toaster](const sup::wire::Notify &n, bool appInFront) {
+        // One line each: why a toast came or did not is otherwise invisible.
+        printf("supd: notify %s %s, app %s\n", n.jid.c_str(), n.clear ? "clear" : "new",
+               appInFront ? "in front: no toast" : "away");
         if (n.clear)
             toaster.clear(n.jid);          // read: gone from the action center too
         else if (!appInFront)
@@ -95,6 +98,9 @@ int main(int argc, char **argv)
     }
     case Verb::Console: {
         if (arg2.empty()) { printf("supd console <LocalState\\sup>\n"); return 2; }
+        // Unbuffered: the console's output often goes to a file on the phone,
+        // and a daemon that dies must not take its last lines with it.
+        setvbuf(stdout, NULL, _IONBF, 0);
         g_consoleStop = createConsoleStop();  // Ctrl+C sets it, and `supd stop` too
         SetConsoleCtrlHandler(onConsoleCtrl, TRUE);
         const int rc = relay(widen(arg2), g_consoleStop);
