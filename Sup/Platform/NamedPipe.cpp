@@ -137,19 +137,36 @@ PipeServer::PipeServer()
 
 PipeServer::~PipeServer()
 {
+	Close();
+	CloseHandle(_writeDone);
+	CloseHandle(_ioDone);
+	CloseHandle(_outReady);
+	CloseHandle(_stop);
+}
+
+void PipeServer::Close()
+{
 	SetEvent(_stop);
 	if (_thread.joinable())
 	{
 		_thread.join();
 	}
+	ResetEvent(_stop);
 	if (_pipe != INVALID_HANDLE_VALUE)
 	{
 		CloseHandle(_pipe);
+		_pipe = INVALID_HANDLE_VALUE;
 	}
-	CloseHandle(_writeDone);
-	CloseHandle(_ioDone);
-	CloseHandle(_outReady);
-	CloseHandle(_stop);
+	{
+		std::lock_guard<std::mutex> lk(_lock);
+		_out.clear();  // for the daemon that went: the next one gets the greeting
+		_connected = false;
+	}
+	if (!_announce.empty())
+	{
+		DeleteFileW(_announce.c_str());
+		_announce.clear();
+	}
 }
 
 bool PipeServer::Connected() const
@@ -221,6 +238,7 @@ bool PipeServer::Listen(const std::wstring &name, const std::wstring &announce, 
 		return false;
 	}
 	_pipe = pipe;
+	_announce = announce;
 	_onFrame = onFrame;
 	_thread = std::thread(&PipeServer::Run, this);
 	return true;

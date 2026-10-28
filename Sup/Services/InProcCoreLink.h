@@ -8,9 +8,12 @@
 // copied and handed to the UI thread, where the sink runs - so everything
 // above this class lives on the UI thread and needs no lock.
 //
-// Lifetime: one per process (AppHost). sup_core_close is not called on a
-// normal exit - the process ends, and the core is crash-safe by design (spec
-// §7.4) - so OnFrame's raw `this` never outlives the object.
+// Lifetime: one per process (AppHost), so OnFrame's raw `this` never outlives
+// the object. sup_core_close is not called on a normal exit - the process
+// ends, and the core is crash-safe by design (spec §7.4) - only by Close, when
+// the background is switched on and supd's core takes sup.db (background
+// setup design §4: one core on the database, so this one closes first).
+// Open and Close may alternate.
 //
 
 #pragma once
@@ -30,8 +33,12 @@ namespace Sup
 		public:
 			explicit InProcCoreLink(Windows::UI::Core::CoreDispatcher^ dispatcher);
 
-			// UI thread, once. done(result) runs on the UI thread with a SUP_* code.
+			// UI thread. done(result) runs on the UI thread with a SUP_* code.
 			void Open(std::function<void(int result)> done);
+			// UI thread. sup_core_close on the thread pool; done() on the UI thread
+			// after the last of this core's frames was handed to the sink. Called
+			// while Open is still running, it closes once that finishes.
+			void Close(std::function<void()> done);
 
 			virtual void Post(const std::string &frame) override;
 
@@ -43,6 +50,8 @@ namespace Sup
 
 			Windows::UI::Core::CoreDispatcher^ _dispatcher;
 			sup_core *_core;                    // UI thread
+			bool _opening;                      // UI thread: sup_core_open is running
+			std::function<void()> _closeAfterOpen;  // UI thread: a Close that came meanwhile
 			std::vector<std::string> _pending;  // UI thread: posted before the core opened
 		};
 	}

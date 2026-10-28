@@ -53,10 +53,15 @@ namespace Sup
 			static std::wstring LocalNamespace();
 
 			// Writes `announce` (the pipe's name after \\.\pipe\, UTF-8) where the
-			// daemon looks for it, then serves \\.\pipe\<name> until the object
-			// dies: accept, pump, accept again. onFrame runs on the pipe thread.
-			// false (and nothing started) if the pipe cannot be created.
+			// daemon looks for it, then serves \\.\pipe\<name> until Close or the
+			// object dies: accept, pump, accept again. onFrame runs on the pipe
+			// thread. false (and nothing started) if the pipe cannot be created.
 			bool Listen(const std::wstring &name, const std::wstring &announce, FrameFn onFrame);
+			// Any thread but the pipe's: stops serving, drops the daemon and the
+			// frames queued for it, deletes the announce file (supd stops
+			// dialling). The greetings stay; Listen serves again. The app's own
+			// core takes over after it (background setup design §4).
+			void Close();
 
 			void Send(const std::string &frame);
 			static const int kGreetings = 2;
@@ -79,6 +84,7 @@ namespace Sup
 			void *_ioDone;
 			void *_writeDone;
 			FrameFn _onFrame;
+			std::wstring _announce;
 			std::thread _thread;
 
 			mutable std::mutex _lock;  // guards the three below; never held across I/O

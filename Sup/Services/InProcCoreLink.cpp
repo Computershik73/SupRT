@@ -14,7 +14,7 @@ using namespace Windows::Storage;
 using namespace Windows::UI::Core;
 
 InProcCoreLink::InProcCoreLink(CoreDispatcher^ dispatcher)
-	: _dispatcher(dispatcher), _core(nullptr)
+	: _dispatcher(dispatcher), _core(nullptr), _opening(false)
 {
 }
 
@@ -32,6 +32,7 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 	std::wstring caFile = Package::Current->InstalledLocation->Path->Data();
 	caFile += L"\\cacert.pem";
 	void *ctx = this;
+	_opening = true;
 
 	create_task([dataDir, caFile, ctx]() -> std::pair<int, sup_core *>
 	{
@@ -45,6 +46,7 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 		return std::make_pair(result, core);
 	}).then([this, done](std::pair<int, sup_core *> opened)
 	{
+		_opening = false;
 		_core = opened.second;
 		if (_core != nullptr)
 		{
@@ -56,6 +58,38 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 		}
 		_pending.clear();
 		done(opened.first);
+		if (_closeAfterOpen)
+		{
+			std::function<void()> closed = _closeAfterOpen;
+			_closeAfterOpen = nullptr;
+			Close(closed);
+		}
+	}, task_continuation_context::use_current());
+}
+
+void InProcCoreLink::Close(std::function<void()> done)
+{
+	if (_opening)
+	{
+		_closeAfterOpen = done;
+		return;
+	}
+	sup_core *core = _core;
+	_core = nullptr;
+	_pending.clear();
+	if (core == nullptr)
+	{
+		done();
+		return;
+	}
+	// sup_core_close joins the core's threads: off the UI thread. Every frame
+	// it emitted before returning was queued on the dispatcher before done is.
+	create_task([core]()
+	{
+		sup_core_close(core);
+	}).then([done]()
+	{
+		done();
 	}, task_continuation_context::use_current());
 }
 

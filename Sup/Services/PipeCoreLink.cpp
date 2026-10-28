@@ -64,6 +64,19 @@ void PipeCoreLink::Open(std::function<void(int result)> done)
 	}, task_continuation_context::use_current());
 }
 
+void PipeCoreLink::Close(std::function<void()> done)
+{
+	// PipeServer::Close joins the pipe's thread: off the UI thread.
+	Native::PipeServer *server = &_server;
+	create_task([server]()
+	{
+		server->Close();
+	}).then([done]()
+	{
+		done();
+	}, task_continuation_context::use_current());
+}
+
 void PipeCoreLink::Post(const std::string &frame)
 {
 	// Both only queue: the pipe's thread writes.

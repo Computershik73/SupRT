@@ -130,6 +130,41 @@ TEST(AppPipe, ConnectedFollowsTheDaemon)
     EXPECT_TRUE(connectedSoon(server, false));
 }
 
+// The app switches back to its own core and later to supd again (background
+// setup design §4): Close drops the daemon, takes the announce file away so
+// it stops dialling, and the same server serves the same name again - with
+// the greeting.
+TEST(AppPipe, ServesAgainAfterClose)
+{
+    const std::wstring name = L"sup-apppipe-again-" + std::to_wstring(GetCurrentProcessId());
+    const std::wstring announce = tempDir() + L"\\again.pipe";
+    PipeServer server;
+    server.Greet(0, "hello");
+    ASSERT_TRUE(server.Listen(name, announce, [](const std::string &) {}));
+
+    Inbox first;
+    PipeClient a;
+    a.onFrame = [&](const std::string &f) { first.push(f); };
+    ASSERT_TRUE(dialSoon(a, name));
+    ASSERT_TRUE(first.waitFor(1));
+
+    server.Close();
+    EXPECT_EQ(WAIT_OBJECT_0, WaitForSingleObject(a.brokenEvent(), 5000));
+    EXPECT_EQ(INVALID_FILE_ATTRIBUTES, GetFileAttributesW(announce.c_str()));
+    EXPECT_FALSE(server.Connected());
+    a.close();
+
+    ASSERT_TRUE(server.Listen(name, announce, [](const std::string &) {}));
+    EXPECT_EQ(std::string(name.begin(), name.end()), readFile(announce));
+    Inbox second;
+    PipeClient b;
+    b.onFrame = [&](const std::string &f) { second.push(f); };
+    ASSERT_TRUE(dialSoon(b, name));
+    ASSERT_TRUE(second.waitFor(1));
+    EXPECT_EQ("hello", second.frames[0]);
+    b.close();
+}
+
 TEST(AppPipe, SecondServerOnTheNameRefused)
 {
     const std::wstring name = L"sup-apppipe-dup-" + std::to_wstring(GetCurrentProcessId());

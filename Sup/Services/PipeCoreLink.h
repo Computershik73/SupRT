@@ -17,6 +17,7 @@
 // "away" whenever the pipe breaks.
 //
 // Lifetime: one per process (AppHost), never deleted - as InProcCoreLink.
+// Open and Close may alternate as the background is switched on and off.
 //
 
 #pragma once
@@ -39,6 +40,10 @@ namespace Sup
 			// UI thread, once. done(result) runs on the UI thread: SUP_OK when the
 			// pipe is served (the daemon dials it in its own time), SUP_E_IO if not.
 			void Open(std::function<void(int result)> done);
+			// UI thread. Stops serving the pipe (supd sees the app gone and stops
+			// dialling); done() on the UI thread, after which Open serves again.
+			// The background is being switched off (background setup design §4).
+			void Close(std::function<void()> done);
 
 			virtual void Post(const std::string &frame) override;
 			// A daemon is on the pipe now: what a background status line shows.
