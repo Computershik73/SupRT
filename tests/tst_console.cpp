@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Data/cmdconsole.h"
+#include "Data/supdscript.h"
 
 using namespace sup::data;
 
@@ -170,4 +171,53 @@ TEST(Console, RunTimesOut)
     CommandRun run(cs);
     for (int i = 0; i < 1000 && run.state() == CommandRun::Running; ++i) run.onTick();
     EXPECT_EQ(CommandRun::Failed, run.state());
+}
+
+// supd's install: stop before copy (its files are locked while it runs), copy
+// tried again, the service pointed at this app's data. md and stop may fail.
+TEST(SupdScript, InstallLinesAndChecks)
+{
+    const std::vector<Command> s = installScript("C:\\Data\\Programs\\{X}\\Install",
+        "C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup");
+    ASSERT_EQ(7u, s.size());
+    EXPECT_EQ("md \"C:\\Data\\Users\\Public\\Documents\\SupRT\"", s[0].line);
+    EXPECT_EQ("md \"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[1].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" stop", s[2].line);
+    EXPECT_EQ("copy /y \"C:\\Data\\Programs\\{X}\\Install\\supd\\*\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\"",
+              s[3].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" install "
+              "\"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[4].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" start", s[5].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" status", s[6].line);
+    EXPECT_FALSE(s[0].check);
+    EXPECT_FALSE(s[1].check);
+    EXPECT_FALSE(s[2].check);
+    EXPECT_TRUE(s[3].check);
+    EXPECT_EQ(10, s[3].tries);
+    EXPECT_TRUE(s[4].check);
+    EXPECT_TRUE(s[5].check);
+    EXPECT_TRUE(s[6].check);
+}
+
+// Removing tolerates what is gone already; the folder still there is the
+// failure (rd leaves ERRORLEVEL 0 on files it could not delete).
+TEST(SupdScript, RemoveScriptToleratesWhatIsGone)
+{
+    const std::vector<Command> s = removeScript();
+    ASSERT_EQ(3u, s.size());
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" stop", s[0].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" remove", s[1].line);
+    EXPECT_EQ("rd /s /q \"C:\\Data\\Users\\Public\\Documents\\SupRT\" & if exist "
+              "\"C:\\Data\\Users\\Public\\Documents\\SupRT\\\" (cmd /c exit 1) else (cmd /c exit 0)", s[2].line);
+    EXPECT_FALSE(s[0].check);
+    EXPECT_FALSE(s[1].check);
+    EXPECT_TRUE(s[2].check);
+    EXPECT_EQ(10, s[2].tries);
+}
+
+// The console's code page is unknown: a path it could garble gives no script.
+TEST(SupdScript, InstallScriptRefusesNonAscii)
+{
+    EXPECT_TRUE(installScript("C:\\Data\\\xd0\x9f", "C:\\x").empty());
+    EXPECT_TRUE(installScript("C:\\x", "C:\\Data\\\xd0\x9f").empty());
 }
