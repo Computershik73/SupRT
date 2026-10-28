@@ -144,9 +144,10 @@ struct RunningRelay {
     HANDLE stop;
     std::thread t;
     std::atomic<bool> result;
-    explicit RunningRelay(const std::wstring &announce)
+    explicit RunningRelay(const std::wstring &announce, Relay::NotifyFn onNotify = Relay::NotifyFn())
         : cfg(), relay(cfg), stop(CreateEventW(NULL, TRUE, FALSE, NULL)), result(false)
     {
+        relay.onNotify = onNotify;
         t = std::thread([this, announce]() { result = relay.run(announce, stop); });
     }
     ~RunningRelay()
@@ -265,6 +266,72 @@ TEST(Relay, AppGoneMeansBackground)
     m.on = true;
     sup::wire::decode(f.body, m);
     EXPECT_FALSE(m.on);
+}
+
+// The core's notifications: supd shows them while the app is away (a toast)
+// and passes them on to the app all the same. Away is before any app, and
+// after it says SetForeground(false) or its pipe breaks.
+TEST(Relay, NotifyGoesOutWithTheAppsPlace)
+{
+    const std::wstring announce = tempPath(L"sup-relay-f-");
+    const std::string name = "sup-relay-test-f-" + std::to_string(GetCurrentProcessId());
+    DeleteFileW(announce.c_str());
+    std::mutex m;
+    std::condition_variable cv;
+    std::vector<std::pair<std::string, bool> > seen;  // jid, app in front
+    RunningRelay r(announce, [&](const sup::wire::Notify &n, bool front) {
+        std::lock_guard<std::mutex> lk(m);
+        seen.push_back(std::make_pair(n.jid, front));
+        cv.notify_all();
+    });
+    auto notify = [](const char *jid) {
+        sup::wire::Notify n;
+        n.jid = jid;
+        n.title = "t";
+        return sup::wire::encode(0, n);
+    };
+    auto waitSeenFor = [&](size_t count, int ms) {
+        std::unique_lock<std::mutex> lk(m);
+        return cv.wait_for(lk, std::chrono::milliseconds(ms), [&] { return seen.size() >= count; });
+    };
+    auto waitSeen = [&](size_t count) { return waitSeenFor(count, 5000); };
+
+    for (int i = 0; i < 250 && !waitSeenFor(1, 20); ++i)
+        coreEmits(notify("a"));                       // no app yet; the core opens meanwhile
+    ASSERT_TRUE(waitSeen(1));
+    EXPECT_FALSE(seen[0].second);
+
+    writeAnnounce(announce, name);
+    AppServer app(name);
+    ASSERT_TRUE(app.accept());
+    sup::wire::SetForeground fg;
+    fg.on = true;
+    app.write(sup::wire::encode(5, fg));
+    {
+        std::unique_lock<std::mutex> lk(g_m);
+        ASSERT_TRUE(g_cv.wait_for(lk, std::chrono::seconds(5), [] { return !g_posted.empty(); }));
+    }
+    std::atomic<bool> got(false);
+    std::thread core([&]() {                          // until the pipe carries it
+        for (int i = 0; i < 250 && !got; ++i) {
+            coreEmits(notify("b"));
+            Sleep(20);
+        }
+    });
+    const std::string passed = app.readFrame();
+    got = true;
+    core.join();
+    sup::wire::FrameBuffer fb;
+    fb.append(passed.data(), passed.size());
+    sup::wire::Frame f;
+    ASSERT_TRUE(fb.next(&f));
+    EXPECT_EQ(sup::wire::Type::Notify, f.type);       // the app gets it too
+    {
+        std::lock_guard<std::mutex> lk(m);
+        EXPECT_TRUE(seen.back().second);              // in front now
+        EXPECT_EQ("b", seen.back().first);
+    }
+    DeleteFileW(announce.c_str());
 }
 
 TEST(Relay, StopClosesCore)

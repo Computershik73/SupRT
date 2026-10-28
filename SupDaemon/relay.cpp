@@ -1,3 +1,9 @@
+// The network watch's headers first: netioapi declares its notifications
+// only after ws2ipdef, and windows.h (relay.h) must come after winsock2.
+#include <winsock2.h>
+#include <ws2ipdef.h>
+#include <iphlpapi.h>
+
 #include "relay.h"
 
 #include "wire/protocol.h"
@@ -8,32 +14,60 @@ namespace supd {
 
 namespace {
 
-// Suspend/Resume follow the app's process, not the session: the phone froze
-// or woke the app. Behind the daemon the session stays up, so they are
-// answered here and never reach the core (in-process they close the socket).
-bool isLifecycle(const std::string &f, uint32_t &reqId)
+// One whole frame, or false (malformed: the core reports it as it always has).
+bool parse(const std::string &f, wire::Frame *frame)
 {
     try {
         wire::FrameBuffer fb;
         fb.append(f.data(), f.size());
-        wire::Frame frame;
-        if (!fb.next(&frame))
-            return false;
-        reqId = frame.reqId;
-        return frame.type == wire::Type::Suspend || frame.type == wire::Type::Resume;
+        return fb.next(frame);
     } catch (...) {
-        return false;   // malformed: the core reports it as it always has
+        return false;
     }
+}
+
+// Suspend/Resume follow the app's process, not the session: the phone froze
+// or woke the app. Behind the daemon the session stays up, so they are
+// answered here and never reach the core (in-process they close the socket).
+bool isLifecycle(const wire::Frame &frame)
+{
+    return frame.type == wire::Type::Suspend || frame.type == wire::Type::Resume;
 }
 
 } // namespace
 
-Relay::Relay(const sup_core_config &cfg) : _cfg(cfg), _core(NULL) {}
+Relay::Relay(const sup_core_config &cfg) : _cfg(cfg), _core(NULL), _appInFront(false) {}
 
 void SUP_CALL Relay::onCore(void *ctx, const unsigned char *frame, unsigned len)
 {
     // The core's dispatch thread. A broken or absent link drops the frame.
-    static_cast<Relay *>(ctx)->_pipe.send(std::string(reinterpret_cast<const char *>(frame), len));
+    Relay *self = static_cast<Relay *>(ctx);
+    const std::string f(reinterpret_cast<const char *>(frame), len);
+    wire::Frame parsed;
+    if (self->onNotify && parse(f, &parsed) && parsed.type == wire::Type::Notify) {
+        try {
+            wire::Notify n;
+            wire::decode(parsed.body, n);
+            self->onNotify(n, self->_appInFront);
+        } catch (...) {
+            // a notification lost; the frame still goes to the app
+        }
+    }
+    self->_pipe.send(f);
+}
+
+void WINAPI Relay::onNetwork(void *ctx, void *, int)
+{
+    // Any change (an address, Wi-Fi back): a shortcut the core ignores unless
+    // it is waiting to reconnect (Session::networkUp).
+    wire::NetworkChanged up;
+    up.up = true;
+    static_cast<Relay *>(ctx)->postToCore(wire::encode(0, up));
+}
+
+void Relay::postToCore(const std::string &frame)
+{
+    sup_core_post(_core, reinterpret_cast<const unsigned char *>(frame.data()), (unsigned)frame.size());
 }
 
 std::wstring Relay::readAnnounce(const std::wstring &file)
@@ -63,12 +97,27 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
     if (sup_core_open(&_cfg, &Relay::onCore, this, &_core) != SUP_OK)
         return false;
     _pipe.onFrame = [this](const std::string &f) {
-        uint32_t reqId = 0;
-        if (isLifecycle(f, reqId))
-            _pipe.send(wire::encode(reqId, wire::Reply()));
-        else
-            sup_core_post(_core, reinterpret_cast<const unsigned char *>(f.data()), (unsigned)f.size());
+        wire::Frame frame;
+        const bool whole = parse(f, &frame);
+        if (whole && isLifecycle(frame)) {
+            _pipe.send(wire::encode(frame.reqId, wire::Reply()));
+            return;
+        }
+        if (whole && frame.type == wire::Type::SetForeground) {
+            try {
+                wire::SetForeground m;
+                wire::decode(frame.body, m);
+                _appInFront = m.on;
+            } catch (...) {
+            }
+        }
+        postToCore(f);
     };
+    HANDLE netWatch = NULL;
+    if (watchNetwork &&
+        NotifyIpInterfaceChange(AF_UNSPEC, reinterpret_cast<PIPINTERFACE_CHANGE_CALLBACK>(&Relay::onNetwork), this,
+                                FALSE, &netWatch) != NO_ERROR)
+        netWatch = NULL;   // no shortcut then: the core retries on its own
     DWORD backoff = kMinBackoffMs;
     for (;;) {
         const std::wstring name = readAnnounce(announceFile);
@@ -78,6 +127,7 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
             if (WaitForMultipleObjects(2, wait, FALSE, INFINITE) == WAIT_OBJECT_0)
                 break;
             _pipe.close();
+            _appInFront = false;
             // The app may have died in front: for the core it is away now. A
             // live app says SetForeground(true) again when it reconnects.
             // reqId 0: no app request has it, its Reply is ignored.
@@ -91,6 +141,8 @@ bool Relay::run(const std::wstring &announceFile, HANDLE stop)
             break;
         backoff = backoff * 2 < kMaxBackoffMs ? backoff * 2 : kMaxBackoffMs;
     }
+    if (netWatch)
+        CancelMibChangeNotify2(netWatch);   // waits for a running callback: none after this
     _pipe.close();             // joins the reader: no sup_core_post after this
     sup_core_close(_core);     // after it, no onCore either
     _core = NULL;

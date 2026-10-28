@@ -42,12 +42,13 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release")
   add_link_options(-Wl,--gc-sections -Wl,--icf=safe)
 endif()
 
-add_executable(supd supd.cpp service.cpp relay.cpp pipeclient.cpp
+add_executable(supd supd.cpp service.cpp relay.cpp pipeclient.cpp toaster.cpp toastinfo.cpp
   ${SUP_ROOT}/Shared/wire/wire.cpp ${SUP_ROOT}/Shared/wire/protocol.cpp
   ${SUP_ROOT}/Shared/ipc/framestream.cpp)
 target_include_directories(supd PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
 target_compile_options(supd PRIVATE -Wall -Wextra)
-target_link_libraries(supd PRIVATE ${SUPCORE_OUT}/SupCore.lib)
+# iphlpapi: Relay's network watch (NotifyIpInterfaceChange), from the phone's dump.
+target_link_libraries(supd PRIVATE ${SUPCORE_OUT}/SupCore.lib ${SUP_ROOT}/lib/phone/iphlpapi.lib)
 phone_link(supd LOCAL ${SUPCORE_OUT}/SupCore.dll ${SUPCORE_OUT}/sqlite3.dll)
 
 add_custom_target(supd_all ALL DEPENDS supd

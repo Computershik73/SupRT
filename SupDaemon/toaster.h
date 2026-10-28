@@ -1,0 +1,54 @@
+// supd's toasts (дизайн фона §4): the phone's own notifications, raised from
+// this non-packaged SYSTEM process under the app's AUMID - proven on a Lumia
+// 930 (the toastprobe spike): vibration, the icon, an entry in the action
+// center.
+//
+// - WinRT by hand: mingw's windows.ui.notifications.h does not compile (a uuid
+//   declared twice), and __declspec(uuid) is ignored there, so the few
+//   interfaces are raw vtables with their IIDs - taken from the phone SDK's
+//   Windows.winmd (ildasm), not from memory.
+// - One thread owns it all: RoInitialize(MTA), the factories, every call. The
+//   core's dispatch thread only queues (show/clear never block on WinRT).
+// - One toast per chat: tag + group "chats" (toastinfo.h) - a newer message
+//   replaces its chat's toast; clear removes it from the action center.
+// - An empty AUMID (the data folder is not a package's) turns it all off.
+#pragma once
+
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <thread>
+
+namespace sup {
+namespace supd {
+
+class Toaster {
+public:
+    explicit Toaster(const std::wstring &aumid);
+    ~Toaster();   // drops what is queued, joins the thread
+
+    // Any thread; UTF-8. Queued.
+    void show(const std::string &jid, const std::string &title, const std::string &body);
+    void clear(const std::string &jid);
+
+private:
+    Toaster(const Toaster &);
+    Toaster &operator=(const Toaster &);
+
+    struct Job {
+        bool clear;
+        std::string jid, title, body;
+    };
+    void loop();
+
+    const std::wstring _aumid;
+    std::mutex _m;
+    std::condition_variable _cv;
+    std::deque<Job> _jobs;   // under _m
+    bool _stop;              // under _m
+    std::thread _thread;
+};
+
+} // namespace supd
+} // namespace sup

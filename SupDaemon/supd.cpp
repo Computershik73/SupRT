@@ -16,6 +16,8 @@
 #include "relay.h"
 #include "service.h"
 #include "sup_core.h"
+#include "toaster.h"
+#include "toastinfo.h"
 
 using namespace sup::supd;
 
@@ -53,7 +55,19 @@ int relay(const std::wstring &dataDir, HANDLE stop)
     cfg.data_dir = dataDir.c_str();
     cfg.ca_file = ca.c_str();
     cfg.log_categories = "wa,db,ipc";
+    // Toasts while the app is away (дизайн фона §4), under the app the data
+    // folder belongs to. Declared before the relay: it outlives every onNotify.
+    const std::wstring aumid = aumidFromDataDir(dataDir);
+    printf("supd: toasts as %ls\n", aumid.empty() ? L"(none: not a package's folder)" : aumid.c_str());
+    Toaster toaster(aumid);
     Relay r(cfg);
+    r.watchNetwork = true;
+    r.onNotify = [&toaster](const sup::wire::Notify &n, bool appInFront) {
+        if (n.clear)
+            toaster.clear(n.jid);          // read: gone from the action center too
+        else if (!appInFront)
+            toaster.show(n.jid, n.title, n.body);
+    };
     const bool ok = r.run(dataDir + L"\\ui\\ui.pipe", stop);
     if (!ok) printf("supd: core did not open in %ls\n", dataDir.c_str());
     ReleaseMutex(one);

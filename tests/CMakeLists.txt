@@ -53,6 +53,11 @@ sup_test(tst_relay tst_relay.cpp ${SUP_ROOT}/SupDaemon/relay.cpp
   ${SUP_ROOT}/SupDaemon/pipeclient.cpp ${SUP_ROOT}/Shared/ipc/framestream.cpp ${SUP_WIRE})
 target_include_directories(tst_relay PRIVATE ${SUP_ROOT}/SupDaemon)
 target_compile_definitions(tst_relay PRIVATE SUP_CORE_BUILD)
+target_link_libraries(tst_relay PRIVATE iphlpapi)
+
+# supd's toast text: AUMID, tag, XML (the WinRT calls are the device's).
+sup_test(tst_toast tst_toast.cpp ${SUP_ROOT}/SupDaemon/toastinfo.cpp)
+target_include_directories(tst_toast PRIVATE ${SUP_ROOT}/SupDaemon)
 
 # Both ends of the daemon's channel (plan task 6): the app's Platform/NamedPipe
 # (plain Win32, MSVC in the app) against supd's PipeClient.

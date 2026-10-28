@@ -11,14 +11,24 @@
 // mean the app froze, and the session must outlive that. Frames the core
 // emits while no app is connected are dropped - a new
 // app session starts with Hello and catches up by seq from sup.db (§14).
+//
+// Notify frames (the core's notifications) also go to onNotify with whether
+// the app is in front - its last SetForeground, false before any app and
+// after its pipe breaks - so supd can toast while the app is away (§4).
+// watchNetwork: the phone's network changes become NetworkChanged(true) for
+// the core - with the app closed nobody else tells it the network is back,
+// and it would wait out its backoff (up to a minute).
 #pragma once
 
 #include <windows.h>
 
+#include <atomic>
+#include <functional>
 #include <string>
 
 #include "pipeclient.h"
 #include "sup_core.h"
+#include "wire/protocol.h"
 
 namespace sup {
 namespace supd {
@@ -27,6 +37,11 @@ class Relay {
 public:
     // cfg's strings must outlive run().
     explicit Relay(const sup_core_config &cfg);
+
+    // Set before run(). onNotify runs on the core's dispatch thread.
+    typedef std::function<void(const wire::Notify &n, bool appInFront)> NotifyFn;
+    NotifyFn onNotify;
+    bool watchNetwork = false;
 
     // Until `stop` (an event) is set: dial, relay, re-dial. Then closes the
     // pipe and the core. false if the core does not open.
@@ -45,10 +60,13 @@ private:
     Relay(const Relay &);
     Relay &operator=(const Relay &);
     static void SUP_CALL onCore(void *ctx, const unsigned char *frame, unsigned len);
+    static void WINAPI onNetwork(void *ctx, void *row, int type);
+    void postToCore(const std::string &frame);
 
     sup_core_config _cfg;
     sup_core *_core;
     ipc::PipeClient _pipe;
+    std::atomic<bool> _appInFront;
 };
 
 } // namespace supd

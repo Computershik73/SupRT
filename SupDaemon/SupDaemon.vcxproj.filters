@@ -18,6 +18,8 @@
     <ClCompile Include="supd.cpp" />
     <ClCompile Include="service.cpp" />
     <ClCompile Include="relay.cpp" />
+    <ClCompile Include="toaster.cpp" />
+    <ClCompile Include="toastinfo.cpp" />
     <ClCompile Include="pipeclient.cpp" />
     <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared\ipc</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
@@ -26,6 +28,8 @@
   <ItemGroup>
     <ClInclude Include="service.h" />
     <ClInclude Include="relay.h" />
+    <ClInclude Include="toaster.h" />
+    <ClInclude Include="toastinfo.h" />
     <ClInclude Include="pipeclient.h" />
     <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared\ipc</Filter></ClInclude>
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
