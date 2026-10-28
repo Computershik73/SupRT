@@ -5,6 +5,7 @@
 #include <roapi.h>
 #include <winstring.h>
 
+#include <chrono>
 #include <cstdio>
 
 #include "toastinfo.h"
@@ -108,11 +109,7 @@ void Toaster::loop()
     IToastNotificationFactory *factory = NULL;
     IToastNotificationManagerStatics *manager = NULL;
     IToastNotifier *notifier = NULL;
-    report("factory", RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotification"),
-                                             IID_IToastNotificationFactory, (void **)&factory));
-    report("manager", RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotificationManager"),
-                                             IID_IToastNotificationManagerStatics, (void **)&manager));
-    if (manager) report("notifier", manager->CreateToastNotifierWithId(HStr(_aumid), &notifier));
+    bool waiting = false;  // a streak of failed tries: said once
 
     for (;;) {
         Job j;
@@ -121,9 +118,33 @@ void Toaster::loop()
             _cv.wait(lk, [this] { return _stop || !_jobs.empty(); });
             if (_stop) break;
             j = _jobs.front();
+        }
+        // Got when a toast first needs them, and again after a failed show: at
+        // boot SCM starts this service before the notification platform, and
+        // the notifier then fails with WPN_E_PLATFORM_UNAVAILABLE (0x803e0105,
+        // seen on a Lumia 930) - got once at start, every toast until the next
+        // restart was dropped. The toast waits meanwhile, tried every 5 s.
+        HRESULT got = S_OK;
+        if (!factory)
+            got = RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotification"),
+                                         IID_IToastNotificationFactory, (void **)&factory);
+        if (SUCCEEDED(got) && !manager)
+            got = RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotificationManager"),
+                                         IID_IToastNotificationManagerStatics, (void **)&manager);
+        if (SUCCEEDED(got) && !notifier) got = manager->CreateToastNotifierWithId(HStr(_aumid), &notifier);
+        if (FAILED(got)) {
+            if (!waiting) printf("supd: toast waits: notifier 0x%08lx, tried every 5 s\n", (unsigned long)got);
+            waiting = true;
+            std::unique_lock<std::mutex> lk(_m);
+            _cv.wait_for(lk, std::chrono::seconds(5), [this] { return _stop; });
+            continue;
+        }
+        if (waiting) printf("supd: toast notifier ready\n");
+        waiting = false;
+        {
+            std::lock_guard<std::mutex> lk(_m);
             _jobs.pop_front();
         }
-        if (!factory || !notifier) continue;
         const std::wstring tag = toast::tagFor(j.jid);
         IInspectable *inspectable = NULL;
         IXmlDocumentIO *io = NULL;
@@ -142,6 +163,7 @@ void Toaster::loop()
         if (SUCCEEDED(hr)) hr = notifier->Show(toast);
         report("show", hr);
         if (SUCCEEDED(hr)) printf("supd: toast shown, tag %ls\n", tag.c_str());
+        else release(notifier);  // the platform went away (restarted): got anew for the next toast
         release(toast2);
         release(toast);
         release(doc);

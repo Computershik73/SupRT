@@ -13,6 +13,10 @@
 //   history refuses a process without package identity (0x80070490).
 // - The app must declare ToastCapable="true", or the phone takes the toast
 //   (S_OK) and drops it.
+// - The notifier is got when the first toast needs it, not at start: after a
+//   reboot SCM starts supd before the notification platform is up
+//   (WPN_E_PLATFORM_UNAVAILABLE), and a notifier failed once meant no toast
+//   until the next restart. A toast waits for it, tried every 5 s.
 // - An empty AUMID (the data folder is not a package's) turns it all off.
 #pragma once
 
