@@ -34,3 +34,16 @@ TEST(SupdArgs, ServiceCommandLineQuotesPaths)
     EXPECT_EQ(L"\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" run \"C:\\a b\\sup\"",
               serviceCommandLine(L"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe", L"C:\\a b\\sup"));
 }
+
+// `supd stop` reaches a console daemon too (no SCM entry to stop): the
+// console waits on a named event that stop sets. The phone has no taskkill.
+TEST(SupdArgs, StopSignalsAConsole)
+{
+    HANDLE e = createConsoleStop();
+    ASSERT_TRUE(e != NULL);
+    EXPECT_EQ(WAIT_TIMEOUT, WaitForSingleObject(e, 0));
+    EXPECT_TRUE(signalConsoleStop());
+    EXPECT_EQ(WAIT_OBJECT_0, WaitForSingleObject(e, 0));
+    CloseHandle(e);
+    EXPECT_FALSE(signalConsoleStop());  // no console left to stop
+}

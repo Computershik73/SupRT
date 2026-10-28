@@ -34,9 +34,16 @@ std::wstring serviceCommandLine(const std::wstring &image, const std::wstring &d
 // install(dataDir, "") registers this exe; a non-empty path registers that image.
 int doInstall(const std::string &dataDir, const std::string &image);
 int doStart();
+// Stops the service and/or a console daemon (see createConsoleStop).
 int doStop();
 int doStatus();
 int doRemove();
+
+// A console daemon (`supd console`) is no service: SCM cannot stop it and the
+// phone has no taskkill. It waits on this named manual-reset event instead,
+// which `supd stop` sets (signalConsoleStop: false when no console holds it).
+HANDLE createConsoleStop();
+bool signalConsoleStop();
 
 // StartServiceCtrlDispatcher entry. `body` runs on the service thread while
 // the service reports RUNNING and returns once `stop` (set by SERVICE_CONTROL_STOP)

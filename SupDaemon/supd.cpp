@@ -8,7 +8,7 @@
 //
 // `run <dataDir>` - так его запускает SCM (install регистрирует эту строку).
 // `console <dataDir>` - то же реле на переднем плане (отладка через CMD
-// Injector), Ctrl+C останавливает. Остальные глаголы управляют службой.
+// Injector), Ctrl+C или `supd stop` останавливают. Остальные глаголы управляют службой.
 // Одно ядро на sup.db: именованный мьютекс не пускает второй run/console.
 #include <cstdio>
 #include <string>
@@ -81,7 +81,7 @@ int main(int argc, char **argv)
     }
     case Verb::Console: {
         if (arg2.empty()) { printf("supd console <LocalState\\sup>\n"); return 2; }
-        g_consoleStop = CreateEventW(NULL, TRUE, FALSE, NULL);
+        g_consoleStop = createConsoleStop();  // Ctrl+C sets it, and `supd stop` too
         SetConsoleCtrlHandler(onConsoleCtrl, TRUE);
         const int rc = relay(widen(arg2), g_consoleStop);
         CloseHandle(g_consoleStop);

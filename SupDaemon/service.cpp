@@ -8,6 +8,7 @@ namespace sup {
 namespace supd {
 
 const wchar_t *const kServiceName = L"SupBackground";
+static const wchar_t *const kConsoleStopEvent = L"Global\\SupRT.supd.stop";
 
 // ----- pure helpers (host-tested) -----------------------------------------
 
@@ -125,13 +126,35 @@ int doStart()
     return rc;
 }
 
+HANDLE createConsoleStop()
+{
+    HANDLE e = CreateEventW(NULL, TRUE, FALSE, kConsoleStopEvent);
+    if (e) ResetEvent(e);  // a stop left set by a racing `supd stop` is not ours
+    return e;
+}
+
+bool signalConsoleStop()
+{
+    HANDLE e = OpenEventW(EVENT_MODIFY_STATE, FALSE, kConsoleStopEvent);
+    if (!e) return false;
+    const bool ok = SetEvent(e) != FALSE;
+    CloseHandle(e);
+    return ok;
+}
+
 int doStop()
 {
+    const bool console = signalConsoleStop();
+    if (console) printf("console stop requested\n");
     SC_HANDLE svc = openService(SERVICE_STOP);
-    if (!svc) return 1;
+    if (!svc) return console ? 0 : 1;
     SERVICE_STATUS ss;
-    if (!ControlService(svc, SERVICE_CONTROL_STOP, &ss)) printf("stop failed: %lu\n", GetLastError());
-    else printf("stop requested\n");
+    if (!ControlService(svc, SERVICE_CONTROL_STOP, &ss)) {
+        // Not running is no failure when it was the console that ran.
+        if (!console || GetLastError() != ERROR_SERVICE_NOT_ACTIVE) printf("stop failed: %lu\n", GetLastError());
+    } else {
+        printf("stop requested\n");
+    }
     CloseServiceHandle(svc);
     return 0;
 }
