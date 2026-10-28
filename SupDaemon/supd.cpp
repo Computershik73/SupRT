@@ -66,9 +66,8 @@ int relay(const std::wstring &dataDir, HANDLE stop)
         // One line each: why a toast came or did not is otherwise invisible.
         printf("supd: notify %s %s, app %s\n", n.jid.c_str(), n.clear ? "clear" : "new",
                appInFront ? "in front: no toast" : "away");
-        if (n.clear)
-            toaster.clear(n.jid);          // read: gone from the action center too
-        else if (!appInFront)
+        // A clear is the app's to do (Shared/toasttag.h says why).
+        if (!n.clear && !appInFront)
             toaster.show(n.jid, n.title, n.body);
     };
     const bool ok = r.run(dataDir + L"\\ui\\ui.pipe", stop);

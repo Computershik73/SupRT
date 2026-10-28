@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "toastinfo.h"
+#include "toasttag.h"
 
 namespace sup {
 namespace supd {
@@ -36,21 +37,12 @@ struct IToastNotificationManagerStatics : public IInspectable {
     virtual HRESULT STDMETHODCALLTYPE CreateToastNotifier(IToastNotifier **result) = 0;
     virtual HRESULT STDMETHODCALLTYPE CreateToastNotifierWithId(HSTRING applicationId, IToastNotifier **result) = 0;
 };
-struct IToastNotificationHistory : public IInspectable {
-    virtual HRESULT STDMETHODCALLTYPE RemoveGroup(HSTRING group) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RemoveGroupWithId(HSTRING group, HSTRING applicationId) = 0;
-    virtual HRESULT STDMETHODCALLTYPE RemoveGroupedTagWithId(HSTRING tag, HSTRING group, HSTRING applicationId) = 0;
-};
-struct IToastNotificationManagerStatics2 : public IInspectable {
-    virtual HRESULT STDMETHODCALLTYPE get_History(IToastNotificationHistory **value) = 0;
-};
 
 const GUID IID_IXmlDocumentIO = {0x6cd0e74e, 0xee65, 0x4489, {0x9e, 0xbf, 0xca, 0x43, 0xe8, 0x7b, 0xa6, 0x37}};
 const GUID IID_IXmlDocument = {0xf7f3a506, 0x1e87, 0x42d6, {0xbc, 0xfb, 0xb8, 0xc8, 0x09, 0xfa, 0x54, 0x94}};
 const GUID IID_IToastNotification2 = {0x9dfb9fd1, 0x143a, 0x490e, {0x90, 0xbf, 0xb9, 0xfb, 0xa7, 0x13, 0x2d, 0xe7}};
 const GUID IID_IToastNotificationFactory = {0x04124b20, 0x82c6, 0x4229, {0xb1, 0x09, 0xfd, 0x9e, 0xd4, 0x66, 0x2b, 0x53}};
 const GUID IID_IToastNotificationManagerStatics = {0x50ac103f, 0xd235, 0x4598, {0xbb, 0xef, 0x98, 0xfe, 0x4d, 0x1a, 0x3a, 0xd4}};
-const GUID IID_IToastNotificationManagerStatics2 = {0x7ab93c52, 0x0e48, 0x4750, {0xba, 0x9d, 0x1a, 0x41, 0x13, 0x98, 0x18, 0x47}};
 
 // An HSTRING for the length of a call.
 class HStr {
@@ -76,8 +68,6 @@ void report(const char *step, HRESULT hr)
     if (FAILED(hr)) printf("supd: toast %s failed: 0x%08lx\n", step, (unsigned long)hr);
 }
 
-const wchar_t *const kGroup = L"chats";
-
 } // namespace
 
 Toaster::Toaster(const std::wstring &aumid) : _aumid(aumid), _stop(false)
@@ -99,23 +89,9 @@ void Toaster::show(const std::string &jid, const std::string &title, const std::
 {
     if (_aumid.empty()) return;
     Job j;
-    j.clear = false;
     j.jid = jid;
     j.title = title;
     j.body = body;
-    {
-        std::lock_guard<std::mutex> lk(_m);
-        _jobs.push_back(j);
-    }
-    _cv.notify_all();
-}
-
-void Toaster::clear(const std::string &jid)
-{
-    if (_aumid.empty()) return;
-    Job j;
-    j.clear = true;
-    j.jid = jid;
     {
         std::lock_guard<std::mutex> lk(_m);
         _jobs.push_back(j);
@@ -131,18 +107,12 @@ void Toaster::loop()
 
     IToastNotificationFactory *factory = NULL;
     IToastNotificationManagerStatics *manager = NULL;
-    IToastNotificationManagerStatics2 *manager2 = NULL;
     IToastNotifier *notifier = NULL;
-    IToastNotificationHistory *history = NULL;
     report("factory", RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotification"),
                                              IID_IToastNotificationFactory, (void **)&factory));
     report("manager", RoGetActivationFactory(HStr(L"Windows.UI.Notifications.ToastNotificationManager"),
                                              IID_IToastNotificationManagerStatics, (void **)&manager));
-    if (manager) {
-        report("notifier", manager->CreateToastNotifierWithId(HStr(_aumid), &notifier));
-        if (SUCCEEDED(manager->QueryInterface(IID_IToastNotificationManagerStatics2, (void **)&manager2)))
-            report("history", manager2->get_History(&history));
-    }
+    if (manager) report("notifier", manager->CreateToastNotifierWithId(HStr(_aumid), &notifier));
 
     for (;;) {
         Job j;
@@ -153,12 +123,8 @@ void Toaster::loop()
             j = _jobs.front();
             _jobs.pop_front();
         }
-        const std::wstring tag = toastTag(j.jid);
-        if (j.clear) {
-            if (history) report("clear", history->RemoveGroupedTagWithId(HStr(tag), HStr(kGroup), HStr(_aumid)));
-            continue;
-        }
         if (!factory || !notifier) continue;
+        const std::wstring tag = toast::tagFor(j.jid);
         IInspectable *inspectable = NULL;
         IXmlDocumentIO *io = NULL;
         IXmlDocument *doc = NULL;
@@ -171,7 +137,7 @@ void Toaster::loop()
         if (SUCCEEDED(hr)) hr = factory->CreateToastNotification(doc, &toast);
         if (SUCCEEDED(hr) && SUCCEEDED(toast->QueryInterface(IID_IToastNotification2, (void **)&toast2))) {
             toast2->put_Tag(HStr(tag));    // a newer message replaces its chat's toast
-            toast2->put_Group(HStr(kGroup));
+            toast2->put_Group(HStr(toast::kGroup));
         }
         if (SUCCEEDED(hr)) hr = notifier->Show(toast);
         report("show", hr);
@@ -183,9 +149,7 @@ void Toaster::loop()
         release(inspectable);
     }
 
-    release(history);
     release(notifier);
-    release(manager2);
     release(manager);
     release(factory);
     RoUninitialize();

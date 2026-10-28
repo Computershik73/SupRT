@@ -51,19 +51,6 @@ std::wstring aumidFromDataDir(const std::wstring &dataDir)
     return pfn.empty() ? std::wstring() : pfn + L"!App";
 }
 
-std::wstring toastTag(const std::string &jid)
-{
-    uint64_t h = 14695981039346656037ull;
-    for (unsigned char c : jid) {
-        h ^= c;
-        h *= 1099511628211ull;
-    }
-    static const wchar_t hex[] = L"0123456789abcdef";
-    std::wstring tag(16, L'0');
-    for (int i = 15; i >= 0; --i, h >>= 4) tag[i] = hex[h & 15];
-    return tag;
-}
-
 std::wstring toastXml(const std::string &title, const std::string &body, const std::string &launch)
 {
     return L"<toast launch=\"" + escaped(launch) + L"\"><visual><binding template=\"ToastText02\">"

@@ -3,6 +3,7 @@
 // WinRT calls themselves are the device's (SupDaemon/toaster.cpp).
 #include "gtest/gtest.h"
 #include "toastinfo.h"
+#include "toasttag.h"
 
 using namespace sup::supd;
 
@@ -17,13 +18,15 @@ TEST(Toast, AumidFromTheDataFolder)
     EXPECT_EQ(L"", aumidFromDataDir(L"C:\\Packages\\"));
 }
 
-// WP8.1 takes a tag of at most 16 characters; a JID is longer.
+// WP8.1 takes a tag of at most 16 characters; a JID is longer. The app
+// removes by the same tag (Shared/toasttag.h), so its value is pinned too.
 TEST(Toast, TagIsShortAndStable)
 {
-    const std::wstring a = toastTag("79001234567@s.whatsapp.net");
+    const std::wstring a = sup::toast::tagFor("79001234567@s.whatsapp.net");
     EXPECT_EQ(16u, a.size());
-    EXPECT_EQ(a, toastTag("79001234567@s.whatsapp.net"));
-    EXPECT_NE(a, toastTag("79001234568@s.whatsapp.net"));
+    EXPECT_EQ(L"6651e5a2365991d1", sup::toast::tagFor("79935301254@s.whatsapp.net"));  // seen on the phone
+    EXPECT_EQ(a, sup::toast::tagFor("79001234567@s.whatsapp.net"));
+    EXPECT_NE(a, sup::toast::tagFor("79001234568@s.whatsapp.net"));
 }
 
 // Names and texts come from the network: escaped, never markup.
