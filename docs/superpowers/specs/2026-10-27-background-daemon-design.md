@@ -84,6 +84,19 @@ Sup.exe  (XAML UI, AppContainer)
   `6cd0e74e-ee65-4489-9ebf-ca43e87ba637`. Линковка — стандартный `phone_link` (COMBASE).
 - Когда приложение открыто, тосты/баннер в приложении остаются как сейчас; демон не
   дублирует. Разграничение «кто показывает» — по кадру `SetForeground`, уже в протоколе.
+- Сделано (2026-10-28, проверено на стенде SupPipeLab): `CoreHost` заполняет
+  `hooks.alerts`, фильтрует их `notify::shouldShow` (как `Daemon::onAlerts` Sup) и шлёт
+  кадр `Notify` (SupRT, 0x105: jid, title, body, unread, clear); `MarkRead` шлёт
+  `Notify{clear}`. `Relay` отдаёт `Notify` в `Toaster` вместе с тем, на переднем ли плане
+  приложение (его последний `SetForeground`; до приложения и после обрыва канала — нет), и
+  пересылает кадр в канал. `Toaster` (`SupDaemon/toaster.cpp`) — свой поток с MTA, сырые
+  vtable с IID из `Windows.winmd` телефонного SDK; шаблон `ToastText02`, `launch` = JID;
+  один тост на чат: тег — FNV-1a-64 JID в hex (на 8.1 тег не длиннее 16 символов), группа
+  `chats`; `clear` — `History.RemoveGroupedTagWithId`. AUMID — из папки данных, с которой
+  запущен демон: `…\Packages\<PFN>\LocalState\sup` → `<PFN>!App` (`toastinfo.h`).
+- Сеть: с закрытым приложением о возврате сети ядру сказать некому (`NetworkChanged` шлёт
+  приложение), и оно ждало бы паузу до 60 с. `Relay` подписан на
+  `NotifyIpInterfaceChange` и шлёт ядру `NetworkChanged(true)` на любое изменение.
 - **Баннер-поп отложен** (§1 не-цель). Доказано: доставка (вибрация+значок+центр)
   работает. Подтверждение баннера — под реальным AUMID SupRT, позже.
 
@@ -168,7 +181,7 @@ CMD Injector. Решение 2026-10-27 — **авто с откатом на к
 - Протокол/парсинг установочных команд `supd` (setup/launch/halt/status/remove) и флоу
   авто-установки с откатом.
 - Реализация `PipeCoreLink` и переключения линка в `AppHost`.
-- Как `supd` узнаёт AUMID SupRT (из своего размещения/конфига).
+- ~~Как `supd` узнаёт AUMID SupRT~~ — из папки данных (§4).
 
 ## 13. Этапы
 
