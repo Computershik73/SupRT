@@ -152,6 +152,12 @@ PipeServer::~PipeServer()
 	CloseHandle(_stop);
 }
 
+bool PipeServer::Connected() const
+{
+	std::lock_guard<std::mutex> lk(_lock);
+	return _connected;
+}
+
 bool PipeServer::Listen(const std::wstring &name, const std::wstring &announce, FrameFn onFrame)
 {
 	if (_pipe != INVALID_HANDLE_VALUE)

@@ -63,6 +63,15 @@ bool dialSoon(PipeClient &c, const std::wstring &name)
     return false;
 }
 
+bool connectedSoon(const PipeServer &s, bool want)
+{
+    for (int i = 0; i < 100; ++i) {
+        if (s.Connected() == want) return true;
+        Sleep(20);
+    }
+    return false;
+}
+
 } // namespace
 
 TEST(AppPipe, GreetingFirstQueueKeptBothWays)
@@ -105,6 +114,20 @@ TEST(AppPipe, GreetingFirstQueueKeptBothWays)
     EXPECT_EQ("hello", daemon.frames[4]);
     EXPECT_EQ("fg-off", daemon.frames[5]);
     client.close();
+}
+
+TEST(AppPipe, ConnectedFollowsTheDaemon)
+{
+    const std::wstring name = L"sup-apppipe-conn-" + std::to_wstring(GetCurrentProcessId());
+    PipeServer server;
+    ASSERT_TRUE(server.Listen(name, tempDir() + L"\\conn.pipe", [](const std::string &) {}));
+    EXPECT_FALSE(server.Connected());
+
+    PipeClient client;
+    ASSERT_TRUE(dialSoon(client, name));
+    EXPECT_TRUE(connectedSoon(server, true));
+    client.close();
+    EXPECT_TRUE(connectedSoon(server, false));
 }
 
 TEST(AppPipe, SecondServerOnTheNameRefused)

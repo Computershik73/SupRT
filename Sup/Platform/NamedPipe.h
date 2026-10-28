@@ -62,6 +62,8 @@ namespace Sup
 			static const int kGreetings = 2;
 			// Replaces greeting `slot`; sent now too if a daemon is connected.
 			void Greet(int slot, const std::string &frame);
+			// A daemon is on the pipe now (any thread): the background's status.
+			bool Connected() const;
 
 		private:
 			PipeServer(const PipeServer &);
@@ -79,7 +81,7 @@ namespace Sup
 			FrameFn _onFrame;
 			std::thread _thread;
 
-			std::mutex _lock;     // guards the three below; never held across I/O
+			mutable std::mutex _lock;  // guards the three below; never held across I/O
 			std::deque<std::string> _out;
 			std::string _greeting[kGreetings];
 			bool _connected;

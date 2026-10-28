@@ -41,6 +41,8 @@ namespace Sup
 			void Open(std::function<void(int result)> done);
 
 			virtual void Post(const std::string &frame) override;
+			// A daemon is on the pipe now: what a background status line shows.
+			bool DaemonConnected() const { return _server.Connected(); }
 
 		private:
 			PipeCoreLink(const PipeCoreLink &);
