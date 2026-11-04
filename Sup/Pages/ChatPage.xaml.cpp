@@ -7,6 +7,7 @@
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
 #include "Pages\RecipientPickerPage.xaml.h"
+#include "Services\Forwarding.h"
 #include "Platform\Clipboard.h"
 #include "Services\PickerContinuation.h"
 
@@ -786,79 +787,14 @@ void ChatPage::ConfirmDelete(const std::vector<MessageItem^> &items)
 
 void ChatPage::Forward(const std::vector<MessageItem^> &items)
 {
-	// 2.16's ForwardMessages_Click / ChooseRecipientAndForwardExisting: the
-	// selection ends; one message that cannot go (Data/bubblelayout's
-	// forwardPlan) stops them all with BadForward; else the recipient picker,
-	// "forward to <name>?" (yes / no, UIUtils.Decision), the messages in their
-	// order, and the recipient's chat over the main page (SendTo).
+	// The selection ends (2.16's ForwardMessages_Click); the rest is Services/Forwarding's.
 	SetSelecting(false);
 	std::vector<sup::data::MessageRow> rows;
 	for (size_t i = 0; i < items.size(); ++i)
 	{
 		rows.push_back(items[i]->Row());
 	}
-	auto plan = std::make_shared<std::vector<sup::data::ForwardItem>>();
-	Localizer &loc = AppHost::Current().Localizer();
-	if (!sup::data::forwardPlan(rows, plan.get()))
-	{
-		auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Get(L"BadForward"));
-		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			try
-			{
-				t.get();
-			}
-			catch (Exception^)
-			{
-			}
-		});
-		return;
-	}
-	RecipientPickerPage::Start(L"Forward", true, [plan](String^ jid, String^ title)
-	{
-		Localizer &loc = AppHost::Current().Localizer();
-		const bool group = std::wstring(jid->Data()).find(L"@g.us") != std::wstring::npos;
-		const bool several = plan->size() > 1;
-		const wchar_t *key = group ? (several ? L"ConfirmForwardTheseToGroup" : L"ConfirmForwardToGroup")
-			: (several ? L"ConfirmForwardThese" : L"ConfirmForward");
-		auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Format(ref new String(key), title));
-		Windows::UI::Popups::IUICommand^ yes = ref new Windows::UI::Popups::UICommand(loc.Get(L"Yes"));
-		dialog->Commands->Append(yes);
-		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(loc.Get(L"No")));
-		dialog->DefaultCommandIndex = 0;
-		dialog->CancelCommandIndex = 1;
-		concurrency::create_task(dialog->ShowAsync()).then([plan, jid, yes](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			Windows::UI::Popups::IUICommand^ answer;
-			try
-			{
-				answer = t.get();
-			}
-			catch (Exception^)
-			{
-				return;
-			}
-			if (answer != yes)
-			{
-				return;  // no, or Back: the picker stays
-			}
-			ControlClient &client = AppHost::Current().Client();
-			const std::string to = Utf8(jid);
-			for (size_t i = 0; i < plan->size(); ++i)
-			{
-				const sup::data::ForwardItem &f = (*plan)[i];
-				if (f.media)
-				{
-					client.SendMedia(to, f.path, static_cast<int>(f.type), f.text);
-				}
-				else
-				{
-					client.SendText(to, f.text, 0);
-				}
-			}
-			Sup::App::ShowChat(jid);
-		});
-	});
+	Forwarding::Start(rows);
 }
 
 void ChatPage::OpenChat(String^ jid)

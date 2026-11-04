@@ -35,6 +35,15 @@ namespace
 		return sup::data::utf8(s->Data(), s->Length());
 	}
 
+	// A ContentDialog draws a string Content on one line, cut at the screen's edge.
+	TextBlock^ Wrapped(String^ text)
+	{
+		TextBlock^ block = ref new TextBlock();
+		block->Text = text;
+		block->TextWrapping = TextWrapping::Wrap;
+		return block;
+	}
+
 	const wchar_t *ConnName(sup::wire::Conn conn)
 	{
 		switch (conn)
@@ -165,14 +174,26 @@ void SettingsPage::OnBackgroundToggled(Object^ sender, RoutedEventArgs^ e)
 	}
 	if (BackgroundSwitch->IsOn)
 	{
-		Frame->Navigate(BackgroundPage::typeid, true);
+		// Not from inside Toggled: this page (not cached) and the switch die
+		// with the navigation while XAML still handles the tap on it - an access
+		// violation in CInputManager::ProcessPointerMessagesWithInteractionEngine
+		// on a Lumia 930. Low priority runs after the input is done.
+		WeakReference weak(this);
+		Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, ref new Windows::UI::Core::DispatchedHandler([weak]()
+		{
+			SettingsPage^ self = weak.Resolve<SettingsPage>();
+			if (self != nullptr && self->Frame != nullptr)
+			{
+				self->Frame->Navigate(BackgroundPage::typeid, true);
+			}
+		}));
 		return;
 	}
 	// Off removes supd for good: asked first, as logging out is.
 	Localizer &loc = AppHost::Current().Localizer();
 	auto dialog = ref new ContentDialog();
 	dialog->Title = loc.Get(L"SupBgSetting");
-	dialog->Content = loc.Get(L"SupBgRemoveConfirm");
+	dialog->Content = Wrapped(loc.Get(L"SupBgRemoveConfirm"));
 	dialog->PrimaryButtonText = loc.Get(L"SupBgRemove");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
 	WeakReference weak(this);
@@ -279,7 +300,7 @@ void SettingsPage::OnLogoutClick(Object^ sender, RoutedEventArgs^ e)
 	Localizer &loc = AppHost::Current().Localizer();
 	auto dialog = ref new ContentDialog();
 	dialog->Title = loc.Get(L"SupSettingsLogout");
-	dialog->Content = loc.Get(L"SupSettingsLogoutConfirm");
+	dialog->Content = Wrapped(loc.Get(L"SupSettingsLogoutConfirm"));
 	dialog->PrimaryButtonText = loc.Get(L"SupSettingsLogout");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
 	concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<ContentDialogResult> t)

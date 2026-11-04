@@ -16,7 +16,8 @@
 //   for another.
 // - Notifications leave as Notify frames (Sup's Daemon::onAlerts filter, its
 //   Notifier is not here): whoever holds the frames shows them - supd as a
-//   toast while the app is away (дизайн фона §4); the app ignores them.
+//   toast while the app is away (дизайн фона §4); the app ignores them. They
+//   go out without a Hello: the host shows them, not a UI.
 // - Suspend / Resume / NetworkChanged / SelfTest are SupRT's frames (0x100+).
 //
 // Teardown (stop()): the dispatcher first - it runs what is queued while

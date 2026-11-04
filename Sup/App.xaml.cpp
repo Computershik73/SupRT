@@ -59,6 +59,7 @@ App::App()
 	Controls::FlowButton::Register();
 	Controls::ChatItemControl::Register();
 	Controls::UserItemControl::Register();
+	Controls::MediaCell::Register();
 	Controls::MessageBubble::Register();
 	InitializeComponent();
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);

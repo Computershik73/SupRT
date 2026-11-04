@@ -1,0 +1,144 @@
+//
+// MediaCell.cpp
+//
+
+#include "pch.h"
+#include "Controls\MediaCell.h"
+#include "Controls\Messages\MessageMedia.h"
+
+#include <cmath>
+
+using namespace Sup::Controls;
+using namespace Sup::ViewModels;
+
+using namespace Platform;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Data;
+using namespace Windows::UI::Xaml::Media;
+
+namespace
+{
+	const double kCell = 78.4;  // 98 x 0.8
+}
+
+DependencyProperty^ MediaCell::s_itemProperty = nullptr;
+std::function<void(MediaItem^)> MediaCell::ThumbWanted;
+
+void MediaCell::Register()
+{
+	if (s_itemProperty != nullptr)
+	{
+		return;
+	}
+	s_itemProperty = DependencyProperty::Register(L"Item", Object::typeid, MediaCell::typeid,
+		ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(&MediaCell::OnItemChanged)));
+}
+
+MediaCell::MediaCell()
+	: _shownId(0), _shownThumb(false), _generation(0)
+{
+	DefaultStyleKey = L"Sup.Controls.MediaCell";
+}
+
+Object^ MediaCell::Item::get()
+{
+	return GetValue(s_itemProperty);
+}
+
+void MediaCell::Item::set(Object^ value)
+{
+	SetValue(s_itemProperty, value);
+}
+
+void MediaCell::OnApplyTemplate()
+{
+	Control::OnApplyTemplate();
+	_picture = dynamic_cast<Image^>(GetTemplateChild(L"PART_Picture"));
+	_video = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Video"));
+	_audio = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Audio"));
+	_photo = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Photo"));
+	_shownId = 0;
+	Show();
+}
+
+void MediaCell::OnItemChanged(DependencyObject^ target, DependencyPropertyChangedEventArgs^ e)
+{
+	MediaCell^ cell = safe_cast<MediaCell^>(target);
+	cell->Listen(dynamic_cast<MediaItem^>(e->NewValue));
+	cell->Show();
+}
+
+void MediaCell::Listen(MediaItem^ item)
+{
+	if (_listened != nullptr)
+	{
+		_listened->PropertyChanged -= _token;
+	}
+	_listened = item;
+	if (item == nullptr)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_token = item->PropertyChanged += ref new PropertyChangedEventHandler([weak](Object^, PropertyChangedEventArgs^ e)
+	{
+		MediaCell^ self = weak.Resolve<MediaCell>();
+		if (self != nullptr && (e->PropertyName->IsEmpty() || e->PropertyName == L"Thumb"))
+		{
+			self->Show();
+		}
+	});
+}
+
+void MediaCell::Show()
+{
+	MediaItem^ item = dynamic_cast<MediaItem^>(Item);
+	if (_picture == nullptr)
+	{
+		return;  // no template yet: OnApplyTemplate shows it
+	}
+	const bool video = item != nullptr && item->IsVideo;
+	const bool audio = item != nullptr && item->IsAudio;
+	_video->Visibility = video ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	_audio->Visibility = audio ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	const bool thumb = item != nullptr && !audio && !item->Thumb().empty();
+	_photo->Visibility = item != nullptr && !audio && !thumb ? Windows::UI::Xaml::Visibility::Visible
+		: Windows::UI::Xaml::Visibility::Collapsed;
+	if (item == nullptr || audio)
+	{
+		++_generation;
+		_shownId = 0;
+		_picture->Source = nullptr;
+		return;
+	}
+	if (item->Id() == _shownId && thumb == _shownThumb)
+	{
+		return;
+	}
+	if (item->Id() != _shownId)
+	{
+		_picture->Source = nullptr;  // not another item's picture meanwhile
+	}
+	_shownId = item->Id();
+	_shownThumb = thumb;
+	const int generation = ++_generation;
+	if (!thumb)
+	{
+		if (ThumbWanted)
+		{
+			ThumbWanted(item);
+		}
+		return;
+	}
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	WeakReference weak(this);
+	DecodeJpeg(item->Thumb(), static_cast<int>(std::ceil(kCell * scale)), [weak, generation](ImageSource^ image)
+	{
+		MediaCell^ self = weak.Resolve<MediaCell>();
+		if (self != nullptr && self->_generation == generation)
+		{
+			self->_picture->Source = image;
+		}
+	});
+}

@@ -8,6 +8,9 @@
 //                 Sup.exe imported it, so it never had
 //   appcontainer  an import from lib/appimports answers from the sandbox
 //                 (Platform/AppContainer)
+//   telnet        plain Winsock connects to :23 on 127.0.0.1 and each of the
+//                 phone's IPv4 addresses: which of them the sandbox lets
+//                 through to CMD Injector (background setup §9.2)
 // Lines in the core's format, "<name> ok|FAIL <detail>\n".
 //
 // Threads: called on the UI thread; the checks run on the thread pool (one of

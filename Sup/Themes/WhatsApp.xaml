@@ -220,6 +220,30 @@
         </Setter>
     </Style>
 
+    <!-- Controls/MediaCell.h: a cell of a chat's media grid (MediaMultiSelector
+         2.16) x 0.8: 78.4 square on the accent, the preview UniformToFill; the
+         kind's picture (attach-picture / attach-audio, 36) while there is no
+         preview, or for audio; a video's 0.1 black veil and play button 33.6. -->
+    <Style TargetType="c:MediaCell">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MediaCell">
+                    <Grid Width="78.4" Height="78.4" Background="{ThemeResource PhoneAccentBrush}">
+                        <Image x:Name="PART_Photo" Source="ms-appx:///Assets/Wa/attach-picture.png" Width="36"
+                               Height="36" Visibility="Collapsed"/>
+                        <Image x:Name="PART_Audio" Source="ms-appx:///Assets/Wa/attach-audio.png" Width="36"
+                               Height="36" Visibility="Collapsed"/>
+                        <Image x:Name="PART_Picture" Stretch="UniformToFill"/>
+                        <Grid x:Name="PART_Video" Visibility="Collapsed">
+                            <Rectangle Fill="Black" Opacity="0.1"/>
+                            <Image Source="ms-appx:///Assets/Wa/play.png" Width="33.6" Height="33.6"/>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Controls/ChatItemControl.h: WhatsApp 2.16's chat row (ItemControlBase
          and ChatItemControl .InitComponents), its numbers x 0.8. The picture:
          a square of 54.4 on PhoneChromeBrush, 14.4 to its right (WhatsApp's 18;

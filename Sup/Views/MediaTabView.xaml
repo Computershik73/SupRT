@@ -1,0 +1,60 @@
+<UserControl
+    x:Class="Sup.Views.MediaTabView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- WhatsApp 2.16's MediaTabView (controls/mediatabview.xaml) and its
+         MediaMultiSelector grid x 0.8: 24 -> 19.2 in from the left; cells
+         (Controls/MediaCell) 98 -> 78.4 at 0,6,12,6 -> 0,4.8,9.6,4.8, a step
+         of 110 -> 88; the groups' headers 80 -> 64 high, the title at the
+         bottom 12 -> 9.6 up, 28 -> 22.4 SemiLight in accent; the loading bar
+         at the top (its ListHeader); no media: NoMediaForThread and
+         SendMediaTip, PhoneTextLargeStyle, 24 -> 19.2 around. The grid keeps
+         72 -> 57.6 free at its end (its footer's margin). -->
+    <UserControl.Resources>
+        <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
+    </UserControl.Resources>
+    <Grid>
+        <StackPanel x:Name="Empty" Margin="19.2" Visibility="Collapsed">
+            <TextBlock x:Name="NoMedia" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"/>
+            <TextBlock x:Name="SendTip" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap" Margin="0,9.6,0,0"/>
+        </StackPanel>
+        <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top"/>
+        <GridView x:Name="Cells" Margin="19.2,0,0,0" SelectionMode="None" IsItemClickEnabled="True"
+                  ItemsSource="{Binding Source={StaticResource Groups}}" ItemClick="OnItemClick">
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Margin" Value="0,4.8,9.6,4.8"/>
+                    <Setter Property="Padding" Value="0"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemTemplate>
+                <DataTemplate>
+                    <c:MediaCell Item="{Binding}"/>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+            <GridView.GroupStyle>
+                <GroupStyle HidesIfEmpty="True">
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <Grid Height="64">
+                                <TextBlock Text="{Binding Title}" Margin="0,0,0,9.6" VerticalAlignment="Bottom"
+                                           FontFamily="Segoe WP SemiLight" FontSize="22.4"
+                                           Foreground="{ThemeResource PhoneAccentBrush}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </GridView.GroupStyle>
+            <GridView.Footer>
+                <Border Height="57.6"/>
+            </GridView.Footer>
+        </GridView>
+    </Grid>
+</UserControl>

@@ -534,7 +534,11 @@ void CoreHost::emitNotify(const notify::Alert &a)
     n.body = a.body;
     n.unread = a.unread;
     n.clear = a.clear;
-    broadcast(wire::encode(0, n));
+    // Not broadcast(): Notify is for the host (supd's toasts), not a UI frame,
+    // so it does not wait for a Hello. After a reboot supd runs the core with no
+    // app until one is opened, and until then every notification was dropped
+    // (seen on a Lumia 930). The app ignores a Notify, before Hello too.
+    emit(wire::encode(0, n));
 }
 
 void CoreHost::onStorageFailed(int code, const std::string &message)

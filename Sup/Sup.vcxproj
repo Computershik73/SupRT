@@ -98,7 +98,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;ws2_32_app.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -272,6 +272,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Services\PickerContinuation.h" />
+    <ClInclude Include="Controls\MediaCell.h" />
+    <ClInclude Include="Services\MediaActions.h" />
+    <ClInclude Include="Services\Forwarding.h" />
     <ClInclude Include="ViewModels\MediaItem.h" />
     <ClInclude Include="ViewModels\MediaModel.h" />
     <ClInclude Include="ViewModels\InfoModel.h" />
@@ -286,6 +289,9 @@
     </ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\MediaTabView.xaml.h">
+      <DependentUpon>MediaTabView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ProfilePhoto.xaml.h">
       <DependentUpon>ProfilePhoto.xaml</DependentUpon>
@@ -354,6 +360,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\AttachPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MediaTabView.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\ProfilePhoto.xaml">
@@ -761,6 +770,9 @@
       <DependentUpon>ChatInputPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp" />
+    <ClCompile Include="Controls\MediaCell.cpp" />
+    <ClCompile Include="Services\MediaActions.cpp" />
+    <ClCompile Include="Services\Forwarding.cpp" />
     <ClCompile Include="ViewModels\MediaItem.cpp" />
     <ClCompile Include="ViewModels\MediaModel.cpp" />
     <ClCompile Include="ViewModels\InfoModel.cpp" />
@@ -775,6 +787,9 @@
     </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
       <DependentUpon>AttachPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\MediaTabView.xaml.cpp">
+      <DependentUpon>MediaTabView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp">
       <DependentUpon>ProfilePhoto.xaml</DependentUpon>
