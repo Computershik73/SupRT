@@ -651,6 +651,24 @@ void ChatPage::ShowBar()
 	emoji->IsEnabled = false;
 	bar->PrimaryCommands->Append(_send);
 	bar->PrimaryCommands->Append(_attach);
+	// 2.16's call button, third (InitDefaultAppBar: Buttons.Insert(2, callButton)),
+	// a person's chat only - told by the jid, which is known before the header.
+	std::wstring jid(_jid != nullptr ? _jid->Data() : L"");
+	const bool person = (jid.size() > 15 && jid.compare(jid.size() - 15, 15, L"@s.whatsapp.net") == 0) ||
+		(jid.size() > 4 && jid.compare(jid.size() - 4, 4, L"@lid") == 0);
+	if (person)
+	{
+		AppBarButton^ call = BarButton(L"phone.png", loc.GetLower(L"InitiateVoiceCall"));
+		call->IsEnabled = AppHost::Current().CallsAvailable() && !_readOnly;
+		call->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				AppHost::Current().Calls().Place(sup::data::utf8(self->_jid->Data(), self->_jid->Length()));
+			}
+		});
+		bar->PrimaryCommands->Append(call);
+	}
 	bar->PrimaryCommands->Append(emoji);
 	UpdateSend();
 	// Its menu: the chat's info (U4), a tile, the wallpaper - off; select messages.
