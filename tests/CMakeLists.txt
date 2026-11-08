@@ -69,7 +69,7 @@ target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupDa
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
-  ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/messagewindow.cpp ${SUP_DATA}/bubblelayout.cpp ${SUP_DATA}/emoji.cpp ${SUP_DATA}/mediagroup.cpp ${SUP_DATA}/richtext.cpp ${SUP_DATA}/utf.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/phonematch.cpp ${SUP_DATA}/plurals.cpp
+  ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/messagewindow.cpp ${SUP_DATA}/bubblelayout.cpp ${SUP_DATA}/emoji.cpp ${SUP_DATA}/mediagroup.cpp ${SUP_DATA}/richtext.cpp ${SUP_DATA}/utf.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/phonematch.cpp ${SUP_DATA}/plurals.cpp ${SUP_DATA}/callview.cpp
   ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/reloadgate.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/reader.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/titlefit.cpp ${SUP_DATA}/cmdconsole.cpp ${SUP_DATA}/supdscript.cpp
   ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})

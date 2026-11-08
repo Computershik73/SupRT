@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/callview.h"
 #include "Data/chattime.h"
 #include "Data/emoji.h"
 #include "Data/mediagroup.h"
@@ -726,4 +727,95 @@ TEST(MediaDiff, ByIds)
     EXPECT_EQ(d.removed[0], 1);
     ASSERT_EQ(d.changed.size(), 1u);
     EXPECT_EQ(d.changed[0], 3);
+}
+
+// ---- the call screen (voip plan V2): what it shows for a CallState
+
+namespace {
+
+sup::wire::CallState callIn(sup::wire::CallPhase phase, bool incoming)
+{
+    sup::wire::CallState s;
+    s.callId = "C1";
+    s.jid = "79001111111@s.whatsapp.net";
+    s.incoming = incoming;
+    s.phase = phase;
+    return s;
+}
+
+}  // namespace
+
+TEST(CallView, IncomingRinging)
+{
+    CallView v = callView(callIn(sup::wire::CallPhase::Ringing, true), 0);
+    EXPECT_EQ(v.screen, CallScreen::Incoming);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelIncomingCall");
+    EXPECT_TRUE(v.ringtone);
+    EXPECT_FALSE(v.audio);
+}
+
+TEST(CallView, OutgoingDialing)
+{
+    CallView v = callView(callIn(sup::wire::CallPhase::Calling, false), 0);
+    EXPECT_EQ(v.screen, CallScreen::InCall);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelDialing");
+    EXPECT_FALSE(v.ringback);
+    EXPECT_FALSE(v.ringtone);
+}
+
+TEST(CallView, OutgoingRinging)
+{
+    CallView v = callView(callIn(sup::wire::CallPhase::Ringing, false), 0);
+    EXPECT_EQ(v.screen, CallScreen::InCall);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelRinging");
+    EXPECT_TRUE(v.ringback);
+}
+
+TEST(CallView, Connecting)
+{
+    CallView v = callView(callIn(sup::wire::CallPhase::Connecting, true), 0);
+    EXPECT_EQ(v.screen, CallScreen::InCall);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelConnecting");
+    EXPECT_TRUE(v.audio);
+    EXPECT_FALSE(v.ringback);
+}
+
+TEST(CallView, ActiveShowsDuration)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Active, false);
+    s.startedAt = 1000;
+    CallView v = callView(s, 66000);
+    EXPECT_EQ(v.screen, CallScreen::InCall);
+    EXPECT_EQ(v.labelKey, "");
+    EXPECT_EQ(v.duration, "1:05");
+    EXPECT_TRUE(v.audio);
+}
+
+TEST(CallView, EndedRejected)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Ended, false);
+    s.reason = "rejected";
+    CallView v = callView(s, 0);
+    EXPECT_EQ(v.screen, CallScreen::Ended);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelRejected");
+}
+
+TEST(CallView, EndedUnanswered)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Ended, false);
+    s.reason = "timeout";
+    EXPECT_EQ(callView(s, 0).labelKey, "CallScreenLabelUnavailable");
+}
+
+// Suspended mid-call: the core ended it, the Ended came after the resume.
+TEST(CallView, EndedAfterResume)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Ended, true);
+    s.reason = "connection_closed";
+    CallView v = callView(s, 0);
+    EXPECT_EQ(v.screen, CallScreen::Ended);
+    EXPECT_EQ(v.labelKey, "CallScreenLabelEnded");
+    EXPECT_FALSE(v.audio);
+    EXPECT_FALSE(v.ringtone);
+    EXPECT_FALSE(v.ringback);
 }

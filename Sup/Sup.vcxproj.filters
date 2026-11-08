@@ -53,6 +53,7 @@
     <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared</Filter></ClCompile>
     <ClCompile Include="Data\utf.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\phoneformat.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\callview.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\plurals.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\reloadgate.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared</Filter></ClCompile>
@@ -180,6 +181,7 @@
     <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Data\noisemath.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\plurals.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\reloadgate.h"><Filter>Data</Filter></ClInclude>
     <None Include="Data\phoneformats.inc"><Filter>Data</Filter></None>
