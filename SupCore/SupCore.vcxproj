@@ -58,6 +58,7 @@
   <ItemGroup>
     <ClCompile Include="api.cpp" />
     <ClCompile Include="auth\authstore.cpp" />
+    <ClCompile Include="call\callbook.cpp" />
     <ClCompile Include="chat\files.cpp" />
     <ClCompile Include="chat\messenger.cpp" />
     <ClCompile Include="common\paths.cpp" />
@@ -81,6 +82,7 @@
     <ClCompile Include="..\Shared\wire\protocol.cpp" />
     <ClCompile Include="..\Shared\wire\wire.cpp" />
     <ClInclude Include="auth\authstore.h" />
+    <ClInclude Include="call\callbook.h" />
     <ClInclude Include="chat\files.h" />
     <ClInclude Include="chat\messenger.h" />
     <ClInclude Include="common\paths.h" />

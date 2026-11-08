@@ -114,6 +114,7 @@ add_library(supcore STATIC
   store/records.cpp
   store/schema.cpp
   store/writer.cpp
+  call/callbook.cpp
   host/corehost.cpp
   host/dispatcher.cpp
   host/selftest.cpp

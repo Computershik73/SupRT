@@ -1,0 +1,179 @@
+#include "call/callbook.h"
+
+namespace sup::call {
+
+namespace {
+
+bool startsWith(const std::string &s, const char *prefix) { return s.rfind(prefix, 0) == 0; }
+
+// An outgoing call that never became Active, by baileys' end reason.
+db::CallResult unanswered(const std::string &reason)
+{
+    if (reason == "rejected") return db::CallResult::Rejected;
+    if (startsWith(reason, "relay_") || startsWith(reason, "media_") || startsWith(reason, "server:") ||
+        reason == "send_failed")
+        return db::CallResult::Failed;
+    return db::CallResult::Unavailable;
+}
+
+}  // namespace
+
+store::CallRecord CallBook::missed(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs)
+{
+    ended_.insert(e.id);
+    store::CallRecord r;
+    r.waId = e.id;
+    r.peerJid = peerJid;
+    r.video = e.isVideo.value_or(false);
+    r.group = e.isGroup.value_or(false);
+    r.ts = e.dateMs ? e.dateMs : nowMs;
+    r.result = db::CallResult::Missed;
+    return r;
+}
+
+Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs)
+{
+    Step s;
+    if (ended_.count(e.id)) return s;
+    auto it = calls_.find(e.id);
+    if (e.status == "offer") {
+        if (it != calls_.end()) return s;  // re-sent
+        if (e.offline || e.isGroup.value_or(false)) {
+            s.record = missed(e, peerJid, nowMs);
+            return s;
+        }
+        if (!calls_.empty()) {  // busy
+            s.record = missed(e, peerJid, nowMs);
+            s.reject = true;
+            return s;
+        }
+        Entry en;
+        en.state.callId = e.id;
+        en.state.jid = peerJid;
+        en.state.incoming = true;
+        en.state.video = e.isVideo.value_or(false);
+        en.state.phase = wire::CallPhase::Ringing;
+        en.ts = e.dateMs ? e.dateMs : nowMs;
+        s.state = en.state;
+        calls_.emplace(e.id, en);
+        return s;
+    }
+    if (it != calls_.end() && (e.status == "terminate" || e.status == "timeout" || e.status == "reject"))
+        return end(it, e.status, nowMs);
+    return s;
+}
+
+Step CallBook::onStarted(const std::string &callId, const std::string &peerJid, bool video, int64_t nowMs)
+{
+    Entry en;
+    en.state.callId = callId;
+    en.state.jid = peerJid;
+    en.state.video = video;
+    en.state.sendingVideo = video;
+    en.state.phase = wire::CallPhase::Calling;
+    en.ts = nowMs;
+    calls_[callId] = en;
+    Step s;
+    s.state = en.state;
+    return s;
+}
+
+Step CallBook::onPhase(const std::string &callId, wa::voip::CallPhase phase, const std::string &reason,
+                       int64_t nowMs)
+{
+    auto it = calls_.find(callId);
+    if (it == calls_.end()) return Step();
+    if (phase == wa::voip::CallPhase::Ended) return end(it, reason, nowMs);
+    wire::CallState &st = it->second.state;
+    switch (phase) {
+    case wa::voip::CallPhase::Calling: st.phase = wire::CallPhase::Calling; break;
+    case wa::voip::CallPhase::Ringing: st.phase = wire::CallPhase::Ringing; break;
+    case wa::voip::CallPhase::Connecting: st.phase = wire::CallPhase::Connecting; break;
+    default:
+        st.phase = wire::CallPhase::Active;
+        if (!st.startedAt) st.startedAt = nowMs;
+        break;
+    }
+    Step s;
+    s.state = st;
+    return s;
+}
+
+Step CallBook::end(std::map<std::string, Entry>::iterator it, const std::string &reason, int64_t nowMs)
+{
+    Entry en = it->second;
+    calls_.erase(it);
+    ended_.insert(en.state.callId);
+    en.state.phase = wire::CallPhase::Ended;
+    en.state.reason = reason;
+
+    store::CallRecord r;
+    r.waId = en.state.callId;
+    r.peerJid = en.state.jid;
+    r.fromMe = !en.state.incoming;
+    r.video = en.state.video;
+    r.ts = en.ts;
+    if (en.state.startedAt) {
+        r.result = db::CallResult::Answered;
+        r.duration = (nowMs - en.state.startedAt) / 1000;
+    } else if (en.state.incoming) {
+        r.result = en.localReject ? db::CallResult::Rejected : db::CallResult::Missed;
+    } else {
+        r.result = en.localEnd ? db::CallResult::Cancelled : unanswered(reason);
+    }
+    Step s;
+    s.state = en.state;
+    s.record = r;
+    return s;
+}
+
+Step CallBook::onPeerMuted(const std::string &callId, bool muted)
+{
+    auto it = calls_.find(callId);
+    if (it == calls_.end()) return Step();
+    it->second.state.peerMuted = muted;
+    Step s;
+    s.state = it->second.state;
+    return s;
+}
+
+Step CallBook::onVideo(const std::string &callId, const wa::voip::VideoState &v)
+{
+    auto it = calls_.find(callId);
+    if (it == calls_.end()) return Step();
+    wire::CallState &st = it->second.state;
+    st.peerVideo = v.peerSending;
+    st.upgradeRequested = v.upgradeRequested;
+    st.peerOrientation = static_cast<uint8_t>(v.orientation & 3);
+    Step s;
+    s.state = st;
+    return s;
+}
+
+Step CallBook::onLocal(const std::string &callId, Local what)
+{
+    auto it = calls_.find(callId);
+    if (it == calls_.end()) return Step();
+    Entry &en = it->second;
+    switch (what) {
+    case Local::Accept: return Step();
+    case Local::Reject: en.localReject = true; return Step();
+    case Local::End: en.localEnd = true; return Step();
+    case Local::Mute: en.state.muted = true; break;
+    case Local::Unmute: en.state.muted = false; break;
+    case Local::VideoOn: en.state.sendingVideo = true; break;
+    case Local::VideoOff: en.state.sendingVideo = false; break;
+    }
+    Step s;
+    s.state = en.state;
+    return s;
+}
+
+std::vector<wire::CallState> CallBook::live() const
+{
+    std::vector<wire::CallState> out;
+    for (const auto &kv : calls_) out.push_back(kv.second.state);
+    return out;
+}
+
+}  // namespace sup::call

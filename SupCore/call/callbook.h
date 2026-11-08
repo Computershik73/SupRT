@@ -1,0 +1,67 @@
+#pragma once
+
+// What baileys says about calls, turned into what SupRT shows and keeps (voip
+// spec §3.2, §3.5): a wire::CallState snapshot to publish on every change and
+// one call-log row when a call ends. Pure: no socket, no clock, no threads -
+// Calls (calls.h) feeds it under its lock and acts on the Step it returns, so
+// every rule here is host-tested (tst_calls).
+//
+// Why a book and not baileys' callInfo(): the log needs what baileys forgets -
+// whether *we* declined or hung up (Rejected vs Missed, Cancelled vs
+// Unavailable), when the call became Active - and the UI needs a snapshot for a
+// late Hello. Ended calls stay known by id: a late CallStateChanged or a
+// re-sent offer of a call that is over does nothing (no second row, no ring).
+//
+// Rules: an offer sent while Sup was closed (offline) and a group offer never
+// ring, they are logged Missed; an offer while a call is live is rejected
+// (busy) and logged Missed; with calls disabled (supd) only CallUpdates come,
+// so terminate / timeout / reject end a call as the engine's Ended would.
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "store/records.h"
+#include "types/contact.h"
+#include "voip/call.h"
+#include "wire/protocol.h"
+
+namespace sup::call {
+
+struct Step {
+    std::optional<wire::CallState> state;     // publish
+    std::optional<store::CallRecord> record;  // write
+    bool reject = false;                      // reject this offer at once (busy)
+};
+
+// What the user did, as far as the log and the snapshot care.
+enum class Local { Accept, Reject, End, Mute, Unmute, VideoOn, VideoOff };
+
+class CallBook {
+public:
+    // peerJid: callerPn as a PN-JID when present, else e.from.
+    Step onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs);
+    Step onStarted(const std::string &callId, const std::string &peerJid, bool video, int64_t nowMs);
+    Step onPhase(const std::string &callId, wa::voip::CallPhase phase, const std::string &reason, int64_t nowMs);
+    Step onPeerMuted(const std::string &callId, bool muted);
+    Step onVideo(const std::string &callId, const wa::voip::VideoState &v);
+    Step onLocal(const std::string &callId, Local what);
+    std::vector<wire::CallState> live() const;  // for a late Hello and for Suspend
+
+private:
+    struct Entry {
+        wire::CallState state;
+        int64_t ts = 0;  // the offer's date / our start, ms
+        bool localReject = false, localEnd = false;
+    };
+    Step end(std::map<std::string, Entry>::iterator it, const std::string &reason, int64_t nowMs);
+    store::CallRecord missed(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs);
+
+    std::map<std::string, Entry> calls_;
+    std::set<std::string> ended_;
+};
+
+}  // namespace sup::call

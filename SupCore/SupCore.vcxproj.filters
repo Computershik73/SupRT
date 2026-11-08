@@ -16,6 +16,9 @@
     <Filter Include="auth">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000005}</UniqueIdentifier>
     </Filter>
+    <Filter Include="call">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000017}</UniqueIdentifier>
+    </Filter>
     <Filter Include="chat">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000006}</UniqueIdentifier>
     </Filter>
@@ -53,6 +56,7 @@
   <ItemGroup>
     <ClCompile Include="api.cpp" />
     <ClCompile Include="auth\authstore.cpp"><Filter>auth</Filter></ClCompile>
+    <ClCompile Include="call\callbook.cpp"><Filter>call</Filter></ClCompile>
     <ClCompile Include="chat\files.cpp"><Filter>chat</Filter></ClCompile>
     <ClCompile Include="chat\messenger.cpp"><Filter>chat</Filter></ClCompile>
     <ClCompile Include="common\paths.cpp"><Filter>common</Filter></ClCompile>
@@ -78,6 +82,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="auth\authstore.h"><Filter>auth</Filter></ClInclude>
+    <ClInclude Include="call\callbook.h"><Filter>call</Filter></ClInclude>
     <ClInclude Include="chat\files.h"><Filter>chat</Filter></ClInclude>
     <ClInclude Include="chat\messenger.h"><Filter>chat</Filter></ClInclude>
     <ClInclude Include="common\paths.h"><Filter>common</Filter></ClInclude>
