@@ -588,3 +588,17 @@ TEST(Calls, CloseEndsLiveCalls)
     EXPECT_TRUE(f.calls->live().empty());
     EXPECT_EQ(f.rows("SELECT count(*) FROM calls WHERE wa_id = 'C1' AND result = 0"), int64_t(1));
 }
+
+// The callee's preaccept (Ringing) can beat offerCall's return with the id
+// (seen on a Lumia 930): the call starts ringing, not dialling.
+TEST(CallBook, StartedAfterItsRingingRings)
+{
+    CallBook b;
+    Step early = b.onPhase("C9", wa::voip::CallPhase::Ringing, "", 900);
+    EXPECT_FALSE(early.state || early.record);
+    Step s = b.onStarted("C9", kPeer, false, 1000);
+    ASSERT_TRUE(s.state);
+    EXPECT_EQ(s.state->phase, wire::CallPhase::Ringing);
+    EXPECT_FALSE(s.state->incoming);
+    ASSERT_EQ(b.live().size(), size_t(1));
+}

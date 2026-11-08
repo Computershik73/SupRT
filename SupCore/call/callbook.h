@@ -21,7 +21,9 @@
 // CallUpdates come, so terminate / timeout / reject end a call as the engine's
 // Ended would; a connection that goes without them ends every call
 // (closeAll). An outgoing call's Ended can come before offerCall returns its
-// id: onStarted then logs it at once and it is never live.
+// id: onStarted then logs it at once and it is never live - and so can its
+// Ringing (the callee's preaccept beat the id on a Lumia 930): onStarted then
+// starts the call in that phase.
 // An offer the engine did not take as a call (callable false: the offer-shaped
 // notice of a call that ended or was answered elsewhere) is logged, never rung.
 // An "accept" for an incoming call we did not accept is another device of ours
@@ -79,6 +81,7 @@ private:
     std::map<std::string, Entry> calls_;
     std::set<std::string> ended_;
     std::map<std::string, std::string> endedEarly_;  // Ended before onStarted knew the id: its reason
+    std::map<std::string, wa::voip::CallPhase> earlyPhase_;  // a phase before onStarted knew the id
 };
 
 }  // namespace sup::call

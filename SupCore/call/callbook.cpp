@@ -80,6 +80,12 @@ Step CallBook::onStarted(const std::string &callId, const std::string &peerJid, 
         return end(calls_.emplace(callId, en).first, reason, nowMs);
     }
     calls_[callId] = en;
+    auto phase = earlyPhase_.find(callId);
+    if (phase != earlyPhase_.end()) {
+        const wa::voip::CallPhase p = phase->second;
+        earlyPhase_.erase(phase);
+        return onPhase(callId, p, std::string(), nowMs);
+    }
     Step s;
     s.state = en.state;
     return s;
@@ -94,6 +100,9 @@ Step CallBook::onPhase(const std::string &callId, wa::voip::CallPhase phase, con
         if (phase == wa::voip::CallPhase::Ended && !ended_.count(callId)) {
             ended_.insert(callId);
             endedEarly_[callId] = reason;
+            earlyPhase_.erase(callId);
+        } else if (phase != wa::voip::CallPhase::Ended && !ended_.count(callId)) {
+            earlyPhase_[callId] = phase;  // the furthest so far: the engine only advances
         }
         return Step();
     }
