@@ -62,6 +62,8 @@ struct CoreConfig {
     std::filesystem::path dataDir;
     std::filesystem::path caFile;
     std::string logCategories;
+    sup_media_fn media = nullptr;  // the media channel (sup_core.h); nullptr: calls off
+    void *mediaCtx = nullptr;
 };
 
 // The error State carries for a writer failure (store::Writer::Options::failed):
@@ -88,6 +90,8 @@ public:
     bool post(const unsigned char *frame, unsigned len);
     // Stops everything; after it returns the callback is not called.
     void stop();
+    // Any thread, never blocks: a call's media from the app (sup_core_media_post).
+    void postMedia(unsigned kind, const std::string &callId, const unsigned char *data, unsigned len, unsigned arg);
 
 private:
     using ReplyFn = std::function<void(const wire::Reply &)>;

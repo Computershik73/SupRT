@@ -51,11 +51,11 @@ struct Core {
         if (whole) self->frames.push_back(f);
     }
 
-    int open()
+    int open(unsigned size = sizeof(sup_core_config))
     {
         const std::wstring data = paths::fsPath(dir.path()).wstring();
         sup_core_config c = {};
-        c.size = sizeof c;
+        c.size = size;
         c.data_dir = data.c_str();
         return sup_core_open(&c, &Core::onFrame, this, &core);
     }
@@ -448,4 +448,39 @@ TEST(Abi, PostNeverCallsBack)
     std::lock_guard<std::mutex> lk(c.m);
     ASSERT_FALSE(c.threads.empty());
     for (const std::thread::id &t : c.threads) EXPECT_NE(t, std::this_thread::get_id());
+}
+
+// ---- the media channel (C ABI v2, voip spec §3.4)
+
+TEST(Abi, VersionIs2)
+{
+    EXPECT_EQ(sup_core_abi(), 2u);
+}
+
+// A v1 host's config ends before media: accepted, calls stay off.
+TEST(Abi, V1ConfigSizeAccepted)
+{
+    Core c;
+    EXPECT_EQ(c.open(unsigned(offsetof(sup_core_config, media))), SUP_OK);
+}
+
+// A frame for a call that is over (or never was) is dropped, not an error.
+TEST(Abi, MediaPostUnknownCallIsOk)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    std::vector<unsigned char> pcm(1920);
+    EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_AUDIO, "nope", pcm.data(), 1920, 0), SUP_OK);
+}
+
+TEST(Abi, MediaPostRejectsBadArguments)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    std::vector<unsigned char> pcm(1920);
+    EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_AUDIO, nullptr, pcm.data(), 1920, 0), SUP_E_ARG);
+    EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_AUDIO, "C1", nullptr, 1920, 0), SUP_E_ARG);
+    EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_VIDEO, "C1", nullptr, 10, 0), SUP_E_ARG);
+    EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_AUDIO, "C1", pcm.data(), 1000, 0), SUP_E_ARG);  // not 960 samples
+    EXPECT_EQ(sup_core_media_post(nullptr, SUP_MEDIA_AUDIO, "C1", pcm.data(), 1920, 0), SUP_E_ARG);
 }

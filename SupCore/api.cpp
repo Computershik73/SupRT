@@ -8,6 +8,7 @@
 // until the first core is closed.
 
 #include <atomic>
+#include <cstddef>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -40,7 +41,7 @@ SUP_API int SUP_CALL sup_core_open(const sup_core_config *config, sup_frame_fn f
     *out = nullptr;
     if (!config || !fn || !config->data_dir)
         return SUP_E_ARG;
-    if (config->size < sizeof(sup_core_config))
+    if (config->size < offsetof(sup_core_config, media))  // ABI 1's config ends there
         return SUP_E_ABI;
     if (g_open.exchange(true))
         return SUP_E_STATE;
@@ -51,6 +52,10 @@ SUP_API int SUP_CALL sup_core_open(const sup_core_config *config, sup_frame_fn f
             c.caFile = config->ca_file;
         if (config->log_categories)
             c.logCategories = config->log_categories;
+        if (config->size >= sizeof(sup_core_config)) {
+            c.media = config->media;
+            c.mediaCtx = config->media_ctx;
+        }
         std::error_code ec;
         std::filesystem::create_directories(c.dataDir, ec);
         if (ec) {
@@ -79,6 +84,23 @@ SUP_API int SUP_CALL sup_core_post(sup_core *core, const unsigned char *frame, u
         return SUP_E_ARG;
     try {
         return core->host->post(frame, len) ? SUP_OK : SUP_E_STATE;
+    } catch (...) {
+        return SUP_E_INTERNAL;
+    }
+}
+
+SUP_API int SUP_CALL sup_core_media_post(sup_core *core, unsigned kind, const char *call_id,
+                                         const unsigned char *data, unsigned len, unsigned arg)
+{
+    if (!core || !call_id)
+        return SUP_E_ARG;
+    if ((kind == SUP_MEDIA_AUDIO || kind == SUP_MEDIA_VIDEO) && (!data || len == 0))
+        return SUP_E_ARG;
+    if (kind == SUP_MEDIA_AUDIO && len != 960 * 2)
+        return SUP_E_ARG;
+    try {
+        core->host->postMedia(kind, call_id, data, len, arg);
+        return SUP_OK;
     } catch (...) {
         return SUP_E_INTERNAL;
     }

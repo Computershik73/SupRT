@@ -36,7 +36,7 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 
 	create_task([dataDir, caFile, ctx]() -> std::pair<int, sup_core *>
 	{
-		sup_core_config config;
+		sup_core_config config = {};  // ABI 2: media stays NULL until the app takes calls
 		config.size = sizeof(config);
 		config.data_dir = dataDir.c_str();
 		config.ca_file = caFile.c_str();

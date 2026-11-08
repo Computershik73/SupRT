@@ -3,9 +3,14 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 #include "call/callbook.h"
+#include "call/mediabridge.h"
+#include "sup_core.h"
 #include "types/contact.h"
 #include "voip/call.h"
 
@@ -239,4 +244,95 @@ TEST(CallBook, LiveListsOpenCalls)
     b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1100);  // busy: rejected
     ASSERT_EQ(b.live().size(), size_t(1));
     EXPECT_EQ(b.live()[0].callId, "C1");
+}
+
+// ---- the media bridge (voip spec §3.4)
+
+namespace {
+
+std::array<int16_t, 960> frameOf(int16_t v)
+{
+    std::array<int16_t, 960> f;
+    f.fill(v);
+    return f;
+}
+
+}  // namespace
+
+TEST(MediaBridge, EmptyRingReadsSilence)
+{
+    auto source = call::ringSource(std::make_shared<call::AudioRing>());
+    std::array<float, 960> out;
+    out.fill(0.5f);
+    EXPECT_TRUE(source->read(out));
+    for (float x : out) ASSERT_EQ(x, 0.0f);
+}
+
+TEST(MediaBridge, RingDropsOldest)
+{
+    call::AudioRing ring(3);
+    for (int16_t v = 1; v <= 4; ++v) ring.push(frameOf(v).data());
+    std::array<int16_t, 960> out;
+    for (int16_t v = 2; v <= 4; ++v) {
+        ASSERT_TRUE(ring.pop(out.data()));
+        EXPECT_EQ(out[0], v);
+        EXPECT_EQ(out[959], v);
+    }
+    EXPECT_FALSE(ring.pop(out.data()));
+}
+
+TEST(MediaBridge, PcmScaling)
+{
+    auto ring = std::make_shared<call::AudioRing>();
+    std::array<int16_t, 960> in = frameOf(0);
+    in[0] = 32767;
+    in[1] = -32768;
+    ring->push(in.data());
+    std::array<float, 960> f;
+    ASSERT_TRUE(call::ringSource(ring)->read(f));
+    EXPECT_FLOAT_EQ(f[0], 32767 / 32768.0f);
+    EXPECT_FLOAT_EQ(f[1], -1.0f);
+    EXPECT_FLOAT_EQ(f[2], 0.0f);
+
+    std::vector<int16_t> got;
+    std::string gotId;
+    unsigned gotKind = 0;
+    auto sink = call::callbackSink("C1", [&](unsigned kind, const std::string &id, const uint8_t *data, size_t len,
+                                             unsigned) {
+        gotKind = kind;
+        gotId = id;
+        got.assign(reinterpret_cast<const int16_t *>(data), reinterpret_cast<const int16_t *>(data) + len / 2);
+    });
+    std::array<float, 960> pcm;
+    pcm.fill(0.0f);
+    pcm[0] = 1.5f;
+    pcm[1] = -1.0f;
+    pcm[2] = 0.5f;
+    sink->write(pcm);
+    EXPECT_EQ(gotKind, SUP_MEDIA_AUDIO);
+    EXPECT_EQ(gotId, "C1");
+    ASSERT_EQ(got.size(), size_t(960));
+    EXPECT_EQ(got[0], 32767);
+    EXPECT_EQ(got[1], -32767);
+    EXPECT_EQ(got[2], 16384);
+}
+
+TEST(MediaBridge, VideoSinkArg)
+{
+    unsigned gotArg = 0;
+    std::vector<uint8_t> got;
+    auto sink = call::callbackVideoSink("C1", [&](unsigned kind, const std::string &, const uint8_t *data,
+                                                  size_t len, unsigned arg) {
+        EXPECT_EQ(kind, SUP_MEDIA_VIDEO);
+        gotArg = arg;
+        got.assign(data, data + len);
+    });
+    const uint8_t au[] = {0, 0, 0, 1, 0x65, 0x88};
+    wa::voip::VideoFrame f;
+    f.annexB = std::span<const uint8_t>(au, sizeof au);
+    f.rotation = 2;
+    f.keyframe = true;
+    sink->write(f);
+    EXPECT_EQ(gotArg, 2u | SUP_MEDIA_VIDEO_KEY);
+    EXPECT_EQ(got, std::vector<uint8_t>(au, au + sizeof au));
 }

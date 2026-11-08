@@ -219,6 +219,12 @@ bool CoreHost::post(const unsigned char *frame, unsigned len)
     return dispatcher_.post([this, bytes = std::move(bytes)] { onBytes(bytes); });
 }
 
+void CoreHost::postMedia(unsigned kind, const std::string &callId, const unsigned char *data, unsigned len,
+                         unsigned arg)
+{
+    (void)kind, (void)callId, (void)data, (void)len, (void)arg;  // calls_ takes it (Task 7)
+}
+
 void CoreHost::stop()
 {
     // Queued commands run while everything they use is alive; after this the
