@@ -1,9 +1,9 @@
 # Звонки WhatsApp в SupRT (голос и видео 1:1, передний план)
 
-Статус: дизайн на согласовании (2026-11-08). Опирается на [основной спек](2026-10-21-suprt-design.md)
+Статус: V1 (ядро) сделан — план `2026-11-08-voip-v1-core.md`; V2–V4 впереди. Опирается на [основной спек](2026-10-21-suprt-design.md)
 (форма ядра, шов, правила) и [UI-спек](2026-10-23-wa-ui-winrt-design.md) (облик 2.16, 2.18 —
 только то, чего в 2.16 нет). Протокол звонков — ветка `voip` baileys-cpp (`IarChep/BaileysCPP`,
-`0eb6df8`, README «Calls (VoIP)»).
+`b1fa49f`, README «Calls (VoIP)»).
 
 ## 0. Зачем
 
@@ -85,11 +85,15 @@ VoIP-права, переключение трубка/динамик, коде�
 
 ### 3.1 baileys-cpp
 
-Подмодуль `deps/baileys-cpp` встаёт на ветку `voip` (`0eb6df8`), пока она не влита в `master`
+Подмодуль `deps/baileys-cpp` стоит на ветке `voip` (`b1fa49f`), пока она не влита в `master`
 (после слияния — обратно на `master`; правило «изменения baileys — только upstream» в силе). Ветка
 поднимает стандарт до C++23: ядро (`SupCore/CMakeLists.txt`) и хост-тесты (`tests/CMakeLists.txt`)
 — тоже C++23. В сборке ядра появляются `baileys_sctp`, `baileys_mlow`; libopus уже собирается.
-`check_imports.py` должен пройти для `SupCore.dll` (UDP идёт через тот же Winsock-бэкенд).
+`check_imports.py` проходит для `SupCore.dll` ARM и x86 (UDP — тот же Winsock-бэкенд).
+
+Сделано в V1 и потребовало двух правок upstream (`f2fd706`, `b1fa49f`): генератору таблиц MLow не
+хватало `<bit>` под libc++, а кросс-сборка не могла запустить собранный под телефон генератор.
+Теперь его хост-сборку даёт `deps/mlow-host` через `BAILEYS_MLOW_GEN_TABLES` (как `protoc_host`).
 
 ### 3.2 Ядро: модуль звонков
 

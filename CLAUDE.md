@@ -43,7 +43,13 @@ phone's pickers (`Views/AttachPanel`, `Services/PickerContinuation`), the messag
 select mode, copy through `Platform/Clipboard`, forwarding and a new chat
 (`Pages/RecipientPickerPage`), the in-app banner (`Views/InAppBanner`). What differs from
 2.16 and why: UI spec §11.1. Waiting: the scroll measure and the check on a Lumia 520.
-Next: U4 (contact and group info, media, the picture viewer).
+Next: U4 (contact and group info, media, the picture viewer). Calls (spec
+[docs/superpowers/specs/2026-11-08-voip-calls-design.md](docs/superpowers/specs/2026-11-08-voip-calls-design.md),
+1:1 voice and video, foreground only): V1, the core, is done (plan `2026-11-08-voip-v1-core.md`) -
+baileys-cpp on its `voip` branch, the call frames (protocol 15), `SupCore/call/` (`CallBook`, the
+media bridge, `Calls`), the media channel of C ABI 2, the `calls` table (schema v2, SupRT's first
+migration step). Calls stay off until the app passes `media` (V2: audio and the call screen; V3:
+video; V4: the call log, its tab, the banner).
 
 ## Build
 
@@ -110,10 +116,12 @@ tests/build.cmd
 ## Shape (spec §3)
 
 - **`Sup.exe`** — the app: MSVC 2013, `v120_wp81`, C++/CX + XAML. Pages, models, platform services.
-- **`SupCore.dll`** — the core: llvm-mingw (armv7 / i686, msvcrt, `-static`), C++20. baileys-cpp +
+- **`SupCore.dll`** — the core: llvm-mingw (armv7 / i686, msvcrt, `-static`), C++23 (baileys' `voip`
+  branch needs it). baileys-cpp +
   Sup's `common`/`core`/`daemon` logic, same file and class names as Sup: `SupCore/common/` is
   Sup's `src/common` without `wire`, `SupCore/<module>/` (`session`, `auth`, `ingest`, `store`,
-  `chat`, `ops`, `notify`) is Sup's `src/core`, `SupCore/host/` is its daemon (`CoreHost`,
+  `chat`, `ops`, `notify`) is Sup's `src/core` (plus SupRT's `call`: calls, which Sup lacks),
+  `SupCore/host/` is its daemon (`CoreHost`,
   `Dispatcher`). Include roots are Sup's (`common/`, `SupCore/`, `Shared/`). Everything but
   `api.cpp` is the static library `supcore`, linked by `SupCore.dll` and by the host tests.
 - **`sqlite3.dll`** — one SQLite per process, built like the core.
@@ -128,7 +136,11 @@ tests/build.cmd
   `Changed`, commands) passed through a tiny C ABI (`Shared/sup_core.h`). The core is the only
   writer of `sup.db`; the app reads it read-only and catches up by `seq`. With the daemon the same
   DLL runs in `supd.exe` and the same frames go over the pipe (`Shared/ipc/framestream`) — the
-  app's `ControlClient` does not change.
+  app's `ControlClient` does not change. A call's audio and video take the C ABI's media channel
+  (`sup_core_config::media`, `sup_core_media_post`), not frames; supd passes none, so calls are off
+  there.
+- baileys builds its MLow tables with a generator it runs at build time; the phone trees take a
+  host build of it from `deps/mlow-host` (`BAILEYS_MLOW_GEN_TABLES`, like `protoc_host`).
 
 ## References (read-only — never edit them)
 
