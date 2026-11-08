@@ -1,0 +1,435 @@
+//
+// CallAudio.cpp
+//
+
+#include "pch.h"
+#include "Services\CallAudio.h"
+
+#include <audioclient.h>
+#include <mmdeviceapi.h>
+#include <wrl\implements.h>
+
+#include <atomic>
+#include <deque>
+#include <thread>
+#include <vector>
+
+#include "Data\resample.h"
+#include "Data\tones.h"
+
+using namespace Sup::Services;
+
+using namespace concurrency;
+using namespace Microsoft::WRL;
+using namespace Platform;
+using namespace Windows::Media::Devices;
+using namespace Windows::Phone::Media::Devices;
+
+namespace
+{
+	const unsigned kFrame = 960;      // 60 ms at 16 kHz, the call's frame
+	const unsigned kRate = 16000;
+	const size_t kPlaybackFrames = 8; // the earpiece's queue: more is lag, not smoothness
+
+	// KSDATAFORMAT_SUBTYPE_IEEE_FLOAT, spelled out: ksmedia.h wants initguid tricks.
+	const GUID kFloatSubtype = { 0x00000003, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
+
+	void Log(const char *what, HRESULT hr)
+	{
+		char line[160];
+		sprintf_s(line, "CallAudio: %s (0x%08X)\n", what, static_cast<unsigned>(hr));
+		OutputDebugStringA(line);
+	}
+
+	typedef std::function<void(ComPtr<IAudioClient2> client, HRESULT hr)> Activated;
+
+	// ActivateAudioInterfaceAsync's answer, on an MTA thread.
+	class Activation : public RuntimeClass<RuntimeClassFlags<ClassicCom>, FtmBase, IActivateAudioInterfaceCompletionHandler>
+	{
+	public:
+		explicit Activation(Activated done) : _done(done) {}
+		STDMETHODIMP ActivateCompleted(IActivateAudioInterfaceAsyncOperation *op)
+		{
+			HRESULT hr = S_OK;
+			ComPtr<IUnknown> unknown;
+			HRESULT got = op->GetActivateResult(&hr, &unknown);
+			ComPtr<IAudioClient2> client;
+			if (SUCCEEDED(got) && SUCCEEDED(hr) && unknown)
+			{
+				unknown.As(&client);
+			}
+			_done(client, FAILED(got) ? got : hr);
+			return S_OK;
+		}
+
+	private:
+		Activated _done;
+	};
+
+	void Activate(String^ deviceId, Activated done)
+	{
+		ComPtr<IActivateAudioInterfaceAsyncOperation> op;
+		ComPtr<Activation> handler = Make<Activation>(done);
+		HRESULT hr = ActivateAudioInterfaceAsync(deviceId->Data(), __uuidof(IAudioClient2), nullptr, handler.Get(), &op);
+		if (FAILED(hr))
+		{
+			done(nullptr, hr);
+		}
+	}
+}
+
+struct CallAudio::Session
+{
+	std::string callId;
+	InProcCoreLink *link;
+	std::atomic<bool> stop;
+	std::atomic<bool> muted;
+	std::atomic<bool> ringback;
+	HANDLE wake;  // manual reset: set once, on Stop, to wake both device threads
+	std::mutex lock;  // threads, playback
+	std::vector<std::thread> threads;
+	std::deque<std::vector<int16_t> > playback;  // the peer's frames for the earpiece
+
+	Session(const std::string &id, InProcCoreLink *l)
+		: callId(id), link(l), stop(false), muted(false), ringback(false),
+		  wake(CreateEventEx(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS))
+	{
+	}
+	~Session()
+	{
+		if (wake != nullptr)
+		{
+			CloseHandle(wake);
+		}
+	}
+};
+
+namespace
+{
+	typedef CallAudio::Session Session;
+
+	// One device's loop, on its own thread, until Stop: the microphone to the
+	// core in 16 kHz frames, or the core's frames (or the ringback) to the
+	// earpiece at the device's rate.
+	void RunDevice(std::shared_ptr<Session> s, ComPtr<IAudioClient2> client, bool capture)
+	{
+		CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+		AudioClientProperties props = {};
+		props.cbSize = sizeof props;
+		props.bIsOffload = FALSE;
+		props.eCategory = AudioCategory_Communications;
+		HRESULT hr = client->SetClientProperties(&props);
+		if (FAILED(hr))
+		{
+			Log("no Communications category", hr);  // probe P1: plain audio then
+		}
+		WAVEFORMATEX *fmt = nullptr;
+		hr = client->GetMixFormat(&fmt);
+		if (FAILED(hr) || fmt == nullptr)
+		{
+			Log(capture ? "capture: no mix format" : "render: no mix format", hr);
+			CoUninitialize();
+			return;
+		}
+		const bool isFloat = fmt->wFormatTag == WAVE_FORMAT_IEEE_FLOAT ||
+			(fmt->wFormatTag == WAVE_FORMAT_EXTENSIBLE &&
+			 reinterpret_cast<WAVEFORMATEXTENSIBLE *>(fmt)->SubFormat == kFloatSubtype);
+		const bool isInt16 = !isFloat && fmt->wBitsPerSample == 16;
+		const unsigned channels = fmt->nChannels;
+		const int rate = static_cast<int>(fmt->nSamplesPerSec);
+		HANDLE ready = CreateEventEx(nullptr, nullptr, 0, EVENT_ALL_ACCESS);
+		ComPtr<IAudioCaptureClient> captureClient;
+		ComPtr<IAudioRenderClient> renderClient;
+		UINT32 bufferFrames = 0;
+		if (!isFloat && !isInt16)
+		{
+			hr = E_NOTIMPL;
+		}
+		else
+		{
+			hr = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 400000, 0, fmt, nullptr);
+		}
+		if (SUCCEEDED(hr)) hr = client->SetEventHandle(ready);
+		if (SUCCEEDED(hr)) hr = client->GetBufferSize(&bufferFrames);
+		if (SUCCEEDED(hr))
+		{
+			hr = capture ? client->GetService(IID_PPV_ARGS(&captureClient)) : client->GetService(IID_PPV_ARGS(&renderClient));
+		}
+		if (SUCCEEDED(hr)) hr = client->Start();
+		if (FAILED(hr))
+		{
+			Log(capture ? "capture: not started" : "render: not started", hr);
+		}
+
+		sup::data::Resampler resampler(capture ? rate : static_cast<int>(kRate), capture ? static_cast<int>(kRate) : rate);
+		sup::data::Ringback tone;
+		std::vector<float> pending;  // capture: 16 kHz samples not yet a frame; render: device-rate samples
+		std::vector<float> mono;
+		int16_t frame[kFrame];
+		HANDLE waits[2] = { s->wake, ready };
+		while (SUCCEEDED(hr) && !s->stop)
+		{
+			WaitForMultipleObjectsEx(2, waits, FALSE, 200, FALSE);
+			if (s->stop)
+			{
+				break;
+			}
+			if (capture)
+			{
+				UINT32 packet = 0;
+				while (SUCCEEDED(captureClient->GetNextPacketSize(&packet)) && packet > 0)
+				{
+					BYTE *data = nullptr;
+					UINT32 frames = 0;
+					DWORD flags = 0;
+					if (FAILED(captureClient->GetBuffer(&data, &frames, &flags, nullptr, nullptr)))
+					{
+						break;
+					}
+					mono.assign(frames, 0.0f);
+					if (!(flags & AUDCLNT_BUFFERFLAGS_SILENT))
+					{
+						for (UINT32 i = 0; i < frames; ++i)
+						{
+							float sum = 0;
+							for (unsigned c = 0; c < channels; ++c)
+							{
+								sum += isFloat ? reinterpret_cast<const float *>(data)[i * channels + c]
+									: reinterpret_cast<const int16_t *>(data)[i * channels + c] / 32768.0f;
+							}
+							mono[i] = sum / channels;
+						}
+					}
+					captureClient->ReleaseBuffer(frames);
+					resampler.process(mono.data(), mono.size(), pending);
+					while (pending.size() >= kFrame)
+					{
+						const bool silent = s->muted;
+						for (unsigned i = 0; i < kFrame; ++i)
+						{
+							const float x = silent ? 0.0f : (std::max)(-1.0f, (std::min)(1.0f, pending[i]));
+							frame[i] = static_cast<int16_t>(x * 32767.0f);
+						}
+						pending.erase(pending.begin(), pending.begin() + kFrame);
+						s->link->PostMedia(SUP_MEDIA_AUDIO, s->callId, reinterpret_cast<const unsigned char *>(frame),
+							sizeof frame, 0);
+					}
+				}
+			}
+			else
+			{
+				UINT32 padding = 0;
+				if (FAILED(client->GetCurrentPadding(&padding)))
+				{
+					break;
+				}
+				const UINT32 want = bufferFrames - padding;
+				while (pending.size() < want)
+				{
+					bool have = false;
+					if (s->ringback)
+					{
+						tone.next(frame);
+						have = true;
+					}
+					else
+					{
+						std::lock_guard<std::mutex> hold(s->lock);
+						if (!s->playback.empty())
+						{
+							std::copy(s->playback.front().begin(), s->playback.front().end(), frame);
+							s->playback.pop_front();
+							have = true;
+						}
+					}
+					if (!have)
+					{
+						memset(frame, 0, sizeof frame);
+					}
+					mono.resize(kFrame);
+					for (unsigned i = 0; i < kFrame; ++i)
+					{
+						mono[i] = frame[i] / 32768.0f;
+					}
+					resampler.process(mono.data(), mono.size(), pending);
+				}
+				BYTE *data = nullptr;
+				if (want > 0 && SUCCEEDED(renderClient->GetBuffer(want, &data)))
+				{
+					for (UINT32 i = 0; i < want; ++i)
+					{
+						for (unsigned c = 0; c < channels; ++c)
+						{
+							if (isFloat)
+							{
+								reinterpret_cast<float *>(data)[i * channels + c] = pending[i];
+							}
+							else
+							{
+								const float x = (std::max)(-1.0f, (std::min)(1.0f, pending[i]));
+								reinterpret_cast<int16_t *>(data)[i * channels + c] = static_cast<int16_t>(x * 32767.0f);
+							}
+						}
+					}
+					renderClient->ReleaseBuffer(want, 0);
+					pending.erase(pending.begin(), pending.begin() + want);
+				}
+			}
+		}
+		client->Stop();
+		CloseHandle(ready);
+		CoTaskMemFree(fmt);
+		CoUninitialize();
+	}
+}
+
+CallAudio::CallAudio(InProcCoreLink &link) : _link(link)
+{
+}
+
+CallAudio::~CallAudio()
+{
+	Stop();
+}
+
+void CallAudio::Start(const std::string &callId)
+{
+	Stop();
+	std::shared_ptr<Session> s = std::make_shared<Session>(callId, &_link);
+	_session = s;
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		_media = s;
+	}
+	for (int capture = 0; capture < 2; ++capture)
+	{
+		String^ id;
+		try
+		{
+			id = capture ? MediaDevice::GetDefaultAudioCaptureId(AudioDeviceRole::Communications)
+				: MediaDevice::GetDefaultAudioRenderId(AudioDeviceRole::Communications);
+		}
+		catch (Exception^ e)
+		{
+			Log(capture ? "no capture device" : "no render device", e->HResult);
+			continue;
+		}
+		if (id == nullptr || id->IsEmpty())
+		{
+			Log(capture ? "no capture device" : "no render device", E_FAIL);
+			continue;
+		}
+		const bool isCapture = capture != 0;
+		Activate(id, [s, isCapture](ComPtr<IAudioClient2> client, HRESULT hr)
+		{
+			if (!client)
+			{
+				Log(isCapture ? "capture: not activated" : "render: not activated", hr);
+				return;
+			}
+			std::lock_guard<std::mutex> hold(s->lock);
+			if (!s->stop)
+			{
+				s->threads.push_back(std::thread(RunDevice, s, client, isCapture));
+			}
+		});
+	}
+}
+
+void CallAudio::Stop()
+{
+	std::shared_ptr<Session> s = _session;
+	if (!s)
+	{
+		return;
+	}
+	_session.reset();
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		_media.reset();
+	}
+	s->stop = true;
+	SetEvent(s->wake);
+	create_task([s]()
+	{
+		std::vector<std::thread> threads;
+		{
+			std::lock_guard<std::mutex> hold(s->lock);
+			threads.swap(s->threads);
+		}
+		for (size_t i = 0; i < threads.size(); ++i)
+		{
+			threads[i].join();
+		}
+	});
+}
+
+void CallAudio::SetMuted(bool muted)
+{
+	if (_session)
+	{
+		_session->muted = muted;
+	}
+}
+
+void CallAudio::SetRingback(bool on)
+{
+	if (_session)
+	{
+		_session->ringback = on;
+	}
+}
+
+bool CallAudio::SpeakerAvailable() const
+{
+	try
+	{
+		AvailableAudioRoutingEndpoints endpoints = AudioRoutingManager::GetDefault()->AvailableAudioEndpoints;
+		return (endpoints & AvailableAudioRoutingEndpoints::Speakerphone) == AvailableAudioRoutingEndpoints::Speakerphone;
+	}
+	catch (Exception^ e)
+	{
+		Log("no audio routing", e->HResult);  // probe P2
+		return false;
+	}
+}
+
+bool CallAudio::SetSpeaker(bool on)
+{
+	try
+	{
+		AudioRoutingManager::GetDefault()->SetAudioEndpoint(on ? AudioRoutingEndpoint::Speakerphone : AudioRoutingEndpoint::Earpiece);
+		return true;
+	}
+	catch (Exception^ e)
+	{
+		Log("speaker not switched", e->HResult);
+		return false;
+	}
+}
+
+void CallAudio::OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len, unsigned arg)
+{
+	(void) arg;
+	if (kind != SUP_MEDIA_AUDIO || len != kFrame * sizeof(int16_t))
+	{
+		return;  // video and keyframe requests are V3's
+	}
+	std::shared_ptr<Session> s;
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		s = _media;
+	}
+	if (!s || s->callId != callId)
+	{
+		return;
+	}
+	std::vector<int16_t> frame(kFrame);
+	memcpy(frame.data(), data, len);
+	std::lock_guard<std::mutex> hold(s->lock);
+	if (s->playback.size() >= kPlaybackFrames)
+	{
+		s->playback.pop_front();
+	}
+	s->playback.push_back(frame);
+}

@@ -13,6 +13,7 @@ API приложений, а DLL телефона экспортируют бо�
 | `CreateNamedPipeW`, `ConnectNamedPipe`, `DisconnectNamedPipe` | KERNELBASE.DLL | `Sup/Platform/NamedPipe.cpp` — канал, который приложение обслуживает для фонового демона `supd.exe` (в SDK 8.1 именованных каналов нет) |
 | `InitializeAcl`, `AddAccessAllowedAce`, `InitializeSecurityDescriptor`, `SetSecurityDescriptorDacl`, `GetLengthSid`, `CreateWellKnownSid` | KERNELBASE.DLL | `Sup/Platform/NamedPipe.cpp` — DACL канала: SYSTEM + пользователь и пакет приложения (без SDDL: не нужны SECHOST и `LocalFree`) |
 | `LoadLibraryExW` | KERNELBASE.DLL | `Sup/Platform/Clipboard.cpp` — `CommsAppsShared.dll` телефона по требованию (его `CopyStringToClipboard` — «копировать» в меню сообщения: в WinRT 8.1 на телефоне нет `Clipboard`, а буфер USER32 до клавиатуры не доходит) |
+| `ActivateAudioInterfaceAsync` | MMDEVAPI.DLL | `Sup/Services/CallAudio.cpp` — микрофон и динамик звонка (WASAPI, план звонков V2). Функция есть в SDK, но его `mmdevapi.lib` импортирует её по ординалу 17, а `check_imports.py` проверяет имена |
 | `WSAStartup`, `WSACleanup`, `WSAGetLastError`, `socket`, `connect`, `select`, `closesocket`, `ioctlsocket`, `getsockopt`, `htons`, `htonl`, `__WSAFDIsSet` | WS2_32.DLL | `Sup/Services/SelfTest.cpp` — достаёт ли песочница до telnet CMD Injector на `127.0.0.1` и своих IP. Winsock есть в SDK, но его `ws2_32.lib` импортирует по ординалам, а `check_imports.py` проверяет имена |
 
 Правила:

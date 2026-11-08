@@ -1,0 +1,221 @@
+//
+// CallService.cpp
+//
+
+#include "pch.h"
+#include "Services\CallService.h"
+
+#include "Data\callview.h"
+#include "Services\Format.h"
+
+using namespace Sup::Services;
+
+using namespace Platform;
+using namespace Windows::System::Display;
+
+namespace wire = sup::wire;
+
+CallService::CallService(ControlClient &client, InProcCoreLink &link)
+	: _client(client), _link(link), _audio(link), _has(false), _acting(false), _hangupWanted(false),
+	  _displayOn(false), _next(0)
+{
+}
+
+void CallService::Start()
+{
+	_link.SetMediaSink(&_audio);
+	_client.SubscribeCall([this](const wire::CallState &s) { OnState(s); });
+}
+
+void CallService::Place(const std::string &jid)
+{
+	if (Live())
+	{
+		return;
+	}
+	_state = wire::CallState();
+	_state.jid = jid;
+	_state.phase = wire::CallPhase::Calling;
+	_has = true;
+	_acting = false;
+	_hangupWanted = false;
+	Apply();
+	Notify();
+	if (_showScreen)
+	{
+		_showScreen();
+	}
+	_client.StartCall(jid, [this, jid](const wire::Reply &r)
+	{
+		if (r.ok() || !_has || !_state.callId.empty() || _state.jid != jid)
+		{
+			return;
+		}
+		_state.phase = wire::CallPhase::Ended;  // the core refused it: no call to wait for
+		_state.reason = "start_failed";
+		Apply();
+		Notify();
+	});
+}
+
+void CallService::OnState(const wire::CallState &s)
+{
+	// The call hung up before its id came: ended in the core now; the screen
+	// already says so.
+	if (_hangupWanted && !s.incoming)
+	{
+		_hangupWanted = false;
+		if (s.phase != wire::CallPhase::Ended)
+		{
+			_client.EndCall(s.callId);
+		}
+		return;
+	}
+	// A call that is not ours while ours is live (the core keeps one): ignored.
+	if (Live() && !_state.callId.empty() && s.callId != _state.callId)
+	{
+		return;
+	}
+	_state = s;
+	_has = true;
+	_acting = false;
+	Apply();
+	Notify();
+	if (s.incoming && s.phase == wire::CallPhase::Ringing && _showScreen)
+	{
+		_showScreen();
+	}
+}
+
+void CallService::Apply()
+{
+	const sup::data::CallView v = sup::data::callView(_state, Format::NowMs());
+	if ((v.audio || v.ringback) && !_state.callId.empty())
+	{
+		if (!_audio.Running())
+		{
+			_audio.Start(_state.callId);
+			_audio.SetMuted(_state.muted);
+		}
+		_audio.SetRingback(v.ringback);
+	}
+	else if (_audio.Running())
+	{
+		_audio.Stop();
+	}
+	const bool keepOn = _state.phase != wire::CallPhase::Ended;
+	if (keepOn != _displayOn)
+	{
+		try
+		{
+			if (_display == nullptr)
+			{
+				_display = ref new DisplayRequest();
+			}
+			if (keepOn)
+			{
+				_display->RequestActive();
+			}
+			else
+			{
+				_display->RequestRelease();
+			}
+			_displayOn = keepOn;
+		}
+		catch (Exception^)
+		{
+			OutputDebugStringW(L"CallService: the display request failed\n");
+		}
+	}
+}
+
+void CallService::Answer()
+{
+	if (!Live() || _acting || _state.callId.empty())
+	{
+		return;
+	}
+	_acting = true;
+	_client.AcceptCall(_state.callId);
+	Notify();
+}
+
+void CallService::Decline()
+{
+	if (!Live() || _acting || _state.callId.empty())
+	{
+		return;
+	}
+	_acting = true;
+	_client.RejectCall(_state.callId);
+	Notify();
+}
+
+void CallService::Hangup()
+{
+	if (!Live() || _acting)
+	{
+		return;
+	}
+	if (_state.callId.empty())
+	{
+		// Dialled, no id yet: it ends here now and in the core when the id comes.
+		_hangupWanted = true;
+		_state.phase = wire::CallPhase::Ended;
+		_state.reason = "hangup";
+		Apply();
+		Notify();
+		return;
+	}
+	_acting = true;
+	_client.EndCall(_state.callId);
+	Notify();
+}
+
+void CallService::SetMuted(bool muted)
+{
+	if (!Live() || _state.callId.empty())
+	{
+		return;
+	}
+	_client.SetCallMuted(_state.callId, muted);
+	_audio.SetMuted(muted);
+}
+
+void CallService::ReplyWithText(const std::string &text)
+{
+	if (!Live())
+	{
+		return;
+	}
+	_client.SendText(_state.jid, text, 0);
+	Decline();
+}
+
+int CallService::Subscribe(std::function<void()> fn)
+{
+	_subscribers.push_back(std::make_pair(++_next, fn));
+	return _next;
+}
+
+void CallService::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _subscribers.size(); ++i)
+	{
+		if (_subscribers[i].first == id)
+		{
+			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
+}
+
+void CallService::Notify()
+{
+	// A copy: a subscriber may unsubscribe from inside.
+	std::vector<std::pair<int, std::function<void()> > > subscribers = _subscribers;
+	for (size_t i = 0; i < subscribers.size(); ++i)
+	{
+		subscribers[i].second();
+	}
+}

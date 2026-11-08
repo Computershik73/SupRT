@@ -51,6 +51,7 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 		}
 	});
 	host->_reader.start();
+	host->_calls.Start();
 	host->_chats.Start();
 	host->_contacts.Start();
 	host->_messages.Start();
@@ -86,6 +87,7 @@ AppHost::AppHost(CoreDispatcher^ dispatcher)
 	  _format(_localizer), _network(dispatcher), _link(dispatcher), _pipeLink(dispatcher),
 	  _background(_settings.Background()), _switching(false),
 	  _client(_switch),
+	  _calls(_client, _link),
 	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
 	  {
 		  // From the Reader's thread: CoreDispatcher is agile.
@@ -125,7 +127,8 @@ void AppHost::Resume()
 
 void AppHost::UseBackground(bool on, std::function<void(bool ok)> done)
 {
-	if (_switching || (!on && _pipeLink.DaemonConnected()))
+	// Not mid-call either: the call's audio posts to this process's core.
+	if (_switching || (!on && _pipeLink.DaemonConnected()) || _calls.Live())
 	{
 		done(false);
 		return;

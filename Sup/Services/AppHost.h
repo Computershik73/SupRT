@@ -19,6 +19,7 @@
 #pragma once
 
 #include "Data\reader.h"
+#include "Services\CallService.h"
 #include "Services\ControlClient.h"
 #include "Services\Format.h"
 #include "Services\InProcCoreLink.h"
@@ -57,6 +58,7 @@ namespace Sup
 			// Calls work only with the core in this process (voip spec §3.7) and
 			// once it has answered Hello.
 			bool CallsAvailable() const { return !_background && _client.IsReady(); }
+			Services::CallService &Calls() { return _calls; }
 			// ApplicationData's LocalFolder (LocalState), UTF-8: the core's files
 			// are under it (Data/rows localFileUri).
 			const std::string &LocalFolder() const { return _localFolder; }
@@ -98,6 +100,7 @@ namespace Sup
 			bool _background;
 			bool _switching;        // UseBackground is closing one core and opening the other
 			ControlClient _client;  // after _switch: it registers itself as the link's sink
+			CallService _calls;     // after _client and _link: it serves them
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;

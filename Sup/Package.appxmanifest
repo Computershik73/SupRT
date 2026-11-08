@@ -46,5 +46,7 @@
     <Capability Name="videosLibrary" />
     <!-- The phone's address book: the main page's "all" tab (spec UI §5.2). -->
     <m3:Capability Name="contacts" />
+    <!-- Calls (voip plan V2): the microphone for a call's audio. -->
+    <DeviceCapability Name="microphone" />
   </Capabilities>
 </Package>
