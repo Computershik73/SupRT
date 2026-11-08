@@ -34,7 +34,8 @@ wire::Reply failure(wire::ErrorCode code, const std::string &text)
 }  // namespace
 
 Calls::Calls(store::Writer &writer, ops::Lane &lane, std::function<std::shared_ptr<Socket>()> socket, Hooks hooks)
-    : writer_(writer), lane_(lane), socket_(std::move(socket)), hooks_(std::move(hooks))
+    : writer_(writer), lane_(lane), socket_(std::move(socket)), hooks_(std::move(hooks)),
+      book_(static_cast<bool>(hooks_.media))
 {
 }
 
@@ -83,18 +84,6 @@ void Calls::onCallUpdate(const wa::CallUpdate &u)
             if (s.state && e.status == "offer") from_[e.id] = e.from;  // a new ringing call
         }
         if (s.state && e.status == "offer") wireMedia(e.id);
-        if (s.reject) {
-            const std::string id = e.id, from = e.from;
-            lane_.post([this, id, from] {
-                if (std::shared_ptr<Socket> sock = socket_()) {
-                    try {
-                        sock->rejectCall(id, from);
-                    } catch (const std::exception &ex) {
-                        SUP_WARN("call") << "busy reject" << id.c_str() << ex.what();
-                    }
-                }
-            });
-        }
         apply(s, e.id);
     }
 }
@@ -139,6 +128,16 @@ void Calls::onKeyframeRequest(const wa::voip::CallKeyframeRequest &k)
     if (hooks_.media) hooks_.media(SUP_MEDIA_KEYFRAME, k.callId, nullptr, 0, 0);
 }
 
+void Calls::onClose()
+{
+    std::vector<Step> steps;
+    {
+        std::lock_guard<std::mutex> lk(m_);
+        steps = book_.closeAll("connection_closed", nowMs());
+    }
+    for (const Step &s : steps) apply(s, s.record ? s.record->waId : std::string());
+}
+
 // Publishes the snapshot, writes the row, and forgets an ended call.
 void Calls::apply(const Step &s, const std::string &callId)
 {
@@ -146,10 +145,8 @@ void Calls::apply(const Step &s, const std::string &callId)
         store::CallRecord r = *s.record;
         writer_.post([r](store::Txn &t) { store::recordCall(t, r); });
     }
-    if (s.state) {
-        if (s.state->phase == wire::CallPhase::Ended) forget(callId);
-        if (hooks_.state) hooks_.state(*s.state);
-    }
+    if (s.record) forget(callId);  // a row is written once, when the call is over
+    if (s.state && hooks_.state) hooks_.state(*s.state);
 }
 
 void Calls::forget(const std::string &callId)

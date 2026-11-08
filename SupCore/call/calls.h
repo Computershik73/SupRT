@@ -16,7 +16,9 @@
 //
 // Calls are on only when the host gave a media callback (hooks.media): supd
 // gives none, and then baileys handles <call> as Baileys does - CallUpdates
-// only, which still feed the call log (missed calls while the app is away).
+// only, which still feed the call log (missed calls while the app is away) -
+// and nothing is published: a UI on supd's pipe could not answer a call.
+// Nothing is rejected on its own (callbook.h says why).
 //
 // The media of a call is wired when the book first knows the call (an offer, or
 // offerCall's id): the app's captured audio goes into a short ring the call's
@@ -72,6 +74,7 @@ public:
     void onPeerMuted(const wa::voip::CallPeerMuted &m);
     void onVideoState(const wa::voip::CallVideoState &v);
     void onKeyframeRequest(const wa::voip::CallKeyframeRequest &k);
+    void onClose();  // the connection is gone: every call ends (session thread)
 
     // Commands (dispatch thread): the work and the reply happen on the lane.
     // No socket: NotConnected; a baileys refusal (WaError): Failed with its text.

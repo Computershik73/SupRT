@@ -42,19 +42,15 @@ Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, in
             s.record = missed(e, peerJid, nowMs);
             return s;
         }
-        if (!calls_.empty()) {  // busy
-            s.record = missed(e, peerJid, nowMs);
-            s.reject = true;
-            return s;
-        }
         Entry en;
+        en.silent = !ring_ || !live().empty();
         en.state.callId = e.id;
         en.state.jid = peerJid;
         en.state.incoming = true;
         en.state.video = e.isVideo.value_or(false);
         en.state.phase = wire::CallPhase::Ringing;
         en.ts = e.dateMs ? e.dateMs : nowMs;
-        s.state = en.state;
+        if (!en.silent) s.state = en.state;
         calls_.emplace(e.id, en);
         return s;
     }
@@ -65,6 +61,7 @@ Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, in
 
 Step CallBook::onStarted(const std::string &callId, const std::string &peerJid, bool video, int64_t nowMs)
 {
+    auto early = endedEarly_.find(callId);
     Entry en;
     en.state.callId = callId;
     en.state.jid = peerJid;
@@ -72,6 +69,12 @@ Step CallBook::onStarted(const std::string &callId, const std::string &peerJid, 
     en.state.sendingVideo = video;
     en.state.phase = wire::CallPhase::Calling;
     en.ts = nowMs;
+    if (early != endedEarly_.end()) {
+        const std::string reason = early->second;
+        endedEarly_.erase(early);
+        ended_.erase(callId);
+        return end(calls_.emplace(callId, en).first, reason, nowMs);
+    }
     calls_[callId] = en;
     Step s;
     s.state = en.state;
@@ -82,9 +85,17 @@ Step CallBook::onPhase(const std::string &callId, wa::voip::CallPhase phase, con
                        int64_t nowMs)
 {
     auto it = calls_.find(callId);
-    if (it == calls_.end()) return Step();
+    if (it == calls_.end()) {
+        // Ours, before offerCall returned the id (onStarted logs it), or a stray.
+        if (phase == wa::voip::CallPhase::Ended && !ended_.count(callId)) {
+            ended_.insert(callId);
+            endedEarly_[callId] = reason;
+        }
+        return Step();
+    }
     if (phase == wa::voip::CallPhase::Ended) return end(it, reason, nowMs);
     wire::CallState &st = it->second.state;
+    const bool silent = it->second.silent;
     switch (phase) {
     case wa::voip::CallPhase::Calling: st.phase = wire::CallPhase::Calling; break;
     case wa::voip::CallPhase::Ringing: st.phase = wire::CallPhase::Ringing; break;
@@ -95,7 +106,7 @@ Step CallBook::onPhase(const std::string &callId, wa::voip::CallPhase phase, con
         break;
     }
     Step s;
-    s.state = st;
+    if (!silent) s.state = st;
     return s;
 }
 
@@ -122,7 +133,7 @@ Step CallBook::end(std::map<std::string, Entry>::iterator it, const std::string 
         r.result = en.localEnd ? db::CallResult::Cancelled : unanswered(reason);
     }
     Step s;
-    s.state = en.state;
+    if (!en.silent) s.state = en.state;
     s.record = r;
     return s;
 }
@@ -133,7 +144,7 @@ Step CallBook::onPeerMuted(const std::string &callId, bool muted)
     if (it == calls_.end()) return Step();
     it->second.state.peerMuted = muted;
     Step s;
-    s.state = it->second.state;
+    if (!it->second.silent) s.state = it->second.state;
     return s;
 }
 
@@ -146,7 +157,7 @@ Step CallBook::onVideo(const std::string &callId, const wa::voip::VideoState &v)
     st.upgradeRequested = v.upgradeRequested;
     st.peerOrientation = static_cast<uint8_t>(v.orientation & 3);
     Step s;
-    s.state = st;
+    if (!it->second.silent) s.state = st;
     return s;
 }
 
@@ -165,14 +176,22 @@ Step CallBook::onLocal(const std::string &callId, Local what)
     case Local::VideoOff: en.state.sendingVideo = false; break;
     }
     Step s;
-    s.state = en.state;
+    if (!en.silent) s.state = en.state;
     return s;
 }
 
 std::vector<wire::CallState> CallBook::live() const
 {
     std::vector<wire::CallState> out;
-    for (const auto &kv : calls_) out.push_back(kv.second.state);
+    for (const auto &kv : calls_)
+        if (!kv.second.silent) out.push_back(kv.second.state);
+    return out;
+}
+
+std::vector<Step> CallBook::closeAll(const std::string &reason, int64_t nowMs)
+{
+    std::vector<Step> out;
+    while (!calls_.empty()) out.push_back(end(calls_.begin(), reason, nowMs));
     return out;
 }
 

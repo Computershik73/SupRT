@@ -61,7 +61,6 @@ TEST(CallBook, IncomingOfferRings)
     EXPECT_TRUE(s.state->video);
     EXPECT_EQ(s.state->phase, wire::CallPhase::Ringing);
     EXPECT_FALSE(s.record);
-    EXPECT_FALSE(s.reject);
 }
 
 TEST(CallBook, OfflineOfferOnlyLogsMissed)
@@ -100,19 +99,67 @@ TEST(CallBook, RepeatedOfferIsIgnored)
     Step s = b.onUpdate(offer("C1"), kPeer, 1100);
     EXPECT_FALSE(s.state);
     EXPECT_FALSE(s.record);
-    EXPECT_FALSE(s.reject);
 }
 
-TEST(CallBook, SecondCallWhileLiveIsRejected)
+// A linked device that rejected would decline the call on every device of the
+// account: a second call rings nowhere here and is only logged.
+TEST(CallBook, SecondCallWhileLiveRingsSilently)
 {
     CallBook b;
     b.onUpdate(offer("C1"), kPeer, 1000);
     Step s = b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1100);
-    EXPECT_TRUE(s.reject);
     EXPECT_FALSE(s.state);
+    EXPECT_FALSE(s.record);
+    Step t = b.onUpdate(event("C2", "terminate"), "79002222222@s.whatsapp.net", 1200);
+    EXPECT_FALSE(t.state);
+    ASSERT_TRUE(t.record);
+    EXPECT_EQ(t.record->waId, "C2");
+    EXPECT_EQ(t.record->result, db::CallResult::Missed);
+    ASSERT_EQ(b.live().size(), size_t(1));
+    EXPECT_EQ(b.live()[0].callId, "C1");
+}
+
+// Calls off (supd): nothing rings or is published, the log is still kept.
+TEST(CallBook, NotRingingBookOnlyLogs)
+{
+    CallBook b(false);
+    Step s = b.onUpdate(offer("C1"), kPeer, 1000);
+    EXPECT_FALSE(s.state);
+    EXPECT_TRUE(b.live().empty());
+    Step t = b.onUpdate(event("C1", "timeout"), kPeer, 2000);
+    EXPECT_FALSE(t.state);
+    ASSERT_TRUE(t.record);
+    EXPECT_EQ(t.record->result, db::CallResult::Missed);
+}
+
+// The connection went without a terminate: no call stays live for ever.
+TEST(CallBook, ClosingEndsEveryCall)
+{
+    CallBook b;
+    b.onUpdate(offer("C1"), kPeer, 1000);
+    b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1100);
+    std::vector<Step> steps = b.closeAll("connection_closed", 2000);
+    ASSERT_EQ(steps.size(), size_t(2));
+    for (const Step &s : steps) {
+        ASSERT_TRUE(s.record);
+        EXPECT_EQ(s.record->result, db::CallResult::Missed);
+    }
+    EXPECT_TRUE(b.live().empty());
+    EXPECT_TRUE(b.closeAll("connection_closed", 3000).empty());
+}
+
+// offerCall's id can end before offerCall returns it: the call is not live.
+TEST(CallBook, StartedAfterItsEndIsNotLive)
+{
+    CallBook b;
+    Step early = b.onPhase("C9", wa::voip::CallPhase::Ended, "send_failed", 900);
+    EXPECT_FALSE(early.state || early.record);
+    Step s = b.onStarted("C9", kPeer, false, 1000);
+    ASSERT_TRUE(s.state);
+    EXPECT_EQ(s.state->phase, wire::CallPhase::Ended);
     ASSERT_TRUE(s.record);
-    EXPECT_EQ(s.record->waId, "C2");
-    EXPECT_EQ(s.record->result, db::CallResult::Missed);
+    EXPECT_EQ(s.record->result, db::CallResult::Failed);
+    EXPECT_TRUE(b.live().empty());
 }
 
 TEST(CallBook, AnsweredIncomingHasDuration)
@@ -213,9 +260,9 @@ TEST(CallBook, EventsAfterEndedAreIgnored)
     Step a = b.onPhase("C1", wa::voip::CallPhase::Active, "", 1000);
     Step m = b.onPeerMuted("C1", true);
     Step t = b.onUpdate(event("C1", "terminate"), kPeer, 1100);
-    EXPECT_FALSE(a.state || a.record || a.reject);
-    EXPECT_FALSE(m.state || m.record || m.reject);
-    EXPECT_FALSE(t.state || t.record || t.reject);
+    EXPECT_FALSE(a.state || a.record);
+    EXPECT_FALSE(m.state || m.record);
+    EXPECT_FALSE(t.state || t.record);
 }
 
 TEST(CallBook, PeerMutedAndVideoUpdateSnapshot)
@@ -251,7 +298,7 @@ TEST(CallBook, LiveListsOpenCalls)
 {
     CallBook b;
     b.onUpdate(offer("C1"), kPeer, 1000);
-    b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1100);  // busy: rejected
+    b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1100);  // busy: silent
     ASSERT_EQ(b.live().size(), size_t(1));
     EXPECT_EQ(b.live()[0].callId, "C1");
 }
@@ -461,4 +508,27 @@ TEST(Calls, KeyframeRequestGoesToTheApp)
     k.callId = "C1";
     f.calls->onKeyframeRequest(k);
     EXPECT_EQ(f.media.load(), 1);
+}
+
+// supd: no snapshot reaches the pipe's UI, the missed call is logged.
+TEST(Calls, DisabledCallsPublishNothing)
+{
+    CallsFixture f(false);
+    f.calls->onCallUpdate(update(offer("C1")));
+    f.calls->onCallUpdate(update(event("C1", "terminate")));
+    EXPECT_TRUE(f.calls->live().empty());
+    {
+        std::lock_guard<std::mutex> lk(f.m);
+        EXPECT_TRUE(f.states.empty());
+    }
+    EXPECT_EQ(f.rows("SELECT count(*) FROM calls WHERE wa_id = 'C1' AND result = 0"), int64_t(1));
+}
+
+TEST(Calls, CloseEndsLiveCalls)
+{
+    CallsFixture f;
+    f.calls->onCallUpdate(update(offer("C1")));
+    f.calls->onClose();
+    EXPECT_TRUE(f.calls->live().empty());
+    EXPECT_EQ(f.rows("SELECT count(*) FROM calls WHERE wa_id = 'C1' AND result = 0"), int64_t(1));
 }

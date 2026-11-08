@@ -13,9 +13,15 @@
 // re-sent offer of a call that is over does nothing (no second row, no ring).
 //
 // Rules: an offer sent while Sup was closed (offline) and a group offer never
-// ring, they are logged Missed; an offer while a call is live is rejected
-// (busy) and logged Missed; with calls disabled (supd) only CallUpdates come,
-// so terminate / timeout / reject end a call as the engine's Ended would.
+// ring, they are logged Missed. Nothing is ever rejected on its own: a linked
+// device's reject declines the call on every device of the account (the
+// user's phone too). So a second offer while a call is live, and every offer
+// when calls are off (supd: a book that does not ring), is tracked silently -
+// no snapshot, not live - and only logged when it ends. With calls off only
+// CallUpdates come, so terminate / timeout / reject end a call as the engine's
+// Ended would; a connection that goes without them ends every call
+// (closeAll). An outgoing call's Ended can come before offerCall returns its
+// id: onStarted then logs it at once and it is never live.
 
 #include <cstdint>
 #include <map>
@@ -34,7 +40,6 @@ namespace sup::call {
 struct Step {
     std::optional<wire::CallState> state;     // publish
     std::optional<store::CallRecord> record;  // write
-    bool reject = false;                      // reject this offer at once (busy)
 };
 
 // What the user did, as far as the log and the snapshot care.
@@ -42,6 +47,8 @@ enum class Local { Accept, Reject, End, Mute, Unmute, VideoOn, VideoOff };
 
 class CallBook {
 public:
+    // ring: calls are on (the app takes their media); off, nothing is published.
+    explicit CallBook(bool ring = true) : ring_(ring) {}
     // peerJid: callerPn as a PN-JID when present, else e.from.
     Step onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs);
     Step onStarted(const std::string &callId, const std::string &peerJid, bool video, int64_t nowMs);
@@ -49,19 +56,23 @@ public:
     Step onPeerMuted(const std::string &callId, bool muted);
     Step onVideo(const std::string &callId, const wa::voip::VideoState &v);
     Step onLocal(const std::string &callId, Local what);
-    std::vector<wire::CallState> live() const;  // for a late Hello and for Suspend
+    std::vector<wire::CallState> live() const;  // the ringing / talking call (not the silent ones)
+    std::vector<Step> closeAll(const std::string &reason, int64_t nowMs);  // the connection is gone
 
 private:
     struct Entry {
         wire::CallState state;
         int64_t ts = 0;  // the offer's date / our start, ms
         bool localReject = false, localEnd = false;
+        bool silent = false;  // never published: calls off, or a second call
     };
     Step end(std::map<std::string, Entry>::iterator it, const std::string &reason, int64_t nowMs);
     store::CallRecord missed(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs);
 
+    bool ring_;
     std::map<std::string, Entry> calls_;
     std::set<std::string> ended_;
+    std::map<std::string, std::string> endedEarly_;  // Ended before onStarted knew the id: its reason
 };
 
 }  // namespace sup::call

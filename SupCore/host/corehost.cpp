@@ -211,7 +211,10 @@ bool CoreHost::start(std::string *error)
         calls->attach(sock);
     };
     opts.onOpen = [m] { m->onOpen(); };
-    opts.onClose = [m] { m->onClose(); };
+    opts.onClose = [m, calls] {
+        m->onClose();
+        calls->onClose();
+    };
     opts.onWiped = [m] { m->onWiped(); };  // SupRT: no notifications to clear
     // SupRT: the app says Hello the moment sup_core_open returns, which can be
     // before the session's first report reaches this thread (Sup's UI connected
