@@ -85,13 +85,15 @@ struct CallAudio::Session
 	std::atomic<bool> stop;
 	std::atomic<bool> muted;
 	std::atomic<bool> ringback;
+	std::atomic<bool> speaker;    // the render stream plays as media (the loudspeaker), not as a call
+	std::atomic<int> renderGen;   // a render thread of an older generation stops: a reopened stream took over
 	HANDLE wake;  // manual reset: set once, on Stop, to wake both device threads
 	std::mutex lock;  // threads, playback
 	std::vector<std::thread> threads;
 	std::deque<std::vector<int16_t> > playback;  // the peer's frames for the earpiece
 
 	Session(const std::string &id, InProcCoreLink *l)
-		: callId(id), link(l), stop(false), muted(false), ringback(false),
+		: callId(id), link(l), stop(false), muted(false), ringback(false), speaker(false), renderGen(0),
 		  wake(CreateEventEx(nullptr, nullptr, CREATE_EVENT_MANUAL_RESET, EVENT_ALL_ACCESS))
 	{
 	}
@@ -111,13 +113,15 @@ namespace
 	// One device's loop, on its own thread, until Stop: the microphone to the
 	// core in 16 kHz frames, or the core's frames (or the ringback) to the
 	// earpiece at the device's rate.
-	void RunDevice(std::shared_ptr<Session> s, ComPtr<IAudioClient2> client, bool capture)
+	void RunDevice(std::shared_ptr<Session> s, ComPtr<IAudioClient2> client, bool capture, int gen, bool media)
 	{
 		CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 		AudioClientProperties props = {};
 		props.cbSize = sizeof props;
 		props.bIsOffload = FALSE;
-		props.eCategory = AudioCategory_Communications;
+		// The loudspeaker without AudioRoutingManager (probe P2: not for this
+		// app): the call's sound played as media, which the phone sends there.
+		props.eCategory = media ? AudioCategory_ForegroundOnlyMedia : AudioCategory_Communications;
 		HRESULT hr = client->SetClientProperties(&props);
 		if (FAILED(hr))
 		{
@@ -167,10 +171,10 @@ namespace
 		std::vector<float> mono;
 		int16_t frame[kFrame];
 		HANDLE waits[2] = { s->wake, ready };
-		while (SUCCEEDED(hr) && !s->stop)
+		while (SUCCEEDED(hr) && !s->stop && (capture || s->renderGen == gen))
 		{
 			WaitForMultipleObjectsEx(2, waits, FALSE, 200, FALSE);
-			if (s->stop)
+			if (s->stop || (!capture && s->renderGen != gen))
 			{
 				break;
 			}
@@ -292,6 +296,46 @@ CallAudio::~CallAudio()
 	Stop();
 }
 
+namespace
+{
+	// Opens one device for the session and runs it on its own thread once
+	// activated; the render stream as the call (earpiece) or as media (speaker).
+	void OpenDevice(std::shared_ptr<Session> s, bool capture)
+	{
+		const bool media = !capture && s->speaker;
+		const int gen = s->renderGen;
+		String^ id;
+		try
+		{
+			id = capture ? MediaDevice::GetDefaultAudioCaptureId(AudioDeviceRole::Communications)
+				: MediaDevice::GetDefaultAudioRenderId(media ? AudioDeviceRole::Default : AudioDeviceRole::Communications);
+		}
+		catch (Exception^ e)
+		{
+			Log(capture ? "no capture device" : "no render device", e->HResult);
+			return;
+		}
+		if (id == nullptr || id->IsEmpty())
+		{
+			Log(capture ? "no capture device" : "no render device", E_FAIL);
+			return;
+		}
+		Activate(id, [s, capture, gen, media](ComPtr<IAudioClient2> client, HRESULT hr)
+		{
+			if (!client)
+			{
+				Log(capture ? "capture: not activated" : "render: not activated", hr);
+				return;
+			}
+			std::lock_guard<std::mutex> hold(s->lock);
+			if (!s->stop && (capture || s->renderGen == gen))
+			{
+				s->threads.push_back(std::thread(RunDevice, s, client, capture, gen, media));
+			}
+		});
+	}
+}
+
 void CallAudio::Start(const std::string &callId)
 {
 	Stop();
@@ -301,39 +345,8 @@ void CallAudio::Start(const std::string &callId)
 		std::lock_guard<std::mutex> hold(_mediaLock);
 		_media = s;
 	}
-	for (int capture = 0; capture < 2; ++capture)
-	{
-		String^ id;
-		try
-		{
-			id = capture ? MediaDevice::GetDefaultAudioCaptureId(AudioDeviceRole::Communications)
-				: MediaDevice::GetDefaultAudioRenderId(AudioDeviceRole::Communications);
-		}
-		catch (Exception^ e)
-		{
-			Log(capture ? "no capture device" : "no render device", e->HResult);
-			continue;
-		}
-		if (id == nullptr || id->IsEmpty())
-		{
-			Log(capture ? "no capture device" : "no render device", E_FAIL);
-			continue;
-		}
-		const bool isCapture = capture != 0;
-		Activate(id, [s, isCapture](ComPtr<IAudioClient2> client, HRESULT hr)
-		{
-			if (!client)
-			{
-				Log(isCapture ? "capture: not activated" : "render: not activated", hr);
-				return;
-			}
-			std::lock_guard<std::mutex> hold(s->lock);
-			if (!s->stop)
-			{
-				s->threads.push_back(std::thread(RunDevice, s, client, isCapture));
-			}
-		});
-	}
+	OpenDevice(s, true);
+	OpenDevice(s, false);
 }
 
 void CallAudio::Stop()
@@ -382,16 +395,7 @@ void CallAudio::SetRingback(bool on)
 
 bool CallAudio::SpeakerAvailable() const
 {
-	try
-	{
-		AvailableAudioRoutingEndpoints endpoints = AudioRoutingManager::GetDefault()->AvailableAudioEndpoints;
-		return (endpoints & AvailableAudioRoutingEndpoints::Speakerphone) == AvailableAudioRoutingEndpoints::Speakerphone;
-	}
-	catch (Exception^ e)
-	{
-		Log("no audio routing", e->HResult);  // probe P2
-		return false;
-	}
+	return true;  // AudioRoutingManager, or the render stream reopened as media (SetSpeaker)
 }
 
 bool CallAudio::SetSpeaker(bool on)
@@ -403,9 +407,17 @@ bool CallAudio::SetSpeaker(bool on)
 	}
 	catch (Exception^ e)
 	{
-		Log("speaker not switched", e->HResult);
+		Log("no audio routing, the speaker by a media stream", e->HResult);  // probe P2 on a Lumia 930
+	}
+	std::shared_ptr<Session> s = _session;
+	if (!s)
+	{
 		return false;
 	}
+	s->speaker = on;
+	++s->renderGen;  // the running render thread sees it and stops
+	OpenDevice(s, false);
+	return true;
 }
 
 void CallAudio::OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len, unsigned arg)

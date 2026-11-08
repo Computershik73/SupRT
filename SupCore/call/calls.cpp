@@ -77,6 +77,8 @@ std::string Calls::peerOf(const wa::WACallEvent &e) const
 void Calls::onCallUpdate(const wa::CallUpdate &u)
 {
     for (const wa::WACallEvent &e : u.calls) {
+        SUP_LOG("call") << "update" << e.id.c_str() << e.status.c_str() << "from" << e.from.c_str()
+                        << (e.offline ? "offline" : "");
         // The engine sees a <call> before its CallUpdate goes out, and refuses
         // the offer-shaped notice of a call that ended or was answered
         // elsewhere: what it does not know (callInfo throws) is not ringing.
@@ -106,7 +108,7 @@ void Calls::onStateChanged(const wa::voip::CallStateChanged &c)
         std::lock_guard<std::mutex> lk(m_);
         s = book_.onPhase(c.callId, c.phase, c.reason, nowMs());
     }
-    if (c.phase == wa::voip::CallPhase::Ended) SUP_LOG("call") << "ended" << c.callId.c_str() << c.reason.c_str();
+    SUP_LOG("call") << "phase" << c.callId.c_str() << static_cast<int>(c.phase) << c.reason.c_str();
     apply(s, c.callId);
 }
 

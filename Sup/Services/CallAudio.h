@@ -17,6 +17,12 @@
 // threads share lives in a Session that each holds, so a late completion or a
 // late frame after Stop finds a stopped session, never a dead object.
 //
+// The speaker: AudioRoutingManager where the phone lets the app use it; on a
+// Lumia 930 it does not (probe P2: VoIP apps only), so the render stream is
+// reopened as media (AudioCategory_ForegroundOnlyMedia), which the phone plays
+// on the loudspeaker - without the call path's echo cancelling. Each reopened
+// stream is a new generation; the older render thread sees it and stops.
+//
 // A device that cannot be opened is logged and skipped: the call is not
 // ended for it (the peer still hears us without our speaker, and so on).
 //
@@ -46,9 +52,9 @@ namespace Sup
 			bool Running() const { return _session != nullptr; }
 			void SetMuted(bool muted);    // the microphone sends silence
 			void SetRingback(bool on);    // the earpiece plays the ringback instead of the peer
-			// The phone lets this app pick earpiece or speaker (probe P2).
+			// Always: AudioRoutingManager, or the render stream reopened as media.
 			bool SpeakerAvailable() const;
-			bool SetSpeaker(bool on);     // false: not allowed, or it failed
+			bool SetSpeaker(bool on);     // false: no call's audio running
 
 			// The core's media thread: an AUDIO frame for the earpiece.
 			virtual void OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len,
