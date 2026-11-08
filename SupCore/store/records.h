@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "db/types.h"
+
 namespace sup::store {
 
 class Txn;
@@ -117,6 +119,18 @@ void setStatus(Txn &t, const std::string &chat, const std::string &waId, int sta
 void clearUnread(Txn &t, const std::string &chat);
 void setReadUpTo(Txn &t, const std::string &chat, int64_t ts);
 void mergeLid(Txn &t, const std::string &lidJid, const std::string &pnJid);
+// One row of the call log (voip spec §3.5).
+struct CallRecord {
+    std::string waId;      // WhatsApp's call id
+    std::string peerJid;   // PN-JID, or the LID when no number is known
+    bool fromMe = false, video = false, group = false;
+    int64_t ts = 0;        // ms: the offer / the start
+    int64_t duration = 0;  // s, Answered only
+    db::CallResult result = db::CallResult::Missed;
+};
+// Upsert by wa_id (the end rewrites duration and result, never the start); a LID
+// sup.db knows as a number's goes to that number's chat. Touches the chat.
+void recordCall(Txn &t, const CallRecord &r);
 // A favorite sticker from the phone (app state): stored, or gone.
 struct StickerRec {
     std::string key;                     // its hash (the mutation's index)

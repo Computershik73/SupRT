@@ -476,3 +476,64 @@ TEST(Records, chatDeleteAndWipe)
     ASSERT_EQ(f.one("SELECT value FROM meta WHERE key = 'epoch'"), int64_t(1));
 }
 
+
+namespace {
+
+store::CallRecord call(const std::string &id, const std::string &peer, db::CallResult result, int64_t duration = 0)
+{
+    store::CallRecord r;
+    r.waId = id;
+    r.peerJid = peer;
+    r.ts = 1000;
+    r.duration = duration;
+    r.result = result;
+    return r;
+}
+
+} // namespace
+
+// One row per WhatsApp call id: its end rewrites the result, not the start.
+TEST(Records, recordCallUpserts)
+{
+    Fixture f;
+    f.tx([](store::Txn &t) { store::recordCall(t, call("C1", A, db::CallResult::Missed)); });
+    f.tx([](store::Txn &t) {
+        store::CallRecord r = call("C1", A, db::CallResult::Answered, 42);
+        r.ts = 5000;
+        store::recordCall(t, r);
+    });
+    ASSERT_EQ(f.one("SELECT count(*) FROM calls"), int64_t(1));
+    ASSERT_EQ(f.one("SELECT result FROM calls"), int64_t(1));
+    ASSERT_EQ(f.one("SELECT duration FROM calls"), int64_t(42));
+    ASSERT_EQ(f.one("SELECT ts FROM calls"), int64_t(1000));
+    ASSERT_EQ(f.one("SELECT seq FROM calls"), f.seq);
+    ASSERT_EQ(f.one("SELECT c.jid = '79001111111@s.whatsapp.net' FROM calls l JOIN chats c ON c.id = l.chat"), int64_t(1));
+}
+
+// A caller known only by LID, whose number sup.db already has, lands in the number's chat.
+TEST(Records, recordCallResolvesKnownLid)
+{
+    Fixture f;
+    f.tx([](store::Txn &t) {
+        t.db().prepare("INSERT INTO contacts (jid, lid) VALUES (?1, '123@lid')").bind(1, std::string(A)).exec();
+        store::recordCall(t, call("C1", "123@lid", db::CallResult::Missed));
+    });
+    ASSERT_EQ(f.one("SELECT count(*) FROM chats WHERE jid = '123@lid'"), int64_t(0));
+    ASSERT_EQ(f.text("SELECT c.jid FROM calls l JOIN chats c ON c.id = l.chat"), std::string(A));
+}
+
+TEST(Records, mergeLidMovesCalls)
+{
+    Fixture f;
+    f.tx([](store::Txn &t) { store::recordCall(t, call("C1", "555@lid", db::CallResult::Missed)); });
+    f.tx([](store::Txn &t) { store::mergeLid(t, "555@lid", B); });
+    ASSERT_EQ(f.text("SELECT c.jid FROM calls l JOIN chats c ON c.id = l.chat"), std::string(B));
+}
+
+TEST(Records, wipeClearsCalls)
+{
+    Fixture f;
+    f.tx([](store::Txn &t) { store::recordCall(t, call("C1", A, db::CallResult::Missed)); });
+    f.tx([](store::Txn &t) { store::wipe(t); });
+    ASSERT_EQ(f.one("SELECT count(*) FROM calls"), int64_t(0));
+}

@@ -431,6 +431,7 @@ void mergeLid(Txn &t, const std::string &lidJid, const std::string &pnJid)
     t.db().prepare("DELETE FROM message_raw WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, lidId).exec();
     t.db().prepare("DELETE FROM media WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, lidId).exec();
     t.db().prepare("DELETE FROM messages WHERE chat = ?1").bind(1, lidId).exec();
+    t.db().prepare("UPDATE calls SET chat = ?2, seq = ?3 WHERE chat = ?1").bind(1, lidId).bind(2, pnId).bind(3, t.seq()).exec();
     t.db().prepare("DELETE FROM chats WHERE id = ?1").bind(1, lidId).exec();
     t.db().prepare("UPDATE chats SET unread = MAX(unread, 0) + ?2, seq = ?3,"
                    " (last_msg, last_ts) = (SELECT id, ts FROM messages WHERE chat = ?1 ORDER BY ts DESC, id DESC"
@@ -533,9 +534,29 @@ void setStickerFile(Txn &t, const std::string &key, int state, const std::string
     s.bind(1, key).bind(2, int64_t(state)).bind(3, path).exec();
 }
 
+void recordCall(Txn &t, const CallRecord &r)
+{
+    std::string jid = r.peerJid;
+    if (jid.size() > 4 && jid.compare(jid.size() - 4, 4, "@lid") == 0) {
+        db::Stmt pn = t.db().prepare("SELECT jid FROM contacts WHERE lid = ?1");
+        pn.bind(1, jid);
+        if (pn.step()) jid = pn.text(0);
+    }
+    Ctx c(t);
+    const int64_t chat = c.chat(jid);
+    t.db().prepare("INSERT INTO calls (wa_id, chat, from_me, video, grp, ts, duration, result, seq)"
+                   " VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"
+                   " ON CONFLICT (wa_id) DO UPDATE SET duration = excluded.duration, result = excluded.result,"
+                   " seq = excluded.seq")
+        .bind(1, r.waId).bind(2, chat).bind(3, int64_t(r.fromMe)).bind(4, int64_t(r.video)).bind(5, int64_t(r.group))
+        .bind(6, r.ts).bind(7, r.duration).bind(8, int64_t(static_cast<int>(r.result))).bind(9, t.seq())
+        .exec();
+    t.touchChat(chat);
+}
+
 void wipe(Txn &t)
 {
-    t.db().exec("DELETE FROM stickers; DELETE FROM message_raw; DELETE FROM media; DELETE FROM reactions; DELETE FROM receipts;"
+    t.db().exec("DELETE FROM calls; DELETE FROM stickers; DELETE FROM message_raw; DELETE FROM media; DELETE FROM reactions; DELETE FROM receipts;"
                 " DELETE FROM messages; DELETE FROM members;"
                 " DELETE FROM contacts; DELETE FROM chats;"
                 " UPDATE meta SET value = value + 1 WHERE key = 'epoch';");

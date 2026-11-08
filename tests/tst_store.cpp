@@ -65,7 +65,7 @@ TEST(Store, migratesFreshDatabase)
     db::Db db(path, db::Mode::Writer);
     ASSERT_EQ(db.userVersion(), db::kSchemaVersion);
     ASSERT_EQ(count(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'messages_fts%'"),
-             int64_t(10));  // 7 + reactions, receipts (v4) + stickers (v8)
+             int64_t(11));  // 7 + reactions, receipts (v4) + stickers (v8) + calls (SupRT v2)
     ASSERT_EQ(count(db, "SELECT value FROM meta WHERE key = 'seq'"), int64_t(0));
     db::Stmt mode = db.prepare("PRAGMA journal_mode");
     ASSERT_TRUE(mode.step());
@@ -143,6 +143,57 @@ TEST(Store, stickers)
 // Older development databases are refused. SupRT: version 1 is the first, so
 // no older number but a fresh 0 exists; what is left to refuse is a database
 // numbered the other way - Sup's own v9 sup.db, copied from an N9.
+// SupRT v1 -> v2 adds the call log and keeps what is there: phones and the
+// emulator's saved sign-in carry v1 databases.
+TEST(Store, migratesV1ToV2KeepingData)
+{
+    TempDir dir;
+    const std::string path = dir.file("sup.db");
+    migrated(path);
+    {
+        db::Db db(path, db::Mode::Writer);  // made back into a v1 database
+        db.exec("DROP TABLE calls; INSERT INTO chats (jid) VALUES ('79001111111@s.whatsapp.net');");
+        db.setUserVersion(1);
+    }
+    migrated(path);
+    db::Db db(path, db::Mode::Writer);
+    ASSERT_EQ(db.userVersion(), 2);
+    ASSERT_EQ(count(db, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'calls'"), int64_t(1));
+    ASSERT_EQ(count(db, "SELECT count(*) FROM chats"), int64_t(1));
+}
+
+TEST(Store, freshHasCalls)
+{
+    TempDir dir;
+    const std::string path = dir.file("sup.db");
+    migrated(path);
+    db::Db db(path, db::Mode::Writer);
+    ASSERT_EQ(db.userVersion(), 2);
+    ASSERT_EQ(count(db, "SELECT count(*) FROM calls"), int64_t(0));
+}
+
+// A call's row reaches the UI as its chat in Changed, like a message's.
+TEST(Store, recordCallTouchesItsChat)
+{
+    TempDir dir;
+    const std::string path = dir.file("sup.db");
+    migrated(path);
+    Commits commits;
+    {
+        store::Writer w(path, commits.fn());
+        w.post([](store::Txn &t) {
+            store::CallRecord r;
+            r.waId = "C1";
+            r.peerJid = "79001111111@s.whatsapp.net";
+            r.ts = 1000;
+            store::recordCall(t, r);
+        });
+    }
+    ASSERT_EQ(commits.size(), size_t(1));
+    db::Db db(path, db::Mode::Writer);
+    ASSERT_EQ(commits.list[0].chats, std::vector<int64_t>{count(db, "SELECT chat FROM calls")});
+}
+
 TEST(Store, refusesOlderSchema)
 {
     TempDir dir;

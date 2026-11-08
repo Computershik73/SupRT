@@ -10,9 +10,9 @@ namespace sup::store {
 
 namespace {
 
-// The whole schema, created in one transaction. Nothing has been released:
-// there are no older databases to migrate. After the first release a change
-// becomes a step from this version to the next (and kSchemaVersion + 1).
+// SupRT's v1 schema (Sup's v9 tables), created in one transaction. Phones and
+// the emulator's saved sign-in hold v1 databases with the user's chats, so
+// every change since is a step from one version to the next (kSteps).
 const char *const kSchema =
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value) WITHOUT ROWID;"
     // seq: the last writer transaction; epoch bumps on a wipe (logout) so
@@ -60,6 +60,21 @@ const char *const kSchema =
     " INSERT INTO messages_fts (rowid, text) SELECT new.id, replace(replace(new.text, 'ё', 'е'), 'Ё', 'Е')"
     " WHERE new.text != ''; END;";
 
+// v1 -> v2: the call log (voip spec §3.5). chat: the 1:1 chat with the peer
+// (LID chats move with mergeLid); result: db::CallResult; seq as everywhere.
+const char *const kCalls =
+    "CREATE TABLE calls (id INTEGER PRIMARY KEY, wa_id TEXT UNIQUE NOT NULL, chat INTEGER NOT NULL,"
+    " from_me INTEGER NOT NULL DEFAULT 0, video INTEGER NOT NULL DEFAULT 0, grp INTEGER NOT NULL DEFAULT 0,"
+    " ts INTEGER NOT NULL, duration INTEGER NOT NULL DEFAULT 0, result INTEGER NOT NULL DEFAULT 0,"
+    " seq INTEGER NOT NULL DEFAULT 0);"
+    "CREATE INDEX calls_ts ON calls (ts);"
+    "CREATE INDEX calls_chat_ts ON calls (chat, ts);"
+    "CREATE INDEX calls_seq ON calls (seq);";
+
+// kSteps[v - 1] takes a database from v to v + 1.
+const char *const kSteps[] = {kCalls};
+static_assert(sizeof(kSteps) / sizeof(kSteps[0]) == db::kSchemaVersion - 1, "one step per version");
+
 // SupRT: the UI's Hello carries wire::kSchemaVersion; the core must write the
 // same number it accepts there (Sup took both from db::kSchemaVersion).
 static_assert(db::kSchemaVersion == sup::wire::kSchemaVersion, "sup.db and the protocol disagree on the schema");
@@ -73,11 +88,9 @@ void migrate(db::Db &db)
     if (v > db::kSchemaVersion)
         throw std::runtime_error("sup.db schema v" + std::to_string(v) + " is newer than this build (v" +
                                  std::to_string(db::kSchemaVersion) + ")");
-    if (v != 0)
-        throw std::runtime_error("sup.db schema v" + std::to_string(v) +
-                                 " is from a development build: remove sup.db (the session in auth.db stays)");
     db::Transaction t(db);
-    db.exec(kSchema);
+    if (v == 0) db.exec(kSchema);  // a new database starts as v1, then takes every step
+    for (int from = v == 0 ? 1 : v; from < db::kSchemaVersion; ++from) db.exec(kSteps[from - 1]);
     db.setUserVersion(db::kSchemaVersion);
     t.commit();
 }

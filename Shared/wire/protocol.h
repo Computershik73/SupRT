@@ -24,7 +24,7 @@ const uint32_t kProtocolVersion = 14;
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
 // talk.
-const uint32_t kSchemaVersion = 1;
+const uint32_t kSchemaVersion = 2;
 
 // Connection state of the WhatsApp session, as the UI shows it.
 enum class Conn : uint8_t {

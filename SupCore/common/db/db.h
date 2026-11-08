@@ -14,7 +14,7 @@ namespace sup::db {
 // The sup.db schema version this build reads and writes (store/schema).
 // SupRT: Sup's v9 tables, numbered 1 here (spec §6) - the same number as
 // wire::kSchemaVersion, which the UI's Hello carries (store/schema asserts it).
-inline constexpr int kSchemaVersion = 1;
+inline constexpr int kSchemaVersion = 2;
 
 struct Error : std::runtime_error {
     Error(int code, const std::string &what) : std::runtime_error(what), code(code) {}

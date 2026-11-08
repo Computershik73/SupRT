@@ -27,6 +27,16 @@ enum class MsgStatus : int { Error = 0, Pending = 1, ServerAck = 2, Delivered = 
 // media.state.
 enum class MediaState : int { None = 0, Loading = 1, Done = 2, Failed = 3 };
 
+// calls.result: how a 1:1 call ended (SupRT's call log, voip spec §3.5).
+enum class CallResult : int {
+    Missed = 0,       // incoming, not answered here (also sent while Sup was closed, group calls)
+    Answered = 1,     // reached Active: duration counts
+    Rejected = 2,     // we declined it, or the peer declined ours
+    Cancelled = 3,    // ours, hung up before it was answered
+    Unavailable = 4,  // ours, never answered (timeout, no device)
+    Failed = 5,       // ours or theirs, the relay or the media failed before Active
+};
+
 // messages.flags bits.
 enum MsgFlag : int {
     Hidden = 1,   // deleted for me / chat cleared: not shown
