@@ -4,14 +4,24 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <atomic>
+#include <mutex>
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "call/callbook.h"
+#include "call/calls.h"
 #include "call/mediabridge.h"
+#include "config.h"
+#include "db/db.h"
+#include "ops/lane.h"
+#include "store/schema.h"
+#include "store/writer.h"
+#include "testutil.h"
 #include "sup_core.h"
 #include "types/contact.h"
+#include "types/events.h"
 #include "voip/call.h"
 
 using namespace sup;
@@ -335,4 +345,120 @@ TEST(MediaBridge, VideoSinkArg)
     sink->write(f);
     EXPECT_EQ(gotArg, 2u | SUP_MEDIA_VIDEO_KEY);
     EXPECT_EQ(got, std::vector<uint8_t>(au, au + sizeof au));
+}
+
+// ---- the Calls module (voip spec §3.2): events in, snapshots, rows and media out
+
+namespace {
+
+// A Calls over a real sup.db writer and lane, with no socket (no session).
+struct CallsFixture {
+    TempDir dir;
+    std::string path = dir.file("sup.db");
+    std::unique_ptr<store::Writer> writer;
+    ops::Lane lane{"test-calls"};
+    std::mutex m;
+    std::vector<wire::CallState> states;
+    std::atomic<int> media{0};
+    std::unique_ptr<call::Calls> calls;
+
+    explicit CallsFixture(bool withMedia = true)
+    {
+        {
+            db::Db db(path, db::Mode::Writer);
+            store::migrate(db);
+        }
+        writer.reset(new store::Writer(path, [](store::Committed) {}));
+        call::Calls::Hooks hooks;
+        hooks.state = [this](wire::CallState st) {
+            std::lock_guard<std::mutex> lk(m);
+            states.push_back(st);
+        };
+        if (withMedia) hooks.media = [this](unsigned, const std::string &, const uint8_t *, size_t, unsigned) { ++media; };
+        calls.reset(new call::Calls(*writer, lane, [] { return std::shared_ptr<call::Calls::Socket>(); }, hooks));
+    }
+    int64_t rows(const char *sql)
+    {
+        lane.stop();
+        writer->stop();
+        db::Db db(path, db::Mode::Writer);
+        db::Stmt st = db.prepare(sql);
+        return st.step() ? st.i64(0) : -1;
+    }
+};
+
+wa::CallUpdate update(const wa::WACallEvent &e)
+{
+    wa::CallUpdate u;
+    u.calls.push_back(e);
+    return u;
+}
+
+}  // namespace
+
+TEST(Calls, DisabledWithoutMedia)
+{
+    CallsFixture off(false), on(true);
+    wa::auth::Config a, b;
+    off.calls->configure(a);
+    on.calls->configure(b);
+    EXPECT_FALSE(a.calls.enabled);
+    EXPECT_TRUE(b.calls.enabled);
+}
+
+// What a late Hello is sent: the ringing call, published once.
+TEST(Calls, OfferIsLiveAndPublished)
+{
+    CallsFixture f;
+    wa::WACallEvent e = offer("C1");
+    e.callerPn = std::string("79001111111@s.whatsapp.net");
+    f.calls->onCallUpdate(update(e));
+    ASSERT_EQ(f.calls->live().size(), size_t(1));
+    std::lock_guard<std::mutex> lk(f.m);
+    ASSERT_EQ(f.states.size(), size_t(1));
+    EXPECT_EQ(f.states[0].phase, wire::CallPhase::Ringing);
+    EXPECT_EQ(f.states[0].jid, "79001111111@s.whatsapp.net");
+}
+
+TEST(Calls, OfflineOfferIsLogged)
+{
+    CallsFixture f;
+    wa::WACallEvent e = offer("C1");
+    e.offline = true;
+    f.calls->onCallUpdate(update(e));
+    EXPECT_TRUE(f.calls->live().empty());
+    EXPECT_EQ(f.rows("SELECT count(*) FROM calls WHERE wa_id = 'C1' AND result = 0"), int64_t(1));
+}
+
+// The engine's Ended for a ringing call: the row lands, the call leaves.
+TEST(Calls, EndedCallIsLogged)
+{
+    CallsFixture f;
+    f.calls->onCallUpdate(update(offer("C1")));
+    wa::voip::CallStateChanged ended;
+    ended.callId = "C1";
+    ended.phase = wa::voip::CallPhase::Ended;
+    ended.reason = "terminated";
+    f.calls->onStateChanged(ended);
+    EXPECT_TRUE(f.calls->live().empty());
+    EXPECT_EQ(f.rows("SELECT count(*) FROM calls WHERE wa_id = 'C1' AND result = 0"), int64_t(1));
+}
+
+TEST(Calls, PostMediaForUnknownCallIsDropped)
+{
+    CallsFixture f;
+    std::vector<uint8_t> pcm(1920);
+    f.calls->postMedia(SUP_MEDIA_AUDIO, "nope", pcm.data(), pcm.size(), 0);
+    f.calls->postMedia(SUP_MEDIA_VIDEO, "nope", pcm.data(), 10, 33000);
+    EXPECT_EQ(f.media.load(), 0);
+}
+
+TEST(Calls, KeyframeRequestGoesToTheApp)
+{
+    CallsFixture f;
+    f.calls->onCallUpdate(update(offer("C1")));
+    wa::voip::CallKeyframeRequest k;
+    k.callId = "C1";
+    f.calls->onKeyframeRequest(k);
+    EXPECT_EQ(f.media.load(), 1);
 }

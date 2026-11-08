@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "auth/authstore.h"
+#include "call/calls.h"
 #include "chat/messenger.h"
 #include "config.h"
 #include "db/db.h"
@@ -178,18 +179,37 @@ bool CoreHost::start(std::string *error)
     }
     chat::Messenger *m = messenger_.get();
 
+    // Calls (voip spec §3.2): snapshots go out like Presence; media goes to the
+    // host's callback straight from baileys' media thread, never through here.
+    callLane_.reset(new ops::Lane("sup-calls"));
+    call::Calls::Hooks callHooks;
+    callHooks.state = [this](wire::CallState s) { broadcastLater(wire::encode(0, s)); };
+    if (config_.media) {
+        sup_media_fn fn = config_.media;
+        void *ctx = config_.mediaCtx;
+        callHooks.media = [fn, ctx](unsigned kind, const std::string &id, const uint8_t *data, size_t len,
+                                    unsigned arg) { fn(ctx, kind, id.c_str(), data, static_cast<unsigned>(len), arg); };
+    }
+    calls_.reset(new call::Calls(*writer_, *callLane_, [this] { return session_ ? session_->socket() : nullptr; },
+                                 callHooks));
+    call::Calls *calls = calls_.get();
+
     session::Session::Options opts;
     opts.caFile = paths::utf8(config_.caFile);
     // SupRT: no SUP_HEARTBEAT (no environment for a phone app): Sup's default window.
-    opts.configure = [m](wa::auth::Config &cfg) {
+    opts.configure = [m, calls](wa::auth::Config &cfg) {
         m->configure(cfg);
+        calls->configure(cfg);
         // What the socket logs from its own threads, into core.log.
         cfg.logger = [](wa::log::Level level, const std::string &msg) {
             if (level >= wa::log::Level::Warn) SUP_WARN("baileys") << msg.c_str();
             else SUP_LOG("baileys") << msg.c_str();
         };
     };
-    opts.attach = [m](session::Session::Socket &sock) { m->attach(sock); };
+    opts.attach = [m, calls](session::Session::Socket &sock) {
+        m->attach(sock);
+        calls->attach(sock);
+    };
     opts.onOpen = [m] { m->onOpen(); };
     opts.onClose = [m] { m->onClose(); };
     opts.onWiped = [m] { m->onWiped(); };  // SupRT: no notifications to clear
@@ -222,7 +242,7 @@ bool CoreHost::post(const unsigned char *frame, unsigned len)
 void CoreHost::postMedia(unsigned kind, const std::string &callId, const unsigned char *data, unsigned len,
                          unsigned arg)
 {
-    (void)kind, (void)callId, (void)data, (void)len, (void)arg;  // calls_ takes it (Task 7)
+    if (calls_) calls_->postMedia(kind, callId, data, len, arg);
 }
 
 void CoreHost::stop()
@@ -236,11 +256,13 @@ void CoreHost::stop()
     // downloads takes minutes): unsent texts stay in the outbox, receipts go
     // with the next MarkRead, a download left "loading" is reset on the next start.
     if (messenger_) messenger_->stop();
-    for (ops::Lane *l : {interactive_.get(), bulk_.get(), mediaLane_.get(), thumbs_.get(), avatars_.get()})
+    for (ops::Lane *l : {interactive_.get(), bulk_.get(), mediaLane_.get(), thumbs_.get(), avatars_.get(), callLane_.get()})
         if (l) l->drop();
-    for (ops::Lane *l : {interactive_.get(), bulk_.get(), mediaLane_.get(), thumbs_.get(), avatars_.get()})
+    for (ops::Lane *l : {interactive_.get(), bulk_.get(), mediaLane_.get(), thumbs_.get(), avatars_.get(), callLane_.get()})
         if (l) l->stop();
     session_.reset();
+    calls_.reset();  // after the socket: its call handlers point here
+    callLane_.reset();
     interactive_.reset();
     bulk_.reset();
     mediaLane_.reset();
@@ -288,6 +310,8 @@ void CoreHost::onFrame(const wire::Frame &frame)
         greeted_ = true;
         emit(wire::encode(frame.reqId, wire::Reply()));
         publishState();  // Sup's rule: State right after the handshake
+        // A call that rang before this UI said Hello (voip plan, Review Focus).
+        for (const wire::CallState &s : calls_->live()) emit(wire::encode(0, s));
         return;
     }
     if (!greeted_) {
@@ -316,6 +340,7 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
         reply(wire::Reply());
         break;
     case wire::Type::Logout:
+        calls_->endAll();
         session_->logout(reply);
         break;
     case wire::Type::SendText: {
@@ -439,6 +464,7 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
         break;
     }
     case wire::Type::Suspend:
+        calls_->endAll();  // the peer sees the end before the socket goes
         session_->suspend();
         reply(wire::Reply());
         break;
@@ -453,6 +479,21 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
             reply(wire::Reply());
             startSelfTest(f.reqId);
         }
+        break;
+    case wire::Type::StartCall: {
+        wire::StartCall m;
+        wire::decode(f.body, m);
+        calls_->start(m, reply);
+        break;
+    }
+    case wire::Type::AcceptCall:
+    case wire::Type::RejectCall:
+    case wire::Type::EndCall:
+    case wire::Type::SetCallMuted:
+    case wire::Type::SetCallVideo:
+    case wire::Type::AnswerVideoUpgrade:
+    case wire::Type::SetCallOrientation:
+        calls_->act(f, reply);
         break;
     default:  // Cancel too: Sup never implemented it
         reply(notImplemented());

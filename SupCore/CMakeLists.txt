@@ -116,6 +116,7 @@ add_library(supcore STATIC
   store/writer.cpp
   call/callbook.cpp
   call/mediabridge.cpp
+  call/calls.cpp
   host/corehost.cpp
   host/dispatcher.cpp
   host/selftest.cpp

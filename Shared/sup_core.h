@@ -30,7 +30,8 @@
  *   the dispatch thread. It copies what it needs and returns at once; it must
  *   not call back into sup_core_*. NULL (supd, an ABI 1 host): calls are off
  *   and the socket handles a call as Baileys does (only the call log is kept).
- * - sup_core_media_post may be called from any thread and never blocks: audio
+ * - sup_core_media_post may be called from any thread (never during or after
+ *   sup_core_close: stop the call's media first) and never blocks: audio
  *   goes into a short ring (full: the oldest frame goes), video into baileys'
  *   bounded queue. A frame for a call that is over is dropped (SUP_OK).
  */

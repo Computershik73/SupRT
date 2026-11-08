@@ -484,3 +484,31 @@ TEST(Abi, MediaPostRejectsBadArguments)
     EXPECT_EQ(sup_core_media_post(c.core, SUP_MEDIA_AUDIO, "C1", pcm.data(), 1000, 0), SUP_E_ARG);  // not 960 samples
     EXPECT_EQ(sup_core_media_post(nullptr, SUP_MEDIA_AUDIO, "C1", pcm.data(), 1920, 0), SUP_E_ARG);
 }
+
+// ---- calls (voip spec §3.3): no session here, so every call command is NotConnected
+
+TEST(CoreHostCalls, StartCallWithoutSessionIsNotConnected)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    ASSERT_TRUE(c.hello());
+    wire::StartCall m;
+    m.jid = "79001111111@s.whatsapp.net";
+    ASSERT_EQ(c.post(2, m), SUP_OK);
+    EXPECT_EQ(c.reply(2).code, wire::ErrorCode::NotConnected);
+}
+
+TEST(CoreHostCalls, CallFrameWithoutSessionIsNotConnected)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    ASSERT_TRUE(c.hello());
+    wire::AcceptCall a;
+    a.callId = "nope";
+    wire::SetCallMuted mu;
+    mu.callId = "nope";
+    ASSERT_EQ(c.post(2, a), SUP_OK);
+    ASSERT_EQ(c.post(3, mu), SUP_OK);
+    EXPECT_EQ(c.reply(2).code, wire::ErrorCode::NotConnected);
+    EXPECT_EQ(c.reply(3).code, wire::ErrorCode::NotConnected);
+}

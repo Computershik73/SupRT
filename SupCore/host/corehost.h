@@ -19,6 +19,10 @@
 //   toast while the app is away (дизайн фона §4); the app ignores them. They
 //   go out without a Hello: the host shows them, not a UI.
 // - Suspend / Resume / NetworkChanged / SelfTest are SupRT's frames (0x100+).
+// - 1:1 calls (call/calls.h, voip spec §3): the call frames go to Calls, whose
+//   snapshots leave as CallState (also to a UI that says Hello late); a call's
+//   media skips the dispatcher both ways (postMedia, CoreConfig::media).
+//   Suspend and Logout hang calls up first, so the peer sees them end.
 //
 // Teardown (stop()): the dispatcher first - it runs what is queued while
 // everything it uses is alive, and once it has stopped the callback is never
@@ -42,6 +46,9 @@
 
 namespace sup::auth {
 class AuthStore;
+}
+namespace sup::call {
+class Calls;
 }
 namespace sup::chat {
 class Messenger;
@@ -143,6 +150,8 @@ private:
     std::unique_ptr<ops::Lane> avatars_;
     std::unique_ptr<auth::AuthStore> auth_;
     std::unique_ptr<chat::Messenger> messenger_;
+    std::unique_ptr<ops::Lane> callLane_;
+    std::unique_ptr<call::Calls> calls_;
     std::unique_ptr<session::Session> session_;
 
     // Started on the dispatch thread; stop() joins it after the dispatcher, so

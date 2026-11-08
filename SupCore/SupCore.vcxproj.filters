@@ -58,6 +58,7 @@
     <ClCompile Include="auth\authstore.cpp"><Filter>auth</Filter></ClCompile>
     <ClCompile Include="call\callbook.cpp"><Filter>call</Filter></ClCompile>
     <ClCompile Include="call\mediabridge.cpp"><Filter>call</Filter></ClCompile>
+    <ClCompile Include="call\calls.cpp"><Filter>call</Filter></ClCompile>
     <ClCompile Include="chat\files.cpp"><Filter>chat</Filter></ClCompile>
     <ClCompile Include="chat\messenger.cpp"><Filter>chat</Filter></ClCompile>
     <ClCompile Include="common\paths.cpp"><Filter>common</Filter></ClCompile>
@@ -85,6 +86,7 @@
     <ClInclude Include="auth\authstore.h"><Filter>auth</Filter></ClInclude>
     <ClInclude Include="call\callbook.h"><Filter>call</Filter></ClInclude>
     <ClInclude Include="call\mediabridge.h"><Filter>call</Filter></ClInclude>
+    <ClInclude Include="call\calls.h"><Filter>call</Filter></ClInclude>
     <ClInclude Include="chat\files.h"><Filter>chat</Filter></ClInclude>
     <ClInclude Include="chat\messenger.h"><Filter>chat</Filter></ClInclude>
     <ClInclude Include="common\paths.h"><Filter>common</Filter></ClInclude>
