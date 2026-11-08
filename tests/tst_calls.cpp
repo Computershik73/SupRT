@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cstring>
 #include <atomic>
 #include <mutex>
 #include <cstdint>
@@ -159,6 +160,49 @@ TEST(CallBook, StartedAfterItsEndIsNotLive)
     EXPECT_EQ(s.state->phase, wire::CallPhase::Ended);
     ASSERT_TRUE(s.record);
     EXPECT_EQ(s.record->result, db::CallResult::Failed);
+    EXPECT_TRUE(b.live().empty());
+}
+
+// Another device of ours took it: the ringing here stops, the log says answered.
+TEST(CallBook, AcceptedElsewhereEndsRinging)
+{
+    CallBook b;
+    b.onUpdate(offer("C1"), kPeer, 500);
+    Step s = b.onUpdate(event("C1", "accept"), kPeer, 900);
+    ASSERT_TRUE(s.state);
+    EXPECT_EQ(s.state->phase, wire::CallPhase::Ended);
+    EXPECT_EQ(s.state->reason, "accepted_elsewhere");
+    ASSERT_TRUE(s.record);
+    EXPECT_EQ(s.record->result, db::CallResult::Answered);
+    EXPECT_EQ(s.record->duration, 0);
+    EXPECT_TRUE(b.live().empty());
+}
+
+// The callee's accept of our call, and an echo of our own accept, end nothing.
+TEST(CallBook, AcceptOfOurOwnCallsIsNotAnEnd)
+{
+    CallBook b;
+    b.onStarted("C1", kPeer, false, 1000);
+    Step out = b.onUpdate(event("C1", "accept"), kPeer, 1100);
+    EXPECT_FALSE(out.state || out.record);
+    b.onUpdate(offer("C2"), "79002222222@s.whatsapp.net", 1200);
+    b.onLocal("C1", Local::End);
+    b.onPhase("C1", wa::voip::CallPhase::Ended, "hangup", 1300);
+    b.onUpdate(offer("C3"), kPeer, 1400);
+    b.onLocal("C3", Local::Accept);
+    Step echo = b.onUpdate(event("C3", "accept"), kPeer, 1500);
+    EXPECT_FALSE(echo.state || echo.record);
+}
+
+// An offer-shaped notice of a call that ended elsewhere (the engine refused it):
+// it never rings, it is logged.
+TEST(CallBook, OfferTheEngineRefusedOnlyLogsMissed)
+{
+    CallBook b;
+    Step s = b.onUpdate(offer("C1"), kPeer, 1000, false);
+    EXPECT_FALSE(s.state);
+    ASSERT_TRUE(s.record);
+    EXPECT_EQ(s.record->result, db::CallResult::Missed);
     EXPECT_TRUE(b.live().empty());
 }
 
@@ -325,10 +369,22 @@ TEST(MediaBridge, EmptyRingReadsSilence)
     for (float x : out) ASSERT_EQ(x, 0.0f);
 }
 
+TEST(MediaBridge, RingTakesUnalignedBytes)
+{
+    call::AudioRing ring;
+    std::vector<uint8_t> buf(1920 + 1);
+    std::array<int16_t, 960> in = frameOf(0x1234);
+    std::memcpy(buf.data() + 1, in.data(), 1920);
+    ring.push(buf.data() + 1);
+    std::array<int16_t, 960> out;
+    ASSERT_TRUE(ring.pop(out.data()));
+    EXPECT_EQ(out, in);
+}
+
 TEST(MediaBridge, RingDropsOldest)
 {
     call::AudioRing ring(3);
-    for (int16_t v = 1; v <= 4; ++v) ring.push(frameOf(v).data());
+    for (int16_t v = 1; v <= 4; ++v) ring.push(reinterpret_cast<const uint8_t *>(frameOf(v).data()));
     std::array<int16_t, 960> out;
     for (int16_t v = 2; v <= 4; ++v) {
         ASSERT_TRUE(ring.pop(out.data()));
@@ -344,7 +400,7 @@ TEST(MediaBridge, PcmScaling)
     std::array<int16_t, 960> in = frameOf(0);
     in[0] = 32767;
     in[1] = -32768;
-    ring->push(in.data());
+    ring->push(reinterpret_cast<const uint8_t *>(in.data()));
     std::array<float, 960> f;
     ASSERT_TRUE(call::ringSource(ring)->read(f));
     EXPECT_FLOAT_EQ(f[0], 32767 / 32768.0f);

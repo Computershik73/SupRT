@@ -33,7 +33,8 @@ using MediaFn = std::function<void(unsigned kind, const std::string &callId, con
 class AudioRing {
 public:
     explicit AudioRing(size_t frames = 3) : capacity_(frames) {}
-    void push(const int16_t *pcm);  // 960 samples; full: the oldest frame goes
+    // 960 samples as the app's bytes (1920, any alignment); full: the oldest frame goes.
+    void push(const uint8_t *pcm);
     bool pop(int16_t *pcm);         // false: empty
 
 private:

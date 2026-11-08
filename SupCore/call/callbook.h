@@ -22,6 +22,10 @@
 // Ended would; a connection that goes without them ends every call
 // (closeAll). An outgoing call's Ended can come before offerCall returns its
 // id: onStarted then logs it at once and it is never live.
+// An offer the engine did not take as a call (callable false: the offer-shaped
+// notice of a call that ended or was answered elsewhere) is logged, never rung.
+// An "accept" for an incoming call we did not accept is another device of ours
+// answering it: it ends here, logged Answered (its length is not ours to know).
 
 #include <cstdint>
 #include <map>
@@ -49,8 +53,9 @@ class CallBook {
 public:
     // ring: calls are on (the app takes their media); off, nothing is published.
     explicit CallBook(bool ring = true) : ring_(ring) {}
-    // peerJid: callerPn as a PN-JID when present, else e.from.
-    Step onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs);
+    // peerJid: callerPn as a PN-JID when present, else e.from. callable: the
+    // call engine took this offer as a call (calls on); false logs it only.
+    Step onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs, bool callable = true);
     Step onStarted(const std::string &callId, const std::string &peerJid, bool video, int64_t nowMs);
     Step onPhase(const std::string &callId, wa::voip::CallPhase phase, const std::string &reason, int64_t nowMs);
     Step onPeerMuted(const std::string &callId, bool muted);
@@ -63,7 +68,8 @@ private:
     struct Entry {
         wire::CallState state;
         int64_t ts = 0;  // the offer's date / our start, ms
-        bool localReject = false, localEnd = false;
+        bool localAccept = false, localReject = false, localEnd = false;
+        bool elsewhere = false;  // another device of ours answered it
         bool silent = false;  // never published: calls off, or a second call
     };
     Step end(std::map<std::string, Entry>::iterator it, const std::string &reason, int64_t nowMs);

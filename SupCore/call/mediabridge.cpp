@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 #include "sup_core.h"
 
@@ -61,11 +62,13 @@ private:
 
 }  // namespace
 
-void AudioRing::push(const int16_t *pcm)
+void AudioRing::push(const uint8_t *pcm)
 {
+    std::vector<int16_t> frame(kAudioFrameSamples);
+    std::memcpy(frame.data(), pcm, kAudioFrameSamples * sizeof(int16_t));
     std::lock_guard<std::mutex> lk(m_);
     if (frames_.size() >= capacity_) frames_.pop_front();
-    frames_.emplace_back(pcm, pcm + kAudioFrameSamples);
+    frames_.push_back(std::move(frame));
 }
 
 bool AudioRing::pop(int16_t *pcm)

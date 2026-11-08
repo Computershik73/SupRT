@@ -77,10 +77,21 @@ std::string Calls::peerOf(const wa::WACallEvent &e) const
 void Calls::onCallUpdate(const wa::CallUpdate &u)
 {
     for (const wa::WACallEvent &e : u.calls) {
+        // The engine sees a <call> before its CallUpdate goes out, and refuses
+        // the offer-shaped notice of a call that ended or was answered
+        // elsewhere: what it does not know (callInfo throws) is not ringing.
+        bool callable = true;
+        if (hooks_.media && e.status == "offer" && !e.offline && attached_) {
+            try {
+                (void)attached_->callInfo(e.id);
+            } catch (const std::exception &) {
+                callable = false;
+            }
+        }
         Step s;
         {
             std::lock_guard<std::mutex> lk(m_);
-            s = book_.onUpdate(e, peerOf(e), nowMs());
+            s = book_.onUpdate(e, peerOf(e), nowMs(), callable);
             if (s.state && e.status == "offer") from_[e.id] = e.from;  // a new ringing call
         }
         if (s.state && e.status == "offer") wireMedia(e.id);
@@ -237,9 +248,9 @@ void Calls::act(const wire::Frame &f, ReplyFn reply)
     case wire::Type::AcceptCall: {
         wire::AcceptCall m;
         wire::decode(f.body, m);
-        run(m.callId, reply, [this, m, local](Socket &s) {
+        run(m.callId, reply, [m, local](Socket &s) {
+            local(m.callId, Local::Accept);  // first: an echo of our accept is not "elsewhere"
             s.acceptCall(m.callId);
-            local(m.callId, Local::Accept);
         });
         break;
     }
@@ -318,7 +329,7 @@ void Calls::postMedia(unsigned kind, const std::string &callId, const uint8_t *d
             ring = it->second;
         }
         if (len == wa::voip::kAudioFrameSamples * sizeof(int16_t))
-            ring->push(reinterpret_cast<const int16_t *>(data));
+            ring->push(data);
         return;
     }
     if (kind != SUP_MEDIA_VIDEO) return;

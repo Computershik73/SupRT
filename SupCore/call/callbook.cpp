@@ -31,14 +31,14 @@ store::CallRecord CallBook::missed(const wa::WACallEvent &e, const std::string &
     return r;
 }
 
-Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs)
+Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, int64_t nowMs, bool callable)
 {
     Step s;
     if (ended_.count(e.id)) return s;
     auto it = calls_.find(e.id);
     if (e.status == "offer") {
         if (it != calls_.end()) return s;  // re-sent
-        if (e.offline || e.isGroup.value_or(false)) {
+        if (e.offline || e.isGroup.value_or(false) || !callable) {
             s.record = missed(e, peerJid, nowMs);
             return s;
         }
@@ -54,8 +54,12 @@ Step CallBook::onUpdate(const wa::WACallEvent &e, const std::string &peerJid, in
         calls_.emplace(e.id, en);
         return s;
     }
-    if (it != calls_.end() && (e.status == "terminate" || e.status == "timeout" || e.status == "reject"))
-        return end(it, e.status, nowMs);
+    if (it == calls_.end()) return s;
+    if (e.status == "terminate" || e.status == "timeout" || e.status == "reject") return end(it, e.status, nowMs);
+    if (e.status == "accept" && it->second.state.incoming && !it->second.localAccept) {
+        it->second.elsewhere = true;
+        return end(it, "accepted_elsewhere", nowMs);
+    }
     return s;
 }
 
@@ -127,6 +131,8 @@ Step CallBook::end(std::map<std::string, Entry>::iterator it, const std::string 
     if (en.state.startedAt) {
         r.result = db::CallResult::Answered;
         r.duration = (nowMs - en.state.startedAt) / 1000;
+    } else if (en.elsewhere) {
+        r.result = db::CallResult::Answered;
     } else if (en.state.incoming) {
         r.result = en.localReject ? db::CallResult::Rejected : db::CallResult::Missed;
     } else {
@@ -167,7 +173,7 @@ Step CallBook::onLocal(const std::string &callId, Local what)
     if (it == calls_.end()) return Step();
     Entry &en = it->second;
     switch (what) {
-    case Local::Accept: return Step();
+    case Local::Accept: en.localAccept = true; return Step();
     case Local::Reject: en.localReject = true; return Step();
     case Local::End: en.localEnd = true; return Step();
     case Local::Mute: en.state.muted = true; break;
