@@ -11,6 +11,8 @@
 //   tls        mbedTLS + cacert.pem: a handshake and a certificate check
 //              with a host reachable where WhatsApp is blocked
 //   wa         WhatsApp's WebSocket answering 101
+//   codec      MLow and Opus encode + decode CPU per 60 ms call frame: whether
+//              this phone keeps up with a call's codec (voip spec §6, P5)
 // The network ones go through baileys' own wa::net, the path phase 1 uses.
 // A check returns its detail or throws; runCheck turns either into a line, so
 // nothing escapes the thread that runs them. The network check lives in
@@ -41,6 +43,8 @@ std::string checkEntropy();
 std::string checkTcp();
 std::string checkTls(const std::filesystem::path &caFile);
 std::string checkWhatsApp(const std::filesystem::path &caFile);
+// "mlow enc 4.2 dec 1.1, opus enc 3.0 dec 0.9 ms/frame"; throws when a codec fails.
+std::string checkCodec();
 
 // "<name> ok <detail>\n" or "<name> FAIL <detail>\n", one line per check.
 std::string formatReport(const std::vector<Check> &checks);

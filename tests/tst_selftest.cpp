@@ -30,3 +30,13 @@ TEST(SelfTest, FormatReport)
     std::vector<Check> v = {{"exception", true, "caught (0 ms)"}, {"tls", false, "timeout (15000 ms)"}};
     EXPECT_EQ(formatReport(v), "exception ok caught (0 ms)\ntls FAIL timeout (15000 ms)\n");
 }
+
+// The voip spec's P5: the line the phone's self-test shows. Both codecs really
+// encode and decode here (the host build has libopus too).
+TEST(SelfTest, CodecTimesBothCodecs)
+{
+    const std::string detail = sup::host::checkCodec();
+    EXPECT_NE(detail.find("mlow enc "), std::string::npos) << detail;
+    EXPECT_NE(detail.find("opus enc "), std::string::npos) << detail;
+    EXPECT_NE(detail.find("ms/frame"), std::string::npos) << detail;
+}

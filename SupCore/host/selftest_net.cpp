@@ -3,9 +3,12 @@
 // takes - split by phase, so a FAIL says where it stopped: tcp (WhatsApp's
 // address and port), tls (a handshake and a certificate check against a host
 // reachable where WhatsApp is blocked), wa (WhatsApp's WebSocket answering
-// 101).
+// 101). And the call codecs (codec), which need baileys as the network ones do.
 
+#include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -13,6 +16,7 @@
 
 #include "host/selftest.h"
 #include "net/net.h"
+#include "voip/codec.h"
 
 namespace sup::host {
 namespace {
@@ -83,6 +87,48 @@ std::string checkWhatsApp(const std::filesystem::path &caFile)
     return status;
 }
 
+namespace {
+
+// Average ms per 60 ms frame to encode and to decode a 440 Hz tone; "" when the
+// build has no such codec (Opus without libopus).
+std::string timeCodec(wa::voip::AudioCodec codec, const char *name)
+{
+    using namespace wa::voip;
+    auto enc = makeAudioEncoder(codec);
+    auto dec = makeAudioDecoder(codec);
+    if (!enc || !dec) return std::string(name) + " n/a";
+    const int kFrames = 50;
+    std::vector<int16_t> pcm(kAudioFrameSamples), out(kMaxAudioPacketSamples);
+    std::vector<uint8_t> packet(kMaxAudioPayload);
+    std::chrono::steady_clock::duration encTime{}, decTime{};
+    for (int f = 0; f < kFrames; ++f) {
+        for (size_t i = 0; i < pcm.size(); ++i)
+            pcm[i] = static_cast<int16_t>(8000 * std::sin(2 * 3.14159265 * 440 * double(f * pcm.size() + i) / kAudioSampleRate));
+        auto t0 = std::chrono::steady_clock::now();
+        const size_t n = enc->encode(pcm, packet);
+        auto t1 = std::chrono::steady_clock::now();
+        if (n == 0) throw std::runtime_error(std::string(name) + " encode failed");
+        dec->decode(std::span<const uint8_t>(packet.data(), n), out);
+        auto t2 = std::chrono::steady_clock::now();
+        encTime += t1 - t0;
+        decTime += t2 - t1;
+    }
+    auto ms = [&](std::chrono::steady_clock::duration d) {
+        return std::chrono::duration<double, std::milli>(d).count() / kFrames;
+    };
+    char buf[96];
+    std::snprintf(buf, sizeof buf, "%s enc %.1f dec %.1f", name, ms(encTime), ms(decTime));
+    return buf;
+}
+
+}  // namespace
+
+std::string checkCodec()
+{
+    return timeCodec(wa::voip::AudioCodec::Mlow, "mlow") + ", " + timeCodec(wa::voip::AudioCodec::Opus, "opus") +
+           " ms/frame";
+}
+
 std::string runSelfTest(const std::filesystem::path &caFile)
 {
     std::vector<Check> checks;
@@ -92,6 +138,7 @@ std::string runSelfTest(const std::filesystem::path &caFile)
     checks.push_back(runCheck("tcp", checkTcp));
     checks.push_back(runCheck("tls", [&caFile] { return checkTls(caFile); }));
     checks.push_back(runCheck("wa", [&caFile] { return checkWhatsApp(caFile); }));
+    checks.push_back(runCheck("codec", checkCodec));
     return formatReport(checks);
 }
 
