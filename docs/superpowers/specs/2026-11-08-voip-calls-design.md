@@ -55,7 +55,7 @@
 | `RequestNewOutgoingCall` | `0x80070005` E_ACCESSDENIED |
 | `RequestNewIncomingCall` (все URI непустые) | `0x80070006` E_HANDLE, системного экрана нет |
 | Поток-пульс под блокировкой / на «Пуске» | процесс заморожен (паузы 8–33 с) |
-| П5, самопроверка ядра на Lumia (2026-11-08): `codec` | MLow enc 5.2 / dec 0.3, Opus enc 1.6 / dec 0.2 мс на кадр 60 мс: MLow ~9 % одного ядра, кодек — `Auto` |
+| П5, самопроверка ядра на Lumia 930 (2026-11-08): `codec` | MLow enc 5.2 / dec 0.3, Opus enc 1.6 / dec 0.2 мс на кадр 60 мс: MLow ~9 % одного ядра, кодек — `Auto` |
 
 WhatsApp 2.16/2.18 — приложение Silverlight 8.1 с `ID_CAP_VOIP`, VoIP-агентами
 (`VoIPForegroundLifetimeAgent`, `VoIPCallInProgressAgent`), процессом-сервером
