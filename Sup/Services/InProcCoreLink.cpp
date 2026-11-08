@@ -14,7 +14,7 @@ using namespace Windows::Storage;
 using namespace Windows::UI::Core;
 
 InProcCoreLink::InProcCoreLink(CoreDispatcher^ dispatcher)
-	: _dispatcher(dispatcher), _core(nullptr), _opening(false)
+	: _dispatcher(dispatcher), _core(nullptr), _opening(false), _mediaCore(nullptr), _mediaSink(nullptr)
 {
 }
 
@@ -41,6 +41,8 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 		config.data_dir = dataDir.c_str();
 		config.ca_file = caFile.c_str();
 		config.log_categories = nullptr;
+		config.media = &InProcCoreLink::OnMediaFromCore;  // calls on (voip spec §3.4)
+		config.media_ctx = ctx;
 		sup_core *core = nullptr;
 		const int result = sup_core_open(&config, &InProcCoreLink::OnFrame, ctx, &core);
 		return std::make_pair(result, core);
@@ -48,6 +50,7 @@ void InProcCoreLink::Open(std::function<void(int result)> done)
 	{
 		_opening = false;
 		_core = opened.second;
+		_mediaCore = _core;
 		if (_core != nullptr)
 		{
 			for (size_t i = 0; i < _pending.size(); ++i)
@@ -76,6 +79,7 @@ void InProcCoreLink::Close(std::function<void()> done)
 	}
 	sup_core *core = _core;
 	_core = nullptr;
+	_mediaCore = nullptr;
 	_pending.clear();
 	if (core == nullptr)
 	{
@@ -101,6 +105,30 @@ void InProcCoreLink::Post(const std::string &frame)
 		return;
 	}
 	sup_core_post(_core, reinterpret_cast<const unsigned char *>(frame.data()), static_cast<unsigned>(frame.size()));
+}
+
+bool InProcCoreLink::PostMedia(unsigned kind, const std::string &callId, const unsigned char *data, unsigned len,
+	unsigned arg)
+{
+	sup_core *core = _mediaCore;
+	return core != nullptr && sup_core_media_post(core, kind, callId.c_str(), data, len, arg) == SUP_OK;
+}
+
+void SUP_CALL InProcCoreLink::OnMediaFromCore(void *ctx, unsigned kind, const char *callId,
+	const unsigned char *data, unsigned len, unsigned arg)
+{
+	// The core's media thread: as OnFrame, nothing may escape into the core.
+	try
+	{
+		MediaSink *sink = static_cast<InProcCoreLink *>(ctx)->_mediaSink;
+		if (sink != nullptr)
+		{
+			sink->OnMedia(kind, callId, data, len, arg);
+		}
+	}
+	catch (...)
+	{
+	}
 }
 
 void SUP_CALL InProcCoreLink::OnFrame(void *ctx, const unsigned char *frame, unsigned len)

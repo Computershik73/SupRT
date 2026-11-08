@@ -15,9 +15,19 @@
 // setup design §4: one core on the database, so this one closes first).
 // Open and Close may alternate.
 //
+// A call's media (voip spec §3.4) takes the C ABI's media channel, not the
+// frame path above (the UI thread): the core calls OnMediaFromCore on the
+// call's media thread and it goes straight to the MediaSink (CallAudio), which
+// copies and returns; PostMedia hands the app's captured frames over from any
+// thread. Both read the core and the sink through atomics. Passing the media
+// callback is what turns calls on in the core - supd's core gets none.
+// PostMedia must not race Close: the call's audio stops before the core may
+// close (AppHost refuses the background switch while a call is live).
+//
 
 #pragma once
 
+#include <atomic>
 #include <string>
 #include <vector>
 
@@ -42,17 +52,35 @@ namespace Sup
 
 			virtual void Post(const std::string &frame) override;
 
+			// A call's media from the core, on the core's media thread: copy and
+			// return at once; never call back into the link from it.
+			struct MediaSink
+			{
+				virtual ~MediaSink() {}
+				virtual void OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len,
+					unsigned arg) = 0;
+			};
+			// UI thread; nullptr: the core's media frames are dropped.
+			void SetMediaSink(MediaSink *sink) { _mediaSink = sink; }
+			// Any thread, never blocks (sup_core_media_post); false: no core open.
+			bool PostMedia(unsigned kind, const std::string &callId, const unsigned char *data, unsigned len,
+				unsigned arg);
+
 		private:
 			InProcCoreLink(const InProcCoreLink &);             // = delete (not in MSVC 2013's
 			InProcCoreLink &operator=(const InProcCoreLink &);  // implicit move rules: spelled out)
 
 			static void SUP_CALL OnFrame(void *ctx, const unsigned char *frame, unsigned len);
+			static void SUP_CALL OnMediaFromCore(void *ctx, unsigned kind, const char *callId,
+				const unsigned char *data, unsigned len, unsigned arg);
 
 			Windows::UI::Core::CoreDispatcher^ _dispatcher;
 			sup_core *_core;                    // UI thread
 			bool _opening;                      // UI thread: sup_core_open is running
 			std::function<void()> _closeAfterOpen;  // UI thread: a Close that came meanwhile
 			std::vector<std::string> _pending;  // UI thread: posted before the core opened
+			std::atomic<sup_core *> _mediaCore;    // _core, for the media threads
+			std::atomic<MediaSink *> _mediaSink;
 		};
 	}
 }

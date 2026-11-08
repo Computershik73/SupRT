@@ -192,6 +192,53 @@ void ControlClient::UnsubscribeProfile(int id)
 	Remove(_profileSubscribers, id);
 }
 
+void ControlClient::StartCall(const std::string &jid, std::function<void(const wire::Reply &)> done)
+{
+	wire::StartCall m;
+	m.jid = jid;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
+void ControlClient::AcceptCall(const std::string &callId)
+{
+	wire::AcceptCall m;
+	m.callId = callId;
+	Send(m);
+}
+
+void ControlClient::RejectCall(const std::string &callId)
+{
+	wire::RejectCall m;
+	m.callId = callId;
+	Send(m);
+}
+
+void ControlClient::EndCall(const std::string &callId)
+{
+	wire::EndCall m;
+	m.callId = callId;
+	Send(m);
+}
+
+void ControlClient::SetCallMuted(const std::string &callId, bool muted)
+{
+	wire::SetCallMuted m;
+	m.callId = callId;
+	m.muted = muted;
+	Send(m);
+}
+
+int ControlClient::SubscribeCall(std::function<void(const wire::CallState &)> fn)
+{
+	return Add(_callSubscribers, fn);
+}
+
+void ControlClient::UnsubscribeCall(int id)
+{
+	Remove(_callSubscribers, id);
+}
+
 void ControlClient::Thumbnail(int64_t msgId)
 {
 	wire::Thumbnail m;
@@ -420,6 +467,18 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			for (size_t i = 0; i < subscribers.size(); ++i)
 			{
 				subscribers[i].second(presence);
+			}
+			break;
+		}
+	case wire::Type::CallState:
+		{
+			wire::CallState call;
+			wire::decode(frame.body, call);
+			std::vector<std::pair<int, std::function<void(const wire::CallState &)> > > subscribers =
+				_callSubscribers;
+			for (size_t i = 0; i < subscribers.size(); ++i)
+			{
+				subscribers[i].second(call);
 			}
 			break;
 		}

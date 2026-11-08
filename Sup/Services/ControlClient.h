@@ -12,7 +12,11 @@
 // SelfTest, and the chat's (plan U3): SendText, SendMedia, DeleteMessage,
 // React, SetActiveChat, FetchHistory, DownloadMedia, Thumbnail; with the
 // core's ThumbData, Progress and Presence handed to their subscribers; and
-// the info pages' (plan U4): FetchProfile, with Profile to its subscribers.
+// the info pages' (plan U4): FetchProfile, with Profile to its subscribers;
+// the calls' (voip plan V2): StartCall, AcceptCall, RejectCall, EndCall,
+// SetCallMuted, with every CallState to its subscribers (CallService). A
+// call's media never comes here: it takes the C ABI's media channel
+// (InProcCoreLink::MediaSink), not this UI-thread path.
 // Commands come with their features.
 //
 
@@ -98,6 +102,16 @@ namespace Sup
 			void FetchProfile(const std::string &jid);
 			int SubscribeProfile(std::function<void(const sup::wire::Profile &)> fn);
 			void UnsubscribeProfile(int id);
+			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;
+			// the call's id comes in its first CallState. The others are not
+			// waited for: the CallState that follows says what happened.
+			void StartCall(const std::string &jid, std::function<void(const sup::wire::Reply &)> done);
+			void AcceptCall(const std::string &callId);
+			void RejectCall(const std::string &callId);
+			void EndCall(const std::string &callId);
+			void SetCallMuted(const std::string &callId, bool muted);
+			int SubscribeCall(std::function<void(const sup::wire::CallState &)> fn);
+			void UnsubscribeCall(int id);
 
 			// A frame whose Reply goes to done (once, on the UI thread). reqId: the
 			// frame's, from NextReqId.
@@ -169,6 +183,7 @@ namespace Sup
 			std::vector<std::pair<int, std::function<void(int64_t, int64_t, int64_t)> > > _progressSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::Presence &)> > > _presenceSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::Profile &)> > > _profileSubscribers;
+			std::vector<std::pair<int, std::function<void(const sup::wire::CallState &)> > > _callSubscribers;
 			int _nextSubscription;
 			bool _ready;
 		};

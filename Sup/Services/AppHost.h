@@ -52,6 +52,11 @@ namespace Sup
 			ViewModels::ChatListModel &Chats() { return _chats; }
 			ViewModels::ContactListModel &Contacts() { return _contacts; }
 			ViewModels::MessageModel &Messages() { return _messages; }
+			// The core in this process: its media channel (voip spec §3.4).
+			InProcCoreLink &InProcLink() { return _link; }
+			// Calls work only with the core in this process (voip spec §3.7) and
+			// once it has answered Hello.
+			bool CallsAvailable() const { return !_background && _client.IsReady(); }
 			// ApplicationData's LocalFolder (LocalState), UTF-8: the core's files
 			// are under it (Data/rows localFileUri).
 			const std::string &LocalFolder() const { return _localFolder; }
