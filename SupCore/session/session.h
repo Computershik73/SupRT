@@ -25,7 +25,7 @@ namespace wa::auth {
 struct Config;
 }
 namespace wa::socket {
-class CommunitiesSocket;  // = WASocketFull
+class CallsSocket;  // = WASocketFull
 struct ConnectionUpdate;
 }
 
@@ -39,7 +39,7 @@ class Heartbeat;
 
 class Session {
 public:
-    using Socket = wa::socket::CommunitiesSocket;
+    using Socket = wa::socket::CallsSocket;
 
     struct Options {
         std::string caFile;         // PEM bundle for baileys' TLS

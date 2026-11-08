@@ -1,10 +1,11 @@
 # Third-party for SupCore (spec §10). Fetch with:
 #   git submodule update --init --recursive --depth 1
-# baileys-cpp follows master; Windows changes go upstream, never as local patches.
+# baileys-cpp follows voip (calls) until it merges into master, then master again;
+# Windows changes go upstream, never as local patches.
 [submodule "deps/baileys-cpp"]
 	path = deps/baileys-cpp
 	url = https://github.com/IarChep/BaileysCPP.git
-	branch = master
+	branch = voip
 # protobuf 21.12: the last release without abseil (tag v21.12).
 [submodule "deps/protobuf"]
 	path = deps/protobuf

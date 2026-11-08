@@ -23,7 +23,7 @@ namespace wa::utils {
 struct ImageThumb;
 }
 namespace wa::socket {
-class CommunitiesSocket;
+class CallsSocket;
 }
 namespace sup::db {
 class Db;
@@ -40,7 +40,7 @@ namespace sup::chat {
 
 class Messenger {
 public:
-    using Socket = wa::socket::CommunitiesSocket;
+    using Socket = wa::socket::CallsSocket;
     using SocketFn = std::function<std::shared_ptr<Socket>()>;
 
     // Separate lanes so nothing slow holds up what the person waits for.

@@ -86,7 +86,26 @@ if(NOT EXISTS ${SUP_CACERT_PEM})
   file(DOWNLOAD https://curl.se/ca/cacert.pem ${SUP_CACERT_PEM} TLS_VERIFY ON EXPECTED_HASH SHA256=${_sha})
 endif()
 
-# ---- baileys-cpp (master): the WhatsApp Web protocol, with its own
+# ---- MLow's table generator for the build machine (mlow-host/): baileys-cpp
+# runs it while building, and a phone tree cannot run its own. Built like
+# protoc_host; the host tests' tree (x86_64) builds and runs baileys' own.
+if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "x86_64")
+  # The exe is the build step's own output (no install copy): baileys' table
+  # step depends on this file, and ninja orders it after the step that makes it.
+  set(MLOW_GEN_HOST ${CMAKE_BINARY_DIR}/mlow-host/mlow_gen_tables.exe)
+  ExternalProject_Add(mlow_host
+    SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/mlow-host
+    BINARY_DIR ${CMAKE_BINARY_DIR}/mlow-host
+    CMAKE_ARGS -DCMAKE_TOOLCHAIN_FILE=${SUP_ROOT}/build/toolchain/llvm-mingw-x86_64.cmake
+               -DCMAKE_MAKE_PROGRAM=${SUP_MAKE_PROGRAM} -DCMAKE_BUILD_TYPE=Release
+               -DSUP_DEPS=${CMAKE_CURRENT_SOURCE_DIR}
+    BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target mlow_gen_tables
+    INSTALL_COMMAND ""
+    BUILD_BYPRODUCTS ${MLOW_GEN_HOST})
+  set(BAILEYS_MLOW_GEN_TABLES ${MLOW_GEN_HOST} CACHE FILEPATH "" FORCE)
+endif()
+
+# ---- baileys-cpp (voip): the WhatsApp Web protocol, with its own
 # third_party (mbedTLS, yyjson, monocypher, stb, opus, qrcodegen). Socket
 # backend win32 (Winsock + mbedTLS) - its default on Windows.
 set(BAILEYS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
