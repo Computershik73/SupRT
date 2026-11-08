@@ -32,6 +32,7 @@ class ImportWaAssets(unittest.TestCase):
             "Images/assets/wvga/dark/inline-check.png": b"wvga-check",
             "Images/assets/hd/dark/title-msg.png": b"hd-title",
             "Images/search.png": b"search",
+            "Sounds/incoming.wav": b"RIFF-ring",
         })
         self.xap218 = self.zip("218.xap", {
             "Images/assets/dark/inline-pin.png": b"pin",
@@ -102,6 +103,18 @@ class ImportWaAssets(unittest.TestCase):
         code, _, _ = self.run_list(["# WhatsApp's pictures", "", "216:search.png search"])
         self.assertEqual(code, 0)
         self.assertEqual(self.files(), ["search.png"])
+
+    def test_wav_copied_verbatim(self):
+        code, _, _ = self.run_list(["216:Sounds/incoming.wav incoming"])
+        self.assertEqual(code, 0)
+        self.assertEqual(self.files(), ["incoming.wav"])
+        self.assertEqual(self.read("incoming.wav"), b"RIFF-ring")
+
+    def test_wav_item_is_deployed_none(self):
+        code, out, _ = self.run_list(["216:Sounds/incoming.wav incoming"], items=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(out.splitlines(), [
+            '<None Include="Assets\Wa\incoming.wav"><DeploymentContent>true</DeploymentContent></None>'])
 
     def test_items_lists_every_file(self):
         code, out, _ = self.run_list(["216:search.png search", "216:assets/dark/inline-check.png inline-check"],

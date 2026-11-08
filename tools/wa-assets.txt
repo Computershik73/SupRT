@@ -68,3 +68,10 @@
 216:icon-save.png icon-save
 216:media-view-bottom-overlay.png media-overlay
 216:overflowdots.png overflowdots
+216:assets/dark/speaker.png speaker
+216:assets/dark/mute-call.png mute-call
+216:assets/dark/message.png message
+216:assets/dark/wa-callscreen-icon.png wa-callscreen-icon
+216:assets/dark/phone.png phone
+216:Sounds/incoming.wav incoming
+216:Sounds/end_call.wav end_call

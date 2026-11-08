@@ -399,6 +399,11 @@
     <Image Include="Assets\Probe\scale.scale-140.png" />
     <Image Include="Assets\Probe\scale.scale-240.png" />
     <Image Include="Assets\Wa\add.png" />
+    <Image Include="Assets\Wa\message.scale-240.png" />
+    <Image Include="Assets\Wa\mute-call.scale-240.png" />
+    <Image Include="Assets\Wa\phone.scale-240.png" />
+    <Image Include="Assets\Wa\speaker.scale-240.png" />
+    <Image Include="Assets\Wa\wa-callscreen-icon.scale-240.png" />
     <Image Include="Assets\Wa\default-contact-icon.scale-240.png" />
     <Image Include="Assets\Wa\default-group-icon.scale-240.png" />
     <Image Include="Assets\Wa\inline-audio.png" />
@@ -479,6 +484,12 @@
     </None>
     <None Include="Controls\Noise.hlsl" />
     <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
+    <None Include="Assets\Wa\end_call.wav">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Assets\Wa\incoming.wav">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
     <None Include="Assets\Fonts\TwemojiMozilla.ttf">
       <DeploymentContent>true</DeploymentContent>
     </None>

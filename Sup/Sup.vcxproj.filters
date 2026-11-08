@@ -190,6 +190,8 @@
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
     <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
+    <None Include="Assets\Wa\end_call.wav"><Filter>Assets</Filter></None>
+    <None Include="Assets\Wa\incoming.wav"><Filter>Assets</Filter></None>
     <None Include="Assets\Fonts\TwemojiMozilla.ttf"><Filter>Assets</Filter></None>
     <ClInclude Include="Data\titlefit.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
@@ -310,6 +312,11 @@
     <Image Include="Assets\Probe\scale.scale-140.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\add.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\message.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\mute-call.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\phone.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\speaker.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Wa\wa-callscreen-icon.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\default-contact-icon.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\default-group-icon.scale-240.png"><Filter>Assets</Filter></Image>
     <Image Include="Assets\Wa\inline-audio.png"><Filter>Assets</Filter></Image>
