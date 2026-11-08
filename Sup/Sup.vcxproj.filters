@@ -47,6 +47,7 @@
     <ClCompile Include="Services\InProcCoreLink.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\SelfTest.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Platform\AppContainer.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\Proximity.cpp"><Filter>Platform</Filter></ClCompile>
     <ClCompile Include="Platform\Clipboard.cpp"><Filter>Platform</Filter></ClCompile>
     <ClCompile Include="Platform\NamedPipe.cpp"><Filter>Platform</Filter></ClCompile>
     <ClCompile Include="Services\PipeCoreLink.cpp"><Filter>Services</Filter></ClCompile>
@@ -165,6 +166,7 @@
     <ClInclude Include="Services\InProcCoreLink.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\SelfTest.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Platform\AppContainer.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\Proximity.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Platform\Clipboard.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Platform\NamedPipe.h"><Filter>Platform</Filter></ClInclude>
     <ClInclude Include="Services\PipeCoreLink.h"><Filter>Services</Filter></ClInclude>

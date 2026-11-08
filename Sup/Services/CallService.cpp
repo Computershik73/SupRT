@@ -6,6 +6,7 @@
 #include "Services\CallService.h"
 
 #include "Data\callview.h"
+#include "Platform\Proximity.h"
 #include "Services\Format.h"
 
 using namespace Sup::Services;
@@ -17,7 +18,7 @@ namespace wire = sup::wire;
 
 CallService::CallService(ControlClient &client, InProcCoreLink &link)
 	: _client(client), _link(link), _audio(link), _has(false), _acting(false), _hangupWanted(false),
-	  _displayOn(false), _next(0)
+	  _displayOn(false), _speakerOn(false), _proximityOn(false), _next(0)
 {
 }
 
@@ -103,6 +104,17 @@ void CallService::Apply()
 	{
 		_audio.Stop();
 	}
+	// The dialer's screen-off at the ear: talking, and not on the speaker.
+	const bool atEar = v.audio && !v.ringback && !_speakerOn;
+	if (atEar != _proximityOn)
+	{
+		_proximityOn = atEar;
+		Sup::Native::SetProximityScreenOff(atEar);
+	}
+	if (_state.phase == wire::CallPhase::Ended)
+	{
+		_speakerOn = false;
+	}
 	const bool keepOn = _state.phase != wire::CallPhase::Ended;
 	if (keepOn != _displayOn)
 	{
@@ -180,6 +192,17 @@ void CallService::SetMuted(bool muted)
 	}
 	_client.SetCallMuted(_state.callId, muted);
 	_audio.SetMuted(muted);
+}
+
+bool CallService::SetSpeaker(bool on)
+{
+	if (!_audio.SetSpeaker(on))
+	{
+		return false;
+	}
+	_speakerOn = on;
+	Apply();  // the screen-off at the ear follows the speaker
+	return true;
 }
 
 void CallService::ReplyWithText(const std::string &text)

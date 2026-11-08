@@ -153,6 +153,7 @@
     <ClInclude Include="Services\InProcCoreLink.h" />
     <ClInclude Include="Services\SelfTest.h" />
     <ClInclude Include="Platform\AppContainer.h" />
+    <ClInclude Include="Platform\Proximity.h" />
     <ClInclude Include="Platform\Clipboard.h" />
     <ClInclude Include="Platform\NamedPipe.h" />
     <ClInclude Include="Services\PipeCoreLink.h" />
@@ -637,6 +638,12 @@
        (the Phone kit's windows.h has no desktop half). -->
   <ItemGroup>
     <ClCompile Include="Platform\AppContainer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\Proximity.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

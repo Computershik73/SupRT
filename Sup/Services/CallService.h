@@ -3,7 +3,8 @@
 // The app's one call (voip plan V2): what the core says of it (CallState),
 // what the user does to it, and everything a call turns on around the page -
 // its sound (CallAudio), the screen kept on (DisplayRequest), the call screen
-// brought up for an incoming call on whatever page is open.
+// brought up for an incoming call on whatever page is open, the screen
+// blanked at the ear while the call is in the earpiece (Platform/Proximity).
 //
 // Why a service and not the page: an incoming call has no page yet, a call
 // outlives the page's navigation, and its audio must not stop when the page is
@@ -55,7 +56,7 @@ namespace Sup
 			void Hangup();
 			void SetMuted(bool muted);
 			bool SpeakerAvailable() const { return _audio.SpeakerAvailable(); }
-			bool SetSpeaker(bool on) { return _audio.SetSpeaker(on); }
+			bool SetSpeaker(bool on);
 			// "Reply with a message" (2.16's text reply): the text to the caller, then decline.
 			void ReplyWithText(const std::string &text);
 
@@ -81,6 +82,8 @@ namespace Sup
 			bool _hangupWanted;  // Hangup came before the dialled call's id
 			Windows::System::Display::DisplayRequest^ _display;
 			bool _displayOn;
+			bool _speakerOn;
+			bool _proximityOn;  // asked of the phone (whatever it answered)
 			int _next;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 		};
