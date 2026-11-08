@@ -18,10 +18,12 @@
 // late frame after Stop finds a stopped session, never a dead object.
 //
 // The speaker: AudioRoutingManager where the phone lets the app use it; on a
-// Lumia 930 it does not (probe P2: VoIP apps only), so the render stream is
-// reopened as media (AudioCategory_ForegroundOnlyMedia), which the phone plays
-// on the loudspeaker - without the call path's echo cancelling. Each reopened
-// stream is a new generation; the older render thread sees it and stops.
+// Lumia 930 it does not (probe P2: VoIP apps only), so both streams are
+// reopened outside the call category - the earpiece as media
+// (AudioCategory_ForegroundOnlyMedia), which the phone plays on the
+// loudspeaker, the microphone as Other: with a call-category stream open the
+// phone kept media silent. No call path, so no echo cancelling. Each reopening
+// is a new generation; the older device threads see it and stop.
 //
 // A device that cannot be opened is logged and skipped: the call is not
 // ended for it (the peer still hears us without our speaker, and so on).
