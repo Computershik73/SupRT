@@ -59,6 +59,7 @@ namespace
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
+	  _speakerChecked(false),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -72,7 +73,7 @@ CallScreenPage::CallScreenPage()
 	SpeakerText->Text = loc.Get(L"CallScreenButtonSpeaker");
 	MuteText->Text = loc.Get(L"CallScreenButtonMute");
 	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
-	SpeakerButton->Visibility = AppHost::Current().Calls().SpeakerAvailable() ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	SpeakerButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // asked once the call's audio runs (Update)
 
 	WeakReference weak(this);
 	_tick = ref new DispatcherTimer();
@@ -192,6 +193,20 @@ void CallScreenPage::Update()
 		LoadPeer(s->jid);
 	}
 	const sup::data::CallView v = sup::data::callView(*s, Format::NowMs());
+	if (v.screen != sup::data::CallScreen::Ended && _ended)
+	{
+		// A new call while this page still showed the last one's end.
+		_ended = false;
+		_leaveTimer->Stop();
+		EndCallButton->IsEnabled = true;
+	}
+	if (v.audio && !_speakerChecked)
+	{
+		// The phone lists its endpoints for a running call's audio, not before.
+		_speakerChecked = true;
+		SpeakerButton->Visibility = AppHost::Current().Calls().SpeakerAvailable()
+			? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	}
 	IncomingButtons->Visibility = v.screen == sup::data::CallScreen::Incoming ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	InCallButtons->Visibility = v.screen == sup::data::CallScreen::InCall ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	StateBlock->Text = v.labelKey.empty() ? Utf16(v.duration)
