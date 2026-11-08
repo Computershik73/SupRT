@@ -1,0 +1,68 @@
+//
+// CallScreenPage.xaml.h
+// 2.16's call screen (voip plan V2): shows CallService's call as
+// Data/callview says and hands the taps back to it. It owns no call: an
+// incoming one brings it up (CallService's show hook, App), Place brings it up
+// for an outgoing one, and when the call has ended it shows "ended" for two
+// seconds, plays end_call.wav and goes back to the page it covered.
+//
+// Back: nothing while a call rings or runs - with no banner yet (V4) a call
+// left here could not be found again - and back at once once it ended.
+// "Reply with a message" is 2.16's picker: two canned texts sent before the
+// call is declined, or "type a message", which declines and opens the chat
+// (this page then leaves the back stack instead of going back).
+//
+// The name and the small picture come from sup.db (readChatHeader on the
+// Reader's thread), the full picture from the core's Profile, as the contact
+// page gets it. UI thread only.
+//
+
+#pragma once
+
+#include "Pages\CallScreenPage.g.h"
+#include "Data\reader.h"
+
+namespace Sup
+{
+	namespace Pages
+	{
+		public ref class CallScreenPage sealed
+		{
+		public:
+			CallScreenPage();
+
+		protected:
+			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
+			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
+
+		private:
+			void OnAnswer(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnIgnore(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnTextReply(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnSpeaker(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnMute(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnEndCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+
+			void Update();
+			void LoadPeer(const std::string &jid);
+			void Ring(bool on);
+			void Leave();
+			void SetToggle(Windows::UI::Xaml::Controls::Grid^ face, bool on);
+
+			int _callSub;
+			int _profileSub;
+			Windows::Foundation::EventRegistrationToken _backToken;
+			bool _attached;
+			std::string _peer;
+			bool _ended;
+			bool _ringing;
+			bool _speaker;
+			bool _muted;
+			sup::data::JobToken _job;
+			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active
+			Windows::UI::Xaml::DispatcherTimer^ _vibe;   // 1 s of vibration every 2 s while ringing
+			Windows::UI::Xaml::DispatcherTimer^ _leaveTimer;  // 2 s after the end
+			Windows::UI::Xaml::Controls::ListPickerFlyout^ _picker;
+		};
+	}
+}

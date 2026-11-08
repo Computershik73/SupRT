@@ -6,6 +6,7 @@
 
 #include "pch.h"
 #include "Controls\Loc.h"
+#include "Pages\CallScreenPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Pages\SetupPage.xaml.h"
@@ -129,6 +130,16 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	// The window's dispatcher exists from here on: the services start now, and
 	// the core opens off the UI thread (AppHost::Start). The UI never waits for it.
 	Services::AppHost::Start(Window::Current->Dispatcher);
+	// An incoming call (or one just placed) brings the call screen up over
+	// whatever page is open, once (voip plan V2).
+	Services::AppHost::Current().Calls().SetShowScreen([]()
+	{
+		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+		if (frame != nullptr && dynamic_cast<Pages::CallScreenPage^>(frame->Content) == nullptr)
+		{
+			frame->Navigate(Pages::CallScreenPage::typeid);
+		}
+	});
 
 	rootFrame = ref new Frame();
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");

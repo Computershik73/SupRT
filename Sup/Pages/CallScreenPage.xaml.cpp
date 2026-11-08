@@ -1,0 +1,418 @@
+//
+// CallScreenPage.xaml.cpp
+//
+
+#include "pch.h"
+#include "Pages\CallScreenPage.xaml.h"
+
+#include <cmath>
+
+#include "Controls\Messages\MessageMedia.h"
+#include "Data\callview.h"
+#include "Data\queries.h"
+#include "Data\rows.h"
+#include "Data\utf.h"
+#include "Pages\ChatPage.xaml.h"
+#include "Pages\MainPage.xaml.h"
+#include "Services\AppHost.h"
+
+using namespace Sup::Pages;
+using namespace Sup::Services;
+
+using namespace Platform;
+using namespace Platform::Collections;
+using namespace Windows::Foundation;
+using namespace Windows::Graphics::Display;
+using namespace Windows::Phone::Devices::Notification;
+using namespace Windows::Phone::UI::Input;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Media;
+using namespace Windows::UI::Xaml::Navigation;
+
+namespace
+{
+	String^ Utf16(const std::string &s)
+	{
+		const std::wstring w = sup::data::utf16(s);
+		return ref new String(w.c_str(), static_cast<unsigned>(w.size()));
+	}
+
+	std::string Utf8(String^ s)
+	{
+		return sup::data::utf8(s->Data(), s->Length());
+	}
+
+	TimeSpan Seconds(double s)
+	{
+		TimeSpan t;
+		t.Duration = static_cast<int64_t>(s * 10000000);
+		return t;
+	}
+
+	// The picture's pixels: the top row's width on this screen.
+	int PhotoPixels()
+	{
+		return static_cast<int>(std::ceil(480 * DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel));
+	}
+}
+
+CallScreenPage::CallScreenPage()
+	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
+	  _job(sup::data::newJobToken())
+{
+	InitializeComponent();
+	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
+
+	Localizer &loc = AppHost::Current().Localizer();
+	TitleBlock->Text = loc.Get(L"WhatsAppCallHeader");
+	AnswerText->Text = loc.Get(L"CallScreenButtonAnswer");
+	IgnoreText->Text = loc.Get(L"CallScreenButtonIgnore");
+	TextReplyText->Text = loc.Get(L"CallScreenButtonTextReply");
+	SpeakerText->Text = loc.Get(L"CallScreenButtonSpeaker");
+	MuteText->Text = loc.Get(L"CallScreenButtonMute");
+	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
+	SpeakerButton->Visibility = AppHost::Current().Calls().SpeakerAvailable() ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+
+	WeakReference weak(this);
+	_tick = ref new DispatcherTimer();
+	_tick->Interval = Seconds(1);
+	_tick->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->Update();
+		}
+	});
+	_vibe = ref new DispatcherTimer();
+	_vibe->Interval = Seconds(2);
+	_vibe->Tick += ref new EventHandler<Object^>([](Object^, Object^)
+	{
+		VibrationDevice::GetDefault()->Vibrate(Seconds(1));
+	});
+	_leaveTimer = ref new DispatcherTimer();
+	_leaveTimer->Interval = Seconds(2);
+	_leaveTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->_leaveTimer->Stop();
+			self->Leave();
+		}
+	});
+
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self == nullptr || self->_attached)
+		{
+			return;
+		}
+		self->_attached = true;
+		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
+		{
+			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
+			{
+				args->Handled = true;  // a ringing or running call keeps the page (no banner before V4)
+				if (page->_ended)
+				{
+					page->_leaveTimer->Stop();
+					page->Leave();
+				}
+			}
+		});
+	});
+	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self != nullptr && self->_attached)
+		{
+			self->_attached = false;
+			HardwareButtons::BackPressed -= self->_backToken;
+		}
+	});
+}
+
+void CallScreenPage::OnNavigatedTo(NavigationEventArgs^ e)
+{
+	(void) e;
+	WeakReference weak(this);
+	AppHost &host = AppHost::Current();
+	_callSub = host.Calls().Subscribe([weak]()
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->Update();
+		}
+	});
+	_profileSub = host.Client().SubscribeProfile([weak](const sup::wire::Profile &p)
+	{
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self == nullptr || p.jid != self->_peer || p.photo.empty())
+		{
+			return;
+		}
+		Sup::Controls::DecodePicture(Sup::Controls::LocalUri(p.photo), PhotoPixels(), [weak](ImageSource^ image)
+		{
+			CallScreenPage^ page = weak.Resolve<CallScreenPage>();
+			if (page != nullptr && image != nullptr)
+			{
+				page->Photo->Source = image;
+			}
+		});
+	});
+	Update();
+}
+
+void CallScreenPage::OnNavigatedFrom(NavigationEventArgs^ e)
+{
+	(void) e;
+	AppHost &host = AppHost::Current();
+	host.Calls().Unsubscribe(_callSub);
+	host.Client().UnsubscribeProfile(_profileSub);
+	sup::data::cancelJob(_job);
+	_tick->Stop();
+	_leaveTimer->Stop();
+	Ring(false);
+	if (_picker != nullptr)
+	{
+		_picker->Hide();
+	}
+}
+
+void CallScreenPage::Update()
+{
+	const sup::wire::CallState *s = AppHost::Current().Calls().Current();
+	if (s == nullptr)
+	{
+		return;
+	}
+	if (s->jid != _peer)
+	{
+		LoadPeer(s->jid);
+	}
+	const sup::data::CallView v = sup::data::callView(*s, Format::NowMs());
+	IncomingButtons->Visibility = v.screen == sup::data::CallScreen::Incoming ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	InCallButtons->Visibility = v.screen == sup::data::CallScreen::InCall ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	StateBlock->Text = v.labelKey.empty() ? Utf16(v.duration)
+		: AppHost::Current().Localizer().Get(Utf16(v.labelKey));
+	const bool idKnown = !s->callId.empty();
+	AnswerButton->IsEnabled = idKnown;
+	IgnoreButton->IsEnabled = idKnown;
+	TextReplyButton->IsEnabled = idKnown;
+	MuteButton->IsEnabled = idKnown;
+	_muted = s->muted;
+	SetToggle(MuteFace, _muted);
+	Ring(v.ringtone);
+	if (s->phase == sup::wire::CallPhase::Active)
+	{
+		if (!_tick->IsEnabled)
+		{
+			_tick->Start();
+		}
+	}
+	else
+	{
+		_tick->Stop();
+	}
+	if (v.screen == sup::data::CallScreen::Ended && !_ended)
+	{
+		_ended = true;
+		if (_picker != nullptr)
+		{
+			_picker->Hide();
+		}
+		EndTone->Play();
+		_leaveTimer->Start();
+	}
+}
+
+void CallScreenPage::LoadPeer(const std::string &jid)
+{
+	_peer = jid;
+	NameBlock->Text = Utf16(sup::data::phoneTitle(jid));
+	NumberBlock->Text = Utf16(sup::data::phoneTitle(jid));
+	AppHost &host = AppHost::Current();
+	host.Client().FetchProfile(jid);
+	sup::data::cancelJob(_job);
+	_job = sup::data::newJobToken();
+	const std::string me = host.Client().CurrentState().me;
+	WeakReference weak(this);
+	host.Reader().run(_job, [weak, jid, me](sqlite3 *db) -> std::function<void()>
+	{
+		sup::data::ChatHeader h;
+		std::string error;
+		if (!sup::data::readChatHeader(db, jid, me, &h, &error))
+		{
+			OutputDebugStringA(("CallScreenPage: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, h, jid]()
+		{
+			CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+			if (self == nullptr || self->_peer != jid)
+			{
+				return;
+			}
+			if (!h.title.empty())
+			{
+				self->NameBlock->Text = Utf16(h.title);
+			}
+			if (!h.avatarPath.empty() && self->Photo->Source != nullptr)
+			{
+				Sup::Controls::DecodePicture(Sup::Controls::LocalUri(h.avatarPath), PhotoPixels(), [weak](ImageSource^ image)
+				{
+					CallScreenPage^ page = weak.Resolve<CallScreenPage>();
+					if (page != nullptr && image != nullptr)
+					{
+						page->Photo->Source = image;  // the small one until the Profile's arrives
+					}
+				});
+			}
+		};
+	}, std::function<void()>());
+}
+
+void CallScreenPage::Ring(bool on)
+{
+	if (on == _ringing)
+	{
+		return;
+	}
+	_ringing = on;
+	if (on)
+	{
+		Ringer->Play();
+		VibrationDevice::GetDefault()->Vibrate(Seconds(1));
+		_vibe->Start();
+	}
+	else
+	{
+		Ringer->Stop();
+		_vibe->Stop();
+		VibrationDevice::GetDefault()->Cancel();
+	}
+}
+
+void CallScreenPage::SetToggle(Grid^ face, bool on)
+{
+	face->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(on ? L"PhoneAccentBrush" : L"PhoneChromeBrush"));
+}
+
+void CallScreenPage::Leave()
+{
+	if (Frame == nullptr)
+	{
+		return;
+	}
+	if (Frame->Content != this)
+	{
+		// Left for the chat: this page goes from the back stack instead.
+		for (unsigned i = Frame->BackStack->Size; i-- > 0;)
+		{
+			if (Frame->BackStack->GetAt(i)->SourcePageType.Name == CallScreenPage::typeid->FullName)
+			{
+				Frame->BackStack->RemoveAt(i);
+			}
+		}
+		return;
+	}
+	if (Frame->CanGoBack)
+	{
+		Frame->GoBack();
+	}
+	else
+	{
+		Frame->Navigate(MainPage::typeid);
+	}
+}
+
+void CallScreenPage::OnAnswer(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AnswerButton->IsEnabled = false;
+	IgnoreButton->IsEnabled = false;
+	AppHost::Current().Calls().Answer();
+}
+
+void CallScreenPage::OnIgnore(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AnswerButton->IsEnabled = false;
+	IgnoreButton->IsEnabled = false;
+	AppHost::Current().Calls().Decline();
+}
+
+void CallScreenPage::OnTextReply(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Localizer &loc = AppHost::Current().Localizer();
+	_picker = ref new ListPickerFlyout();
+	String^ header = loc.Get(L"CallScreenTextReplyPickerHeader");
+	std::wstring title(header->Data());
+	const size_t at = title.find(L"{0}");
+	if (at != std::wstring::npos)
+	{
+		title.replace(at, 3, NameBlock->Text->Data());
+	}
+	Primitives::PickerFlyoutBase::SetTitle(_picker, ref new String(title.c_str()));
+	auto items = ref new Vector<String^>();
+	items->Append(L"\"" + loc.Get(L"IgnoreCallTextReply0") + L"\"");
+	items->Append(L"\"" + loc.Get(L"IgnoreCallTextReply1") + L"\"");
+	items->Append(loc.Get(L"IgnoreCallTypeAMessage"));
+	_picker->ItemsSource = items;
+	WeakReference weak(this);
+	_picker->ItemsPicked += ref new TypedEventHandler<ListPickerFlyout^, ItemsPickedEventArgs^>([weak](ListPickerFlyout^ picker, ItemsPickedEventArgs^)
+	{
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self == nullptr || self->_ended)
+		{
+			return;
+		}
+		Localizer &l = AppHost::Current().Localizer();
+		CallService &calls = AppHost::Current().Calls();
+		const int index = picker->SelectedIndex;
+		if (index == 0 || index == 1)
+		{
+			calls.ReplyWithText(Utf8(l.Get(index == 0 ? L"IgnoreCallTextReply0" : L"IgnoreCallTextReply1")));
+		}
+		else if (index == 2)
+		{
+			const std::string jid = calls.PeerJid();
+			calls.Decline();
+			self->Frame->Navigate(ChatPage::typeid, Utf16(jid));
+		}
+	});
+	_picker->ShowAt(this);
+}
+
+void CallScreenPage::OnSpeaker(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (AppHost::Current().Calls().SetSpeaker(!_speaker))
+	{
+		_speaker = !_speaker;
+		SetToggle(SpeakerFace, _speaker);
+	}
+}
+
+void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	_muted = !_muted;
+	SetToggle(MuteFace, _muted);
+	AppHost::Current().Calls().SetMuted(_muted);
+}
+
+void CallScreenPage::OnEndCall(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	EndCallButton->IsEnabled = false;
+	AppHost::Current().Calls().Hangup();
+}

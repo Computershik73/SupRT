@@ -239,6 +239,9 @@
     <ClInclude Include="Pages\SettingsPage.xaml.h">
       <DependentUpon>SettingsPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\CallScreenPage.xaml.h">
+      <DependentUpon>CallScreenPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\BackgroundPage.xaml.h">
       <DependentUpon>BackgroundPage.xaml</DependentUpon>
     </ClInclude>
@@ -347,6 +350,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\CallScreenPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\BackgroundPage.xaml">
@@ -583,6 +589,9 @@
     </ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp">
       <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\CallScreenPage.xaml.cpp">
+      <DependentUpon>CallScreenPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\BackgroundPage.xaml.cpp">
       <DependentUpon>BackgroundPage.xaml</DependentUpon>
