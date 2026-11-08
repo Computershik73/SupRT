@@ -6,12 +6,15 @@
 
 #include <string>
 #include <chrono>
+#include <cmath>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
 #include "Data/callview.h"
+#include "Data/resample.h"
+#include "Data/tones.h"
 #include "Data/chattime.h"
 #include "Data/emoji.h"
 #include "Data/mediagroup.h"
@@ -818,4 +821,80 @@ TEST(CallView, EndedAfterResume)
     EXPECT_FALSE(v.audio);
     EXPECT_FALSE(v.ringtone);
     EXPECT_FALSE(v.ringback);
+}
+
+// ---- call audio (voip plan V2): resampling and the ringback
+
+namespace {
+
+std::vector<float> sine(double hz, int rate, size_t n, float amp)
+{
+    std::vector<float> v(n);
+    for (size_t i = 0; i < n; ++i) v[i] = amp * static_cast<float>(std::sin(2 * 3.14159265358979 * hz * i / rate));
+    return v;
+}
+
+float peakFrom(const std::vector<float> &v, size_t from)
+{
+    float p = 0;
+    for (size_t i = from; i < v.size(); ++i) p = std::max(p, std::fabs(v[i]));
+    return p;
+}
+
+} // namespace
+
+TEST(Resample, DownKeepsLengthAndTone)
+{
+    Resampler r(48000, 16000);
+    std::vector<float> out;
+    r.process(sine(1000, 48000, 4800, 0.5f).data(), 4800, out);
+    EXPECT_NEAR(double(out.size()), 1600.0, 1.0);
+    EXPECT_NEAR(peakFrom(out, 64), 0.5f, 0.05f);
+}
+
+TEST(Resample, UpTriples)
+{
+    Resampler r(16000, 48000);
+    std::vector<float> out;
+    r.process(sine(440, 16000, 960, 0.5f).data(), 960, out);
+    EXPECT_NEAR(double(out.size()), 2880.0, 2.0);
+}
+
+TEST(Resample, DownRemovesAlias)
+{
+    Resampler r(48000, 16000);
+    std::vector<float> out;
+    r.process(sine(12000, 48000, 4800, 0.5f).data(), 4800, out);
+    EXPECT_LT(peakFrom(out, 64), 0.05f);
+}
+
+TEST(Resample, ChunksEqualWhole)
+{
+    std::vector<float> in = sine(700, 48000, 4800, 0.5f);
+    Resampler whole(48000, 16000), chunked(48000, 16000);
+    std::vector<float> a, b;
+    whole.process(in.data(), in.size(), a);
+    for (size_t i = 0; i < in.size(); i += 480) chunked.process(in.data() + i, 480, b);
+    ASSERT_EQ(a.size(), b.size());
+    for (size_t i = 0; i < a.size(); ++i) ASSERT_NEAR(a[i], b[i], 1e-5f) << i;
+}
+
+TEST(Ringback, OnThenOff)
+{
+    Ringback rb;
+    int16_t frame[960];
+    int peak0 = 0;
+    rb.next(frame);
+    for (int i = 0; i < 960; ++i) peak0 = std::max(peak0, std::abs(int(frame[i])));
+    EXPECT_NEAR(peak0, 8191, 30);  // the sampled sine misses its crest by a little
+    for (int f = 1; f < 17; ++f) rb.next(frame);
+    for (int f = 17; f <= 82; ++f) {  // 1.02 s .. 4.98 s
+        rb.next(frame);
+        for (int i = 0; i < 960; ++i) ASSERT_EQ(frame[i], 0) << "frame " << f;
+    }
+    rb.next(frame);  // frame 83 holds 5.0 s, where the tone starts again
+    rb.next(frame);  // frame 84: 5.04 s, inside the next second of tone
+    int peak84 = 0;
+    for (int i = 0; i < 960; ++i) peak84 = std::max(peak84, std::abs(int(frame[i])));
+    EXPECT_GT(peak84, 4000);
 }

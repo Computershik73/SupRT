@@ -175,6 +175,8 @@
     <ClInclude Include="Data\noisemath.h" />
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
+    <ClInclude Include="Data\resample.h" />
+    <ClInclude Include="Data\tones.h" />
     <ClInclude Include="Data\plurals.h" />
     <ClInclude Include="Data\reloadgate.h" />
     <None Include="Data\phoneformats.inc" />
@@ -713,6 +715,16 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\callview.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\resample.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\tones.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
