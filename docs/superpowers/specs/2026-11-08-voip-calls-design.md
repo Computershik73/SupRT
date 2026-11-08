@@ -55,6 +55,7 @@
 | `RequestNewOutgoingCall` | `0x80070005` E_ACCESSDENIED |
 | `RequestNewIncomingCall` (все URI непустые) | `0x80070006` E_HANDLE, системного экрана нет |
 | Поток-пульс под блокировкой / на «Пуске» | процесс заморожен (паузы 8–33 с) |
+| П5, самопроверка ядра на Lumia (2026-11-08): `codec` | MLow enc 5.2 / dec 0.3, Opus enc 1.6 / dec 0.2 мс на кадр 60 мс: MLow ~9 % одного ядра, кодек — `Auto` |
 
 WhatsApp 2.16/2.18 — приложение Silverlight 8.1 с `ID_CAP_VOIP`, VoIP-агентами
 (`VoIPForegroundLifetimeAgent`, `VoIPCallInProgressAgent`), процессом-сервером
@@ -278,7 +279,7 @@ Zune-вид главной вкладку звонков не получает (
 | П2 | `AudioRoutingManager::SetAudioEndpoint(Earpiece/Speakerphone)` без VoIP-права | только то, куда система ведёт категорию; кнопка «громкая связь» скрыта |
 | П3 | H.264 с камеры: `StartRecordToCustomSinkAsync` (H.264-профиль, без звука) в свой `IMFMediaSink`; формат сэмплов (Annex B?), SPS/PPS; как вызвать IDR по запросу | несжатые NV12 из своего приёмника + MFT-кодер H.264 (`CLSID_MSH264EncoderMFT`), если доступен; IDR — перезапуском записи с ограничением частоты |
 | П4 | `MediaStreamSource` + H.264 Annex B из `call_bot`-записи (`annexBRecorder`) в `MediaElement`, задержка с `RealTimePlayback` | AVCC вместо Annex B; иначе — свой декодер MFT в `SwapChainPanel` |
-| П5 | MLow: CPU на кадр 60 мс на Lumia 520 (`bench/mlow_bench`) | `AudioCodecPolicy::OpusOnly` |
+| П5 | MLow: CPU на кадр 60 мс (строка `codec` самопроверки ядра). **Сделано:** 5.5 мс enc+dec — остаётся `Auto` | `AudioCodecPolicy::OpusOnly` |
 | П6 | Нужна ли защита от щеки: держим ли экран и что нажимается у уха | чёрный экран-заглушка по кнопке/жесту (свой, без датчика) |
 
 ## 7. Проверка
