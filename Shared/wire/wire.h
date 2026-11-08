@@ -78,6 +78,17 @@ enum class Type : uint16_t {
     // What Sup's daemon showed itself (notify::Alert), for whoever shows it
     // here: supd as a toast while the app is away. core -> UI.
     Notify,
+    // 1:1 calls (voip spec §3.3): commands UI -> core, then the call's
+    // snapshot core -> UI (CallState, reqId 0) on every change.
+    StartCall,
+    AcceptCall,
+    RejectCall,
+    EndCall,
+    SetCallMuted,
+    SetCallVideo,
+    AnswerVideoUpgrade,
+    SetCallOrientation,
+    CallState,
 };
 
 struct Error : std::runtime_error {

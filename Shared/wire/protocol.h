@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 14;
+const uint32_t kProtocolVersion = 15;  // 15: SupRT's call frames
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -264,6 +264,59 @@ struct Notify {
     bool clear = false;
 };
 
+// ---- 1:1 calls (voip spec §3.3). One call at a time: StartCall's call id
+// arrives in the first CallState of an outgoing call.
+enum class CallPhase : uint8_t { Calling = 0, Ringing = 1, Connecting = 2, Active = 3, Ended = 4 };
+
+struct StartCall {
+    static const Type kType = Type::StartCall;
+    std::string jid;
+    bool video = false;
+};
+struct AcceptCall {
+    static const Type kType = Type::AcceptCall;
+    std::string callId;
+};
+struct RejectCall {
+    static const Type kType = Type::RejectCall;
+    std::string callId;
+};
+struct EndCall {
+    static const Type kType = Type::EndCall;
+    std::string callId;
+};
+struct SetCallMuted {
+    static const Type kType = Type::SetCallMuted;
+    std::string callId;
+    bool muted = false;
+};
+struct SetCallVideo {  // ours on / off; on in an audio call asks the peer to make it video
+    static const Type kType = Type::SetCallVideo;
+    std::string callId;
+    bool on = false;
+};
+struct AnswerVideoUpgrade {  // to the peer's request (CallState::upgradeRequested)
+    static const Type kType = Type::AnswerVideoUpgrade;
+    std::string callId;
+    bool accept = false;
+};
+struct SetCallOrientation {
+    static const Type kType = Type::SetCallOrientation;
+    std::string callId;
+    uint8_t quarterTurns = 0;  // 0..3
+};
+// The whole call as the core sees it: the UI keeps no deltas.
+struct CallState {
+    static const Type kType = Type::CallState;
+    std::string callId, jid;
+    bool incoming = false, video = false;
+    CallPhase phase = CallPhase::Calling;
+    std::string reason;  // baileys' end reason, Ended only (hangup, rejected, relay_timeout, server:<code>, ...)
+    bool muted = false, peerMuted = false, sendingVideo = false, peerVideo = false, upgradeRequested = false;
+    uint8_t peerOrientation = 0;  // 0..3
+    int64_t startedAt = 0;        // ms since the epoch when Active, else 0
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -295,6 +348,15 @@ std::string encode(uint32_t reqId, const Resume &m);
 std::string encode(uint32_t reqId, const SelfTest &m);
 std::string encode(uint32_t reqId, const SelfTestReport &m);
 std::string encode(uint32_t reqId, const Notify &m);
+std::string encode(uint32_t reqId, const StartCall &m);
+std::string encode(uint32_t reqId, const AcceptCall &m);
+std::string encode(uint32_t reqId, const RejectCall &m);
+std::string encode(uint32_t reqId, const EndCall &m);
+std::string encode(uint32_t reqId, const SetCallMuted &m);
+std::string encode(uint32_t reqId, const SetCallVideo &m);
+std::string encode(uint32_t reqId, const AnswerVideoUpgrade &m);
+std::string encode(uint32_t reqId, const SetCallOrientation &m);
+std::string encode(uint32_t reqId, const CallState &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -323,5 +385,14 @@ void decode(const std::string &body, Presence &m);
 void decode(const std::string &body, NetworkChanged &m);
 void decode(const std::string &body, SelfTestReport &m);
 void decode(const std::string &body, Notify &m);
+void decode(const std::string &body, StartCall &m);
+void decode(const std::string &body, AcceptCall &m);
+void decode(const std::string &body, RejectCall &m);
+void decode(const std::string &body, EndCall &m);
+void decode(const std::string &body, SetCallMuted &m);
+void decode(const std::string &body, SetCallVideo &m);
+void decode(const std::string &body, AnswerVideoUpgrade &m);
+void decode(const std::string &body, SetCallOrientation &m);
+void decode(const std::string &body, CallState &m);
 
 }} // namespace sup::wire

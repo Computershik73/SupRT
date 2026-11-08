@@ -171,6 +171,86 @@ std::string encode(uint32_t reqId, const Notify &m)
     return Writer(Notify::kType, reqId).str(m.jid).str(m.title).str(m.body).i64(m.unread).u8(m.clear ? 1 : 0).finish();
 }
 
+std::string encode(uint32_t reqId, const StartCall &m)
+{
+    return Writer(StartCall::kType, reqId)
+        .str(m.jid)
+        .u8(m.video ? 1 : 0)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const AcceptCall &m)
+{
+    return Writer(AcceptCall::kType, reqId)
+        .str(m.callId)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const RejectCall &m)
+{
+    return Writer(RejectCall::kType, reqId)
+        .str(m.callId)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const EndCall &m)
+{
+    return Writer(EndCall::kType, reqId)
+        .str(m.callId)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const SetCallMuted &m)
+{
+    return Writer(SetCallMuted::kType, reqId)
+        .str(m.callId)
+        .u8(m.muted ? 1 : 0)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const SetCallVideo &m)
+{
+    return Writer(SetCallVideo::kType, reqId)
+        .str(m.callId)
+        .u8(m.on ? 1 : 0)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const AnswerVideoUpgrade &m)
+{
+    return Writer(AnswerVideoUpgrade::kType, reqId)
+        .str(m.callId)
+        .u8(m.accept ? 1 : 0)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const SetCallOrientation &m)
+{
+    return Writer(SetCallOrientation::kType, reqId)
+        .str(m.callId)
+        .u8(m.quarterTurns)
+        .finish();
+}
+
+std::string encode(uint32_t reqId, const CallState &m)
+{
+    return Writer(CallState::kType, reqId)
+        .str(m.callId)
+        .str(m.jid)
+        .u8(m.incoming ? 1 : 0)
+        .u8(m.video ? 1 : 0)
+        .u8(static_cast<uint8_t>(m.phase))
+        .str(m.reason)
+        .u8(m.muted ? 1 : 0)
+        .u8(m.peerMuted ? 1 : 0)
+        .u8(m.sendingVideo ? 1 : 0)
+        .u8(m.peerVideo ? 1 : 0)
+        .u8(m.upgradeRequested ? 1 : 0)
+        .u8(m.peerOrientation)
+        .i64(m.startedAt)
+        .finish();
+}
+
 // ----- decode ---------------------------------------------------------------
 
 void decode(const std::string &body, Hello &m)
@@ -389,6 +469,86 @@ void decode(const std::string &body, Notify &m)
     m.body = r.str();
     m.unread = r.i64();
     m.clear = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, StartCall &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.video = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, AcceptCall &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, RejectCall &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, EndCall &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, SetCallMuted &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    m.muted = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, SetCallVideo &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    m.on = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, AnswerVideoUpgrade &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    m.accept = r.u8() != 0;
+    done(r);
+}
+
+void decode(const std::string &body, SetCallOrientation &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    m.quarterTurns = r.u8();
+    done(r);
+}
+
+void decode(const std::string &body, CallState &m)
+{
+    Reader r(body);
+    m.callId = r.str();
+    m.jid = r.str();
+    m.incoming = r.u8() != 0;
+    m.video = r.u8() != 0;
+    m.phase = static_cast<CallPhase>(r.u8());
+    m.reason = r.str();
+    m.muted = r.u8() != 0;
+    m.peerMuted = r.u8() != 0;
+    m.sendingVideo = r.u8() != 0;
+    m.peerVideo = r.u8() != 0;
+    m.upgradeRequested = r.u8() != 0;
+    m.peerOrientation = r.u8();
+    m.startedAt = r.i64();
     done(r);
 }
 

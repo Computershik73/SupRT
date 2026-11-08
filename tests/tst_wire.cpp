@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(14));
+    EXPECT_EQ(kProtocolVersion, uint32_t(15));
 }
 
 // Protocol v11: a reply names its quoted message.
@@ -348,4 +348,122 @@ TEST(Wire, NotifyRoundTrip)
     decode(onlyFrame(encode(0, clear)).body, back);
     EXPECT_TRUE(back.clear);
     EXPECT_EQ(back.unread, 0);
+}
+
+// ---- calls (voip spec §3.3)
+
+TEST(Wire, StartCallRoundTrip)
+{
+    StartCall m;
+    m.jid = "7900@s.whatsapp.net";
+    m.video = true;
+    Frame f = onlyFrame(encode(7, m));
+    EXPECT_EQ(f.type, Type::StartCall);
+    EXPECT_EQ(f.reqId, 7u);
+    StartCall back;
+    decode(f.body, back);
+    EXPECT_EQ(back.jid, m.jid);
+    EXPECT_TRUE(back.video);
+}
+
+TEST(Wire, CallIdFramesRoundTrip)
+{
+    AcceptCall a;
+    a.callId = "ABC123";
+    RejectCall r;
+    r.callId = "ABC123";
+    EndCall e;
+    e.callId = "ABC123";
+    Frame fa = onlyFrame(encode(1, a)), fr = onlyFrame(encode(2, r)), fe = onlyFrame(encode(3, e));
+    EXPECT_EQ(fa.type, Type::AcceptCall);
+    EXPECT_EQ(fr.type, Type::RejectCall);
+    EXPECT_EQ(fe.type, Type::EndCall);
+    AcceptCall ba;
+    RejectCall br;
+    EndCall be;
+    decode(fa.body, ba);
+    decode(fr.body, br);
+    decode(fe.body, be);
+    EXPECT_EQ(ba.callId, "ABC123");
+    EXPECT_EQ(br.callId, "ABC123");
+    EXPECT_EQ(be.callId, "ABC123");
+}
+
+TEST(Wire, CallTogglesRoundTrip)
+{
+    SetCallMuted mu;
+    mu.callId = "C";
+    mu.muted = true;
+    SetCallVideo v;
+    v.callId = "C";
+    v.on = true;
+    AnswerVideoUpgrade u;
+    u.callId = "C";
+    u.accept = true;
+    SetCallOrientation o;
+    o.callId = "C";
+    o.quarterTurns = 3;
+    Frame fm = onlyFrame(encode(0, mu)), fv = onlyFrame(encode(0, v)), fu = onlyFrame(encode(0, u)),
+          fo = onlyFrame(encode(0, o));
+    EXPECT_EQ(fm.type, Type::SetCallMuted);
+    EXPECT_EQ(fv.type, Type::SetCallVideo);
+    EXPECT_EQ(fu.type, Type::AnswerVideoUpgrade);
+    EXPECT_EQ(fo.type, Type::SetCallOrientation);
+    SetCallMuted bm;
+    SetCallVideo bv;
+    AnswerVideoUpgrade bu;
+    SetCallOrientation bo;
+    decode(fm.body, bm);
+    decode(fv.body, bv);
+    decode(fu.body, bu);
+    decode(fo.body, bo);
+    EXPECT_TRUE(bm.muted);
+    EXPECT_TRUE(bv.on);
+    EXPECT_TRUE(bu.accept);
+    EXPECT_EQ(bo.quarterTurns, 3);
+    EXPECT_EQ(bo.callId, "C");
+}
+
+TEST(Wire, CallStateRoundTrip)
+{
+    CallState s;
+    s.callId = "ABC123";
+    s.jid = "7900@s.whatsapp.net";
+    s.incoming = true;
+    s.video = true;
+    s.phase = CallPhase::Ended;
+    s.reason = "server:439";
+    s.muted = true;
+    s.peerMuted = true;
+    s.sendingVideo = true;
+    s.peerVideo = true;
+    s.upgradeRequested = true;
+    s.peerOrientation = 2;
+    s.startedAt = 1731000000000LL;
+    Frame f = onlyFrame(encode(0, s));
+    EXPECT_EQ(f.type, Type::CallState);
+    CallState b;
+    decode(f.body, b);
+    EXPECT_EQ(b.callId, s.callId);
+    EXPECT_EQ(b.jid, s.jid);
+    EXPECT_TRUE(b.incoming);
+    EXPECT_TRUE(b.video);
+    EXPECT_EQ(b.phase, CallPhase::Ended);
+    EXPECT_EQ(b.reason, "server:439");
+    EXPECT_TRUE(b.muted);
+    EXPECT_TRUE(b.peerMuted);
+    EXPECT_TRUE(b.sendingVideo);
+    EXPECT_TRUE(b.peerVideo);
+    EXPECT_TRUE(b.upgradeRequested);
+    EXPECT_EQ(b.peerOrientation, 2);
+    EXPECT_EQ(b.startedAt, 1731000000000LL);
+}
+
+TEST(Wire, CallStateTruncatedThrows)
+{
+    CallState s;
+    s.callId = "ABC123";
+    Frame f = onlyFrame(encode(0, s));
+    CallState b;
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), b), Error);
 }
