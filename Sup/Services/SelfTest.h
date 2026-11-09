@@ -8,13 +8,26 @@
 //                 Sup.exe imported it, so it never had
 //   appcontainer  an import from lib/appimports answers from the sandbox
 //                 (Platform/AppContainer)
+//   voip-cap      ID_CAP_VOIP is in the process token: an 8.1 manifest cannot
+//                 ask for it, it is given by hand in the phone's registry
+//                 (tools/phone-cap.py) and a deploy from VS takes it back
+//   call-ui       the phone's call UI (VoipCallCoordinator): an outgoing call
+//                 asked for and ended at once
+//   audio-routing AudioRoutingManager answers (the speaker, probe P2)
+//   call-capture, call-render  the microphone and the earpiece take the
+//                 Communications category and initialize (probe P1)
 //   telnet        plain Winsock connects to :23 on 127.0.0.1 and each of the
 //                 phone's IPv4 addresses: which of them the sandbox lets
 //                 through to CMD Injector (background setup §9.2)
+//   call-log      what CallAudio logged since the app started: the phone has
+//                 no debugger to read it, and redeploying to attach one
+//                 would take ID_CAP_VOIP back
 // Lines in the core's format, "<name> ok|FAIL <detail>\n".
 //
-// Threads: called on the UI thread; the checks run on the thread pool (one of
-// them joins a thread), done runs back on the UI thread, once.
+// Threads: called on the UI thread, which starts activating the call's
+// streams (as a call does); the checks run on the thread pool (one joins a
+// thread, one waits up to 3 s for the streams), done runs back on the UI
+// thread, once.
 //
 
 #pragma once

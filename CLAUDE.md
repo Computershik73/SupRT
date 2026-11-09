@@ -97,6 +97,12 @@ tests/build.cmd
   `burst`): coordinates are the phone screen's as `shot` saves it; drags are real touch input
   (mouse moves never reach XDE), keys need a click in its window first, `/update` fails there
   (0x81030137) - its docstring has the rest. Tests: `python -I tools/test_emu.py`.
+- `ID_CAP_VOIP` (no 8.1 manifest can ask for it) is given to the installed Sup on the phone by
+  `python -I tools/phone-cap.py` over CMD Injector's telnet - again after every deploy, which
+  takes it back. The phone keeps it in two places that must agree (SecurityManager and the
+  AppModel repository), or Sup dies at launch with CO_E_WRONG_SERVER_IDENTITY; its docstring
+  has them. Settings' Self-test shows `voip-cap`, `call-ui`, the call's streams and the last
+  `CallAudio` lines. Tests: `python -I tools/test_phone_cap.py`.
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
   the core (plus the `Shared/` files it compiles and the build scripts) by folder in

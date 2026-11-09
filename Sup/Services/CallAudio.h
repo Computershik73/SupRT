@@ -28,9 +28,14 @@
 // A device that cannot be opened is logged and skipped: the call is not
 // ended for it (the peer still hears us without our speaker, and so on).
 //
+// The self-test asks the same questions without a call (Probe) and shows the
+// last lines logged (RecentLog): on the phone no debugger reads them, and a
+// redeploy to attach one takes back the ID_CAP_VOIP given by hand.
+//
 
 #pragma once
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -61,6 +66,14 @@ namespace Sup
 			// The core's media thread: an AUDIO frame for the earpiece.
 			virtual void OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len,
 				unsigned arg) override;
+
+			// UI thread: starts opening the microphone and the earpiece in the call
+			// category (initialized, never started, then closed); the function it
+			// returns runs on the thread pool, waits up to 3 s and reports each
+			// stream and AudioRoutingManager as self-test lines.
+			static std::function<std::string()> Probe();
+			// Any thread: the last lines logged since the app started, "call-log <line>".
+			static std::string RecentLog();
 
 			struct Session;
 

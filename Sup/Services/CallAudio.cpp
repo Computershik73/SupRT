@@ -10,6 +10,8 @@
 #include <wrl\implements.h>
 
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <deque>
 #include <thread>
 #include <vector>
@@ -34,11 +36,22 @@ namespace
 	// KSDATAFORMAT_SUBTYPE_IEEE_FLOAT, spelled out: ksmedia.h wants initguid tricks.
 	const GUID kFloatSubtype = { 0x00000003, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
 
+	// The last lines logged, for the self-test: the phone has no debugger attached.
+	const size_t kRecentLines = 40;
+	std::mutex g_recentLock;
+	std::deque<std::string> g_recent;
+
 	void Log(const char *what, HRESULT hr)
 	{
 		char line[160];
 		sprintf_s(line, "CallAudio: %s (0x%08X)\n", what, static_cast<unsigned>(hr));
 		OutputDebugStringA(line);
+		std::lock_guard<std::mutex> hold(g_recentLock);
+		if (g_recent.size() >= kRecentLines)
+		{
+			g_recent.pop_front();
+		}
+		g_recent.push_back(line);
 	}
 
 	typedef std::function<void(ComPtr<IAudioClient2> client, HRESULT hr)> Activated;
@@ -448,4 +461,128 @@ void CallAudio::OnMedia(unsigned kind, const char *callId, const unsigned char *
 		s->playback.pop_front();
 	}
 	s->playback.push_back(frame);
+}
+
+namespace
+{
+	std::string ProbeLine(const char *name, bool ok, const char *detail)
+	{
+		return std::string(name) + (ok ? " ok " : " FAIL ") + detail + "\n";
+	}
+
+	// What RunDevice does up to Start, on the activation's MTA thread.
+	std::string ProbeStream(ComPtr<IAudioClient2> client, HRESULT hr, bool capture)
+	{
+		const char *name = capture ? "call-capture" : "call-render";
+		char detail[160];
+		if (!client)
+		{
+			sprintf_s(detail, "not activated 0x%08X", static_cast<unsigned>(hr));
+			return ProbeLine(name, false, detail);
+		}
+		AudioClientProperties props = {};
+		props.cbSize = sizeof props;
+		props.eCategory = AudioCategory_Communications;
+		const HRESULT category = client->SetClientProperties(&props);
+		WAVEFORMATEX *fmt = nullptr;
+		HRESULT init = client->GetMixFormat(&fmt);
+		if (SUCCEEDED(init))
+		{
+			init = client->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_EVENTCALLBACK, 400000, 0, fmt, nullptr);
+		}
+		sprintf_s(detail, "Communications 0x%08X, Initialize 0x%08X, %u Hz x%u", static_cast<unsigned>(category),
+			static_cast<unsigned>(init), fmt != nullptr ? static_cast<unsigned>(fmt->nSamplesPerSec) : 0u,
+			fmt != nullptr ? static_cast<unsigned>(fmt->nChannels) : 0u);
+		CoTaskMemFree(fmt);
+		return ProbeLine(name, SUCCEEDED(category) && SUCCEEDED(init), detail);
+	}
+
+	std::string ProbeRouting()
+	{
+		char detail[160];
+		try
+		{
+			AudioRoutingManager^ routing = AudioRoutingManager::GetDefault();
+			sprintf_s(detail, "endpoint %d, available 0x%X", static_cast<int>(routing->GetAudioEndpoint()),
+				static_cast<unsigned>(routing->AvailableAudioEndpoints));
+			return ProbeLine("audio-routing", true, detail);
+		}
+		catch (Exception^ e)
+		{
+			sprintf_s(detail, "0x%08X", static_cast<unsigned>(e->HResult));
+			return ProbeLine("audio-routing", false, detail);
+		}
+	}
+
+	struct ProbeState
+	{
+		std::mutex lock;
+		std::condition_variable answered;
+		int pending;
+		std::string lines;
+		ProbeState() : pending(0) {}
+	};
+
+	void ProbeDevice(std::shared_ptr<ProbeState> state, bool capture)
+	{
+		String^ id;
+		try
+		{
+			id = capture ? MediaDevice::GetDefaultAudioCaptureId(AudioDeviceRole::Communications)
+				: MediaDevice::GetDefaultAudioRenderId(AudioDeviceRole::Communications);
+		}
+		catch (Exception^)
+		{
+		}
+		if (id == nullptr || id->IsEmpty())
+		{
+			std::lock_guard<std::mutex> hold(state->lock);
+			state->lines += ProbeLine(capture ? "call-capture" : "call-render", false, "no device");
+			return;
+		}
+		{
+			std::lock_guard<std::mutex> hold(state->lock);
+			++state->pending;
+		}
+		Activate(id, [state, capture](ComPtr<IAudioClient2> client, HRESULT hr)
+		{
+			std::string line = ProbeStream(client, hr, capture);
+			std::lock_guard<std::mutex> hold(state->lock);
+			state->lines += line;
+			--state->pending;
+			state->answered.notify_all();
+		});
+	}
+}
+
+std::function<std::string()> CallAudio::Probe()
+{
+	std::shared_ptr<ProbeState> state = std::make_shared<ProbeState>();
+	ProbeDevice(state, true);
+	ProbeDevice(state, false);
+	return [state]() -> std::string
+	{
+		std::string lines = ProbeRouting();
+		std::unique_lock<std::mutex> hold(state->lock);
+		if (!state->answered.wait_for(hold, std::chrono::seconds(3), [state]() { return state->pending == 0; }))
+		{
+			lines += ProbeLine("call-audio", false, "a stream did not answer in 3 s");
+		}
+		return lines + state->lines;
+	};
+}
+
+std::string CallAudio::RecentLog()
+{
+	std::lock_guard<std::mutex> hold(g_recentLock);
+	if (g_recent.empty())
+	{
+		return "call-log ok nothing logged\n";
+	}
+	std::string lines;
+	for (size_t i = 0; i < g_recent.size(); ++i)
+	{
+		lines += "call-log " + g_recent[i];
+	}
+	return lines;
 }

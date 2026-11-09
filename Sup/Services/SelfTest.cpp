@@ -12,16 +12,75 @@
 #include <exception>
 #include <thread>
 
+#include <wrl\client.h>
+#include <wrl\wrappers\corewrappers.h>
+
 #include "sqlite3.h"
 #include "Data\utf.h"
 #include "Platform\AppContainer.h"
+#include "Services\CallAudio.h"
+
+using Sup::Services::CallAudio;
 
 using namespace concurrency;
+using namespace Microsoft::WRL;
+using namespace Microsoft::WRL::Wrappers;
 using namespace Windows::Networking;
 using namespace Windows::Networking::Connectivity;
 
 namespace
 {
+	// Windows.Phone.Networking.Voip, after the 8.0 kit's
+	// windows.phone.networking.voip.idl: the phone has the class (Silverlight's
+	// VoIP apps, WhatsApp's call screen), the 8.1 SDK's metadata does not. Only
+	// the slots up to what the check calls; the enum is an int, the TimeSpan and
+	// the EventRegistrationTokens INT64s (never called).
+	MIDL_INTERFACE("10FB55BB-E07D-407E-BC39-F7CC3641D979")
+	IVoipCallCoordinatorStatics : public IInspectable
+	{
+		virtual HRESULT STDMETHODCALLTYPE GetDefault(IInspectable **coordinator) = 0;
+	};
+
+	MIDL_INTERFACE("0D5F3579-F6DD-4E10-9F25-3D8C91376EE8")
+	IVoipCallCoordinator : public IInspectable
+	{
+		virtual HRESULT STDMETHODCALLTYPE add_MuteRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_MuteRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE add_UnmuteRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_UnmuteRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE RequestNewIncomingCall(HSTRING context, HSTRING contactName, HSTRING contactNumber,
+			IUnknown *contactImage, HSTRING serviceName, IUnknown *brandingImage, HSTRING callDetails, IUnknown *ringtone,
+			int media, INT64 ringTimeout, IInspectable **call) = 0;
+		virtual HRESULT STDMETHODCALLTYPE RequestNewOutgoingCall(HSTRING context, HSTRING contactName, HSTRING serviceName,
+			int media, IInspectable **call) = 0;
+	};
+
+	MIDL_INTERFACE("716654BE-28E8-495E-B657-8053074B4150")
+	IVoipPhoneCall : public IInspectable
+	{
+		virtual HRESULT STDMETHODCALLTYPE add_EndRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_EndRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE add_HoldRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_HoldRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE add_ResumeRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_ResumeRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE add_AnswerRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_AnswerRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE add_RejectRequested(IUnknown *handler, INT64 *token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE remove_RejectRequested(INT64 token) = 0;
+		virtual HRESULT STDMETHODCALLTYPE NotifyCallHeld() = 0;
+		virtual HRESULT STDMETHODCALLTYPE NotifyCallActive() = 0;
+		virtual HRESULT STDMETHODCALLTYPE NotifyCallEnded() = 0;
+	};
+
+	// ID_CAP_VOIP's SID: S-1-15-3-1024-<SHA-256 of the name in UTF-16>, as the
+	// phone's SecurityManager\Capabilities\ID_CAP_VOIP has it.
+	const unsigned char kVoipCapSid[] = {
+		0x01, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x03, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00,
+		0x02, 0x21, 0x4D, 0x41, 0x5A, 0xB3, 0xA7, 0xC5, 0x9A, 0x0D, 0x89, 0x78, 0xAB, 0xA7, 0xDF, 0x7D,
+		0x42, 0x29, 0xB0, 0xED, 0xD5, 0xA0, 0xBE, 0x66, 0xBE, 0x24, 0x27, 0x40, 0xD8, 0x18, 0xCE, 0xF7
+	};
+
 	std::string Line(const char *name, bool ok, const std::string &detail)
 	{
 		return std::string(name) + (ok ? " ok " : " FAIL ") + detail + "\n";
@@ -49,6 +108,64 @@ namespace
 			return Line("appcontainer", false, "error " + std::to_string(error));
 		}
 		return Line("appcontainer", true, inContainer ? "yes" : "no");
+	}
+
+	std::string CheckVoipCap()
+	{
+		bool has = false;
+		unsigned long count = 0;
+		unsigned long error = 0;
+		if (!Sup::Native::QueryHasCapability(kVoipCapSid, has, count, error))
+		{
+			return Line("voip-cap", false, "token error " + std::to_string(error));
+		}
+		return Line("voip-cap", has, std::string(has ? "in the token" : "not in the token") + ", " +
+			std::to_string(count) + " capabilities");
+	}
+
+	std::string Hex(HRESULT hr)
+	{
+		char text[16];
+		sprintf_s(text, "0x%08X", static_cast<unsigned>(hr));
+		return text;
+	}
+
+	// The phone's own call UI: an outgoing VoIP call asked of the coordinator
+	// (the status bar shows a call) and ended at once.
+	std::string CheckCallUi()
+	{
+		ComPtr<IVoipCallCoordinatorStatics> statics;
+		HRESULT hr = RoGetActivationFactory(HStringReference(L"Windows.Phone.Networking.Voip.VoipCallCoordinator").Get(),
+			__uuidof(IVoipCallCoordinatorStatics), &statics);
+		if (FAILED(hr))
+		{
+			return Line("call-ui", false, "no factory " + Hex(hr));
+		}
+		ComPtr<IInspectable> object;
+		ComPtr<IVoipCallCoordinator> coordinator;
+		hr = statics->GetDefault(&object);
+		if (SUCCEEDED(hr))
+		{
+			hr = object.As(&coordinator);
+		}
+		if (FAILED(hr))
+		{
+			return Line("call-ui", false, "no coordinator " + Hex(hr));
+		}
+		ComPtr<IInspectable> callObject;
+		ComPtr<IVoipPhoneCall> call;
+		hr = coordinator->RequestNewOutgoingCall(HStringReference(L"selftest").Get(), HStringReference(L"Sup").Get(),
+			HStringReference(L"Sup").Get(), 1 /* VoipCallMedia::Audio */, &callObject);
+		if (SUCCEEDED(hr))
+		{
+			hr = callObject.As(&call);
+		}
+		if (FAILED(hr))
+		{
+			return Line("call-ui", false, "outgoing call refused " + Hex(hr));
+		}
+		const HRESULT ended = call->NotifyCallEnded();
+		return Line("call-ui", SUCCEEDED(ended), "outgoing call ok, ended " + Hex(ended));
 	}
 
 	// One plain Winsock connect to ip:23, 3 s at most (a third session to CMD
@@ -146,12 +263,27 @@ namespace
 
 void Sup::Services::RunAppSelfTest(std::function<void(const std::string &report)> done)
 {
-	create_task([]() -> std::string
+	// The streams are activated from here, the UI thread, as a call's are.
+	std::function<std::string()> callAudio = CallAudio::Probe();
+	create_task([callAudio]() -> std::string
 	{
+		std::string audio;
+		try
+		{
+			audio = callAudio();
+		}
+		catch (...)
+		{
+			audio = Line("call-audio", false, "exception");
+		}
 		return Guarded("app-thread", &CheckThread) +
 			Guarded("sqlite", &CheckSqlite) +
 			Guarded("appcontainer", &CheckAppContainer) +
-			Guarded("telnet", &CheckTelnet);
+			Guarded("voip-cap", &CheckVoipCap) +
+			Guarded("call-ui", &CheckCallUi) +
+			audio +
+			Guarded("telnet", &CheckTelnet) +
+			CallAudio::RecentLog();
 	}).then([done](task<std::string> checks)
 	{
 		std::string report;
