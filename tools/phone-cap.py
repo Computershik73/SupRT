@@ -125,7 +125,7 @@ class Telnet:
     lies between the last redraw and the marker's line."""
 
     def __init__(self, host):
-        self.sock = socket.create_connection((host, 23), timeout=5)
+        self.sock = socket.create_connection((host, 23), timeout=15)  # the phone's Wi-Fi dozes: ~0.6 s pings
         self.sock.settimeout(1.0)
         self.buffer = b""
         self.read_until(rb">\s*$", 5)
