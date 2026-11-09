@@ -23,6 +23,8 @@
 
 #pragma once
 
+#include <string>
+
 namespace Sup
 {
 	namespace Native
@@ -30,5 +32,11 @@ namespace Sup
 		// on: the phone blanks the screen (and its touch) while something is at
 		// the ear; off: as usual. false when the phone refused (logged).
 		bool SetProximityScreenOff(bool on);
+
+		// The self-test's look at the path above, no call in progress: loads
+		// CommsAppsShared, makes the manager, blanks the screen and restores it,
+		// and fills detail with the HRESULT of each step. false on the first that
+		// failed - which is why "still doesn't work".
+		bool ProbeProximity(std::string &detail);
 	}
 }

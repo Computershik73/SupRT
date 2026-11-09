@@ -12,7 +12,10 @@
 //                 ask for it, it is given by hand in the phone's registry
 //                 (tools/phone-cap.py) and a deploy from VS takes it back
 //   call-ui       the phone's call UI (VoipCallCoordinator): an outgoing call
-//                 asked for and ended at once
+//                 asked for (then the incoming path), each HRESULT reported -
+//                 E_INVALIDARG is the app's missing VoIP agent (spec §2)
+//   proximity     CommsAppsShared's screen-off at the ear: made, blanked and
+//                 restored, each HRESULT reported (Platform/Proximity)
 //   audio-routing AudioRoutingManager answers (the speaker, probe P2)
 //   call-capture, call-render  the microphone and the earpiece take the
 //                 Communications category and initialize (probe P1)

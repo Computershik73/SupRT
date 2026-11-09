@@ -26,6 +26,23 @@ namespace
 
 	typedef HRESULT (WINAPI *CreateFn)(IProximitySensorManager **out);
 
+	// CreateProximitySensorManager out of CommsAppsShared, or the HRESULT of why
+	// not (the DLL did not load, or the export is missing).
+	HRESULT MakeManager(IProximitySensorManager **out)
+	{
+		HMODULE module = LoadLibraryExW(L"CommsAppsShared.dll", nullptr, 0);
+		if (module == nullptr)
+		{
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+		CreateFn create = reinterpret_cast<CreateFn>(GetProcAddress(module, "CreateProximitySensorManager"));
+		if (create == nullptr)
+		{
+			return HRESULT_FROM_WIN32(GetLastError());
+		}
+		return create(out);
+	}
+
 	// Made once, on the UI thread, kept for the process: the phone keeps the
 	// last value per manager, and one manager is all a call needs.
 	IProximitySensorManager *s_manager = nullptr;
@@ -44,15 +61,7 @@ bool Sup::Native::SetProximityScreenOff(bool on)
 	if (!s_tried)
 	{
 		s_tried = true;
-		HMODULE module = LoadLibraryExW(L"CommsAppsShared.dll", nullptr, 0);
-		CreateFn create = module != nullptr
-			? reinterpret_cast<CreateFn>(GetProcAddress(module, "CreateProximitySensorManager")) : nullptr;
-		if (create == nullptr)
-		{
-			Log("no CreateProximitySensorManager", HRESULT_FROM_WIN32(GetLastError()));
-			return false;
-		}
-		const HRESULT hr = create(&s_manager);
+		const HRESULT hr = MakeManager(&s_manager);
 		if (FAILED(hr) || s_manager == nullptr)
 		{
 			Log("CreateProximitySensorManager failed", hr);
@@ -72,4 +81,23 @@ bool Sup::Native::SetProximityScreenOff(bool on)
 	}
 	Log(on ? "on" : "off", hr);
 	return true;
+}
+
+bool Sup::Native::ProbeProximity(std::string &detail)
+{
+	char text[192];
+	IProximitySensorManager *manager = nullptr;
+	const HRESULT made = MakeManager(&manager);
+	if (FAILED(made) || manager == nullptr)
+	{
+		sprintf_s(text, "CreateProximitySensorManager 0x%08X", static_cast<unsigned>(made));
+		detail = text;
+		return false;
+	}
+	const HRESULT on = manager->Enable(TRUE);
+	const HRESULT off = manager->Enable(FALSE);  // undo at once: the probe must not leave the screen off
+	manager->Release();
+	sprintf_s(text, "Enable(TRUE) 0x%08X, Enable(FALSE) 0x%08X", static_cast<unsigned>(on), static_cast<unsigned>(off));
+	detail = text;
+	return SUCCEEDED(on) && SUCCEEDED(off);
 }

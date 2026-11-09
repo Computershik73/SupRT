@@ -18,6 +18,7 @@
 #include "sqlite3.h"
 #include "Data\utf.h"
 #include "Platform\AppContainer.h"
+#include "Platform\Proximity.h"
 #include "Services\CallAudio.h"
 
 using Sup::Services::CallAudio;
@@ -130,8 +131,18 @@ namespace
 		return text;
 	}
 
-	// The phone's own call UI: an outgoing VoIP call asked of the coordinator
-	// (the status bar shows a call) and ended at once.
+	// The phone's own call UI (VoipCallCoordinator). WhatsApp passes a page URI
+	// as the call's context, which the coordinator launches through a registered
+	// VoIP agent; an outgoing call refused with E_INVALIDARG (0x80070057) is most
+	// likely that missing agent, not the context string - so the probe tries a
+	// URI-shaped context, and on a refusal the incoming path too, and reports
+	// each HRESULT. The call, if it starts, is ended at once.
+	std::string EndCall(ComPtr<IVoipPhoneCall> call, const char *how)
+	{
+		const HRESULT ended = call->NotifyCallEnded();
+		return Line("call-ui", SUCCEEDED(ended), std::string(how) + " ok, ended " + Hex(ended));
+	}
+
 	std::string CheckCallUi()
 	{
 		ComPtr<IVoipCallCoordinatorStatics> statics;
@@ -152,20 +163,34 @@ namespace
 		{
 			return Line("call-ui", false, "no coordinator " + Hex(hr));
 		}
-		ComPtr<IInspectable> callObject;
+		// WhatsApp's context: /<page>.xaml?... - a page its VoIP agent can launch.
+		HStringReference context(L"/CallScreenPage.xaml?selftest=1");
+		HStringReference name(L"Sup");
+
+		ComPtr<IInspectable> outObject;
 		ComPtr<IVoipPhoneCall> call;
-		hr = coordinator->RequestNewOutgoingCall(HStringReference(L"selftest").Get(), HStringReference(L"Sup").Get(),
-			HStringReference(L"Sup").Get(), 1 /* VoipCallMedia::Audio */, &callObject);
-		if (SUCCEEDED(hr))
+		const HRESULT outgoing = coordinator->RequestNewOutgoingCall(context.Get(), name.Get(), name.Get(), 1, &outObject);
+		if (SUCCEEDED(outgoing) && SUCCEEDED(outObject.As(&call)))
 		{
-			hr = callObject.As(&call);
+			return EndCall(call, "outgoing call");
 		}
-		if (FAILED(hr))
+
+		// The incoming path WhatsApp uses when the app is in the foreground.
+		ComPtr<IInspectable> inObject;
+		const HRESULT incoming = coordinator->RequestNewIncomingCall(context.Get(), name.Get(), name.Get(), nullptr,
+			name.Get(), nullptr, name.Get(), nullptr, 1, 45LL * 10000000LL, &inObject);
+		if (SUCCEEDED(incoming) && SUCCEEDED(inObject.As(&call)))
 		{
-			return Line("call-ui", false, "outgoing call refused " + Hex(hr));
+			return EndCall(call, "incoming call");
 		}
-		const HRESULT ended = call->NotifyCallEnded();
-		return Line("call-ui", SUCCEEDED(ended), "outgoing call ok, ended " + Hex(ended));
+		return Line("call-ui", false, "outgoing " + Hex(outgoing) + ", incoming " + Hex(incoming));
+	}
+
+	std::string CheckProximity()
+	{
+		std::string detail;
+		const bool ok = Sup::Native::ProbeProximity(detail);
+		return Line("proximity", ok, detail);
 	}
 
 	// One plain Winsock connect to ip:23, 3 s at most (a third session to CMD
@@ -281,6 +306,7 @@ void Sup::Services::RunAppSelfTest(std::function<void(const std::string &report)
 			Guarded("appcontainer", &CheckAppContainer) +
 			Guarded("voip-cap", &CheckVoipCap) +
 			Guarded("call-ui", &CheckCallUi) +
+			Guarded("proximity", &CheckProximity) +
 			audio +
 			Guarded("telnet", &CheckTelnet) +
 			CallAudio::RecentLog();
