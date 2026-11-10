@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ID_CAP_* an 8.1 appx manifest cannot ask for. The phone's installer
+     (DeploymentExt!GetWPCapabilities) reads this file from the package root
+     next to AppxManifest.xml, and a developer-unlocked install is authorized
+     for the third-party class. ID_CAP_VOIP is in it on every phone (replaces
+     tools/phone-cap.py). The other two are there only on a capability-unlocked
+     phone (a stock one refuses the package):
+     ID_CAP_BUILTIN_SHUTDOWN gives SeShutdownPrivilege, which PowerNotif asks
+     of whoever turns the screen off at the ear (Platform/Proximity);
+     ID_CAP_AUDIO_INTERNAL is what AudioSrvPolicyManager asks for a call's
+     audio routing to be enabled (PhoneAudio!PhoneCallAudioEnableRouting). -->
+<WindowsPhoneReservedAppInfo xmlns="http://schemas.microsoft.com/phone/2013/windowsphonereservedappinfo">
+  <SoftwareCapabilities>
+    <SoftwareCapability Id="ID_CAP_VOIP" />
+    <SoftwareCapability Id="ID_CAP_BUILTIN_SHUTDOWN" />
+    <SoftwareCapability Id="ID_CAP_AUDIO_INTERNAL" />
+  </SoftwareCapabilities>
+</WindowsPhoneReservedAppInfo>

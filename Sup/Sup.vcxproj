@@ -494,6 +494,10 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>cacert.pem</Link>
     </None>
+    <!-- ID_CAP_VOIP for the installer, read from the package root. -->
+    <None Include="WindowsPhoneReservedAppInfo.xml">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
     <None Include="Controls\Noise.hlsl" />
     <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
     <None Include="Assets\Wa\end_call.wav">

@@ -7,8 +7,6 @@
 // 60 ms both ways, and only WASAPI gives frames that small at a steady pace;
 // AudioCategory_Communications is how the phone knows it is a call (its
 // volume, its routing, echo cancellation where the phone has it - probe P1).
-// The category is asked for and, refused (an app that is not VoIP), dropped:
-// the call goes on with plain audio and a "CallAudio:" line in the debug log.
 //
 // Threads. Start, Stop and the setters run on the UI thread and never wait:
 // devices are activated asynchronously (ActivateAudioInterfaceAsync) and each
@@ -17,20 +15,17 @@
 // threads share lives in a Session that each holds, so a late completion or a
 // late frame after Stop finds a stopped session, never a dead object.
 //
-// The speaker: AudioRoutingManager where the phone lets the app use it; on a
-// Lumia 930 it does not (probe P2: VoIP apps only), so both streams are
-// reopened outside the call category - the earpiece as media
-// (AudioCategory_ForegroundOnlyMedia), which the phone plays on the
-// loudspeaker, the microphone as Other: with a call-category stream open the
-// phone kept media silent. No call path, so no echo cancelling. Each reopening
-// is a new generation; the older device threads see it and stop.
+// The speaker: AudioRoutingManager moves the call's streams between the
+// earpiece and the loudspeaker. The phone lets only a VoIP app do it
+// (AudioSrvPolicyManager asks for ID_CAP_VOIP), which Sup is by
+// WindowsPhoneReservedAppInfo.xml; without it the switch is refused and
+// logged, and the call stays in the earpiece.
 //
 // A device that cannot be opened is logged and skipped: the call is not
 // ended for it (the peer still hears us without our speaker, and so on).
 //
 // The self-test asks the same questions without a call (Probe) and shows the
-// last lines logged (RecentLog): on the phone no debugger reads them, and a
-// redeploy to attach one takes back the ID_CAP_VOIP given by hand.
+// last lines logged (RecentLog): on the phone no debugger reads them.
 //
 
 #pragma once
@@ -59,9 +54,7 @@ namespace Sup
 			bool Running() const { return _session != nullptr; }
 			void SetMuted(bool muted);    // the microphone sends silence
 			void SetRingback(bool on);    // the earpiece plays the ringback instead of the peer
-			// Always: AudioRoutingManager, or the render stream reopened as media.
-			bool SpeakerAvailable() const;
-			bool SetSpeaker(bool on);     // false: no call's audio running
+			bool SetSpeaker(bool on);     // false: the phone refused (logged)
 
 			// The core's media thread: an AUDIO frame for the earpiece.
 			virtual void OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len,

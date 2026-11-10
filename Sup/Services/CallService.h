@@ -55,7 +55,6 @@ namespace Sup
 			void Decline();
 			void Hangup();
 			void SetMuted(bool muted);
-			bool SpeakerAvailable() const { return _audio.SpeakerAvailable(); }
 			bool SetSpeaker(bool on);
 			// "Reply with a message" (2.16's text reply): the text to the caller, then decline.
 			void ReplyWithText(const std::string &text);

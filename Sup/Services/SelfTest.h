@@ -9,14 +9,14 @@
 //   appcontainer  an import from lib/appimports answers from the sandbox
 //                 (Platform/AppContainer)
 //   voip-cap      ID_CAP_VOIP is in the process token: an 8.1 manifest cannot
-//                 ask for it, it is given by hand in the phone's registry
-//                 (tools/phone-cap.py) and a deploy from VS takes it back
+//                 ask for it, WindowsPhoneReservedAppInfo.xml does, and the
+//                 phone reads it only when the package is registered
 //   call-ui       the phone's call UI (VoipCallCoordinator): an outgoing call
 //                 asked for (then the incoming path), each HRESULT reported -
 //                 E_INVALIDARG is the app's missing VoIP agent (spec §2)
 //   proximity     CommsAppsShared's screen-off at the ear: made, blanked and
 //                 restored, each HRESULT reported (Platform/Proximity)
-//   audio-routing AudioRoutingManager answers (the speaker, probe P2)
+//   audio-routing AudioRoutingManager answers (the speaker)
 //   call-capture, call-render  the microphone and the earpiece take the
 //                 Communications category and initialize (probe P1)
 //   telnet        plain Winsock connects to :23 on 127.0.0.1 and each of the

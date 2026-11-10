@@ -58,7 +58,6 @@ namespace Sup
 			bool _ringing;
 			bool _speaker;
 			bool _muted;
-			bool _speakerChecked;  // SpeakerAvailable asked (once the call's audio runs)
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active
 			Windows::UI::Xaml::DispatcherTimer^ _vibe;   // 1 s of vibration every 2 s while ringing

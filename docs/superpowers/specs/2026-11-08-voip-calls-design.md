@@ -77,7 +77,15 @@ WhatsApp 2.16/2.18 — приложение Silverlight 8.1 с `ID_CAP_VOIP`, Vo
 `Windows.Media.Capture.MediaCapture` (+ `StartRecordToCustomSinkAsync`, `CaptureElement`),
 `Windows.Media.Core.MediaStreamSource` + `MediaElement.RealTimePlayback`,
 `Windows.Phone.Devices.Notification.VibrationDevice`. Датчика приближения в WinRT 8.1 нет
-(`ProximitySensor` — Windows 10): щека может нажимать кнопки (§6, проба П6).
+(`ProximitySensor` — Windows 10); экран у уха гасит служба PowerNotif, как для системной звонилки
+(`CommsAppsShared!CreateProximitySensorManager`, `Platform/Proximity`), и требует
+SeShutdownPrivilege.
+
+Права, которых нет в словаре манифеста 8.1, — в `Sup/WindowsPhoneReservedAppInfo.xml` (установщик
+читает его при регистрации пакета): `ID_CAP_VOIP` (без него `AudioRoutingManager` отказывает),
+`ID_CAP_BUILTIN_SHUTDOWN` (даёт SeShutdownPrivilege), `ID_CAP_AUDIO_INTERNAL`. Последние два выдаёт
+только телефон с разблокированными правами (все права в классе third-party); на стоковом пакет не
+ставится. Запасных путей в коде звонка нет (проверено на Lumia 930, 2026-11-10).
 
 Неизвестное закрывается пробами в начале плана (§6): эхоподавление и категория Communications без
 VoIP-права, переключение трубка/динамик, кодер H.264 камеры, декодер через `MediaStreamSource`,
@@ -276,12 +284,12 @@ Zune-вид главной вкладку звонков не получает (
 
 | # | Что | Если нет |
 |---|---|---|
-| П1 | WASAPI захват+воспроизведение в WinRT-приложении, `IAudioClient2::SetClientProperties(Communications)`; есть ли эхоподавление (звонок с громкой связью) | категория `Other`/`ForegroundOnlyMedia`; эхоподавление — свой AEC на потом, громкая связь хуже |
-| П2 | `AudioRoutingManager::SetAudioEndpoint(Earpiece/Speakerphone)` без VoIP-права | только то, куда система ведёт категорию; кнопка «громкая связь» скрыта |
+| П1 | WASAPI захват+воспроизведение в WinRT-приложении, `IAudioClient2::SetClientProperties(Communications)`; есть ли эхоподавление (звонок с громкой связью) | — (итог: категория Communications принимается; без неё поток не открывается) |
+| П2 | `AudioRoutingManager::SetAudioEndpoint(Earpiece/Speakerphone)` без VoIP-права | — (итог: с `ID_CAP_VOIP` работает; без него отказ, кнопка не переключает) |
 | П3 | H.264 с камеры: `StartRecordToCustomSinkAsync` (H.264-профиль, без звука) в свой `IMFMediaSink`; формат сэмплов (Annex B?), SPS/PPS; как вызвать IDR по запросу | несжатые NV12 из своего приёмника + MFT-кодер H.264 (`CLSID_MSH264EncoderMFT`), если доступен; IDR — перезапуском записи с ограничением частоты |
 | П4 | `MediaStreamSource` + H.264 Annex B из `call_bot`-записи (`annexBRecorder`) в `MediaElement`, задержка с `RealTimePlayback` | AVCC вместо Annex B; иначе — свой декодер MFT в `SwapChainPanel` |
 | П5 | MLow: CPU на кадр 60 мс (строка `codec` самопроверки ядра). **Сделано:** 5.5 мс enc+dec — остаётся `Auto` | `AudioCodecPolicy::OpusOnly` |
-| П6 | Нужна ли защита от щеки: держим ли экран и что нажимается у уха | чёрный экран-заглушка по кнопке/жесту (свой, без датчика) |
+| П6 | Нужна ли защита от щеки: держим ли экран и что нажимается у уха | — (итог: экран гасит PowerNotif через `Platform/Proximity`, нужен `ID_CAP_BUILTIN_SHUTDOWN`) |
 
 ## 7. Проверка
 

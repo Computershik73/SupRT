@@ -16,9 +16,8 @@
 // NT 6.3.9651), 2026-10-21: answers, "yes" on both (spec §16.1).
 //
 // The token's capabilities (TokenCapabilities) the same way: whether a
-// capability granted by hand in the phone's registry (ID_CAP_VOIP, not in an
-// 8.1 appx manifest's vocabulary) reached the process - a deploy from VS takes
-// it away again (tools/phone-cap.py gives it back).
+// capability an 8.1 appx manifest cannot name (ID_CAP_VOIP, asked for in
+// WindowsPhoneReservedAppInfo.xml) reached the process.
 //
 
 #pragma once
