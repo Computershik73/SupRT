@@ -72,7 +72,6 @@ CallScreenPage::CallScreenPage()
 	SpeakerText->Text = loc.Get(L"CallScreenButtonSpeaker");
 	MuteText->Text = loc.Get(L"CallScreenButtonMute");
 	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
-	SpeakerButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // asked once the call's audio runs (Update)
 
 	WeakReference weak(this);
 	_tick = ref new DispatcherTimer();

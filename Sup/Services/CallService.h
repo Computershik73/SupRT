@@ -4,7 +4,8 @@
 // what the user does to it, and everything a call turns on around the page -
 // its sound (CallAudio), the screen kept on (DisplayRequest), the call screen
 // brought up for an incoming call on whatever page is open, the screen
-// blanked at the ear while the call is in the earpiece (Platform/Proximity).
+// blanked at the ear from the first ring to the end, unless on the speaker
+// (Platform/Proximity).
 //
 // Why a service and not the page: an incoming call has no page yet, a call
 // outlives the page's navigation, and its audio must not stop when the page is

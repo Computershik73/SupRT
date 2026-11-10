@@ -104,8 +104,9 @@ void CallService::Apply()
 	{
 		_audio.Stop();
 	}
-	// The dialer's screen-off at the ear: talking, and not on the speaker.
-	const bool atEar = v.audio && !v.ringback && !_speakerOn;
+	// The screen off at the ear for as long as the call screen is up - dialling
+	// and ringing too, as the phone's dialer - unless on the speaker.
+	const bool atEar = _state.phase != wire::CallPhase::Ended && !_speakerOn;
 	if (atEar != _proximityOn)
 	{
 		_proximityOn = atEar;
