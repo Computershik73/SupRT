@@ -131,8 +131,8 @@ namespace
 		}
 		IFACEMETHODIMP PlaceMarker(MFSTREAMSINK_MARKER_TYPE type, const PROPVARIANT *marker, const PROPVARIANT *context)
 		{
-			(void) type;
 			(void) marker;
+			Note("sink marker", static_cast<HRESULT>(type));
 			return QueueEvent(MEStreamSinkMarker, GUID_NULL, S_OK, context);
 		}
 		IFACEMETHODIMP Flush()
@@ -150,7 +150,14 @@ namespace
 			GUID major = GUID_NULL, sub = GUID_NULL;
 			type->GetGUID(MF_MT_MAJOR_TYPE, &major);
 			type->GetGUID(MF_MT_SUBTYPE, &sub);
-			return major == MFMediaType_Video && sub == MFVideoFormat_H264 ? S_OK : MF_E_INVALIDMEDIATYPE;
+			if (major == MFMediaType_Video && sub == MFVideoFormat_H264)
+			{
+				return S_OK;
+			}
+			char line[96];
+			sprintf_s(line, "CallVideo: sink refused a type, subtype %08X", static_cast<unsigned>(sub.Data1));
+			CallAudio::Note(line);
+			return MF_E_INVALIDMEDIATYPE;
 		}
 		IFACEMETHODIMP GetMediaTypeCount(DWORD *count)
 		{
@@ -168,6 +175,11 @@ namespace
 		IFACEMETHODIMP SetCurrentMediaType(IMFMediaType *type)
 		{
 			HRESULT hr = IsMediaTypeSupported(type, nullptr);
+			UINT32 w = 0, h = 0;
+			MFGetAttributeSize(type, MF_MT_FRAME_SIZE, &w, &h);
+			char line[96];
+			sprintf_s(line, "CallVideo: sink type set %ux%u", w, h);
+			Note(line, hr);
 			if (SUCCEEDED(hr))
 			{
 				std::lock_guard<std::mutex> hold(_lock);
@@ -250,21 +262,9 @@ namespace
 		InspectableClass(L"Sup.Services.CaptureSink", BaseTrust)
 
 	public:
-		HRESULT RuntimeClassInitialize(unsigned width, unsigned height, SampleFn fn)
+		HRESULT RuntimeClassInitialize(IMFMediaType *type, SampleFn fn)
 		{
-			ComPtr<IMFMediaType> type;
-			HRESULT hr = MFCreateMediaType(&type);
-			if (SUCCEEDED(hr))
-			{
-				type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
-				type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264);
-				type->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-				MFSetAttributeSize(type.Get(), MF_MT_FRAME_SIZE, width, height);
-				MFSetAttributeRatio(type.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
-				type->SetUINT32(MF_MT_AVG_BITRATE, kBitrate);
-				hr = MakeAndInitialize<StreamSink>(&_stream, this, type.Get(), fn);
-			}
-			return hr;
+			return MakeAndInitialize<StreamSink>(&_stream, this, type, fn);
 		}
 
 		// IMediaExtension
@@ -316,7 +316,9 @@ namespace
 				_clock->RemoveClockStateSink(this);
 			}
 			_clock = clock;
-			return _clock ? _clock->AddClockStateSink(this) : S_OK;
+			const HRESULT hr = _clock ? _clock->AddClockStateSink(this) : S_OK;
+			Note(clock != nullptr ? "sink clock set" : "sink clock cleared", hr);
+			return hr;
 		}
 		IFACEMETHODIMP GetPresentationClock(IMFPresentationClock **clock)
 		{
@@ -329,6 +331,7 @@ namespace
 		}
 		IFACEMETHODIMP Shutdown()
 		{
+			Note("sink shut down", S_OK);
 			std::lock_guard<std::mutex> hold(_lock);
 			if (_clock)
 			{
@@ -342,11 +345,13 @@ namespace
 		// IMFClockStateSink
 		IFACEMETHODIMP OnClockStart(MFTIME, LONGLONG)
 		{
+			Note("sink clock started", S_OK);
 			_stream->Started();
 			return S_OK;
 		}
 		IFACEMETHODIMP OnClockStop(MFTIME)
 		{
+			Note("sink clock stopped", S_OK);
 			_stream->Stopped();
 			return S_OK;
 		}
@@ -399,15 +404,73 @@ namespace
 		return t;
 	}
 
-	void Ignore(concurrency::task<void> t)
+	// UI thread: fn(hr) back on the UI thread when op ends. No task: a failed
+	// one throws its HRESULT, and the debugger stopped at every camera stop.
+	void Then(IAsyncAction^ op, std::function<void(HRESULT)> fn)
 	{
-		try
+		CoreDispatcher^ dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+		op->Completed = ref new AsyncActionCompletedHandler([dispatcher, fn](IAsyncAction^ a, Windows::Foundation::AsyncStatus status)
 		{
-			t.get();
-		}
-		catch (Exception^)
+			const HRESULT hr = status == Windows::Foundation::AsyncStatus::Completed ? S_OK
+				: status == Windows::Foundation::AsyncStatus::Error ? static_cast<HRESULT>(a->ErrorCode.Value) : E_ABORT;
+			dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([fn, hr]() { fn(hr); }));
+		});
+	}
+
+	// The profile's video type as Media Foundation attributes: its Properties
+	// are those attributes (MFCreateMediaTypeFromProperties does this; the
+	// phone's mfplat does not export it). A type made by hand lacked what the
+	// encoder needed and no sample ever came (Lumia 930).
+	HRESULT TypeFromProperties(VideoEncodingProperties^ props, IMFMediaType **out)
+	{
+		ComPtr<IMFMediaType> type;
+		HRESULT hr = MFCreateMediaType(&type);
+		if (FAILED(hr))
 		{
+			return hr;
 		}
+		auto it = props->Properties->First();
+		for (; it->HasCurrent; it->MoveNext())
+		{
+			const GUID key = it->Current->Key;
+			Windows::Foundation::IPropertyValue^ v = dynamic_cast<Windows::Foundation::IPropertyValue^>(it->Current->Value);
+			if (v == nullptr)
+			{
+				continue;
+			}
+			switch (v->Type)
+			{
+			case PropertyType::UInt32: type->SetUINT32(key, v->GetUInt32()); break;
+			case PropertyType::Int32: type->SetUINT32(key, static_cast<UINT32>(v->GetInt32())); break;
+			case PropertyType::UInt64: type->SetUINT64(key, v->GetUInt64()); break;
+			case PropertyType::Int64: type->SetUINT64(key, static_cast<UINT64>(v->GetInt64())); break;
+			case PropertyType::Double: type->SetDouble(key, v->GetDouble()); break;
+			case PropertyType::Guid: type->SetGUID(key, v->GetGuid()); break;
+			case PropertyType::String: type->SetString(key, v->GetString()->Data()); break;
+			case PropertyType::UInt8Array:
+				{
+					Platform::Array<uint8>^ bytes = nullptr;
+					v->GetUInt8Array(&bytes);
+					if (bytes != nullptr && bytes->Length > 0)
+					{
+						type->SetBlob(key, bytes->Data, bytes->Length);
+					}
+					break;
+				}
+			default: break;
+			}
+		}
+		GUID g = GUID_NULL;
+		if (FAILED(type->GetGUID(MF_MT_MAJOR_TYPE, &g)))
+		{
+			type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+		}
+		if (FAILED(type->GetGUID(MF_MT_SUBTYPE, &g)))
+		{
+			type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264);
+		}
+		*out = type.Detach();
+		return S_OK;
 	}
 }
 
@@ -489,10 +552,8 @@ namespace
 			return;
 		}
 		const std::string callId = cam->callId;
-		ComPtr<CaptureSink> sink;
-		HRESULT hr = MakeAndInitialize<CaptureSink>(&sink, cam->profile->Video->Width, cam->profile->Video->Height,
-			[cam, link, callId](const BYTE *data, DWORD size, bool clean, LONGLONG duration,
-				const std::vector<uint8_t> &header)
+		SampleFn onSample = [cam, link, callId](const BYTE *data, DWORD size, bool clean, LONGLONG duration,
+			const std::vector<uint8_t> &header)
 		{
 			// Media Foundation's thread.
 			std::vector<uint8_t> au;
@@ -539,7 +600,14 @@ namespace
 			{
 				CallAudio::Note(line);
 			}
-		});
+		};
+		ComPtr<IMFMediaType> type;
+		ComPtr<CaptureSink> sink;
+		HRESULT hr = TypeFromProperties(cam->profile->Video, &type);
+		if (SUCCEEDED(hr))
+		{
+			hr = MakeAndInitialize<CaptureSink>(&sink, type.Get(), onSample);
+		}
 		if (FAILED(hr))
 		{
 			Note("the sink was not made", hr);
@@ -547,39 +615,29 @@ namespace
 			return;
 		}
 		cam->sink = sink;
-		concurrency::create_task(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)))
-			.then([cam](concurrency::task<void> started)
+		Then(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)), [cam](HRESULT started)
 		{
-			try
+			Note(SUCCEEDED(started) ? "recording" : "the recording did not start", started);
+			if (SUCCEEDED(started) && cam->stopped)
 			{
-				started.get();
-				Note("recording", S_OK);
-				if (cam->stopped)
+				// Stopped while it started: StopCamera found nothing to stop.
+				Then(cam->capture->StopRecordAsync(), [cam](HRESULT hr)
 				{
-					// Stopped while it started: StopCamera found nothing to stop.
-					MediaCapture^ capture = cam->capture;
-					concurrency::create_task(capture->StopRecordAsync()).then([cam](concurrency::task<void> t)
-					{
-						Ignore(t);
-						cam->capture = nullptr;
-						cam->sink = nullptr;
-					}, concurrency::task_continuation_context::use_current());
-				}
-				else
-				{
-					cam->recording = true;
-				}
+					Note("recording stopped", hr);
+					cam->capture = nullptr;
+					cam->sink = nullptr;
+				});
 			}
-			catch (Exception^ e)
+			else
 			{
-				Note("the recording did not start", e->HResult);
+				cam->recording = SUCCEEDED(started);
 			}
 			{
 				std::lock_guard<std::mutex> hold(cam->lock);
 				cam->keyWanted = false;
 			}
 			cam->restarting = false;
-		}, concurrency::task_continuation_context::use_current());
+		});
 	}
 }
 
@@ -610,11 +668,11 @@ namespace
 		CallAudio::Note("CallVideo: recording restarted for an IDR");
 		cam->restarting = true;
 		cam->recording = false;
-		concurrency::create_task(cam->capture->StopRecordAsync()).then([cam, link](concurrency::task<void> t)
+		Then(cam->capture->StopRecordAsync(), [cam, link](HRESULT hr)
 		{
-			Ignore(t);
+			Note("recording stopped", hr);
 			Record(cam, link);
-		}, concurrency::task_continuation_context::use_current());
+		});
 	}
 }
 
@@ -712,6 +770,8 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		}
 		profile->Video->Width = best->Width;
 		profile->Video->Height = best->Height;
+		profile->Video->FrameRate->Numerator = best->FrameRate->Numerator;
+		profile->Video->FrameRate->Denominator = best->FrameRate->Denominator;
 		return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoRecord, best));
 	}).then([cam, link, self](concurrency::task<void> t)
 	{
@@ -744,15 +804,11 @@ void CallVideo::ShowPreview()
 	_preview->Source = _camera->capture;
 	_preview->FlowDirection = _camera->front ? Windows::UI::Xaml::FlowDirection::RightToLeft
 		: Windows::UI::Xaml::FlowDirection::LeftToRight;  // a selfie is shown mirrored
-	concurrency::create_task(_camera->capture->StartPreviewAsync()).then([](concurrency::task<void> t)
+	Then(_camera->capture->StartPreviewAsync(), [](HRESULT hr)
 	{
-		try
+		if (FAILED(hr))
 		{
-			t.get();
-		}
-		catch (Exception^ e)
-		{
-			Note("the preview did not start", e->HResult);
+			Note("the preview did not start", hr);
 		}
 	});
 }
@@ -769,11 +825,11 @@ void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ eleme
 		if (_camera && _camera->capture != nullptr && old->Source == _camera->capture)
 		{
 			// The preview stops before its element lets go of it (StopCamera says why).
-			concurrency::create_task(_camera->capture->StopPreviewAsync()).then([old](concurrency::task<void> t)
+			Then(_camera->capture->StopPreviewAsync(), [old](HRESULT hr)
 			{
-				Ignore(t);
+				(void) hr;
 				old->Source = nullptr;
-			}, concurrency::task_continuation_context::use_current());
+			});
 		}
 		else
 		{
@@ -803,22 +859,36 @@ void CallVideo::StopCamera()
 		return;  // still opening: its steps see stopped and drop it
 	}
 	Windows::UI::Xaml::Controls::CaptureElement^ preview = _preview;
-	// Recording, then the preview, then the device: each after the last, never waited for.
-	_cameraClosed = concurrency::create_task(cam->recording ? capture->StopRecordAsync() : concurrency::create_async([]() {}))
-		.then([capture](concurrency::task<void> t)
+	// Recording, then the preview, then the device: each after the last, never
+	// waited for; the next camera opens once this one is closed.
+	concurrency::task_completion_event<void> closed;
+	_cameraClosed = concurrency::create_task(closed);
+	std::function<void()> stopPreview = [cam, capture, preview, closed]()
 	{
-		Ignore(t);
-		return capture->StopPreviewAsync();
-	}, concurrency::task_continuation_context::use_current()).then([cam, preview](concurrency::task<void> t)
-	{
-		Ignore(t);
-		if (preview != nullptr && preview->Source == cam->capture)
+		Then(capture->StopPreviewAsync(), [cam, preview, closed](HRESULT hr)
 		{
-			preview->Source = nullptr;  // only now: an element let go while previewing makes the stop fail
-		}
-		cam->capture = nullptr;  // the last reference: the device is closed
-		cam->sink = nullptr;
-	}, concurrency::task_continuation_context::use_current());
+			(void) hr;
+			if (preview != nullptr && preview->Source == cam->capture)
+			{
+				preview->Source = nullptr;  // only now: an element let go while previewing makes the stop fail
+			}
+			cam->capture = nullptr;  // the last reference: the device is closed
+			cam->sink = nullptr;
+			closed.set();
+		});
+	};
+	if (cam->recording)
+	{
+		Then(capture->StopRecordAsync(), [stopPreview](HRESULT hr)
+		{
+			Note("recording stopped", hr);
+			stopPreview();
+		});
+	}
+	else
+	{
+		stopPreview();
+	}
 }
 
 void CallVideo::StartRemote(const std::string &callId)

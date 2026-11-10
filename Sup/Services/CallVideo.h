@@ -26,8 +26,15 @@
 // a full queue drops all and waits for the next keyframe (baileys asks the peer
 // for one when a picture breaks). Each picture says how to turn it upright.
 //
+// The sink's media type is the profile's video properties as they are (they
+// are Media Foundation's attributes): a type made by hand left the encoder
+// without what it needed - recording "started" and no sample ever came
+// (Lumia 930). Each step of the sink is logged, so the next failure says where.
+//
 // Threads. Start/Stop and the getters are the UI thread's and never wait:
-// MediaCapture's steps are chained tasks. The sink runs on Media Foundation's
+// MediaCapture's steps end in Completed handlers with their HRESULT, not in
+// tasks - a failed task throws, and the debugger stopped at every camera stop
+// (StopRecordAsync answered E_INVALIDARG). The sink runs on Media Foundation's
 // threads, OnMedia on the core's media thread, the source's SampleRequested on
 // the decoder's: what they share sits in sessions under a lock, so a late
 // sample after Stop finds a stopped session. Failures are logged as
