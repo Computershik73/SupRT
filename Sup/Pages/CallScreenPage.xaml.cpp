@@ -74,6 +74,10 @@ CallScreenPage::CallScreenPage()
 	MuteText->Text = loc.Get(L"CallScreenButtonMute");
 	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
 	SwitchCameraText->Text = loc.Get(L"CallScreenSwitchCamera");
+	BarSpeakerText->Text = loc.GetLower(L"CallScreenButtonSpeaker");
+	BarSwitchText->Text = loc.GetLower(L"CallScreenSwitchCamera");
+	BarMuteText->Text = loc.GetLower(L"CallScreenButtonMute");
+	BarEndText->Text = loc.GetLower(L"CallScreenButtonEndCall");
 	UpgradeConfirmText->Text = loc.Get(L"CallScreenButtonAnswer");
 	UpgradeDenyText->Text = loc.Get(L"CallScreenButtonIgnore");
 
@@ -305,8 +309,9 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	SpeakerButton->Visibility = s.sendingVideo ? Visibility::Collapsed : Visibility::Visible;
 	SwitchCameraButton->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
 	VideoButton->IsEnabled = !s.callId.empty() && (active || s.phase == sup::wire::CallPhase::Connecting);
-	VideoText->Text = s.sendingVideo ? loc.Get(L"CallScreenButtonVideoOff")
-		: loc.Get(s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo");
+	String^ videoKey = s.sendingVideo ? L"CallScreenButtonVideoOff" : s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo";
+	VideoText->Text = loc.Get(videoKey);
+	BarVideoText->Text = loc.GetLower(videoKey);
 	VideoSlash->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
 
 	// The peer asks to make it video: its buttons over the in-call ones, its
@@ -326,8 +331,8 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	BarState->Text = StateBlock->Text;
 	BarSpeaker->Visibility = SpeakerButton->Visibility;
 	BarSwitchCamera->Visibility = SwitchCameraButton->Visibility;
-	BarSpeaker->Background = _speaker ? accent : clear;
-	BarMute->Background = _muted ? accent : clear;
+	BarSpeakerRing->Fill = _speaker ? accent : clear;
+	BarMuteRing->Fill = _muted ? accent : clear;
 	BarMute->IsEnabled = MuteButton->IsEnabled;
 	BarVideo->IsEnabled = VideoButton->IsEnabled;
 	BarVideoSlash->Visibility = VideoSlash->Visibility;
@@ -366,21 +371,22 @@ void CallScreenPage::SetVideoMode(bool on)
 	}
 	_videoMode = on;
 	using Windows::UI::Xaml::Visibility;
-	// The seam between the picture and the buttons: where the stage unfolds from.
 	double h = Root->ActualHeight;
 	if (h <= 0)
 	{
 		h = Window::Current->Bounds.Height;
 	}
-	const double seam = 444;
-	Stage->RenderTransformOrigin = Point(0.5f, static_cast<float>(seam / h));
+	const double seam = 444;  // the picture part's height: the buttons are under it
 	Stage->Visibility = Visibility::Visible;
 	Top->IsHitTestVisible = !on;
 	Bottom->IsHitTestVisible = !on;
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
 	Animate(board, TopMove, L"Y", on ? -(seam + 32) : 0, 500);
 	Animate(board, BottomMove, L"Y", on ? h - seam + 32 : 0, 500);
-	Animate(board, StageScale, L"ScaleY", on ? 1 : 0, 500);
+	// The stage comes forward from afar: full size, at 0.8 and faded out.
+	Animate(board, StageScale, L"ScaleX", on ? 1 : 0.8, 500);
+	Animate(board, StageScale, L"ScaleY", on ? 1 : 0.8, 500);
+	Animate(board, Stage, L"Opacity", on ? 1 : 0, 500);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak, on](Object^, Object^)
 	{
@@ -601,7 +607,7 @@ void CallScreenPage::OnSpeaker(Object^ sender, RoutedEventArgs^ e)
 	{
 		_speaker = !_speaker;
 		SetToggle(SpeakerFace, _speaker);
-		BarSpeaker->Background = _speaker ? SpeakerFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+		BarSpeakerRing->Fill = _speaker ? SpeakerFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
 	}
 	KeepBars();
 }
@@ -612,7 +618,7 @@ void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	_muted = !_muted;
 	SetToggle(MuteFace, _muted);
-	BarMute->Background = _muted ? MuteFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+	BarMuteRing->Fill = _muted ? MuteFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
 	AppHost::Current().Calls().SetMuted(_muted);
 	KeepBars();
 }
