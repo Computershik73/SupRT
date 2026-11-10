@@ -33,8 +33,13 @@ using namespace Windows::UI::Core;
 
 namespace
 {
-	const unsigned kWidth = 640, kHeight = 480;   // what the record stream is asked to be near
-	const unsigned kBitrate = 600000;             // bit/s: WhatsApp's 2.18 sent about this much at VGA
+	// What we send. Kept low: baileys queues what its SCTP link to the relay
+	// cannot pass yet, up to 4 MiB with no lifetime, and we do not adapt as
+	// WhatsApp does (it sent us 320x180) - VGA at 30 fps put the peer a minute
+	// behind (Lumia 930). The record stream nearest this size, then this rate.
+	const unsigned kWidth = 320, kHeight = 240;
+	const unsigned kFps = 15;
+	const unsigned kBitrate = 250000;             // bit/s
 	const ULONGLONG kRestartGapMs = 2000;         // keyframe requests: one restart in this long
 	const size_t kRemoteQueue = 8;                // the peer's frames waiting for the decoder
 
@@ -498,10 +503,12 @@ struct CallVideo::Camera
 	// What went to the core, for the log: the phone shows no debugger.
 	bool described;
 	unsigned sent, idrs, refused;
+	unsigned long long bytes, reportedBytes;
 	ULONGLONG lastReport;
 
 	Camera() : front(false), recording(false), restarting(false), stopped(false), lastRestart(0),
-		keyWanted(false), described(false), sent(0), idrs(0), refused(0), lastReport(0) {}
+		keyWanted(false), described(false), sent(0), idrs(0), refused(0), bytes(0), reportedBytes(0),
+		lastReport(0) {}
 };
 
 // What the peer's video shares between the media thread, the decoder's
@@ -590,10 +597,12 @@ namespace
 					++cam->idrs;
 				}
 				++cam->sent;
+				cam->bytes += au.size();
 				cam->refused += posted ? 0 : 1;
 				const ULONGLONG now = GetTickCount64();
 				if (!cam->described)
 				{
+					cam->reportedBytes = cam->bytes;
 					// The encoder's first unit as it came: the form and the NAL types.
 					cam->described = true;
 					cam->lastReport = now;
@@ -610,10 +619,12 @@ namespace
 				}
 				else if (now - cam->lastReport >= 5000)
 				{
+					const unsigned kbps = static_cast<unsigned>((cam->bytes - cam->reportedBytes) * 8 / (now - cam->lastReport));
 					cam->lastReport = now;
+					cam->reportedBytes = cam->bytes;
 					char counts[160];
-					sprintf_s(counts, "CallVideo: sent %u units, %u IDR, %u refused; frame %u us (encoder said %u)",
-						cam->sent, cam->idrs, cam->refused, static_cast<unsigned>(step / 10),
+					sprintf_s(counts, "CallVideo: sent %u units, %u IDR, %u refused; %u kbit/s; frame %u us (encoder said %u)",
+						cam->sent, cam->idrs, cam->refused, kbps, static_cast<unsigned>(step / 10),
 						static_cast<unsigned>(duration / 10));
 					line = counts;
 				}
@@ -772,7 +783,10 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 			{
 				continue;
 			}
-			const long long cost = std::abs(static_cast<long long>(p->Width) * p->Height - kWidth * kHeight);
+			// The size first, then the frame rate nearest kFps.
+			const long long fps = p->FrameRate->Denominator > 0 ? p->FrameRate->Numerator / p->FrameRate->Denominator : 30;
+			const long long cost = std::abs(static_cast<long long>(p->Width) * p->Height - kWidth * kHeight) * 1000 +
+				std::abs(fps - static_cast<long long>(kFps));
 			if (best == nullptr || cost < bestCost)
 			{
 				best = p;
@@ -794,6 +808,10 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		profile->Video->Height = best->Height;
 		profile->Video->FrameRate->Numerator = best->FrameRate->Numerator;
 		profile->Video->FrameRate->Denominator = best->FrameRate->Denominator;
+		char line[96];
+		sprintf_s(line, "CallVideo: record stream %ux%u at %u/%u fps", best->Width, best->Height,
+			best->FrameRate->Numerator, best->FrameRate->Denominator);
+		CallAudio::Note(line);
 		return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoRecord, best));
 	}).then([cam, link, self](concurrency::task<void> t)
 	{
