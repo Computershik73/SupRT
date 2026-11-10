@@ -59,7 +59,7 @@ namespace
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
-	  _remoteSeen(false),
+	  _videoMode(false), _barsShown(true),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -76,9 +76,17 @@ CallScreenPage::CallScreenPage()
 	SwitchCameraText->Text = loc.Get(L"CallScreenSwitchCamera");
 	UpgradeConfirmText->Text = loc.Get(L"CallScreenButtonAnswer");
 	UpgradeDenyText->Text = loc.Get(L"CallScreenButtonIgnore");
-	OverlayCancelText->Text = loc.Get(L"CallScreenCancel");
 
 	WeakReference weak(this);
+	_barsTimer = ref new DispatcherTimer();
+	_barsTimer->Interval = Seconds(4);
+	_barsTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->ShowBars(false);
+		}
+	});
 	_tick = ref new DispatcherTimer();
 	_tick->Interval = Seconds(1);
 	_tick->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
@@ -186,6 +194,7 @@ void CallScreenPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	sup::data::cancelJob(_job);
 	_tick->Stop();
 	_leaveTimer->Stop();
+	_barsTimer->Stop();
 	Ring(false);
 	if (_picker != nullptr)
 	{
@@ -209,7 +218,6 @@ void CallScreenPage::Update()
 	{
 		// A new call while this page still showed the last one's end.
 		_ended = false;
-		_remoteSeen = false;
 		_leaveTimer->Stop();
 		EndCallButton->IsEnabled = true;
 	}
@@ -274,9 +282,8 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 		}
 	}
 	const bool showRemote = live && source != nullptr && s.peerVideo;
-	_remoteSeen = _remoteSeen || showRemote;
 	RemoteVideo->Visibility = showRemote ? Visibility::Visible : Visibility::Collapsed;
-	Photo->Opacity = showRemote ? 0 : 1;
+	StagePhoto->Source = Photo->Source;  // the stage's picture while the peer sends none
 	// 2.18's VideoOrientationToDegrees: n is turned n quarter turns
 	// counterclockwise. The pictures' own value first, else the call's.
 	int turns = calls.Video().RemoteTurns();
@@ -302,33 +309,126 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 		: loc.Get(s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo");
 	VideoSlash->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
 
-	// The peer asks to make it video: its buttons over the in-call ones.
+	// The peer asks to make it video: its buttons over the in-call ones, its
+	// words in the state line.
 	const bool asked = active && s.upgradeRequested;
 	UpgradeButtons->Visibility = asked ? Visibility::Visible : Visibility::Collapsed;
 	if (asked)
 	{
 		InCallButtons->Visibility = Visibility::Collapsed;
+		StateBlock->Text = loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text);
 	}
 
-	// 2.18's overlays: theirs asked, ours waiting (Cancel), their camera off.
-	const bool waiting = active && !s.video && s.sendingVideo && !s.peerVideo && !_remoteSeen;
-	const bool paused = active && (s.video || _remoteSeen) && !s.peerVideo && !asked && !waiting;
-	String^ text = nullptr;
-	if (asked)
+	// The video mode's bars: the same call, the same buttons in small.
+	Brush^ accent = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
+	Brush^ clear = ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+	BarName->Text = NameBlock->Text;
+	BarState->Text = StateBlock->Text;
+	BarSpeaker->Visibility = SpeakerButton->Visibility;
+	BarSwitchCamera->Visibility = SwitchCameraButton->Visibility;
+	BarSpeaker->Background = _speaker ? accent : clear;
+	BarMute->Background = _muted ? accent : clear;
+	BarMute->IsEnabled = MuteButton->IsEnabled;
+	BarVideo->IsEnabled = VideoButton->IsEnabled;
+	BarVideoSlash->Visibility = VideoSlash->Visibility;
+	BarEnd->IsEnabled = EndCallButton->IsEnabled;
+
+	SetVideoMode(live && (s.sendingVideo || s.peerVideo));
+}
+
+namespace
+{
+	// One part of a move: target.path to `to` in ms, eased as the phone's own.
+	void Animate(Windows::UI::Xaml::Media::Animation::Storyboard^ board, DependencyObject^ target, String^ path,
+		double to, int ms)
 	{
-		text = loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text);
+		using namespace Windows::UI::Xaml::Media::Animation;
+		auto a = ref new DoubleAnimation();
+		a->To = to;
+		TimeSpan t;
+		t.Duration = static_cast<int64_t>(ms) * 10000;
+		a->Duration = DurationHelper::FromTimeSpan(t);
+		auto ease = ref new ExponentialEase();
+		ease->EasingMode = EasingMode::EaseInOut;
+		ease->Exponent = 6;
+		a->EasingFunction = ease;
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, path);
+		board->Children->Append(a);
 	}
-	else if (waiting)
+}
+
+void CallScreenPage::SetVideoMode(bool on)
+{
+	if (on == _videoMode)
 	{
-		text = loc.Get(L"CallSelfRequestedUpgrade");
+		return;
 	}
-	else if (paused)
+	_videoMode = on;
+	using Windows::UI::Xaml::Visibility;
+	// The seam between the picture and the buttons: where the stage unfolds from.
+	double h = Root->ActualHeight;
+	if (h <= 0)
 	{
-		text = loc.Format(L"CallScreenPeerVideoPaused", NameBlock->Text);
+		h = Window::Current->Bounds.Height;
 	}
-	Overlay->Visibility = text != nullptr ? Visibility::Visible : Visibility::Collapsed;
-	OverlayText->Text = text != nullptr ? text : L"";
-	OverlayCancel->Visibility = waiting ? Visibility::Visible : Visibility::Collapsed;
+	const double seam = 444;
+	Stage->RenderTransformOrigin = Point(0.5f, static_cast<float>(seam / h));
+	Stage->Visibility = Visibility::Visible;
+	Top->IsHitTestVisible = !on;
+	Bottom->IsHitTestVisible = !on;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Animate(board, TopMove, L"Y", on ? -(seam + 32) : 0, 500);
+	Animate(board, BottomMove, L"Y", on ? h - seam + 32 : 0, 500);
+	Animate(board, StageScale, L"ScaleY", on ? 1 : 0, 500);
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, on](Object^, Object^)
+	{
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self != nullptr && !on && !self->_videoMode)
+		{
+			self->Stage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+	});
+	board->Begin();
+	if (on)
+	{
+		ShowBars(true);
+	}
+	else
+	{
+		_barsTimer->Stop();
+	}
+}
+
+void CallScreenPage::ShowBars(bool show)
+{
+	_barsShown = show;
+	BottomBar->IsHitTestVisible = show;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Animate(board, TopBarMove, L"Y", show ? 0 : -TopBar->ActualHeight, 300);
+	Animate(board, BottomBarMove, L"Y", show ? 0 : BottomBar->ActualHeight, 300);
+	board->Begin();
+	_barsTimer->Stop();
+	if (show && _videoMode)
+	{
+		_barsTimer->Start();
+	}
+}
+
+void CallScreenPage::KeepBars()
+{
+	if (_videoMode)
+	{
+		ShowBars(true);  // a tap on a bar's button: they stay another 4 s
+	}
+}
+
+void CallScreenPage::OnStageTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ShowBars(!_barsShown);
 }
 
 void CallScreenPage::LoadPeer(const std::string &jid)
@@ -501,7 +601,9 @@ void CallScreenPage::OnSpeaker(Object^ sender, RoutedEventArgs^ e)
 	{
 		_speaker = !_speaker;
 		SetToggle(SpeakerFace, _speaker);
+		BarSpeaker->Background = _speaker ? SpeakerFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
 	}
+	KeepBars();
 }
 
 void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
@@ -510,7 +612,9 @@ void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	_muted = !_muted;
 	SetToggle(MuteFace, _muted);
+	BarMute->Background = _muted ? MuteFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
 	AppHost::Current().Calls().SetMuted(_muted);
+	KeepBars();
 }
 
 void CallScreenPage::OnVideo(Object^ sender, RoutedEventArgs^ e)
@@ -522,6 +626,7 @@ void CallScreenPage::OnVideo(Object^ sender, RoutedEventArgs^ e)
 	{
 		calls.SetVideo(!s->sendingVideo);
 	}
+	KeepBars();
 }
 
 void CallScreenPage::OnSwitchCamera(Object^ sender, RoutedEventArgs^ e)
@@ -529,6 +634,7 @@ void CallScreenPage::OnSwitchCamera(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	AppHost::Current().Calls().SwitchCamera();
+	KeepBars();
 }
 
 void CallScreenPage::OnUpgradeConfirm(Object^ sender, RoutedEventArgs^ e)
@@ -543,13 +649,6 @@ void CallScreenPage::OnUpgradeDeny(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	AppHost::Current().Calls().AnswerUpgrade(false);
-}
-
-void CallScreenPage::OnCancelUpgrade(Object^ sender, RoutedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	AppHost::Current().Calls().SetVideo(false);
 }
 
 void CallScreenPage::OnEndCall(Object^ sender, RoutedEventArgs^ e)

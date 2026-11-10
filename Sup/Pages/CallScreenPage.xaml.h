@@ -14,8 +14,10 @@
 //
 // Video (voip plan V3): CallService's CallVideo gives the peer's source (set
 // on the MediaElement once it exists) and how to turn it; our preview goes
-// into the CaptureElement while the page is shown. The peer's picture covers
-// the photo; 2.18's overlays say what the video waits for.
+// into the CaptureElement while the page is shown. While either side sends
+// video the page is in its video mode (CallScreenPage.xaml says how it
+// looks): SetVideoMode plays the parts apart or back together, ShowBars the
+// see-through bars in or out (a tap, or 4 s without one).
 //
 // The name and the small picture come from sup.db (readChatHeader on the
 // Reader's thread), the full picture from the core's Profile, as the contact
@@ -52,10 +54,13 @@ namespace Sup
 			void OnSwitchCamera(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnUpgradeConfirm(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnUpgradeDeny(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnCancelUpgrade(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnStageTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 
 			void Update();
 			void UpdateVideo(const sup::wire::CallState &s);
+			void SetVideoMode(bool on);
+			void ShowBars(bool show);
+			void KeepBars();
 			void LoadPeer(const std::string &jid);
 			void Ring(bool on);
 			void Leave();
@@ -70,7 +75,9 @@ namespace Sup
 			bool _ringing;
 			bool _speaker;
 			bool _muted;
-			bool _remoteSeen;  // the peer's picture was shown this call: its absence is "camera off"
+			bool _videoMode;
+			bool _barsShown;
+			Windows::UI::Xaml::DispatcherTimer^ _barsTimer;  // the bars go after 4 s without a tap
 			Windows::Media::Core::MediaStreamSource^ _remoteSource;  // the one set on RemoteVideo
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active

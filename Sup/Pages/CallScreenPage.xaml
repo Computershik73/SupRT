@@ -13,18 +13,36 @@
          Message are not shown (voip spec §1; Message comes with the banner,
          V4). The ring and the end tone are MediaElements in the tree, where
          WinRT plays them.
-         Video (voip plan V3) is 2.18's, x0.8: the peer's picture over the
-         whole page (remoteVideoGrid; on a Canvas, sized and turned from code -
-         a Grid cell clipped it before the turn), ours in a corner
-         at 2.18's 0.2 of the page (96 x 160), mirrored for the front camera;
-         "camera on / off" in the third place of the in-call row (2.16's Bluetooth), "camera" (the
-         other one) in the speaker's while we send - video is on the speaker;
+         "camera on / off" in the third place of the in-call row (2.16's
+         Bluetooth), "camera" (the other one) in the speaker's while we send;
          the peer's request to make it video with Answer / Ignore in the
-         incoming buttons' place (CallUpgradeButtons), and 2.18's overlays:
-         ours waiting (with Cancel), theirs, the peer's camera off - black at
-         0.5 over the middle, PhoneFontSizeMediumLarge 25.6 white. The video
-         buttons draw the system's symbols, not 2.18's icon_video*.png: those
-         are 32 px, blurred at 38.4 x 2.25 (seen on the Lumia 930). -->
+         incoming buttons' place (2.18's CallUpgradeButtons), its words in the
+         state line. The video buttons draw the system's symbols, not 2.18's
+         icon_video*.png: those are 32 px, blurred at 38.4 x 2.25 (Lumia 930).
+
+         The page comes up from the bottom and goes back down, as a sheet
+         (SlideNavigationTransitionInfo, as SettingsPage).
+
+         Video (the user's design, 2026-11-10, not 2.16's): while either side
+         sends video the page opens - the picture part slides up, the buttons
+         down, and the stage under them unfolds from the seam: the peer's video
+         (on a Canvas, sized and turned from code - a Grid cell clipped it
+         before the turn) or, without one, the peer's photo, and our preview in
+         a corner, mirrored for the front camera. Over it two see-through
+         bars: the name and the duration at the top, the call's buttons in one
+         row at the bottom; a tap shows or hides them, and they hide by
+         themselves after 4 s. When neither sends video any more, it all plays
+         back. The parts move by their RenderTransforms: the layout under them
+         never changes, so nothing is measured anew in the middle of it. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <SlideNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
     <Page.Resources>
         <Style x:Key="CallButton" TargetType="Button">
             <Setter Property="Margin" Value="0"/>
@@ -61,14 +79,125 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- A round button of the video bar: the phone's app bar circle (48),
+             filled with the accent while on (Tag "on" is set from code). -->
+        <Style x:Key="BarButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Ellipse Fill="{TemplateBinding Background}" Stroke="White" StrokeThickness="2.4"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
     </Page.Resources>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
             <RowDefinition Height="444"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- The video stage: hidden (ScaleY 0, at the seam) until video. -->
+        <Grid x:Name="Stage" Grid.RowSpan="2" Background="Black" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+            <Grid.RenderTransform>
+                <ScaleTransform x:Name="StageScale" ScaleY="0"/>
+            </Grid.RenderTransform>
+            <Image x:Name="StagePhoto" Stretch="UniformToFill" IsHitTestVisible="False"/>
+            <Canvas x:Name="RemoteHost" IsHitTestVisible="False">
+                <MediaElement x:Name="RemoteVideo" Visibility="Collapsed" IsHitTestVisible="False"
+                              AutoPlay="True" RealTimePlayback="True" Stretch="UniformToFill" AudioCategory="Other"
+                              RenderTransformOrigin="0.5,0.5">
+                    <MediaElement.RenderTransform>
+                        <RotateTransform x:Name="RemoteRotate"/>
+                    </MediaElement.RenderTransform>
+                </MediaElement>
+            </Canvas>
+            <Grid x:Name="TapLayer" Background="Transparent" Tapped="OnStageTapped"/>
+            <CaptureElement x:Name="Preview" Width="96" Height="160" Stretch="UniformToFill"
+                            HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,96,12,0"
+                            Visibility="Collapsed" IsHitTestVisible="False"/>
+
+            <!-- The top bar: the name and the duration. -->
+            <Border x:Name="TopBar" VerticalAlignment="Top" Background="#99000000" Padding="19.2,32,19.2,9.6">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="TopBarMove"/>
+                </Border.RenderTransform>
+                <StackPanel>
+                    <TextBlock x:Name="BarName" FontFamily="Segoe WP SemiLight" FontSize="25.6" Foreground="White"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="BarState" FontSize="16" Foreground="#CCFFFFFF"/>
+                </StackPanel>
+            </Border>
+
+            <!-- The bottom bar: the call's buttons in one row. -->
+            <Border x:Name="BottomBar" VerticalAlignment="Bottom" Background="#99000000" Padding="0,14.4,0,19.2">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="BottomBarMove"/>
+                </Border.RenderTransform>
+                <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Button x:Name="BarSpeaker" Style="{StaticResource BarButton}" Click="OnSpeaker">
+                    <Image Source="ms-appx:///Assets/Wa/speaker.png" Width="28.8" Height="28.8" Stretch="Uniform"/>
+                </Button>
+                <Button x:Name="BarSwitchCamera" Style="{StaticResource BarButton}" Click="OnSwitchCamera" Visibility="Collapsed">
+                    <SymbolIcon Symbol="RotateCamera" Foreground="White"/>
+                </Button>
+                <Button x:Name="BarMute" Grid.Column="1" Style="{StaticResource BarButton}" Click="OnMute">
+                    <Image Source="ms-appx:///Assets/Wa/mute-call.png" Width="28.8" Height="28.8" Stretch="Uniform"/>
+                </Button>
+                <Button x:Name="BarVideo" Grid.Column="2" Style="{StaticResource BarButton}" Click="OnVideo">
+                    <Grid Width="20" Height="20">
+                        <SymbolIcon Symbol="Video" Foreground="White"/>
+                        <Line x:Name="BarVideoSlash" X1="2" Y1="2" X2="18" Y2="18" StrokeThickness="2" Stroke="White"
+                              Visibility="Collapsed"/>
+                    </Grid>
+                </Button>
+                <Button x:Name="BarEnd" Grid.Column="3" Style="{StaticResource BarButton}" Click="OnEndCall"
+                        Background="{ThemeResource PhoneAccentBrush}">
+                    <Image Source="ms-appx:///Assets/Wa/phone.png" Width="28.8" Height="28.8" Stretch="Uniform"/>
+                </Button>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- The picture part: slides up out of the way for video. -->
+        <Grid x:Name="Top" Grid.RowSpan="2" VerticalAlignment="Top" Height="444">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="TopMove"/>
+            </Grid.RenderTransform>
         <Grid Margin="-1.6,-1.6,-1.6,0" IsHitTestVisible="False">
             <Image x:Name="Photo" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Source="ms-appx:///Assets/Wa/default-contact-icon.png"/>
@@ -92,20 +221,6 @@
             </Rectangle>
         </Grid>
 
-        <Canvas x:Name="RemoteHost" Grid.RowSpan="2" IsHitTestVisible="False">
-            <MediaElement x:Name="RemoteVideo" Visibility="Collapsed" IsHitTestVisible="False"
-                          AutoPlay="True" RealTimePlayback="True" Stretch="UniformToFill" AudioCategory="Other"
-                          RenderTransformOrigin="0.5,0.5">
-                <MediaElement.RenderTransform>
-                    <RotateTransform x:Name="RemoteRotate"/>
-                </MediaElement.RenderTransform>
-            </MediaElement>
-        </Canvas>
-
-        <CaptureElement x:Name="Preview" Grid.RowSpan="2" Width="96" Height="160" Stretch="UniformToFill"
-                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,12,0"
-                        Visibility="Collapsed" IsHitTestVisible="False"/>
-
         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="19.2,32,0,0">
             <Image Source="ms-appx:///Assets/Wa/wa-callscreen-icon.png" Width="20" Height="20" Stretch="Uniform"/>
             <TextBlock x:Name="TitleBlock" VerticalAlignment="Bottom" FontWeight="SemiBold" FontSize="16"
@@ -118,9 +233,16 @@
                        Margin="0,-6.4,0,-4.8" TextTrimming="WordEllipsis"/>
             <TextBlock x:Name="NumberBlock" FontSize="20.27"/>
         </StackPanel>
+        </Grid>
+
+        <!-- The buttons part: slides down out of the way for video. -->
+        <Grid x:Name="Bottom" Grid.Row="1">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="BottomMove"/>
+            </Grid.RenderTransform>
 
         <!-- Incoming: Answer (accent), Ignore, Reply with a message. -->
-        <Grid x:Name="IncomingButtons" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed">
+        <Grid x:Name="IncomingButtons" Margin="0,4.8,0,0" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="67.2"/>
                 <RowDefinition Height="4.8"/>
@@ -150,7 +272,7 @@
         </Grid>
 
         <!-- The peer asks to make it video: Answer (accent), Ignore (2.18's CallUpgradeButtons). -->
-        <Grid x:Name="UpgradeButtons" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed">
+        <Grid x:Name="UpgradeButtons" Margin="0,4.8,0,0" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="67.2"/>
                 <RowDefinition Height="*"/>
@@ -173,7 +295,7 @@
         </Grid>
 
         <!-- In a call: Speaker (or Camera while we send video), Mute, Camera on/off; End call (accent) across three columns. -->
-        <Grid x:Name="InCallButtons" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed">
+        <Grid x:Name="InCallButtons" Margin="0,4.8,0,0" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="75.2"/>
                 <RowDefinition Height="4.8"/>
@@ -228,25 +350,7 @@
             </Button>
         </Grid>
 
-        <!-- 2.18's UpgradeRequestOverlay / videoPausedOverlay. -->
-        <Border x:Name="Overlay" Grid.RowSpan="2" Margin="16" VerticalAlignment="Center" CornerRadius="6.4"
-                Background="#80000000" Visibility="Collapsed">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="OverlayText" Margin="6.4" FontSize="25.6" Foreground="White" TextWrapping="Wrap"
-                           VerticalAlignment="Center"/>
-                <Button x:Name="OverlayCancel" Grid.Column="1" Style="{StaticResource CallButton}" Click="OnCancelUpgrade"
-                        Visibility="Collapsed">
-                    <Border BorderBrush="White" BorderThickness="2.4,0,0,0" Padding="4">
-                        <TextBlock x:Name="OverlayCancelText" Margin="6.4" FontSize="25.6" Foreground="Cornsilk"
-                                   VerticalAlignment="Center"/>
-                    </Border>
-                </Button>
-            </Grid>
-        </Border>
+        </Grid>
 
         <MediaElement x:Name="Ringer" Source="ms-appx:///Assets/Wa/incoming.wav" AutoPlay="False" IsLooping="True"
                       AudioCategory="Alerts" Width="0" Height="0"/>
