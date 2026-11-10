@@ -8,11 +8,17 @@
 // and the sink hands each access unit over as baileys wants it (Data/annexb:
 // Annex B, SPS/PPS before an IDR) through the media channel. WinRT 8.1 has no
 // way to ask that encoder for an IDR, so a keyframe request restarts the
-// recording (a new encoder starts with one) - at most once in 2 s, and not when
-// an IDR went out in the last second. The frames are the sensor's, landscape:
-// the peer turns them by the quarter turns we tell it (SetCallOrientation), 1
-// for the back camera held upright, 3 for the front one; the preview is turned
-// the same way here, and the front one mirrored, as every phone shows a selfie.
+// recording (a new encoder starts with one) - at most once in 2 s; a request
+// in those 2 s waits for them rather than being dropped, since baileys asks
+// once and sends nothing until an IDR comes (seen on the Lumia 930: no
+// picture at the peer). The frames are the sensor's, landscape: the peer
+// turns them by the orientation we tell it (SetCallOrientation), in 2.18's
+// sense - a value of n is turned n quarter turns counterclockwise
+// (CallScreenViewModel.VideoOrientationToDegrees: 90 -> -90, 270 -> +90) -
+// so 3 for the back camera held upright, 1 for the front one. The preview is
+// turned here by MediaCapture, and the front one mirrored, as every phone
+// shows a selfie. The preview stops before its element lets go of it: the
+// other order failed every stop with E_INVALIDARG.
 //
 // Theirs: a MediaStreamSource with H.264 in a MediaElement (RealTimePlayback).
 // The decoder wants the picture's size before the first sample, so the source
@@ -53,8 +59,8 @@ namespace Sup
 			void StopCamera();
 			bool CameraStarted() const { return _camera != nullptr; }
 			bool Front() const { return _front; }
-			// Quarter turns clockwise that show our pictures upright (SetCallOrientation).
-			int CameraTurns() const { return _front ? 3 : 1; }
+			// Our orientation for the peer (SetCallOrientation, 2.18's sense: see above).
+			int CameraTurns() const { return _front ? 1 : 3; }
 			// The preview goes into this element while the camera runs; nullptr: none.
 			void AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ element);
 
@@ -63,7 +69,7 @@ namespace Sup
 			void StopRemote();
 			// nullptr until the first keyframe came; a new one after StartRemote.
 			Windows::Media::Core::MediaStreamSource^ RemoteSource() const { return _remoteSource; }
-			// Quarter turns clockwise that show the peer's picture upright.
+			// The peer's pictures' orientation (2.18's sense), 0 when they carry none.
 			int RemoteTurns() const;
 
 			// UI thread, after RemoteSource or RemoteTurns changed.

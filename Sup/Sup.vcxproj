@@ -490,10 +490,6 @@
     <Image Include="Assets\Wa\attach-location.png" />
     <Image Include="Assets\Wa\whatsapp-icon.scale-240.png" />
     <Image Include="Assets\Wa\title-phone.scale-240.png" />
-    <Image Include="Assets\Wa\video.png" />
-    <Image Include="Assets\Wa\voip-camera.png" />
-    <Image Include="Assets\Wa\voip-video.png" />
-    <Image Include="Assets\Wa\voip-video-off.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's

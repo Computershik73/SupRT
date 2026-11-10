@@ -77,8 +77,3 @@
 216:Sounds/end_call.wav end_call
 # The call log and the main page's missed calls (voip plan V4)
 216:assets/dark/title-phone.png title-phone
-# Video calls (voip plan V3): the chat's video call button, the call screen's video buttons (2.18)
-218:assets/dark/video.png video
-218:voip/dark/icon_camera.png voip-camera
-218:voip/dark/icon_video.png voip-video
-218:voip/dark/icon_video_off.png voip-video-off

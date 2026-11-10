@@ -310,10 +310,6 @@
     <Image Include="Assets\Wa\attach-location.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\whatsapp-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\title-phone.scale-240.png"><Filter>Assets\Wa</Filter></Image>
-    <Image Include="Assets\Wa\video.png"><Filter>Assets\Wa</Filter></Image>
-    <Image Include="Assets\Wa\voip-camera.png"><Filter>Assets\Wa</Filter></Image>
-    <Image Include="Assets\Wa\voip-video.png"><Filter>Assets\Wa</Filter></Image>
-    <Image Include="Assets\Wa\voip-video-off.png"><Filter>Assets\Wa</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Package</Filter></None>

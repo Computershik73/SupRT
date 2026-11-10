@@ -6,7 +6,6 @@
 #include "Pages\CallScreenPage.xaml.h"
 
 #include <cmath>
-#include <limits>
 
 #include "Controls\Messages\MessageMedia.h"
 #include "Data\callview.h"
@@ -106,6 +105,13 @@ CallScreenPage::CallScreenPage()
 		}
 	});
 
+	RemoteHost->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->Update();  // the peer's picture is sized to the page
+		}
+	});
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
@@ -271,11 +277,21 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	_remoteSeen = _remoteSeen || showRemote;
 	RemoteVideo->Visibility = showRemote ? Visibility::Visible : Visibility::Collapsed;
 	Photo->Opacity = showRemote ? 0 : 1;
-	const int turns = calls.Video().RemoteTurns();
-	RemoteRotate->Angle = turns * 90;
-	// A quarter turn: laid out on its side, so that turned it fills the page.
-	RemoteVideo->Width = (turns & 1) ? ActualHeight : std::numeric_limits<double>::quiet_NaN();
-	RemoteVideo->Height = (turns & 1) ? ActualWidth : std::numeric_limits<double>::quiet_NaN();
+	// 2.18's VideoOrientationToDegrees: n is turned n quarter turns
+	// counterclockwise. The pictures' own value first, else the call's.
+	int turns = calls.Video().RemoteTurns();
+	if (turns == 0)
+	{
+		turns = s.peerOrientation & 3;
+	}
+	RemoteRotate->Angle = -90.0 * turns;
+	// On its side for a quarter turn, so that turned it covers the page.
+	const double w = RemoteHost->ActualWidth, h = RemoteHost->ActualHeight;
+	const double vw = (turns & 1) ? h : w, vh = (turns & 1) ? w : h;
+	RemoteVideo->Width = vw;
+	RemoteVideo->Height = vh;
+	Canvas::SetLeft(RemoteVideo, (w - vw) / 2);
+	Canvas::SetTop(RemoteVideo, (h - vh) / 2);
 
 	// Ours: the preview, the camera button in the speaker's place, camera on / off.
 	Preview->Visibility = live && s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
@@ -284,8 +300,7 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	VideoButton->IsEnabled = !s.callId.empty() && (active || s.phase == sup::wire::CallPhase::Connecting);
 	VideoText->Text = s.sendingVideo ? loc.Get(L"CallScreenButtonVideoOff")
 		: loc.Get(s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo");
-	VideoIcon->Source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage(ref new Uri(s.sendingVideo
-		? L"ms-appx:///Assets/Wa/voip-video-off.png" : L"ms-appx:///Assets/Wa/voip-video.png"));
+	VideoSlash->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
 
 	// The peer asks to make it video: its buttons over the in-call ones.
 	const bool asked = active && s.upgradeRequested;

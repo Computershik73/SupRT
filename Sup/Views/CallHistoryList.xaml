@@ -12,7 +12,16 @@
          of 72 -> 57.6 with the RoundButton of 42 -> 33.6 and the phone icon.
          No log yet: CallHistoryEmptyTooltip, PhoneTextLargeStyle, subtle. -->
     <UserControl.Resources>
+        <!-- Every size set: the phone's Button style, still under an explicit
+             one, keeps MinWidth 109, which pushed the button out of its column. -->
         <Style x:Key="RoundButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="33.6"/>
+            <Setter Property="Height" Value="33.6"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">

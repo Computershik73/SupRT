@@ -36,7 +36,6 @@ namespace
 	const unsigned kWidth = 640, kHeight = 480;   // what the record stream is asked to be near
 	const unsigned kBitrate = 600000;             // bit/s: WhatsApp's 2.18 sent about this much at VGA
 	const ULONGLONG kRestartGapMs = 2000;         // keyframe requests: one restart in this long
-	const ULONGLONG kIdrFreshMs = 1000;           // an IDR this recent answers a request already
 	const size_t kRemoteQueue = 8;                // the peer's frames waiting for the decoder
 
 	void Note(const char *what, HRESULT hr)
@@ -426,12 +425,15 @@ struct CallVideo::Camera
 	bool stopped;
 
 	std::mutex lock;
-	ULONGLONG lastIdr;
 	ULONGLONG lastRestart;
-	bool keyWanted;
+	bool keyWanted;     // baileys waits for an IDR (it asks once per wait)
+	// What went to the core, for the log: the phone shows no debugger.
+	bool described;
+	unsigned sent, idrs, refused;
+	ULONGLONG lastReport;
 
-	Camera() : front(false), recording(false), restarting(false), stopped(false), lastIdr(0), lastRestart(0),
-		keyWanted(false) {}
+	Camera() : front(false), recording(false), restarting(false), stopped(false), lastRestart(0),
+		keyWanted(false), described(false), sent(0), idrs(0), refused(0), lastReport(0) {}
 };
 
 // What the peer's video shares between the media thread, the decoder's
@@ -495,18 +497,48 @@ namespace
 			// Media Foundation's thread.
 			std::vector<uint8_t> au;
 			bool idr = false;
-			if (!sup::data::toSendableAccessUnit(data, size, header, au, &idr))
-			{
-				return;
-			}
-			if (idr || clean)
+			const bool ok = sup::data::toSendableAccessUnit(data, size, header, au, &idr);
+			const bool posted = ok && link->PostMedia(SUP_MEDIA_VIDEO, callId, au.data(), static_cast<unsigned>(au.size()),
+				static_cast<unsigned>(duration > 0 ? duration / 10 : 66666));
+			std::string line;
 			{
 				std::lock_guard<std::mutex> hold(cam->lock);
-				cam->lastIdr = GetTickCount64();
-				cam->keyWanted = false;
+				if (idr)
+				{
+					cam->keyWanted = false;
+					++cam->idrs;
+				}
+				++cam->sent;
+				cam->refused += posted ? 0 : 1;
+				const ULONGLONG now = GetTickCount64();
+				if (!cam->described)
+				{
+					// The encoder's first unit as it came: the form and the NAL types.
+					cam->described = true;
+					cam->lastReport = now;
+					char head[96];
+					sprintf_s(head, "CallVideo: first unit %u bytes, %s, header %u bytes, clean %d, NALs",
+						static_cast<unsigned>(size), sup::data::isAnnexB(data, size) ? "Annex B" : "not Annex B",
+						static_cast<unsigned>(header.size()), clean ? 1 : 0);
+					line = head;
+					const std::vector<sup::data::Nal> nals = sup::data::annexBNals(au.data(), au.size());
+					for (size_t i = 0; i < nals.size() && i < 12; ++i)
+					{
+						line += " " + std::to_string(nals[i].type);
+					}
+				}
+				else if (now - cam->lastReport >= 5000)
+				{
+					cam->lastReport = now;
+					char counts[96];
+					sprintf_s(counts, "CallVideo: sent %u units, %u IDR, %u refused", cam->sent, cam->idrs, cam->refused);
+					line = counts;
+				}
 			}
-			link->PostMedia(SUP_MEDIA_VIDEO, callId, au.data(), static_cast<unsigned>(au.size()),
-				static_cast<unsigned>(duration > 0 ? duration / 10 : 66666));
+			if (!line.empty())
+			{
+				CallAudio::Note(line);
+			}
 		});
 		if (FAILED(hr))
 		{
@@ -547,6 +579,41 @@ namespace
 				cam->keyWanted = false;
 			}
 			cam->restarting = false;
+		}, concurrency::task_continuation_context::use_current());
+	}
+}
+
+namespace
+{
+	// UI thread: the encoder cannot be asked for an IDR; a new recording starts with one.
+	void Restart(std::shared_ptr<CallVideo::Camera> cam, InProcCoreLink *link)
+	{
+		{
+			std::lock_guard<std::mutex> hold(cam->lock);
+			if (!cam->keyWanted)
+			{
+				return;  // an IDR of the encoder's own answered it meanwhile
+			}
+		}
+		if (cam->stopped || cam->capture == nullptr)
+		{
+			return;
+		}
+		if (!cam->recording || cam->restarting)
+		{
+			return;  // still starting: its first unit is an IDR
+		}
+		{
+			std::lock_guard<std::mutex> hold(cam->lock);
+			cam->lastRestart = GetTickCount64();
+		}
+		CallAudio::Note("CallVideo: recording restarted for an IDR");
+		cam->restarting = true;
+		cam->recording = false;
+		concurrency::create_task(cam->capture->StopRecordAsync()).then([cam, link](concurrency::task<void> t)
+		{
+			Ignore(t);
+			Record(cam, link);
 		}, concurrency::task_continuation_context::use_current());
 	}
 }
@@ -636,6 +703,7 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		profile->Audio = nullptr;
 		profile->Container = nullptr;
 		profile->Video->Bitrate = kBitrate;
+		profile->Video->ProfileId = H264ProfileIds::ConstrainedBaseline;  // no B-frames: what call_bot sent
 		cam->profile = profile;
 		cam->capture->SetPreviewRotation(cam->front ? VideoRotation::Clockwise270Degrees : VideoRotation::Clockwise90Degrees);
 		if (best == nullptr)
@@ -697,10 +765,19 @@ void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ eleme
 	}
 	if (_preview != nullptr)
 	{
-		_preview->Source = nullptr;
-		if (_camera && _camera->capture != nullptr)
+		Windows::UI::Xaml::Controls::CaptureElement^ old = _preview;
+		if (_camera && _camera->capture != nullptr && old->Source == _camera->capture)
 		{
-			concurrency::create_task(_camera->capture->StopPreviewAsync()).then(&Ignore);
+			// The preview stops before its element lets go of it (StopCamera says why).
+			concurrency::create_task(_camera->capture->StopPreviewAsync()).then([old](concurrency::task<void> t)
+			{
+				Ignore(t);
+				old->Source = nullptr;
+			}, concurrency::task_continuation_context::use_current());
+		}
+		else
+		{
+			old->Source = nullptr;
 		}
 	}
 	_preview = element;
@@ -720,24 +797,25 @@ void CallVideo::StopCamera()
 		_mediaCamera = nullptr;
 	}
 	cam->stopped = true;
-	if (_preview != nullptr)
-	{
-		_preview->Source = nullptr;
-	}
 	MediaCapture^ capture = cam->capture;
 	if (capture == nullptr)
 	{
 		return;  // still opening: its steps see stopped and drop it
 	}
+	Windows::UI::Xaml::Controls::CaptureElement^ preview = _preview;
 	// Recording, then the preview, then the device: each after the last, never waited for.
 	_cameraClosed = concurrency::create_task(cam->recording ? capture->StopRecordAsync() : concurrency::create_async([]() {}))
 		.then([capture](concurrency::task<void> t)
 	{
 		Ignore(t);
 		return capture->StopPreviewAsync();
-	}, concurrency::task_continuation_context::use_current()).then([cam](concurrency::task<void> t)
+	}, concurrency::task_continuation_context::use_current()).then([cam, preview](concurrency::task<void> t)
 	{
 		Ignore(t);
+		if (preview != nullptr && preview->Source == cam->capture)
+		{
+			preview->Source = nullptr;  // only now: an element let go while previewing makes the stop fail
+		}
 		cam->capture = nullptr;  // the last reference: the device is closed
 		cam->sink = nullptr;
 	}, concurrency::task_continuation_context::use_current());
@@ -859,37 +937,35 @@ void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *
 		{
 			return;
 		}
+		// baileys asks once and sends nothing until an IDR comes: a request is
+		// never dropped, only put off until the last restart is 2 s old.
+		ULONGLONG wait = 0;
 		{
 			std::lock_guard<std::mutex> hold(cam->lock);
-			const ULONGLONG now = GetTickCount64();
-			if (cam->keyWanted || now - cam->lastIdr < kIdrFreshMs || now - cam->lastRestart < kRestartGapMs)
+			if (cam->keyWanted)
 			{
-				return;
+				return;  // a restart is on its way already
 			}
 			cam->keyWanted = true;
-			cam->lastRestart = now;
+			const ULONGLONG now = GetTickCount64();
+			wait = now - cam->lastRestart < kRestartGapMs ? kRestartGapMs - (now - cam->lastRestart) : 0;
 		}
-		// The encoder cannot be asked for an IDR: a new recording starts with one.
+		CallAudio::Note("CallVideo: keyframe asked");
 		CoreDispatcher^ dispatcher = _dispatcher;
 		if (dispatcher == nullptr)
 		{
 			return;
 		}
 		InProcCoreLink *link = &_link;
-		dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([cam, link]()
+		TimeSpan delay = Ticks(static_cast<int64_t>(wait) * 10000);
+		Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
+			[dispatcher, cam, link](Windows::System::Threading::ThreadPoolTimer^)
 		{
-			if (cam->stopped || !cam->recording || cam->restarting || cam->capture == nullptr)
+			dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([cam, link]()
 			{
-				return;
-			}
-			cam->restarting = true;
-			cam->recording = false;
-			concurrency::create_task(cam->capture->StopRecordAsync()).then([cam, link](concurrency::task<void> t)
-			{
-				Ignore(t);
-				Record(cam, link);
-			}, concurrency::task_continuation_context::use_current());
-		}));
+				Restart(cam, link);
+			}));
+		}), delay);
 		return;
 	}
 	if (kind != SUP_MEDIA_VIDEO || len == 0)
@@ -919,6 +995,12 @@ void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *
 		const int turns = static_cast<int>(arg & 3);
 		turned = turns != remote->turns;
 		remote->turns = turns;
+		if (turned)
+		{
+			char line[64];
+			sprintf_s(line, "CallVideo: the peer's pictures say %d quarter turns", turns);
+			CallAudio::Note(line);
+		}
 		if (remote->needKey && !f.key)
 		{
 			return;
