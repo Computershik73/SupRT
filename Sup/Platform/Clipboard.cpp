@@ -2,15 +2,8 @@
 // Clipboard.cpp
 //
 
-// The desktop API partition for this file alone (AppContainer.cpp says why).
-#include <winapifamily.h>
-#if defined(WINAPI_FAMILY) && WINAPI_FAMILY != WINAPI_FAMILY_DESKTOP_APP
-#undef WINAPI_FAMILY
-#define WINAPI_FAMILY WINAPI_FAMILY_DESKTOP_APP
-#define _ARM_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE 1
-#endif
-
-#include <windows.h>
+// First: the desktop API partition and <windows.h> (the header says why).
+#include "Platform\DesktopPartition.h"
 
 #include "Platform\Clipboard.h"
 
@@ -28,11 +21,7 @@ bool Sup::Native::SetClipboardText(const wchar_t *text, unsigned long &error)
 	if (!s_resolved)
 	{
 		s_resolved = true;
-		HMODULE module = LoadLibraryExW(L"CommsAppsShared.dll", nullptr, 0);
-		if (module != nullptr)
-		{
-			s_copy = reinterpret_cast<CopyStringToClipboardFn>(GetProcAddress(module, "CopyStringToClipboard"));
-		}
+		s_copy = Sup::Native::PhoneExport<CopyStringToClipboardFn>(L"CommsAppsShared.dll", "CopyStringToClipboard");
 	}
 	if (s_copy == nullptr)
 	{

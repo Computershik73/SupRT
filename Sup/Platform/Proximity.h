@@ -16,9 +16,9 @@
 //
 // Whether the service answers an app's sandbox is what P6 finds out: a
 // refusal is logged ("Proximity: ..." with the HRESULT) and the call goes on
-// with the screen on. CommsAppsShared.dll is loaded when first needed, as for
-// Clipboard (Clipboard.h says why not imported). Compiled in the desktop
-// partition, without WinRT and the PCH, as Clipboard.cpp. UI thread only.
+// with the screen on. CommsAppsShared.dll is loaded when first needed
+// (PhoneExport), not imported. Compiled in the desktop partition
+// (DesktopPartition.h), without WinRT and the PCH. UI thread only.
 //
 
 #pragma once

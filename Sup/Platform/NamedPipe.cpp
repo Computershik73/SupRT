@@ -2,16 +2,8 @@
 // NamedPipe.cpp
 //
 
-// The desktop API partition, for this file alone (AppContainer.cpp says why
-// it is switched here and how Sup.vcxproj puts the desktop headers first).
-#include <winapifamily.h>
-#if defined(WINAPI_FAMILY) && WINAPI_FAMILY != WINAPI_FAMILY_DESKTOP_APP
-#undef WINAPI_FAMILY
-#define WINAPI_FAMILY WINAPI_FAMILY_DESKTOP_APP
-#define _ARM_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE 1
-#endif
-
-#include <windows.h>
+// First: the desktop API partition and <windows.h> (the header says why).
+#include "Platform\DesktopPartition.h"
 
 #include <vector>
 

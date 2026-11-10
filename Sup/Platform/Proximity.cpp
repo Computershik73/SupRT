@@ -2,17 +2,12 @@
 // Proximity.cpp
 //
 
-// The desktop API partition for this file alone (AppContainer.cpp says why).
-#include <winapifamily.h>
-#if defined(WINAPI_FAMILY) && WINAPI_FAMILY != WINAPI_FAMILY_DESKTOP_APP
-#undef WINAPI_FAMILY
-#define WINAPI_FAMILY WINAPI_FAMILY_DESKTOP_APP
-#define _ARM_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE 1
-#endif
+// First: the desktop API partition and <windows.h> (the header says why).
+#include "Platform\DesktopPartition.h"
 
-#include <windows.h>
 #include <unknwn.h>
 #include <stdio.h>
+#include <wrl\client.h>
 
 #include "Platform\Proximity.h"
 
@@ -30,12 +25,7 @@ namespace
 	// not (the DLL did not load, or the export is missing).
 	HRESULT MakeManager(IProximitySensorManager **out)
 	{
-		HMODULE module = LoadLibraryExW(L"CommsAppsShared.dll", nullptr, 0);
-		if (module == nullptr)
-		{
-			return HRESULT_FROM_WIN32(GetLastError());
-		}
-		CreateFn create = reinterpret_cast<CreateFn>(GetProcAddress(module, "CreateProximitySensorManager"));
+		const CreateFn create = Sup::Native::PhoneExport<CreateFn>(L"CommsAppsShared.dll", "CreateProximitySensorManager");
 		if (create == nullptr)
 		{
 			return HRESULT_FROM_WIN32(GetLastError());
@@ -44,7 +34,9 @@ namespace
 	}
 
 	// Made once, on the UI thread, kept for the process: the phone keeps the
-	// last value per manager, and one manager is all a call needs.
+	// last value per manager, and one manager is all a call needs. A plain
+	// pointer, never released: a ComPtr here would call the phone's service
+	// from a static destructor at exit.
 	IProximitySensorManager *s_manager = nullptr;
 	bool s_tried = false;
 
@@ -86,7 +78,7 @@ bool Sup::Native::SetProximityScreenOff(bool on)
 bool Sup::Native::ProbeProximity(std::string &detail)
 {
 	char text[192];
-	IProximitySensorManager *manager = nullptr;
+	Microsoft::WRL::ComPtr<IProximitySensorManager> manager;
 	const HRESULT made = MakeManager(&manager);
 	if (FAILED(made) || manager == nullptr)
 	{
@@ -96,7 +88,6 @@ bool Sup::Native::ProbeProximity(std::string &detail)
 	}
 	const HRESULT on = manager->Enable(TRUE);
 	const HRESULT off = manager->Enable(FALSE);  // undo at once: the probe must not leave the screen off
-	manager->Release();
 	sprintf_s(text, "Enable(TRUE) 0x%08X, Enable(FALSE) 0x%08X", static_cast<unsigned>(on), static_cast<unsigned>(off));
 	detail = text;
 	return SUCCEEDED(on) && SUCCEEDED(off);

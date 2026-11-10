@@ -10,12 +10,11 @@
 // sets CF_UNICODETEXT through CoreUIComponents' client of the shell's
 // clipboard.
 //
-// CommsAppsShared.dll is loaded when first needed (LoadLibraryExW from the
-// phone's KERNELBASE, through lib/appimports), not imported: had it failed to
-// load in the app's sandbox, a static import would keep Sup from starting.
+// CommsAppsShared.dll is loaded when first needed (PhoneExport: LoadLibraryExW
+// from the phone's KERNELBASE, through lib/appimports), not imported.
 //
-// Compiled in the desktop partition, without WinRT and the PCH, as
-// AppContainer.cpp. UI thread only. The namespace is Sup::Native, not
+// Compiled in the desktop partition (DesktopPartition.h), without WinRT and
+// the PCH. UI thread only. The namespace is Sup::Native, not
 // Sup::Platform (AppContainer.h says why).
 //
 

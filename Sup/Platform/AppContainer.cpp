@@ -2,21 +2,8 @@
 // AppContainer.cpp
 //
 
-// The desktop API partition, for this file alone (EchoHelper's pipe.cpp does
-// the same). It is switched here: a per-file /D in Sup.vcxproj loses, the
-// phone's platform props add WINAPI_FAMILY_PHONE_APP after it and cl takes the
-// last /D. The Phone kit's windows.h has no desktop half (winreg.h & co), so
-// Sup.vcxproj puts the desktop Windows 8.1 SDK's headers first for this file;
-// _ARM_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE lets the CRT accept desktop on
-// ARM.
-#include <winapifamily.h>
-#if defined(WINAPI_FAMILY) && WINAPI_FAMILY != WINAPI_FAMILY_DESKTOP_APP
-#undef WINAPI_FAMILY
-#define WINAPI_FAMILY WINAPI_FAMILY_DESKTOP_APP
-#define _ARM_WINAPI_PARTITION_DESKTOP_SDK_AVAILABLE 1
-#endif
-
-#include <windows.h>
+// First: the desktop API partition and <windows.h> (the header says why).
+#include "Platform\DesktopPartition.h"
 
 #include <cstring>
 #include <vector>

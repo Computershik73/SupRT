@@ -153,6 +153,7 @@
     <ClInclude Include="Services\InProcCoreLink.h" />
     <ClInclude Include="Services\SelfTest.h" />
     <ClInclude Include="Platform\AppContainer.h" />
+    <ClInclude Include="Platform\DesktopPartition.h" />
     <ClInclude Include="Platform\Proximity.h" />
     <ClInclude Include="Platform\Clipboard.h" />
     <ClInclude Include="Platform\NamedPipe.h" />
