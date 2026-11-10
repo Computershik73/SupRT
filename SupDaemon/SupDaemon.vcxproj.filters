@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000001}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Daemon">
+      <UniqueIdentifier>{13c42677-e969-54c9-854a-ef904d41bf65}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Shared">
       <UniqueIdentifier>{c3d8f5e2-0001-4000-8000-000000000002}</UniqueIdentifier>
     </Filter>
@@ -15,28 +18,24 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="supd.cpp" />
-    <ClCompile Include="service.cpp" />
-    <ClCompile Include="relay.cpp" />
-    <ClCompile Include="toaster.cpp" />
-    <ClCompile Include="toastinfo.cpp" />
-    <ClCompile Include="pipeclient.cpp" />
+    <ClCompile Include="supd.cpp"><Filter>Daemon</Filter></ClCompile>
+    <ClCompile Include="service.cpp"><Filter>Daemon</Filter></ClCompile>
+    <ClCompile Include="relay.cpp"><Filter>Daemon</Filter></ClCompile>
+    <ClCompile Include="toaster.cpp"><Filter>Daemon</Filter></ClCompile>
+    <ClCompile Include="toastinfo.cpp"><Filter>Daemon</Filter></ClCompile>
+    <ClCompile Include="pipeclient.cpp"><Filter>Daemon</Filter></ClCompile>
     <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared\ipc</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="service.h" />
-    <ClInclude Include="relay.h" />
-    <ClInclude Include="toaster.h" />
-    <ClInclude Include="toastinfo.h" />
-    <ClInclude Include="pipeclient.h" />
+    <ClInclude Include="service.h"><Filter>Daemon</Filter></ClInclude>
+    <ClInclude Include="relay.h"><Filter>Daemon</Filter></ClInclude>
+    <ClInclude Include="toaster.h"><Filter>Daemon</Filter></ClInclude>
+    <ClInclude Include="toastinfo.h"><Filter>Daemon</Filter></ClInclude>
+    <ClInclude Include="pipeclient.h"><Filter>Daemon</Filter></ClInclude>
     <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared\ipc</Filter></ClInclude>
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared\wire</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared\wire</Filter></ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <None Include="CMakeLists.txt"><Filter>Build</Filter></None>
     <None Include="build.cmd"><Filter>Build</Filter></None>
   </ItemGroup>

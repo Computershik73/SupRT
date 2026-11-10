@@ -194,7 +194,7 @@
     <ClInclude Include="Controls\FlowButton.h" />
     <ClInclude Include="Services\NetworkMonitor.h" />
     <ClInclude Include="Pages\SetupPage.xaml.h">
-      <DependentUpon>SetupPage.xaml</DependentUpon>
+      <DependentUpon>Pages\SetupPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Data\rows.h" />
     <ClInclude Include="Data\preview.h" />
@@ -220,44 +220,44 @@
     <ClInclude Include="ViewModels\ContactGroups.h" />
     <ClInclude Include="ViewModels\PhoneContacts.h" />
     <ClInclude Include="Views\AllContactsList.xaml.h">
-      <DependentUpon>AllContactsList.xaml</DependentUpon>
+      <DependentUpon>Views\AllContactsList.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\FavoriteList.xaml.h">
-      <DependentUpon>FavoriteList.xaml</DependentUpon>
+      <DependentUpon>Views\FavoriteList.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h">
-      <DependentUpon>ChatListPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ContactListPanel.xaml.h">
-      <DependentUpon>ContactListPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ContactListPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ZuneMainView.xaml.h">
-      <DependentUpon>ZuneMainView.xaml</DependentUpon>
+      <DependentUpon>Views\ZuneMainView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\JumpGrid.h" />
     <ClInclude Include="Views\MetroMainView.xaml.h">
-      <DependentUpon>MetroMainView.xaml</DependentUpon>
+      <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h">
-      <DependentUpon>SettingsPage.xaml</DependentUpon>
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\CallScreenPage.xaml.h">
-      <DependentUpon>CallScreenPage.xaml</DependentUpon>
+      <DependentUpon>Pages\CallScreenPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\BackgroundPage.xaml.h">
-      <DependentUpon>BackgroundPage.xaml</DependentUpon>
+      <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h">
-      <DependentUpon>ProbePage.xaml</DependentUpon>
+      <DependentUpon>Pages\ProbePage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="ViewModels\MessageItem.h" />
     <ClInclude Include="ViewModels\MessageModel.h" />
     <ClInclude Include="Controls\HoldGesture.h" />
     <ClInclude Include="Views\MessageListView.xaml.h">
-      <DependentUpon>MessageListView.xaml</DependentUpon>
+      <DependentUpon>Views\MessageListView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Pages\ChatPage.xaml.h">
-      <DependentUpon>ChatPage.xaml</DependentUpon>
+      <DependentUpon>Pages\ChatPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Controls\MessageBubble.h" />
     <ClInclude Include="Controls\MessageFooter.h" />
@@ -277,7 +277,7 @@
     <ClInclude Include="Controls\Messages\QuotedMessageView.h" />
     <ClInclude Include="Controls\WaInputBox.h" />
     <ClInclude Include="Views\ChatInputPanel.xaml.h">
-      <DependentUpon>ChatInputPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ChatInputPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Services\PickerContinuation.h" />
     <ClInclude Include="Controls\MediaCell.h" />
@@ -289,25 +289,25 @@
     <ClInclude Include="ViewModels\MediaModel.h" />
     <ClInclude Include="ViewModels\InfoModel.h" />
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
-      <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
+      <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h">
-      <DependentUpon>InAppBanner.xaml</DependentUpon>
+      <DependentUpon>Views\InAppBanner.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\BackgroundSetupView.xaml.h">
-      <DependentUpon>BackgroundSetupView.xaml</DependentUpon>
+      <DependentUpon>Views\BackgroundSetupView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\AttachPanel.xaml.h">
-      <DependentUpon>AttachPanel.xaml</DependentUpon>
+      <DependentUpon>Views\AttachPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\MediaTabView.xaml.h">
-      <DependentUpon>MediaTabView.xaml</DependentUpon>
+      <DependentUpon>Views\MediaTabView.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ProfilePhoto.xaml.h">
-      <DependentUpon>ProfilePhoto.xaml</DependentUpon>
+      <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ChatInfoTabHeader.xaml.h">
-      <DependentUpon>ChatInfoTabHeader.xaml</DependentUpon>
+      <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
     </ClInclude>
   </ItemGroup>
 
@@ -562,7 +562,7 @@
     <ClCompile Include="Controls\FlowButton.cpp" />
     <ClCompile Include="Services\NetworkMonitor.cpp" />
     <ClCompile Include="Pages\SetupPage.xaml.cpp">
-      <DependentUpon>SetupPage.xaml</DependentUpon>
+      <DependentUpon>Pages\SetupPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\Format.cpp" />
     <ClCompile Include="ViewModels\ChatItem.cpp" />
@@ -575,35 +575,35 @@
     <ClCompile Include="ViewModels\ContactGroups.cpp" />
     <ClCompile Include="ViewModels\PhoneContacts.cpp" />
     <ClCompile Include="Views\AllContactsList.xaml.cpp">
-      <DependentUpon>AllContactsList.xaml</DependentUpon>
+      <DependentUpon>Views\AllContactsList.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\FavoriteList.xaml.cpp">
-      <DependentUpon>FavoriteList.xaml</DependentUpon>
+      <DependentUpon>Views\FavoriteList.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp">
-      <DependentUpon>ChatListPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ContactListPanel.xaml.cpp">
-      <DependentUpon>ContactListPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ContactListPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ZuneMainView.xaml.cpp">
-      <DependentUpon>ZuneMainView.xaml</DependentUpon>
+      <DependentUpon>Views\ZuneMainView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp" />
     <ClCompile Include="Views\MetroMainView.xaml.cpp">
-      <DependentUpon>MetroMainView.xaml</DependentUpon>
+      <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp">
-      <DependentUpon>SettingsPage.xaml</DependentUpon>
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\CallScreenPage.xaml.cpp">
-      <DependentUpon>CallScreenPage.xaml</DependentUpon>
+      <DependentUpon>Pages\CallScreenPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\BackgroundPage.xaml.cpp">
-      <DependentUpon>BackgroundPage.xaml</DependentUpon>
+      <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp">
-      <DependentUpon>ProbePage.xaml</DependentUpon>
+      <DependentUpon>Pages\ProbePage.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 
@@ -796,10 +796,10 @@
     <ClCompile Include="ViewModels\MessageModel.cpp" />
     <ClCompile Include="Controls\HoldGesture.cpp" />
     <ClCompile Include="Views\MessageListView.xaml.cpp">
-      <DependentUpon>MessageListView.xaml</DependentUpon>
+      <DependentUpon>Views\MessageListView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ChatPage.xaml.cpp">
-      <DependentUpon>ChatPage.xaml</DependentUpon>
+      <DependentUpon>Pages\ChatPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Controls\MessageBubble.cpp" />
     <ClCompile Include="Controls\MessageFooter.cpp" />
@@ -819,7 +819,7 @@
     <ClCompile Include="Controls\Messages\QuotedMessageView.cpp" />
     <ClCompile Include="Controls\WaInputBox.cpp" />
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp">
-      <DependentUpon>ChatInputPanel.xaml</DependentUpon>
+      <DependentUpon>Views\ChatInputPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp" />
     <ClCompile Include="Controls\MediaCell.cpp" />
@@ -831,25 +831,25 @@
     <ClCompile Include="ViewModels\MediaModel.cpp" />
     <ClCompile Include="ViewModels\InfoModel.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
-      <DependentUpon>RecipientPickerPage.xaml</DependentUpon>
+      <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp">
-      <DependentUpon>InAppBanner.xaml</DependentUpon>
+      <DependentUpon>Views\InAppBanner.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\BackgroundSetupView.xaml.cpp">
-      <DependentUpon>BackgroundSetupView.xaml</DependentUpon>
+      <DependentUpon>Views\BackgroundSetupView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\AttachPanel.xaml.cpp">
-      <DependentUpon>AttachPanel.xaml</DependentUpon>
+      <DependentUpon>Views\AttachPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\MediaTabView.xaml.cpp">
-      <DependentUpon>MediaTabView.xaml</DependentUpon>
+      <DependentUpon>Views\MediaTabView.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp">
-      <DependentUpon>ProfilePhoto.xaml</DependentUpon>
+      <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
-      <DependentUpon>ChatInfoTabHeader.xaml</DependentUpon>
+      <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 

@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="auth">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Build">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000001}</UniqueIdentifier>
     </Filter>
     <Filter Include="Build\toolchain">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000002}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Shared">
-      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000003}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Shared\wire">
-      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000004}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="auth">
-      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000005}</UniqueIdentifier>
     </Filter>
     <Filter Include="call">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000017}</UniqueIdentifier>
@@ -49,6 +43,12 @@
     <Filter Include="session">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000015}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\wire">
+      <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
     <Filter Include="store">
       <UniqueIdentifier>{b2c7e4d1-0001-4000-8000-000000000016}</UniqueIdentifier>
     </Filter>
@@ -81,8 +81,6 @@
     <ClCompile Include="store\writer.cpp"><Filter>store</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
     <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
-  </ItemGroup>
-  <ItemGroup>
     <ClInclude Include="auth\authstore.h"><Filter>auth</Filter></ClInclude>
     <ClInclude Include="call\callbook.h"><Filter>call</Filter></ClInclude>
     <ClInclude Include="call\mediabridge.h"><Filter>call</Filter></ClInclude>
@@ -112,8 +110,6 @@
     <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared\wire</Filter></ClInclude>
     <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared\wire</Filter></ClInclude>
-  </ItemGroup>
-  <ItemGroup>
     <None Include="CMakeLists.txt"><Filter>Build</Filter></None>
     <None Include="build.cmd"><Filter>Build</Filter></None>
     <None Include="locked.cmake"><Filter>Build</Filter></None>
