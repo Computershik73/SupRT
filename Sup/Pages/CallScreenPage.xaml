@@ -161,7 +161,10 @@
             <!-- The bottom bar: the call's buttons in one row, as the phone's app
                  bar lays out its own and larger - each in the middle of an equal
                  column, a 60 circle (filled with the accent while on) around a
-                 30 symbol of the system's, the label in lower case under it. -->
+                 30 symbol of the system's, the label in lower case under it.
+                 The symbol is scaled whole by its Viewbox, never boxed: a
+                 SymbolIcon is larger than 20 on the phone, and a 20 box cut and
+                 shifted it (Lumia 930); a slash is drawn on the circle's diagonal. -->
             <Border x:Name="BottomBar" VerticalAlignment="Bottom" Background="#99000000" Padding="0,12.8,0,12.8">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="BottomBarMove"/>
@@ -178,9 +181,7 @@
                         <Grid Width="60" Height="60" HorizontalAlignment="Center">
                             <Ellipse x:Name="BarSpeakerRing" Stroke="White" StrokeThickness="2.4" Fill="Transparent"/>
                             <Viewbox Width="30" Height="30">
-                                <Grid Width="20" Height="20">
-                                    <SymbolIcon Symbol="Volume" Foreground="White"/>
-                                </Grid>
+                                <SymbolIcon Symbol="Volume" Foreground="White"/>
                             </Viewbox>
                         </Grid>
                         <TextBlock x:Name="BarSpeakerText" Margin="0,4.8,0,0" HorizontalAlignment="Center" FontSize="14.4"
@@ -192,9 +193,7 @@
                         <Grid Width="60" Height="60" HorizontalAlignment="Center">
                             <Ellipse x:Name="BarSwitchRing" Stroke="White" StrokeThickness="2.4" Fill="Transparent"/>
                             <Viewbox Width="30" Height="30">
-                                <Grid Width="20" Height="20">
-                                    <SymbolIcon Symbol="RotateCamera" Foreground="White"/>
-                                </Grid>
+                                <SymbolIcon Symbol="RotateCamera" Foreground="White"/>
                             </Viewbox>
                         </Grid>
                         <TextBlock x:Name="BarSwitchText" Margin="0,4.8,0,0" HorizontalAlignment="Center" FontSize="14.4"
@@ -206,11 +205,9 @@
                         <Grid Width="60" Height="60" HorizontalAlignment="Center">
                             <Ellipse x:Name="BarMuteRing" Stroke="White" StrokeThickness="2.4" Fill="Transparent"/>
                             <Viewbox Width="30" Height="30">
-                                <Grid Width="20" Height="20">
-                                    <SymbolIcon Symbol="Microphone" Foreground="White"/>
-                                    <Line x:Name="BarMuteSlash" X1="2" Y1="2" X2="18" Y2="18" StrokeThickness="2" Stroke="White"/>
-                                </Grid>
+                                <SymbolIcon Symbol="Microphone" Foreground="White"/>
                             </Viewbox>
+                            <Line x:Name="BarMuteSlash" X1="19" Y1="19" X2="41" Y2="41" StrokeThickness="2.4" Stroke="White"/>
                         </Grid>
                         <TextBlock x:Name="BarMuteText" Margin="0,4.8,0,0" HorizontalAlignment="Center" FontSize="14.4"
                                    Foreground="White" TextWrapping="NoWrap"/>
@@ -221,11 +218,9 @@
                         <Grid Width="60" Height="60" HorizontalAlignment="Center">
                             <Ellipse x:Name="BarVideoRing" Stroke="White" StrokeThickness="2.4" Fill="Transparent"/>
                             <Viewbox Width="30" Height="30">
-                                <Grid Width="20" Height="20">
-                                    <SymbolIcon Symbol="Video" Foreground="White"/>
-                                    <Line x:Name="BarVideoSlash" X1="2" Y1="2" X2="18" Y2="18" StrokeThickness="2" Stroke="White" Visibility="Collapsed"/>
-                                </Grid>
+                                <SymbolIcon Symbol="Video" Foreground="White"/>
                             </Viewbox>
+                            <Line x:Name="BarVideoSlash" X1="19" Y1="19" X2="41" Y2="41" StrokeThickness="2.4" Stroke="White" Visibility="Collapsed"/>
                         </Grid>
                         <TextBlock x:Name="BarVideoText" Margin="0,4.8,0,0" HorizontalAlignment="Center" FontSize="14.4"
                                    Foreground="White" TextWrapping="NoWrap"/>
@@ -236,9 +231,7 @@
                         <Grid Width="60" Height="60" HorizontalAlignment="Center">
                             <Ellipse x:Name="BarEndRing" Stroke="White" StrokeThickness="2.4" Fill="{ThemeResource PhoneAccentBrush}"/>
                             <Viewbox Width="30" Height="30">
-                                <Grid Width="20" Height="20">
-                                    <SymbolIcon Symbol="Phone" Foreground="White"/>
-                                </Grid>
+                                <SymbolIcon Symbol="Phone" Foreground="White"/>
                             </Viewbox>
                         </Grid>
                         <TextBlock x:Name="BarEndText" Margin="0,4.8,0,0" HorizontalAlignment="Center" FontSize="14.4"
@@ -389,13 +382,13 @@
             </Button>
             <Button x:Name="VideoButton" Grid.Column="4" Style="{StaticResource CallButton}" Click="OnVideo">
                 <Grid x:Name="VideoFace" Background="{ThemeResource PhoneChromeBrush}">
-                    <Viewbox Margin="0,9.6,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Width="38.4" Height="38.4">
-                        <Grid Width="20" Height="20">
+                    <Grid Margin="0,9.6,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Width="38.4" Height="38.4">
+                        <Viewbox>
                             <SymbolIcon Symbol="Video"/>
-                            <Line x:Name="VideoSlash" X1="2" Y1="2" X2="18" Y2="18" StrokeThickness="2"
-                                  Stroke="{ThemeResource PhoneForegroundBrush}" Visibility="Collapsed"/>
-                        </Grid>
-                    </Viewbox>
+                        </Viewbox>
+                        <Line x:Name="VideoSlash" X1="6" Y1="6" X2="32.4" Y2="32.4" StrokeThickness="2.4"
+                              Stroke="{ThemeResource PhoneForegroundBrush}" Visibility="Collapsed"/>
+                    </Grid>
                     <TextBlock x:Name="VideoText" Margin="0,0,0,12.8" VerticalAlignment="Bottom" HorizontalAlignment="Center" FontSize="14.4"/>
                 </Grid>
             </Button>
