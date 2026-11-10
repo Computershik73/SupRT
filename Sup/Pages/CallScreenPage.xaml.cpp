@@ -412,8 +412,12 @@ void CallScreenPage::ShowBars(bool show)
 	_barsShown = show;
 	BottomBar->IsHitTestVisible = show;
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	Animate(board, TopBarMove, L"Y", show ? 0 : -TopBar->ActualHeight, 300);
-	Animate(board, BottomBarMove, L"Y", show ? 0 : BottomBar->ActualHeight, 300);
+	// Hidden is out of sight and faded out: moved by its own height alone the
+	// top bar lay under the see-through status bar and showed there (Lumia 930).
+	Animate(board, TopBarMove, L"Y", show ? 0 : -TopBar->ActualHeight - 64, 300);
+	Animate(board, BottomBarMove, L"Y", show ? 0 : BottomBar->ActualHeight + 64, 300);
+	Animate(board, TopBar, L"Opacity", show ? 1 : 0, 300);
+	Animate(board, BottomBar, L"Opacity", show ? 1 : 0, 300);
 	board->Begin();
 	_barsTimer->Stop();
 	if (show && _videoMode)
