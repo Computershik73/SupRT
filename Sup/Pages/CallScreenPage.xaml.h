@@ -12,6 +12,11 @@
 // call is declined, or "type a message", which declines and opens the chat
 // (this page then leaves the back stack instead of going back).
 //
+// Video (voip plan V3): CallService's CallVideo gives the peer's source (set
+// on the MediaElement once it exists) and how to turn it; our preview goes
+// into the CaptureElement while the page is shown. The peer's picture covers
+// the photo; 2.18's overlays say what the video waits for.
+//
 // The name and the small picture come from sup.db (readChatHeader on the
 // Reader's thread), the full picture from the core's Profile, as the contact
 // page gets it. UI thread only.
@@ -21,6 +26,7 @@
 
 #include "Pages\CallScreenPage.g.h"
 #include "Data\reader.h"
+#include "wire\protocol.h"
 
 namespace Sup
 {
@@ -42,8 +48,14 @@ namespace Sup
 			void OnSpeaker(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnMute(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnEndCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnVideo(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnSwitchCamera(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnUpgradeConfirm(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnUpgradeDeny(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnCancelUpgrade(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 			void Update();
+			void UpdateVideo(const sup::wire::CallState &s);
 			void LoadPeer(const std::string &jid);
 			void Ring(bool on);
 			void Leave();
@@ -58,6 +70,8 @@ namespace Sup
 			bool _ringing;
 			bool _speaker;
 			bool _muted;
+			bool _remoteSeen;  // the peer's picture was shown this call: its absence is "camera off"
+			Windows::Media::Core::MediaStreamSource^ _remoteSource;  // the one set on RemoteVideo
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active
 			Windows::UI::Xaml::DispatcherTimer^ _vibe;   // 1 s of vibration every 2 s while ringing

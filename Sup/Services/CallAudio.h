@@ -67,6 +67,8 @@ namespace Sup
 			static std::function<std::string()> Probe();
 			// Any thread: the last lines logged since the app started, "call-log <line>".
 			static std::string RecentLog();
+			// Any thread: a line of CallVideo's into the same log ("CallVideo: ...").
+			static void Note(const std::string &line);
 
 			struct Session;
 

@@ -41,17 +41,22 @@ namespace
 	std::mutex g_recentLock;
 	std::deque<std::string> g_recent;
 
-	void Log(const char *what, HRESULT hr)
+	void Remember(const std::string &line)
 	{
-		char line[160];
-		sprintf_s(line, "CallAudio: %s (0x%08X)\n", what, static_cast<unsigned>(hr));
-		OutputDebugStringA(line);
+		OutputDebugStringA(line.c_str());
 		std::lock_guard<std::mutex> hold(g_recentLock);
 		if (g_recent.size() >= kRecentLines)
 		{
 			g_recent.pop_front();
 		}
 		g_recent.push_back(line);
+	}
+
+	void Log(const char *what, HRESULT hr)
+	{
+		char line[160];
+		sprintf_s(line, "CallAudio: %s (0x%08X)\n", what, static_cast<unsigned>(hr));
+		Remember(line);
 	}
 
 	typedef std::function<void(ComPtr<IAudioClient2> client, HRESULT hr)> Activated;
@@ -543,6 +548,11 @@ std::function<std::string()> CallAudio::Probe()
 		}
 		return lines + state->lines;
 	};
+}
+
+void CallAudio::Note(const std::string &line)
+{
+	Remember(line + "\n");
 }
 
 std::string CallAudio::RecentLog()

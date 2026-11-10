@@ -1,0 +1,976 @@
+//
+// CallVideo.cpp
+//
+
+#include "pch.h"
+#include "Services\CallVideo.h"
+
+#include <mfapi.h>
+#include <mferror.h>
+#include <mfidl.h>
+#include <robuffer.h>
+#include <windows.media.h>
+#include <wrl\implements.h>
+
+#include <deque>
+#include <vector>
+
+#include "Data\annexb.h"
+#include "Services\CallAudio.h"
+#include "sup_core.h"
+
+using namespace Sup::Services;
+
+using namespace Microsoft::WRL;
+using namespace Platform;
+using namespace Windows::Devices::Enumeration;
+using namespace Windows::Foundation;
+using namespace Windows::Media::Capture;
+using namespace Windows::Media::Core;
+using namespace Windows::Media::MediaProperties;
+using namespace Windows::Storage::Streams;
+using namespace Windows::UI::Core;
+
+namespace
+{
+	const unsigned kWidth = 640, kHeight = 480;   // what the record stream is asked to be near
+	const unsigned kBitrate = 600000;             // bit/s: WhatsApp's 2.18 sent about this much at VGA
+	const ULONGLONG kRestartGapMs = 2000;         // keyframe requests: one restart in this long
+	const ULONGLONG kIdrFreshMs = 1000;           // an IDR this recent answers a request already
+	const size_t kRemoteQueue = 8;                // the peer's frames waiting for the decoder
+
+	void Note(const char *what, HRESULT hr)
+	{
+		char line[160];
+		sprintf_s(line, "CallVideo: %s (0x%08X)", what, static_cast<unsigned>(hr));
+		CallAudio::Note(line);
+	}
+
+	typedef std::function<void(const BYTE *data, DWORD size, bool cleanPoint, LONGLONG durationHns,
+		const std::vector<uint8_t> &sequenceHeader)> SampleFn;
+
+	// One encoded stream into SampleFn: IMFStreamSink with its event queue and
+	// media type handler. It takes any H.264 type the encoder sets.
+	class StreamSink : public RuntimeClass<RuntimeClassFlags<ClassicCom>, ChainInterfaces<IMFStreamSink, IMFMediaEventGenerator>,
+		IMFMediaTypeHandler, FtmBase>
+	{
+	public:
+		HRESULT RuntimeClassInitialize(IMFMediaSink *parent, IMFMediaType *type, SampleFn fn)
+		{
+			_parent = parent;
+			_type = type;
+			_fn = fn;
+			return MFCreateEventQueue(&_queue);
+		}
+
+		// IMFMediaEventGenerator
+		IFACEMETHODIMP GetEvent(DWORD flags, IMFMediaEvent **event)
+		{
+			ComPtr<IMFMediaEventQueue> q = Queue();
+			return q ? q->GetEvent(flags, event) : MF_E_SHUTDOWN;
+		}
+		IFACEMETHODIMP BeginGetEvent(IMFAsyncCallback *callback, IUnknown *state)
+		{
+			ComPtr<IMFMediaEventQueue> q = Queue();
+			return q ? q->BeginGetEvent(callback, state) : MF_E_SHUTDOWN;
+		}
+		IFACEMETHODIMP EndGetEvent(IMFAsyncResult *result, IMFMediaEvent **event)
+		{
+			ComPtr<IMFMediaEventQueue> q = Queue();
+			return q ? q->EndGetEvent(result, event) : MF_E_SHUTDOWN;
+		}
+		IFACEMETHODIMP QueueEvent(MediaEventType type, REFGUID ext, HRESULT status, const PROPVARIANT *value)
+		{
+			ComPtr<IMFMediaEventQueue> q = Queue();
+			return q ? q->QueueEventParamVar(type, ext, status, value) : MF_E_SHUTDOWN;
+		}
+
+		// IMFStreamSink
+		IFACEMETHODIMP GetMediaSink(IMFMediaSink **sink)
+		{
+			if (sink == nullptr)
+			{
+				return E_POINTER;
+			}
+			*sink = _parent;
+			_parent->AddRef();
+			return S_OK;
+		}
+		IFACEMETHODIMP GetIdentifier(DWORD *id)
+		{
+			*id = 0;
+			return S_OK;
+		}
+		IFACEMETHODIMP GetMediaTypeHandler(IMFMediaTypeHandler **handler)
+		{
+			return QueryInterface(IID_PPV_ARGS(handler));
+		}
+		IFACEMETHODIMP ProcessSample(IMFSample *sample)
+		{
+			ComPtr<IMFMediaBuffer> buffer;
+			HRESULT hr = sample->ConvertToContiguousBuffer(&buffer);
+			if (SUCCEEDED(hr))
+			{
+				BYTE *data = nullptr;
+				DWORD size = 0;
+				hr = buffer->Lock(&data, nullptr, &size);
+				if (SUCCEEDED(hr))
+				{
+					UINT32 clean = 0;
+					sample->GetUINT32(MFSampleExtension_CleanPoint, &clean);
+					LONGLONG duration = 0;
+					sample->GetSampleDuration(&duration);
+					_fn(data, size, clean != 0, duration, SequenceHeader());
+					buffer->Unlock();
+				}
+			}
+			if (FAILED(hr))
+			{
+				Note("a sample could not be read", hr);
+			}
+			return QueueEvent(MEStreamSinkRequestSample, GUID_NULL, S_OK, nullptr);
+		}
+		IFACEMETHODIMP PlaceMarker(MFSTREAMSINK_MARKER_TYPE type, const PROPVARIANT *marker, const PROPVARIANT *context)
+		{
+			(void) type;
+			(void) marker;
+			return QueueEvent(MEStreamSinkMarker, GUID_NULL, S_OK, context);
+		}
+		IFACEMETHODIMP Flush()
+		{
+			return S_OK;
+		}
+
+		// IMFMediaTypeHandler
+		IFACEMETHODIMP IsMediaTypeSupported(IMFMediaType *type, IMFMediaType **closest)
+		{
+			if (closest != nullptr)
+			{
+				*closest = nullptr;
+			}
+			GUID major = GUID_NULL, sub = GUID_NULL;
+			type->GetGUID(MF_MT_MAJOR_TYPE, &major);
+			type->GetGUID(MF_MT_SUBTYPE, &sub);
+			return major == MFMediaType_Video && sub == MFVideoFormat_H264 ? S_OK : MF_E_INVALIDMEDIATYPE;
+		}
+		IFACEMETHODIMP GetMediaTypeCount(DWORD *count)
+		{
+			*count = 1;
+			return S_OK;
+		}
+		IFACEMETHODIMP GetMediaTypeByIndex(DWORD index, IMFMediaType **type)
+		{
+			if (index != 0)
+			{
+				return MF_E_NO_MORE_TYPES;
+			}
+			return GetCurrentMediaType(type);
+		}
+		IFACEMETHODIMP SetCurrentMediaType(IMFMediaType *type)
+		{
+			HRESULT hr = IsMediaTypeSupported(type, nullptr);
+			if (SUCCEEDED(hr))
+			{
+				std::lock_guard<std::mutex> hold(_lock);
+				_type = type;
+			}
+			return hr;
+		}
+		IFACEMETHODIMP GetCurrentMediaType(IMFMediaType **type)
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			*type = _type.Get();
+			(*type)->AddRef();
+			return S_OK;
+		}
+		IFACEMETHODIMP GetMajorType(GUID *major)
+		{
+			*major = MFMediaType_Video;
+			return S_OK;
+		}
+
+		// The clock's (CaptureSink).
+		void Started()
+		{
+			QueueEvent(MEStreamSinkStarted, GUID_NULL, S_OK, nullptr);
+			QueueEvent(MEStreamSinkRequestSample, GUID_NULL, S_OK, nullptr);
+		}
+		void Stopped()
+		{
+			QueueEvent(MEStreamSinkStopped, GUID_NULL, S_OK, nullptr);
+		}
+		void Paused()
+		{
+			QueueEvent(MEStreamSinkPaused, GUID_NULL, S_OK, nullptr);
+		}
+		void Shutdown()
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			if (_queue)
+			{
+				_queue->Shutdown();
+				_queue.Reset();
+			}
+		}
+
+	private:
+		ComPtr<IMFMediaEventQueue> Queue()
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			return _queue;
+		}
+
+		// The encoder's SPS/PPS when it keeps them in the media type.
+		std::vector<uint8_t> SequenceHeader()
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			std::vector<uint8_t> header;
+			UINT32 size = 0;
+			if (SUCCEEDED(_type->GetBlobSize(MF_MT_MPEG_SEQUENCE_HEADER, &size)) && size > 0)
+			{
+				header.resize(size);
+				if (FAILED(_type->GetBlob(MF_MT_MPEG_SEQUENCE_HEADER, header.data(), size, nullptr)))
+				{
+					header.clear();
+				}
+			}
+			return header;
+		}
+
+		IMFMediaSink *_parent;  // owns this stream: no reference back
+		std::mutex _lock;
+		ComPtr<IMFMediaEventQueue> _queue;
+		ComPtr<IMFMediaType> _type;
+		SampleFn _fn;
+	};
+
+	// The sink MediaCapture records into: one fixed stream, rateless.
+	class CaptureSink : public RuntimeClass<RuntimeClassFlags<RuntimeClassType::WinRtClassicComMix>,
+		ABI::Windows::Media::IMediaExtension, IMFMediaSink, IMFClockStateSink, FtmBase>
+	{
+		InspectableClass(L"Sup.Services.CaptureSink", BaseTrust)
+
+	public:
+		HRESULT RuntimeClassInitialize(unsigned width, unsigned height, SampleFn fn)
+		{
+			ComPtr<IMFMediaType> type;
+			HRESULT hr = MFCreateMediaType(&type);
+			if (SUCCEEDED(hr))
+			{
+				type->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
+				type->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_H264);
+				type->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+				MFSetAttributeSize(type.Get(), MF_MT_FRAME_SIZE, width, height);
+				MFSetAttributeRatio(type.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
+				type->SetUINT32(MF_MT_AVG_BITRATE, kBitrate);
+				hr = MakeAndInitialize<StreamSink>(&_stream, this, type.Get(), fn);
+			}
+			return hr;
+		}
+
+		// IMediaExtension
+		IFACEMETHODIMP SetProperties(ABI::Windows::Foundation::Collections::IPropertySet *)
+		{
+			return S_OK;
+		}
+
+		// IMFMediaSink
+		IFACEMETHODIMP GetCharacteristics(DWORD *flags)
+		{
+			*flags = MEDIASINK_FIXED_STREAMS | MEDIASINK_RATELESS;
+			return S_OK;
+		}
+		IFACEMETHODIMP AddStreamSink(DWORD, IMFMediaType *, IMFStreamSink **)
+		{
+			return MF_E_STREAMSINKS_FIXED;
+		}
+		IFACEMETHODIMP RemoveStreamSink(DWORD)
+		{
+			return MF_E_STREAMSINKS_FIXED;
+		}
+		IFACEMETHODIMP GetStreamSinkCount(DWORD *count)
+		{
+			*count = 1;
+			return S_OK;
+		}
+		IFACEMETHODIMP GetStreamSinkByIndex(DWORD index, IMFStreamSink **stream)
+		{
+			if (index != 0)
+			{
+				return MF_E_INVALIDINDEX;
+			}
+			return _stream.CopyTo(stream);
+		}
+		IFACEMETHODIMP GetStreamSinkById(DWORD id, IMFStreamSink **stream)
+		{
+			if (id != 0)
+			{
+				return MF_E_INVALIDSTREAMNUMBER;
+			}
+			return _stream.CopyTo(stream);
+		}
+		IFACEMETHODIMP SetPresentationClock(IMFPresentationClock *clock)
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			if (_clock)
+			{
+				_clock->RemoveClockStateSink(this);
+			}
+			_clock = clock;
+			return _clock ? _clock->AddClockStateSink(this) : S_OK;
+		}
+		IFACEMETHODIMP GetPresentationClock(IMFPresentationClock **clock)
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			if (!_clock)
+			{
+				return MF_E_NO_CLOCK;
+			}
+			return _clock.CopyTo(clock);
+		}
+		IFACEMETHODIMP Shutdown()
+		{
+			std::lock_guard<std::mutex> hold(_lock);
+			if (_clock)
+			{
+				_clock->RemoveClockStateSink(this);
+				_clock.Reset();
+			}
+			_stream->Shutdown();
+			return S_OK;
+		}
+
+		// IMFClockStateSink
+		IFACEMETHODIMP OnClockStart(MFTIME, LONGLONG)
+		{
+			_stream->Started();
+			return S_OK;
+		}
+		IFACEMETHODIMP OnClockStop(MFTIME)
+		{
+			_stream->Stopped();
+			return S_OK;
+		}
+		IFACEMETHODIMP OnClockPause(MFTIME)
+		{
+			_stream->Paused();
+			return S_OK;
+		}
+		IFACEMETHODIMP OnClockRestart(MFTIME)
+		{
+			_stream->Started();
+			return S_OK;
+		}
+		IFACEMETHODIMP OnClockSetRate(MFTIME, float)
+		{
+			return S_OK;
+		}
+
+	private:
+		std::mutex _lock;
+		ComPtr<StreamSink> _stream;
+		ComPtr<IMFPresentationClock> _clock;
+	};
+
+	Windows::Media::IMediaExtension^ AsExtension(const ComPtr<CaptureSink> &sink)
+	{
+		ABI::Windows::Media::IMediaExtension *abi = sink.Get();
+		return reinterpret_cast<Windows::Media::IMediaExtension^>(abi);
+	}
+
+	IBuffer^ MakeBuffer(const uint8_t *data, size_t size)
+	{
+		Buffer^ buffer = ref new Buffer(static_cast<unsigned>(size));
+		buffer->Length = static_cast<unsigned>(size);
+		ComPtr<IInspectable> inspectable(reinterpret_cast<IInspectable *>(buffer));
+		ComPtr<IBufferByteAccess> bytes;
+		if (SUCCEEDED(inspectable.As(&bytes)))
+		{
+			byte *p = nullptr;
+			bytes->Buffer(&p);
+			memcpy(p, data, size);
+		}
+		return buffer;
+	}
+
+	TimeSpan Ticks(int64_t hns)
+	{
+		TimeSpan t;
+		t.Duration = hns;
+		return t;
+	}
+
+	void Ignore(concurrency::task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+		}
+	}
+}
+
+// What the camera's threads share. capture, sink and the flags below them
+// are the UI thread's; the rest is under lock.
+struct CallVideo::Camera
+{
+	std::string callId;
+	bool front;
+	MediaCapture^ capture;
+	MediaEncodingProfile^ profile;
+	ComPtr<CaptureSink> sink;
+	bool recording;
+	bool restarting;
+	bool stopped;
+
+	std::mutex lock;
+	ULONGLONG lastIdr;
+	ULONGLONG lastRestart;
+	bool keyWanted;
+
+	Camera() : front(false), recording(false), restarting(false), stopped(false), lastIdr(0), lastRestart(0),
+		keyWanted(false) {}
+};
+
+// What the peer's video shares between the media thread, the decoder's
+// SampleRequested and the UI thread.
+struct CallVideo::Remote
+{
+	struct Frame
+	{
+		std::vector<uint8_t> data;
+		bool key;
+	};
+
+	std::string callId;
+	std::mutex lock;
+	std::deque<Frame> frames;
+	MediaStreamSourceSampleRequest^ request;            // waiting for a frame
+	MediaStreamSourceSampleRequestDeferral^ deferral;
+	bool needKey;
+	bool opening;   // the UI thread was asked to make the source
+	bool closed;
+	int turns;
+	ULONGLONG start;
+
+	Remote() : needKey(true), opening(false), closed(false), turns(0), start(0) {}
+
+	// Under lock: frame -> the request.
+	void Give(Frame &f)
+	{
+		const ULONGLONG now = GetTickCount64();
+		if (start == 0)
+		{
+			start = now;
+		}
+		MediaStreamSample^ sample = MediaStreamSample::CreateFromBuffer(MakeBuffer(f.data.data(), f.data.size()),
+			Ticks(static_cast<int64_t>(now - start) * 10000));
+		sample->KeyFrame = f.key;
+		request->Sample = sample;
+		deferral->Complete();
+		request = nullptr;
+		deferral = nullptr;
+	}
+};
+
+namespace
+{
+	// UI thread: a new sink and a recording into it (the first, or after a
+	// keyframe request: a new encoder starts with an IDR).
+	void Record(std::shared_ptr<CallVideo::Camera> cam, InProcCoreLink *link)
+	{
+		if (cam->stopped || cam->capture == nullptr)
+		{
+			cam->restarting = false;
+			return;
+		}
+		const std::string callId = cam->callId;
+		ComPtr<CaptureSink> sink;
+		HRESULT hr = MakeAndInitialize<CaptureSink>(&sink, cam->profile->Video->Width, cam->profile->Video->Height,
+			[cam, link, callId](const BYTE *data, DWORD size, bool clean, LONGLONG duration,
+				const std::vector<uint8_t> &header)
+		{
+			// Media Foundation's thread.
+			std::vector<uint8_t> au;
+			bool idr = false;
+			if (!sup::data::toSendableAccessUnit(data, size, header, au, &idr))
+			{
+				return;
+			}
+			if (idr || clean)
+			{
+				std::lock_guard<std::mutex> hold(cam->lock);
+				cam->lastIdr = GetTickCount64();
+				cam->keyWanted = false;
+			}
+			link->PostMedia(SUP_MEDIA_VIDEO, callId, au.data(), static_cast<unsigned>(au.size()),
+				static_cast<unsigned>(duration > 0 ? duration / 10 : 66666));
+		});
+		if (FAILED(hr))
+		{
+			Note("the sink was not made", hr);
+			cam->restarting = false;
+			return;
+		}
+		cam->sink = sink;
+		concurrency::create_task(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)))
+			.then([cam](concurrency::task<void> started)
+		{
+			try
+			{
+				started.get();
+				Note("recording", S_OK);
+				if (cam->stopped)
+				{
+					// Stopped while it started: StopCamera found nothing to stop.
+					MediaCapture^ capture = cam->capture;
+					concurrency::create_task(capture->StopRecordAsync()).then([cam](concurrency::task<void> t)
+					{
+						Ignore(t);
+						cam->capture = nullptr;
+						cam->sink = nullptr;
+					}, concurrency::task_continuation_context::use_current());
+				}
+				else
+				{
+					cam->recording = true;
+				}
+			}
+			catch (Exception^ e)
+			{
+				Note("the recording did not start", e->HResult);
+			}
+			{
+				std::lock_guard<std::mutex> hold(cam->lock);
+				cam->keyWanted = false;
+			}
+			cam->restarting = false;
+		}, concurrency::task_continuation_context::use_current());
+	}
+}
+
+CallVideo::CallVideo(InProcCoreLink &link)
+	: _link(link), _front(true), _cameraClosed(concurrency::task_from_result())
+{
+}
+
+CallVideo::~CallVideo()
+{
+}
+
+void CallVideo::StartCamera(const std::string &callId, bool front)
+{
+	if (_camera && _camera->callId == callId && _camera->front == front)
+	{
+		return;
+	}
+	StopCamera();
+	_front = front;
+	_dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+	std::shared_ptr<Camera> cam = std::make_shared<Camera>();
+	cam->callId = callId;
+	cam->front = front;
+	_camera = cam;
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		_mediaCamera = cam;
+	}
+	InProcCoreLink *link = &_link;
+	CallVideo *self = this;  // lives as long as the process (CallService, AppHost)
+	const Panel panel = front ? Panel::Front : Panel::Back;
+
+	// After the last camera let its device go (StopCamera's chain).
+	_cameraClosed.then([]()
+	{
+		return DeviceInformation::FindAllAsync(DeviceClass::VideoCapture);
+	}, concurrency::task_continuation_context::use_current())
+		.then([cam, panel](DeviceInformationCollection^ devices) -> concurrency::task<void>
+	{
+		if (cam->stopped || devices->Size == 0)
+		{
+			Note("no camera", E_FAIL);
+			return concurrency::task_from_result();
+		}
+		DeviceInformation^ chosen = devices->GetAt(0);
+		for (unsigned i = 0; i < devices->Size; ++i)
+		{
+			DeviceInformation^ d = devices->GetAt(i);
+			if (d->EnclosureLocation != nullptr && d->EnclosureLocation->Panel == panel)
+			{
+				chosen = d;
+			}
+		}
+		auto settings = ref new MediaCaptureInitializationSettings();
+		settings->VideoDeviceId = chosen->Id;
+		settings->StreamingCaptureMode = StreamingCaptureMode::Video;
+		cam->capture = ref new MediaCapture();
+		return concurrency::create_task(cam->capture->InitializeAsync(settings));
+	}).then([cam]() -> concurrency::task<void>
+	{
+		if (cam->stopped || cam->capture == nullptr)
+		{
+			return concurrency::task_from_result();
+		}
+		// The record stream nearest VGA, landscape (the sensor's).
+		auto controller = cam->capture->VideoDeviceController;
+		auto all = controller->GetAvailableMediaStreamProperties(MediaStreamType::VideoRecord);
+		VideoEncodingProperties^ best = nullptr;
+		long long bestCost = 0;
+		for (unsigned i = 0; i < all->Size; ++i)
+		{
+			VideoEncodingProperties^ p = dynamic_cast<VideoEncodingProperties^>(all->GetAt(i));
+			if (p == nullptr || p->Width < p->Height)
+			{
+				continue;
+			}
+			const long long cost = std::abs(static_cast<long long>(p->Width) * p->Height - kWidth * kHeight);
+			if (best == nullptr || cost < bestCost)
+			{
+				best = p;
+				bestCost = cost;
+			}
+		}
+		auto profile = MediaEncodingProfile::CreateMp4(VideoEncodingQuality::Vga);
+		profile->Audio = nullptr;
+		profile->Container = nullptr;
+		profile->Video->Bitrate = kBitrate;
+		cam->profile = profile;
+		cam->capture->SetPreviewRotation(cam->front ? VideoRotation::Clockwise270Degrees : VideoRotation::Clockwise90Degrees);
+		if (best == nullptr)
+		{
+			return concurrency::task_from_result();
+		}
+		profile->Video->Width = best->Width;
+		profile->Video->Height = best->Height;
+		return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoRecord, best));
+	}).then([cam, link, self](concurrency::task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^ e)
+		{
+			Note("the camera did not open", e->HResult);
+			cam->capture = nullptr;
+			return;
+		}
+		if (cam->stopped || cam->capture == nullptr)
+		{
+			cam->capture = nullptr;  // stopped while it opened: the device goes with it
+			return;
+		}
+		self->ShowPreview();
+		Record(cam, link);
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void CallVideo::ShowPreview()
+{
+	if (!_camera || _camera->capture == nullptr || _preview == nullptr)
+	{
+		return;
+	}
+	_preview->Source = _camera->capture;
+	_preview->FlowDirection = _camera->front ? Windows::UI::Xaml::FlowDirection::RightToLeft
+		: Windows::UI::Xaml::FlowDirection::LeftToRight;  // a selfie is shown mirrored
+	concurrency::create_task(_camera->capture->StartPreviewAsync()).then([](concurrency::task<void> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^ e)
+		{
+			Note("the preview did not start", e->HResult);
+		}
+	});
+}
+
+void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ element)
+{
+	if (element == _preview)
+	{
+		return;
+	}
+	if (_preview != nullptr)
+	{
+		_preview->Source = nullptr;
+		if (_camera && _camera->capture != nullptr)
+		{
+			concurrency::create_task(_camera->capture->StopPreviewAsync()).then(&Ignore);
+		}
+	}
+	_preview = element;
+	ShowPreview();
+}
+
+void CallVideo::StopCamera()
+{
+	if (!_camera)
+	{
+		return;
+	}
+	std::shared_ptr<Camera> cam = _camera;
+	_camera = nullptr;
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		_mediaCamera = nullptr;
+	}
+	cam->stopped = true;
+	if (_preview != nullptr)
+	{
+		_preview->Source = nullptr;
+	}
+	MediaCapture^ capture = cam->capture;
+	if (capture == nullptr)
+	{
+		return;  // still opening: its steps see stopped and drop it
+	}
+	// Recording, then the preview, then the device: each after the last, never waited for.
+	_cameraClosed = concurrency::create_task(cam->recording ? capture->StopRecordAsync() : concurrency::create_async([]() {}))
+		.then([capture](concurrency::task<void> t)
+	{
+		Ignore(t);
+		return capture->StopPreviewAsync();
+	}, concurrency::task_continuation_context::use_current()).then([cam](concurrency::task<void> t)
+	{
+		Ignore(t);
+		cam->capture = nullptr;  // the last reference: the device is closed
+		cam->sink = nullptr;
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void CallVideo::StartRemote(const std::string &callId)
+{
+	if (_remote && _remote->callId == callId)
+	{
+		return;
+	}
+	StopRemote();
+	_dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+	std::shared_ptr<Remote> remote = std::make_shared<Remote>();
+	remote->callId = callId;
+	_remote = remote;
+	std::lock_guard<std::mutex> hold(_mediaLock);
+	_mediaRemote = remote;
+}
+
+void CallVideo::StopRemote()
+{
+	if (!_remote)
+	{
+		return;
+	}
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		_mediaRemote = nullptr;
+	}
+	{
+		std::lock_guard<std::mutex> hold(_remote->lock);
+		_remote->closed = true;
+		_remote->frames.clear();
+		if (_remote->deferral != nullptr)
+		{
+			_remote->request->Sample = nullptr;  // the end of the stream
+			_remote->deferral->Complete();
+			_remote->request = nullptr;
+			_remote->deferral = nullptr;
+		}
+	}
+	_remote = nullptr;
+	if (_remoteSource != nullptr)
+	{
+		_remoteSource = nullptr;
+		if (_changed)
+		{
+			_changed();
+		}
+	}
+}
+
+int CallVideo::RemoteTurns() const
+{
+	if (!_remote)
+	{
+		return 0;
+	}
+	std::lock_guard<std::mutex> hold(_remote->lock);
+	return _remote->turns;
+}
+
+void CallVideo::OpenRemote(std::shared_ptr<Remote> remote, int width, int height)
+{
+	if (remote != _remote)
+	{
+		return;  // that call is over
+	}
+	VideoEncodingProperties^ props = VideoEncodingProperties::CreateH264();
+	props->Width = static_cast<unsigned>(width);
+	props->Height = static_cast<unsigned>(height);
+	MediaStreamSource^ source = ref new MediaStreamSource(ref new VideoStreamDescriptor(props));
+	source->CanSeek = false;
+	source->BufferTime = Ticks(0);
+	source->Starting += ref new TypedEventHandler<MediaStreamSource^, MediaStreamSourceStartingEventArgs^>(
+		[](MediaStreamSource^, MediaStreamSourceStartingEventArgs^ args)
+	{
+		args->Request->SetActualStartPosition(Ticks(0));
+	});
+	source->SampleRequested += ref new TypedEventHandler<MediaStreamSource^, MediaStreamSourceSampleRequestedEventArgs^>(
+		[remote](MediaStreamSource^, MediaStreamSourceSampleRequestedEventArgs^ args)
+	{
+		std::lock_guard<std::mutex> hold(remote->lock);
+		if (remote->closed)
+		{
+			args->Request->Sample = nullptr;
+			return;
+		}
+		remote->request = args->Request;
+		remote->deferral = args->Request->GetDeferral();
+		if (!remote->frames.empty())
+		{
+			Remote::Frame f = remote->frames.front();
+			remote->frames.pop_front();
+			remote->Give(f);
+		}
+	});
+	_remoteSource = source;
+	char line[64];
+	sprintf_s(line, "CallVideo: the peer's video %dx%d", width, height);
+	CallAudio::Note(line);
+	if (_changed)
+	{
+		_changed();
+	}
+}
+
+void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *data, unsigned len, unsigned arg)
+{
+	if (kind == SUP_MEDIA_KEYFRAME)
+	{
+		std::shared_ptr<Camera> cam;
+		{
+			std::lock_guard<std::mutex> hold(_mediaLock);
+			cam = _mediaCamera;
+		}
+		if (!cam || cam->callId != callId)
+		{
+			return;
+		}
+		{
+			std::lock_guard<std::mutex> hold(cam->lock);
+			const ULONGLONG now = GetTickCount64();
+			if (cam->keyWanted || now - cam->lastIdr < kIdrFreshMs || now - cam->lastRestart < kRestartGapMs)
+			{
+				return;
+			}
+			cam->keyWanted = true;
+			cam->lastRestart = now;
+		}
+		// The encoder cannot be asked for an IDR: a new recording starts with one.
+		CoreDispatcher^ dispatcher = _dispatcher;
+		if (dispatcher == nullptr)
+		{
+			return;
+		}
+		InProcCoreLink *link = &_link;
+		dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([cam, link]()
+		{
+			if (cam->stopped || !cam->recording || cam->restarting || cam->capture == nullptr)
+			{
+				return;
+			}
+			cam->restarting = true;
+			cam->recording = false;
+			concurrency::create_task(cam->capture->StopRecordAsync()).then([cam, link](concurrency::task<void> t)
+			{
+				Ignore(t);
+				Record(cam, link);
+			}, concurrency::task_continuation_context::use_current());
+		}));
+		return;
+	}
+	if (kind != SUP_MEDIA_VIDEO || len == 0)
+	{
+		return;
+	}
+	std::shared_ptr<Remote> remote;
+	{
+		std::lock_guard<std::mutex> hold(_mediaLock);
+		remote = _mediaRemote;
+	}
+	if (!remote || remote->callId != callId)
+	{
+		return;
+	}
+	Remote::Frame f;
+	f.key = (arg & SUP_MEDIA_VIDEO_KEY) != 0;
+	f.data.assign(data, data + len);
+	bool open = false, turned = false;
+	int width = 0, height = 0;
+	{
+		std::lock_guard<std::mutex> hold(remote->lock);
+		if (remote->closed)
+		{
+			return;
+		}
+		const int turns = static_cast<int>(arg & 3);
+		turned = turns != remote->turns;
+		remote->turns = turns;
+		if (remote->needKey && !f.key)
+		{
+			return;
+		}
+		if (!remote->opening)
+		{
+			// The first keyframe: its SPS says the size the decoder is opened with.
+			const std::vector<sup::data::Nal> nals = sup::data::annexBNals(f.data.data(), f.data.size());
+			for (size_t i = 0; i < nals.size() && !open; ++i)
+			{
+				open = nals[i].type == sup::data::kNalSps &&
+					sup::data::spsPictureSize(f.data.data() + nals[i].offset, nals[i].size, &width, &height);
+			}
+			if (!open)
+			{
+				return;
+			}
+			remote->opening = true;
+		}
+		remote->needKey = false;
+		if (remote->deferral != nullptr)
+		{
+			remote->Give(f);
+		}
+		else if (remote->frames.size() >= kRemoteQueue)
+		{
+			remote->frames.clear();  // behind: start again at the next keyframe
+			remote->needKey = !f.key;
+			if (f.key)
+			{
+				remote->frames.push_back(f);
+			}
+		}
+		else
+		{
+			remote->frames.push_back(f);
+		}
+	}
+	CoreDispatcher^ dispatcher = _dispatcher;
+	if ((open || turned) && dispatcher != nullptr)
+	{
+		CallVideo *self = this;
+		dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([self, remote, open, width, height]()
+		{
+			if (open)
+			{
+				self->OpenRemote(remote, width, height);
+			}
+			else if (remote == self->_remote && self->_changed)
+			{
+				self->_changed();
+			}
+		}));
+	}
+}

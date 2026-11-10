@@ -196,6 +196,8 @@
     <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Views\CallHistoryList.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Data\annexb.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\CallVideo.h"><Filter>Services</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -453,6 +455,8 @@
     <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\CallLogModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Views\CallHistoryList.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Data\annexb.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Services\CallVideo.cpp"><Filter>Services</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <PRIResource Include="Strings\en-US\Resources.resw"><Filter>Strings</Filter></PRIResource>

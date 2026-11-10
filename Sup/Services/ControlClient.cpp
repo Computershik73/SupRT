@@ -192,10 +192,11 @@ void ControlClient::UnsubscribeProfile(int id)
 	Remove(_profileSubscribers, id);
 }
 
-void ControlClient::StartCall(const std::string &jid, std::function<void(const wire::Reply &)> done)
+void ControlClient::StartCall(const std::string &jid, bool video, std::function<void(const wire::Reply &)> done)
 {
 	wire::StartCall m;
 	m.jid = jid;
+	m.video = video;
 	const uint32_t reqId = NextReqId();
 	Request(wire::encode(reqId, m), reqId, done);
 }
@@ -226,6 +227,30 @@ void ControlClient::SetCallMuted(const std::string &callId, bool muted)
 	wire::SetCallMuted m;
 	m.callId = callId;
 	m.muted = muted;
+	Send(m);
+}
+
+void ControlClient::SetCallVideo(const std::string &callId, bool on)
+{
+	wire::SetCallVideo m;
+	m.callId = callId;
+	m.on = on;
+	Send(m);
+}
+
+void ControlClient::AnswerVideoUpgrade(const std::string &callId, bool accept)
+{
+	wire::AnswerVideoUpgrade m;
+	m.callId = callId;
+	m.accept = accept;
+	Send(m);
+}
+
+void ControlClient::SetCallOrientation(const std::string &callId, int quarterTurns)
+{
+	wire::SetCallOrientation m;
+	m.callId = callId;
+	m.quarterTurns = static_cast<uint8_t>(quarterTurns & 3);
 	Send(m);
 }
 

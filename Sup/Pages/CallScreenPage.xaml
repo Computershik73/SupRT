@@ -12,7 +12,16 @@
          under it the incoming buttons or the in-call ones. Bluetooth and
          Message are not shown (voip spec §1; Message comes with the banner,
          V4). The ring and the end tone are MediaElements in the tree, where
-         WinRT plays them. -->
+         WinRT plays them.
+         Video (voip plan V3) is 2.18's, x0.8: the peer's picture over the
+         whole page (remoteVideoGrid, Uniform, turned upright), ours in a corner
+         at 2.18's 0.2 of the page (96 x 160), mirrored for the front camera;
+         "camera on / off" in the third place of the in-call row (2.16's Bluetooth), "camera" (the
+         other one) in the speaker's while we send - video is on the speaker;
+         the peer's request to make it video with Answer / Ignore in the
+         incoming buttons' place (CallUpgradeButtons), and 2.18's overlays:
+         ours waiting (with Cancel), theirs, the peer's camera off - black at
+         0.5 over the middle, PhoneFontSizeMediumLarge 25.6 white. -->
     <Page.Resources>
         <Style x:Key="CallButton" TargetType="Button">
             <Setter Property="Margin" Value="0"/>
@@ -80,6 +89,18 @@
             </Rectangle>
         </Grid>
 
+        <MediaElement x:Name="RemoteVideo" Grid.RowSpan="2" Visibility="Collapsed" IsHitTestVisible="False"
+                      AutoPlay="True" RealTimePlayback="True" Stretch="Uniform" AudioCategory="Other"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+            <MediaElement.RenderTransform>
+                <RotateTransform x:Name="RemoteRotate"/>
+            </MediaElement.RenderTransform>
+        </MediaElement>
+
+        <CaptureElement x:Name="Preview" Grid.RowSpan="2" Width="96" Height="160" Stretch="UniformToFill"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,64,12,0"
+                        Visibility="Collapsed" IsHitTestVisible="False"/>
+
         <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="19.2,32,0,0">
             <Image Source="ms-appx:///Assets/Wa/wa-callscreen-icon.png" Width="20" Height="20" Stretch="Uniform"/>
             <TextBlock x:Name="TitleBlock" VerticalAlignment="Bottom" FontWeight="SemiBold" FontSize="16"
@@ -123,7 +144,30 @@
             </Button>
         </Grid>
 
-        <!-- In a call: Speaker, Mute; End call (accent) across three columns. -->
+        <!-- The peer asks to make it video: Answer (accent), Ignore (2.18's CallUpgradeButtons). -->
+        <Grid x:Name="UpgradeButtons" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="67.2"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="4.8"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="UpgradeDenyButton" Style="{StaticResource CallButton}" Click="OnUpgradeDeny">
+                <Grid Background="{ThemeResource PhoneChromeBrush}">
+                    <TextBlock x:Name="UpgradeDenyText" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </Grid>
+            </Button>
+            <Button x:Name="UpgradeConfirmButton" Grid.Column="2" Style="{StaticResource CallButton}" Click="OnUpgradeConfirm">
+                <Grid Background="{ThemeResource PhoneAccentBrush}">
+                    <TextBlock x:Name="UpgradeConfirmText" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </Grid>
+            </Button>
+        </Grid>
+
+        <!-- In a call: Speaker (or Camera while we send video), Mute, Camera on/off; End call (accent) across three columns. -->
         <Grid x:Name="InCallButtons" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="75.2"/>
@@ -152,12 +196,46 @@
                     <TextBlock x:Name="MuteText" Margin="0,0,0,12.8" VerticalAlignment="Bottom" HorizontalAlignment="Center" FontSize="14.4"/>
                 </Grid>
             </Button>
+            <Button x:Name="SwitchCameraButton" Style="{StaticResource CallButton}" Click="OnSwitchCamera" Visibility="Collapsed">
+                <Grid Background="{ThemeResource PhoneChromeBrush}">
+                    <Image Source="ms-appx:///Assets/Wa/voip-camera.png" Margin="0,9.6,0,0" VerticalAlignment="Top"
+                           HorizontalAlignment="Center" Width="38.4" Height="38.4" Stretch="Uniform"/>
+                    <TextBlock x:Name="SwitchCameraText" Margin="0,0,0,12.8" VerticalAlignment="Bottom" HorizontalAlignment="Center" FontSize="14.4"/>
+                </Grid>
+            </Button>
+            <Button x:Name="VideoButton" Grid.Column="4" Style="{StaticResource CallButton}" Click="OnVideo">
+                <Grid x:Name="VideoFace" Background="{ThemeResource PhoneChromeBrush}">
+                    <Image x:Name="VideoIcon" Source="ms-appx:///Assets/Wa/voip-video.png" Margin="0,9.6,0,0" VerticalAlignment="Top"
+                           HorizontalAlignment="Center" Width="38.4" Height="38.4" Stretch="Uniform"/>
+                    <TextBlock x:Name="VideoText" Margin="0,0,0,12.8" VerticalAlignment="Bottom" HorizontalAlignment="Center" FontSize="14.4"/>
+                </Grid>
+            </Button>
             <Button x:Name="EndCallButton" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource CallButton}" Click="OnEndCall">
                 <Grid Background="{ThemeResource PhoneAccentBrush}">
                     <TextBlock x:Name="EndCallText" Foreground="White" VerticalAlignment="Center" HorizontalAlignment="Center"/>
                 </Grid>
             </Button>
         </Grid>
+
+        <!-- 2.18's UpgradeRequestOverlay / videoPausedOverlay. -->
+        <Border x:Name="Overlay" Grid.RowSpan="2" Margin="16" VerticalAlignment="Center" CornerRadius="6.4"
+                Background="#80000000" Visibility="Collapsed">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="OverlayText" Margin="6.4" FontSize="25.6" Foreground="White" TextWrapping="Wrap"
+                           VerticalAlignment="Center"/>
+                <Button x:Name="OverlayCancel" Grid.Column="1" Style="{StaticResource CallButton}" Click="OnCancelUpgrade"
+                        Visibility="Collapsed">
+                    <Border BorderBrush="White" BorderThickness="2.4,0,0,0" Padding="4">
+                        <TextBlock x:Name="OverlayCancelText" Margin="6.4" FontSize="25.6" Foreground="Cornsilk"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                </Button>
+            </Grid>
+        </Border>
 
         <MediaElement x:Name="Ringer" Source="ms-appx:///Assets/Wa/incoming.wav" AutoPlay="False" IsLooping="True"
                       AudioCategory="Alerts" Width="0" Height="0"/>

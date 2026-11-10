@@ -98,7 +98,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;ws2_32_app.lib;mmdevapi_app.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;ws2_32_app.lib;mmdevapi_app.lib;mfplat.lib;mfuuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
          the loader refuses an image with one missing and says nothing. -->
@@ -315,6 +315,8 @@
     <ClInclude Include="Views\CallHistoryList.xaml.h">
       <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Data\annexb.h" />
+    <ClInclude Include="Services\CallVideo.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -874,6 +876,12 @@
     <ClCompile Include="Views\CallHistoryList.xaml.cpp">
       <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="Data\annexb.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Services\CallVideo.cpp" />
   </ItemGroup>
 
   <ItemGroup>

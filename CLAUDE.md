@@ -48,8 +48,17 @@ Next: U4 (contact and group info, media, the picture viewer). Calls (spec
 1:1 voice and video, foreground only): V1, the core, is done (plan `2026-11-08-voip-v1-core.md`) -
 baileys-cpp on its `voip` branch, the call frames (protocol 15), `SupCore/call/` (`CallBook`, the
 media bridge, `Calls`), the media channel of C ABI 2, the `calls` table (schema v2, SupRT's first
-migration step). Calls stay off until the app passes `media` (V2: audio and the call screen; V3:
-video; V4: the call log, its tab, the banner).
+migration step). V2 (plan `2026-11-08-voip-v2-voice.md`): `Services/CallAudio` (WASAPI),
+`Services/CallService`, `Pages/CallScreenPage` (2.16), the chat's call button; the screen is
+blanked at the ear (`Platform/Proximity`) from the first ring, unless on the speaker. V3 (video,
+written, waits for the phone - probes P3/P4): `Services/CallVideo` - the camera through
+`MediaCapture.StartRecordToCustomSinkAsync` into its own `IMFMediaSink`, H.264 made sendable by
+`Data/annexb` (host-tested), an IDR on request by restarting the recording; the peer's video a
+`MediaStreamSource` in a `MediaElement`; 2.18's video buttons and overlays on the call screen,
+"video call" in the chat's menu. V4 (in part): the calls tab of the Metro main page
+(`Views/CallHistoryList`, `ViewModels/CallLogModel`, `Data/calllog`, `readCalls`) and the
+missed calls in its title; still to come: the contact's call log (after U4), the banner, missed
+calls in the chat, deleting the log (needs a core command).
 
 ## Build
 

@@ -48,5 +48,7 @@
     <m3:Capability Name="contacts" />
     <!-- Calls (voip plan V2): the microphone for a call's audio. -->
     <DeviceCapability Name="microphone" />
+    <!-- Video calls (voip plan V3): the camera. -->
+    <DeviceCapability Name="webcam" />
   </Capabilities>
 </Package>

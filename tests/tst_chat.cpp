@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/annexb.h"
 #include "Data/calllog.h"
 #include "Data/callview.h"
 #include "Data/resample.h"
@@ -952,4 +953,162 @@ TEST(CallLog, KindAndMissedCount)
     EXPECT_EQ(missedCallsSince(rows, 0), 2);
     EXPECT_EQ(missedCallsSince(rows, 10), 1);
     EXPECT_EQ(missedCallsSince(rows, 30), 0);
+}
+
+namespace {
+
+// An SPS written bit by bit: baseline (66) or high (100), with emulation
+// prevention as an encoder writes it.
+struct BitWriter
+{
+    std::vector<uint8_t> bytes;
+    int bit = 0;
+    void u1(unsigned v)
+    {
+        if (bit == 0)
+            bytes.push_back(0);
+        if (v)
+            bytes.back() |= static_cast<uint8_t>(0x80 >> bit);
+        bit = (bit + 1) % 8;
+    }
+    void u(int n, unsigned v)
+    {
+        for (int i = n - 1; i >= 0; --i)
+            u1((v >> i) & 1);
+    }
+    void ue(unsigned v)
+    {
+        const unsigned x = v + 1;
+        int n = 0;
+        while ((x >> n) > 1)
+            ++n;
+        u(n, 0);
+        u(n + 1, x);
+    }
+    std::vector<uint8_t> nal() const  // header 0x67 + RBSP with 00 00 03
+    {
+        std::vector<uint8_t> out(1, 0x67);
+        int zeros = 0;
+        for (size_t i = 0; i < bytes.size(); ++i)
+        {
+            if (zeros >= 2 && bytes[i] <= 3)
+            {
+                out.push_back(3);
+                zeros = 0;
+            }
+            out.push_back(bytes[i]);
+            zeros = bytes[i] == 0 ? zeros + 1 : 0;
+        }
+        return out;
+    }
+};
+
+std::vector<uint8_t> sps(unsigned profile, unsigned wMbs, unsigned hMbs, unsigned cropBottom, unsigned level = 30,
+                         unsigned id = 0)
+{
+    BitWriter w;
+    w.u(8, profile);
+    w.u(8, 0);
+    w.u(8, level);
+    w.ue(id);
+    if (profile == 100)
+    {
+        w.ue(1);   // 4:2:0
+        w.ue(0);
+        w.ue(0);
+        w.u1(0);
+        w.u1(0);   // no scaling matrix
+    }
+    w.ue(0);       // log2_max_frame_num_minus4
+    w.ue(2);       // poc type 2
+    w.ue(1);
+    w.u1(0);
+    w.ue(wMbs - 1);
+    w.ue(hMbs - 1);
+    w.u1(1);       // frame_mbs_only
+    w.u1(1);
+    w.u1(cropBottom ? 1 : 0);
+    if (cropBottom)
+    {
+        w.ue(0);
+        w.ue(0);
+        w.ue(0);
+        w.ue(cropBottom);
+    }
+    w.u1(0);       // vui
+    w.u1(1);       // rbsp stop bit
+    return w.nal();
+}
+
+} // namespace
+
+TEST(AnnexB, SpsSize)
+{
+    int w = 0, h = 0;
+    const std::vector<uint8_t> vga = sps(66, 40, 30, 0);
+    ASSERT_TRUE(spsPictureSize(vga.data(), vga.size(), &w, &h));
+    EXPECT_EQ(w, 640);
+    EXPECT_EQ(h, 480);
+    const std::vector<uint8_t> hd = sps(100, 80, 68, 4);  // 1280 x 1088 cropped by 8 rows
+    ASSERT_TRUE(spsPictureSize(hd.data(), hd.size(), &w, &h));
+    EXPECT_EQ(w, 1280);
+    EXPECT_EQ(h, 1080);
+    const uint8_t pps[] = {0x68, 0xce, 0x38, 0x80};
+    EXPECT_FALSE(spsPictureSize(pps, sizeof pps, &w, &h));
+}
+
+TEST(AnnexB, SpsWithEmulationPrevention)
+{
+    // Level 0 and id 63: 42 00 00 02 - the encoder escapes it as 00 00 03 02.
+    const std::vector<uint8_t> tiny = sps(66, 1, 1, 0, 0, 63);
+    ASSERT_GE(tiny.size(), 5u);
+    EXPECT_EQ(tiny[4], 3);
+    int w = 0, h = 0;
+    ASSERT_TRUE(spsPictureSize(tiny.data(), tiny.size(), &w, &h));
+    EXPECT_EQ(w, 16);
+    EXPECT_EQ(h, 16);
+}
+
+TEST(AnnexB, NalsAndAvcc)
+{
+    const uint8_t au[] = {0, 0, 0, 1, 0x67, 1, 2, 0, 0, 1, 0x68, 3, 0, 0, 0, 1, 0x65, 9, 9, 9};
+    const std::vector<Nal> nals = annexBNals(au, sizeof au);
+    ASSERT_EQ(nals.size(), 3u);
+    EXPECT_EQ(nals[0].type, kNalSps);
+    EXPECT_EQ(nals[0].offset, 4u);
+    EXPECT_EQ(nals[0].size, 3u);
+    EXPECT_EQ(nals[1].type, kNalPps);
+    EXPECT_EQ(nals[1].size, 2u);
+    EXPECT_EQ(nals[2].type, kNalIdr);
+    EXPECT_EQ(nals[2].size, 4u);
+
+    const uint8_t avcc[] = {0, 0, 0, 2, 0x41, 7, 0, 0, 0, 1, 0x41};
+    std::vector<uint8_t> out;
+    ASSERT_TRUE(avccToAnnexB(avcc, sizeof avcc, out));
+    const uint8_t want[] = {0, 0, 0, 1, 0x41, 7, 0, 0, 0, 1, 0x41};
+    EXPECT_EQ(out, std::vector<uint8_t>(want, want + sizeof want));
+    const uint8_t broken[] = {0, 0, 0, 9, 0x41};
+    EXPECT_FALSE(avccToAnnexB(broken, sizeof broken, out));
+}
+
+TEST(AnnexB, IdrGetsTheSequenceHeader)
+{
+    const uint8_t header[] = {0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 2};
+    const std::vector<uint8_t> seq(header, header + sizeof header);
+    const uint8_t idr[] = {0, 0, 0, 2, 0x65, 5};  // AVCC
+    std::vector<uint8_t> out;
+    bool isIdr = false;
+    ASSERT_TRUE(toSendableAccessUnit(idr, sizeof idr, seq, out, &isIdr));
+    EXPECT_TRUE(isIdr);
+    const uint8_t want[] = {0, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x68, 2, 0, 0, 0, 1, 0x65, 5};
+    EXPECT_EQ(out, std::vector<uint8_t>(want, want + sizeof want));
+
+    const uint8_t p[] = {0, 0, 1, 0x41, 5};  // not an IDR: as it is
+    ASSERT_TRUE(toSendableAccessUnit(p, sizeof p, seq, out, &isIdr));
+    EXPECT_FALSE(isIdr);
+    EXPECT_EQ(out, std::vector<uint8_t>(p, p + sizeof p));
+
+    const uint8_t withSps[] = {0, 0, 1, 0x67, 1, 0, 0, 1, 0x65, 5};  // has its own SPS: nothing added
+    ASSERT_TRUE(toSendableAccessUnit(withSps, sizeof withSps, seq, out, &isIdr));
+    EXPECT_EQ(out.size(), sizeof withSps);
 }

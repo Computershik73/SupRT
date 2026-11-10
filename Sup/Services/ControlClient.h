@@ -13,8 +13,8 @@
 // React, SetActiveChat, FetchHistory, DownloadMedia, Thumbnail; with the
 // core's ThumbData, Progress and Presence handed to their subscribers; and
 // the info pages' (plan U4): FetchProfile, with Profile to its subscribers;
-// the calls' (voip plan V2): StartCall, AcceptCall, RejectCall, EndCall,
-// SetCallMuted, with every CallState to its subscribers (CallService). A
+// the calls' (voip plans V2, V3): StartCall, AcceptCall, RejectCall, EndCall,
+// SetCallMuted, SetCallVideo, AnswerVideoUpgrade, SetCallOrientation, with every CallState to its subscribers (CallService). A
 // call's media never comes here: it takes the C ABI's media channel
 // (InProcCoreLink::MediaSink), not this UI-thread path.
 // Commands come with their features.
@@ -105,11 +105,14 @@ namespace Sup
 			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;
 			// the call's id comes in its first CallState. The others are not
 			// waited for: the CallState that follows says what happened.
-			void StartCall(const std::string &jid, std::function<void(const sup::wire::Reply &)> done);
+			void StartCall(const std::string &jid, bool video, std::function<void(const sup::wire::Reply &)> done);
 			void AcceptCall(const std::string &callId);
 			void RejectCall(const std::string &callId);
 			void EndCall(const std::string &callId);
 			void SetCallMuted(const std::string &callId, bool muted);
+			void SetCallVideo(const std::string &callId, bool on);
+			void AnswerVideoUpgrade(const std::string &callId, bool accept);
+			void SetCallOrientation(const std::string &callId, int quarterTurns);
 			int SubscribeCall(std::function<void(const sup::wire::CallState &)> fn);
 			void UnsubscribeCall(int id);
 

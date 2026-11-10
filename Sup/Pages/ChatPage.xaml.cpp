@@ -671,6 +671,22 @@ void ChatPage::ShowBar()
 	}
 	bar->PrimaryCommands->Append(emoji);
 	UpdateSend();
+	// A video call (2.18's VideoCall_Click), first in the menu: 2.18 put both
+	// call buttons in its title, and the bar has no fifth place.
+	if (person)
+	{
+		auto video = ref new AppBarButton();
+		video->Label = loc.GetLower(L"InitiateVideoCall");
+		video->IsEnabled = AppHost::Current().CallsAvailable() && !_readOnly;
+		video->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				AppHost::Current().Calls().Place(sup::data::utf8(self->_jid->Data(), self->_jid->Length()), true);
+			}
+		});
+		bar->SecondaryCommands->Append(video);
+	}
 	// Its menu: the chat's info (U4), a tile, the wallpaper - off; select messages.
 	const bool group = AppHost::Current().Messages().Header().kind == sup::data::ChatKind::Group;
 	const wchar_t *off[] = { group ? L"GroupInfo" : L"Info", L"CreateConversationTile", L"WallpaperSettings" };

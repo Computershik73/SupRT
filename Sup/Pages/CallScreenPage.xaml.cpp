@@ -6,6 +6,7 @@
 #include "Pages\CallScreenPage.xaml.h"
 
 #include <cmath>
+#include <limits>
 
 #include "Controls\Messages\MessageMedia.h"
 #include "Data\callview.h"
@@ -59,6 +60,7 @@ namespace
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
+	  _remoteSeen(false),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -72,6 +74,10 @@ CallScreenPage::CallScreenPage()
 	SpeakerText->Text = loc.Get(L"CallScreenButtonSpeaker");
 	MuteText->Text = loc.Get(L"CallScreenButtonMute");
 	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
+	SwitchCameraText->Text = loc.Get(L"CallScreenSwitchCamera");
+	UpgradeConfirmText->Text = loc.Get(L"CallScreenButtonAnswer");
+	UpgradeDenyText->Text = loc.Get(L"CallScreenButtonIgnore");
+	OverlayCancelText->Text = loc.Get(L"CallScreenCancel");
 
 	WeakReference weak(this);
 	_tick = ref new DispatcherTimer();
@@ -144,6 +150,7 @@ void CallScreenPage::OnNavigatedTo(NavigationEventArgs^ e)
 			self->Update();
 		}
 	});
+	host.Calls().Video().AttachPreview(Preview);
 	_profileSub = host.Client().SubscribeProfile([weak](const sup::wire::Profile &p)
 	{
 		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
@@ -168,6 +175,7 @@ void CallScreenPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	(void) e;
 	AppHost &host = AppHost::Current();
 	host.Calls().Unsubscribe(_callSub);
+	host.Calls().Video().AttachPreview(nullptr);
 	host.Client().UnsubscribeProfile(_profileSub);
 	sup::data::cancelJob(_job);
 	_tick->Stop();
@@ -195,6 +203,7 @@ void CallScreenPage::Update()
 	{
 		// A new call while this page still showed the last one's end.
 		_ended = false;
+		_remoteSeen = false;
 		_leaveTimer->Stop();
 		EndCallButton->IsEnabled = true;
 	}
@@ -209,6 +218,9 @@ void CallScreenPage::Update()
 	MuteButton->IsEnabled = idKnown;
 	_muted = s->muted;
 	SetToggle(MuteFace, _muted);
+	_speaker = AppHost::Current().Calls().Speaker();
+	SetToggle(SpeakerFace, _speaker);
+	UpdateVideo(*s);
 	Ring(v.ringtone);
 	if (s->phase == sup::wire::CallPhase::Active)
 	{
@@ -231,6 +243,77 @@ void CallScreenPage::Update()
 		EndTone->Play();
 		_leaveTimer->Start();
 	}
+}
+
+void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
+{
+	using Windows::UI::Xaml::Visibility;
+	CallService &calls = AppHost::Current().Calls();
+	Localizer &loc = AppHost::Current().Localizer();
+	const bool live = s.phase != sup::wire::CallPhase::Ended;
+	const bool active = s.phase == sup::wire::CallPhase::Active;
+
+	// The peer's picture, upright, over the photo.
+	Windows::Media::Core::MediaStreamSource^ source = calls.Video().RemoteSource();
+	if (source != _remoteSource)
+	{
+		_remoteSource = source;
+		if (source != nullptr)
+		{
+			RemoteVideo->SetMediaStreamSource(source);
+		}
+		else
+		{
+			RemoteVideo->Source = nullptr;
+		}
+	}
+	const bool showRemote = live && source != nullptr && s.peerVideo;
+	_remoteSeen = _remoteSeen || showRemote;
+	RemoteVideo->Visibility = showRemote ? Visibility::Visible : Visibility::Collapsed;
+	Photo->Opacity = showRemote ? 0 : 1;
+	const int turns = calls.Video().RemoteTurns();
+	RemoteRotate->Angle = turns * 90;
+	// A quarter turn: laid out on its side, so that turned it fills the page.
+	RemoteVideo->Width = (turns & 1) ? ActualHeight : std::numeric_limits<double>::quiet_NaN();
+	RemoteVideo->Height = (turns & 1) ? ActualWidth : std::numeric_limits<double>::quiet_NaN();
+
+	// Ours: the preview, the camera button in the speaker's place, camera on / off.
+	Preview->Visibility = live && s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
+	SpeakerButton->Visibility = s.sendingVideo ? Visibility::Collapsed : Visibility::Visible;
+	SwitchCameraButton->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
+	VideoButton->IsEnabled = !s.callId.empty() && (active || s.phase == sup::wire::CallPhase::Connecting);
+	VideoText->Text = s.sendingVideo ? loc.Get(L"CallScreenButtonVideoOff")
+		: loc.Get(s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo");
+	VideoIcon->Source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage(ref new Uri(s.sendingVideo
+		? L"ms-appx:///Assets/Wa/voip-video-off.png" : L"ms-appx:///Assets/Wa/voip-video.png"));
+
+	// The peer asks to make it video: its buttons over the in-call ones.
+	const bool asked = active && s.upgradeRequested;
+	UpgradeButtons->Visibility = asked ? Visibility::Visible : Visibility::Collapsed;
+	if (asked)
+	{
+		InCallButtons->Visibility = Visibility::Collapsed;
+	}
+
+	// 2.18's overlays: theirs asked, ours waiting (Cancel), their camera off.
+	const bool waiting = active && !s.video && s.sendingVideo && !s.peerVideo && !_remoteSeen;
+	const bool paused = active && (s.video || _remoteSeen) && !s.peerVideo && !asked && !waiting;
+	String^ text = nullptr;
+	if (asked)
+	{
+		text = loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text);
+	}
+	else if (waiting)
+	{
+		text = loc.Get(L"CallSelfRequestedUpgrade");
+	}
+	else if (paused)
+	{
+		text = loc.Format(L"CallScreenPeerVideoPaused", NameBlock->Text);
+	}
+	Overlay->Visibility = text != nullptr ? Visibility::Visible : Visibility::Collapsed;
+	OverlayText->Text = text != nullptr ? text : L"";
+	OverlayCancel->Visibility = waiting ? Visibility::Visible : Visibility::Collapsed;
 }
 
 void CallScreenPage::LoadPeer(const std::string &jid)
@@ -413,6 +496,45 @@ void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
 	_muted = !_muted;
 	SetToggle(MuteFace, _muted);
 	AppHost::Current().Calls().SetMuted(_muted);
+}
+
+void CallScreenPage::OnVideo(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	CallService &calls = AppHost::Current().Calls();
+	if (const sup::wire::CallState *s = calls.Current())
+	{
+		calls.SetVideo(!s->sendingVideo);
+	}
+}
+
+void CallScreenPage::OnSwitchCamera(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().SwitchCamera();
+}
+
+void CallScreenPage::OnUpgradeConfirm(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().AnswerUpgrade(true);
+}
+
+void CallScreenPage::OnUpgradeDeny(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().AnswerUpgrade(false);
+}
+
+void CallScreenPage::OnCancelUpgrade(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().SetVideo(false);
 }
 
 void CallScreenPage::OnEndCall(Object^ sender, RoutedEventArgs^ e)

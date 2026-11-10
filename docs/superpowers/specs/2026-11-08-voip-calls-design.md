@@ -1,6 +1,10 @@
 # Звонки WhatsApp в SupRT (голос и видео 1:1, передний план)
 
-Статус: V1 (ядро) сделан — план `2026-11-08-voip-v1-core.md`; V2–V4 впереди. Опирается на [основной спек](2026-10-21-suprt-design.md)
+Статус: V1 (ядро) сделан — план `2026-11-08-voip-v1-core.md`; V2 (голос) сделан, пробы П1/П2/П6
+ждут телефона; V3 (видео) написан — камера через свой `IMFMediaSink`, видео собеседника через
+`MediaStreamSource`, ждёт проб П3/П4 на телефоне; V4 частично — вкладка «звонки» и счётчик
+пропущенных (без журнала контакта, баннера, строки в чате и удаления журнала). Экран у уха
+гаснет с первого гудка/звонка до конца, кроме громкой связи (пожелание пользователя, 2026-11-10). Опирается на [основной спек](2026-10-21-suprt-design.md)
 (форма ядра, шов, правила) и [UI-спек](2026-10-23-wa-ui-winrt-design.md) (облик 2.16, 2.18 —
 только то, чего в 2.16 нет). Протокол звонков — ветка `voip` baileys-cpp (`IarChep/BaileysCPP`,
 `b1fa49f`, README «Calls (VoIP)»).
@@ -286,7 +290,7 @@ Zune-вид главной вкладку звонков не получает (
 |---|---|---|
 | П1 | WASAPI захват+воспроизведение в WinRT-приложении, `IAudioClient2::SetClientProperties(Communications)`; есть ли эхоподавление (звонок с громкой связью) | — (итог: категория Communications принимается; без неё поток не открывается) |
 | П2 | `AudioRoutingManager::SetAudioEndpoint(Earpiece/Speakerphone)` без VoIP-права | — (итог: с `ID_CAP_VOIP` работает; без него отказ, кнопка не переключает) |
-| П3 | H.264 с камеры: `StartRecordToCustomSinkAsync` (H.264-профиль, без звука) в свой `IMFMediaSink`; формат сэмплов (Annex B?), SPS/PPS; как вызвать IDR по запросу | несжатые NV12 из своего приёмника + MFT-кодер H.264 (`CLSID_MSH264EncoderMFT`), если доступен; IDR — перезапуском записи с ограничением частоты |
+| П3 | H.264 с камеры: `StartRecordToCustomSinkAsync` (H.264-профиль, без звука) в свой `IMFMediaSink`; формат сэмплов (Annex B?), SPS/PPS; как вызвать IDR по запросу | несжатые NV12 из своего приёмника + MFT-кодер H.264 (`CLSID_MSH264EncoderMFT`), если доступен; IDR — перезапуском записи с ограничением частоты. **Написано (V3):** приёмник принимает и Annex B, и AVCC, SPS/PPS из `MF_MT_MPEG_SEQUENCE_HEADER` ставятся перед IDR (`Data/annexb`); IDR по запросу — перезапуск записи не чаще раза в 2 с; в WinRT 8.1 нет `Windows.Phone.Media.Capture` (только в метаданных 8.0/Silverlight) |
 | П4 | `MediaStreamSource` + H.264 Annex B из `call_bot`-записи (`annexBRecorder`) в `MediaElement`, задержка с `RealTimePlayback` | AVCC вместо Annex B; иначе — свой декодер MFT в `SwapChainPanel` |
 | П5 | MLow: CPU на кадр 60 мс (строка `codec` самопроверки ядра). **Сделано:** 5.5 мс enc+dec — остаётся `Auto` | `AudioCodecPolicy::OpusOnly` |
 | П6 | Нужна ли защита от щеки: держим ли экран и что нажимается у уха | — (итог: экран гасит PowerNotif через `Platform/Proximity`, нужен `ID_CAP_BUILTIN_SHUTDOWN`) |
