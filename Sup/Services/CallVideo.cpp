@@ -45,7 +45,8 @@ namespace
 		CallAudio::Note(line);
 	}
 
-	typedef std::function<void(const BYTE *data, DWORD size, bool cleanPoint, LONGLONG durationHns,
+	// timeHns: the sample's presentation time, -1 when it has none.
+	typedef std::function<void(const BYTE *data, DWORD size, bool cleanPoint, LONGLONG timeHns, LONGLONG durationHns,
 		const std::vector<uint8_t> &sequenceHeader)> SampleFn;
 
 	// One encoded stream into SampleFn: IMFStreamSink with its event queue and
@@ -117,9 +118,13 @@ namespace
 				{
 					UINT32 clean = 0;
 					sample->GetUINT32(MFSampleExtension_CleanPoint, &clean);
-					LONGLONG duration = 0;
+					LONGLONG time = -1, duration = 0;
+					if (FAILED(sample->GetSampleTime(&time)))
+					{
+						time = -1;
+					}
 					sample->GetSampleDuration(&duration);
-					_fn(data, size, clean != 0, duration, SequenceHeader());
+					_fn(data, size, clean != 0, time, duration, SequenceHeader());
 					buffer->Unlock();
 				}
 			}
@@ -552,15 +557,30 @@ namespace
 			return;
 		}
 		const std::string callId = cam->callId;
-		SampleFn onSample = [cam, link, callId](const BYTE *data, DWORD size, bool clean, LONGLONG duration,
-			const std::vector<uint8_t> &header)
+		// A frame's duration is what moves baileys' RTP clock, and the peer plays
+		// by that clock: a duration longer than the camera's real pace (the
+		// encoder's nominal one, or 66 ms for none, against 30 fps; fewer frames
+		// in the dark) made the peer fall behind by a minute (Lumia 930). So the
+		// pace is the gap between the samples' own times; the profile's rate only
+		// for the first sample.
+		Windows::Media::MediaProperties::MediaRatio^ rate = cam->profile->Video->FrameRate;
+		const LONGLONG nominal = rate->Numerator > 0 ? 10000000LL * rate->Denominator / rate->Numerator : 333333;
+		std::shared_ptr<LONGLONG> lastTime = std::make_shared<LONGLONG>(-1);
+		SampleFn onSample = [cam, link, callId, nominal, lastTime](const BYTE *data, DWORD size, bool clean, LONGLONG time,
+			LONGLONG duration, const std::vector<uint8_t> &header)
 		{
-			// Media Foundation's thread.
+			// Media Foundation's thread, one sample at a time.
+			LONGLONG step = duration > 0 ? duration : nominal;
+			if (time >= 0 && *lastTime >= 0 && time > *lastTime && time - *lastTime < 10000000)
+			{
+				step = time - *lastTime;
+			}
+			*lastTime = time;
 			std::vector<uint8_t> au;
 			bool idr = false;
 			const bool ok = sup::data::toSendableAccessUnit(data, size, header, au, &idr);
 			const bool posted = ok && link->PostMedia(SUP_MEDIA_VIDEO, callId, au.data(), static_cast<unsigned>(au.size()),
-				static_cast<unsigned>(duration > 0 ? duration / 10 : 66666));
+				static_cast<unsigned>(step / 10));
 			std::string line;
 			{
 				std::lock_guard<std::mutex> hold(cam->lock);
@@ -591,8 +611,10 @@ namespace
 				else if (now - cam->lastReport >= 5000)
 				{
 					cam->lastReport = now;
-					char counts[96];
-					sprintf_s(counts, "CallVideo: sent %u units, %u IDR, %u refused", cam->sent, cam->idrs, cam->refused);
+					char counts[160];
+					sprintf_s(counts, "CallVideo: sent %u units, %u IDR, %u refused; frame %u us (encoder said %u)",
+						cam->sent, cam->idrs, cam->refused, static_cast<unsigned>(step / 10),
+						static_cast<unsigned>(duration / 10));
 					line = counts;
 				}
 			}
