@@ -613,6 +613,60 @@ bool readChatMedia(sqlite3 *db, const std::string &jid, int limit, std::vector<M
     }
 }
 
+bool readCalls(sqlite3 *db, const std::string &jid, int64_t knownEpoch, int64_t knownSeq, int limit,
+               CallsResult *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        CallsResult r;
+        r.epoch = snap.epoch;
+        Stmt m(db, "SELECT MAX((SELECT COALESCE(MAX(seq), 0) FROM calls), (SELECT COALESCE(MAX(seq), 0) FROM contacts))");
+        r.seq = m.step() ? m.i64(0) : 0;
+        r.changed = r.epoch != knownEpoch || r.seq != knownSeq;
+        if (r.changed)
+        {
+            std::string sql =
+                "SELECT k.id, c.jid, COALESCE(NULLIF(ct.name, ''), NULLIF(c.name, ''), NULLIF(ct.notify, ''), ''),"
+                " COALESCE(ct.avatar_path, ''), k.from_me, k.video, k.ts, k.duration, k.result"
+                " FROM calls k JOIN chats c ON c.id = k.chat LEFT JOIN contacts ct ON ct.jid = c.jid";
+            if (!jid.empty())
+                sql += " WHERE c.jid = ?2";
+            sql += " ORDER BY k.ts DESC, k.id DESC LIMIT ?1";
+            Stmt s(db, sql);
+            s.bind(1, static_cast<int64_t>(limit));
+            if (!jid.empty())
+                s.bind(2, jid);
+            while (s.step())
+            {
+                CallRow c;
+                c.id = s.i64(0);
+                c.jid = s.text(1);
+                c.title = s.text(2);
+                if (c.title.empty())
+                    c.title = phoneTitle(c.jid);
+                c.avatarPath = s.text(3);
+                c.fromMe = s.i64(4) != 0;
+                c.video = s.i64(5) != 0;
+                c.ts = s.i64(6);
+                c.duration = static_cast<int>(s.i64(7));
+                c.result = static_cast<CallResult>(s.i64(8));
+                r.rows.push_back(c);
+            }
+        }
+        out->rows.swap(r.rows);
+        out->epoch = r.epoch;
+        out->seq = r.seq;
+        out->changed = r.changed;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
 bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,
                 std::string *error)
 {

@@ -1,0 +1,183 @@
+//
+// CallLogModel.cpp
+//
+
+#include "pch.h"
+#include "ViewModels\CallLogModel.h"
+
+#include "Data\calllog.h"
+#include "Data\queries.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+
+using namespace Sup::ViewModels;
+using namespace sup::data;
+
+using namespace Platform;
+using namespace Platform::Collections;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Media;
+
+namespace
+{
+	String^ Str(const std::string &utf8)
+	{
+		const std::wstring s = sup::data::utf16(utf8);
+		return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
+	}
+
+	Brush^ Resource(const wchar_t *key)
+	{
+		return safe_cast<Brush^>(Application::Current->Resources->Lookup(ref new String(key)));
+	}
+}
+
+CallLogModel::CallLogModel(Sup::Services::ControlClient &client, Sup::Services::Localizer &localizer,
+	Sup::Services::Format &format, Sup::Services::Settings &settings, Reader &reader)
+	: _client(client), _localizer(localizer), _format(format), _settings(settings), _reader(reader),
+	  _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true), _items(ref new Vector<Object^>()),
+	  _nextSubscription(0)
+{
+}
+
+void CallLogModel::Start()
+{
+	// Lives as long as the process (AppHost): raw `this` is safe here.
+	_client.SubscribeChanged([this](int64_t, const std::vector<int64_t> &) { Ask(); });
+	_client.Subscribe([this]()
+	{
+		if (_client.IsReady())
+		{
+			Ask();
+		}
+	});
+	_localizer.Subscribe([this]() { Fill(); });
+	Pump();
+}
+
+void CallLogModel::Resume()
+{
+	Fill();  // "today" may have moved
+	Ask();
+}
+
+int CallLogModel::MissedUnseen() const
+{
+	return missedCallsSince(_rows, _settings.CallsSeenMs());
+}
+
+void CallLogModel::MarkSeen()
+{
+	const bool had = MissedUnseen() > 0;
+	_settings.SetCallsSeenMs(Sup::Services::Format::NowMs());
+	if (had)
+	{
+		Notify();
+	}
+}
+
+void CallLogModel::Ask()
+{
+	_dirty = true;
+	Pump();
+}
+
+void CallLogModel::Pump()
+{
+	// One query at a time; asks meanwhile become the next one (ContactListModel).
+	if (_busy || !_dirty)
+	{
+		return;
+	}
+	_busy = true;
+	_dirty = false;
+	const int64_t epoch = _epoch, seq = _seq;
+	CallLogModel *self = this;
+	_reader.run(_job, [self, epoch, seq](sqlite3 *db) -> std::function<void()>
+	{
+		CallsResult r;
+		std::string error;
+		if (!readCalls(db, std::string(), epoch, seq, kLimit, &r, &error))
+		{
+			OutputDebugStringA(("CallLogModel: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [self, r]() { self->Apply(r); };
+	}, [self]()
+	{
+		self->_busy = false;
+	});
+}
+
+void CallLogModel::Apply(const CallsResult &r)
+{
+	_busy = false;
+	if (r.changed)
+	{
+		_epoch = r.epoch;
+		_seq = r.seq;
+		_rows = r.rows;
+		Fill();
+	}
+	Pump();
+}
+
+void CallLogModel::Fill()
+{
+	if (_epoch < 0)
+	{
+		return;
+	}
+	const std::string &folder = Sup::Services::AppHost::Current().LocalFolder();
+	const std::vector<CallGroup> groups = coalesceCalls(_rows, Sup::Services::Format::UtcOffsetMs());
+	std::vector<Object^> items;
+	items.reserve(groups.size());
+	for (size_t i = 0; i < groups.size(); ++i)
+	{
+		const CallRow &c = _rows[groups[i].first];
+		String^ count = groups[i].count > 1 ? L" (" + ref new String(std::to_wstring(groups[i].count).c_str()) + L")"
+			: L"";
+		String^ subtitle = _localizer.Get(Str(callLogKindKey(c))) + L", " + _format.CallTime(c.ts);
+		Brush^ brush = Resource(c.result == CallResult::Missed && !c.fromMe ? L"SupAccentBrush" : L"WaSubtleBrush");
+		const std::string photo = localFileUri(folder, c.avatarPath);
+		items.push_back(ref new CallLogItem(Str(c.jid), Str(c.title), count, subtitle, brush,
+			photo.empty() ? L"ms-appx:///Assets/Wa/default-contact-icon.png" : Str(photo)));
+	}
+	if (items.empty())
+	{
+		_items->Clear();
+	}
+	else
+	{
+		_items->ReplaceAll(ArrayReference<Object^>(&items[0], static_cast<unsigned>(items.size())));
+	}
+	Notify();
+}
+
+void CallLogModel::Notify()
+{
+	// A copy: a subscriber may unsubscribe (or subscribe) from inside.
+	std::vector<std::pair<int, std::function<void()> > > subscribers = _subscribers;
+	for (size_t i = 0; i < subscribers.size(); ++i)
+	{
+		subscribers[i].second();
+	}
+}
+
+int CallLogModel::Subscribe(std::function<void()> fn)
+{
+	_subscribers.push_back(std::make_pair(++_nextSubscription, fn));
+	return _nextSubscription;
+}
+
+void CallLogModel::Unsubscribe(int id)
+{
+	for (size_t i = 0; i < _subscribers.size(); ++i)
+	{
+		if (_subscribers[i].first == id)
+		{
+			_subscribers.erase(_subscribers.begin() + i);
+			return;
+		}
+	}
+}

@@ -170,6 +170,12 @@
                         <TextBlock x:Name="PART_Count" FontFamily="Segoe WP" FontWeight="SemiBold" FontSize="16"
                                    Margin="2.4,0,0,0" VerticalAlignment="Center"
                                    Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
+                        <BitmapIcon x:Name="PART_CallIcon" UriSource="ms-appx:///Assets/Wa/title-phone.png"
+                                    Width="16" Height="16" Margin="9.6,0,0,0" VerticalAlignment="Center"
+                                    Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_CallCount" FontFamily="Segoe WP" FontWeight="SemiBold" FontSize="16"
+                                   Margin="2.4,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
                     </StackPanel>
                 </ControlTemplate>
             </Setter.Value>

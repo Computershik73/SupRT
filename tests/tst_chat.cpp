@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/calllog.h"
 #include "Data/callview.h"
 #include "Data/resample.h"
 #include "Data/tones.h"
@@ -897,4 +898,58 @@ TEST(Ringback, OnThenOff)
     int peak84 = 0;
     for (int i = 0; i < 960; ++i) peak84 = std::max(peak84, std::abs(int(frame[i])));
     EXPECT_GT(peak84, 4000);
+}
+
+namespace {
+
+CallRow call(const char *jid, int64_t ts, CallResult result, bool fromMe = false)
+{
+    CallRow c;
+    c.jid = jid;
+    c.ts = ts;
+    c.result = result;
+    c.fromMe = fromMe;
+    return c;
+}
+
+const int64_t kHour = 3600LL * 1000;
+
+} // namespace
+
+TEST(CallLog, CoalescesSamePersonDayAndMissedness)
+{
+    // Newest first; local days at UTC+3.
+    const int64_t day = 1762722000000LL;  // 21:00 UTC: a local midnight
+    std::vector<CallRow> rows;
+    rows.push_back(call("a", day + 5 * kHour, CallResult::Answered));
+    rows.push_back(call("a", day + 4 * kHour, CallResult::Rejected, true));
+    rows.push_back(call("a", day + 3 * kHour, CallResult::Missed));      // missed: a row of its own
+    rows.push_back(call("a", day + 2 * kHour, CallResult::Missed));
+    rows.push_back(call("b", day + 1 * kHour, CallResult::Missed));      // another person
+    rows.push_back(call("b", day - 1 * kHour, CallResult::Missed));      // the day before
+    const std::vector<CallGroup> g = coalesceCalls(rows, 3 * kHour);
+    ASSERT_EQ(g.size(), 4u);
+    EXPECT_EQ(g[0].first, 0u);
+    EXPECT_EQ(g[0].count, 2u);
+    EXPECT_EQ(g[1].first, 2u);
+    EXPECT_EQ(g[1].count, 2u);
+    EXPECT_EQ(g[2].first, 4u);
+    EXPECT_EQ(g[2].count, 1u);
+    EXPECT_EQ(g[3].first, 5u);
+    EXPECT_TRUE(coalesceCalls(std::vector<CallRow>(), 0).empty());
+}
+
+TEST(CallLog, KindAndMissedCount)
+{
+    EXPECT_STREQ(callLogKindKey(call("a", 1, CallResult::Missed)), "CallLogItemMissedCall");
+    EXPECT_STREQ(callLogKindKey(call("a", 1, CallResult::Rejected)), "CallLogItemIncoming");
+    EXPECT_STREQ(callLogKindKey(call("a", 1, CallResult::Cancelled, true)), "CallLogItemCanceled");
+    EXPECT_STREQ(callLogKindKey(call("a", 1, CallResult::Unavailable, true)), "CallLogItemOutgoing");
+    std::vector<CallRow> rows;
+    rows.push_back(call("a", 30, CallResult::Missed));
+    rows.push_back(call("a", 20, CallResult::Answered));
+    rows.push_back(call("a", 10, CallResult::Missed));
+    EXPECT_EQ(missedCallsSince(rows, 0), 2);
+    EXPECT_EQ(missedCallsSince(rows, 10), 1);
+    EXPECT_EQ(missedCallsSince(rows, 30), 0);
 }

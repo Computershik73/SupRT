@@ -25,6 +25,8 @@ static_assert(int(data::ChatKind::Group) == int(db::ChatKind::Group) &&
 static_assert(int(data::MsgType::Image) == int(db::MsgType::Image) && int(data::MsgType::Voice) == int(db::MsgType::Voice) &&
               int(data::MsgType::Poll) == int(db::MsgType::Poll) && int(data::MsgType::Other) == int(db::MsgType::Other),
               "MsgType");
+static_assert(int(data::CallResult::Answered) == int(db::CallResult::Answered) &&
+              int(data::CallResult::Failed) == int(db::CallResult::Failed), "CallResult");
 static_assert(int(data::MsgStatus::Pending) == int(db::MsgStatus::Pending) &&
               int(data::MsgStatus::Played) == int(db::MsgStatus::Played), "MsgStatus");
 static_assert(int(data::kHidden) == int(db::Hidden) && int(data::kEdited) == int(db::Edited) &&
@@ -636,4 +638,42 @@ TEST(Media, Limit)
     ASSERT_EQ(rows.size(), 150u);
     EXPECT_EQ(rows[0].id, 200);
     EXPECT_EQ(rows[149].id, 51);
+}
+
+TEST(Calls, ReadNewestFirstWithNames)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name, avatar_path, seq) VALUES (1, 'a@s.whatsapp.net', 'Ann', 'C:/a.jpg', 1);"
+              "INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "INSERT INTO chats (id, jid) VALUES (2, '79001234567@s.whatsapp.net');"
+              "INSERT INTO calls (wa_id, chat, from_me, video, ts, duration, result, seq)"
+              " VALUES ('c1', 1, 1, 0, 1000, 65, 1, 5), ('c2', 2, 0, 1, 3000, 0, 0, 6), ('c3', 1, 0, 0, 2000, 0, 2, 7);");
+    Conn conn(dir.file("sup.db"));
+    data::CallsResult r;
+    std::string error;
+    ASSERT_TRUE(data::readCalls(conn.db, "", -1, -1, 10, &r, &error)) << error;
+    EXPECT_TRUE(r.changed);
+    EXPECT_EQ(r.seq, 7);
+    ASSERT_EQ(r.rows.size(), 3u);
+    EXPECT_EQ(r.rows[0].jid, "79001234567@s.whatsapp.net");
+    EXPECT_EQ(r.rows[0].title, "+79001234567");
+    EXPECT_TRUE(r.rows[0].video);
+    EXPECT_EQ(r.rows[0].result, data::CallResult::Missed);
+    EXPECT_EQ(r.rows[1].ts, 2000);
+    EXPECT_EQ(r.rows[1].result, data::CallResult::Rejected);
+    EXPECT_EQ(r.rows[2].title, "Ann");
+    EXPECT_EQ(r.rows[2].avatarPath, "C:/a.jpg");
+    EXPECT_TRUE(r.rows[2].fromMe);
+    EXPECT_EQ(r.rows[2].duration, 65);
+
+    data::CallsResult same;
+    ASSERT_TRUE(data::readCalls(conn.db, "", r.epoch, r.seq, 10, &same, &error)) << error;
+    EXPECT_FALSE(same.changed);
+    EXPECT_TRUE(same.rows.empty());
+
+    data::CallsResult ann;
+    ASSERT_TRUE(data::readCalls(conn.db, "a@s.whatsapp.net", -1, -1, 1, &ann, &error)) << error;
+    ASSERT_EQ(ann.rows.size(), 1u);
+    EXPECT_EQ(ann.rows[0].ts, 2000);
 }

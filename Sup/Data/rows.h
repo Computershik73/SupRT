@@ -158,6 +158,31 @@ struct MediaRow
     int64_t size = 0;
 };
 
+// calls.result: how a 1:1 call ended (the call log, voip spec §3.5).
+enum class CallResult { Missed = 0, Answered = 1, Rejected = 2, Cancelled = 3, Unavailable = 4, Failed = 5 };
+
+// One call of the call log, its peer named as the chat list names them.
+struct CallRow
+{
+    int64_t id = 0;
+    std::string jid;
+    std::string title;          // as ChatRow.title
+    std::string avatarPath;
+    bool fromMe = false;
+    bool video = false;
+    int64_t ts = 0;             // ms: the offer
+    int duration = 0;           // s, Answered only
+    CallResult result = CallResult::Missed;
+};
+
+struct CallsResult
+{
+    int64_t epoch = 0;
+    int64_t seq = 0;            // the latest calls.seq or contacts.seq (a name or a picture changed)
+    bool changed = false;       // false: same epoch and seq as asked, rows not read
+    std::vector<CallRow> rows;  // newest first
+};
+
 struct ChatsResult
 {
     int64_t seq = 0;

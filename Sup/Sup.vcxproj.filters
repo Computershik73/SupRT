@@ -192,6 +192,10 @@
     <ClInclude Include="Views\MediaTabView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatInfoTabHeader.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Views\CallHistoryList.xaml.h"><Filter>Views</Filter></ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml" />
@@ -221,6 +225,7 @@
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\CallHistoryList.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
     <AppxManifest Include="Package.appxmanifest" />
@@ -302,6 +307,11 @@
     <Image Include="Assets\Wa\attach-audio.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\attach-location.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\whatsapp-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\title-phone.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\video.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\voip-camera.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\voip-video.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\voip-video-off.png"><Filter>Assets\Wa</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Package</Filter></None>
@@ -440,6 +450,9 @@
     <ClCompile Include="Views\MediaTabView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="ViewModels\CallLogModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Views\CallHistoryList.xaml.cpp"><Filter>Views</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
     <PRIResource Include="Strings\en-US\Resources.resw"><Filter>Strings</Filter></PRIResource>

@@ -1,0 +1,94 @@
+<UserControl
+    x:Class="Sup.Views.CallHistoryList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The calls tab (voip plan V4): 2.16's CallHistoryList
+         (controls/callhistorylist.xaml) and its rows, CallLogItemControl over
+         ItemControlBase, numbers x 0.8: 12 -> 9.6 above the list, a row
+         24,0,24,24 -> 19.2,0,19.2,19.2; the picture 68 -> 54.4 and 18 -> 14.4
+         after it; the name SemiLight PhoneFontSizeLarge with "(count)" kept
+         when the name is cut (CallLogItemTitleBlock); the subtitle; a column
+         of 72 -> 57.6 with the RoundButton of 42 -> 33.6 and the phone icon.
+         No log yet: CallHistoryEmptyTooltip, PhoneTextLargeStyle, subtle. -->
+    <UserControl.Resources>
+        <Style x:Key="RoundButton" TargetType="Button">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Width="33.6" Height="33.6" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneAccentBrush}"/>
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Ellipse x:Name="Ring" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
+                            <Image Source="ms-appx:///Assets/Wa/phone.png" Stretch="Uniform"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="0,9.6,0,0">
+        <TextBlock x:Name="Empty" Visibility="Collapsed" Margin="19.2,0,19.2,0" TextWrapping="Wrap"
+                   FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                   Foreground="{StaticResource WaSubtleBrush}"/>
+        <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
+                  ItemContainerStyle="{StaticResource RowStyle}">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="19.2,0,19.2,19.2" Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="57.6"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
+                              Background="{StaticResource WaChromeBrush}">
+                            <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
+                        </Grid>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <Grid HorizontalAlignment="Left" Margin="0,-4.8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}" TextWrapping="NoWrap"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Subtitle}" Foreground="{Binding SubtitleBrush}"
+                                       FontFamily="{StaticResource WaTextFontFamily}"
+                                       FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource RoundButton}" Tag="{Binding Jid}" Click="OnCall"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+    </Grid>
+</UserControl>

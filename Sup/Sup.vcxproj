@@ -309,6 +309,12 @@
     <ClInclude Include="Views\ChatInfoTabHeader.xaml.h">
       <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Data\calllog.h" />
+    <ClInclude Include="ViewModels\CallLogItem.h" />
+    <ClInclude Include="ViewModels\CallLogModel.h" />
+    <ClInclude Include="Views\CallHistoryList.xaml.h">
+      <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
+    </ClInclude>
   </ItemGroup>
 
   <ItemGroup>
@@ -391,6 +397,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\BackgroundSetupView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\CallHistoryList.xaml">
       <SubType>Designer</SubType>
     </Page>
   </ItemGroup>
@@ -478,6 +487,11 @@
     <Image Include="Assets\Wa\attach-audio.png" />
     <Image Include="Assets\Wa\attach-location.png" />
     <Image Include="Assets\Wa\whatsapp-icon.scale-240.png" />
+    <Image Include="Assets\Wa\title-phone.scale-240.png" />
+    <Image Include="Assets\Wa\video.png" />
+    <Image Include="Assets\Wa\voip-camera.png" />
+    <Image Include="Assets\Wa\voip-video.png" />
+    <Image Include="Assets\Wa\voip-video-off.png" />
   </ItemGroup>
 
   <!-- The core, packaged at the package root: the loader finds a package's
@@ -850,6 +864,15 @@
     </ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
       <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Data\calllog.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="ViewModels\CallLogModel.cpp" />
+    <ClCompile Include="Views\CallHistoryList.xaml.cpp">
+      <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
     </ClCompile>
   </ItemGroup>
 

@@ -32,6 +32,9 @@ namespace Sup
 			// A bubble's footer (FormatCompact, TimeDisplay.Always): "12:34",
 			// "Mon 12:34", "22.10 12:34", "22.10.2026 12:34".
 			Platform::String^ BubbleTime(int64_t tsMs);
+			// A call log row's (FormatCompact, TimeDisplay.SameWeekOnly): "12:34",
+			// "Mon 12:34", "22.10", "22.10.2026".
+			Platform::String^ CallTime(int64_t tsMs);
 			// Presence's "last seen ..." words without the "last seen": "today at
 			// 12:34", "yesterday at 9:05", "Mon 12:34", "22.10.2026"
 			// (FormatLastSeen); "" when unknown (0).

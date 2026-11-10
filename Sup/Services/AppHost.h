@@ -28,6 +28,7 @@
 #include "Services\PipeCoreLink.h"
 #include "Services\SwitchCoreLink.h"
 #include "Services\Settings.h"
+#include "ViewModels\CallLogModel.h"
 #include "ViewModels\ChatListModel.h"
 #include "ViewModels\ContactListModel.h"
 #include "ViewModels\MessageModel.h"
@@ -52,6 +53,7 @@ namespace Sup
 			sup::data::Reader &Reader() { return _reader; }
 			ViewModels::ChatListModel &Chats() { return _chats; }
 			ViewModels::ContactListModel &Contacts() { return _contacts; }
+			ViewModels::CallLogModel &CallLog() { return _callLog; }
 			ViewModels::MessageModel &Messages() { return _messages; }
 			// The core in this process: its media channel (voip spec §3.4).
 			InProcCoreLink &InProcLink() { return _link; }
@@ -104,6 +106,7 @@ namespace Sup
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;
+			ViewModels::CallLogModel _callLog;
 			ViewModels::MessageModel _messages;     // the one chat page's
 		};
 	}

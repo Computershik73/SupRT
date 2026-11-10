@@ -1,8 +1,9 @@
 //
 // MetroMainView.xaml.h
 // The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage - the
-// system pivot with "WHATSAPP" and the unread chats' badge over chats,
-// favorites and all. 2.18's own row of tabs over a headless pivot is gone:
+// system pivot with "WHATSAPP", the unread chats' and the missed calls'
+// badges over chats, calls (voip plan V4), favorites and all. Showing the
+// calls tab marks the call log seen, as 2.16's LastSeenMissedCallTimeUtc. 2.18's own row of tabs over a headless pivot is gone:
 // 2.16 used the pivot as the system draws it. The headers are WhatsApp's
 // strings in lower case (Localizer::GetLower), set from code and again
 // after a language switch.
@@ -36,6 +37,7 @@
 #include <functional>
 
 #include "Views\AllContactsList.xaml.h"
+#include "Views\CallHistoryList.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Views\FavoriteList.xaml.h"
 #include "Views\MetroMainView.g.h"
@@ -71,6 +73,7 @@ namespace Sup
 			AllContactsList^ _all;
 			Windows::Foundation::EventRegistrationToken _backToken;
 			int _chatsSubscription;     // ChatListModel's, while on screen
+			int _callsSubscription;     // CallLogModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
 		};
 	}

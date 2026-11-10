@@ -20,6 +20,7 @@ namespace
 	const wchar_t *const kPrefsDone = L"setup.prefsDone";
 	const wchar_t *const kSetupDone = L"setup.done";
 	const wchar_t *const kBackground = L"daemon.background";
+	const wchar_t *const kCallsSeen = L"calls.seen";
 
 	bool Flag(Windows::Foundation::Collections::IPropertySet^ values, const wchar_t *key)
 	{
@@ -115,6 +116,17 @@ bool Settings::Background() const
 void Settings::SetBackground(bool on)
 {
 	_values->Insert(ref new String(kBackground), PropertyValue::CreateBoolean(on));
+}
+
+int64_t Settings::CallsSeenMs() const
+{
+	String^ k = ref new String(kCallsSeen);
+	return _values->HasKey(k) ? safe_cast<int64_t>(_values->Lookup(k)) : 0;
+}
+
+void Settings::SetCallsSeenMs(int64_t ms)
+{
+	_values->Insert(ref new String(kCallsSeen), PropertyValue::CreateInt64(ms));
 }
 
 bool Settings::SetupDone() const

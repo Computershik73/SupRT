@@ -54,6 +54,7 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	host->_calls.Start();
 	host->_chats.Start();
 	host->_contacts.Start();
+	host->_callLog.Start();
 	host->_messages.Start();
 	host->_switch.Use(host->_background ? static_cast<CoreLink &>(host->_pipeLink) : static_cast<CoreLink &>(host->_link));
 	host->_client.Hello();  // queued until the core is open
@@ -93,7 +94,8 @@ AppHost::AppHost(CoreDispatcher^ dispatcher)
 		  // From the Reader's thread: CoreDispatcher is agile.
 		  dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([fn]() { fn(); }));
 	  }),
-	  _chats(_client, _localizer, _reader), _contacts(_client, _reader), _messages(_client, _localizer, _reader)
+	  _chats(_client, _localizer, _reader), _contacts(_client, _reader),
+	  _callLog(_client, _localizer, _format, _settings, _reader), _messages(_client, _localizer, _reader)
 {
 	// The chosen language; before the wizard's first choice, the phone's own
 	// if Sup has it (not saved: the wizard saves what the person picks).
@@ -122,6 +124,7 @@ void AppHost::Resume()
 	// with sup.db in case a hint went missing (spec §7.4).
 	_chats.Resume();
 	_contacts.Resume();
+	_callLog.Resume();
 	_messages.SetForeground(true);
 }
 

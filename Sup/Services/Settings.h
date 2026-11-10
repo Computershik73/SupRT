@@ -32,6 +32,10 @@ namespace Sup
 			// launch). Off by default; the toggle and supd's install come later.
 			bool Background() const;
 			void SetBackground(bool on);
+			// When the call log was last looked at, ms (2.16's
+			// LastSeenMissedCallTimeUtc): later missed calls are counted in the title.
+			int64_t CallsSeenMs() const;
+			void SetCallsSeenMs(int64_t ms);
 
 		private:
 			Settings(const Settings &);

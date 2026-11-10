@@ -104,6 +104,13 @@ String^ Format::BubbleTime(int64_t tsMs)
 	return style.withTime ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
 }
 
+String^ Format::CallTime(int64_t tsMs)
+{
+	const ChatTimeStyle style = chatTimeStyle(tsMs, NowMs(), UtcOffsetMs());
+	String^ date = DateOf(style, tsMs);
+	return style == ChatTimeStyle::Weekday ? date + L" " + DateOf(ChatTimeStyle::Time, tsMs) : date;
+}
+
 String^ Format::LastSeen(int64_t unixSeconds)
 {
 	if (unixSeconds <= 0)

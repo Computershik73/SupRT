@@ -67,6 +67,11 @@ bool readCommonGroupIds(sqlite3 *db, const std::string &jid, std::vector<int64_t
 // A chat's photos, videos, audio and voice notes - not hidden, not deleted -
 // newest first, at most limit (Sup's chatMedia; its ChatMediaModel kLimit 150).
 bool readChatMedia(sqlite3 *db, const std::string &jid, int limit, std::vector<MediaRow> *out, std::string *error);
+// The call log (voip spec §3.5), newest first, at most limit: everyone's
+// (jid "") or one person's. Read only when meta.epoch or the latest seq of
+// calls and contacts differ from the ones known (-1: none), as readContacts.
+bool readCalls(sqlite3 *db, const std::string &jid, int64_t knownEpoch, int64_t knownSeq, int limit,
+               CallsResult *out, std::string *error);
 // Which of jids sup.db knows (a contact or a chat), in their order: an
 // address-book number that is someone on WhatsApp.
 bool readWaJids(sqlite3 *db, const std::vector<std::string> &jids, std::vector<std::string> *known,

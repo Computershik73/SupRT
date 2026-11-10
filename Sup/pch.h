@@ -45,6 +45,7 @@
 #include "Controls\UserItemControl.h"
 #include "Controls\WaInputBox.h"
 #include "Controls\WaPageTitle.h"
+#include "ViewModels\CallLogItem.h"
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
