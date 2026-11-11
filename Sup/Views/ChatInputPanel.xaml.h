@@ -6,12 +6,16 @@
 // (ChatPage.InputMode.Attachment; ChatPage decides the mode, as there). The
 // text is the page's: it keeps a draft per chat, in memory.
 //
-// The microphone is 2.16's: pressed, the start tone and, 0.25 s later, the
-// recording (Services/VoiceRecorder) with its panel over the box; released,
-// the voice note goes (VoiceReady with its Ogg/Opus); slid right past 280
-// (350 x 0.8) it is cancelled, the "slide to cancel" fading on the way from
-// 60 (75 x 0.8). A release before the recording began says "press and hold
-// to record" for a moment, as 2.16's warning did.
+// The microphone (2.16's, reworked 2026-11-11 at the user's wish): a buzz
+// (VibrationDevice: felt in silent mode too, where 2.16's tones were not) and,
+// held 0.25 s, the recording (Services/VoiceRecorder) - the box slides away to
+// the right, the recording panel fades in. Released, the voice note goes
+// (VoiceReady with its Ogg/Opus). Slid right, the microphone and "slide to
+// cancel" travel with the finger, the text fading; past 200 it is cancelled.
+// Slid up past 60 it locks: it records on after the release, the microphone
+// turns "send" (tap) and the text "cancel" (tap). A tap that let go before the
+// recording began shakes the microphone and draws the box back from the left
+// for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept).
 //
 // UI thread only.
 //
@@ -62,17 +66,24 @@ namespace Sup
 			void OnMicMoved(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicLost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnSlideTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void BeginRecording();
 			void EndRecording(bool send);
 			void ShowRecording(bool on);
+			void Lock();
+			void ShowHint(bool on);
 			void OnTick();
 
 			Services::VoiceRecorder _recorder;
 			Windows::UI::Xaml::DispatcherTimer^ _timer;
 			Windows::UI::Xaml::DispatcherTimer^ _delay;  // the 0.25 s before recording
-			double _pressX;      // where the finger came down, in the panel
+			Windows::UI::Xaml::DispatcherTimer^ _hintTimer;  // the hint's 1.5 s
+			double _pressX, _pressY;  // where the finger came down, in the panel
 			bool _pressed;       // the finger is on the microphone
 			bool _cancelled;     // slid away: nothing to send
+			bool _recording;     // the recording panel is up
+			bool _locked;        // slid up: it records on without the finger
+			bool _hinting;       // the box is drawn back over the hint
 			int _ticks;
 
 			ViewModels::MessageItem^ _reply;

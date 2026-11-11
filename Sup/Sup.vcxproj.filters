@@ -345,9 +345,6 @@
     <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
     <None Include="Assets\Wa\end_call.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\emoji_picker_model.json"><Filter>Assets\Wa</Filter></None>
-    <None Include="Assets\Wa\voice_note_error.wav"><Filter>Assets\Wa</Filter></None>
-    <None Include="Assets\Wa\voice_note_start.wav"><Filter>Assets\Wa</Filter></None>
-    <None Include="Assets\Wa\voice_note_stop.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\incoming.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Fonts\TwemojiMozilla.ttf"><Filter>Assets\Fonts</Filter></None>
   </ItemGroup>

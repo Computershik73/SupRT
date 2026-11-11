@@ -80,9 +80,6 @@
 216:assets/notheme/mic-white.png mic-white
 216:assets/notheme/mic-red.png mic-red
 216:assets/notheme/mic-subtle.png mic-subtle
-216:Sounds/voice_note_start.wav voice_note_start
-216:Sounds/voice_note_stop.wav voice_note_stop
-216:Sounds/voice_note_error.wav voice_note_error
 216:emoji_picker_model.json emoji_picker_model
 216:assets/dark/emoji-recent.png emoji-recent
 216:assets/dark/emoji-people.png emoji-people

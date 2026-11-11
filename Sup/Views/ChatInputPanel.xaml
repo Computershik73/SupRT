@@ -7,8 +7,9 @@
     <!-- WhatsApp 2.16's ChatInputPanel: the microphone (RecordingButton, 48 x
          0.8, 12 x 0.8 from the left; its centre on the box's - 12 under it
          makes up for the box's tail 8.8 and its 3.2 / 6.4 margins) - press and hold to record, slide right
-         to cancel - and the recording panel over the box while it records
-         (slide to cancel, the duration at 40 x 0.8, the red microphone); the
+         to cancel (the microphone travels with the finger), up to lock - and
+         the recording panel where the box was while it records (slide to
+         cancel, the duration at 40 x 0.8, the red microphone); the
          input box at 4 above and 8 below x 0.8 (TextInputPanel),
          at most 190 -> 152 high, between the page's 24 -> 19.2 margins. Above it
          the reply being written - 2.18's QuotedMessageViewPanel composing: no
@@ -44,21 +45,19 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,12" Background="Transparent"
-                    VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
-                    PointerReleased="OnMicReleased" PointerCaptureLost="OnMicLost" PointerCanceled="OnMicLost">
-                <Image Source="ms-appx:///Assets/Wa/mic-white.png" Stretch="Uniform"/>
-            </Border>
-            <c:WaInputBox x:Name="Box" Grid.Column="1" Margin="9.6,3.2,19.2,6.4" MaxHeight="152"/>
-            <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,0,19.2,0" Visibility="Collapsed"
-                  Background="{ThemeResource PhoneBackgroundBrush}">
+            <!-- A tap's hint, uncovered as the box draws back to the right. -->
+            <TextBlock x:Name="HoldHint" Grid.Column="1" Margin="14.4,0,0,12" VerticalAlignment="Center"
+                       HorizontalAlignment="Left" FontFamily="{ThemeResource PhoneFontFamilySemiBold}" FontSize="14.4"
+                       Foreground="{StaticResource WaSubtleBrush}" Opacity="0"/>
+            <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,0,19.2,12" VerticalAlignment="Center"
+                  Visibility="Collapsed" Opacity="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="19.2"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="SlideText" FontFamily="{ThemeResource PhoneFontFamilySemiBold}"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Tapped="OnSlideTapped">
                     <TextBlock.RenderTransform>
                         <TranslateTransform x:Name="SlideShift"/>
                     </TextBlock.RenderTransform>
@@ -68,11 +67,31 @@
                 <Image x:Name="RedMic" Grid.Column="2" Source="ms-appx:///Assets/Wa/mic-red.png" Stretch="Uniform"
                        VerticalAlignment="Center"/>
             </Grid>
+            <c:WaInputBox x:Name="Box" Grid.Column="1" Margin="9.6,3.2,19.2,6.4" MaxHeight="152">
+                <c:WaInputBox.RenderTransform>
+                    <TranslateTransform x:Name="BoxShift"/>
+                </c:WaInputBox.RenderTransform>
+            </c:WaInputBox>
+            <!-- Up locks a recording: the arrow over the microphone says so. -->
+            <SymbolIcon x:Name="LockHint" Symbol="Up" Margin="9.6,0,0,12" VerticalAlignment="Center"
+                        Foreground="{StaticResource WaSubtleBrush}" Visibility="Collapsed">
+                <SymbolIcon.RenderTransform>
+                    <TranslateTransform Y="-38.4"/>
+                </SymbolIcon.RenderTransform>
+            </SymbolIcon>
+            <!-- Last: it travels over the recording panel with the finger. -->
+            <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,12" Background="Transparent"
+                    VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
+                    PointerReleased="OnMicReleased" PointerCaptureLost="OnMicLost" PointerCanceled="OnMicLost">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="MicShift"/>
+                </Border.RenderTransform>
+                <Grid>
+                    <Image x:Name="MicImage" Source="ms-appx:///Assets/Wa/mic-white.png" Stretch="Uniform"/>
+                    <BitmapIcon x:Name="SendIcon" UriSource="ms-appx:///Assets/Wa/sendmsg.png" Visibility="Collapsed"/>
+                </Grid>
+            </Border>
         </Grid>
-        <MediaElement x:Name="StartTone" Source="ms-appx:///Assets/Wa/voice_note_start.wav" AutoPlay="False"
-                      Width="0" Height="0"/>
-        <MediaElement x:Name="StopTone" Source="ms-appx:///Assets/Wa/voice_note_stop.wav" AutoPlay="False"
-                      Width="0" Height="0"/>
         <Grid x:Name="AttachHost" Grid.Row="2" Visibility="Collapsed"/>
     </Grid>
 </UserControl>

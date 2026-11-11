@@ -561,15 +561,6 @@
     <None Include="Assets\Wa\emoji_picker_model.json">
       <DeploymentContent>true</DeploymentContent>
     </None>
-    <None Include="Assets\Wa\voice_note_error.wav">
-      <DeploymentContent>true</DeploymentContent>
-    </None>
-    <None Include="Assets\Wa\voice_note_start.wav">
-      <DeploymentContent>true</DeploymentContent>
-    </None>
-    <None Include="Assets\Wa\voice_note_stop.wav">
-      <DeploymentContent>true</DeploymentContent>
-    </None>
     <None Include="Assets\Wa\incoming.wav">
       <DeploymentContent>true</DeploymentContent>
     </None>

@@ -7,6 +7,9 @@
 #include "Data\preview.h"
 #include "Services\AppHost.h"
 
+#include <algorithm>
+#include <limits>
+
 using namespace Sup::Views;
 using namespace Sup::ViewModels;
 
@@ -17,8 +20,9 @@ using namespace Windows::UI::Xaml::Input;
 
 namespace
 {
-	const double kSlideStart = 60;    // 75 x 0.8: the hint starts to follow the finger
-	const double kSlideCancel = 280;  // 350 x 0.8: cancelled
+	const double kSlideCancel = 200;  // the finger's way right that cancels (the microphone goes along now)
+	const double kLock = 60;          // its way up that locks
+	const int kFadeMs = 220;
 
 	TimeSpan Ms(int ms)
 	{
@@ -26,10 +30,52 @@ namespace
 		t.Duration = ms * 10000LL;
 		return t;
 	}
+
+	// A buzz instead of 2.16's tones: the motor is felt in silent mode too.
+	void Buzz(int ms)
+	{
+		try
+		{
+			Windows::Phone::Devices::Notification::VibrationDevice::GetDefault()->Vibrate(Ms(ms));
+		}
+		catch (Exception^)
+		{
+		}
+	}
+
+	// One property to `to`, eased out; when done the animation lets go and
+	// set() puts the end value in place (a held animation would hide any later
+	// local value). dependent: Width, which only the UI thread animates.
+	void Animate(DependencyObject^ target, String^ property, double to, int ms, bool dependent,
+		std::function<void(double)> set)
+	{
+		auto a = ref new Media::Animation::DoubleAnimation();
+		a->To = to;
+		a->Duration = Duration(Ms(ms));
+		a->EnableDependentAnimation = dependent;
+		auto ease = ref new Media::Animation::ExponentialEase();
+		ease->EasingMode = Media::Animation::EasingMode::EaseOut;
+		ease->Exponent = 4;
+		a->EasingFunction = ease;
+		auto board = ref new Media::Animation::Storyboard();
+		Media::Animation::Storyboard::SetTarget(a, target);
+		Media::Animation::Storyboard::SetTargetProperty(a, property);
+		board->Children->Append(a);
+		board->Completed += ref new EventHandler<Object^>([board, set, to](Object^, Object^)
+		{
+			board->Stop();
+			if (set)
+			{
+				set(to);
+			}
+		});
+		board->Begin();
+	}
 }
 
 ChatInputPanel::ChatInputPanel()
-	: _attach(false), _pressX(0), _pressed(false), _cancelled(false), _ticks(0)
+	: _attach(false), _pressX(0), _pressY(0), _pressed(false), _cancelled(false), _recording(false), _locked(false),
+	  _hinting(false), _ticks(0)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -72,6 +118,12 @@ void ChatInputPanel::OnDismissReply(Object^ sender, RoutedEventArgs^ e)
 void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
+	e->Handled = true;
+	if (_locked)
+	{
+		EndRecording(true);  // the locked microphone is "send"
+		return;
+	}
 	if (_pressed || _recorder.Active())
 	{
 		return;
@@ -79,10 +131,10 @@ void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 	MicButton->CapturePointer(e->Pointer);
 	_pressed = true;
 	_cancelled = false;
-	_pressX = e->GetCurrentPoint(this)->Position.X;
-	StartTone->Position = Ms(0);
-	StartTone->Play();
-	// 2.16 began 0.25 s after the press: the tone is not recorded, a tap is no message.
+	const Point at = e->GetCurrentPoint(this)->Position;
+	_pressX = at.X;
+	_pressY = at.Y;
+	// 2.16 began 0.25 s after the press: a tap is no message.
 	if (_delay == nullptr)
 	{
 		_delay = ref new DispatcherTimer();
@@ -101,11 +153,11 @@ void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 		});
 	}
 	_delay->Start();
-	e->Handled = true;
 }
 
 void ChatInputPanel::BeginRecording()
 {
+	Buzz(30);
 	ShowRecording(true);
 	WeakReference weak(this);
 	_recorder.Start([weak](bool started)
@@ -121,25 +173,55 @@ void ChatInputPanel::BeginRecording()
 void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (!_pressed || _cancelled || RecordPanel->Visibility != Windows::UI::Xaml::Visibility::Visible)
+	if (!_pressed || _cancelled || !_recording || _locked)
 	{
 		return;
 	}
-	const double dx = e->GetCurrentPoint(this)->Position.X - _pressX;
+	const Point at = e->GetCurrentPoint(this)->Position;
+	const double dx = at.X - _pressX, dy = at.Y - _pressY;
+	if (dy < -kLock && -dy > dx)
+	{
+		Lock();
+		return;
+	}
 	if (dx > kSlideCancel)
 	{
 		_cancelled = true;
 		EndRecording(false);
 		return;
 	}
-	const bool sliding = dx > kSlideStart;
-	SlideShift->X = sliding ? (dx - kSlideStart) * 0.6 : 0;
-	SlideText->Opacity = sliding ? 1.0 - (dx - kSlideStart) / (kSlideCancel - kSlideStart) : 1.0;
+	// The microphone and its words go along with the finger.
+	const double x = dx > 0 ? dx : 0;
+	MicShift->X = x;
+	SlideShift->X = x;
+	SlideText->Opacity = 1.0 - x / kSlideCancel;
+}
+
+void ChatInputPanel::Lock()
+{
+	_locked = true;
+	Buzz(30);
+	MicShift->X = 0;
+	SlideShift->X = 0;
+	SlideText->Opacity = 1;
+	SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"Cancel");
+	MicImage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	LockHint->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void ChatInputPanel::OnSlideTapped(Object^ sender, TappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	if (_locked)
+	{
+		e->Handled = true;
+		EndRecording(false);  // the locked recording's "cancel"
+	}
 }
 
 void ChatInputPanel::OnMicReleased(Object^ sender, PointerRoutedEventArgs^ e)
 {
-	(void) sender;
 	MicButton->ReleasePointerCapture(e->Pointer);
 	OnMicLost(sender, e);
 }
@@ -155,16 +237,28 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 	_pressed = false;
 	if (_delay != nullptr && _delay->IsEnabled)
 	{
-		// Let go before it began: 2.16's warning, for a moment.
 		_delay->Stop();
-		ShowRecording(true);
-		SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"HoldToRecord");
-		DurationText->Text = L"";
-		RedMic->Opacity = 0;
-		_ticks = -3;  // OnTick hides it after 1.5 s
+		// Let go before it began: the microphone shakes, a buzz, and the hint.
+		auto shake = ref new Media::Animation::DoubleAnimationUsingKeyFrames();
+		const double keys[][2] = { { 0, 0 }, { 50, -6 }, { 100, 6 }, { 150, -4 }, { 200, 4 }, { 260, 0 } };
+		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+		{
+			auto key = ref new Media::Animation::LinearDoubleKeyFrame();
+			key->KeyTime = Media::Animation::KeyTimeHelper::FromTimeSpan(Ms(static_cast<int>(keys[i][0])));
+			key->Value = keys[i][1];
+			shake->KeyFrames->Append(key);
+		}
+		auto board = ref new Media::Animation::Storyboard();
+		Media::Animation::Storyboard::SetTarget(shake, MicShift);
+		Media::Animation::Storyboard::SetTargetProperty(shake, L"X");
+		board->Children->Append(shake);
+		board->Completed += ref new EventHandler<Object^>([board](Object^, Object^) { board->Stop(); });
+		board->Begin();
+		Buzz(40);
+		ShowHint(true);
 		return;
 	}
-	if (!_cancelled)
+	if (!_cancelled && !_locked && _recording)
 	{
 		EndRecording(true);
 	}
@@ -172,12 +266,11 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 
 void ChatInputPanel::EndRecording(bool send)
 {
-	ShowRecording(false);
 	if (send)
 	{
-		StopTone->Position = Ms(0);
-		StopTone->Play();
+		Buzz(30);
 	}
+	ShowRecording(false);
 	WeakReference weak(this);
 	_recorder.Stop(send, [weak](const std::wstring &ogg)
 	{
@@ -201,11 +294,86 @@ void ChatInputPanel::CancelRecording()
 		EndRecording(false);
 	}
 	ShowRecording(false);
+	ShowHint(false);
 }
 
+// The box draws back to the right (its width, from the left edge) over the
+// hint, 1.5 s, and comes back the same way.
+void ChatInputPanel::ShowHint(bool on)
+{
+	if (on == _hinting)
+	{
+		if (on)
+		{
+			_hintTimer->Stop();
+			_hintTimer->Start();  // tapped again: 1.5 s more
+		}
+		return;
+	}
+	_hinting = on;
+	if (_hintTimer == nullptr)
+	{
+		_hintTimer = ref new DispatcherTimer();
+		_hintTimer->Interval = Ms(1500);
+		WeakReference weak(this);
+		_hintTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->ShowHint(false);
+			}
+		});
+	}
+	const double full = Box->ActualWidth;
+	WeakReference weak(this);
+	if (on)
+	{
+		HoldHint->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"HoldToRecord");
+		HoldHint->Measure(Size(std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()));
+		const double room = (std::min)(static_cast<double>(HoldHint->DesiredSize.Width) + 14.4, full * 0.7);
+		HoldHint->MaxWidth = room;
+		Box->Width = full;
+		Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Right;
+		Animate(Box, L"Width", full - room, kFadeMs, true, [weak](double w)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->Box->Width = w;
+			}
+		});
+		Animate(HoldHint, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->HoldHint->Opacity = o;
+			}
+		});
+		_hintTimer->Start();
+		return;
+	}
+	_hintTimer->Stop();
+	const double whole = Box->ActualWidth + HoldHint->MaxWidth;
+	Animate(Box, L"Width", whole, kFadeMs, true, [weak](double)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->Box->Width = std::numeric_limits<double>::quiet_NaN();  // stretches again
+			self->Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
+		}
+	});
+	Animate(HoldHint, L"Opacity", 0, kFadeMs, false, [weak](double o)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->HoldHint->Opacity = o;
+		}
+	});
+}
+
+// The box slides away to the right and the recording panel fades in where it
+// was; and back.
 void ChatInputPanel::ShowRecording(bool on)
 {
-	RecordPanel->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	if (_timer == nullptr)
 	{
 		_timer = ref new DispatcherTimer();
@@ -219,31 +387,73 @@ void ChatInputPanel::ShowRecording(bool on)
 			}
 		});
 	}
-	if (!on)
+	if (on == _recording)
 	{
-		_timer->Stop();
 		return;
 	}
-	SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"SlideToCancel");
-	SlideText->Opacity = 1;
-	SlideShift->X = 0;
-	DurationText->Text = L"0:00";
-	RedMic->Opacity = 1;
-	_ticks = 0;
-	_timer->Start();
+	_recording = on;
+	WeakReference weak(this);
+	auto setShift = [weak](double x)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->BoxShift->X = x;
+		}
+	};
+	auto setBox = [weak](double o)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->Box->Opacity = o;
+		}
+	};
+	if (on)
+	{
+		ShowHint(false);
+		Box->IsHitTestVisible = false;
+		Animate(BoxShift, L"X", Box->ActualWidth + 19.2, kFadeMs, false, setShift);
+		Animate(Box, L"Opacity", 0, kFadeMs, false, setBox);
+		SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"SlideToCancel");
+		SlideText->Opacity = 1;
+		SlideShift->X = 0;
+		DurationText->Text = L"0:00";
+		RedMic->Opacity = 1;
+		RecordPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Animate(RecordPanel, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->RecordPanel->Opacity = o;
+			}
+		});
+		LockHint->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		_ticks = 0;
+		_timer->Start();
+		return;
+	}
+	_timer->Stop();
+	_locked = false;
+	MicShift->X = 0;
+	MicImage->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	LockHint->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	Box->IsHitTestVisible = true;
+	Animate(BoxShift, L"X", 0, kFadeMs, false, setShift);
+	Animate(Box, L"Opacity", 1, kFadeMs, false, setBox);
+	Animate(RecordPanel, L"Opacity", 0, kFadeMs, false, [weak](double o)
+	{
+		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
+		if (self != nullptr && !self->_recording)
+		{
+			self->RecordPanel->Opacity = o;
+			self->RecordPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+	});
 }
 
-// Twice a second: the duration, the red microphone blinking; or the warning's end.
+// Twice a second: the duration, the red microphone blinking.
 void ChatInputPanel::OnTick()
 {
-	if (_ticks < 0)
-	{
-		if (++_ticks == 0)
-		{
-			ShowRecording(false);
-		}
-		return;
-	}
 	++_ticks;
 	const std::string d = sup::data::formatDuration(_recorder.Seconds());
 	DurationText->Text = ref new String(std::wstring(d.begin(), d.end()).c_str());
