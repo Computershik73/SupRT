@@ -415,8 +415,10 @@
     <value>Wi-Fi, celular, roaming</value>
   </data>
   <data name="BGDataDisabled" xml:space="preserve">
-    <value>Has restringido los datos en segundo plano, lo cual evita que tu teléfono reciba notificaciones de mensajes nuevos.
-
+    <value>Has restringido los datos en segundo plano, lo cual evita que tu teléfono reciba notificaciones de mensajes nuevos.
+
+
+
 Por favor, desactiva {0} en Configuración.</value>
   </data>
   <data name="BGDataDisabledArg" xml:space="preserve">
@@ -426,8 +428,10 @@ Por favor, desactiva {0} en Configuración.</value>
     <value>"establecer límite"</value>
   </data>
   <data name="BGDataDisabledRemoveLimit" xml:space="preserve">
-    <value>Estableciste un límite de datos móviles en el Sensor de datos que impide que tu teléfono reciba nuevas notificaciones de mensajes. 
-
+    <value>Estableciste un límite de datos móviles en el Sensor de datos que impide que tu teléfono reciba nuevas notificaciones de mensajes. 
+
+
+
 Por favor, pulsa {0} en la configuración del Sensor de datos y cambia el límite a {1}</value>
   </data>
   <data name="BGDataDisabledRemoveLimitArg1" xml:space="preserve">
@@ -437,8 +441,10 @@ Por favor, pulsa {0} en la configuración del Sensor de datos y cambia el límit
     <value>Datos en segundo plano restringidos</value>
   </data>
   <data name="BGDataDisabledWithDataSense" xml:space="preserve">
-    <value>Has restringido los datos en segundo plano en el Sensor de datos, lo cual evita que tu teléfono reciba notificaciones de mensajes nuevos.
-
+    <value>Has restringido los datos en segundo plano en el Sensor de datos, lo cual evita que tu teléfono reciba notificaciones de mensajes nuevos.
+
+
+
 Por favor desactiva {0} en el Sensor de datos.</value>
   </data>
   <data name="BGDataDisabledWithDataSenseArg" xml:space="preserve">
@@ -574,7 +580,8 @@ Por favor desactiva {0} en el Sensor de datos.</value>
     <value>Usa las listas de difusión para enviar mensajes a varias personas a la vez.</value>
   </data>
   <data name="BroadcastWarning" xml:space="preserve">
-    <value>IMPORTANTE:
+    <value>IMPORTANTE:
+
 Únicamente los destinatarios con {0} guardados en sus listas de contactos recibirán tus mensajes de difusión.</value>
   </data>
   <data name="BroadcastsLower" xml:space="preserve">
@@ -2069,12 +2076,18 @@ Por favor desactiva {0} en el Sensor de datos.</value>
     <value>No hay suficiente espacio de almacenamiento en tu teléfono para que WhatsApp pueda descargar archivos. Libera 100 MB de espacio para poder realizar descargas.</value>
   </data>
   <data name="CriticalStorageSpace" xml:space="preserve">
-    <value>No hay suficiente espacio en el teléfono para que WhatsApp pueda recibir mensajes nuevos. Para usar WhatsApp, libera 100 MB de espacio por las siguientes maneras:
-
-• Borra aplicaciones que ya no usas
-
-• Borra videos grandes del álbum de la cámara
-
+    <value>No hay suficiente espacio en el teléfono para que WhatsApp pueda recibir mensajes nuevos. Para usar WhatsApp, libera 100 MB de espacio por las siguientes maneras:
+
+
+
+• Borra aplicaciones que ya no usas
+
+
+
+• Borra videos grandes del álbum de la cámara
+
+
+
 • Gestiona tu almacenamiento en configuración &gt; sensor de espacio</value>
   </data>
   <data name="CriticalStorageSpaceTitle" xml:space="preserve">
@@ -2462,8 +2475,10 @@ Por favor desactiva {0} en el Sensor de datos.</value>
     <value>ERROR: no puedes enviar a este grupo, no eres participante</value>
   </data>
   <data name="ErrorReadingContacts" xml:space="preserve">
-    <value>Se produjo un error al cargar la lista de contactos: {0}
-
+    <value>Se produjo un error al cargar la lista de contactos: {0}
+
+
+
 Es posible que esto se deba a un problema conocido con el sistema operativo WP7 y la carga de contactos del dispositivo. Por favor, en la libreta de contactos de tu dispositivo (hub de personas), busca uno cuyo cumpleaños sea el 29 de febrero y añade un año o elimínalo.</value>
   </data>
   <data name="ErrorSendingCode" xml:space="preserve">
@@ -2620,19 +2635,29 @@ Es posible que esto se deba a un problema conocido con el sistema operativo WP7 
     <value>&lt;a&gt;Cómo trabajan en conjunto las empresas de Facebook.&lt;/a&gt; WhatsApp es una de las &lt;a&gt;empresas de Facebook&lt;/a&gt;, que trabaja y comparte información con las demás empresas de Facebook a cambio de servicios, como infraestructura, tecnología y sistemas. Este intercambio nos permite proporcionar y mejorar la aplicación, así como proteger a WhatsApp y las demás empresas de Facebook. Cuando recibimos servicios de las empresas de Facebook, la información que compartimos con ellas se usa para mejorar WhatsApp de conformidad con nuestras instrucciones. El trabajo en conjunto nos permite realizar lo siguiente:</value>
   </data>
   <data name="GdprTosScreen2BodyPart4" xml:space="preserve">
-    <value>Ofrecerte un servicio de mensajes y llamadas rápido y confiable en todo el mundo, y conocer el rendimiento de nuestros servicios y nuestras funciones.
- 
-Eliminar cuentas de spam y combatir actividades abusivas para garantizar la seguridad y la protección en WhatsApp y los productos de las empresas de Facebook.
- 
-Conectar tu experiencia en WhatsApp con los productos de las empresas de Facebook. Por ejemplo, puedes compartir un enlace a una publicación de Facebook en un chat de WhatsApp.
- 
+    <value>Ofrecerte un servicio de mensajes y llamadas rápido y confiable en todo el mundo, y conocer el rendimiento de nuestros servicios y nuestras funciones.
+
+ 
+
+Eliminar cuentas de spam y combatir actividades abusivas para garantizar la seguridad y la protección en WhatsApp y los productos de las empresas de Facebook.
+
+ 
+
+Conectar tu experiencia en WhatsApp con los productos de las empresas de Facebook. Por ejemplo, puedes compartir un enlace a una publicación de Facebook en un chat de WhatsApp.
+
+ 
+
 Hacer posible que te comuniques con negocios en WhatsApp. Por ejemplo, si visitas la página de un negocio en Facebook, es posible que veas un botón que te permita abrir fácilmente un chat de WhatsApp con dicho negocio.</value>
   </data>
   <data name="GdprTosScreen2BodyPart5" xml:space="preserve">
-    <value>Nada de lo que compartas en WhatsApp, incluidos tus mensajes, tus fotos y la información de la cuenta, se compartirá en Facebook ni en ninguna de nuestras otras aplicaciones, y nada de lo que publiques en dichas aplicaciones se compartirá en WhatsApp. Es decir, nadie lo verá, a menos que así lo quieras.
-
-Actualmente, Facebook no usa la información de tu cuenta de WhatsApp para mejorar las experiencias con los productos de Facebook ni proporcionarte experiencias publicitarias más relevantes en la plataforma. &lt;a&gt;Obtén más información&lt;/a&gt; sobre cómo WhatsApp trabaja en conjunto con las empresas de Facebook.
-
+    <value>Nada de lo que compartas en WhatsApp, incluidos tus mensajes, tus fotos y la información de la cuenta, se compartirá en Facebook ni en ninguna de nuestras otras aplicaciones, y nada de lo que publiques en dichas aplicaciones se compartirá en WhatsApp. Es decir, nadie lo verá, a menos que así lo quieras.
+
+
+
+Actualmente, Facebook no usa la información de tu cuenta de WhatsApp para mejorar las experiencias con los productos de Facebook ni proporcionarte experiencias publicitarias más relevantes en la plataforma. &lt;a&gt;Obtén más información&lt;/a&gt; sobre cómo WhatsApp trabaja en conjunto con las empresas de Facebook.
+
+
+
 Constantemente desarrollamos nuevas maneras para mejorar tu experiencia con WhatsApp y los demás productos de las empresas de Facebook que usas. Te mantendremos al tanto de las nuevas experiencias que presentemos y de nuestras prácticas de información.</value>
   </data>
   <data name="GdprTosScreen2BodyPart6" xml:space="preserve">
@@ -3209,12 +3234,18 @@ Constantemente desarrollamos nuevas maneras para mejorar tu experiencia con What
     <value>Tu teléfono tiene poco espacio de almacenamiento. ¿Continuar con la descarga?</value>
   </data>
   <data name="LowStorageSpace" xml:space="preserve">
-    <value>Tu teléfono tiene poco espacio de almacenamiento. Para que WhatsApp pueda continuar funcionando correctamente, libera 100 MB de espacio de cualquiera de las siguientes maneras:
-
-• Borra aplicaciones que ya no uses
-
-• Borra videos grandes del álbum de la cámara
-
+    <value>Tu teléfono tiene poco espacio de almacenamiento. Para que WhatsApp pueda continuar funcionando correctamente, libera 100 MB de espacio de cualquiera de las siguientes maneras:
+
+
+
+• Borra aplicaciones que ya no uses
+
+
+
+• Borra videos grandes del álbum de la cámara
+
+
+
 • Administra el almacenamiento en configuración &gt; sensor de espacio</value>
   </data>
   <data name="LowStorageSpaceTitle" xml:space="preserve">
@@ -3515,7 +3546,8 @@ Constantemente desarrollamos nuevas maneras para mejorar tu experiencia con What
     <value>Este es un contacto de Facebook. Las aplicaciones de terceros, como WhatsApp, no pueden acceder a los detalles de los contactos de Facebook. Para usar este número con WhatsApp, por favor, añádelo a la libreta de contactos de tu teléfono.</value>
   </data>
   <data name="NoFriends" xml:space="preserve">
-    <value>Ninguno de tus contactos usa WhatsApp.
+    <value>Ninguno de tus contactos usa WhatsApp.
+
 Pulsa en el nombre de un contacto en Todos para enviarle nuestra página de descarga.</value>
   </data>
   <data name="NoInvitees" xml:space="preserve">
@@ -4899,10 +4931,14 @@ Pulsa en el nombre de un contacto en Todos para enviarle nuestra página de desc
     <value>Pulsa para confirmar</value>
   </data>
   <data name="TellFriendBodyLong" xml:space="preserve">
-    <value>Hola,
-
-WhatsApp Messenger es una aplicación rápida, simple y segura que uso para enviar mensajes y llamar a las personas más importantes para mí.
-
+    <value>Hola,
+
+
+
+WhatsApp Messenger es una aplicación rápida, simple y segura que uso para enviar mensajes y llamar a las personas más importantes para mí.
+
+
+
 Obtenla gratis en {0}</value>
   </data>
   <data name="TellFriendBodyShort" xml:space="preserve">
@@ -6008,5 +6044,8 @@ Obtenla gratis en {0}</value>
   </data>
   <data name="SupBgRemoveConfirm" xml:space="preserve">
     <value>¿Eliminar el servicio en segundo plano? Las notificaciones solo llegarán con Sup abierto.</value>
+  </data>
+  <data name="SupGroupOnline" xml:space="preserve">
+    <value>{0} en línea</value>
   </data>
 </root>

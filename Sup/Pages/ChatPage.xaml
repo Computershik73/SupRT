@@ -36,14 +36,26 @@
              margins -12,4 -> 0,3.2 (WhatsApp's -12 made up for its
              RichTextBox's padding); the subtitle 20 -> 16, margins 0,-4,0,2
              -> 0,-3.2,0,1.6. -->
-        <StackPanel x:Name="TopBanner" Margin="19.2,0,19.2,0" Background="Transparent" Tapped="OnBannerTapped">
-            <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
-                       FontSize="{ThemeResource TextStyleLargeFontSize}" Margin="0,3.2,0,0"
-                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-            <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16" Margin="0,-3.2,0,1.6"
-                       Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
-                       TextTrimming="CharacterEllipsis"/>
-        </StackPanel>
+        <!-- SupRT (2026-11-11): a messenger's header rather than 2.16's line -
+             the chat's picture 51.2 square, the name 25.6, under it who is
+             online (a person: online / last seen; a group: its count and how
+             many are online). NameFlight knows these numbers (kTitleIn*). -->
+        <Grid x:Name="TopBanner" Margin="19.2,4.8,19.2,4.8" Background="Transparent" Tapped="OnBannerTapped">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
+                <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
+            </Grid>
+            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
+                           FontSize="25.6" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                           Margin="0,-2.4,0,0" Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Grid>
 
         <v:MessageListView x:Name="Messages" Grid.Row="1"/>
 

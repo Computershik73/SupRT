@@ -45,7 +45,9 @@ namespace
 	// Where the chat page's title stands in the frame, once a chat page has
 	// been measured; before any, ChatPage.xaml's numbers (TopBanner 19.2 in,
 	// the title 3.2 down) from where the page on screen starts (TitleSpot).
-	const float kTitleInX = 19.2f, kTitleInY = 3.2f;
+	// The title stands right of the 51.2 picture (19.2 + 51.2 + 12) and
+	// about level with its top (the banner is 4.8 down).
+	const float kTitleInX = 82.4f, kTitleInY = 4.8f, kTitleOutX = 19.2f;
 	bool g_titleKnown = false;
 	float g_titleX = 0, g_titleY = 0;
 
@@ -234,12 +236,12 @@ namespace
 		twin->Text = text;
 		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaTextFontFamily"));
 		twin->FontWeight = Windows::UI::Text::FontWeights::Medium;
-		twin->FontSize = safe_cast<double>(Application::Current->Resources->Lookup(L"TextStyleLargeFontSize"));
+		twin->FontSize = 25.6;  // ChatTitle's
 		twin->TextWrapping = TextWrapping::NoWrap;
 		twin->TextTrimming = TextTrimming::CharacterEllipsis;
-		if (frame != nullptr && frame->ActualWidth > 2 * kTitleInX)
+		if (frame != nullptr && frame->ActualWidth > kTitleInX + kTitleOutX)
 		{
-			twin->Width = frame->ActualWidth - 2 * kTitleInX;  // TopBanner's margins
+			twin->Width = frame->ActualWidth - kTitleInX - kTitleOutX;  // the picture and TopBanner's margins
 		}
 		return twin;
 	}

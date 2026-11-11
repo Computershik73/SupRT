@@ -452,6 +452,7 @@ bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, 
             while (m.step())
             {
                 any = true;
+                ++h.memberCount;
                 const std::string memberJid = m.text(1);
                 if (!me.empty() && memberJid == bareJid(me))
                 {

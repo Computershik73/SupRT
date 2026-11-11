@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Views\NameFlight.h"
@@ -133,7 +134,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _groupOnline(0), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
@@ -244,6 +245,9 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_presence = nullptr;
 	_activity = false;
 	_tipOver = false;
+	_groupOnline = 0;
+	_avatarUri = nullptr;
+	ChatAvatar->Source = nullptr;
 	_typingTimer->Stop();
 	_tipTimer->Stop();
 	_tipTimer->Start();
@@ -413,6 +417,7 @@ void ChatPage::ShowHeader()
 	{
 		ChatTitle->Text = Str(h.title);
 	}
+	ShowAvatar();
 	// Channels take no messages; nor a group we are no longer in.
 	const bool channel = h.kind == sup::data::ChatKind::Newsletter;
 	const bool readOnly = h.chatId != 0 && (channel || !h.member);
@@ -435,22 +440,26 @@ void ChatPage::ShowSubtitle()
 	AppHost &host = AppHost::Current();
 	const sup::data::ChatHeader &h = host.Messages().Header();
 	const bool group = h.kind == sup::data::ChatKind::Group;
-	if (!_tipOver)
-	{
-		SetSubtitle(host.Localizer().Get(group ? L"TapForGroupInfo" : L"TapForContactInfo"), false);
-		return;
-	}
+	// SupRT: no 2.16 "tap for info" tip - the header shows who is online, as
+	// messengers do; a group, its count and how many of it are online.
+	(void) _tipOver;
 	if (_presence != nullptr)
 	{
 		SetSubtitle(_presence, _activity);
 		return;
 	}
-	std::string members;
-	for (size_t i = 0; group && i < h.members.size(); ++i)
+	if (!group || h.memberCount == 0)
 	{
-		members += (i ? ", " : "") + h.members[i];
+		SetSubtitle(L"", false);
+		return;
 	}
-	SetSubtitle(Str(members), false);
+	Localizer &loc = host.Localizer();
+	String^ text = loc.GetPlural(L"NumParticipantsPlural", h.memberCount);
+	if (_groupOnline > 0)
+	{
+		text += L", " + loc.Format(L"SupGroupOnline", _groupOnline.ToString());
+	}
+	SetSubtitle(text, false);
 }
 
 void ChatPage::SetSubtitle(String^ text, bool activity)
@@ -539,7 +548,11 @@ void ChatPage::OnPresence(const sup::wire::Presence &p)
 		_activity = false;
 		if (group)
 		{
-			_presence = nullptr;  // a group's subtitle is its members
+			_presence = nullptr;  // a group's subtitle is its count and who is online
+			if (p.online >= 0)
+			{
+				_groupOnline = p.online;
+			}
 		}
 		else if (p.state == "available")
 		{
@@ -797,6 +810,36 @@ void ChatPage::ShowBar()
 		}
 	});
 	bar->SecondaryCommands->Append(select);
+}
+
+// The header's picture: the chat's 64x64 one, or WhatsApp's default for its kind.
+void ChatPage::ShowAvatar()
+{
+	const sup::data::ChatHeader &h = AppHost::Current().Messages().Header();
+	String^ uri = !h.avatarPath.empty() ? Sup::Controls::LocalUri(h.avatarPath) : nullptr;
+	if (uri == _avatarUri && ChatAvatar->Source != nullptr)
+	{
+		return;
+	}
+	_avatarUri = uri;
+	if (uri == nullptr)
+	{
+		auto fallback = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		fallback->UriSource = ref new Uri(h.kind == sup::data::ChatKind::Group ? L"ms-appx:///Assets/Wa/default-group-icon.png"
+			: L"ms-appx:///Assets/Wa/default-contact-icon.png");
+		ChatAvatar->Source = fallback;
+		return;
+	}
+	WeakReference weak(this);
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	Sup::Controls::DecodePicture(uri, static_cast<int>(51.2 * scale + 0.5), [weak, uri](Windows::UI::Xaml::Media::ImageSource^ image)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && image != nullptr && self->_avatarUri == uri)
+		{
+			self->ChatAvatar->Source = image;
+		}
+	});
 }
 
 // 2.16's TopBanner tap and the menu's "info": the person's or the group's page.

@@ -101,6 +101,7 @@ namespace Sup
 			void SetAttach(bool on);  // off closes the emoji keyboard too
 			void SetEmoji(bool on);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
+			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnKeyboard(bool shown, double height);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
@@ -122,6 +123,8 @@ namespace Sup
 			Windows::UI::Xaml::Controls::AppBarButton^ _copySelected;
 			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;
 			bool _tipOver;                   // the 2.5 s "tap for info" passed
+			int _groupOnline;                // a group's members online, as Presence last said
+			Platform::String^ _avatarUri;    // the header's picture as asked for
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording
 			Windows::UI::Xaml::DispatcherTimer^ _tipTimer;

@@ -147,6 +147,7 @@ struct ChatHeader
     bool avatarKnown = false;
     std::vector<std::string> members;  // a group's, without us: names (or numbers) by name, at most 8
     bool member = true;         // false: a group whose known members lack us (we cannot write)
+    int memberCount = 0;        // a group's, us too (the header's "N participants")
 };
 
 // The info pages (plan U4): a person, and a group with its members (Sup's groupInfo).

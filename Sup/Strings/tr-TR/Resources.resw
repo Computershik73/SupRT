@@ -415,8 +415,10 @@
     <value>Wi-Fi, hücresel, dolaşım</value>
   </data>
   <data name="BGDataDisabled" xml:space="preserve">
-    <value>Arka plan verilerini sınırladığınız için telefonunuz yeni mesaj uyarılarını alamayacak.
-
+    <value>Arka plan verilerini sınırladığınız için telefonunuz yeni mesaj uyarılarını alamayacak.
+
+
+
 Lütfen {0}'yı Ayarlar'dan kapatın.</value>
   </data>
   <data name="BGDataDisabledArg" xml:space="preserve">
@@ -426,8 +428,10 @@ Lütfen {0}'yı Ayarlar'dan kapatın.</value>
     <value>"sınır ayarla"</value>
   </data>
   <data name="BGDataDisabledRemoveLimit" xml:space="preserve">
-    <value>Akıllı Veri'de hücresel veri sınırı belirlediğiniz için telefonunuz yeni mesaj uyarılarını alamayacak.
-
+    <value>Akıllı Veri'de hücresel veri sınırı belirlediğiniz için telefonunuz yeni mesaj uyarılarını alamayacak.
+
+
+
 Lütfen Akıllı Veri ayarlarında {0}'ya dokunun ve sınır türünü {1} olarak ayarlayın.</value>
   </data>
   <data name="BGDataDisabledRemoveLimitArg1" xml:space="preserve">
@@ -437,8 +441,10 @@ Lütfen Akıllı Veri ayarlarında {0}'ya dokunun ve sınır türünü {1} olara
     <value>Arka plan verileri sınırlandı</value>
   </data>
   <data name="BGDataDisabledWithDataSense" xml:space="preserve">
-    <value>Data Sense'te arka plan verilerini sınırladığınız için telefonunuz yeni mesaj uyarılarını alamayacak.
-
+    <value>Data Sense'te arka plan verilerini sınırladığınız için telefonunuz yeni mesaj uyarılarını alamayacak.
+
+
+
 Lütfen Data Sense'te {0}'yı  kapatın.</value>
   </data>
   <data name="BGDataDisabledWithDataSenseArg" xml:space="preserve">
@@ -532,8 +538,10 @@ Lütfen Data Sense'te {0}'yı  kapatın.</value>
     <value>Engellenen kişiler</value>
   </data>
   <data name="BlockedRegistration" xml:space="preserve">
-    <value>
- {0} 
+    <value>
+
+ {0} 
+
  telefon numaranızın WhatsApp kullanımı yasaklandı. Yardım için destekle iletişime geçin.</value>
   </data>
   <data name="BlogPostTitle" xml:space="preserve">
@@ -576,7 +584,8 @@ Lütfen Data Sense'te {0}'yı  kapatın.</value>
     <value>Aynı anda birden çok kişiye mesaj göndermek için toplu mesaj listelerini kullanın.</value>
   </data>
   <data name="BroadcastWarning" xml:space="preserve">
-    <value>ÖNEMLİ:
+    <value>ÖNEMLİ:
+
 Sadece kişiler listesinde {0} kayıtlı olan alıcılar toplu mesajınızı alacaktır.</value>
   </data>
   <data name="BroadcastsLower" xml:space="preserve">
@@ -2071,12 +2080,18 @@ Sadece kişiler listesinde {0} kayıtlı olan alıcılar toplu mesajınızı ala
     <value>WhatsApp'ın medya indirebilmesi için telefonunuzda yeterli depolama alanı yok. Medya indirebilmek için 100 MB alan boşaltmanız gerekiyor.</value>
   </data>
   <data name="CriticalStorageSpace" xml:space="preserve">
-    <value>WhatsApp'ın yeni mesajları alabilmesi için telefonunuzda yeterli depolama alanı yok. WhatsApp'ı kullanabilmek için 100 MB alan boşaltmanız gerekiyor. Bunun için:
-
-• Kullanmadığınız uygulamaları silin
-
-• Film rulonuzdan büyük boyutlu videoları silin 
-
+    <value>WhatsApp'ın yeni mesajları alabilmesi için telefonunuzda yeterli depolama alanı yok. WhatsApp'ı kullanabilmek için 100 MB alan boşaltmanız gerekiyor. Bunun için:
+
+
+
+• Kullanmadığınız uygulamaları silin
+
+
+
+• Film rulonuzdan büyük boyutlu videoları silin 
+
+
+
 • Ayarlar &gt; Akıllı Depolama'dan depolamanızı yönetin</value>
   </data>
   <data name="CriticalStorageSpaceTitle" xml:space="preserve">
@@ -2464,8 +2479,10 @@ Sadece kişiler listesinde {0} kayıtlı olan alıcılar toplu mesajınızı ala
     <value>HATA: bu gruba gönderilemez, katılımcı değilsiniz</value>
   </data>
   <data name="ErrorReadingContacts" xml:space="preserve">
-    <value>Kişi listesi okunurken hata: {0}
-
+    <value>Kişi listesi okunurken hata: {0}
+
+
+
  Bu büyük olasılıkla WP7 işletim sisteminin bilinen bir sorunu olan kişi bilgileri yükleme hatasından kaynaklanmaktadır. Lütfen telefon rehberinizde doğum günü 29 Şubat olan kişileri kontrol edin ve tarihe bir yıl ekleyin veya bu kişiyi kaldırın.</value>
   </data>
   <data name="ErrorSendingCode" xml:space="preserve">
@@ -2622,19 +2639,29 @@ Sadece kişiler listesinde {0} kayıtlı olan alıcılar toplu mesajınızı ala
     <value>&lt;a&gt;Facebook Şirketleri Birlikte Nasıl Çalışır?&lt;/a&gt; WhatsApp, bir &lt;a&gt;Facebook Şirketidir&lt;/a&gt;. WhatsApp altyapı, teknoloji ve WhatsApp hizmetlerini sunmamıza ve geliştirmemize yardımcı olan sistemler gibi hizmetler almak ve WhatsApp ve Facebook Şirketlerini güvende ve emniyette tutmak için diğer Facebook Şirketleriyle birlikte çalışır ve bilgileri bu şirketlerle paylaşır. Facebook Şirketlerinden hizmet aldığımızda, bu şirketlerle paylaştığımız bilgiler WhatsApp'ın yönergelerimize uygun şekilde çalışmasını sağlamak için kullanılır. Bu şirketlerle birlikte çalışmak şunları yapmamıza imkan tanır:</value>
   </data>
   <data name="GdprTosScreen2BodyPart4" xml:space="preserve">
-    <value>Tüm dünyada hızlı ve güvenilir yollarla mesajlaşmanız ve arama yapmanız ve hizmetlerimizin ve özelliklerimizin nasıl çalıştığını anlamanız için hizmetler sunmak.
-
-Spam içerikli hesapları kaldırarak ve kötü amaçlı faaliyetlerle mücadele ederek WhatsApp'ta ve Facebook Şirketi Ürünlerinde emniyeti ve güvenliği sağlamak. 
-
-WhatsApp deneyiminiz ile Facebook Şirketi Ürünleri arasında bağlantı kurmak. Örneğin, Facebook'taki bir gönderiyi WhatsApp sohbetinizde paylaşabilirsiniz. 
-
+    <value>Tüm dünyada hızlı ve güvenilir yollarla mesajlaşmanız ve arama yapmanız ve hizmetlerimizin ve özelliklerimizin nasıl çalıştığını anlamanız için hizmetler sunmak.
+
+
+
+Spam içerikli hesapları kaldırarak ve kötü amaçlı faaliyetlerle mücadele ederek WhatsApp'ta ve Facebook Şirketi Ürünlerinde emniyeti ve güvenliği sağlamak. 
+
+
+
+WhatsApp deneyiminiz ile Facebook Şirketi Ürünleri arasında bağlantı kurmak. Örneğin, Facebook'taki bir gönderiyi WhatsApp sohbetinizde paylaşabilirsiniz. 
+
+
+
 İşletmelerle WhatsApp üzerinden iletişim kurmanızı sağlamak. Örneğin, bir işletmenin Facebook sayfasını ziyaret ettiğinizde işletmeyle kolayca WhatsApp sohbeti açmanızı sağlayan bir düğme görebilirsiniz.</value>
   </data>
   <data name="GdprTosScreen2BodyPart5" xml:space="preserve">
-    <value>Mesajlarınız, fotoğraflarınız ve hesap bilgileriniz dahil olmak üzere WhatsApp'ta paylaştığınız hiçbir şey, paylaşmayı seçmediğiniz sürece başkalarının görebileceği şekilde Facebook'ta veya diğer uygulamalarımızda paylaşılmaz. Aynı şekilde, bu uygulamalarda paylaştığınız hiçbir şey siz paylaşmayı seçmediğiniz sürece başkalarının görebileceği şekilde WhatsApp'ta paylaşılmaz. 
-
-Facebook, Facebook ürün deneyimlerinizi geliştirmek veya Facebook'ta size daha alakalı reklam deneyimleri sunmak için WhatsApp hesap bilgilerinizi kullanmaz. WhatsApp'ın Facebook Şirketleriyle nasıl çalıştığı hakkında &lt;a&gt;daha fazla bilgi alın.&lt;/a&gt; 
-
+    <value>Mesajlarınız, fotoğraflarınız ve hesap bilgileriniz dahil olmak üzere WhatsApp'ta paylaştığınız hiçbir şey, paylaşmayı seçmediğiniz sürece başkalarının görebileceği şekilde Facebook'ta veya diğer uygulamalarımızda paylaşılmaz. Aynı şekilde, bu uygulamalarda paylaştığınız hiçbir şey siz paylaşmayı seçmediğiniz sürece başkalarının görebileceği şekilde WhatsApp'ta paylaşılmaz. 
+
+
+
+Facebook, Facebook ürün deneyimlerinizi geliştirmek veya Facebook'ta size daha alakalı reklam deneyimleri sunmak için WhatsApp hesap bilgilerinizi kullanmaz. WhatsApp'ın Facebook Şirketleriyle nasıl çalıştığı hakkında &lt;a&gt;daha fazla bilgi alın.&lt;/a&gt; 
+
+
+
 WhatsApp ve kullandığınız diğer Facebook Şirketi Ürünleriyle ilgili deneyiminizi geliştirmenin yeni yollarını bulmak için sürekli olarak çalışıyoruz. Sunduğumuz yeni deneyimler ve bilgileri nasıl kullandığımız konusunda sizi bilgilendirmeye devam edeceğiz.</value>
   </data>
   <data name="GdprTosScreen2BodyPart6" xml:space="preserve">
@@ -3211,12 +3238,18 @@ WhatsApp ve kullandığınız diğer Facebook Şirketi Ürünleriyle ilgili dene
     <value>Telefonunuzun depolama alanı azalıyor. İndirmeye devam edilsin mi?</value>
   </data>
   <data name="LowStorageSpace" xml:space="preserve">
-    <value>Telefonunuzun depolama alanı azalıyor. WhatsApp'ın düzgün olarak çalışmaya devam edebilmesi için 100 MB alan boşaltmanız gerekiyor. Bunun için:
-
-• Kullanmadığınız uygulamaları silin
-
-• Film rulonuzdan büyük boyutlu videoları silin
-
+    <value>Telefonunuzun depolama alanı azalıyor. WhatsApp'ın düzgün olarak çalışmaya devam edebilmesi için 100 MB alan boşaltmanız gerekiyor. Bunun için:
+
+
+
+• Kullanmadığınız uygulamaları silin
+
+
+
+• Film rulonuzdan büyük boyutlu videoları silin
+
+
+
 • Ayarlar &gt; Akıllı Depolama'dan depolamanızı yönetin</value>
   </data>
   <data name="LowStorageSpaceTitle" xml:space="preserve">
@@ -3517,7 +3550,8 @@ WhatsApp ve kullandığınız diğer Facebook Şirketi Ürünleriyle ilgili dene
     <value>Bu bir Facebook kişisidir. WhatsApp Facebook kişilerinin detaylarına erişemez. Bu numarayı WhatsApp ile kullanmak için telefonunuzda kişilere ekleyin.</value>
   </data>
   <data name="NoFriends" xml:space="preserve">
-    <value>Üzgünüz, ama kişilerinizden hiçbiri WhatsApp'ı kullanmıyor.
+    <value>Üzgünüz, ama kişilerinizden hiçbiri WhatsApp'ı kullanmıyor.
+
 Tüm'den kişi ismine dokunarak indirme sayfamızı kişilerinize gönderebilirsiniz.</value>
   </data>
   <data name="NoInvitees" xml:space="preserve">
@@ -4901,10 +4935,14 @@ Tüm'den kişi ismine dokunarak indirme sayfamızı kişilerinize gönderebilirs
     <value>Doğrulamak için dokun</value>
   </data>
   <data name="TellFriendBodyLong" xml:space="preserve">
-    <value>Selam, 
-
-WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullandığım hızlı, basit ve güvenli bir uygulama.
-
+    <value>Selam, 
+
+
+
+WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullandığım hızlı, basit ve güvenli bir uygulama.
+
+
+
 {0} adresinden ücretsiz indir</value>
   </data>
   <data name="TellFriendBodyShort" xml:space="preserve">
@@ -6010,5 +6048,8 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   </data>
   <data name="SupBgRemoveConfirm" xml:space="preserve">
     <value>Arka plan hizmeti kaldırılsın mı? Bildirimler yalnızca Sup açıkken gelir.</value>
+  </data>
+  <data name="SupGroupOnline" xml:space="preserve">
+    <value>{0} çevrimiçi</value>
   </data>
 </root>

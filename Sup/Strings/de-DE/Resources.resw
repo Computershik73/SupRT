@@ -415,8 +415,10 @@
     <value>WLAN, mobiles Netz, Roaming</value>
   </data>
   <data name="BGDataDisabled" xml:space="preserve">
-    <value>Du hast die Datennutzung im Hintergrund in Datenoptimierung eingeschränkt, was dein Telefon daran hindert, Benachrichtigungen über neue Nachrichten zu empfangen.
-
+    <value>Du hast die Datennutzung im Hintergrund in Datenoptimierung eingeschränkt, was dein Telefon daran hindert, Benachrichtigungen über neue Nachrichten zu empfangen.
+
+
+
 Bitte deaktiviere {0} in den Einstellungen.</value>
   </data>
   <data name="BGDataDisabledArg" xml:space="preserve">
@@ -426,8 +428,10 @@ Bitte deaktiviere {0} in den Einstellungen.</value>
     <value>"Limit festlegen"</value>
   </data>
   <data name="BGDataDisabledRemoveLimit" xml:space="preserve">
-    <value>Du hast in den Datenoptimierung-Einstellungen ein Datenlimit gesetzt, was dein Telefon daran hindert, Benachrichtigungen zu empfangen, wenn du neue Nachrichten erhältst.
-
+    <value>Du hast in den Datenoptimierung-Einstellungen ein Datenlimit gesetzt, was dein Telefon daran hindert, Benachrichtigungen zu empfangen, wenn du neue Nachrichten erhältst.
+
+
+
 Bitte tippe {0} in Datenoptimierung und setzte es auf {1}.</value>
   </data>
   <data name="BGDataDisabledRemoveLimitArg1" xml:space="preserve">
@@ -437,8 +441,10 @@ Bitte tippe {0} in Datenoptimierung und setzte es auf {1}.</value>
     <value>Hintergrunddaten sind eingeschränkt</value>
   </data>
   <data name="BGDataDisabledWithDataSense" xml:space="preserve">
-    <value>Du hast die Datennutzung im Hintergrund in Datenoptimierung eingeschränkt, was dein Telefon daran hindert, Benachrichtigungen über neue Nachrichten zu empfangen.
-
+    <value>Du hast die Datennutzung im Hintergrund in Datenoptimierung eingeschränkt, was dein Telefon daran hindert, Benachrichtigungen über neue Nachrichten zu empfangen.
+
+
+
 Bitte deaktiviere {0} in Datenoptimierung.</value>
   </data>
   <data name="BGDataDisabledWithDataSenseArg" xml:space="preserve">
@@ -574,7 +580,8 @@ Bitte deaktiviere {0} in Datenoptimierung.</value>
     <value>Nutze Broadcast-Listen, um mehreren Empfängern gleichzeitig zu schreiben.</value>
   </data>
   <data name="BroadcastWarning" xml:space="preserve">
-    <value>WICHTIG:
+    <value>WICHTIG:
+
 Nur Kontakte mit {0} in ihrer Kontaktliste werden deine Broadcast-Nachrichten empfangen.</value>
   </data>
   <data name="BroadcastsLower" xml:space="preserve">
@@ -2069,12 +2076,18 @@ Nur Kontakte mit {0} in ihrer Kontaktliste werden deine Broadcast-Nachrichten em
     <value>Es ist nicht genug freier Speicherplatz auf deinem Telefon vorhanden, damit WhatsApp Medien herunterladen kann. Schaffe bitte 100 MB freien Platz, um Medien herunterzuladen.</value>
   </data>
   <data name="CriticalStorageSpace" xml:space="preserve">
-    <value>Es ist nicht genug freier Speicherplatz auf deinem Telefon vorhanden, damit WhatsApp Nachrichten empfangen kann. Um WhatsApp verwenden zu können, schaffe 100 MB Platz, indem du:
-
-• Apps löschst, die du nicht mehr verwendest
-
-• Große Videos aus deinen eigenen Aufnahmen löschst
-
+    <value>Es ist nicht genug freier Speicherplatz auf deinem Telefon vorhanden, damit WhatsApp Nachrichten empfangen kann. Um WhatsApp verwenden zu können, schaffe 100 MB Platz, indem du:
+
+
+
+• Apps löschst, die du nicht mehr verwendest
+
+
+
+• Große Videos aus deinen eigenen Aufnahmen löschst
+
+
+
 • Deinen Speicherplatz verwaltest unter Einstellungen &gt; Speicheroptimierung</value>
   </data>
   <data name="CriticalStorageSpaceTitle" xml:space="preserve">
@@ -2462,8 +2475,10 @@ Nur Kontakte mit {0} in ihrer Kontaktliste werden deine Broadcast-Nachrichten em
     <value>FEHLER: kann nicht an diese Gruppe senden, kein Teilnehmer der Gruppe</value>
   </data>
   <data name="ErrorReadingContacts" xml:space="preserve">
-    <value>Lesen der Kontaktliste fehlgeschlagen: {0}
-
+    <value>Lesen der Kontaktliste fehlgeschlagen: {0}
+
+
+
 Dies liegt warscheinlich an einem bekannten Fehler des WP7-Betriebssystems, der beim Laden von auf dem Gerät gespeicherten Kontakten auftritt.  Bitte prüfe, ob ein auf deinem Gerät gespeicherter Kontakt am 29. Februar Geburtstag hat. Ändere das Geburtsjahr oder lösche den entsprechenden Kontakt.</value>
   </data>
   <data name="ErrorSendingCode" xml:space="preserve">
@@ -2620,19 +2635,29 @@ Dies liegt warscheinlich an einem bekannten Fehler des WP7-Betriebssystems, der 
     <value>&lt;a&gt;Wie die Facebook-Unternehmen zusammenarbeiten.&lt;/a&gt; WhatsApp gehört zu den &lt;a&gt;Facebook-Unternehmen&lt;/a&gt;. WhatsApp arbeitet mit anderen Facebook-Unternehmen zusammen und teilt Informationen mit ihnen, um von ihnen erbrachte Leistungen und zur Verfügung gestellte Dienste zu nutzen wie Infrastruktur, Technologie und Systeme, die uns dabei helfen, WhatsApp zur Verfügung zu stellen und zu verbessern sowie WhatsApp und die Facebook-Unternehmen sicher zu schützen. Wenn wir Leistungen anderer Facebook-Unternehmen in Anspruch nehmen, werden die mit ihnen geteilten Informationen dazu verwendet, WhatsApp im Einklang mit unseren Anweisungen zu unterstützen. Diese Zusammenarbeit ermöglicht uns:</value>
   </data>
   <data name="GdprTosScreen2BodyPart4" xml:space="preserve">
-    <value>weltweit schnelles und zuverlässiges Messaging und Telefonate zur Verfügung zu stellen und uns Einblick zu verschaffen, wie unsere Dienste und Funktionen funktionieren.
-
-Die Sicherheit und deinen Schutz über WhatsApp und alle Produkte der Facebook-Unternehmen hinweg zu gewährleisten, indem wir Spam-Konten entfernen und missbräuchliche Aktivitäten unterbinden.
-
-Dein WhatsApp Erlebnis mit den anderen Produkten der Facebook-Unternehmen zu vernetzen. So könntest du zum Beispiel einen Link zu einem Beitrag auf Facebook über einen Chat auf WhatsApp teilen.
-
+    <value>weltweit schnelles und zuverlässiges Messaging und Telefonate zur Verfügung zu stellen und uns Einblick zu verschaffen, wie unsere Dienste und Funktionen funktionieren.
+
+
+
+Die Sicherheit und deinen Schutz über WhatsApp und alle Produkte der Facebook-Unternehmen hinweg zu gewährleisten, indem wir Spam-Konten entfernen und missbräuchliche Aktivitäten unterbinden.
+
+
+
+Dein WhatsApp Erlebnis mit den anderen Produkten der Facebook-Unternehmen zu vernetzen. So könntest du zum Beispiel einen Link zu einem Beitrag auf Facebook über einen Chat auf WhatsApp teilen.
+
+
+
 Dich in die Lage zu versetzen, über WhatsApp mit Unternehmen zu kommunizieren. Wenn du zum Beispiel die Facebook-Seite eines Unternehmens besuchst, kannst du einen Button sehen, mit dem du ganz einfach einen WhatsApp Chat mit diesem Unternehmen beginnen kannst.</value>
   </data>
   <data name="GdprTosScreen2BodyPart5" xml:space="preserve">
-    <value>Nichts von dem, was du über WhatsApp teilst, einschließlich deiner Nachrichten, Fotos und Account-Informationen, wird über Facebook oder irgendeine andere Anwendung aus unserer App-Familie sichtbar für andere geteilt, und nichts von dem, was du in diesen Apps veröffentlichst, wird sichtbar für andere über WhatsApp geteilt, es sei denn, du selbst wählst die Option, dies zu tun.
-
-Derzeit benutzt Facebook deine WhatsApp Account-Infos nicht zur Verbesserung der Produkterlebnisse auf Facebook oder um dir auf Facebook für dich interessantere Werbung anzuzeigen. &lt;a&gt;Mehr erfahren&lt;/a&gt;, wie WhatsApp mit den Facebook-Unternehmen zusammenarbeitet.
-
+    <value>Nichts von dem, was du über WhatsApp teilst, einschließlich deiner Nachrichten, Fotos und Account-Informationen, wird über Facebook oder irgendeine andere Anwendung aus unserer App-Familie sichtbar für andere geteilt, und nichts von dem, was du in diesen Apps veröffentlichst, wird sichtbar für andere über WhatsApp geteilt, es sei denn, du selbst wählst die Option, dies zu tun.
+
+
+
+Derzeit benutzt Facebook deine WhatsApp Account-Infos nicht zur Verbesserung der Produkterlebnisse auf Facebook oder um dir auf Facebook für dich interessantere Werbung anzuzeigen. &lt;a&gt;Mehr erfahren&lt;/a&gt;, wie WhatsApp mit den Facebook-Unternehmen zusammenarbeitet.
+
+
+
 Wir arbeiten stets an neuen Wegen zur Verbesserung deines Benutzererlebnisses bei WhatsApp und den anderen Produkten der Facebook-Unternehmen, die du benutzt. Wir werden dich über neue Erlebnisse, die wir anbieten, sowie unsere Informationspraxis auf dem Laufenden halten.</value>
   </data>
   <data name="GdprTosScreen2BodyPart6" xml:space="preserve">
@@ -3209,12 +3234,18 @@ Wir arbeiten stets an neuen Wegen zur Verbesserung deines Benutzererlebnisses be
     <value>Deinem Telefon geht der Speicherplatz aus. Den Download fortsetzen?</value>
   </data>
   <data name="LowStorageSpace" xml:space="preserve">
-    <value>Deinem Telefon geht der Speicherplatz aus. Damit WhatsApp weiterhin funktionieren kann, schaffe 100 MB freien Speicherplatz, indem du:
-
-• Apps löschst, die du nicht mehr verwendest
-
-• Große Videos aus Eigene Aufnahmen löschst
-
+    <value>Deinem Telefon geht der Speicherplatz aus. Damit WhatsApp weiterhin funktionieren kann, schaffe 100 MB freien Speicherplatz, indem du:
+
+
+
+• Apps löschst, die du nicht mehr verwendest
+
+
+
+• Große Videos aus Eigene Aufnahmen löschst
+
+
+
 • Deinen Speicherplatz verwaltest unter Einstellungen &gt; Speicheroptimierung.</value>
   </data>
   <data name="LowStorageSpaceTitle" xml:space="preserve">
@@ -3515,7 +3546,8 @@ Wir arbeiten stets an neuen Wegen zur Verbesserung deines Benutzererlebnisses be
     <value>Dies ist ein Facebook-Kontakt. WhatsApp hat keinen Zugriff auf die Details von Facebook-Kontakten. Um diese Nummer in WhatsApp zu verwenden, musst du sie deinen Telefonkontakten hinzufügen.</value>
   </data>
   <data name="NoFriends" xml:space="preserve">
-    <value>Entschuldige, aber keine deiner Kontakte verwendet WhatsApp.
+    <value>Entschuldige, aber keine deiner Kontakte verwendet WhatsApp.
+
 Tippe auf den Kontaktnamen in Alle, um unsere Download-Info an einige deiner Freunde zu senden.</value>
   </data>
   <data name="NoInvitees" xml:space="preserve">
@@ -4899,10 +4931,14 @@ Tippe auf den Kontaktnamen in Alle, um unsere Download-Info an einige deiner Fre
     <value>Tippe zum Bestätigen</value>
   </data>
   <data name="TellFriendBodyLong" xml:space="preserve">
-    <value>Hallo,
-
-WhatsApp Messenger ist eine schnelle, einfache und sichere App, mit der ich chatte und Leute anrufe, die mir wichtig sind.
-
+    <value>Hallo,
+
+
+
+WhatsApp Messenger ist eine schnelle, einfache und sichere App, mit der ich chatte und Leute anrufe, die mir wichtig sind.
+
+
+
 Hol sie dir gratis bei {0}</value>
   </data>
   <data name="TellFriendBodyShort" xml:space="preserve">
@@ -6008,5 +6044,8 @@ Hol sie dir gratis bei {0}</value>
   </data>
   <data name="SupBgRemoveConfirm" xml:space="preserve">
     <value>Hintergrunddienst entfernen? Mitteilungen kommen dann nur, solange Sup geöffnet ist.</value>
+  </data>
+  <data name="SupGroupOnline" xml:space="preserve">
+    <value>{0} online</value>
   </data>
 </root>

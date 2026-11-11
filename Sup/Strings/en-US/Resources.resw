@@ -6009,4 +6009,7 @@ Get it for free at {0}</value>
   <data name="SupBgRemoveConfirm" xml:space="preserve">
     <value>Remove the background service? Notifications will come only while Sup is open.</value>
   </data>
+  <data name="SupGroupOnline" xml:space="preserve">
+    <value>{0} online</value>
+  </data>
 </root>

@@ -566,6 +566,7 @@ TEST(ChatHeader, GroupMembersAndMe)
     EXPECT_EQ(h.members[0], "+79001234567");
     EXPECT_EQ(h.members[1], "Anna");
     EXPECT_TRUE(h.member);
+    EXPECT_EQ(h.memberCount, 3);
 
     // State.me is our device's JID (creds.me.id); members are stored without the device.
     ASSERT_TRUE(data::readChatHeader(conn.db, "g@g.us", "me:29@s.whatsapp.net", &h, &error)) << error;
