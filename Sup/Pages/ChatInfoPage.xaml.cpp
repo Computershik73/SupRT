@@ -132,23 +132,11 @@ ChatInfoPage::ChatInfoPage()
 		HeroName->Text = g_morph.name;
 		HeroSub->Text = L" ";
 		Hero->Opacity = 0;  // until it stands at the header's places (Loaded)
-		// An empty bar stands where the chat's stood until the flight is over
-		// (ShowBar): a bar going resizes the page under the flight.
-		Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
 		if (under != nullptr && g_morph.page.Width > 0)
 		{
 			Backdrop->Source = under;
 			Backdrop->Width = g_morph.page.Width;
-			const Rect patches[] = { _from, _fromTitle };
-			Windows::UI::Xaml::Shapes::Rectangle^ patch[] = { PatchPicture, PatchTitle };
-			for (int i = 0; i < 2; ++i)
-			{
-				Canvas::SetLeft(patch[i], patches[i].X);
-				Canvas::SetTop(patch[i], patches[i].Y);
-				patch[i]->Width = patches[i].Width;
-				patch[i]->Height = patches[i].Height;
-			}
 			Under->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		}
 		WeakReference weak(this);
@@ -158,6 +146,20 @@ ChatInfoPage::ChatInfoPage()
 			if (self != nullptr)
 			{
 				self->UpdateLayout();
+				// The patches, in the picture's own coordinates: a page's picture is
+				// its content's, which starts under the status bar as Root does -
+				// not at the window's top, where _from is measured from (placed by
+				// the window they stood a status bar too low, off the two).
+				const Rect root = InWindow(self->Root);
+				const Rect spots[] = { self->_from, self->_fromTitle };
+				Windows::UI::Xaml::Shapes::Rectangle^ patch[] = { self->PatchPicture, self->PatchTitle };
+				for (int i = 0; i < 2; ++i)
+				{
+					Canvas::SetLeft(patch[i], spots[i].X - root.X);
+					Canvas::SetTop(patch[i], spots[i].Y - root.Y);
+					patch[i]->Width = spots[i].Width;
+					patch[i]->Height = spots[i].Height;
+				}
 				self->MeasureFlight();
 				self->Pose(true);
 				self->Hero->Opacity = 1;
@@ -225,10 +227,6 @@ void ChatInfoPage::PlayMorph(bool back)
 			: Windows::UI::Xaml::Visibility::Collapsed;
 		MeasureFlight();  // the page may have scrolled a little since
 	}
-	// Back, the bar comes first (the chat page has one) and the flight after it,
-	// for the same reason it stays through the flight in.
-	const bool barComes = back && Bar->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
-	Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	const int fly = back ? 350 : 450;
 	const double place = back ? 2.5 : 5, size = back ? 5 : 2.5;  // the eases' exponents
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
@@ -250,12 +248,6 @@ void ChatInfoPage::PlayMorph(bool back)
 		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
 	}
 	add(Under, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320, 5);
-	if (barComes)
-	{
-		TimeSpan wait;
-		wait.Duration = 250 * 10000LL;
-		board->BeginTime = wait;
-	}
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
 	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250, 5);
 	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
@@ -289,8 +281,6 @@ void ChatInfoPage::PlayMorph(bool back)
 			self->HeroShade->Opacity = 1;
 			self->HeroSub->Opacity = 1;
 			self->Under->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-			self->Under->Opacity = 0;  // where the flight back starts from, should it wait for the bar
-			self->ShowBar();           // the stand-in bar goes, unless it is the group's own
 			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 				Application::Current->Resources->Lookup(L"WaChromeBrush"));
 			self->ShowHero();  // the full picture, if it came meanwhile
@@ -693,7 +683,7 @@ void ChatInfoPage::ShowBar()
 {
 	const bool group = _model != nullptr && _model->IsGroup();
 	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
-	Bar->Visibility = Shown(member || _morphing);  // in flight a bar stands in for the chat's
+	Bar->Visibility = Shown(member);
 	if (!member || Bar->PrimaryCommands->Size > 0)
 	{
 		return;

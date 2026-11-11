@@ -22,9 +22,9 @@
 // header's picture and name leave the chat page (its picture, App::Seamless,
 // has them patched over with the page's black) and fly to their places in the
 // hero, growing on the
-// way, the rest fades in; Back flies the same way home. A bar stands at the
-// bottom all through the flight (empty, in for the chat's; coming first on
-// the way back): a bar coming or going resizes the page. The page's first
+// way, the rest fades in; Back flies the same way home. The chat's bar
+// just goes, as under the call screen: the chat's picture keeps its shape
+// (an empty bar standing in for it showed as empty frames). The page's first
 // frame is the chat page's picture with the two standing where they stood,
 // and the flight begins only when the page's arrival is done.
 //
