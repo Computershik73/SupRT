@@ -71,8 +71,16 @@ SDK = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"
 DEPLOY = os.path.join(SDK, "AppDeploy", "AppDeployCmd.exe")
 MSBUILD = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"),
                        "MSBuild", "12.0", "Bin", "MSBuild.exe")
-PACKAGE = os.path.join(ROOT, "AppPackages", "Sup", "Sup_0.1.0.0_Win32_Debug_Test",
-                       "Sup_0.1.0.0_Win32_Debug.appx")
+
+
+def package_path():
+    """The .appx `build` makes: its name carries the manifest's version."""
+    with open(os.path.join(ROOT, "Sup", "Package.appxmanifest"), encoding="utf-8") as f:
+        version = re.search(r'<Identity\s[^>]*\sVersion="([0-9.]+)"', f.read()).group(1)
+    return os.path.join(ROOT, "AppPackages", "Sup", "Sup_%s_Win32_Debug_Test" % version,
+                        "Sup_%s_Win32_Debug.appx" % version)
+
+
 # The skinless WVGA window, when no child window looks like the screen.
 FALLBACK_OFFSET = (26, 78, 480, 800)
 
@@ -659,7 +667,7 @@ def main(argv=None):
 
     add("build", cmd_build, help="Sup.sln Win32 Debug, a plain .appx")
     p = add("deploy", cmd_deploy, help="fresh install with the saved sign-in, launched")
-    p.add_argument("--package", default=PACKAGE)
+    p.add_argument("--package", default=package_path())
     p.add_argument("--clean", action="store_true", help="without the saved sign-in")
     p.add_argument("--no-launch", action="store_true", help="with --clean")
     add("launch", cmd_launch)
