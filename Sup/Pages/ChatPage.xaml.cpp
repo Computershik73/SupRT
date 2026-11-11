@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
+#include "App.xaml.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
@@ -134,7 +135,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _groupOnline(0), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _groupOnline(0), _revealPages(0), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
@@ -246,6 +247,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_activity = false;
 	_tipOver = false;
 	_groupOnline = 0;
+	_revealPages = 0;
 	_avatarUri = nullptr;
 	ChatAvatar->Source = nullptr;
 	_typingTimer->Stop();
@@ -295,6 +297,7 @@ void ChatPage::Attach()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			self->ShowHeader();
+			self->RevealWanted();
 		}
 	});
 	_presenceSubscription = host.Client().SubscribePresence([weak](const sup::wire::Presence &p)
@@ -840,6 +843,43 @@ void ChatPage::ShowAvatar()
 			self->ChatAvatar->Source = image;
 		}
 	});
+}
+
+namespace
+{
+	int64_t s_wanted = 0;  // ShowMessage's message, until it is shown; UI thread only
+	const int kRevealPages = 30;
+}
+
+void ChatPage::ShowMessage(String^ jid, int64_t msgId)
+{
+	s_wanted = msgId;
+	App::ShowChat(jid);
+}
+
+void ChatPage::RevealWanted()
+{
+	if (s_wanted == 0)
+	{
+		return;
+	}
+	ViewModels::MessageModel &model = AppHost::Current().Messages();
+	if (MessageItem^ item = model.Find(s_wanted))
+	{
+		s_wanted = 0;
+		Messages->Reveal(item);
+		return;
+	}
+	if (model.IsLoading())
+	{
+		return;  // the next change comes when this page is in
+	}
+	if (++_revealPages > kRevealPages)
+	{
+		s_wanted = 0;  // not found so far back: give up
+		return;
+	}
+	model.LoadOlder();
 }
 
 // 2.16's TopBanner tap and the menu's "info": the person's or the group's page.

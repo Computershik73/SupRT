@@ -102,7 +102,11 @@ void MediaCell::Show()
 	const bool audio = item != nullptr && item->IsAudio;
 	_video->Visibility = video ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	_audio->Visibility = audio ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	const bool thumb = item != nullptr && !audio && !item->Thumb().empty();
+	// A photo on the phone is drawn from its file, as the bubbles draw it: the
+	// core's preview is empty for one we sent (no raw message) or one without
+	// an embedded preview, and the cell stayed blank.
+	const bool file = item != nullptr && !audio && !video && item->Downloaded() && !item->Row().path.empty();
+	const bool thumb = item != nullptr && !audio && (file || !item->Thumb().empty());
 	_photo->Visibility = item != nullptr && !audio && !thumb ? Windows::UI::Xaml::Visibility::Visible
 		: Windows::UI::Xaml::Visibility::Collapsed;
 	if (item == nullptr || audio)
@@ -133,12 +137,21 @@ void MediaCell::Show()
 	}
 	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
 	WeakReference weak(this);
-	DecodeJpeg(item->Thumb(), static_cast<int>(std::ceil(kCell * scale)), [weak, generation](ImageSource^ image)
+	auto shown = [weak, generation](ImageSource^ image)
 	{
 		MediaCell^ self = weak.Resolve<MediaCell>();
 		if (self != nullptr && self->_generation == generation)
 		{
 			self->_picture->Source = image;
 		}
-	});
+	};
+	String^ uri = file ? LocalUri(item->Row().path) : nullptr;
+	if (uri != nullptr)
+	{
+		DecodePicture(uri, static_cast<int>(std::ceil(kCell * scale)), shown);
+	}
+	else
+	{
+		DecodeJpeg(item->Thumb(), static_cast<int>(std::ceil(kCell * scale)), shown);
+	}
 }

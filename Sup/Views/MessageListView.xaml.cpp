@@ -213,6 +213,38 @@ void MessageListView::ScrollToBottom()
 	}
 }
 
+void MessageListView::Reveal(MessageItem^ item)
+{
+	List->ScrollIntoView(item, ScrollIntoViewAlignment::Default);
+	// The container exists once the list has laid out after the scroll.
+	WeakReference weak(this);
+	Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, ref new Windows::UI::Core::DispatchedHandler([weak, item]()
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		FrameworkElement^ bubble = self != nullptr ? self->BubbleOf(item) : nullptr;
+		if (bubble == nullptr)
+		{
+			return;
+		}
+		auto flash = ref new Windows::UI::Xaml::Media::Animation::DoubleAnimationUsingKeyFrames();
+		const double keys[][2] = { { 0, 1 }, { 150, 0.35 }, { 450, 1 }, { 750, 0.35 }, { 1500, 1 } };
+		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+		{
+			auto key = ref new Windows::UI::Xaml::Media::Animation::LinearDoubleKeyFrame();
+			Windows::Foundation::TimeSpan at;
+			at.Duration = static_cast<int64_t>(keys[i][0]) * 10000;
+			key->KeyTime = Windows::UI::Xaml::Media::Animation::KeyTimeHelper::FromTimeSpan(at);
+			key->Value = keys[i][1];
+			flash->KeyFrames->Append(key);
+		}
+		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+		Windows::UI::Xaml::Media::Animation::Storyboard::SetTarget(flash, bubble);
+		Windows::UI::Xaml::Media::Animation::Storyboard::SetTargetProperty(flash, L"Opacity");
+		board->Children->Append(flash);
+		board->Begin();
+	}));
+}
+
 FrameworkElement^ MessageListView::BubbleOf(MessageItem^ item)
 {
 	auto container = dynamic_cast<ListViewItem^>(List->ContainerFromItem(item));

@@ -72,6 +72,10 @@ namespace Sup
 			ChatPage();
 
 		internal:
+			// A chat with one of its messages in sight and lit (the info page's
+			// media tab: an audio there opens here; the user plays it). Older
+			// pages load until it is in, 30 at most.
+			static void ShowMessage(Platform::String^ jid, int64_t msgId);
 			// The chat jid over the main page, its title flying in from rowName,
 			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
 			// the fade.
@@ -101,6 +105,7 @@ namespace Sup
 			void SetAttach(bool on);  // off closes the emoji keyboard too
 			void SetEmoji(bool on);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
+			void RevealWanted();  // the message ShowMessage asked for, once it is in the window
 			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnKeyboard(bool shown, double height);
@@ -124,6 +129,7 @@ namespace Sup
 			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;
 			bool _tipOver;                   // the 2.5 s "tap for info" passed
 			int _groupOnline;                // a group's members online, as Presence last said
+			int _revealPages;                // older pages loaded looking for s_wanted
 			Platform::String^ _avatarUri;    // the header's picture as asked for
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording

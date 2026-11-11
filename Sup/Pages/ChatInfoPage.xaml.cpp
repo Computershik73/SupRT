@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "App.xaml.h"
+#include "Pages\ChatPage.xaml.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Data\phonematch.h"
 #include "Data\utf.h"
@@ -92,6 +93,11 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	MediaView->Opened = [](MediaItem^ item)
 	{
 		MediaActions::Open(item->Row());
+	};
+	String^ chat = Str(_jid);
+	MediaView->AudioOpened = [chat](MediaItem^ item)
+	{
+		ChatPage::ShowMessage(chat, item->Id());
 	};
 	_model->Open(_jid);
 	MediaView->Open(Str(_jid));

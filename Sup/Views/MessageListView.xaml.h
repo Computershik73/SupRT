@@ -44,6 +44,9 @@ namespace Sup
 			std::function<void(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ bubble)> Held;
 			// The newest message to the bottom (after sending).
 			void ScrollToBottom();
+			// The item in sight, its bubble lit 1.5 s (a message found elsewhere:
+			// the media tab's audio).
+			void Reveal(ViewModels::MessageItem^ item);
 			// The list's item container's bubble for an item, or nullptr.
 			Windows::UI::Xaml::FrameworkElement^ BubbleOf(ViewModels::MessageItem^ item);
 			// Messages selected with check boxes (on) or not (off: the selection goes).

@@ -87,14 +87,11 @@ void MediaTabView::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 	}
 	if (item->IsAudio)
 	{
-		// No player of Sup's own (as the chat's bubbles): the phone's, once it is here.
-		if (item->Downloaded() || item->Row().fromMe)
+		// Played in its chat, as the bubbles play it (Services/VoicePlayer): the
+		// phone's app knows no Opus and sent the user to the Store.
+		if (AudioOpened)
 		{
-			MediaActions::Open(item->Row());
-		}
-		else
-		{
-			_model->Download(item);
+			AudioOpened(item);
 		}
 		return;
 	}

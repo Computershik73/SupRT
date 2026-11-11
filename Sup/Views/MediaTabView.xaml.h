@@ -36,6 +36,8 @@ namespace Sup
 			void Close();
 			// A photo or a video was tapped.
 			std::function<void(ViewModels::MediaItem^)> Opened;
+			// An audio or a voice note was tapped: the page shows it in its chat.
+			std::function<void(ViewModels::MediaItem^)> AudioOpened;
 
 		private:
 			void OnItemClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
