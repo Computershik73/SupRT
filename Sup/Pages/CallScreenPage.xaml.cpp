@@ -59,7 +59,7 @@ namespace
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
-	  _videoMode(false), _barsShown(true),
+	  _videoMode(false), _arrived(false), _leaving(false), _barsShown(true),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -132,6 +132,7 @@ CallScreenPage::CallScreenPage()
 			return;
 		}
 		self->_attached = true;
+		self->Arrive();
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
 			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
@@ -363,6 +364,46 @@ namespace
 	}
 }
 
+// The picture part falls from above and the buttons rise from below onto the
+// seam, and bounce off each other a little - the 8.1 lock screen let go half
+// way, smaller. Each time the page comes (it is not cached: back from the chat too).
+void CallScreenPage::Arrive()
+{
+	if (_arrived)
+	{
+		return;
+	}
+	_arrived = true;
+	double h = Root->ActualHeight;
+	if (h <= 0)
+	{
+		h = Window::Current->Bounds.Height;
+	}
+	using namespace Windows::UI::Xaml::Media::Animation;
+	auto board = ref new Storyboard();
+	auto fall = [board, h](DependencyObject^ target, double from)
+	{
+		auto a = ref new DoubleAnimation();
+		a->From = from;
+		a->To = 0.0;
+		TimeSpan t;
+		t.Duration = 7000000;  // 0.7 s
+		a->Duration = DurationHelper::FromTimeSpan(t);
+		auto bounce = ref new BounceEase();
+		bounce->EasingMode = EasingMode::EaseOut;
+		bounce->Bounces = 2;
+		bounce->Bounciness = 5;  // high: each bounce a fifth of the last, small ones
+		a->EasingFunction = bounce;
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, L"Y");
+		board->Children->Append(a);
+	};
+	fall(TopMove, -h);
+	fall(BottomMove, h);
+	board->Completed += ref new EventHandler<Object^>([board](Object^, Object^) { board->Stop(); });
+	board->Begin();
+}
+
 void CallScreenPage::SetVideoMode(bool on)
 {
 	if (on == _videoMode)
@@ -529,6 +570,41 @@ void CallScreenPage::Leave()
 				Frame->BackStack->RemoveAt(i);
 			}
 		}
+		return;
+	}
+	// The two parts slide apart out of the screen, then the page goes.
+	if (!_videoMode && !_leaving)
+	{
+		_leaving = true;
+		double h = Root->ActualHeight;
+		if (h <= 0)
+		{
+			h = Window::Current->Bounds.Height;
+		}
+		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+		Animate(board, TopMove, L"Y", -h, 400);
+		Animate(board, BottomMove, L"Y", h, 400);
+		WeakReference weak(this);
+		board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
+		{
+			if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+			{
+				self->GoAway();
+			}
+		});
+		board->Begin();
+		return;
+	}
+	if (!_leaving)
+	{
+		GoAway();
+	}
+}
+
+void CallScreenPage::GoAway()
+{
+	if (Frame == nullptr || Frame->Content != this)
+	{
 		return;
 	}
 	if (Frame->CanGoBack)

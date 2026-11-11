@@ -64,6 +64,8 @@ namespace Sup
 			void LoadPeer(const std::string &jid);
 			void Ring(bool on);
 			void Leave();
+			void Arrive();
+			void GoAway();  // the frame back (or to the main page)
 			void SetToggle(Windows::UI::Xaml::Controls::Grid^ face, bool on);
 
 			int _callSub;
@@ -76,6 +78,8 @@ namespace Sup
 			bool _speaker;
 			bool _muted;
 			bool _videoMode;
+			bool _arrived;    // the parts fell in once
+			bool _leaving;    // they are sliding out
 			bool _barsShown;
 			Windows::UI::Xaml::DispatcherTimer^ _barsTimer;  // the bars go after 4 s without a tap
 			Windows::Media::Core::MediaStreamSource^ _remoteSource;  // the one set on RemoteVideo

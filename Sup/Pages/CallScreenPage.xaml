@@ -36,15 +36,8 @@
          themselves after 4 s. When neither sends video any more, it all plays
          back. The parts move by their RenderTransforms: the layout under them
          never changes, so nothing is measured anew in the middle of it. -->
-    <Page.Transitions>
-        <TransitionCollection>
-            <NavigationThemeTransition>
-                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                    <SlideNavigationTransitionInfo/>
-                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
-            </NavigationThemeTransition>
-        </TransitionCollection>
-    </Page.Transitions>
+    <!-- No frame transition: the two parts fall in and slide out themselves
+         (CallScreenPage::Arrive / Leave). -->
     <Page.Resources>
         <Style x:Key="CallButton" TargetType="Button">
             <Setter Property="Margin" Value="0"/>
