@@ -361,6 +361,18 @@ TEST(Emoji, KeycapsTakeTheFontsPrivateCodes)
     EXPECT_EQ(emojiFontText(L"7"), L"7");
 }
 
+TEST(Emoji, PreviousCharacterTakesWholeSequences)
+{
+    // "ab" + family (8 units) + flag (4) + surrogate pair
+    const std::wstring s = L"ab\xD83D\xDC68\x200D\xD83D\xDC69\x200D\xD83D\xDC67\xD83C\xDDF7\xD83C\xDDFA\xD83D\xDE00";
+    EXPECT_EQ(previousCharacter(s, s.size()), 14u);  // the grinning face, both halves
+    EXPECT_EQ(previousCharacter(s, 14), 10u);         // the flag pair
+    EXPECT_EQ(previousCharacter(s, 10), 2u);          // the family
+    EXPECT_EQ(previousCharacter(s, 2), 1u);
+    EXPECT_EQ(previousCharacter(s, 0), 0u);
+    EXPECT_EQ(previousCharacter(s, 5), 2u);           // inside the family: from its start
+}
+
 TEST(Emoji, TextStyleStaysText)
 {
     const std::wstring plain = L"\xA9 \x2642 1 \x2764";  // © ♂ 1 ❤

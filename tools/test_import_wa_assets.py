@@ -33,6 +33,7 @@ class ImportWaAssets(unittest.TestCase):
             "Images/assets/hd/dark/title-msg.png": b"hd-title",
             "Images/search.png": b"search",
             "Sounds/incoming.wav": b"RIFF-ring",
+            "emoji_picker_model.json": b"[]",
         })
         self.xap218 = self.zip("218.xap", {
             "Images/assets/dark/inline-pin.png": b"pin",
@@ -109,6 +110,13 @@ class ImportWaAssets(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(self.files(), ["incoming.wav"])
         self.assertEqual(self.read("incoming.wav"), b"RIFF-ring")
+
+    def test_json_copied_verbatim_as_content(self):
+        code, out, _ = self.run_list(["216:emoji_picker_model.json emoji_picker_model"], items=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.read("emoji_picker_model.json"), b"[]")
+        self.assertIn('<None Include="Assets\Wa\emoji_picker_model.json"><DeploymentContent>true</DeploymentContent></None>',
+                      out.splitlines())
 
     def test_wav_item_is_deployed_none(self):
         code, out, _ = self.run_list(["216:Sounds/incoming.wav incoming"], items=True)

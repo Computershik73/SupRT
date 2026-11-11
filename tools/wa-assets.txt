@@ -83,3 +83,14 @@
 216:Sounds/voice_note_start.wav voice_note_start
 216:Sounds/voice_note_stop.wav voice_note_stop
 216:Sounds/voice_note_error.wav voice_note_error
+216:emoji_picker_model.json emoji_picker_model
+216:assets/dark/emoji-recent.png emoji-recent
+216:assets/dark/emoji-people.png emoji-people
+216:assets/dark/emoji-nature.png emoji-nature
+216:assets/dark/emoji-activity.png emoji-activity
+216:assets/dark/emoji-food.png emoji-food
+216:assets/dark/emoji-travel.png emoji-travel
+216:assets/dark/emoji-objects.png emoji-objects
+216:assets/dark/emoji-symbols.png emoji-symbols
+216:assets/dark/emoji-flags.png emoji-flags
+216:assets/dark/emoji-delete.png emoji-delete

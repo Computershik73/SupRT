@@ -57,6 +57,7 @@
 #include "Pages\ChatPage.g.h"
 #include "Views\AttachPanel.xaml.h"
 #include "Views\ChatInputPanel.xaml.h"
+#include "Views\EmojiPanel.xaml.h"
 #include "Views\MessageListView.xaml.h"
 #include "wire\protocol.h"
 
@@ -97,7 +98,8 @@ namespace Sup
 			void OpenChat(Platform::String^ jid);
 			void Send();
 			void UpdateSend();
-			void SetAttach(bool on);
+			void SetAttach(bool on);  // off closes the emoji keyboard too
+			void SetEmoji(bool on);
 			void OnKeyboard(bool shown, double height);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
 
@@ -109,6 +111,9 @@ namespace Sup
 			Windows::UI::Xaml::Controls::AppBarButton^ _send;
 			Windows::UI::Xaml::Controls::AppBarButton^ _attach;
 			Views::AttachPanel^ _attachPanel;  // nullptr until first opened
+			Windows::UI::Xaml::Controls::AppBarButton^ _emoji;
+			Views::EmojiPanel^ _emojiPanel;    // nullptr until first opened
+			bool _emojiShown;                  // it has the attach panel's room
 			Windows::Foundation::EventRegistrationToken _showingToken;
 			Windows::Foundation::EventRegistrationToken _hidingToken;
 			Windows::UI::Xaml::Controls::AppBarButton^ _forwardSelected;  // the select-mode bar's

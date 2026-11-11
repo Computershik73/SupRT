@@ -38,6 +38,11 @@ std::vector<TextPiece> splitEmoji(const std::wstring &text);
 // 1..3 when the text is that many emoji and nothing else but spaces; else 0.
 int largeEmojiCount(const std::wstring &text);
 
+// Where the character before `end` begins: the whole emoji sequence (a flag,
+// a family, a keycap) when one ends there, else one code point - what the
+// emoji keyboard's delete key takes away.
+size_t previousCharacter(const std::wstring &text, size_t end);
+
 // An emoji piece as the packaged font draws it: each keycap (base, U+FE0F
 // or not, U+20E3) becomes its private code U+E100 + "0123456789#*".index.
 // The font keeps no 0-9 # *: its glyphs for them were empty, and a text that

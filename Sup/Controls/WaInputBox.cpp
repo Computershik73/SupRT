@@ -4,6 +4,9 @@
 
 #include "pch.h"
 #include "Controls\WaInputBox.h"
+#include "Data\emoji.h"
+
+#include <algorithm>
 
 using namespace Sup::Controls;
 
@@ -69,6 +72,46 @@ void WaInputBox::SetText(String^ text)
 		_text->Text = text;
 		_text->SelectionStart = text->Length();  // the caret after it, as the draft was left
 	}
+}
+
+void WaInputBox::Insert(String^ text)
+{
+	if (_text == nullptr)
+	{
+		return;
+	}
+	const std::wstring now(_text->Text->Data(), _text->Text->Length());
+	const size_t at = (std::min)(static_cast<size_t>(_text->SelectionStart), now.size());
+	const size_t length = (std::min)(static_cast<size_t>(_text->SelectionLength), now.size() - at);
+	const std::wstring next = now.substr(0, at) + std::wstring(text->Data(), text->Length()) + now.substr(at + length);
+	_text->Text = ref new String(next.c_str(), static_cast<unsigned>(next.size()));
+	_text->SelectionStart = static_cast<int>(at + text->Length());
+}
+
+void WaInputBox::Backspace()
+{
+	if (_text == nullptr)
+	{
+		return;
+	}
+	const std::wstring now(_text->Text->Data(), _text->Text->Length());
+	size_t end = (std::min)(static_cast<size_t>(_text->SelectionStart), now.size());
+	size_t start = end;
+	if (_text->SelectionLength > 0)
+	{
+		end = (std::min)(start + static_cast<size_t>(_text->SelectionLength), now.size());
+	}
+	else if (end > 0)
+	{
+		start = sup::data::previousCharacter(now, end);
+	}
+	if (start == end)
+	{
+		return;
+	}
+	const std::wstring next = now.substr(0, start) + now.substr(end);
+	_text->Text = ref new String(next.c_str(), static_cast<unsigned>(next.size()));
+	_text->SelectionStart = static_cast<int>(start);
 }
 
 void WaInputBox::FocusText()

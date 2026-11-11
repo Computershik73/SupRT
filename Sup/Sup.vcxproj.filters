@@ -184,6 +184,7 @@
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Views\EmojiPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\VoiceRecorder.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\VoicePlayer.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\ProfilePage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -224,6 +225,7 @@
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\EmojiPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ProfilePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
@@ -286,6 +288,16 @@
     <Image Include="Assets\Wa\inline-solid-error.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\location.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-blue.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-recent.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-people.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-nature.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-activity.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-food.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-travel.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-objects.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-symbols.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-flags.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-delete.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-red.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-subtle.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-white.scale-240.png"><Filter>Assets\Wa</Filter></Image>
@@ -321,6 +333,7 @@
     <None Include="WindowsPhoneReservedAppInfo.xml" />
     <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
     <None Include="Assets\Wa\end_call.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\emoji_picker_model.json"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\voice_note_error.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\voice_note_start.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\voice_note_stop.wav"><Filter>Assets\Wa</Filter></None>
@@ -446,6 +459,7 @@
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Views\EmojiPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\VoiceRecorder.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\VoicePlayer.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\ProfilePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

@@ -18,6 +18,8 @@ The list (tools/wa-assets.txt) has one "<source> <name>" per line:
   218:<path>                  - Images/<path> of 2.18
   216:Sounds/<file>.wav       - a sound at the XAP's root, copied as it is (MRT
                                 qualifies pictures only): the call screen's tones
+  216:<file>.json             - data at the XAP's root, copied as it is: the
+                                emoji keyboard's list (emoji_picker_model.json)
 A source without its hd file is an error, and then nothing is written.
 
     python -I tools/import-wa-assets.py --xap216 whatsapp.xap --xap218 WhatsApp_v2_18_370_0.xap \
@@ -37,8 +39,9 @@ def plan(line, xaps):
     source, name = line
     version, _, path = source.partition(":")
     names = set(xaps[version].namelist())
-    if path.endswith(".wav"):
-        return [(path, name + ".wav")] if path in names else None
+    ext = os.path.splitext(path)[1]
+    if ext in (".wav", ".json"):
+        return [(path, name + ext)] if path in names else None
     if version == "216" and path.startswith("assets/"):
         rest = path[len("assets/"):]
         member = "Images/assets/hd/" + rest
@@ -82,7 +85,7 @@ def run(argv):
 
     if args.items:
         for out in sorted(out for _, _, out in jobs):
-            if out.endswith(".wav"):  # packaged as the project packages its font
+            if out.endswith((".wav", ".json")):  # packaged as the project packages its font
                 print('<None Include="Assets\\Wa\\%s"><DeploymentContent>true</DeploymentContent></None>' % out)
             else:
                 print('<Image Include="Assets\\Wa\\%s" />' % out)

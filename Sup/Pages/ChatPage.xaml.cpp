@@ -132,7 +132,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
 
 ChatPage::ChatPage()
 	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
-	  _languageSubscription(0)
+	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -679,8 +679,8 @@ void ChatPage::ShowBar()
 		bar->PrimaryCommands->Append(_deleteSelected);
 		return;
 	}
-	// The default bar: send, attach (keyboard while the panel is open), emoji
-	// (WhatsApp's keyboard is U5; the phone's has an emoji key: off).
+	// The default bar: send, attach, emoji (WhatsApp's keyboard, Views/EmojiPanel)
+	// - attach and emoji show the keyboard's button while their panel is open.
 	_send = BarButton(L"sendmsg.png", loc.GetLower(L"Send"));
 	_send->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -708,8 +708,25 @@ void ChatPage::ShowBar()
 			self->SetAttach(true);
 		}
 	});
-	AppBarButton^ emoji = BarButton(L"emoji.png", loc.GetLower(L"Emoji"));
-	emoji->IsEnabled = false;
+	_emoji = BarButton(_emojiShown ? L"keyboard.png" : L"emoji.png", loc.GetLower(L"Emoji"));
+	_emoji->IsEnabled = !_readOnly;
+	_emoji->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (self->_emojiShown)
+		{
+			self->SetEmoji(false);
+			self->Input->FocusText();  // the keyboard button: the keyboard back
+		}
+		else
+		{
+			self->SetEmoji(true);
+		}
+	});
 	bar->PrimaryCommands->Append(_send);
 	bar->PrimaryCommands->Append(_attach);
 	// 2.16's call button, third (InitDefaultAppBar: Buttons.Insert(2, callButton)),
@@ -730,7 +747,7 @@ void ChatPage::ShowBar()
 		});
 		bar->PrimaryCommands->Append(call);
 	}
-	bar->PrimaryCommands->Append(emoji);
+	bar->PrimaryCommands->Append(_emoji);
 	UpdateSend();
 	// A video call (2.18's VideoCall_Click), first in the menu: 2.18 put both
 	// call buttons in its title, and the bar has no fifth place.
@@ -948,6 +965,14 @@ void ChatPage::Send()
 
 void ChatPage::SetAttach(bool on)
 {
+	if (_emojiShown)
+	{
+		SetEmoji(false);
+		if (!on)
+		{
+			return;
+		}
+	}
 	if (on == Input->AttachShown())
 	{
 		return;
@@ -971,6 +996,7 @@ void ChatPage::SetAttach(bool on)
 			};
 			Input->AttachPanelHost()->Children->Append(_attachPanel);
 		}
+		_attachPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		// Never less than its two rows of tiles: 0.4 of a WVGA page cut the second.
 		_attachPanel->Measure(Size(static_cast<float>(ActualWidth), (std::numeric_limits<float>::infinity)()));
 		Input->ShowAttach((std::max)(_keyboard > 0 ? _keyboard : ActualHeight * 0.4,
@@ -986,6 +1012,63 @@ void ChatPage::SetAttach(bool on)
 		auto icon = ref new BitmapIcon();
 		icon->UriSource = ref new Uri(on ? L"ms-appx:///Assets/Wa/keyboard.png" : L"ms-appx:///Assets/Wa/attachment.png");
 		_attach->Icon = icon;
+	}
+}
+
+// WhatsApp 2.16's emoji keyboard in the attach panel's room: the same height,
+// the phone's keyboard gone; its bar button shows the keyboard meanwhile.
+void ChatPage::SetEmoji(bool on)
+{
+	if (on == _emojiShown)
+	{
+		return;
+	}
+	if (on)
+	{
+		if (Input->AttachShown())
+		{
+			SetAttach(false);
+		}
+		if (_emojiPanel == nullptr)
+		{
+			_emojiPanel = ref new Views::EmojiPanel();
+			WeakReference weak(this);
+			_emojiPanel->Picked = [weak](String^ emoji)
+			{
+				if (ChatPage^ self = weak.Resolve<ChatPage>())
+				{
+					self->Input->Insert(emoji);
+				}
+			};
+			_emojiPanel->Deleted = [weak]()
+			{
+				if (ChatPage^ self = weak.Resolve<ChatPage>())
+				{
+					self->Input->Backspace();
+				}
+			};
+			Input->AttachPanelHost()->Children->Append(_emojiPanel);
+		}
+		if (_attachPanel != nullptr)
+		{
+			_attachPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+		_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		_emojiShown = true;
+		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4);
+		Focus(Windows::UI::Xaml::FocusState::Programmatic);
+	}
+	else
+	{
+		_emojiShown = false;
+		_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		Input->ShowAttach(0);
+	}
+	if (_emoji != nullptr)
+	{
+		auto icon = ref new BitmapIcon();
+		icon->UriSource = ref new Uri(on ? L"ms-appx:///Assets/Wa/keyboard.png" : L"ms-appx:///Assets/Wa/emoji.png");
+		_emoji->Icon = icon;
 	}
 }
 

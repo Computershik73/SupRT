@@ -21,6 +21,7 @@ namespace
 	const wchar_t *const kFirstSync = L"setup.firstSync";
 	const wchar_t *const kBackground = L"daemon.background";
 	const wchar_t *const kCallsSeen = L"calls.seen";
+	const wchar_t *const kRecentEmoji = L"emoji.recent";
 
 	bool Flag(Windows::Foundation::Collections::IPropertySet^ values, const wchar_t *key)
 	{
@@ -136,4 +137,15 @@ bool Settings::SetupDone() const
 void Settings::SetSetupDone(bool done)
 {
 	_values->Insert(ref new String(kSetupDone), PropertyValue::CreateBoolean(done));
+}
+
+String^ Settings::RecentEmoji() const
+{
+	String^ k = ref new String(kRecentEmoji);
+	return _values->HasKey(k) ? safe_cast<String^>(_values->Lookup(k)) : L"";
+}
+
+void Settings::SetRecentEmoji(String^ lines)
+{
+	_values->Insert(ref new String(kRecentEmoji), lines);
 }

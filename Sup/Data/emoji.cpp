@@ -167,6 +167,26 @@ std::vector<TextPiece> splitEmoji(const std::wstring &text)
     return pieces;
 }
 
+size_t previousCharacter(const std::wstring &text, size_t end)
+{
+    size_t last = 0;
+    for (size_t i = 0; i < end;)
+    {
+        size_t next = emojiAt(text, i);
+        if (next == i)
+        {
+            size_t len;
+            at(text, i, &len);
+            next = i + len;
+        }
+        if (next > end)
+            return i;  // end falls inside a sequence: from its start
+        last = i;
+        i = next;
+    }
+    return last;
+}
+
 std::wstring emojiFontText(const std::wstring &piece)
 {
     static const wchar_t kBases[] = L"0123456789#*";

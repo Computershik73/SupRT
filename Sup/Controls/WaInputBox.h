@@ -36,6 +36,10 @@ namespace Sup
 			// Focus to the text (the phone's keyboard comes up), or away from it to
 			// the page (the keyboard goes: WinRT 8.1 has no InputPane.TryHide).
 			void FocusText();
+			// The emoji keyboard's: text at the caret (over the selection), and
+			// the whole character before it away (Data/emoji previousCharacter).
+			void Insert(Platform::String^ text);
+			void Backspace();
 			std::function<void()> TextChanged;
 
 		protected:

@@ -38,6 +38,8 @@ namespace Sup
 			Platform::String^ Text() { return Box->Text(); }
 			void SetText(Platform::String^ text) { Box->SetText(text); }
 			void FocusText() { Box->FocusText(); }
+			void Insert(Platform::String^ text) { Box->Insert(text); }
+			void Backspace() { Box->Backspace(); }
 			std::function<void()> TextChanged;
 			// A voice note recorded and made Ogg/Opus: its file, to send.
 			std::function<void(const std::wstring &ogg)> VoiceReady;

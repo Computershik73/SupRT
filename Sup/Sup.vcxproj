@@ -287,6 +287,9 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\EmojiPanel.xaml.h">
+      <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\ProfilePage.xaml.h">
       <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
     </ClInclude>
@@ -388,6 +391,9 @@
     <Page Include="Pages\RecipientPickerPage.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Views\EmojiPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Pages\ProfilePage.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -462,6 +468,16 @@
     <Image Include="Assets\Wa\inline-solid-error.scale-240.png" />
     <Image Include="Assets\Wa\location.png" />
     <Image Include="Assets\Wa\mic-blue.png" />
+    <Image Include="Assets\Wa\emoji-recent.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-people.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-nature.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-activity.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-food.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-travel.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-objects.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-symbols.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-flags.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-delete.scale-240.png" />
     <Image Include="Assets\Wa\mic-red.scale-240.png" />
     <Image Include="Assets\Wa\mic-subtle.scale-240.png" />
     <Image Include="Assets\Wa\mic-white.scale-240.png" />
@@ -513,6 +529,9 @@
     <None Include="Controls\Noise.hlsl" />
     <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
     <None Include="Assets\Wa\end_call.wav">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Assets\Wa\emoji_picker_model.json">
       <DeploymentContent>true</DeploymentContent>
     </None>
     <None Include="Assets\Wa\voice_note_error.wav">
@@ -848,6 +867,9 @@
     <ClCompile Include="Services\VoicePlayer.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\EmojiPanel.xaml.cpp">
+      <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ProfilePage.xaml.cpp">
       <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
