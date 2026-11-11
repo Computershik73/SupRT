@@ -62,6 +62,7 @@
     <ClCompile Include="call\mediabridge.cpp" />
     <ClCompile Include="call\calls.cpp" />
     <ClCompile Include="chat\files.cpp" />
+    <ClCompile Include="chat\voicenote.cpp" />
     <ClCompile Include="chat\messenger.cpp" />
     <ClCompile Include="common\paths.cpp" />
     <ClCompile Include="common\db\db.cpp" />
@@ -88,6 +89,7 @@
     <ClInclude Include="call\mediabridge.h" />
     <ClInclude Include="call\calls.h" />
     <ClInclude Include="chat\files.h" />
+    <ClInclude Include="chat\voicenote.h" />
     <ClInclude Include="chat\messenger.h" />
     <ClInclude Include="common\paths.h" />
     <ClInclude Include="common\db\db.h" />

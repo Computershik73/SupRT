@@ -45,7 +45,7 @@
 extern "C" {
 #endif
 
-#define SUP_CORE_ABI_VERSION 2u  /* 2: the media channel */
+#define SUP_CORE_ABI_VERSION 3u  /* 2: the media channel; 3: voice notes */
 
 /* Explicit: on x86 MSVC and clang must agree, and the emulator is x86. */
 #define SUP_CALL __cdecl
@@ -102,6 +102,14 @@ SUP_API int SUP_CALL sup_core_media_post(sup_core *core, unsigned kind, const ch
                                          const unsigned char *data, unsigned len, unsigned arg);
 
 SUP_API void SUP_CALL sup_core_close(sup_core *core);
+
+/* Voice notes (SupCore/chat/voicenote.h), file to file: a WAV the app
+   recorded -> WhatsApp's Ogg/Opus, and a voice note -> a 16 kHz mono WAV the
+   app can play (WinRT 8.1 has no Opus). Synchronous and stateless: any thread
+   but the UI's, with or without a core open. SUP_OK; SUP_E_ARG; SUP_E_IO (a
+   file not read or not written); SUP_E_INTERNAL (not audio it knows). */
+SUP_API int SUP_CALL sup_voice_encode(const wchar_t *wav_path, const wchar_t *ogg_path);
+SUP_API int SUP_CALL sup_voice_decode(const wchar_t *ogg_path, const wchar_t *wav_path);
 
 #ifdef __cplusplus
 }

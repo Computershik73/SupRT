@@ -9,12 +9,14 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdio>
 #include <exception>
 #include <filesystem>
 #include <memory>
 #include <new>
 #include <string>
 
+#include "chat/voicenote.h"
 #include "host/corehost.h"
 #include "sup_core.h"
 
@@ -24,6 +26,42 @@ struct sup_core {
 
 namespace {
 std::atomic<bool> g_open(false);  // a core is open in this process
+
+bool readAll(const wchar_t *path, sup::voice::Bytes *out)
+{
+    FILE *f = ::_wfopen(path, L"rb");
+    if (!f) return false;
+    uint8_t buf[65536];
+    size_t n;
+    while ((n = std::fread(buf, 1, sizeof buf, f)) > 0) out->insert(out->end(), buf, buf + n);
+    const bool ok = !std::ferror(f);
+    std::fclose(f);
+    return ok;
+}
+
+bool writeAll(const wchar_t *path, const sup::voice::Bytes &data)
+{
+    FILE *f = ::_wfopen(path, L"wb");
+    if (!f) return false;
+    const bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
+    return std::fclose(f) == 0 && ok;
+}
+
+// Both voice exports: read, convert, write.
+int convertVoice(const wchar_t *from, const wchar_t *to,
+                 bool (*convert)(const sup::voice::Bytes &, sup::voice::Bytes *, std::string *))
+{
+    if (!from || !to) return SUP_E_ARG;
+    try {
+        sup::voice::Bytes in, out;
+        if (!readAll(from, &in)) return SUP_E_IO;
+        std::string error;
+        if (!convert(in, &out, &error)) return SUP_E_INTERNAL;
+        return writeAll(to, out) ? SUP_OK : SUP_E_IO;
+    } catch (...) {
+        return SUP_E_INTERNAL;
+    }
+}
 }
 
 extern "C" {
@@ -115,6 +153,16 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core)
     } catch (...) {
     }
     g_open = false;
+}
+
+SUP_API int SUP_CALL sup_voice_encode(const wchar_t *wav_path, const wchar_t *ogg_path)
+{
+    return convertVoice(wav_path, ogg_path, sup::voice::encode);
+}
+
+SUP_API int SUP_CALL sup_voice_decode(const wchar_t *ogg_path, const wchar_t *wav_path)
+{
+    return convertVoice(ogg_path, wav_path, sup::voice::decode);
 }
 
 }  // extern "C"

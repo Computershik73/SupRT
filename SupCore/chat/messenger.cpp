@@ -8,6 +8,7 @@
 
 #include "chat/files.h"
 #include "paths.h"
+#include "utils/audio.h"
 #include "utils/generics.h"
 #include "utils/http.h"
 #include "utils/image.h"
@@ -114,6 +115,7 @@ bool connectionError(const wa::WaError &e) { return e.statusCode == 428 || e.sta
 // What we tell WhatsApp a local file is (the receiving phone opens it by this).
 std::string mimeFor(const std::string &path, int type)
 {
+    if (type == int(db::MsgType::Voice)) return "audio/ogg; codecs=opus";  // WhatsApp's own voice notes
     std::string ext = path.substr(path.rfind('.') == std::string::npos ? path.size() : path.rfind('.') + 1);
     for (char &c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     static const std::pair<const char *, const char *> kTypes[] = {
@@ -355,7 +357,7 @@ void Messenger::sendMedia(const std::string &jid, const std::string &path, int t
     using db::MsgType;
     if (jid.empty() || path.empty()) return;
     if (type != int(MsgType::Image) && type != int(MsgType::Video) && type != int(MsgType::Audio) &&
-        type != int(MsgType::Document) && type != int(MsgType::Sticker))
+        type != int(MsgType::Voice) && type != int(MsgType::Document) && type != int(MsgType::Sticker))
         return;
     std::string me;
     if (std::shared_ptr<Socket> sock = socket_())
@@ -387,6 +389,14 @@ void Messenger::sendMedia(const std::string &jid, const std::string &path, int t
                 SUP_WARN("wa") << "cannot read" << path.c_str() << e.what();
                 return;
             }
+        }
+        // SupRT: a voice note recorded here (an Ogg/Opus from sup_voice_encode)
+        // shows its length and levels in its bubble before the server echoes it.
+        if (type == int(db::MsgType::Voice)) {
+            const wa::Bytes ogg = readFile(path);
+            if (std::optional<double> seconds = wa::utils::getAudioDuration(ogg)) rec.duration = int64_t(*seconds + 0.5);
+            if (std::optional<wa::Bytes> levels = wa::utils::getAudioWaveform(ogg))
+                rec.waveform.assign(levels->begin(), levels->end());
         }
         writer_.post([jid, id, type, caption, rec, path, ts](store::Txn &t) {
             store::insertOutgoingMedia(t, jid, id, type, caption, rec, path, ts);
@@ -443,7 +453,10 @@ void Messenger::sendMediaNow(const std::string &jid, const std::string &waId, in
         wa::utils::AnyMessageContent content;
         if (type == int(db::MsgType::Image)) content.image = in;
         else if (type == int(db::MsgType::Video)) content.video = in;
-        else if (type == int(db::MsgType::Audio)) content.audio = in;
+        else if (type == int(db::MsgType::Audio) || type == int(db::MsgType::Voice)) {
+            in.ptt = type == int(db::MsgType::Voice);  // baileys adds the seconds and the waveform
+            content.audio = in;
+        }
         else if (type == int(db::MsgType::Sticker)) content.sticker = in;
         else {
             in.fileName = paths::utf8(paths::fsPath(path).filename());
@@ -534,7 +547,7 @@ void Messenger::resendOutbox()
     {
         db::Stmt s = reader().prepare(
             "SELECT c.jid, m.wa_id, m.text, md.path, m.type, m.ts FROM messages m JOIN chats c ON c.id = m.chat"
-            " JOIN media md ON md.msg = m.id WHERE m.from_me = 1 AND m.status = 1 AND m.type IN (1, 2, 3, 5)"
+            " JOIN media md ON md.msg = m.id WHERE m.from_me = 1 AND m.status = 1 AND m.type IN (1, 2, 3, 4, 5)"
             " AND md.path IS NOT NULL ORDER BY m.ts LIMIT 50");
         while (s.step())
             media.push_back({std::string(s.text(0)), std::string(s.text(1)), std::string(s.text(2)),

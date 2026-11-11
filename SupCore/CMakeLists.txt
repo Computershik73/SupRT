@@ -113,6 +113,7 @@ add_library(supcore STATIC
   auth/authstore.cpp
   chat/files.cpp
   chat/messenger.cpp
+  chat/voicenote.cpp
   notify/alerts.cpp
   ops/lane.cpp
   ingest/ingest.cpp
@@ -134,7 +135,7 @@ add_library(supcore STATIC
 target_include_directories(supcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
 target_compile_definitions(supcore PUBLIC SUP_CORE_BUILD)
 target_compile_options(supcore PRIVATE -Wall -Wextra)
-target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3)
+target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3 PRIVATE opus)  # opus: chat/voicenote
 
 # ---- SupCore.dll
 add_library(SupCore SHARED api.cpp)

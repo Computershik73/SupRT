@@ -452,9 +452,16 @@ TEST(Abi, PostNeverCallsBack)
 
 // ---- the media channel (C ABI v2, voip spec §3.4)
 
-TEST(Abi, VersionIs2)
+TEST(Abi, VersionIs3)
 {
-    EXPECT_EQ(sup_core_abi(), 2u);
+    EXPECT_EQ(sup_core_abi(), 3u);
+}
+
+// The voice exports, file to file (the codec itself: tst_voicenote).
+TEST(Abi, VoiceExportsCheckTheirFiles)
+{
+    EXPECT_EQ(sup_voice_encode(nullptr, L"x.ogg"), SUP_E_ARG);
+    EXPECT_EQ(sup_voice_decode(L"no-such-file.ogg", L"x.wav"), SUP_E_IO);
 }
 
 // A v1 host's config ends before media: accepted, calls stay off.

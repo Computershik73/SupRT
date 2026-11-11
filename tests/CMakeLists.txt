@@ -115,6 +115,8 @@ core_test(tst_corehost tst_corehost.cpp ${SUP_ROOT}/SupCore/api.cpp)
 # The core's self-test, but its network checks (those run on the device).
 core_test(tst_selftest tst_selftest.cpp)
 core_test(tst_calls tst_calls.cpp)
+core_test(tst_voicenote tst_voicenote.cpp)
+target_link_libraries(tst_voicenote PRIVATE baileys::baileys-cpp)
 
 # The app's queries of sup.db, on a database the core made.
 core_test(tst_queries tst_queries.cpp)
