@@ -8,8 +8,9 @@
 // download, then play - VideoMessageViewModel), a transfer's bar along its
 // bottom (determinate when the core reports progress), a video's duration (its
 // size before the download) large at the bottom left; the caption under it, as
-// a text bubble's. Without a caption the footer lies on the picture, white
-// over a shade (ShouldUseFooterProtection), when there is a picture.
+// a text bubble's. 2.16 laid the footer on a captionless picture, white over
+// a shade (ShouldUseFooterProtection); SupRT's bubble puts it in a band
+// under the picture instead (MessageBubble), so the shade stays hidden.
 //
 // The picture is the downloaded photo itself, decoded at the shown width,
 // else the core's preview (PictureLoader). A tap opens it with the phone's

@@ -313,13 +313,14 @@ void MessageBubble::Show()
 	case MessageKind::Image:
 	case MessageKind::Video:
 		{
+			// SupRT: the time and the ticks in a band of their own under the
+			// picture (and its caption), never on it - 2.16 laid them on a
+			// shade over the photo, where they hid what was under them.
 			auto image = safe_cast<ImageMessageView^>(view);
-			image->Show(item, room);
-			if (image->FooterOnPicture())
-			{
-				_footer->Show(item, true);
-				footerMargin = Thickness(0, 0, 12, 12);
-			}
+			image->Show(item, Windows::Foundation::Size(0, 0));
+			footerMargin = Thickness(0, 0, 9.6, 4.8);
+			const Thickness m = _content->Margin;
+			_content->Margin = Thickness(m.Left, m.Top, m.Right, 4.8 + room.Height + 4.8);
 		}
 		break;
 	case MessageKind::Audio:

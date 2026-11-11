@@ -80,7 +80,9 @@ void ImageMessageView::Fill()
 
 	const bool shown = _loader->Load(_item, width, !video);
 	const bool caption = !_item->Text->IsEmpty();
-	_footerOnPicture = shown && !caption;
+	// The bubble puts its footer under the picture now (MessageBubble): no shade.
+	_footerOnPicture = false;
+	(void) shown;
 	_shade->Visibility = Shown(_footerOnPicture);
 
 	// The button: a photo's while it is not on the phone, a video's always
