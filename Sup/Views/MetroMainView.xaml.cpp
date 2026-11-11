@@ -6,6 +6,7 @@
 #include "Views\MetroMainView.xaml.h"
 #include "Controls\Motion.h"
 #include "Pages\RecipientPickerPage.xaml.h"
+#include "Pages\SearchPage.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -381,7 +382,17 @@ void MetroMainView::FillAppBar(int tab)
 	}
 	else
 	{
-		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
+		// 2.16's ChatSearchPage: chats by name, messages by their words.
+		AppBarButton^ search = BarButton(L"search.png", L"Search", true);
+		search->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::SearchPage::typeid);
+			}
+		});
+		bar->PrimaryCommands->Append(search);
 		// NewConvoButton_Click: a contact in the picker, then the chat with them.
 		AppBarButton^ add = BarButton(L"add.png", L"NewConvo", true);
 		add->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)

@@ -60,6 +60,15 @@ bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, 
 // The info pages (plan U4), Sup's groupInfo. A person: their contact row and
 // chat, if any (none: only jid set). A group: subject, picture, and every
 // known member with us marked.
+// The FTS5 query for what the user typed: each word a quoted prefix ("word"*),
+// all of them required; ё as е, as the core indexes it. "" for no word.
+std::string ftsQuery(const std::string &words);
+
+// Messages whose text has every word of `words` (as typed: Data/search makes
+// the FTS5 query), newest first, at most `limit`. Hidden and deleted ones not.
+bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vector<FoundMessage> *out,
+                    std::string *error);
+
 bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error);
 bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error);
 // The groups a person is in with us, latest first (their rows: readChats with these as hints).

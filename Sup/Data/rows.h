@@ -63,6 +63,19 @@ struct ChatRow
     CallResult callResult = CallResult::Missed;
 };
 
+// A message the search found (ChatSearchPage): its chat as the list names it.
+struct FoundMessage
+{
+    int64_t msgId = 0;
+    std::string jid;            // the chat's
+    std::string chatTitle;      // as ChatRow.title
+    ChatKind kind = ChatKind::User;
+    int64_t ts = 0;             // ms
+    std::string text;
+    bool fromMe = false;
+    std::string senderName;     // a group's author ("" ours; phoneTitle when unnamed)
+};
+
 struct ContactRow
 {
     int64_t id = 0;

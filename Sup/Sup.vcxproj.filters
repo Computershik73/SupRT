@@ -184,6 +184,7 @@
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ChatInfoPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Views\EmojiPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\VoiceRecorder.h"><Filter>Services</Filter></ClInclude>
@@ -226,6 +227,7 @@
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\SearchPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ChatInfoPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\EmojiPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ProfilePage.xaml"><Filter>Pages</Filter></Page>
@@ -461,6 +463,7 @@
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ChatInfoPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Views\EmojiPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\VoiceRecorder.cpp"><Filter>Services</Filter></ClCompile>

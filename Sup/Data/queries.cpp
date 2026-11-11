@@ -475,6 +475,81 @@ bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, 
     }
 }
 
+std::string ftsQuery(const std::string &words)
+{
+    std::string text = words;
+    // The core's trigger indexes the letter yo as ye (store/schema.cpp).
+    for (size_t at; (at = text.find("\xD1\x91")) != std::string::npos;)
+        text.replace(at, 2, "\xD0\xB5");
+    for (size_t at; (at = text.find("\xD0\x81")) != std::string::npos;)
+        text.replace(at, 2, "\xD0\x95");
+    std::string query, word;
+    for (size_t i = 0; i <= text.size(); ++i)
+    {
+        const char c = i < text.size() ? text[i] : ' ';
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+        {
+            if (!word.empty())
+                query += (query.empty() ? "\"" : " \"") + word + "\"*";
+            word.clear();
+        }
+        else
+        {
+            word += c == '"' ? "\"\"" : std::string(1, c);
+        }
+    }
+    return query;
+}
+
+bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vector<FoundMessage> *out,
+                    std::string *error)
+{
+    try
+    {
+        out->clear();
+        const std::string match = ftsQuery(words);
+        if (match.empty())
+            return true;
+        Snapshot snap(db);
+        Stmt s(db, "SELECT m.id, c.jid, c.kind,"
+                   " COALESCE(NULLIF(ct.name, ''), NULLIF(c.name, ''), NULLIF(ct.notify, ''), ''),"
+                   " m.ts, m.text, m.from_me, COALESCE(NULLIF(sn.name, ''), NULLIF(sn.notify, ''), ''), sn.jid"
+                   " FROM messages_fts f JOIN messages m ON m.id = f.rowid JOIN chats c ON c.id = m.chat"
+                   " LEFT JOIN contacts ct ON ct.jid = c.jid LEFT JOIN contacts sn ON sn.id = m.sender"
+                   " WHERE messages_fts MATCH ?1 AND m.flags & ?2 = 0 ORDER BY m.ts DESC LIMIT ?3");
+        s.bind(1, match);
+        s.bind(2, static_cast<int64_t>(kHidden | kRevoked));
+        s.bind(3, static_cast<int64_t>(limit));
+        while (s.step())
+        {
+            FoundMessage f;
+            f.msgId = s.i64(0);
+            f.jid = s.text(1);
+            f.kind = static_cast<ChatKind>(s.i64(2));
+            f.chatTitle = s.text(3);
+            if (f.chatTitle.empty())
+                f.chatTitle = phoneTitle(f.jid);
+            f.ts = s.i64(4);
+            f.text = s.text(5);
+            f.fromMe = s.i64(6) != 0;
+            if (f.kind == ChatKind::Group && !f.fromMe && !s.isNull(8))
+            {
+                f.senderName = s.text(7);
+                if (f.senderName.empty())
+                    f.senderName = phoneTitle(s.text(8));
+            }
+            out->push_back(f);
+        }
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        if (error)
+            *error = f.what;
+        return false;
+    }
+}
+
 bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error)
 {
     try

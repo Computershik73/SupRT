@@ -162,6 +162,45 @@ TEST(Queries, LastCall)
     EXPECT_EQ(c->callResult, data::CallResult::Cancelled);
 }
 
+TEST(Search, FtsQueryQuotesPrefixesAndFoldsYo)
+{
+    EXPECT_EQ(data::ftsQuery("  hello   wor "), "\"hello\"* \"wor\"*");
+    EXPECT_EQ(data::ftsQuery("say \"hi\""), "\"say\"* \"\"\"hi\"\"\"*");
+    EXPECT_EQ(data::ftsQuery("\xD0\x81\xD1\x91"), "\"\xD0\x95\xD0\xB5\"*");
+    EXPECT_EQ(data::ftsQuery(" "), "");
+}
+
+TEST(Search, FindsEveryWordNewestFirst)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name) VALUES (1, '1@s.whatsapp.net', 'Ann');"
+              "INSERT INTO chats (id, jid, kind, name) VALUES (1, 'g@g.us', 1, 'Team');"
+              "INSERT INTO chats (id, jid) VALUES (2, '1@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, from_me, sender, ts, type, text) VALUES"
+              " (10, 1, 'a', 0, 1, 1000, 0, 'Meeting tomorrow at noon'),"
+              " (11, 2, 'b', 1, NULL, 3000, 0, 'see you at the meeting'),"
+              " (12, 2, 'c', 0, NULL, 2000, 0, 'nothing here');"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, type, text, flags) VALUES"
+              " (13, 2, 'd', 0, 4000, 0, 'meeting deleted', 4);");
+    Conn conn(dir.file("sup.db"));
+    std::vector<data::FoundMessage> found;
+    std::string error;
+    ASSERT_TRUE(data::searchMessages(conn.db, "meet", 10, &found, &error)) << error;
+    ASSERT_EQ(found.size(), 2u);
+    EXPECT_EQ(found[0].msgId, 11);
+    EXPECT_EQ(found[0].chatTitle, "Ann");
+    EXPECT_TRUE(found[0].fromMe);
+    EXPECT_EQ(found[1].msgId, 10);
+    EXPECT_EQ(found[1].chatTitle, "Team");
+    EXPECT_EQ(found[1].senderName, "Ann");
+    ASSERT_TRUE(data::searchMessages(conn.db, "meeting noon", 10, &found, &error)) << error;
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_EQ(found[0].msgId, 10);
+    ASSERT_TRUE(data::searchMessages(conn.db, "", 10, &found, &error)) << error;
+    EXPECT_TRUE(found.empty());
+}
+
 TEST(Queries, TitleFallback)
 {
     TempDir dir;
