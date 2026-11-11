@@ -53,6 +53,7 @@ namespace
 		bool armed;
 		Rect picture, title;
 		Windows::UI::Xaml::Media::ImageSource^ image;
+		Platform::String^ subtitle;  // who is online, as the chat's header said
 	};
 	MorphFrom g_morph = { false };
 
@@ -83,9 +84,11 @@ namespace
 	}
 }
 
-void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Windows::UI::Xaml::Media::ImageSource^ image)
+void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Windows::UI::Xaml::Media::ImageSource^ image,
+	String^ subtitle)
 {
 	g_morph.armed = true;
+	g_morph.subtitle = subtitle;
 	g_morph.picture = InWindow(picture);
 	g_morph.title = InWindow(title);
 	g_morph.image = image;
@@ -105,7 +108,10 @@ ChatInfoPage::ChatInfoPage()
 		_fromTitle = g_morph.title;
 		Transitions = nullptr;
 		HeroPhoto->Source = g_morph.image;
-		Tabs->Opacity = 0;
+		_presence = g_morph.subtitle;
+		g_morph.subtitle = nullptr;
+		Details->Opacity = 0;
+		Created->Opacity = 0;
 		HeroShade->Opacity = 0;
 		HeroSub->Opacity = 0;
 		HeroBack->Background = nullptr;
@@ -151,6 +157,7 @@ void ChatInfoPage::PlayMorph(bool back)
 	else
 	{
 		HeroBack->Background = nullptr;
+		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
 		Backdrop->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
 			: Windows::UI::Xaml::Visibility::Collapsed;
 	}
@@ -181,7 +188,8 @@ void ChatInfoPage::PlayMorph(bool back)
 	add(Backdrop, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320);
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250);
 	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250);
-	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300);
+	add(Details, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300);
+	add(Created, L"Opacity", 0, 0.6, back ? 0 : 250, back ? 150 : 300);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak, board, back](Object^, Object^)
 	{
@@ -198,7 +206,13 @@ void ChatInfoPage::PlayMorph(bool back)
 		if (self != nullptr)
 		{
 			self->_morphing = false;
-			self->Tabs->Opacity = 1;
+			self->Details->Opacity = 1;
+			self->Created->Opacity = 0.6;
+			if (self->_heldItems != nullptr)
+			{
+				self->Members->ItemsSource = self->_heldItems;  // held while the hero flew
+				self->_heldItems = nullptr;
+			}
 			self->HeroShade->Opacity = 1;
 			self->HeroSub->Opacity = 1;
 			self->Backdrop->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -213,9 +227,97 @@ void ChatInfoPage::PlayMorph(bool back)
 void ChatInfoPage::OnRootSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
-	// Square across the page, but never more than 0.55 of it: the tabs need room.
-	Hero->Height = (std::min)(static_cast<double>(e->NewSize.Width), e->NewSize.Height * 0.55);
+	// Square across the page: it scrolls away with the profile.
+	Hero->Height = e->NewSize.Width;
 	ShowHero();
+}
+
+namespace
+{
+	ScrollViewer^ ScrollerIn(DependencyObject^ parent)
+	{
+		const int n = Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(parent);
+		for (int i = 0; i < n; ++i)
+		{
+			DependencyObject^ child = Windows::UI::Xaml::Media::VisualTreeHelper::GetChild(parent, i);
+			if (auto found = dynamic_cast<ScrollViewer^>(child))
+			{
+				return found;
+			}
+			if (ScrollViewer^ deeper = ScrollerIn(child))
+			{
+				return deeper;
+			}
+		}
+		return nullptr;
+	}
+}
+
+void ChatInfoPage::OnMembersLoaded(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_scroller != nullptr)
+	{
+		return;
+	}
+	_scroller = ScrollerIn(Members);
+	if (_scroller == nullptr)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>([weak](Object^, ScrollViewerViewChangedEventArgs^)
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowCompact();
+		}
+	});
+}
+
+void ChatInfoPage::OnTabChanged(Object^ sender, SelectionChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ShowCompact();
+}
+
+void ChatInfoPage::OnMediaClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Tabs->SelectedIndex = 1;
+}
+
+// The chat page's header in small once the hero has scrolled under it, and
+// on the media tab: the picture, the name, who is online.
+void ChatInfoPage::ShowCompact()
+{
+	const bool media = Tabs->SelectedIndex == 1;
+	const double offset = _scroller != nullptr ? _scroller->VerticalOffset : 0;
+	const bool shown = !_morphing && (media || offset > Hero->ActualHeight - CompactBar->ActualHeight);
+	CompactName->Text = HeroName->Text;
+	CompactSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : HeroSub->Text;
+	CompactAvatar->Source = HeroPhoto->Source;
+	const double target = shown ? 1 : 0;
+	if (CompactBar->Opacity == target)
+	{
+		return;
+	}
+	CompactBar->IsHitTestVisible = shown;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	board->Children->Append(To(CompactBar, L"Opacity", CompactBar->Opacity, target, 0, 150));
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, board, target](Object^, Object^)
+	{
+		board->Stop();
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->CompactBar->Opacity = target;
+		}
+	});
+	board->Begin();
 }
 
 // The full picture once the core has it (Profile.photo: WhatsApp's own size),
@@ -290,9 +392,16 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 		if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
-			if (self->_morphed && !self->_morphing)
+			if (self->_morphed && !self->_morphing && self->Tabs->SelectedIndex == 0 &&
+				(self->_scroller == nullptr || self->_scroller->VerticalOffset < 1))
 			{
 				self->PlayMorph(true);  // flies back into the chat's header
+			}
+			else if (self->_morphed && !self->_morphing)
+			{
+				// Scrolled away or on the media tab: no hero to fly; a fade, no door.
+				auto frame = self->Frame;
+				App::FadeTo([frame]() { frame->GoBack(); });
 			}
 			else if (!self->_morphing)
 			{
@@ -338,6 +447,7 @@ void ChatInfoPage::ShowTexts()
 	ProfileTab->Header = loc.GetLower(group ? L"Info" : L"ProfileTitle");
 	MediaTab->Header = loc.GetLower(L"Media");
 	MessageText->Text = loc.GetLower(L"SendMessage");
+	MediaLink->Text = loc.GetLower(L"Media");
 	MembersTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
 }
@@ -400,7 +510,14 @@ void ChatInfoPage::Show()
 			String^ lower = !m.me && m.bookName.empty() && !m.notify.empty() ? Str("~" + m.notify) : L"";
 			items->Append(ref new ContactItem(Str(m.jid), name, m.role > 0 ? loc.Get(L"GroupAdmin") : L"", lower));
 		}
-		Members->ItemsSource = items;
+		if (_morphing)
+		{
+			_heldItems = items;  // after the flight (PlayMorph)
+		}
+		else
+		{
+			Members->ItemsSource = items;
+		}
 		Created->Text = profile.since > 0 ? loc.Format(L"TimeCreated", host.Format().LastSeen(profile.since)) : L"";
 		ReadOnlyBar->Visibility = Shown(g.chatId != 0 && !g.member);
 	}

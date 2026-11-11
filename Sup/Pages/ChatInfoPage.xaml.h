@@ -19,6 +19,11 @@
 // page - the full one the core fetched, decoded at that width - with the name
 // and the number or the group's count on it. Opened from the chat's header
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
+// The hero scrolls away with the profile; once it is under the top, a compact
+// bar - the chat page's header in small: picture, name, who is online - stands
+// in for it (always on the media tab). There are no tab headers: "media" is a
+// line of the profile, and a swipe.
+//
 // header's picture grows into it, the name moves and grows, the rest fades in,
 // over a picture of the chat page (App::Seamless: no frame turnstile); Back
 // flies the same way home.
@@ -56,7 +61,7 @@ namespace Sup
 			// The next ChatInfoPage flies in from these (ChatPage's header): call
 			// right before navigating.
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
-				Windows::UI::Xaml::Media::ImageSource^ image);
+				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
@@ -70,6 +75,10 @@ namespace Sup
 			void ShowBar();
 			void ShowHero();
 			void PlayMorph(bool back);
+			void ShowCompact();
+			void OnMembersLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnTabChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
+			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnRootSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			bool WeAreAdmin() const;
 			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
@@ -81,6 +90,9 @@ namespace Sup
 			std::string _heroPath;  // the picture shown in the hero
 			bool _morphing;         // flying: the hero keeps the header's picture
 			bool _morphed;          // came by the flight: Back flies back
+			Platform::String^ _presence;  // the chat header's online line, for the compact bar
+			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
+			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;  // the profile list's
 			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
 			int _subscription;
 			int _languageSubscription;
