@@ -455,6 +455,14 @@ TEST(Records, avatarsAndGroups)
     ASSERT_EQ(f.one("SELECT count(*) FROM members"), int64_t(1));
     ASSERT_EQ(f.one("SELECT role FROM members"), int64_t(2));
     ASSERT_EQ(f.text("SELECT name FROM chats WHERE jid = '1-2@g.us'"), std::string("Family"));
+
+    // SupRT: made here (listed from its creation), and left.
+    f.tx([](store::Txn &t) { store::markCreated(t, "1-2@g.us", 5000); });
+    ASSERT_EQ(f.one("SELECT last_ts FROM chats WHERE jid = '1-2@g.us'"), int64_t(5000));
+    f.tx([](store::Txn &t) { store::markCreated(t, "1-2@g.us", 9000); });  // a later message's time stays
+    ASSERT_EQ(f.one("SELECT last_ts FROM chats WHERE jid = '1-2@g.us'"), int64_t(5000));
+    f.tx([](store::Txn &t) { store::removeMember(t, "1-2@g.us", A); });
+    ASSERT_EQ(f.one("SELECT count(*) FROM members"), int64_t(0));
 }
 
 TEST(Records, chatDeleteAndWipe)

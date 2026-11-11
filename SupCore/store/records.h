@@ -155,6 +155,10 @@ void resetLoading(Txn &t);
 // Avatars: path "" with id "none" = the jid has no picture (asked, not found).
 void setAvatar(Txn &t, const std::string &jid, const std::string &avatarId, const std::string &path);
 // Group subject + participants (jid, role: 0 member, 1 admin, 2 superadmin).
+// SupRT: a group made here has no message yet; its chat is listed from now (ts, ms).
+void markCreated(Txn &t, const std::string &jid, int64_t ts);
+// SupRT: someone (we, on leaving) is no longer in a group.
+void removeMember(Txn &t, const std::string &jid, const std::string &member);
 void setGroup(Txn &t, const std::string &jid, const std::string &subject,
               const std::vector<std::pair<std::string, int>> &members);
 

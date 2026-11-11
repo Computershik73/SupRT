@@ -511,6 +511,25 @@ void setGroup(Txn &t, const std::string &jid, const std::string &subject,
     for (const auto &[member, role] : members) ins.bind(1, chat).bind(2, c.contact(member)).bind(3, int64_t(role)).exec();
 }
 
+void markCreated(Txn &t, const std::string &jid, int64_t ts)
+{
+    Ctx c(t);
+    const int64_t chat = c.chat(jid);
+    t.db().prepare("UPDATE chats SET last_ts = ?2, seq = ?3 WHERE id = ?1 AND COALESCE(last_ts, 0) = 0")
+        .bind(1, chat).bind(2, ts).bind(3, t.seq()).exec();
+    t.touchChat(chat);
+}
+
+void removeMember(Txn &t, const std::string &jid, const std::string &member)
+{
+    Ctx c(t);
+    const int64_t chat = c.chat(jid);
+    t.db().prepare("DELETE FROM members WHERE chat = ?1 AND contact = (SELECT id FROM contacts WHERE jid = ?2)")
+        .bind(1, chat).bind(2, member).exec();
+    t.db().prepare("UPDATE chats SET seq = ?2 WHERE id = ?1").bind(1, chat).bind(2, t.seq()).exec();
+    t.touchChat(chat);
+}
+
 void putSticker(Txn &t, const StickerRec &s)
 {
     t.db().prepare("INSERT INTO stickers (key, direct_path, url, media_key, mime, width, height, size, lottie, ts)"

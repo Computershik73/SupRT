@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "notify/alerts.h"
+#include "wire/protocol.h"
 
 namespace wa::auth {
 struct Config;
@@ -96,6 +97,11 @@ public:
     void downloadStickers();   // media lane: favorite stickers not fetched yet
     // Ours (wire::UpdateProfile::Field): avatars lane, then fetchProfile(us).
     void updateProfile(int field, const std::string &value);
+    // SupRT, protocol 16: groups made and changed here (bulk lane). done gets
+    // "" or WhatsApp's error, and CreateGroup's new JID; the rows follow.
+    using GroupDone = std::function<void(const std::string &error, const std::string &value)>;
+    void createGroup(const std::string &subject, const std::vector<std::string> &participants, GroupDone done);
+    void groupAction(const wire::GroupAction &m, GroupDone done);
 
 private:
     void removeAbout(Socket &sock);

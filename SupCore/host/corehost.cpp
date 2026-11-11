@@ -483,6 +483,28 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
             startSelfTest(f.reqId);
         }
         break;
+    case wire::Type::CreateGroup:
+    case wire::Type::GroupAction: {
+        auto answer = [reply](const std::string &error, const std::string &value) {
+            wire::Reply r;
+            if (!error.empty()) {
+                r.code = wire::ErrorCode::Failed;
+                r.error = error;
+            }
+            r.value = value;
+            reply(r);
+        };
+        if (f.type == wire::Type::CreateGroup) {
+            wire::CreateGroup m;
+            wire::decode(f.body, m);
+            messenger_->createGroup(m.subject, m.participants, answer);
+        } else {
+            wire::GroupAction m;
+            wire::decode(f.body, m);
+            messenger_->groupAction(m, answer);
+        }
+        break;
+    }
     case wire::Type::StartCall: {
         wire::StartCall m;
         wire::decode(f.body, m);

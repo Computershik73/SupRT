@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(15));
+    EXPECT_EQ(kProtocolVersion, uint32_t(16));
 }
 
 // Protocol v11: a reply names its quoted message.
@@ -351,6 +351,52 @@ TEST(Wire, NotifyRoundTrip)
 }
 
 // ---- calls (voip spec §3.3)
+
+TEST(Wire, ReplyCarriesAValueOnlyWhenItHasOne)
+{
+    Reply r;
+    r.value = "123@g.us";
+    Reply back;
+    decode(onlyFrame(encode(1, r)).body, back);
+    EXPECT_TRUE(back.ok());
+    EXPECT_EQ(back.value, "123@g.us");
+    Reply plain;
+    plain.error = "x";
+    const Frame f = onlyFrame(encode(2, plain));
+    EXPECT_EQ(f.body.size(), 4u + 4u + 1u);  // code, the error's length, "x": as protocol 15
+    decode(f.body, back);
+    EXPECT_TRUE(back.value.empty());
+}
+
+TEST(Wire, GroupFramesRoundTrip)
+{
+    CreateGroup c;
+    c.subject = "Team";
+    c.participants.push_back("1@s.whatsapp.net");
+    c.participants.push_back("2@s.whatsapp.net");
+    Frame f = onlyFrame(encode(4, c));
+    EXPECT_EQ(f.type, Type::CreateGroup);
+    CreateGroup c2;
+    decode(f.body, c2);
+    EXPECT_EQ(c2.subject, "Team");
+    EXPECT_EQ(c2.participants, c.participants);
+
+    GroupAction a;
+    a.jid = "g@g.us";
+    a.action = GroupAction::Remove;
+    a.participants.push_back("1@s.whatsapp.net");
+    f = onlyFrame(encode(5, a));
+    EXPECT_EQ(f.type, Type::GroupAction);
+    GroupAction a2;
+    decode(f.body, a2);
+    EXPECT_EQ(a2.jid, a.jid);
+    EXPECT_EQ(int(a2.action), int(GroupAction::Remove));
+    EXPECT_TRUE(a2.value.empty());
+    EXPECT_EQ(a2.participants, a.participants);
+
+    GroupAction truncated;
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 3), truncated), Error);
+}
 
 TEST(Wire, StartCallRoundTrip)
 {

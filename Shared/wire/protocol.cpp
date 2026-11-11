@@ -25,7 +25,11 @@ std::string encode(uint32_t reqId, const Hello &m)
 
 std::string encode(uint32_t reqId, const Reply &m)
 {
-    return Writer(Reply::kType, reqId).u32(static_cast<uint32_t>(m.code)).str(m.error).finish();
+    Writer w(Reply::kType, reqId);
+    w.u32(static_cast<uint32_t>(m.code)).str(m.error);
+    if (!m.value.empty())
+        w.str(m.value);  // protocol 16; a Reply without it reads as before
+    return w.finish();
 }
 
 std::string encode(uint32_t reqId, const State &m)
@@ -266,6 +270,7 @@ void decode(const std::string &body, Reply &m)
     Reader r(body);
     m.code = static_cast<ErrorCode>(r.u32());
     m.error = r.str();
+    m.value = r.atEnd() ? std::string() : r.str();
     done(r);
 }
 
@@ -549,6 +554,60 @@ void decode(const std::string &body, CallState &m)
     m.upgradeRequested = r.u8() != 0;
     m.peerOrientation = r.u8();
     m.startedAt = r.i64();
+    done(r);
+}
+
+namespace {
+
+void putList(Writer &w, const std::vector<std::string> &list)
+{
+    w.u32(static_cast<uint32_t>(list.size()));
+    for (size_t i = 0; i < list.size(); ++i)
+        w.str(list[i]);
+}
+
+std::vector<std::string> takeList(Reader &r)
+{
+    const uint32_t n = r.u32();
+    std::vector<std::string> list;
+    for (uint32_t i = 0; i < n; ++i)
+        list.push_back(r.str());  // a short body throws before a huge n allocates
+    return list;
+}
+
+} // namespace
+
+std::string encode(uint32_t reqId, const CreateGroup &m)
+{
+    Writer w(CreateGroup::kType, reqId);
+    w.str(m.subject);
+    putList(w, m.participants);
+    return w.finish();
+}
+
+std::string encode(uint32_t reqId, const GroupAction &m)
+{
+    Writer w(GroupAction::kType, reqId);
+    w.str(m.jid).u8(m.action).str(m.value);
+    putList(w, m.participants);
+    return w.finish();
+}
+
+void decode(const std::string &body, CreateGroup &m)
+{
+    Reader r(body);
+    m.subject = r.str();
+    m.participants = takeList(r);
+    done(r);
+}
+
+void decode(const std::string &body, GroupAction &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.action = r.u8();
+    m.value = r.str();
+    m.participants = takeList(r);
     done(r);
 }
 

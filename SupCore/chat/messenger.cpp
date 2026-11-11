@@ -1159,6 +1159,63 @@ void Messenger::resolveLids()
     });
 }
 
+void Messenger::createGroup(const std::string &subject, const std::vector<std::string> &participants, GroupDone done)
+{
+    bulk_.post([this, subject, participants, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        try {
+            const wa::GroupMetadata g = sock->groupCreate(subject, participants);
+            const int64_t ts = nowMs() + serverOffsetMs_;
+            writer_.post([jid = g.id, ts](store::Txn &t) { store::markCreated(t, jid, ts); });
+            syncGroups();  // its subject and members, as WhatsApp has them
+            SUP_LOG("wa") << "group created:" << g.id.c_str();
+            done(std::string(), g.id);
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "group not created:" << e.what();
+            done(e.what(), std::string());
+        }
+    });
+}
+
+void Messenger::groupAction(const wire::GroupAction &m, GroupDone done)
+{
+    bulk_.post([this, m, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        static const char *const kActions[] = {"", "", "add", "remove", "promote", "demote"};
+        try {
+            switch (m.action) {
+            case wire::GroupAction::Subject: sock->groupUpdateSubject(m.jid, m.value); break;
+            case wire::GroupAction::Description:
+                sock->groupUpdateDescription(m.jid, m.value.empty() ? std::nullopt : std::optional<std::string>(m.value));
+                break;
+            case wire::GroupAction::Add:
+            case wire::GroupAction::Remove:
+            case wire::GroupAction::Promote:
+            case wire::GroupAction::Demote:
+                sock->groupParticipantsUpdate(m.jid, m.participants, kActions[m.action]);
+                break;
+            case wire::GroupAction::Leave: {
+                sock->groupLeave(m.jid);
+                std::optional<wa::auth::Me> me = sock->user();
+                if (me)
+                    writer_.post([jid = m.jid, us = wa::binary::jidNormalizedUser(me->id)](store::Txn &t) {
+                        store::removeMember(t, jid, us);
+                    });
+                break;
+            }
+            default: return done("unknown group action", std::string());
+            }
+            if (m.action != wire::GroupAction::Leave) syncGroups();
+            done(std::string(), std::string());
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "group action" << int(m.action) << "failed:" << e.what();
+            done(e.what(), std::string());
+        }
+    });
+}
+
 void Messenger::syncGroups()
 {
     std::shared_ptr<Socket> sock = socket_();

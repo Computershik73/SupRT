@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 15;  // 15: SupRT's call frames
+const uint32_t kProtocolVersion = 16;  // 15: SupRT's call frames; 16: groups
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -54,6 +54,7 @@ struct Reply {
     static const Type kType = Type::Reply;
     ErrorCode code = ErrorCode::None;
     std::string error;
+    std::string value;  // protocol 16: what the command made (CreateGroup: the group's JID)
     bool ok() const { return code == ErrorCode::None; }
 };
 
@@ -317,6 +318,23 @@ struct CallState {
     int64_t startedAt = 0;        // ms since the epoch when Active, else 0
 };
 
+// ---- Groups (protocol 16). A new group: its subject and members (JIDs, us
+// not among them). Reply when created; the chat comes by Changed.
+struct CreateGroup {
+    static const Type kType = Type::CreateGroup;
+    std::string subject;
+    std::vector<std::string> participants;
+};
+// One change of a group we are in; Reply with WhatsApp's answer.
+struct GroupAction {
+    static const Type kType = Type::GroupAction;
+    enum Action : uint8_t { Subject = 0, Description = 1, Add = 2, Remove = 3, Promote = 4, Demote = 5, Leave = 6 };
+    std::string jid;
+    uint8_t action = Subject;
+    std::string value;                      // Subject, Description ("" removes it)
+    std::vector<std::string> participants;  // Add .. Demote
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -357,6 +375,8 @@ std::string encode(uint32_t reqId, const SetCallVideo &m);
 std::string encode(uint32_t reqId, const AnswerVideoUpgrade &m);
 std::string encode(uint32_t reqId, const SetCallOrientation &m);
 std::string encode(uint32_t reqId, const CallState &m);
+std::string encode(uint32_t reqId, const CreateGroup &m);
+std::string encode(uint32_t reqId, const GroupAction &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -394,5 +414,7 @@ void decode(const std::string &body, SetCallVideo &m);
 void decode(const std::string &body, AnswerVideoUpgrade &m);
 void decode(const std::string &body, SetCallOrientation &m);
 void decode(const std::string &body, CallState &m);
+void decode(const std::string &body, CreateGroup &m);
+void decode(const std::string &body, GroupAction &m);
 
 }} // namespace sup::wire

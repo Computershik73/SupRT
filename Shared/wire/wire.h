@@ -89,6 +89,10 @@ enum class Type : uint16_t {
     AnswerVideoUpgrade,
     SetCallOrientation,
     CallState,
+    // Groups (protocol 16), UI -> core, each answered by a Reply when
+    // WhatsApp has answered; the group's rows follow by Changed.
+    CreateGroup,
+    GroupAction,
 };
 
 struct Error : std::runtime_error {
