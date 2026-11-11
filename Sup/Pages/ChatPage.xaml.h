@@ -100,6 +100,8 @@ namespace Sup
 			void UpdateSend();
 			void SetAttach(bool on);  // off closes the emoji keyboard too
 			void SetEmoji(bool on);
+			void ShowInfo();  // Pages/ChatInfoPage for this chat
+			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnKeyboard(bool shown, double height);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
 

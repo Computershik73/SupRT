@@ -1,0 +1,95 @@
+<Page
+    x:Class="Sup.Pages.ChatInfoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- A person's or a group's info (design U4 §4.2, §4.3; 2.16's
+         ContactInfoPage / GroupInfoPage) - Pages/ChatInfoPage.xaml.h. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <SlideNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <Grid x:Name="Root">
+        <Grid x:Name="Content">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <c:WaPageTitle x:Name="PageTitle"/>
+            <Pivot x:Name="Tabs" Grid.Row="1" Margin="0,-9.6,0,0" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+                <PivotItem x:Name="ProfileTab" Margin="19.2,0,0,0">
+                    <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnMemberClick">
+                        <ListView.Header>
+                            <StackPanel Margin="0,0,19.2,0">
+                                <v:ProfilePhoto x:Name="Photo" Margin="0,0,0,19.2"/>
+                                <ProgressBar x:Name="Loading" IsIndeterminate="True" Margin="0,0,0,9.6"/>
+                                <!-- A group's subject and description; a person's number and status. -->
+                                <StackPanel x:Name="GroupPart" Visibility="Collapsed">
+                                    <TextBlock x:Name="SubjectTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+                                    <TextBlock x:Name="Subject" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                               FontSize="25.6" TextWrapping="Wrap" Margin="0,0,0,4.8"/>
+                                </StackPanel>
+                                <Grid x:Name="PersonPart" Visibility="Collapsed" Margin="0,0,0,4.8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left" Click="OnMessageClick">
+                                        <TextBlock x:Name="Number" FontSize="28.8" Foreground="{ThemeResource PhoneAccentBrush}"/>
+                                    </Button>
+                                    <Button Grid.Column="1" Style="{StaticResource WaBareButtonStyle}" Width="33.6" Height="33.6"
+                                            Margin="9.6,0,0,0" Click="OnMessageClick">
+                                        <Grid>
+                                            <Ellipse Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
+                                            <BitmapIcon UriSource="ms-appx:///Assets/Wa/icon-contact.png" Margin="4.8"/>
+                                        </Grid>
+                                    </Button>
+                                </Grid>
+                                <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
+                                           Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
+                                           Visibility="Collapsed" Margin="0,0,0,4.8"/>
+                                <v:ChatInfoTabHeader x:Name="Header"/>
+                                <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
+                                            Margin="0,9.6,0,9.6">
+                                    <TextBlock x:Name="MembersTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+                                    <TextBlock x:Name="MembersCount" Style="{StaticResource WaTextLargeStyle}"
+                                               Foreground="{ThemeResource PhoneAccentBrush}" FontWeight="SemiBold"
+                                               Margin="9.6,0,0,0" VerticalAlignment="Bottom"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </ListView.Header>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,19.2"/>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                        <ListView.Footer>
+                            <TextBlock x:Name="Created" Opacity="0.6" Margin="0,0,19.2,19.2" TextWrapping="Wrap"/>
+                        </ListView.Footer>
+                    </ListView>
+                </PivotItem>
+                <PivotItem x:Name="MediaTab" Margin="19.2,0,0,0">
+                    <v:MediaTabView x:Name="MediaView"/>
+                </PivotItem>
+            </Pivot>
+            <!-- ReadOnlyGroupInfoHelpText: we are no longer in the group. -->
+            <Border x:Name="ReadOnlyBar" Grid.Row="2" Background="{ThemeResource PhoneAccentBrush}" MinHeight="73.6"
+                    Visibility="Collapsed">
+                <TextBlock x:Name="ReadOnlyText" Margin="19.2,9.6" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </Border>
+        </Grid>
+        <!-- The zoomed picture's room (ProfilePhoto::SetZoomHost). -->
+        <Grid x:Name="ZoomHost"/>
+    </Grid>
+</Page>

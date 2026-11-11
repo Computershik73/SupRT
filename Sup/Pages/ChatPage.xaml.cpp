@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
@@ -765,9 +766,19 @@ void ChatPage::ShowBar()
 		});
 		bar->SecondaryCommands->Append(video);
 	}
-	// Its menu: the chat's info (U4), a tile, the wallpaper - off; select messages.
+	// Its menu: the chat's info (U4); a tile, the wallpaper - off; select messages.
 	const bool group = AppHost::Current().Messages().Header().kind == sup::data::ChatKind::Group;
-	const wchar_t *off[] = { group ? L"GroupInfo" : L"Info", L"CreateConversationTile", L"WallpaperSettings" };
+	auto info = ref new AppBarButton();
+	info->Label = loc.GetLower(group ? L"GroupInfo" : L"Info");
+	info->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->ShowInfo();
+		}
+	});
+	bar->SecondaryCommands->Append(info);
+	const wchar_t *off[] = { L"CreateConversationTile", L"WallpaperSettings" };
 	for (size_t i = 0; i < sizeof off / sizeof off[0]; ++i)
 	{
 		auto item = ref new AppBarButton();
@@ -785,6 +796,22 @@ void ChatPage::ShowBar()
 		}
 	});
 	bar->SecondaryCommands->Append(select);
+}
+
+// 2.16's TopBanner tap and the menu's "info": the person's or the group's page.
+void ChatPage::ShowInfo()
+{
+	if (Frame != nullptr && !_selecting)
+	{
+		Frame->Navigate(ChatInfoPage::typeid, _jid);
+	}
+}
+
+void ChatPage::OnBannerTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ShowInfo();
 }
 
 void ChatPage::SetSelecting(bool on)

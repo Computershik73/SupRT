@@ -7,6 +7,7 @@
 #include "Services\AppHost.h"
 #include "Controls\Motion.h"
 #include "Data\utf.h"
+#include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Views\NameFlight.h"
 
@@ -240,7 +241,15 @@ void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::Holdi
 	}
 	add(L"Archive", false);
 	add(L"Delete", false);
-	add(chat->IsGroup ? L"GroupInfo" : L"ViewContactDetails", false);
+	String^ jid = chat->Jid;
+	add(chat->IsGroup ? L"GroupInfo" : L"ViewContactDetails", true)->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+	{
+		auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
+		if (frame != nullptr)
+		{
+			frame->Navigate(Sup::Pages::ChatInfoPage::typeid, jid);
+		}
+	});
 	if (chat->IsGroup)
 	{
 		add(L"LeaveGroup", false);

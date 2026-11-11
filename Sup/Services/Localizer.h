@@ -38,6 +38,8 @@ namespace Sup
 			// PageTitlePanel's small title: the string in upper case, by the
 			// language's rules (German's too).
 			Platform::String^ GetUpper(Platform::String^ key) const;
+			// Any text so (a name in a small title).
+			Platform::String^ Upper(Platform::String^ text) const { return MapCase(text, LCMAP_UPPERCASE); }
 			// A string with a count (keys ...Plural): the form WhatsApp's rules
 			// pick for n in the language of the moment, {0} replaced by n
 			// (Data/plurals, Plurals.GetString).

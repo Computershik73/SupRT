@@ -287,6 +287,9 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ChatInfoPage.xaml.h">
+      <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\EmojiPanel.xaml.h">
       <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
     </ClInclude>
@@ -389,6 +392,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatInfoPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\EmojiPanel.xaml">
@@ -867,6 +873,9 @@
     <ClCompile Include="Services\VoicePlayer.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatInfoPage.xaml.cpp">
+      <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\EmojiPanel.xaml.cpp">
       <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>

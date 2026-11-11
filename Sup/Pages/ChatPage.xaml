@@ -36,7 +36,7 @@
              margins -12,4 -> 0,3.2 (WhatsApp's -12 made up for its
              RichTextBox's padding); the subtitle 20 -> 16, margins 0,-4,0,2
              -> 0,-3.2,0,1.6. -->
-        <StackPanel x:Name="TopBanner" Margin="19.2,0,19.2,0" Background="Transparent">
+        <StackPanel x:Name="TopBanner" Margin="19.2,0,19.2,0" Background="Transparent" Tapped="OnBannerTapped">
             <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
                        FontSize="{ThemeResource TextStyleLargeFontSize}" Margin="0,3.2,0,0"
                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
