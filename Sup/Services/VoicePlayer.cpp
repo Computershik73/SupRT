@@ -71,7 +71,8 @@ void VoicePlayer::SetElement(MediaElement^ element)
 		_timer->Interval = tick;
 		_timer->Tick += ref new EventHandler<Object^>([this](Object^, Object^) { Notify(); });
 	}
-	_element = WeakReference(element);
+	// WeakReference of nullptr throws E_INVALIDARG: none is the empty one.
+	_element = element != nullptr ? WeakReference(element) : WeakReference();
 	Stop();
 	if (element == nullptr)
 	{
