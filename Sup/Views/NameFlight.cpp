@@ -47,7 +47,7 @@ namespace
 	// the title 3.2 down) from where the page on screen starts (TitleSpot).
 	// The title stands right of the 51.2 picture (19.2 + 51.2 + 12) and
 	// about level with its top (the banner is 4.8 down).
-	const float kTitleInX = 82.4f, kTitleInY = 4.8f, kTitleOutX = 19.2f;
+	const float kTitleInX = 82.4f, kTitleInY = -2.4f, kTitleOutX = 19.2f;  // 4.8 down, -7.2 its margin
 	bool g_titleKnown = false;
 	float g_titleX = 0, g_titleY = 0;
 
@@ -236,7 +236,7 @@ namespace
 		twin->Text = text;
 		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaTextFontFamily"));
 		twin->FontWeight = Windows::UI::Text::FontWeights::Medium;
-		twin->FontSize = 25.6;  // ChatTitle's
+		twin->FontSize = 28.8;  // ChatTitle's
 		twin->TextWrapping = TextWrapping::NoWrap;
 		twin->TextTrimming = TextTrimming::CharacterEllipsis;
 		if (frame != nullptr && frame->ActualWidth > kTitleInX + kTitleOutX)

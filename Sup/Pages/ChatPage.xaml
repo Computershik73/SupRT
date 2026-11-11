@@ -48,9 +48,12 @@
             <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
                 <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
             </Grid>
-            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
-                           FontSize="25.6" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            <!-- The title in the chat list's font (its row's PART_Title), its
+                 capitals level with the picture's top: -7.2 takes the font's
+                 room above them away. -->
+            <StackPanel Grid.Column="1" Margin="12,-7.2,0,0" VerticalAlignment="Top">
+                <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaLightTextFontFamily}"
+                           FontSize="28.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
                            Margin="0,-2.4,0,0" Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"/>

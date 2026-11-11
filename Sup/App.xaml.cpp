@@ -179,7 +179,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
 		if (frame != nullptr && dynamic_cast<Pages::CallScreenPage^>(frame->Content) == nullptr)
 		{
-			frame->Navigate(Pages::CallScreenPage::typeid);
+			// Over the page on screen, which dims and recedes (CallScreenPage).
+			App::Seamless([frame]() { frame->Navigate(Pages::CallScreenPage::typeid); });
 		}
 	});
 
@@ -357,6 +358,66 @@ void App::ShowMain(bool fromSetup)
 	{
 		navigate();
 	}
+}
+
+namespace
+{
+	Windows::UI::Xaml::Media::ImageSource^ g_backdrop;  // Seamless' picture until taken; UI thread
+	bool g_shooting = false;  // Seamless is taking its picture: a second step waits its turn (none)
+}
+
+void App::Seamless(std::function<void()> navigate)
+{
+	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (frame == nullptr)
+	{
+		return;
+	}
+	TransitionCollection^ back = safe_cast<App^>(Application::Current)->_transitions;
+	auto old = dynamic_cast<UIElement^>(frame->Content);
+	if (g_shooting)
+	{
+		return;  // the first step's navigation is coming
+	}
+	g_backdrop = nullptr;
+	if (old == nullptr)
+	{
+		Quietly(frame, back, navigate);
+		return;
+	}
+	auto shot = ref new Windows::UI::Xaml::Media::Imaging::RenderTargetBitmap();
+	g_shooting = true;
+	create_task(shot->RenderAsync(old)).then([frame, back, navigate, shot](task<void> t)
+	{
+		g_shooting = false;
+		try
+		{
+			t.get();
+			g_backdrop = shot;
+		}
+		catch (Exception^)
+		{
+			g_backdrop = nullptr;  // no picture: the new page shows its own background
+		}
+		Quietly(frame, back, navigate);
+	}, task_continuation_context::use_current());
+}
+
+Windows::UI::Xaml::Media::ImageSource^ App::TakeBackdrop()
+{
+	Windows::UI::Xaml::Media::ImageSource^ shot = g_backdrop;
+	g_backdrop = nullptr;
+	return shot;
+}
+
+void App::GoBackQuietly()
+{
+	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+	if (frame == nullptr || !frame->CanGoBack)
+	{
+		return;
+	}
+	Quietly(frame, safe_cast<App^>(Application::Current)->_transitions, [frame]() { frame->GoBack(); });
 }
 
 bool App::FadeTo(std::function<void()> navigate)

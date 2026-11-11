@@ -92,7 +92,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _morphing(false)
+	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -100,6 +100,9 @@ ChatInfoPage::ChatInfoPage()
 	{
 		// The page comes by the header's flight, not by the frame's slide.
 		_morphing = true;
+		_morphed = true;
+		_from = g_morph.picture;
+		_fromTitle = g_morph.title;
 		Transitions = nullptr;
 		HeroPhoto->Source = g_morph.image;
 		Tabs->Opacity = 0;
@@ -118,7 +121,7 @@ ChatInfoPage::ChatInfoPage()
 				{
 					if (ChatInfoPage^ page = weak.Resolve<ChatInfoPage>())
 					{
-						page->PlayMorph();
+						page->PlayMorph(false);
 					}
 				}));
 			}
@@ -127,44 +130,78 @@ ChatInfoPage::ChatInfoPage()
 }
 
 // The header's picture grows into the hero, its name into the hero's name
-// (from 25.6 to 70.4); the rest fades in after them.
-void ChatInfoPage::PlayMorph()
+// (28.8 to 70.4), the chat's picture under them fading; the rest fades in.
+// back: the same the other way, then the frame goes back with no turnstile.
+void ChatInfoPage::PlayMorph(bool back)
 {
-	MorphFrom from = g_morph;
-	g_morph.armed = false;
-	g_morph.image = nullptr;
+	_morphing = true;
+	if (!back)
+	{
+		g_morph.armed = false;
+		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
+		g_morph.image = nullptr;
+		if (under != nullptr)
+		{
+			Backdrop->Source = under;
+			Backdrop->Width = Root->ActualWidth;
+			Backdrop->Height = Root->ActualHeight;
+			Backdrop->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		}
+	}
+	else
+	{
+		HeroBack->Background = nullptr;
+		Backdrop->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
+			: Windows::UI::Xaml::Visibility::Collapsed;
+	}
 	const Rect photo = InWindow(Hero), name = InWindow(HeroName);
+	const int fly = back ? 300 : 380;
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	if (photo.Width > 0 && from.picture.Width > 0)
+	// a: the header's end, b: the hero's; the animation runs from one to the other.
+	auto add = [board, back, fly](DependencyObject^ target, String^ property, double header, double hero, int delay, int ms)
+	{
+		board->Children->Append(To(target, property, back ? hero : header, back ? header : hero, delay, ms));
+	};
+	if (photo.Width > 0 && _from.Width > 0)
 	{
 		// The whole hero shrunk to the header's width, centred on its square.
-		const double scale = from.picture.Width / photo.Width;
-		board->Children->Append(To(HeroPhotoMove, L"ScaleX", scale, 1, 0, 380));
-		board->Children->Append(To(HeroPhotoMove, L"ScaleY", scale, 1, 0, 380));
-		board->Children->Append(To(HeroPhotoMove, L"TranslateX", from.picture.X - photo.X, 0, 0, 380));
-		board->Children->Append(To(HeroPhotoMove, L"TranslateY",
-			from.picture.Y - photo.Y + (from.picture.Height - photo.Height * scale) / 2, 0, 0, 380));
+		const double scale = _from.Width / photo.Width;
+		add(HeroPhotoMove, L"ScaleX", scale, 1, 0, fly);
+		add(HeroPhotoMove, L"ScaleY", scale, 1, 0, fly);
+		add(HeroPhotoMove, L"TranslateX", _from.X - photo.X, 0, 0, fly);
+		add(HeroPhotoMove, L"TranslateY", _from.Y - photo.Y + (_from.Height - photo.Height * scale) / 2, 0, 0, fly);
 	}
-	if (name.Width > 0 && from.title.Width > 0)
+	if (name.Width > 0 && _fromTitle.Width > 0)
 	{
-		board->Children->Append(To(HeroNameMove, L"ScaleX", 25.6 / 70.4, 1, 0, 380));
-		board->Children->Append(To(HeroNameMove, L"ScaleY", 25.6 / 70.4, 1, 0, 380));
-		board->Children->Append(To(HeroNameMove, L"TranslateX", from.title.X - name.X, 0, 0, 380));
-		board->Children->Append(To(HeroNameMove, L"TranslateY", from.title.Y - name.Y, 0, 0, 380));
+		add(HeroNameMove, L"ScaleX", 28.8 / 70.4, 1, 0, fly);
+		add(HeroNameMove, L"ScaleY", 28.8 / 70.4, 1, 0, fly);
+		add(HeroNameMove, L"TranslateX", _fromTitle.X - name.X, 0, 0, fly);
+		add(HeroNameMove, L"TranslateY", _fromTitle.Y - name.Y, 0, 0, fly);
 	}
-	board->Children->Append(To(HeroShade, L"Opacity", 0, 1, 200, 250));
-	board->Children->Append(To(HeroSub, L"Opacity", 0, 1, 250, 250));
-	board->Children->Append(To(Tabs, L"Opacity", 0, 1, 250, 300));
+	add(Backdrop, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320);
+	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250);
+	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250);
+	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300);
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+	board->Completed += ref new EventHandler<Object^>([weak, board, back](Object^, Object^)
 	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (back)
+		{
+			if (self != nullptr)
+			{
+				App::GoBackQuietly();  // the chat page as the picture showed it: no step to the eye
+			}
+			return;
+		}
 		board->Stop();
-		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		if (self != nullptr)
 		{
 			self->_morphing = false;
 			self->Tabs->Opacity = 1;
 			self->HeroShade->Opacity = 1;
 			self->HeroSub->Opacity = 1;
+			self->Backdrop->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 				Application::Current->Resources->Lookup(L"WaChromeBrush"));
 			self->ShowHero();  // the full picture, if it came meanwhile
@@ -253,7 +290,14 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 		if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
-			self->Frame->GoBack();
+			if (self->_morphed && !self->_morphing)
+			{
+				self->PlayMorph(true);  // flies back into the chat's header
+			}
+			else if (!self->_morphing)
+			{
+				self->Frame->GoBack();
+			}
 		}
 	});
 	// No viewer of Sup's own yet: the phone's app for a photo or a video.

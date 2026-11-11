@@ -453,7 +453,8 @@ void ChatPage::ShowSubtitle()
 	}
 	if (!group || h.memberCount == 0)
 	{
-		SetSubtitle(L"", false);
+		// Not known yet (or hidden by them): 2.16's line rather than an empty one.
+		SetSubtitle(host.Localizer().Get(group ? L"TapForGroupInfo" : L"TapForContactInfo"), false);
 		return;
 	}
 	Localizer &loc = host.Localizer();
@@ -887,8 +888,12 @@ void ChatPage::ShowInfo()
 {
 	if (Frame != nullptr && !_selecting)
 	{
-		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source);  // the page flies out of this header
-		Frame->Navigate(ChatInfoPage::typeid, _jid);
+		// The page flies out of this header: no frame turnstile, this page kept as
+		// a picture under it (App::Seamless).
+		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source);
+		auto frame = Frame;
+		String^ jid = _jid;
+		App::Seamless([frame, jid]() { frame->Navigate(ChatInfoPage::typeid, jid); });
 	}
 }
 

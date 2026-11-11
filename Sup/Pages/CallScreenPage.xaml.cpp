@@ -3,6 +3,7 @@
 //
 
 #include "pch.h"
+#include "App.xaml.h"
 #include "Pages\CallScreenPage.xaml.h"
 
 #include <cmath>
@@ -364,9 +365,68 @@ namespace
 	}
 }
 
-// The picture part falls from above and the buttons rise from below onto the
-// seam, and bounce off each other a little - the 8.1 lock screen let go half
-// way, smaller. Each time the page comes (it is not cached: back from the chat too).
+namespace
+{
+	using namespace Windows::UI::Xaml::Media::Animation;
+
+	TimeSpan MsSpan(int ms)
+	{
+		TimeSpan t;
+		t.Duration = ms * 10000LL;
+		return t;
+	}
+
+	EasingFunctionBase^ Quad(EasingMode mode)
+	{
+		auto e = ref new QuadraticEase();
+		e->EasingMode = mode;
+		return e;
+	}
+
+	// A part falling onto the seam from `from` and bouncing off it twice,
+	// small (16 then 5, away from the seam: sign of from).
+	void Fall(Storyboard^ board, DependencyObject^ target, double from)
+	{
+		const double away = from < 0 ? -1 : 1;
+		const struct { int ms; double y; EasingMode mode; } keys[] = {
+			{ 0, from, EasingMode::EaseIn }, { 420, 0, EasingMode::EaseIn }, { 530, 16 * away, EasingMode::EaseOut },
+			{ 640, 0, EasingMode::EaseIn }, { 720, 5 * away, EasingMode::EaseOut }, { 800, 0, EasingMode::EaseIn }
+		};
+		auto a = ref new DoubleAnimationUsingKeyFrames();
+		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+		{
+			auto key = ref new EasingDoubleKeyFrame();
+			key->KeyTime = KeyTimeHelper::FromTimeSpan(MsSpan(keys[i].ms));
+			key->Value = keys[i].y;
+			key->EasingFunction = Quad(keys[i].mode);
+			a->KeyFrames->Append(key);
+		}
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, L"Y");
+		board->Children->Append(a);
+	}
+
+	void Ease(Storyboard^ board, DependencyObject^ target, String^ path, double to, int ms, EasingMode mode)
+	{
+		auto a = ref new DoubleAnimation();
+		a->To = to;
+		a->Duration = DurationHelper::FromTimeSpan(MsSpan(ms));
+		auto e = ref new ExponentialEase();
+		e->EasingMode = mode;
+		e->Exponent = 4;
+		a->EasingFunction = e;
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, path);
+		board->Children->Append(a);
+	}
+
+	const double kRecede = 0.9, kDim = 0.7;  // the page under the call
+}
+
+// No new page to the eye (App::Seamless): the page the call came over, as a
+// picture, recedes and dims; the picture part falls from above and the
+// buttons rise from below onto it, bouncing off each other twice, small.
+// Each time the page comes (it is not cached: back from the chat too).
 void CallScreenPage::Arrive()
 {
 	if (_arrived)
@@ -379,28 +439,31 @@ void CallScreenPage::Arrive()
 	{
 		h = Window::Current->Bounds.Height;
 	}
-	using namespace Windows::UI::Xaml::Media::Animation;
+	Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
 	auto board = ref new Storyboard();
-	auto fall = [board, h](DependencyObject^ target, double from)
+	if (under != nullptr)
 	{
-		auto a = ref new DoubleAnimation();
-		a->From = from;
-		a->To = 0.0;
-		TimeSpan t;
-		t.Duration = 7000000;  // 0.7 s
-		a->Duration = DurationHelper::FromTimeSpan(t);
-		auto bounce = ref new BounceEase();
-		bounce->EasingMode = EasingMode::EaseOut;
-		bounce->Bounces = 2;
-		bounce->Bounciness = 5;  // high: each bounce a fifth of the last, small ones
-		a->EasingFunction = bounce;
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, L"Y");
-		board->Children->Append(a);
-	};
-	fall(TopMove, -h);
-	fall(BottomMove, h);
-	board->Completed += ref new EventHandler<Object^>([board](Object^, Object^) { board->Stop(); });
+		Backdrop->Source = under;
+		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
+		Backdrop->Width = Root->ActualWidth;
+		Backdrop->Height = Root->ActualHeight;
+		Ease(board, BackdropMove, L"ScaleX", kRecede, 450, EasingMode::EaseOut);
+		Ease(board, BackdropMove, L"ScaleY", kRecede, 450, EasingMode::EaseOut);
+		Ease(board, Dim, L"Opacity", kDim, 450, EasingMode::EaseOut);
+	}
+	Fall(board, TopMove, -h);
+	Fall(board, BottomMove, h);
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+	{
+		board->Stop();
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->BackdropMove->ScaleX = kRecede;
+			self->BackdropMove->ScaleY = kRecede;
+			self->Dim->Opacity = self->Backdrop->Source != nullptr ? kDim : 0;
+		}
+	});
 	board->Begin();
 }
 
@@ -572,8 +635,9 @@ void CallScreenPage::Leave()
 		}
 		return;
 	}
-	// The two parts slide apart out of the screen, then the page goes.
-	if (!_videoMode && !_leaving)
+	// The two parts slide apart out of the screen and the page under comes
+	// back up and light, then the frame goes back to it - to the eye no step.
+	if (!_leaving)
 	{
 		_leaving = true;
 		double h = Root->ActualHeight;
@@ -582,8 +646,18 @@ void CallScreenPage::Leave()
 			h = Window::Current->Bounds.Height;
 		}
 		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-		Animate(board, TopMove, L"Y", -h, 400);
-		Animate(board, BottomMove, L"Y", h, 400);
+		if (!_videoMode)
+		{
+			Ease(board, TopMove, L"Y", -h, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
+			Ease(board, BottomMove, L"Y", h, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
+		}
+		else
+		{
+			Ease(board, Stage, L"Opacity", 0, 300, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
+		}
+		Ease(board, BackdropMove, L"ScaleX", 1, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
+		Ease(board, BackdropMove, L"ScaleY", 1, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
+		Ease(board, Dim, L"Opacity", 0, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
 		WeakReference weak(this);
 		board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 		{
@@ -593,11 +667,6 @@ void CallScreenPage::Leave()
 			}
 		});
 		board->Begin();
-		return;
-	}
-	if (!_leaving)
-	{
-		GoAway();
 	}
 }
 
@@ -609,7 +678,7 @@ void CallScreenPage::GoAway()
 	}
 	if (Frame->CanGoBack)
 	{
-		Frame->GoBack();
+		App::GoBackQuietly();
 	}
 	else
 	{

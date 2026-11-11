@@ -37,6 +37,15 @@ namespace Sup
 		// frame's, the page it brought fades in. False, and nothing done, while
 		// one such fade is already on its way.
 		static bool FadeTo(std::function<void()> navigate);
+		// navigate() with no transition of the frame's (no turnstile "door"),
+		// the page on screen kept first as a picture (RenderTargetBitmap) that
+		// the new page shows under itself and animates out of - one screen
+		// to the eye (the info page's flight, the call screen falling in).
+		static void Seamless(std::function<void()> navigate);
+		// That picture, once (nullptr when there was none or it failed).
+		static Windows::UI::Xaml::Media::ImageSource^ TakeBackdrop();
+		// Back with no transition of the frame's (the page animated itself out).
+		static void GoBackQuietly();
 		// fn once the launch's splash screen is gone (at once if it is): an
 		// intro begun before plays under it - the splash stays a few hundred
 		// milliseconds after the first page is drawn. UI thread.

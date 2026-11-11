@@ -19,7 +19,9 @@
 // page - the full one the core fetched, decoded at that width - with the name
 // and the number or the group's count on it. Opened from the chat's header
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
-// header's picture grows into it, the name moves and grows, the rest fades in.
+// header's picture grows into it, the name moves and grows, the rest fades in,
+// over a picture of the chat page (App::Seamless: no frame turnstile); Back
+// flies the same way home.
 //
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
@@ -67,7 +69,7 @@ namespace Sup
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
 			void ShowHero();
-			void PlayMorph();
+			void PlayMorph(bool back);
 			void OnRootSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			bool WeAreAdmin() const;
 			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
@@ -77,7 +79,9 @@ namespace Sup
 			std::unique_ptr<ViewModels::InfoModel> _model;
 			std::string _jid;
 			std::string _heroPath;  // the picture shown in the hero
-			bool _morphing;         // flying in: the hero keeps the header's picture
+			bool _morphing;         // flying: the hero keeps the header's picture
+			bool _morphed;          // came by the flight: Back flies back
+			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
 			int _subscription;
 			int _languageSubscription;
 			Windows::Foundation::EventRegistrationToken _backToken;

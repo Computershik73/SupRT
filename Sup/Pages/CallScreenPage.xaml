@@ -119,6 +119,16 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <!-- The page the call came over (App::Seamless' picture): it recedes and
+             dims as the two parts fall onto it, and comes back as they go. -->
+        <Image x:Name="Backdrop" Grid.RowSpan="2" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top"
+               RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+            <Image.RenderTransform>
+                <CompositeTransform x:Name="BackdropMove"/>
+            </Image.RenderTransform>
+        </Image>
+        <Rectangle x:Name="Dim" Grid.RowSpan="2" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
+
         <!-- The video stage: hidden (ScaleY 0, at the seam) until video. -->
         <Grid x:Name="Stage" Grid.RowSpan="2" Background="Black" Visibility="Collapsed" Opacity="0"
               RenderTransformOrigin="0.5,0.5">
