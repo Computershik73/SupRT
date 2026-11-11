@@ -48,14 +48,22 @@ endif()
 
 add_subdirectory(${SUP_ROOT}/deps deps)
 
-# libopus out of the LTO on ARM: lld codegens LTO for ARM COFF as PIC (static
-# only on i386), and there LLVM reaches opus's stack guard (it builds with
-# -fstack-protector-strong) as movw/movt of "__stack_chk_guard - pc", which
-# ARM COFF has no relocation for - "Cannot represent this expression" at the
-# link. Compiled the usual way (static model) it is fine, and keeps its stack
-# protector: it decodes audio off the network. Still -O3, own sections, GC'd.
-if(CMAKE_BUILD_TYPE STREQUAL "Release" AND SUP_PHONE_ARCH STREQUAL "arm" AND TARGET opus)
-  set_property(TARGET opus PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+# What builds with a stack protector stays out of the LTO on ARM: lld codegens
+# LTO for ARM COFF as PIC (static only on i386), and there LLVM reaches the
+# stack guard as movw/movt of "__stack_chk_guard - pc", which ARM COFF has no
+# relocation for - "Cannot represent this expression" at the link. First it
+# was libopus alone; since baileys-cpp hardens every target of its tree in
+# Release (-fstack-protector-strong, cmake/Sanitizers.cmake) it is all of
+# them. Compiled the usual way (static model) they are fine, and keep the
+# protector: this is the code that parses what comes off the network. Still
+# -O3, own sections, GC'd and folded; the LTO is left across Sup's own core,
+# zlib and protobuf.
+if(CMAKE_BUILD_TYPE STREQUAL "Release" AND SUP_PHONE_ARCH STREQUAL "arm")
+  foreach(_guarded opus baileys-cpp baileys_sctp baileys_mlow wa_proto monocypher qrcodegen stb yyjson)
+    if(TARGET ${_guarded})
+      set_property(TARGET ${_guarded} PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+    endif()
+  endforeach()
 endif()
 
 # import_lib(<target>): <name>.lib for MSVC from the .def lld writes for the

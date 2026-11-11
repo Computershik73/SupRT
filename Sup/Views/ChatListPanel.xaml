@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls">
 
-    <!-- The chats tab of both main views: WhatsApp 2.16's ChatListControl
+    <!-- The chats tab of the main page: WhatsApp 2.16's ChatListControl
          (controls/chatlistcontrol.xaml, its LongListMultiSelector item style
          and ContactsPage's ChatListControl Margin 0,12,0,0), its numbers x 0.8
          (spec UI 3.1). A row: the item's presenter shifted 24 in from the left
@@ -21,11 +21,10 @@
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
                        HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </StackPanel>
-        <!-- A tap opens the chat; the row's title is where the chat's title
-             flies in from (the continuum: ExitElementContainer here,
-             IsExitElement on ChatItemControl's PART_Title). -->
+        <!-- A tap opens the chat; the row's name is where the chat's title
+             flies in from (ChatPage::OpenFrom). -->
         <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0" IsItemClickEnabled="True"
-                  ItemClick="OnRowClick" ContinuumNavigationTransitionInfo.ExitElementContainer="True">
+                  ItemClick="OnRowClick">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="Margin" Value="0"/>

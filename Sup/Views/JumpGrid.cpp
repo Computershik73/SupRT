@@ -44,6 +44,10 @@ namespace
 
 void JumpGrid::Fit(GridView^ grid)
 {
+	// No entrance, add or reorder animation per tile (WaJumpGridStyle says
+	// why). Here, not in the style: a setter's collection would be one object
+	// shared by every grid of the style.
+	grid->ItemContainerTransitions = ref new Windows::UI::Xaml::Media::Animation::TransitionCollection();
 	// LayoutUpdated, not Loaded or SizeChanged: the panel is made only once the
 	// grid has items, which may come with no change of size. Size returns at
 	// once when the cell already fits.

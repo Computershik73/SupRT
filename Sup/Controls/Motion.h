@@ -1,8 +1,7 @@
 //
 // Motion.h
-// The storyboard pieces Sup's pages share (setup wizard now, the Zune main
-// page in phase 3), so the same move looks the same everywhere: the WP7
-// panorama fly-in of "Sup" (0.8 s, ExponentialEase 7), fades, the wizard's
+// The storyboard pieces Sup's pages share, so the same move looks the same
+// everywhere: the fly-in of the wizard's title (0.8 s, ExponentialEase 7), fades, the wizard's
 // slides (ExponentialEase 6), and the phone's turnstile feather (Metro's
 // launch: the frame's own turnstile does not show for the first page - it
 // runs under the splash screen). Each adds animations to a storyboard the
@@ -21,6 +20,12 @@ namespace Sup
 		namespace Motion
 		{
 			Windows::Foundation::TimeSpan Seconds(double s);
+
+			// A part of a control's template by name (the system pivot's "Header",
+			// a list's "ScrollViewer": generic.xaml of SDK 8.1); null before the
+			// template is applied.
+			Windows::UI::Xaml::FrameworkElement^ TemplatePart(Windows::UI::Xaml::DependencyObject^ root,
+				Platform::String^ name);
 
 			// Off to the right (900, past any screen width) until delay, then 0.8 s
 			// to 0, slowing down. property: e.g. "(UIElement.RenderTransform).(TranslateTransform.X)".

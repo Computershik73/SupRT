@@ -1,6 +1,6 @@
 //
 // SetupPage.xaml.h
-// The first-run wizard (spec §8.3): language -> style -> notifications (->
+// The first-run wizard (spec §8.3): language -> notifications (->
 // installing supd) -> sign in -> QR code or phone number, until the core
 // reports Open; and again from "sign in" after a logout. Its look and timings are the setup design of WhatsAppUWP (its
 // code is not reused).
@@ -21,7 +21,16 @@
 // header over empty content (the locked panel keeps only the selected item,
 // while the scroll still stood at the old one's place), and unlocking it for
 // the move showed the neighbours' headers. The step's header and the step
-// fade until the reveal; "Sup" in the pivot's title stays visible and flies in.
+// fade until the reveal; "SUP" in the pivot's title stays visible and flies in.
+//
+// The title is the main page's (MainPageTitlePanel in the same system pivot)
+// and must not move when the main page takes over. The wizard has no status
+// bar, the main page has - and the phone's pivot sees to that itself: its
+// title stands 38 under the top of the screen with the bar or without (the
+// template's PivotPortraitThemePadding, less whatever the bar takes from the
+// page). So the pivot gets no room of its own for the bar: given the bar's
+// height above it, as it was first, "SUP" stood exactly that much lower than
+// the main page's (seen on a phone: 67 px at scale 2.6).
 //
 // UI thread only. Timers, storyboards and replies hold the page weakly; the
 // core's state, network and back key subscriptions live from Loaded to
@@ -65,7 +74,6 @@ namespace Sup
 			void Leave(Windows::UI::Xaml::FrameworkElement^ step, int direction);
 			void Enter(int direction, double delay, double duration);
 			void ShowCode(const std::string &code);
-			void ShowStyleAbout();
 			std::string PhoneRegion();
 			void ShowPhone();
 			void ShowGhost(const sup::data::PhoneEntry &entry);
@@ -85,7 +93,6 @@ namespace Sup
 			void OnGetCode(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnRetry(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnQrTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
-			void OnStyleChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnPhoneChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnBgEnable(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);

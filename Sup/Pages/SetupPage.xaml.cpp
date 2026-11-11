@@ -37,7 +37,7 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const int kOffline = 7;            // the "no network" step
+	const int kOffline = 6;            // the "no network" step
 	const double kCheckSeconds = 1.2;  // the ring turns at least this long
 	const double kLeaveSeconds = 0.12; // a step change: the old step goes, then
 	const double kLeaveShift = 40;     // the new one comes in (taps wait it out)
@@ -102,13 +102,6 @@ SetupPage::SetupPage()
 			self->OnBgFinished(ok);
 		}
 	});
-	Wizard->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
-	{
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->Title->Fit(self->Wizard);
-		}
-	});
 }
 
 void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -117,9 +110,6 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	AppHost &host = AppHost::Current();
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
-	StyleBox->SelectedIndex = host.Settings().MainStyle();
-	ShowStyleAbout();
-	Title->SetSmall(StyleBox->SelectedIndex == 1, false);
 	ShowPhone();
 	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
 	_flow.onState(host.Client().CurrentState());
@@ -185,14 +175,12 @@ void SetupPage::Detach()
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _networkListener = 0;
 	// The status bar is left as it is: the next screen sets it in its own
-	// Loaded, which may come before this Unloaded - a ShowAsync here put the
-	// bar back over the Zune main page and moved its "Sup" down.
+	// Loaded, which may come before this Unloaded.
 }
 
-// Intro: "Sup" flies in, then the ring shows while the network is checked.
+// Intro: the title flies in, then the ring shows while the network is checked.
 void SetupPage::OnLoaded()
 {
-	Title->Fit(Wizard);
 	Attach();
 	if (_started)
 	{
@@ -201,7 +189,7 @@ void SetupPage::OnLoaded()
 	_started = true;
 	// The step's header is the pivot's (its template is applied only now);
 	// hidden, like the step itself (Steps, Opacity 0 in XAML), until it enters.
-	_header = SupTitle::TemplatePart(Wizard, L"Header");
+	_header = Motion::TemplatePart(Wizard, L"Header");
 	if (_header != nullptr)
 	{
 		_header->Opacity = 0;
@@ -545,11 +533,13 @@ void SetupPage::DrawQr(const std::string &qr)
 	Fade(QrPlate, QrPlate->Opacity, 1, 0, 0.4);
 }
 
-// Signed in: the wizard fades, the background dissolves into the main
-// page's own (PhoneBackgroundBrush of the app's dark theme), and the main
-// page takes over. Zune keeps "Sup": the main page's own stands in the same
-// spot (SupTitle), so only the step and its header go, and the page comes
-// without the frame's turnstile (App::ShowMain).
+// Signed in: the step and its header fade and the background closes onto the
+// ring's place, as it opened from it, leaving the title alone on the main
+// page's own background (PhoneBackgroundBrush of the app's dark theme). Then
+// the status bar comes back (the pivot keeps its title where it is) and the
+// main page takes over with no transition of the frame's: its title stands in
+// the same spot, its headers and chats come in as one more step
+// (App::ShowMain, MetroMainView::IntroFromSetup).
 void SetupPage::Finish()
 {
 	if (_finishing)
@@ -560,30 +550,36 @@ void SetupPage::Finish()
 	Stage->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneBackgroundBrush"));
 	Wizard->IsHitTestVisible = false;
 	auto board = ref new Storyboard();
-	if (AppHost::Current().Settings().MainStyle() == 0)
+	if (_header != nullptr)
 	{
-		if (_header != nullptr)
-		{
-			Motion::AddFade(board, _header, _header->Opacity, 0, 0, 0.3);
-		}
-		Motion::AddFade(board, Steps, Steps->Opacity, 0, 0, 0.3);
+		Motion::AddFade(board, _header, _header->Opacity, 0, 0, 0.3);
 	}
-	else
-	{
-		Motion::AddFade(board, Wizard, 1, 0, 0, 0.3);
-	}
-	Motion::AddFade(board, Noise, 1, 0, 0.3, 0.8);
+	Motion::AddFade(board, Steps, Steps->Opacity, 0, 0, 0.3);
+	board->Begin();
+	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
+		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
+	Noise->Conceal(center, [weak]()
 	{
 		if (weak.Resolve<SetupPage>() == nullptr)
 		{
 			return;
 		}
-		AppHost::Current().Settings().SetSetupDone(true);
-		Sup::App::ShowMain(true);
+		Settings &settings = AppHost::Current().Settings();
+		settings.SetSetupDone(true);
+		settings.SetFirstSync(true);  // the main page says the chats are still coming
+		concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then([](concurrency::task<void> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+			Sup::App::ShowMain(true);
+		}, concurrency::task_continuation_context::use_current());
 	});
-	board->Begin();
 }
 
 void SetupPage::After(double seconds, std::function<void()> fn)
@@ -622,11 +618,6 @@ void SetupPage::OnNext(Object^ sender, RoutedEventArgs^ e)
 	if (Step() == int(sup::data::SetupStep::Language))
 	{
 		settings.SetLanguage(AppHost::Current().Localizer().Language());
-		GoTo(int(sup::data::SetupStep::Style));
-	}
-	else if (Step() == int(sup::data::SetupStep::Style))
-	{
-		settings.SetMainStyle(StyleBox->SelectedIndex >= 0 ? StyleBox->SelectedIndex : 0);
 		GoTo(int(sup::data::SetupStep::Notifications));  // PrefsDone once it is chosen
 	}
 }
@@ -703,21 +694,6 @@ void SetupPage::OnGetCode(Object^ sender, RoutedEventArgs^ e)
 		}
 	});
 	Render();
-}
-
-void SetupPage::OnStyleChanged(Object^ sender, SelectionChangedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	ShowStyleAbout();
-	// The title takes the chosen style at once (Metro: the small "SUP"), the
-	// steps moving into the room it gives.
-	Title->SetSmall(StyleBox->SelectedIndex == 1, _shown);
-}
-
-void SetupPage::ShowStyleAbout()
-{
-	Loc::SetKey(StyleAbout, StyleBox->SelectedIndex == 1 ? L"SupSetupStyleMetroAbout" : L"SupSetupStyleZuneAbout");
 }
 
 // As typed, the number is written as the country of its calling code

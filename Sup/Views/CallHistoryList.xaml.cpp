@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Views\CallHistoryList.xaml.h"
 #include "Data\utf.h"
+#include "Pages\ChatPage.xaml.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
@@ -60,7 +61,7 @@ void CallHistoryList::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 	(void) sender;
 	if (ViewModels::CallLogItem^ item = dynamic_cast<ViewModels::CallLogItem^>(e->ClickedItem))
 	{
-		Sup::App::ShowChat(item->Jid);
+		Sup::Pages::ChatPage::OpenFrom(item->Jid, nullptr, Windows::Foundation::Point(0, 0));  // the chat list's fade, no name to fly
 	}
 }
 

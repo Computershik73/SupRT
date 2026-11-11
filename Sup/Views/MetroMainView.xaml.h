@@ -1,7 +1,7 @@
 //
 // MetroMainView.xaml.h
 // The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage - the
-// system pivot with "WHATSAPP", the unread chats' and the missed calls'
+// system pivot with "SUP", the unread chats' and the missed calls'
 // badges over chats, calls (voip plan V4), favorites and all. Showing the
 // calls tab marks the call log seen, as 2.16's LastSeenMissedCallTimeUtc. 2.18's own row of tabs over a headless pivot is gone:
 // 2.16 used the pivot as the system draws it. The headers are WhatsApp's
@@ -24,8 +24,16 @@
 // the first page it runs under the splash screen (seen on the emulator, even
 // with the page navigated after Activate).
 //
-// On screen (Loaded to Unloaded): the status bar shown, with no progress -
-// WhatsApp's main page says nothing about the connection; the title's badge
+// IntroFromSetup (from the page when the wizard has just signed in): the
+// title is already there - the wizard's own stood in the same spot - so only
+// the headers fade in and the chats slide in from the right, as one more
+// step of the wizard (SetupPage::Enter's move and timings).
+//
+// On screen (Loaded to Unloaded): the status bar shown, with no progress;
+// the title says what the connection does while it is not simply there
+// (Data/mainstatus: the core's state, the phone's network, and after the
+// wizard the first sync, watched by the Changed frames and checked once a
+// second while it lasts); the title's badge
 // counts the chats not read (ChatListModel::UnreadChats); the hardware back
 // key closes the favorites' and all's jump lists before it leaves the app;
 // the address book is read the first time all is shown.
@@ -35,6 +43,8 @@
 #pragma once
 
 #include <functional>
+
+#include "Data\mainstatus.h"
 
 #include "Views\AllContactsList.xaml.h"
 #include "Views\CallHistoryList.xaml.h"
@@ -54,6 +64,8 @@ namespace Sup
 		internal:
 			// The app's launch: the page turns in as the phone's own apps do.
 			void Intro();
+			// The wizard's end: the title stays, the rest comes as its next step.
+			void IntroFromSetup();
 			// bar: the page's app bar, whose commands the view sets; openSettings:
 			// the settings page.
 			void SetPage(Windows::UI::Xaml::Controls::CommandBar^ bar, std::function<void()> openSettings);
@@ -63,6 +75,7 @@ namespace Sup
 			void Detach();
 			void ShowHeaders();
 			void ShowUnread();
+			void ShowStatus();
 			void ShowAppBar();
 			void FillAppBar(int tab);
 
@@ -75,6 +88,13 @@ namespace Sup
 			int _chatsSubscription;     // ChatListModel's, while on screen
 			int _callsSubscription;     // CallLogModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
+			int _stateSubscription;     // ControlClient's, while on screen
+			int _changedSubscription;   // its Changed frames', for the first sync
+			int _networkSubscription;   // NetworkMonitor's, while on screen
+			bool _fromSetup;            // IntroFromSetup asked, not played yet
+			bool _open;                 // the connection as ShowStatus last saw it
+			sup::data::SyncWatch _sync;
+			Windows::UI::Xaml::DispatcherTimer^ _syncTimer;  // while _sync is active
 		};
 	}
 }

@@ -22,8 +22,8 @@ namespace Sup
 	{
 		namespace JumpGrid
 		{
-			// Keeps grid's tiles four to a row across its width. grid has
-			// WaJumpGridStyle.
+			// Keeps grid's tiles four to a row across its width, and takes the
+			// per-tile container transitions off it. grid has WaJumpGridStyle.
 			void Fit(Windows::UI::Xaml::Controls::GridView^ grid);
 		}
 	}

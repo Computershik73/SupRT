@@ -5820,20 +5820,20 @@ Obtenla gratis en {0}</value>
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Esperando un código nuevo…</value>
   </data>
-  <data name="SupMainChats" xml:space="preserve">
-    <value>chats</value>
-  </data>
-  <data name="SupMainContacts" xml:space="preserve">
-    <value>contactos</value>
-  </data>
   <data name="SupMainNoPhoneContacts" xml:space="preserve">
     <value>No hay contactos en la agenda del teléfono.</value>
   </data>
-  <data name="SupMainNoContacts" xml:space="preserve">
-    <value>Aún no hay contactos.</value>
-  </data>
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Esperando la red…</value>
+  </data>
+  <data name="SupStatusConnecting" xml:space="preserve">
+    <value>conectando…</value>
+  </data>
+  <data name="SupStatusSyncing" xml:space="preserve">
+    <value>sincronizando chats…</value>
+  </data>
+  <data name="SupCallHeader" xml:space="preserve">
+    <value>LLAMADA DE SUP</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Autoprueba</value>
@@ -5912,27 +5912,6 @@ Obtenla gratis en {0}</value>
   </data>
   <data name="SupSetupSigninHint" xml:space="preserve">
     <value>Sup se conecta a tu WhatsApp como dispositivo vinculado, igual que WhatsApp Web. ¿Cómo quieres vincularlo?</value>
-  </data>
-  <data name="SupSetupStyleHeader" xml:space="preserve">
-    <value>estilo</value>
-  </data>
-  <data name="SupSetupStyleHint" xml:space="preserve">
-    <value>Elige el aspecto de la página principal.</value>
-  </data>
-  <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro</value>
-  </data>
-  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
-    <value>La página principal como en WhatsApp para Windows Phone.</value>
-  </data>
-  <data name="SupSetupStyleNote" xml:space="preserve">
-    <value>Puedes cambiarlo más tarde en los ajustes.</value>
-  </data>
-  <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune</value>
-  </data>
-  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
-    <value>Un gran título «Sup» sobre las pestañas, como en el Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup no puede guardar mensajes. Reinicia la aplicación.</value>

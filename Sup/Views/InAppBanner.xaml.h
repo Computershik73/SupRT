@@ -13,7 +13,8 @@
 // (2.16 skipped the chat list; Sup's main page shows the chats on its first
 // tab, so all of it) nor that chat on screen.
 //
-// Against 2.16: it sits under the status bar rather than over it - 2.16 hid
+// Against 2.16: it sits under the status bar rather than over it (at the
+// visible bounds' top, less the popup's own measured origin) - 2.16 hid
 // the system tray for it, and on WinRT hiding the status bar resizes the
 // page under it (the visible bounds grow), so every screen would jump. Its
 // line is made from the chat list's row (sender, title, preview) rather than

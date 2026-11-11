@@ -188,8 +188,6 @@
     <ClInclude Include="Controls\NoiseBackground.h" />
     <ClInclude Include="Controls\NoiseVs.h" />
     <ClInclude Include="Controls\NoisePs.h" />
-    <ClInclude Include="Data\titlefit.h" />
-    <ClInclude Include="Controls\SupTitle.h" />
     <ClInclude Include="Controls\Motion.h" />
     <ClInclude Include="Controls\FlowButton.h" />
     <ClInclude Include="Services\NetworkMonitor.h" />
@@ -199,6 +197,7 @@
     <ClInclude Include="Data\rows.h" />
     <ClInclude Include="Data\preview.h" />
     <ClInclude Include="Data\chattime.h" />
+    <ClInclude Include="Data\mainstatus.h" />
     <ClInclude Include="Data\chatlistmerge.h" />
     <ClInclude Include="Data\queries.h" />
     <ClInclude Include="Data\reader.h" />
@@ -228,13 +227,8 @@
     <ClInclude Include="Views\ChatListPanel.xaml.h">
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClInclude>
-    <ClInclude Include="Views\ContactListPanel.xaml.h">
-      <DependentUpon>Views\ContactListPanel.xaml</DependentUpon>
-    </ClInclude>
-    <ClInclude Include="Views\ZuneMainView.xaml.h">
-      <DependentUpon>Views\ZuneMainView.xaml</DependentUpon>
-    </ClInclude>
     <ClInclude Include="Views\JumpGrid.h" />
+    <ClInclude Include="Views\NameFlight.h" />
     <ClInclude Include="Views\MetroMainView.xaml.h">
       <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClInclude>
@@ -342,12 +336,6 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\ChatListPanel.xaml">
-      <SubType>Designer</SubType>
-    </Page>
-    <Page Include="Views\ContactListPanel.xaml">
-      <SubType>Designer</SubType>
-    </Page>
-    <Page Include="Views\ZuneMainView.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\MetroMainView.xaml">
@@ -569,7 +557,6 @@
     <ClCompile Include="Controls\Loc.cpp" />
     <ClCompile Include="Controls\NoiseRenderer.cpp" />
     <ClCompile Include="Controls\NoiseBackground.cpp" />
-    <ClCompile Include="Controls\SupTitle.cpp" />
     <ClCompile Include="Controls\Motion.cpp" />
     <ClCompile Include="Controls\FlowButton.cpp" />
     <ClCompile Include="Services\NetworkMonitor.cpp" />
@@ -595,13 +582,8 @@
     <ClCompile Include="Views\ChatListPanel.xaml.cpp">
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClCompile>
-    <ClCompile Include="Views\ContactListPanel.xaml.cpp">
-      <DependentUpon>Views\ContactListPanel.xaml</DependentUpon>
-    </ClCompile>
-    <ClCompile Include="Views\ZuneMainView.xaml.cpp">
-      <DependentUpon>Views\ZuneMainView.xaml</DependentUpon>
-    </ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp" />
+    <ClCompile Include="Views\NameFlight.cpp" />
     <ClCompile Include="Views\MetroMainView.xaml.cpp">
       <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClCompile>
@@ -714,17 +696,17 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
-    <ClCompile Include="Data\titlefit.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <CompileAsWinRT>false</CompileAsWinRT>
-      <ForcedUsingFiles></ForcedUsingFiles>
-    </ClCompile>
     <ClCompile Include="Data\rows.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\preview.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mainstatus.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

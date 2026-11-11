@@ -5,13 +5,22 @@
     xmlns:c="using:Sup.Controls">
 
     <!-- WhatsApp 2.16's AttachPanel (controls/attachpanel.xaml) on
-         PhoneChromeBrush, x 0.8: the title (AttachMedia, PhoneTextNormalStyle,
-         16 below), tiles 136 -> 108.8 on a 148 -> 118.4 grid on the accent,
-         their picture 54 -> 43.2 at the top of the middle row (rows 0.225* /
-         0.525* / 0.25*), the word white at 12 -> 9.6 from the left. Portrait's
-         order: camera, album, document, contact, audio, place
-         (AttachPanelViewModel). Contact and place need what Sup cannot send
-         yet: off, at WhatsApp's disabled opacity. -->
+         PhoneChromeBrush: the title (AttachMedia, PhoneTextNormalStyle, 16 ->
+         12.8 below) over six tiles on the accent, their picture 54 -> 43.2 at
+         the top of the middle row (rows 0.225* / 0.525* / 0.25*), the word
+         white at 12 -> 9.6 from the left. Portrait's order: camera, album,
+         document, contact, audio, place (AttachPanelViewModel). Contact and
+         place need what Sup cannot send yet: off, at WhatsApp's disabled
+         opacity.
+         Against 2.16, whose tiles were 136 squares at the left whatever the
+         screen: three columns and two rows of stars, so the tiles take all
+         the room the panel has - 19.2 from the sides and the bottom, 9.6
+         apart (a tile's own margin; the grid's right and bottom add the
+         rest), as the jump list's. And they are buttons as the phone's are:
+         pressed, a tile tilts under the finger and sinks
+         (PointerDownThemeAnimation, the system Button's own), where the bare
+         button they were did not answer the touch at all. MinHeight keeps the
+         two rows when the page measures the panel's least height (SetAttach). -->
     <UserControl.Resources>
         <Style x:Key="TileText" TargetType="TextBlock">
             <Setter Property="Foreground" Value="White"/>
@@ -20,55 +29,109 @@
             <Setter Property="TextWrapping" Value="NoWrap"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
+        <Style x:Key="Tile" TargetType="Button">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="86.4"/>
+            <Setter Property="Margin" Value="0,0,9.6,9.6"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="{ThemeResource PhoneAccentBrush}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter Content="{TemplateBinding Content}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid Background="{StaticResource WaChromeBrush}">
-        <StackPanel Margin="19.2,9.6,0,0">
-            <TextBlock x:Name="Title" FontSize="{ThemeResource TextStyleMediumFontSize}" Margin="0,0,0,12.8"/>
-            <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="118.4" ItemHeight="118.4" MaximumRowsOrColumns="3">
-                <Button x:Name="Camera" Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" Click="OnTile">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-camera.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="CameraText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-                <Button x:Name="Album" Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" Click="OnTile">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-picture.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="AlbumText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-                <Button x:Name="Document" Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" Click="OnTile">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-doc.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="DocumentText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-                <Button Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" IsEnabled="False">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}" Opacity="0.4">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-contact.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="ContactText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-                <Button x:Name="AudioTile" Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" Click="OnTile">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-audio.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="AudioText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-                <Button Style="{StaticResource WaBareButtonStyle}" Width="108.8" Height="108.8" IsEnabled="False">
-                    <Grid Background="{ThemeResource PhoneAccentBrush}" Opacity="0.4">
-                        <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
-                        <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-location.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="LocationText" Grid.Row="2" Style="{StaticResource TileText}"/>
-                    </Grid>
-                </Button>
-            </VariableSizedWrapGrid>
-        </StackPanel>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Title" FontSize="{ThemeResource TextStyleMediumFontSize}" Margin="19.2,9.6,19.2,12.8"/>
+        <Grid Grid.Row="1" Margin="19.2,0,9.6,9.6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button x:Name="Camera" Grid.Row="0" Grid.Column="0" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-camera.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="CameraText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="Album" Grid.Row="0" Grid.Column="1" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-picture.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="AlbumText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="Document" Grid.Row="0" Grid.Column="2" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-doc.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="DocumentText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button Grid.Row="1" Grid.Column="0" IsEnabled="False" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-contact.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="ContactText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="AudioTile" Grid.Row="1" Grid.Column="1" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-audio.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="AudioText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button Grid.Row="1" Grid.Column="2" IsEnabled="False" Style="{StaticResource Tile}">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
+                    <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-location.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="LocationText" Grid.Row="2" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+        </Grid>
     </Grid>
 </UserControl>

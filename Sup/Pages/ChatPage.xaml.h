@@ -36,6 +36,14 @@
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
 //
+// From the chat list the page comes by OpenFrom: the row's name becomes the
+// page's title (Views/NameFlight.h) while the main page fades out, the frame
+// navigates with no transition of its own (App::FadeTo) and this page fades
+// in around it, its own title hidden until the name has landed. Back leaves
+// by the same fade, and to the main page the title flies back into its row. Any
+// other way in (a toast, the picker, the call log) is the frame's own
+// turnstile.
+//
 // The status bar is shown and see-through (WhatsApp's SystemTray.Opacity 0),
 // set on Loaded as every screen does (spec §7.5). Back and the core are heard
 // from Loaded to Unloaded. UI thread only.
@@ -61,6 +69,13 @@ namespace Sup
 		{
 		public:
 			ChatPage();
+
+		internal:
+			// The chat jid over the main page, its title flying in from rowName,
+			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
+			// the fade.
+			static void OpenFrom(Platform::String^ jid, Windows::UI::Xaml::Controls::TextBlock^ rowName,
+				Windows::Foundation::Point spot);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;

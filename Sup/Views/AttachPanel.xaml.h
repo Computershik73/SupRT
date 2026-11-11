@@ -1,7 +1,8 @@
 //
 // AttachPanel.xaml.h
 // The tiles in the keyboard's place (ChatPage's attach mode) - WhatsApp
-// 2.16's AttachPanel. A tile that picks a file reports its kind
+// 2.16's AttachPanel, its tiles sized to the panel and pressed as the phone's
+// buttons are (AttachPanel.xaml). A tile that picks a file reports its kind
 // (PickerContinuation::Kind); the page closes the panel and opens the
 // phone's picker. Its words follow the language (Refresh).
 //

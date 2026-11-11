@@ -1,7 +1,6 @@
 //
 // ChatItemControl.h
-// One row of the chat list (spec UI §5.3), the same in the Zune and Metro
-// views: WhatsApp 2.16's ChatItemControl (ItemControlBase + ChatItemControl +
+// One row of the chat list (spec UI §5.3): WhatsApp 2.16's ChatItemControl (ItemControlBase + ChatItemControl +
 // ChatItemViewModel) - the square picture on PhoneChromeBrush, the name and
 // the time over the author or the status icon, the media icon, the preview,
 // "muted" and the unread count; its numbers x 0.8 (spec UI §3.1); its PNGs
@@ -55,6 +54,9 @@ namespace Sup
 
 		internal:
 			static void Register();
+			// The name's text block: where the chat's title flies from when the
+			// row is tapped (ChatPage::OpenFrom). Null before the template.
+			Windows::UI::Xaml::Controls::TextBlock^ TitleBlock() { return _title; }
 
 		protected:
 			virtual void OnApplyTemplate() override;

@@ -57,9 +57,20 @@ namespace
 }
 
 MetroMainView::MetroMainView()
-	: _barTab(-1), _chatsSubscription(0), _callsSubscription(0), _languageSubscription(0)
+	: _barTab(-1), _chatsSubscription(0), _callsSubscription(0), _languageSubscription(0), _stateSubscription(0),
+	  _changedSubscription(0), _networkSubscription(0), _fromSetup(false), _open(false)
 {
 	InitializeComponent();
+	_syncTimer = ref new DispatcherTimer();
+	_syncTimer->Interval = Sup::Controls::Motion::Seconds(1);
+	WeakReference timed(this);
+	_syncTimer->Tick += ref new EventHandler<Object^>([timed](Object^, Object^)
+	{
+		if (MetroMainView^ self = timed.Resolve<MetroMainView>())
+		{
+			self->ShowStatus();
+		}
+	});
 	_favorites = ref new FavoriteList();
 	FavoritesHost->Children->Append(_favorites);
 	_all = ref new AllContactsList();
@@ -138,12 +149,58 @@ void MetroMainView::Intro()
 	});
 }
 
+void MetroMainView::IntroFromSetup()
+{
+	_fromSetup = true;
+	Chats->Opacity = 0;  // until Loaded plays it
+}
+
 void MetroMainView::OnLoaded()
 {
+	if (_fromSetup)
+	{
+		_fromSetup = false;
+		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+		// The headers only fade: the pivot's header panel takes no transform
+		// (SetupPage::Enter).
+		if (FrameworkElement^ header = Sup::Controls::Motion::TemplatePart(Tabs, L"Header"))
+		{
+			Sup::Controls::Motion::AddFade(board, header, 0, 1, 0, 0.25);
+		}
+		Chats->Opacity = 1;
+		Sup::Controls::Motion::AddFade(board, Chats, 0, 1, 0, 0.25);
+		Sup::Controls::Motion::AddSlide(board, Chats->RenderTransform, L"X", 60, 0, 0, 0.5);
+		board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+		{
+			safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
+		});
+		board->Begin();
+	}
 	if (_chatsSubscription == 0)
 	{
 		AppHost &host = AppHost::Current();
 		WeakReference weak(this);
+		_stateSubscription = host.Client().Subscribe([weak]()
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->ShowStatus();
+			}
+		});
+		_changedSubscription = host.Client().SubscribeChanged([weak](int64_t, const std::vector<int64_t> &)
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->_sync.onChanged(static_cast<int64_t>(GetTickCount64()));
+			}
+		});
+		_networkSubscription = host.Network().Subscribe([weak](bool)
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->ShowStatus();
+			}
+		});
 		_chatsSubscription = host.Chats().Subscribe([weak]()
 		{
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
@@ -171,6 +228,7 @@ void MetroMainView::OnLoaded()
 				self->ShowHeaders();
 				self->_barTab = -1;  // the labels in the new language
 				self->ShowAppBar();
+				self->ShowStatus();
 			}
 		});
 		_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
@@ -194,6 +252,7 @@ void MetroMainView::OnLoaded()
 	ShowHeaders();
 	ShowUnread();
 	ShowAppBar();
+	ShowStatus();
 }
 
 void MetroMainView::Detach()
@@ -206,8 +265,14 @@ void MetroMainView::Detach()
 	host.Chats().Unsubscribe(_chatsSubscription);
 	host.CallLog().Unsubscribe(_callsSubscription);
 	host.Localizer().Unsubscribe(_languageSubscription);
+	host.Client().Unsubscribe(_stateSubscription);
+	host.Client().UnsubscribeChanged(_changedSubscription);
+	host.Network().Unsubscribe(_networkSubscription);
 	HardwareButtons::BackPressed -= _backToken;
+	_syncTimer->Stop();
+	_open = false;  // back on screen, the first sync's watch begins anew
 	_chatsSubscription = _callsSubscription = _languageSubscription = 0;
+	_stateSubscription = _changedSubscription = _networkSubscription = 0;
 }
 
 void MetroMainView::ShowHeaders()
@@ -224,6 +289,48 @@ void MetroMainView::ShowUnread()
 {
 	Title->UnreadChats = AppHost::Current().Chats().UnreadChats();
 	Title->MissedCalls = AppHost::Current().CallLog().MissedUnseen();
+}
+
+void MetroMainView::ShowStatus()
+{
+	AppHost &host = AppHost::Current();
+	const bool ready = host.Client().IsReady();
+	const sup::wire::Conn conn = host.Client().CurrentState().conn;
+	const bool open = ready && conn == sup::wire::Conn::Open;
+	const int64_t now = static_cast<int64_t>(GetTickCount64());
+	// The first sync is watched while the connection is open, from its opening.
+	if (open && !_open && host.Settings().FirstSync())
+	{
+		_sync.begin(now);
+	}
+	_open = open;
+	bool syncing = false;
+	if (open && _sync.active())
+	{
+		syncing = _sync.syncing(now);
+		if (!syncing)
+		{
+			host.Settings().SetFirstSync(false);
+		}
+	}
+	if (syncing)
+	{
+		_syncTimer->Start();
+	}
+	else
+	{
+		_syncTimer->Stop();
+	}
+	Chats->SetSyncing(syncing);
+	const wchar_t *key = nullptr;
+	switch (sup::data::mainStatus(ready, conn, host.Network().IsUp(), syncing))
+	{
+	case sup::data::MainStatus::NoNetwork: key = L"SupMainWaitingNetwork"; break;
+	case sup::data::MainStatus::Connecting: key = L"SupStatusConnecting"; break;
+	case sup::data::MainStatus::Syncing: key = L"SupStatusSyncing"; break;
+	default: break;
+	}
+	Title->Status = key != nullptr ? host.Localizer().GetLower(ref new String(key)) : nullptr;
 }
 
 void MetroMainView::ShowAppBar()

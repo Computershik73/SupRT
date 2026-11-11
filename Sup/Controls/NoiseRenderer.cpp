@@ -52,6 +52,7 @@ NoiseRenderer::NoiseRenderer(CoreDispatcher^ dispatcher, std::function<void(IDXG
 	_params.centerX = _params.centerY = 0;
 	_params.revealAt = -1;
 	_params.full = false;
+	_params.closing = false;
 	QueryPerformanceFrequency(&_frequency);
 	QueryPerformanceCounter(&_epoch);
 }
@@ -153,6 +154,17 @@ void NoiseRenderer::Reveal(float centerX, float centerY)
 	_params.centerY = centerY;
 	_params.revealAt = Now();
 	_params.full = false;
+	_params.closing = false;
+}
+
+void NoiseRenderer::Conceal(float centerX, float centerY)
+{
+	SrwGuard guard(_lock);
+	_params.centerX = centerX;
+	_params.centerY = centerY;
+	_params.revealAt = Now();
+	_params.full = false;
+	_params.closing = true;
 }
 
 void NoiseRenderer::ShowAll()
@@ -312,7 +324,9 @@ void NoiseRenderer::Run(uint64_t generation)
 			c.size[3] = kEdge;
 			c.circle[0] = cx;
 			c.circle[1] = cy;
-			c.circle[2] = p.full ? outer : (p.revealAt >= 0 ? sup::data::revealRadius(now - p.revealAt, outer) : 0);
+			c.circle[2] = p.full ? outer : p.revealAt < 0 ? 0
+				: p.closing ? sup::data::concealRadius(now - p.revealAt, outer)
+				: sup::data::revealRadius(now - p.revealAt, outer);
 			c.mix[0] = p.paletteAt < 0 ? 1.0f : sup::data::paletteMix(now - p.paletteAt);
 			sup::data::paletteFloats(p.fromPalette, c.a);
 			sup::data::paletteFloats(p.toPalette, c.b);

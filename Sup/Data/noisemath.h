@@ -24,6 +24,8 @@ double expoEaseOut(double t, double exponent);
 
 // The reveal circle after elapsedSec: fullRadius over 0.8 s, easing out (exponent 6).
 float revealRadius(double elapsedSec, float fullRadius);
+// The same circle closing: the reveal played backwards, slow at first.
+float concealRadius(double elapsedSec, float fullRadius);
 const double kRevealSeconds = 0.8;
 
 // From (cx, cy) to the farthest corner of a w x h panel: the radius that

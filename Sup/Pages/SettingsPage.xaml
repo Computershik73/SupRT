@@ -6,8 +6,7 @@
     Background="{ThemeResource PhoneBackgroundBrush}">
 
     <!-- Settings (spec §8.3): the least that changes what the wizard chose -
-         the language, the main page's style, the background - and logging
-         out; under them the
+         the language, the background - and logging out; under them the
          core's self-test. The title is WhatsApp's PageTitlePanel
          (Controls/WaPageTitle); the page comes in sliding up, as 2.16's
          settingspage.xaml (SlideTransition SlideUpFadeIn). -->
@@ -32,13 +31,6 @@
             <StackPanel Margin="19.2,0,19.2,19.2">
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupLanguageHeader"/>
                 <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguageChanged"/>
-
-                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupStyleHeader"
-                           Margin="0,9.6,0,0"/>
-                <ComboBox x:Name="StyleBox" SelectionChanged="OnStyleChanged">
-                    <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
-                    <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
-                </ComboBox>
 
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupBgSetting"
                            Margin="0,9.6,0,0"/>

@@ -25,8 +25,9 @@ languages switched live (`Localizer`, `Loc.Key`), and the wizard's decisions are
 own thread (`Data/reader`, `Data/queries`, host-tested against the core's schema in
 `tst_queries`/`tst_reader`), the chat list merges `Changed` in place without a Reset
 (`Data/chatlistmerge`, `ViewModels/ChatListModel`), rows are WhatsApp's (`ChatItemControl`,
-previews and times in `Data/preview`, `Data/chattime`), the Zune and Metro views share the lists
-(`Views/`), and `SettingsPage` switches language and style and logs out. Phases 1-3 still wait
+previews and times in `Data/preview`, `Data/chattime`), the Metro view shows the lists
+(`Views/`; the Zune view and the style choice were removed before the beta - UI spec §16), and
+`SettingsPage` switches language and logs out. Phases 1-3 still wait
 for their check on the emulator and the phone (plan 3, task 9). Phase 3c (the UI spec,
 [docs/superpowers/specs/2026-10-23-wa-ui-winrt-design.md](docs/superpowers/specs/2026-10-23-wa-ui-winrt-design.md)):
 the WhatsApp look is 2.16.14's, built the WinRT way - its numbers x0.8 once (no zoom box),

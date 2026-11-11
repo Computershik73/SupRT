@@ -20,9 +20,9 @@ namespace sup { namespace data {
 // Values are the wizard pivot's item indices. Notifications (background or
 // not) comes before Signin: with the background on, signing in already goes
 // through supd's core; BackgroundInstall is only on the background's path.
-enum class SetupStep { Language = 0, Style = 1, Notifications = 2, BackgroundInstall = 3, Signin = 4, Qr = 5, Phone = 6 };
+enum class SetupStep { Language = 0, Notifications = 1, BackgroundInstall = 2, Signin = 3, Qr = 4, Phone = 5 };
 
-// Signin once language, style and notifications were chosen (a returning
+// Signin once language and notifications were chosen (a returning
 // user, or a run interrupted after them), else Language.
 SetupStep firstStep(bool prefsDone);
 

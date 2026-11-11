@@ -32,6 +32,11 @@ float revealRadius(double elapsedSec, float fullRadius)
     return static_cast<float>(fullRadius * expoEaseOut(elapsedSec / kRevealSeconds, 6));
 }
 
+float concealRadius(double elapsedSec, float fullRadius)
+{
+    return revealRadius(kRevealSeconds - elapsedSec, fullRadius);
+}
+
 float farCorner(float cx, float cy, float w, float h)
 {
     const float dx = cx > w - cx ? cx : w - cx;

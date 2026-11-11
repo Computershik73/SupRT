@@ -7,7 +7,8 @@
 
     <!-- 2.16's call screen (pages/callscreenpage.xaml, CallScreenViewModel),
          its numbers x0.8: the peer's picture over the top 444 (555) with
-         2.16's two gradients, "WHATSAPP CALL" with its icon, the state or the
+         2.16's two gradients, "SUP CALL" (2.16's "WHATSAPP CALL", without
+         WhatsApp's logo before it), the state or the
          duration, the name (70.4 = 88) and the number at the picture's foot;
          under it the incoming buttons or the in-call ones. Bluetooth and
          Message are not shown (voip spec §1; Message comes with the banner,
@@ -270,11 +271,8 @@
             </Rectangle>
         </Grid>
 
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="19.2,32,0,0">
-            <Image Source="ms-appx:///Assets/Wa/wa-callscreen-icon.png" Width="20" Height="20" Stretch="Uniform"/>
-            <TextBlock x:Name="TitleBlock" VerticalAlignment="Bottom" FontWeight="SemiBold" FontSize="16"
-                       Margin="9.6,0,0,0" TextWrapping="NoWrap"/>
-        </StackPanel>
+        <TextBlock x:Name="TitleBlock" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="19.2,32,0,0"
+                   FontWeight="SemiBold" FontSize="16" TextWrapping="NoWrap"/>
 
         <StackPanel Margin="19.2,0,19.2,24" HorizontalAlignment="Left" VerticalAlignment="Bottom">
             <TextBlock x:Name="StateBlock" FontWeight="SemiBold" FontSize="20.27"/>

@@ -15,6 +15,7 @@
 #include "Data/chatlistmerge.h"
 #include "Data/chattime.h"
 #include "Data/languages.h"
+#include "Data/mainstatus.h"
 #include "Data/noisemath.h"
 #include "Data/phonematch.h"
 #include "Data/phoneformat.h"
@@ -24,7 +25,6 @@
 #include "Data/reloadgate.h"
 #include "Data/rows.h"
 #include "Data/setupflow.h"
-#include "Data/titlefit.h"
 #include "wire/protocol.h"
 
 using namespace sup::data;
@@ -78,12 +78,11 @@ TEST(SetupFlow, FirstStepAndBack)
     EXPECT_EQ(int(firstStep(false)), int(SetupStep::Language));
     EXPECT_EQ(int(firstStep(true)), int(SetupStep::Signin));
     EXPECT_EQ(backTarget(SetupStep::Language, false), -1);
-    EXPECT_EQ(backTarget(SetupStep::Style, false), 0);
-    EXPECT_EQ(backTarget(SetupStep::Notifications, false), 1);
-    EXPECT_EQ(backTarget(SetupStep::BackgroundInstall, false), 2);
-    EXPECT_EQ(backTarget(SetupStep::Signin, false), 2);
-    EXPECT_EQ(backTarget(SetupStep::Qr, false), 4);
-    EXPECT_EQ(backTarget(SetupStep::Phone, false), 4);
+    EXPECT_EQ(backTarget(SetupStep::Notifications, false), 0);
+    EXPECT_EQ(backTarget(SetupStep::BackgroundInstall, false), 1);
+    EXPECT_EQ(backTarget(SetupStep::Signin, false), 1);
+    EXPECT_EQ(backTarget(SetupStep::Qr, false), 3);
+    EXPECT_EQ(backTarget(SetupStep::Phone, false), 3);
     EXPECT_EQ(backTarget(SetupStep::Qr, true), -1);
 }
 
@@ -227,6 +226,9 @@ TEST(Noise, Reveal)
 {
     EXPECT_NEAR(revealRadius(0.4, 100), 100 * expoEaseOut(0.5, 6), 1e-4);
     EXPECT_FLOAT_EQ(revealRadius(5, 100), 100);
+    EXPECT_FLOAT_EQ(concealRadius(0, 100), 100);
+    EXPECT_FLOAT_EQ(concealRadius(0.2, 100), revealRadius(0.6, 100));
+    EXPECT_FLOAT_EQ(concealRadius(5, 100), 0);
     EXPECT_FLOAT_EQ(farCorner(0, 0, 3, 4), 5);
     EXPECT_NEAR(farCorner(1, 1, 4, 4), 4.2426, 1e-3);  // sqrt(18)
 }
@@ -304,33 +306,34 @@ TEST(Noise, PacerProbeOfASlowDeviceFallsBack)
     EXPECT_EQ(feed(&pacer, kPaceWindow + kPaceSettle, 1 / 40.0), 2);
 }
 
-TEST(Title, FitsWidth)
+TEST(MainStatus, WhatTheTitleSays)
 {
-    EXPECT_DOUBLE_EQ(titleFontSize(480, 160), 300);
-    EXPECT_DOUBLE_EQ(titleFontSize(480, 0), 100);  // nothing measured yet
+    using sup::wire::Conn;
+    EXPECT_EQ(mainStatus(true, Conn::Open, true, false), MainStatus::None);
+    EXPECT_EQ(mainStatus(true, Conn::Open, true, true), MainStatus::Syncing);
+    EXPECT_EQ(mainStatus(true, Conn::Open, false, true), MainStatus::NoNetwork);
+    EXPECT_EQ(mainStatus(false, Conn::LoggedOut, true, false), MainStatus::Connecting);
+    EXPECT_EQ(mainStatus(true, Conn::Connecting, true, false), MainStatus::Connecting);
+    EXPECT_EQ(mainStatus(true, Conn::Offline, true, false), MainStatus::NoNetwork);
+    EXPECT_EQ(mainStatus(true, Conn::LoggedOut, true, false), MainStatus::None);
 }
 
-TEST(Title, HiddenAboveTheScreen)
+TEST(MainStatus, FirstSyncEndsWhenChangesStop)
 {
-    EXPECT_DOUBLE_EQ(titleHidden(200, 300), 134);  // 200 + 0.08*300 - 90
-    EXPECT_DOUBLE_EQ(titleHidden(50, 100), 0);     // all of it fits in the visible 90
-}
-
-TEST(Title, WarpDrawsOneBoxOverAnother)
-{
-    // Laid out small at (19, 38), cap height 15; drawn where the big one was.
-    const TitleBox small = { 19, 38, 15 };
-    const TitleBox big = { 0, -40, 120 };
-    const TitleWarp w = titleWarp(small, big);
-    EXPECT_DOUBLE_EQ(w.scale, 8);
-    EXPECT_DOUBLE_EQ(w.dx, -19);
-    EXPECT_DOUBLE_EQ(w.dy, -78);
-    const TitleWarp same = titleWarp(big, big);  // in place: no change
-    EXPECT_DOUBLE_EQ(same.scale, 1);
-    EXPECT_DOUBLE_EQ(same.dx, 0);
-    EXPECT_DOUBLE_EQ(same.dy, 0);
-    const TitleBox none = { 5, 5, 0 };            // not laid out yet: no scale to infinity
-    EXPECT_DOUBLE_EQ(titleWarp(none, big).scale, 1);
+    SyncWatch w;
+    EXPECT_FALSE(w.syncing(0));  // never begun
+    w.onChanged(0);
+    EXPECT_FALSE(w.active());
+    w.begin(1000);
+    EXPECT_TRUE(w.syncing(1000 + kSyncIdleMs - 1));  // nothing yet: waits longer
+    w.onChanged(20000);
+    EXPECT_TRUE(w.syncing(20000 + kSyncQuietMs - 1));
+    w.onChanged(27000);
+    EXPECT_TRUE(w.syncing(27000 + kSyncQuietMs - 1));
+    EXPECT_FALSE(w.syncing(27000 + kSyncQuietMs));
+    EXPECT_FALSE(w.active());
+    w.begin(50000);  // no change at all: over after the idle time
+    EXPECT_FALSE(w.syncing(50000 + kSyncIdleMs));
 }
 
 TEST(Phone, ExampleOfTheLanguagesCountry)

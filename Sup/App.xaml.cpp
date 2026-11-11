@@ -6,6 +6,7 @@
 
 #include "pch.h"
 #include "Controls\Loc.h"
+#include "Controls\Motion.h"
 #include "Pages\CallScreenPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
@@ -33,6 +34,47 @@ namespace
 	// The launch's splash screen (App::WhenSplashGone). UI thread only.
 	bool g_splashGone = false;
 	std::vector<std::function<void()>> *g_splashWaiters = nullptr;
+
+	bool g_fading = false;  // App::FadeTo is between its two pages
+	int g_quiet = 0;        // Quietly's last run: an older one's timer puts nothing back
+
+	// navigate() with no transition of the frame's (its NavigationThemeTransition,
+	// which also runs the pages' own): for a step the pages animate themselves.
+	// The transitions come back half a second after the new page is loaded:
+	// they are read when the new content is laid out, after Navigate returns -
+	// and on Windows 10 Mobile later than Loaded: put back right there, the
+	// turnstile turned the page in after all. back: what to
+	// put back - the App's, not the frame's of the moment, which is null while
+	// an earlier quiet navigation still waits for its page.
+	void Quietly(Frame^ frame, TransitionCollection^ back, const std::function<void()> &navigate)
+	{
+		Object^ before = frame->Content;
+		const int run = ++g_quiet;
+		frame->ContentTransitions = nullptr;
+		navigate();
+		auto page = dynamic_cast<FrameworkElement^>(frame->Content);
+		if (page == nullptr || Object::ReferenceEquals(page, before))
+		{
+			frame->ContentTransitions = back;  // nowhere new: no Loaded to wait for
+			return;
+		}
+		auto token = std::make_shared<EventRegistrationToken>();
+		*token = page->Loaded += ref new RoutedEventHandler([frame, back, token, run](Object^ sender, RoutedEventArgs^)
+		{
+			safe_cast<FrameworkElement^>(sender)->Loaded -= *token;
+			auto timer = ref new DispatcherTimer();
+			timer->Interval = Sup::Controls::Motion::Seconds(0.5);
+			timer->Tick += ref new EventHandler<Object^>([frame, back, run](Object^ ticked, Object^)
+			{
+				safe_cast<DispatcherTimer^>(ticked)->Stop();
+				if (run == g_quiet)  // not while a later quiet step is still coming in
+				{
+					frame->ContentTransitions = back;
+				}
+			});
+			timer->Start();
+		});
+	}
 
 	void SplashGone()
 	{
@@ -214,6 +256,7 @@ void App::RootFrame_FirstNavigated(Object^ sender, NavigationEventArgs^ e)
 		newTransitions = _transitions;
 	}
 
+	_transitions = newTransitions;  // kept: Quietly puts them back
 	rootFrame->ContentTransitions = newTransitions;
 	rootFrame->Navigated -= _firstNavigatedToken;
 }
@@ -299,30 +342,54 @@ void App::ShowMain(bool fromSetup)
 	{
 		return;
 	}
-	// From the wizard to Zune: no turnstile - "Sup" stays where the wizard
-	// left it and the main page's own takes its place (SetupPage::Finish).
-	// The transitions come back once the main page is loaded: they are read
-	// when the new content is laid out, after Navigate returns.
-	TransitionCollection^ transitions = rootFrame->ContentTransitions;
-	const bool still = fromSetup && Services::AppHost::Current().Settings().MainStyle() == 0;
-	if (still)
+	// From the wizard: no turnstile - the title stays where the wizard left it
+	// and the main page's own takes its place (SetupPage::Finish).
+	auto navigate = [rootFrame, fromSetup]()
 	{
-		rootFrame->ContentTransitions = nullptr;
+		rootFrame->Navigate(Pages::MainPage::typeid, ref new String(fromSetup ? L"setup" : L""));
+		rootFrame->BackStack->Clear();
+	};
+	if (fromSetup)
+	{
+		Quietly(rootFrame, safe_cast<App^>(Application::Current)->_transitions, navigate);
 	}
-	rootFrame->Navigate(Pages::MainPage::typeid, ref new String(fromSetup ? L"setup" : L""));
-	rootFrame->BackStack->Clear();
-	auto page = dynamic_cast<FrameworkElement^>(rootFrame->Content);
-	if (still && page != nullptr)
+	else
 	{
-		auto token = std::make_shared<EventRegistrationToken>();
-		*token = page->Loaded += ref new RoutedEventHandler([rootFrame, transitions, token](Object^ sender, RoutedEventArgs^)
+		navigate();
+	}
+}
+
+bool App::FadeTo(std::function<void()> navigate)
+{
+	const double kOut = 0.1, kIn = 0.15;
+	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+	auto old = frame != nullptr ? dynamic_cast<UIElement^>(frame->Content) : nullptr;
+	if (old == nullptr || g_fading)
+	{
+		return false;
+	}
+	g_fading = true;
+	TransitionCollection^ back = safe_cast<App^>(Application::Current)->_transitions;
+	auto leave = ref new Storyboard();
+	Controls::Motion::AddFade(leave, old, 1, 0, 0, kOut);
+	leave->Completed += ref new EventHandler<Object^>([frame, old, back, navigate, kIn](Object^ sender, Object^)
+	{
+		g_fading = false;
+		Quietly(frame, back, navigate);
+		safe_cast<Storyboard^>(sender)->Stop();  // the old page's own opacity back: it may be a cached one
+		auto page = dynamic_cast<UIElement^>(frame->Content);
+		if (page == nullptr || Object::ReferenceEquals(page, old))
 		{
-			safe_cast<FrameworkElement^>(sender)->Loaded -= *token;
-			rootFrame->ContentTransitions = transitions;
+			return;
+		}
+		auto enter = ref new Storyboard();
+		Controls::Motion::AddFade(enter, page, 0, 1, 0, kIn);
+		enter->Completed += ref new EventHandler<Object^>([](Object^ board, Object^)
+		{
+			safe_cast<Storyboard^>(board)->Stop();
 		});
-	}
-	else if (still)
-	{
-		rootFrame->ContentTransitions = transitions;
-	}
+		enter->Begin();
+	});
+	leave->Begin();
+	return true;
 }

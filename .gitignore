@@ -15,6 +15,12 @@ ipch/
 /Sup/Win32/
 /Sup/x86/
 /Sup/bld/
+/experiments/*/ARM/
+/experiments/*/Debug/
+/experiments/*/Win32/
+/experiments/*/*/ARM/
+/experiments/*/*/Debug/
+/experiments/*/*/Win32/
 Generated Files/
 AppPackages/
 BundleArtifacts/

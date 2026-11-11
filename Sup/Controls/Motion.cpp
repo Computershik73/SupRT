@@ -49,6 +49,25 @@ TimeSpan Motion::Seconds(double s)
 	return t;
 }
 
+FrameworkElement^ Motion::TemplatePart(DependencyObject^ root, String^ name)
+{
+	const int n = Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(root);
+	for (int i = 0; i < n; ++i)
+	{
+		DependencyObject^ child = Windows::UI::Xaml::Media::VisualTreeHelper::GetChild(root, i);
+		FrameworkElement^ element = dynamic_cast<FrameworkElement^>(child);
+		if (element != nullptr && element->Name == name)
+		{
+			return element;
+		}
+		if (FrameworkElement^ found = TemplatePart(child, name))
+		{
+			return found;
+		}
+	}
+	return nullptr;
+}
+
 void Motion::AddFlyIn(Storyboard^ board, DependencyObject^ target, String^ property, double delay)
 {
 	const double kOffset = 900;  // past the screen's width, in landscape too

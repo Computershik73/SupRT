@@ -16,9 +16,9 @@ using namespace Windows::Storage;
 namespace
 {
 	const wchar_t *const kLanguage = L"ui.language";
-	const wchar_t *const kMainStyle = L"ui.mainStyle";
 	const wchar_t *const kPrefsDone = L"setup.prefsDone";
 	const wchar_t *const kSetupDone = L"setup.done";
+	const wchar_t *const kFirstSync = L"setup.firstSync";
 	const wchar_t *const kBackground = L"daemon.background";
 	const wchar_t *const kCallsSeen = L"calls.seen";
 
@@ -32,7 +32,8 @@ namespace
 	// tools/emu-data.py puts a signed-in LocalFolder back on a fresh emulator,
 	// but LocalSettings - these values - is out of ISETool's reach. So it also
 	// leaves LocalFolder\debug-settings.txt ("<language tag> <style> [<background
-	// 0|1>]" - the last one is how the daemon's device check turns it on), taken
+	// 0|1>]" - the style is read past: there is one now; the last one is how
+	// the daemon's device check turns it on), taken
 	// here once, before anything reads the settings, and deleted. A read of a
 	// few bytes at launch on the UI thread: Debug only, and only on a fresh
 	// install (no setup.done yet).
@@ -61,7 +62,6 @@ namespace
 		}
 		values->Insert(ref new String(kBackground), PropertyValue::CreateBoolean(read == 3 && background != 0));
 		values->Insert(ref new String(kLanguage), ref new String(tag));
-		values->Insert(ref new String(kMainStyle), PropertyValue::CreateInt32(style));
 		values->Insert(ref new String(kPrefsDone), PropertyValue::CreateBoolean(true));
 		values->Insert(ref new String(kSetupDone), PropertyValue::CreateBoolean(true));
 	}
@@ -87,15 +87,14 @@ void Settings::SetLanguage(String^ tag)
 	_values->Insert(ref new String(kLanguage), tag);
 }
 
-int Settings::MainStyle() const
+bool Settings::FirstSync() const
 {
-	String^ k = ref new String(kMainStyle);
-	return _values->HasKey(k) ? safe_cast<int>(_values->Lookup(k)) : 0;
+	return Flag(_values, kFirstSync);
 }
 
-void Settings::SetMainStyle(int style)
+void Settings::SetFirstSync(bool on)
 {
-	_values->Insert(ref new String(kMainStyle), PropertyValue::CreateInt32(style));
+	_values->Insert(ref new String(kFirstSync), PropertyValue::CreateBoolean(on));
 }
 
 bool Settings::PrefsDone() const

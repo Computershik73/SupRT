@@ -17,15 +17,16 @@
         <Style x:Key="RoundButton" TargetType="Button">
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Width" Value="33.6"/>
-            <Setter Property="Height" Value="33.6"/>
+            <Setter Property="Width" Value="72"/>
+            <Setter Property="Height" Value="72"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid x:Name="Root" Width="33.6" Height="33.6" Background="Transparent">
+                        <!-- The touch target: a square of the ring and 19.2 on each side. -->
+                        <Grid x:Name="Root" Width="72" Height="72" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
                                     <VisualState x:Name="Normal"/>
@@ -44,8 +45,8 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
-                            <Image Source="ms-appx:///Assets/Wa/phone.png" Stretch="Uniform"/>
+                            <Ellipse x:Name="Ring" Width="33.6" Height="33.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
+                            <Image Source="ms-appx:///Assets/Wa/phone.png" Width="33.6" Height="33.6" Stretch="Uniform"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -66,11 +67,11 @@
                   ItemContainerStyle="{StaticResource RowStyle}">
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid Margin="19.2,0,19.2,19.2" Background="Transparent">
+                    <Grid Margin="19.2,0,0,19.2" Background="Transparent">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="57.6"/>
+                            <ColumnDefinition Width="72"/>
                         </Grid.ColumnDefinitions>
                         <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
                               Background="{StaticResource WaChromeBrush}">
@@ -94,7 +95,7 @@
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <Button Grid.Column="2" Style="{StaticResource RoundButton}" Tag="{Binding Jid}" Click="OnCall"
-                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                Margin="0,-8.8,0,-8.8" VerticalAlignment="Center"/>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

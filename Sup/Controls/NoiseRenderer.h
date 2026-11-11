@@ -59,6 +59,7 @@ namespace Sup
 			void SetSize(float width, float height, float scaleX, float scaleY);
 			void SetPalette(bool error, bool animate);
 			void Reveal(float centerX, float centerY);  // the circle grows from here, now
+			void Conceal(float centerX, float centerY);  // and closes onto here
 			void ShowAll();
 			void HideAll();
 
@@ -75,6 +76,7 @@ namespace Sup
 				float centerX, centerY;
 				double revealAt;    // seconds; < 0: no reveal running
 				bool full;          // the circle covers everything
+				bool closing;       // the reveal runs backwards (Conceal)
 			};
 
 			void Run(uint64_t generation);

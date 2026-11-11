@@ -91,7 +91,14 @@
          JumpListDefault* brushes); over the
          list darkened as the system's. The globe of the nameless is drawn
          without colour, as the system's outline glyph. The right padding is
-         19.2 - 9.6: the last tile's gap makes it 19.2. -->
+         19.2 - 9.6: the last tile's gap makes it 19.2.
+         The container is a bare one - the tile and the press's tilt: the
+         phone's GridViewItem template carries selection, check marks, drag
+         and reorder states for every one of the forty tiles, and the grid's
+         own container transitions (taken off in JumpGrid::Fit) played an
+         entrance on each of them every time the zoom showed it, on top of
+         the zoom's own animation - the jump list stuttered where the Start
+         screen's opens at once. -->
     <!-- Enabled set here: the converter takes the system's accent brush, not
          Sup.xaml's JumpListDefaultEnabledBackground (the tiles came out blue). -->
     <p:JumpListItemBackgroundConverter x:Key="WaJumpBackground" Enabled="{ThemeResource PhoneAccentBrush}"/>
@@ -106,6 +113,30 @@
                     <Setter Property="Padding" Value="0"/>
                     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                     <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="GridViewItem">
+                                <Grid x:Name="Root" Background="Transparent">
+                                    <VisualStateManager.VisualStateGroups>
+                                        <VisualStateGroup x:Name="CommonStates">
+                                            <VisualState x:Name="Normal">
+                                                <Storyboard>
+                                                    <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                                </Storyboard>
+                                            </VisualState>
+                                            <VisualState x:Name="Pressed">
+                                                <Storyboard>
+                                                    <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                                </Storyboard>
+                                            </VisualState>
+                                        </VisualStateGroup>
+                                    </VisualStateManager.VisualStateGroups>
+                                    <ContentPresenter Content="{TemplateBinding Content}"
+                                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
             </Setter.Value>
         </Setter>
@@ -150,7 +181,7 @@
     </Style>
 
     <!-- Controls/MainPageTitlePanel.h: the main page's small title, numbers
-         x 0.8. WhatsApp's -12 before "WHATSAPP" and the 12 after it were its
+         x 0.8. WhatsApp's -12 before its "WHATSAPP" and the 12 after it were its
          RichTextBox's padding: here none before, 9.6 to the icon. Nothing
          under it: the pivot's -15 of contactspage.xaml made up for WhatsApp's
          title standing outside its pivot, above the system's; the WinRT pivot
@@ -162,7 +193,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:MainPageTitlePanel">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="WHATSAPP" FontFamily="Segoe WP" FontWeight="Medium" FontSize="18.4"
+                        <TextBlock Text="SUP" FontFamily="Segoe WP" FontWeight="Medium" FontSize="18.4"
                                    TextWrapping="NoWrap" VerticalAlignment="Center"/>
                         <BitmapIcon x:Name="PART_Icon" UriSource="ms-appx:///Assets/Wa/title-msg.png"
                                     Width="16" Height="16" Margin="9.6,0,0,0" VerticalAlignment="Center"
@@ -176,6 +207,26 @@
                         <TextBlock x:Name="PART_CallCount" FontFamily="Segoe WP" FontWeight="SemiBold" FontSize="16"
                                    Margin="2.4,0,0,0" VerticalAlignment="Center"
                                    Foreground="{ThemeResource PhoneAccentBrush}" Visibility="Collapsed"/>
+                        <!-- The connection's state (Sup's): the wizard's ring and the
+                             line. The ring is laid out at the wizard's 64 and scaled
+                             down to 18 by a Viewbox: a ProgressRing keeps its dots'
+                             size whatever its own, and at 20 they ran into one blob.
+                             The three stand on one middle line, by ink, not by box:
+                             boxes centred, a line of lower case sits about 1.5 under
+                             the capitals' middle ("SUP": cap height 0.7 em around
+                             13.4 of its 24.5; x-height 0.5 em around 13.3 of the
+                             line's 21.3) - so the line is lifted by 3 under it, and
+                             the ring lowered by 2.4 above it, onto the capitals'. -->
+                        <StackPanel x:Name="PART_Status" Orientation="Horizontal" Margin="9.6,0,0,0"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                            <Viewbox Width="18" Height="18" Margin="0,2.4,0,0" VerticalAlignment="Center">
+                                <ProgressRing x:Name="PART_Ring" Width="64" Height="64"
+                                              Foreground="{StaticResource SupEmeraldBrush}"/>
+                            </Viewbox>
+                            <TextBlock x:Name="PART_StatusText" FontFamily="Segoe WP" FontSize="16"
+                                       Margin="6.4,0,0,3" VerticalAlignment="Center" TextWrapping="NoWrap"
+                                       Foreground="{StaticResource WaSubtleBrush}"/>
+                        </StackPanel>
                     </StackPanel>
                 </ControlTemplate>
             </Setter.Value>
@@ -291,7 +342,6 @@
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                           ContinuumNavigationTransitionInfo.IsExitElement="True"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="PART_Time" Grid.Column="1" Style="{StaticResource WaTextNormalStyle}"

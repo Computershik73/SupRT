@@ -5,28 +5,6 @@
 
     <!-- The default templates of Sup's own controls (spec §4). -->
 
-    <!-- Controls/SupTitle.h: the big "Sup"; its size and margins come from code. -->
-    <Style TargetType="c:SupTitle">
-        <Setter Property="Template">
-            <Setter.Value>
-                <!-- Both styles' texts; SupTitle::Layout gives the hidden one no room. -->
-                <ControlTemplate TargetType="c:SupTitle">
-                    <Grid>
-                        <TextBlock x:Name="PART_Text" Text="Sup"
-                                   FontFamily="Segoe WP Light" FontWeight="Light" FontSize="100"
-                                   TextLineBounds="Tight" OpticalMarginAlignment="TrimSideBearings"
-                                   TextWrapping="NoWrap" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                        <TextBlock x:Name="PART_Small" Text="SUP" Opacity="0"
-                                   FontFamily="{ThemeResource PhoneFontFamilyNormal}" FontWeight="SemiBold"
-                                   FontSize="{ThemeResource TextStyleLargeFontSize}"
-                                   TextLineBounds="Tight" TextWrapping="NoWrap"
-                                   HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <!-- Controls/FlowButton.h. The circle is AppBarButton's of SDK 8.1
          (Windows Phone Kits\8.1\Include\abi\Xaml\Design\generic.xaml): 38.5,
          stroke 2.5, the icon stretched inside; disabled, everything is

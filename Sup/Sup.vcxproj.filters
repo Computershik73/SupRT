@@ -113,8 +113,6 @@
     <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
-    <ClInclude Include="Data\titlefit.h"><Filter>Data</Filter></ClInclude>
-    <ClInclude Include="Controls\SupTitle.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
@@ -122,6 +120,7 @@
     <ClInclude Include="Data\rows.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\preview.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\chattime.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\mainstatus.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\chatlistmerge.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\queries.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\reader.h"><Filter>Data</Filter></ClInclude>
@@ -145,9 +144,8 @@
     <ClInclude Include="Views\AllContactsList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\FavoriteList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
-    <ClInclude Include="Views\ContactListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
-    <ClInclude Include="Views\ZuneMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\NameFlight.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\CallScreenPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -208,8 +206,6 @@
     <Page Include="Themes\Messages.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
-    <Page Include="Views\ContactListPanel.xaml"><Filter>Views</Filter></Page>
-    <Page Include="Views\ZuneMainView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\FavoriteList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\AllContactsList.xaml"><Filter>Views</Filter></Page>
@@ -345,7 +341,6 @@
     <ClCompile Include="Controls\Loc.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\NoiseRenderer.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\NoiseBackground.cpp"><Filter>Controls</Filter></ClCompile>
-    <ClCompile Include="Controls\SupTitle.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
@@ -363,9 +358,8 @@
     <ClCompile Include="Views\AllContactsList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\FavoriteList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
-    <ClCompile Include="Views\ContactListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
-    <ClCompile Include="Views\ZuneMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\NameFlight.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\CallScreenPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
@@ -391,10 +385,10 @@
     <ClCompile Include="Data\qr.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared\qr</Filter></ClCompile>
     <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
-    <ClCompile Include="Data\titlefit.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\rows.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\preview.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\chattime.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\mainstatus.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\chatlistmerge.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>

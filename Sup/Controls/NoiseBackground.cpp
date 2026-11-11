@@ -171,14 +171,31 @@ void NoiseBackground::SetPalette(bool error, bool animate)
 
 void NoiseBackground::Reveal(Point center, std::function<void()> done)
 {
+	Circle(true, center, done);
+}
+
+void NoiseBackground::Conceal(Point center, std::function<void()> done)
+{
+	Circle(false, center, done);
+}
+
+void NoiseBackground::Circle(bool open, Point center, std::function<void()> done)
+{
 	_shown = Shown::Revealing;
-	_renderer->Reveal(center.X, center.Y);
+	if (open)
+	{
+		_renderer->Reveal(center.X, center.Y);
+	}
+	else
+	{
+		_renderer->Conceal(center.X, center.Y);
+	}
 	if (_fill)
 	{
-		Opacity = 0;
+		Opacity = open ? 0 : 1;
 		auto fade = ref new DoubleAnimation();
-		fade->From = 0.0;
-		fade->To = 1.0;
+		fade->From = open ? 0.0 : 1.0;
+		fade->To = open ? 1.0 : 0.0;
 		fade->Duration = DurationHelper::FromTimeSpan(Seconds(sup::data::kRevealSeconds));
 		auto board = ref new Storyboard();
 		Storyboard::SetTarget(fade, this);
@@ -195,7 +212,7 @@ void NoiseBackground::Reveal(Point center, std::function<void()> done)
 	_revealTimer = ref new DispatcherTimer();
 	_revealTimer->Interval = Seconds(sup::data::kRevealSeconds);
 	WeakReference weak(this);
-	_revealTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+	_revealTimer->Tick += ref new EventHandler<Object^>([weak, open](Object^, Object^)
 	{
 		NoiseBackground^ self = weak.Resolve<NoiseBackground>();
 		if (self == nullptr)
@@ -204,7 +221,14 @@ void NoiseBackground::Reveal(Point center, std::function<void()> done)
 		}
 		self->_revealTimer->Stop();
 		self->_revealTimer = nullptr;
-		self->_shown = Shown::All;
+		if (open)
+		{
+			self->_shown = Shown::All;
+		}
+		else
+		{
+			self->HideAll();
+		}
 		std::function<void()> finished = self->_revealDone;
 		self->_revealDone = nullptr;
 		if (finished)

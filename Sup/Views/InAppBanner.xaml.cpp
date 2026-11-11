@@ -177,12 +177,23 @@ void InAppBanner::Open(String^ jid, String^ line)
 	Line->Text = line;
 	Width = Window::Current->Bounds.Width;
 	_popup = ref new Popup();
-	// A popup is placed on the whole window, the status bar's strip included
-	// (seen: half the banner under it); the pages start below it.
-	_popup->VerticalOffset = Windows::UI::ViewManagement::ApplicationView::GetForCurrentView()->VisibleBounds.Top
-		- Window::Current->Bounds.Top;
 	_popup->Child = this;
 	_popup->IsOpen = true;
+	// Under the status bar: at the visible bounds' top, less wherever the
+	// popup itself starts. Measured on a phone: the popup, the frame and the
+	// page all start at the window's corner and only a page's content is
+	// moved under the bar - so the page's own top says nothing.
+	double top = Windows::UI::ViewManagement::ApplicationView::GetForCurrentView()->VisibleBounds.Top
+		- Window::Current->Bounds.Top;
+	try
+	{
+		UpdateLayout();
+		top -= TransformToVisual(nullptr)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
+	}
+	catch (Exception^)
+	{
+	}
+	_popup->VerticalOffset = top;
 	g_shown = this;
 	Play(Appear, nullptr);
 	_timeout->Start();

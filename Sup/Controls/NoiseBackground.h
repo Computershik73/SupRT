@@ -8,7 +8,8 @@
 //   <c:NoiseBackground x:Name="Noise"/>
 //
 // Transparent until asked: Reveal grows it as a circle from a point to the
-// farthest corner in 0.8 s, ShowAll shows it whole, HideAll hides it. It draws
+// farthest corner in 0.8 s, Conceal closes it back onto a point the same way
+// (the wizard's end), ShowAll shows it whole, HideAll hides it. It draws
 // while in the tree (Loaded / Unloaded) and the app is not suspended
 // (Suspending: the render thread stops and trims the device, under the
 // suspension's deferral, so the UI never waits for it).
@@ -42,6 +43,8 @@ namespace Sup
 			void SetPalette(bool error, bool animate);
 			// done: on the UI thread when the circle has reached the corners.
 			void Reveal(Windows::Foundation::Point center, std::function<void()> done);
+			// done: when the circle has closed; the panel is hidden then.
+			void Conceal(Windows::Foundation::Point center, std::function<void()> done);
 			void ShowAll();
 			void HideAll();
 
@@ -55,6 +58,7 @@ namespace Sup
 			void OnResuming();
 			void OnFailed();
 			void ApplyFill();
+			void Circle(bool open, Windows::Foundation::Point center, std::function<void()> done);
 
 			std::shared_ptr<NoiseRenderer> _renderer;
 			bool _fill;      // no Direct3D: a plain fill

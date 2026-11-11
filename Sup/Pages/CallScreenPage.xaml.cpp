@@ -66,7 +66,7 @@ CallScreenPage::CallScreenPage()
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 
 	Localizer &loc = AppHost::Current().Localizer();
-	TitleBlock->Text = loc.Get(L"WhatsAppCallHeader");
+	TitleBlock->Text = loc.Get(L"SupCallHeader");  // WhatsAppCallHeader with the app's own name
 	AnswerText->Text = loc.Get(L"CallScreenButtonAnswer");
 	IgnoreText->Text = loc.Get(L"CallScreenButtonIgnore");
 	TextReplyText->Text = loc.Get(L"CallScreenButtonTextReply");

@@ -2,40 +2,20 @@
     x:Class="Sup.Pages.MainPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- The main page (spec §8.3, §8.4): one of the two views - Zune or
-         Metro, Settings.MainStyle - over the same chat and contact lists, and
-         the app bar both share. The view is code's (MainPage::ShowStyle). -->
-    <!-- WhatsApp's main page turns as a turnstile (TurnstileTransition of
-         2.16's pages): WinRT's common transition on the phone, staggered as
-         the phone's own lists come in (Settings): the rows marked
-         IsStaggerElement (the chat, favorites and all rows) turn one after
-         another. Not at launch: the frame turns no first page in, and the
-         splash screen covers whatever starts then - Metro's own feather
-         (MetroMainView::Intro) and Zune's fly-in come after it. -->
-    <Page.Transitions>
-        <TransitionCollection>
-            <NavigationThemeTransition>
-                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                    <CommonNavigationTransitionInfo IsStaggeringEnabled="True"/>
-                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
-            </NavigationThemeTransition>
-        </TransitionCollection>
-    </Page.Transitions>
-
+    <!-- The main page (spec §8.3, UI §5.2): the Metro view and the app bar it
+         fills. No transition of its own: the frame's turnstile brings it back
+         from settings and the pickers; at launch it comes by its own feather
+         (MetroMainView::Intro), from the wizard as the wizard's next step
+         (IntroFromSetup), and a chat opens and closes over it by a fade with
+         the chat's name flying into the title (App::FadeTo, ChatPage::OpenFrom)
+         - a staggered turnstile at every return from a chat was a long way
+         round. -->
     <Page.BottomAppBar>
-        <CommandBar>
-            <!-- A new chat comes with the chat page (phase 4). -->
-            <AppBarButton x:Name="NewChatButton" c:Loc.Key="NewConvo" IsEnabled="False">
-                <AppBarButton.Icon><SymbolIcon Symbol="Add"/></AppBarButton.Icon>
-            </AppBarButton>
-            <AppBarButton x:Name="SettingsButton" c:Loc.Key="Settings" Click="OnSettingsClick">
-                <AppBarButton.Icon><SymbolIcon Symbol="Setting"/></AppBarButton.Icon>
-            </AppBarButton>
-        </CommandBar>
+        <CommandBar/>
     </Page.BottomAppBar>
 
-    <ContentControl x:Name="Host" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    <v:MetroMainView x:Name="View"/>
 </Page>

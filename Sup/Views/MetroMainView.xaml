@@ -7,7 +7,8 @@
 
     <!-- The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage
          (pages/contactspage.xaml, ContactsPage.Init), numbers x 0.8. The
-         system pivot as it is: "WHATSAPP" with its badge as the title
+         system pivot as it is: "SUP" with its badges and the connection's
+         line as the title
          (MainPageTitlePanel), WhatsApp's headers (54 -> 43.2, lower case),
          chats / calls / favorites / all - calls second, as
          UpdateForVoipCapability put it (voip plan V4). The chats and calls
@@ -19,7 +20,11 @@
             <c:MainPageTitlePanel x:Name="Title"/>
         </Pivot.Title>
         <PivotItem x:Name="ChatsItem" Margin="0">
-            <v:ChatListPanel x:Name="Chats"/>
+            <v:ChatListPanel x:Name="Chats">
+                <v:ChatListPanel.RenderTransform>
+                    <TranslateTransform/>
+                </v:ChatListPanel.RenderTransform>
+            </v:ChatListPanel>
         </PivotItem>
         <PivotItem x:Name="CallsItem" Margin="0">
             <v:CallHistoryList x:Name="Calls"/>

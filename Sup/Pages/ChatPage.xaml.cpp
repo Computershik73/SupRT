@@ -4,6 +4,8 @@
 
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Pages\MainPage.xaml.h"
+#include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
 #include "Pages\RecipientPickerPage.xaml.h"
@@ -101,6 +103,33 @@ namespace
 	}
 }
 
+void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
+{
+	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
+	if (frame == nullptr)
+	{
+		return;
+	}
+	if (!Sup::App::FadeTo([frame, jid, rowName]()
+		{
+			if (rowName != nullptr)
+			{
+				rowName->Opacity = 1;  // hidden under its flying twin; its page is faded out by now
+			}
+			if (!frame->Navigate(ChatPage::typeid, jid))
+			{
+				Sup::Views::NameFlight::Cancel();
+			}
+		}))
+	{
+		return;  // a fade is already on its way (a second tap)
+	}
+	if (rowName != nullptr && rowName->ActualWidth > 0)
+	{
+		Sup::Views::NameFlight::Leave(rowName, spot, jid);
+	}
+}
+
 ChatPage::ChatPage()
 	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0)
@@ -180,6 +209,9 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	{
 		jid = L"";
 	}
+	// Hidden while its twin flies in from the chat's row (shown by Arrive, at
+	// Loaded); shown again after a Back that took it away (NameFlight::Return).
+	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
 		return;  // back from a page on top of it: the chat is still open
@@ -285,8 +317,23 @@ void ChatPage::Attach()
 		}
 		else if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
+			// Out as it came in: a fade, not the frame's turnstile - and to the
+			// main page, the title back into the chat's row (ChatListPanel lands it).
 			args->Handled = true;
-			self->Frame->GoBack();
+			auto frame = self->Frame;
+			auto stack = frame->BackStack;
+			const bool toMain = stack->Size > 0
+				&& stack->GetAt(stack->Size - 1)->SourcePageType.Name == MainPage::typeid->FullName;
+			if (Sup::App::FadeTo([frame]()
+				{
+					if (frame->CanGoBack)
+					{
+						frame->GoBack();
+					}
+				}) && toMain)
+			{
+				Sup::Views::NameFlight::Return(self->ChatTitle, self->_jid);
+			}
 		}
 	});
 	// Each screen sets the status bar when it comes (spec §7.5): shown.
@@ -321,6 +368,7 @@ void ChatPage::Attach()
 	});
 	ShowHeader();
 	ShowBar();
+	Sup::Views::NameFlight::Arrive(ChatTitle);
 }
 
 void ChatPage::Detach()

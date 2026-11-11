@@ -73,7 +73,6 @@ SettingsPage::SettingsPage()
 	AppHost &host = AppHost::Current();
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
-	StyleBox->SelectedIndex = host.Settings().MainStyle();
 	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
 	_filling = false;
 #ifdef NDEBUG
@@ -280,17 +279,6 @@ void SettingsPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ 
 		host.Settings().SetLanguage(tag);
 		host.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
 	}
-}
-
-void SettingsPage::OnStyleChanged(Object^ sender, SelectionChangedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	if (_filling || StyleBox->SelectedIndex < 0)
-	{
-		return;
-	}
-	AppHost::Current().Settings().SetMainStyle(StyleBox->SelectedIndex);  // the main page swaps on return
 }
 
 void SettingsPage::OnLogoutClick(Object^ sender, RoutedEventArgs^ e)

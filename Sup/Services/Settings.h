@@ -22,12 +22,14 @@ namespace Sup
 
 			Platform::String^ Language() const;  // "" not chosen yet
 			void SetLanguage(Platform::String^ tag);
-			int MainStyle() const;                // 0 Zune (default), 1 Metro
-			void SetMainStyle(int style);
-			bool PrefsDone() const;               // language, style and notifications chosen
+			bool PrefsDone() const;               // language and notifications chosen
 			void SetPrefsDone(bool done);
 			bool SetupDone() const;               // signed in through the wizard
 			void SetSetupDone(bool done);
+			// The wizard just signed in and the phone's chats are still coming
+			// (the main page says so until they stop: Data/mainstatus SyncWatch).
+			bool FirstSync() const;
+			void SetFirstSync(bool on);
 			// The core lives in supd.exe, not in this process (AppHost, read at
 			// launch). Off by default; the toggle and supd's install come later.
 			bool Background() const;

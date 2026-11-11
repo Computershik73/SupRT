@@ -8,6 +8,7 @@
 #include "Controls\Motion.h"
 #include "Data\utf.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Views\NameFlight.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -19,7 +20,7 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 
 ChatListPanel::ChatListPanel()
-	: _subscription(0), _languageSubscription(0), _introPending(false), _introDelay(0)
+	: _subscription(0), _languageSubscription(0), _introPending(false), _syncing(false), _introDelay(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Chats().Items();
@@ -48,6 +49,7 @@ ChatListPanel::ChatListPanel()
 		});
 		self->ShowEmpty();
 		self->TryIntro();
+		self->LandName();
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -123,10 +125,19 @@ void ChatListPanel::RunIntro()
 	Sup::Controls::Motion::BeginTurnstile(board, targets);
 }
 
+void ChatListPanel::SetSyncing(bool on)
+{
+	if (on != _syncing)
+	{
+		_syncing = on;
+		ShowEmpty();
+	}
+}
+
 void ChatListPanel::ShowEmpty()
 {
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
-	const bool empty = chats.IsLoaded() && chats.Items()->Size == 0;
+	const bool empty = chats.IsLoaded() && chats.Items()->Size == 0 && !_syncing;
 	Empty->Visibility = empty ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	if (empty)
 	{
@@ -145,10 +156,53 @@ void ChatListPanel::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 {
 	(void) sender;
 	auto chat = dynamic_cast<ViewModels::ChatItem^>(e->ClickedItem);
-	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-	if (chat != nullptr && frame != nullptr)
+	if (chat == nullptr)
 	{
-		frame->Navigate(Sup::Pages::ChatPage::typeid, chat->Jid);
+		return;
+	}
+	TextBlock^ name = nullptr;
+	Point spot(0, 0);
+	NameOf(chat->Jid, &name, &spot);
+	Sup::Pages::ChatPage::OpenFrom(chat->Jid, name, spot);
+}
+
+bool ChatListPanel::NameOf(String^ jid, TextBlock^ *name, Point *spot)
+{
+	auto chat = AppHost::Current().Chats().Find(jid);
+	auto container = chat != nullptr ? dynamic_cast<ListViewItem^>(List->ContainerFromItem(chat)) : nullptr;
+	auto row = container != nullptr ? dynamic_cast<Sup::Controls::ChatItemControl^>(container->ContentTemplateRoot) : nullptr;
+	if (row == nullptr || row->TitleBlock() == nullptr || row->TitleBlock()->ActualWidth <= 0)
+	{
+		return false;
+	}
+	*name = row->TitleBlock();
+	*spot = NameFlight::RestSpot(*name, container);
+	return true;
+}
+
+// Back from a chat that was opened from its row: its title, waiting where it
+// stood (NameFlight::Return), flies into the row's name - measured now, the
+// page back in the tree: the row may have moved while the chat was open. No
+// such row on screen (scrolled away, another tab): the name just goes.
+void ChatListPanel::LandName()
+{
+	String^ jid = NameFlight::Returning();
+	if (jid == nullptr)
+	{
+		return;
+	}
+	UpdateLayout();  // the rows where they will stand
+	auto frame = dynamic_cast<FrameworkElement^>(Window::Current->Content);
+	TextBlock^ name = nullptr;
+	Point spot(0, 0);
+	if (frame != nullptr && NameOf(jid, &name, &spot) && spot.X >= 0 && spot.X < frame->ActualWidth
+		&& spot.Y >= 0 && spot.Y < frame->ActualHeight)
+	{
+		NameFlight::Land(name, spot);
+	}
+	else
+	{
+		NameFlight::Cancel();
 	}
 }
 

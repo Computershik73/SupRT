@@ -40,7 +40,6 @@
 #include "Controls\Messages\UnreadDividerView.h"
 #include "Controls\Messages\UnsupportedMessageView.h"
 #include "Controls\NoiseBackground.h"
-#include "Controls\SupTitle.h"
 #include "Controls\MediaCell.h"
 #include "Controls\UserItemControl.h"
 #include "Controls\WaInputBox.h"

@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\ProbePage.xaml.h"
+#include "Controls\Motion.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -149,7 +150,7 @@ void ProbePage::Attach()
 	_fpsTimer->Start();
 
 	// The list's ScrollViewer exists once its template is applied.
-	_s1Scroller = dynamic_cast<ScrollViewer^>(SupTitle::TemplatePart(S1List, L"ScrollViewer"));
+	_s1Scroller = dynamic_cast<ScrollViewer^>(Motion::TemplatePart(S1List, L"ScrollViewer"));
 	if (_s1Scroller != nullptr)
 	{
 		_s1ViewToken = _s1Scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(

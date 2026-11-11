@@ -6,8 +6,10 @@
     xmlns:v="using:Sup.Views"
     RequestedTheme="Dark">
 
-    <!-- The first-run wizard (spec §8.3): the big "Sup" over a locked pivot on
-         Sup's living background. The pivot has one item, locked for good; the
+    <!-- The first-run wizard (spec §8.3): the main page's own title over a
+         locked pivot on Sup's living background - the same control in the same
+         pivot, so it stands where the main page's will and stays there when
+         the wizard ends (SetupPage::Finish). The pivot has one item, locked for good; the
          steps are the children of Steps, one visible at a time, in SetupStep's
          order (Data/setupflow.h), each with its header's key in Tag. "No
          network" is the last, reached only from code. Texts are Loc.Key. -->
@@ -28,7 +30,11 @@
 
         <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False">
             <Pivot.Title>
-                <c:SupTitle x:Name="Title"/>
+                <c:MainPageTitlePanel x:Name="Title">
+                    <c:MainPageTitlePanel.RenderTransform>
+                        <TranslateTransform/>
+                    </c:MainPageTitlePanel.RenderTransform>
+                </c:MainPageTitlePanel>
             </Pivot.Title>
 
             <PivotItem x:Name="StepItem" Style="{StaticResource StepItem}">
@@ -51,37 +57,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 1: style of the main page. -->
-                    <Grid Tag="SupSetupStyleHeader" Visibility="Collapsed">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupStyleHint"/>
-                        <!-- Names only (they are names in every language); what each
-                             means is the line under the box, following the choice. -->
-                        <ComboBox x:Name="StyleBox" Grid.Row="1" Margin="19,12,19,0" SelectionChanged="OnStyleChanged">
-                            <ComboBoxItem c:Loc.Key="SupSetupStyleZune"/>
-                            <ComboBoxItem c:Loc.Key="SupSetupStyleMetro"/>
-                        </ComboBox>
-                        <StackPanel Grid.Row="2">
-                            <TextBlock x:Name="StyleAbout" Style="{StaticResource SupHintTextStyle}" Margin="19,4,19,0"/>
-                            <TextBlock Style="{StaticResource StepNote}" Margin="19,16,19,0" c:Loc.Key="SupSetupStyleNote"/>
-                        </StackPanel>
-                        <StackPanel Grid.Row="4">
-                            <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
-                                <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
-                            </c:FlowButton>
-                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
-                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
-                            </c:FlowButton>
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- 2: notifications - in the background (supd, only with CMD
+                    <!-- 1: notifications - in the background (supd, only with CMD
                          Injector answering: greyed meanwhile, the note says why) or
                          only while Sup is open. -->
                     <Grid Tag="SupSetupNotificationsHeader" Visibility="Collapsed">
@@ -106,7 +82,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 3: installing supd (Views/BackgroundSetupView); back rolls it
+                    <!-- 2: installing supd (Views/BackgroundSetupView); back rolls it
                          back first. -->
                     <Grid Tag="SupBgInstallHeader" Visibility="Collapsed">
                         <Grid.RowDefinitions>
@@ -121,7 +97,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 4: sign in - how to link. -->
+                    <!-- 3: sign in - how to link. -->
                     <Grid Tag="SupSetupSigninHeader" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -152,7 +128,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 5: QR code, then what to do on the phone (Sup for MeeGo). The
+                    <!-- 4: QR code, then what to do on the phone (Sup for MeeGo). The
                          white plate is faint until a code is on it; a tap asks for a
                          new code once pairing has ended. -->
                     <Grid Tag="SupSetupQrHeader" Visibility="Collapsed">
@@ -198,7 +174,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 6: the number written on the page, then the pairing code with
+                    <!-- 5: the number written on the page, then the pairing code with
                          what to do on the phone (Sup for MeeGo). -->
                     <Grid Tag="SupSetupPhoneHeader" Visibility="Collapsed">
                         <Grid.RowDefinitions>
@@ -254,7 +230,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- 7: no network - only the network check leads here. -->
+                    <!-- 6: no network - only the network check leads here. -->
                     <Grid Tag="SupSetupOfflineHeader" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -272,7 +248,8 @@
             </PivotItem>
         </Pivot>
 
-        <!-- The network check: Sup's dots in the middle of the work area, under "Sup". -->
+        <!-- The network check: Sup's dots in the middle of the work area; the
+             background opens from them and, signed in, closes back onto them. -->
         <ProgressRing x:Name="Spinner" Width="64" Height="64" Margin="0,90,0,0" Foreground="#FF0D8271"
                       IsActive="False" Opacity="0" IsHitTestVisible="False"/>
     </Grid>

@@ -16,8 +16,7 @@ int backTarget(SetupStep step, bool offline)
     switch (step)
     {
     case SetupStep::Language: return -1;
-    case SetupStep::Style:    return int(SetupStep::Language);
-    case SetupStep::Notifications: return int(SetupStep::Style);
+    case SetupStep::Notifications: return int(SetupStep::Language);
     case SetupStep::BackgroundInstall:
     case SetupStep::Signin:   return int(SetupStep::Notifications);
     case SetupStep::Qr:

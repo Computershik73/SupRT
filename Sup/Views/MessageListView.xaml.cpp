@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Views\MessageListView.xaml.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Controls\Motion.h"
 #include "Services\AppHost.h"
 
 using namespace Sup::Views;
@@ -69,7 +70,7 @@ void MessageListView::Attach()
 			self->ShowLoading();
 		}
 	});
-	_scroller = dynamic_cast<ScrollViewer^>(Sup::Controls::SupTitle::TemplatePart(List, L"ScrollViewer"));
+	_scroller = dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(List, L"ScrollViewer"));
 	if (_scroller != nullptr)
 	{
 		_viewToken = _scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(

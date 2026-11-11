@@ -5820,20 +5820,20 @@ Get it for free at {0}</value>
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Waiting for a new code…</value>
   </data>
-  <data name="SupMainChats" xml:space="preserve">
-    <value>chats</value>
-  </data>
-  <data name="SupMainContacts" xml:space="preserve">
-    <value>contacts</value>
-  </data>
   <data name="SupMainNoPhoneContacts" xml:space="preserve">
     <value>There are no contacts in your phone's address book.</value>
   </data>
-  <data name="SupMainNoContacts" xml:space="preserve">
-    <value>No contacts yet.</value>
-  </data>
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Waiting for network…</value>
+  </data>
+  <data name="SupStatusConnecting" xml:space="preserve">
+    <value>connecting…</value>
+  </data>
+  <data name="SupStatusSyncing" xml:space="preserve">
+    <value>syncing chats…</value>
+  </data>
+  <data name="SupCallHeader" xml:space="preserve">
+    <value>SUP CALL</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Self-test</value>
@@ -5912,27 +5912,6 @@ Get it for free at {0}</value>
   </data>
   <data name="SupSetupSigninHint" xml:space="preserve">
     <value>Sup connects to your WhatsApp as a linked device, just like WhatsApp Web. How do you want to link it?</value>
-  </data>
-  <data name="SupSetupStyleHeader" xml:space="preserve">
-    <value>style</value>
-  </data>
-  <data name="SupSetupStyleHint" xml:space="preserve">
-    <value>Choose how the start page looks.</value>
-  </data>
-  <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro</value>
-  </data>
-  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
-    <value>The start page as in WhatsApp for Windows Phone.</value>
-  </data>
-  <data name="SupSetupStyleNote" xml:space="preserve">
-    <value>You can change it later in settings.</value>
-  </data>
-  <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune</value>
-  </data>
-  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
-    <value>A big “Sup” title over the tabs, as on the Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup cannot save messages. Restart the app.</value>

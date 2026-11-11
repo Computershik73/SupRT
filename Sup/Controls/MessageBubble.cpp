@@ -259,6 +259,8 @@ void MessageBubble::Show()
 	_bubble->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 		: Windows::UI::Xaml::HorizontalAlignment::Left;
 	_bubble->Margin = Thickness(0, layout.marginTop, 0, layout.marginBottom);
+	// Short messages in a run end level: a word and a word plus a letter are the same bubble.
+	_bubble->MinWidth = bare ? 0 : 128;
 
 	Brush^ fill = layout.outgoing ? _outgoing : _incoming;
 	_background->Fill = bare ? nullptr : fill;

@@ -42,9 +42,17 @@ namespace Sup
 			// Metro's launch: the rows turn in from delay (seconds) on, once they
 			// are there; delay < 0: hidden until a later call with the delay.
 			void Intro(double delay);
+			// The first sync is on: an empty list is not "no chats yet" - the
+			// help to start one waits until the chats have come.
+			void SetSyncing(bool on);
 
 		private:
 			void ShowEmpty();
+			// jid's row on screen: its name's text block and where it rests in the
+			// frame (NameFlight::RestSpot); false: no such row realized.
+			bool NameOf(Platform::String^ jid, Windows::UI::Xaml::Controls::TextBlock^ *name,
+				Windows::Foundation::Point *spot);
+			void LandName();
 			void TryIntro();
 			void RunIntro();
 			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
@@ -53,6 +61,7 @@ namespace Sup
 			int _subscription;  // ChatListModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
 			bool _introPending;  // Intro asked, the rows not turned in yet
+			bool _syncing;
 			double _introDelay;
 		};
 	}

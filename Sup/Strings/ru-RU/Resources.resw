@@ -5820,20 +5820,20 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupLoginWaitingCode" xml:space="preserve">
     <value>Ждём новый код…</value>
   </data>
-  <data name="SupMainChats" xml:space="preserve">
-    <value>чаты</value>
-  </data>
-  <data name="SupMainContacts" xml:space="preserve">
-    <value>контакты</value>
-  </data>
   <data name="SupMainNoPhoneContacts" xml:space="preserve">
     <value>В адресной книге телефона нет контактов.</value>
   </data>
-  <data name="SupMainNoContacts" xml:space="preserve">
-    <value>Контактов пока нет.</value>
-  </data>
   <data name="SupMainWaitingNetwork" xml:space="preserve">
     <value>Ожидание сети…</value>
+  </data>
+  <data name="SupStatusConnecting" xml:space="preserve">
+    <value>подключение…</value>
+  </data>
+  <data name="SupStatusSyncing" xml:space="preserve">
+    <value>синхронизация чатов…</value>
+  </data>
+  <data name="SupCallHeader" xml:space="preserve">
+    <value>Звонок Sup</value>
   </data>
   <data name="SupSelfTest" xml:space="preserve">
     <value>Самопроверка</value>
@@ -5912,27 +5912,6 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   </data>
   <data name="SupSetupSigninHint" xml:space="preserve">
     <value>Sup подключается к вашему WhatsApp как связанное устройство — так же, как WhatsApp Web. Как привязать?</value>
-  </data>
-  <data name="SupSetupStyleHeader" xml:space="preserve">
-    <value>стиль</value>
-  </data>
-  <data name="SupSetupStyleHint" xml:space="preserve">
-    <value>Выберите вид главной страницы.</value>
-  </data>
-  <data name="SupSetupStyleMetro" xml:space="preserve">
-    <value>Metro</value>
-  </data>
-  <data name="SupSetupStyleMetroAbout" xml:space="preserve">
-    <value>Главная — как в WhatsApp для Windows Phone.</value>
-  </data>
-  <data name="SupSetupStyleNote" xml:space="preserve">
-    <value>Вид можно сменить в настройках.</value>
-  </data>
-  <data name="SupSetupStyleZune" xml:space="preserve">
-    <value>Zune</value>
-  </data>
-  <data name="SupSetupStyleZuneAbout" xml:space="preserve">
-    <value>Крупный заголовок «Sup» над вкладками — как в Zune HD.</value>
   </data>
   <data name="SupStorageFailed" xml:space="preserve">
     <value>Sup не может сохранять сообщения. Перезапустите приложение.</value>

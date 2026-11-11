@@ -9,19 +9,11 @@
     <!-- A chat: WhatsApp 2.16's ChatPage (pages/chatpage.xaml), its numbers
          x 0.8 (spec UI §5.5). Rows: the title (TopBanner, at most 60 -> 48),
          the messages, the input, the read-only band. The title comes in from
-         the tapped chat row - WhatsApp's own ChatTitleContinuumIn storyboard
-         is the platform's continuum here (the row's title is the exit
-         element, this one the entrance). The wallpaper (WallpaperPanel) comes
-         with the chat settings, later. -->
-    <Page.Transitions>
-        <TransitionCollection>
-            <NavigationThemeTransition>
-                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                    <ContinuumNavigationTransitionInfo/>
-                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
-            </NavigationThemeTransition>
-        </TransitionCollection>
-    </Page.Transitions>
+         the tapped chat row and goes back into it - WhatsApp's
+         ChatTitleContinuumIn storyboard, here Views/NameFlight: the row's
+         name itself flies up into the title while the pages fade into each
+         other.
+         The wallpaper (WallpaperPanel) comes with the chat settings, later. -->
 
     <!-- The page's one app bar; code fills its commands (ShowBar). -->
     <Page.BottomAppBar>
@@ -43,8 +35,7 @@
         <StackPanel x:Name="TopBanner" Margin="19.2,0,19.2,0" Background="Transparent">
             <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaTextFontFamily}" FontWeight="Medium"
                        FontSize="{ThemeResource TextStyleLargeFontSize}" Margin="0,3.2,0,0"
-                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                       ContinuumNavigationTransitionInfo.IsEntranceElement="True"/>
+                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16" Margin="0,-3.2,0,1.6"
                        Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis"/>
