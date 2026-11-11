@@ -887,6 +887,7 @@ void ChatPage::ShowInfo()
 {
 	if (Frame != nullptr && !_selecting)
 	{
+		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source);  // the page flies out of this header
 		Frame->Navigate(ChatInfoPage::typeid, _jid);
 	}
 }

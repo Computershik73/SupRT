@@ -15,6 +15,12 @@
 // an admin's participant menu also makes or dismisses admins and removes. A
 // failure says 2.16's words for it; success shows by the rows' Changed.
 //
+// Its top is the call screen's (2026-11-11): the picture square across the
+// page - the full one the core fetched, decoded at that width - with the name
+// and the number or the group's count on it. Opened from the chat's header
+// (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
+// header's picture grows into it, the name moves and grows, the rest fades in.
+//
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
 // OnNavigatedFrom. Not cached. Left for later (design §4.2): the address
@@ -33,7 +39,6 @@
 #include "ViewModels\InfoModel.h"
 #include "Views\ChatInfoTabHeader.xaml.h"
 #include "Views\MediaTabView.xaml.h"
-#include "Views\ProfilePhoto.xaml.h"
 
 namespace Sup
 {
@@ -45,6 +50,12 @@ namespace Sup
 		public:
 			ChatInfoPage();
 
+		internal:
+			// The next ChatInfoPage flies in from these (ChatPage's header): call
+			// right before navigating.
+			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
+				Windows::UI::Xaml::Media::ImageSource^ image);
+
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
@@ -55,6 +66,9 @@ namespace Sup
 			void OnMessageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
+			void ShowHero();
+			void PlayMorph();
+			void OnRootSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			bool WeAreAdmin() const;
 			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
 			void Act(int action, const std::string &value, const std::string &member, Platform::String^ failKey,
@@ -62,6 +76,8 @@ namespace Sup
 
 			std::unique_ptr<ViewModels::InfoModel> _model;
 			std::string _jid;
+			std::string _heroPath;  // the picture shown in the hero
+			bool _morphing;         // flying in: the hero keeps the header's picture
 			int _subscription;
 			int _languageSubscription;
 			Windows::Foundation::EventRegistrationToken _backToken;

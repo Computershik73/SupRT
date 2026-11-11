@@ -5,6 +5,9 @@
 #include "pch.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "App.xaml.h"
+#include "Controls\Messages\MessageMedia.h"
+
+#include <algorithm>
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Data\phonematch.h"
@@ -41,12 +44,180 @@ namespace
 	const int kMaxMembers = 1024;  // WhatsApp's limit now (2.16 asked its settings)
 }
 
+namespace
+{
+	// ChatPage's header, where the picture and the name fly from (Morph);
+	// UI thread only.
+	struct MorphFrom
+	{
+		bool armed;
+		Rect picture, title;
+		Windows::UI::Xaml::Media::ImageSource^ image;
+	};
+	MorphFrom g_morph = { false };
+
+	Rect InWindow(FrameworkElement^ e)
+	{
+		return e->TransformToVisual(nullptr)->TransformBounds(Rect(0, 0, static_cast<float>(e->ActualWidth),
+			static_cast<float>(e->ActualHeight)));
+	}
+
+	Windows::UI::Xaml::Media::Animation::DoubleAnimation^ To(DependencyObject^ target, String^ property, double from,
+		double to, int delayMs, int ms)
+	{
+		auto a = ref new Windows::UI::Xaml::Media::Animation::DoubleAnimation();
+		a->From = from;
+		a->To = to;
+		TimeSpan d, b;
+		d.Duration = ms * 10000LL;
+		b.Duration = delayMs * 10000LL;
+		a->Duration = Duration(d);
+		a->BeginTime = b;
+		auto ease = ref new Windows::UI::Xaml::Media::Animation::ExponentialEase();
+		ease->EasingMode = Windows::UI::Xaml::Media::Animation::EasingMode::EaseOut;
+		ease->Exponent = 5;
+		a->EasingFunction = ease;
+		Windows::UI::Xaml::Media::Animation::Storyboard::SetTarget(a, target);
+		Windows::UI::Xaml::Media::Animation::Storyboard::SetTargetProperty(a, property);
+		return a;
+	}
+}
+
+void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Windows::UI::Xaml::Media::ImageSource^ image)
+{
+	g_morph.armed = true;
+	g_morph.picture = InWindow(picture);
+	g_morph.title = InWindow(title);
+	g_morph.image = image;
+}
+
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0)
+	: _subscription(0), _languageSubscription(0), _morphing(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
-	Photo->SetZoomHost(ZoomHost, Content);
+	if (g_morph.armed)
+	{
+		// The page comes by the header's flight, not by the frame's slide.
+		_morphing = true;
+		Transitions = nullptr;
+		HeroPhoto->Source = g_morph.image;
+		Tabs->Opacity = 0;
+		HeroShade->Opacity = 0;
+		HeroSub->Opacity = 0;
+		HeroBack->Background = nullptr;
+		WeakReference weak(this);
+		Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			// After the first layout: where the picture and the name land is known.
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (self != nullptr)
+			{
+				self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
+					ref new Windows::UI::Core::DispatchedHandler([weak]()
+				{
+					if (ChatInfoPage^ page = weak.Resolve<ChatInfoPage>())
+					{
+						page->PlayMorph();
+					}
+				}));
+			}
+		});
+	}
+}
+
+// The header's picture grows into the hero, its name into the hero's name
+// (from 25.6 to 70.4); the rest fades in after them.
+void ChatInfoPage::PlayMorph()
+{
+	MorphFrom from = g_morph;
+	g_morph.armed = false;
+	g_morph.image = nullptr;
+	const Rect photo = InWindow(Hero), name = InWindow(HeroName);
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	if (photo.Width > 0 && from.picture.Width > 0)
+	{
+		// The whole hero shrunk to the header's width, centred on its square.
+		const double scale = from.picture.Width / photo.Width;
+		board->Children->Append(To(HeroPhotoMove, L"ScaleX", scale, 1, 0, 380));
+		board->Children->Append(To(HeroPhotoMove, L"ScaleY", scale, 1, 0, 380));
+		board->Children->Append(To(HeroPhotoMove, L"TranslateX", from.picture.X - photo.X, 0, 0, 380));
+		board->Children->Append(To(HeroPhotoMove, L"TranslateY",
+			from.picture.Y - photo.Y + (from.picture.Height - photo.Height * scale) / 2, 0, 0, 380));
+	}
+	if (name.Width > 0 && from.title.Width > 0)
+	{
+		board->Children->Append(To(HeroNameMove, L"ScaleX", 25.6 / 70.4, 1, 0, 380));
+		board->Children->Append(To(HeroNameMove, L"ScaleY", 25.6 / 70.4, 1, 0, 380));
+		board->Children->Append(To(HeroNameMove, L"TranslateX", from.title.X - name.X, 0, 0, 380));
+		board->Children->Append(To(HeroNameMove, L"TranslateY", from.title.Y - name.Y, 0, 0, 380));
+	}
+	board->Children->Append(To(HeroShade, L"Opacity", 0, 1, 200, 250));
+	board->Children->Append(To(HeroSub, L"Opacity", 0, 1, 250, 250));
+	board->Children->Append(To(Tabs, L"Opacity", 0, 1, 250, 300));
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+	{
+		board->Stop();
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->_morphing = false;
+			self->Tabs->Opacity = 1;
+			self->HeroShade->Opacity = 1;
+			self->HeroSub->Opacity = 1;
+			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+				Application::Current->Resources->Lookup(L"WaChromeBrush"));
+			self->ShowHero();  // the full picture, if it came meanwhile
+		}
+	});
+	board->Begin();
+}
+
+void ChatInfoPage::OnRootSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	// Square across the page, but never more than 0.55 of it: the tabs need room.
+	Hero->Height = (std::min)(static_cast<double>(e->NewSize.Width), e->NewSize.Height * 0.55);
+	ShowHero();
+}
+
+// The full picture once the core has it (Profile.photo: WhatsApp's own size),
+// decoded at the hero's width; the 64x64 one meanwhile; else the default.
+void ChatInfoPage::ShowHero()
+{
+	if (_model == nullptr || _morphing || Hero->ActualWidth <= 0)
+	{
+		return;
+	}
+	const bool group = _model->IsGroup();
+	const std::string &photo = _model->Profile().photo;
+	const std::string &avatar = group ? _model->Group().avatarPath : _model->Contact().avatarPath;
+	const std::string path = !photo.empty() ? photo : avatar;
+	if (path == _heroPath && HeroPhoto->Source != nullptr)
+	{
+		return;
+	}
+	_heroPath = path;
+	String^ uri = !path.empty() ? Sup::Controls::LocalUri(path) : nullptr;
+	if (uri == nullptr)
+	{
+		auto fallback = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		fallback->UriSource = ref new Uri(group ? L"ms-appx:///Assets/Wa/default-group-icon.png"
+			: L"ms-appx:///Assets/Wa/default-contact-icon.png");
+		HeroPhoto->Source = fallback;
+		return;
+	}
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	WeakReference weak(this);
+	Sup::Controls::DecodePicture(uri, static_cast<int>((std::max)(Hero->ActualWidth, Hero->ActualHeight) * scale + 0.5),
+		[weak, path](Windows::UI::Xaml::Media::ImageSource^ image)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self != nullptr && image != nullptr && self->_heroPath == path)
+		{
+			self->HeroPhoto->Source = image;
+		}
+	});
 }
 
 void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -79,11 +250,7 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 		{
 			return;
 		}
-		if (self->Photo->Unzoom())
-		{
-			args->Handled = true;
-		}
-		else if (self->Frame != nullptr && self->Frame->CanGoBack)
+		if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
 			self->Frame->GoBack();
@@ -118,7 +285,6 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _languageSubscription = 0;
 	MediaView->Close();
-	Photo->Unzoom();
 }
 
 void ChatInfoPage::ShowTexts()
@@ -127,7 +293,7 @@ void ChatInfoPage::ShowTexts()
 	const bool group = _model != nullptr && _model->IsGroup();
 	ProfileTab->Header = loc.GetLower(group ? L"Info" : L"ProfileTitle");
 	MediaTab->Header = loc.GetLower(L"Media");
-	SubjectTitle->Text = loc.GetLower(L"GroupInfoSubject");
+	MessageText->Text = loc.GetLower(L"SendMessage");
 	MembersTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
 }
@@ -143,7 +309,6 @@ void ChatInfoPage::Show()
 	const sup::wire::Profile &profile = _model->Profile();
 	const bool group = _model->IsGroup();
 	Loading->Visibility = Shown(!_model->Loaded());
-	GroupPart->Visibility = Shown(group);
 	PersonPart->Visibility = Shown(!group);
 	MembersHeader->Visibility = Shown(group);
 	About->Text = Str(profile.about);
@@ -179,8 +344,7 @@ void ChatInfoPage::Show()
 	{
 		const sup::data::GroupInfo &g = _model->Group();
 		title = !g.subject.empty() ? g.subject : sup::data::phoneTitle(_jid);
-		Photo->SetPhoto(Str(g.avatarPath), Str(profile.photo), true);
-		Subject->Text = Str(title);
+		HeroSub->Text = loc.GetPlural(L"NumParticipantsPlural", static_cast<int64_t>(g.members.size()));
 		MembersCount->Text = loc.Format(L"NthOutOfTotal", ref new String(std::to_wstring(g.members.size()).c_str()),
 			ref new String(std::to_wstring(kMaxMembers).c_str()));
 		auto items = ref new Vector<Object^>();
@@ -200,13 +364,13 @@ void ChatInfoPage::Show()
 	{
 		const sup::data::ContactInfo &c = _model->Contact();
 		title = !c.name.empty() ? c.name : !c.notify.empty() ? c.notify : sup::data::phoneTitle(_jid);
-		Photo->SetPhoto(Str(c.avatarPath), Str(profile.photo), false);
-		Number->Text = Str(sup::data::phoneTitle(_jid));
+		HeroSub->Text = Str(sup::data::phoneTitle(_jid));
 		Members->ItemsSource = nullptr;
 		Created->Text = L"";
 		ReadOnlyBar->Visibility = Shown(false);
 	}
-	PageTitle->SmallTitle = loc.Upper(Str(title));
+	HeroName->Text = Str(title);
+	ShowHero();
 	ShowBar();
 }
 
@@ -305,7 +469,7 @@ void ChatInfoPage::ShowBar()
 		}
 		Localizer &loc = AppHost::Current().Localizer();
 		auto box = ref new TextBox();
-		box->Text = self->Subject->Text;
+		box->Text = self->HeroName->Text;
 		box->MaxLength = 100;
 		auto dialog = ref new ContentDialog();
 		dialog->Title = loc.Get(L"GroupInfoSubjectFull");
@@ -342,7 +506,7 @@ void ChatInfoPage::ShowBar()
 		Localizer &loc = AppHost::Current().Localizer();
 		auto dialog = ref new ContentDialog();
 		auto body = ref new TextBlock();
-		body->Text = loc.Format(L"ConfirmLeaveGroup", self->Subject->Text);
+		body->Text = loc.Format(L"ConfirmLeaveGroup", self->HeroName->Text);
 		body->TextWrapping = TextWrapping::Wrap;
 		dialog->Content = body;
 		dialog->PrimaryButtonText = loc.GetLower(L"LeaveGroup");
