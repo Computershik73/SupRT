@@ -52,6 +52,8 @@ namespace
 	{
 		bool armed;
 		Rect picture, title;
+		Size page;                   // the chat page's, which its picture (the backdrop) shows
+		Platform::String^ name;      // the title's text: the hero's name is laid out before the model's
 		Windows::UI::Xaml::Media::ImageSource^ image;
 		Platform::String^ subtitle;  // who is online, as the chat's header said
 	};
@@ -92,10 +94,17 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 	g_morph.picture = InWindow(picture);
 	g_morph.title = InWindow(title);
 	g_morph.image = image;
+	auto text = dynamic_cast<TextBlock^>(title);
+	g_morph.name = text != nullptr ? text->Text : nullptr;
+	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
+	auto page = frame != nullptr ? dynamic_cast<FrameworkElement^>(frame->Content) : nullptr;
+	g_morph.page = page != nullptr ? Size(static_cast<float>(page->ActualWidth), static_cast<float>(page->ActualHeight))
+		: Size(0, 0);
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false), _folded(false)
+	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
+	_flies(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -114,13 +123,33 @@ ChatInfoPage::ChatInfoPage()
 		HeroShade->Opacity = 0;
 		HeroSub->Opacity = 0;
 		HeroBack->Background = nullptr;
+		// The first frame is the chat page again: its picture, at its size (this
+		// page grows as the chat's bar goes), and - once laid out, at Loaded -
+		// the hero's picture and name standing where the header's stood. The
+		// name and a line under it are there for that layout; the model's come later.
+		g_morph.armed = false;
+		g_morph.image = nullptr;
+		HeroName->Text = g_morph.name;
+		HeroSub->Text = L" ";
+		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
+		if (under != nullptr && g_morph.page.Width > 0)
+		{
+			Backdrop->Source = under;
+			Backdrop->Width = g_morph.page.Width;
+			Backdrop->Height = g_morph.page.Height;
+			Backdrop->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		}
 		WeakReference weak(this);
 		Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 		{
-			// After the first layout: where the picture and the name land is known.
 			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
 			if (self != nullptr)
 			{
+				self->UpdateLayout();
+				self->MeasureFlight();
+				self->Pose(true);
+				// The flight itself once the page's arrival is off the UI thread:
+				// begun with it, its first frames - the fastest - were lost.
 				self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
 					ref new Windows::UI::Core::DispatchedHandler([weak]()
 				{
@@ -140,30 +169,49 @@ ChatInfoPage::ChatInfoPage()
 // The place leads and the size follows (the eases differ), so it reads as a
 // flight, not as growing out of the corner the header's picture stands in.
 // back: the same the other way, then the frame goes back with no turnstile.
+// The header's end of the flight as the transforms' values: the whole hero
+// shrunk to the header's width around its middle, which stands on the
+// header's square's middle; the name at the title's place. Measured with the
+// transforms at rest.
+void ChatInfoPage::MeasureFlight()
+{
+	const Rect photo = InWindow(Hero), name = InWindow(HeroName);
+	_flies = photo.Width > 0 && _from.Width > 0;
+	if (_flies)
+	{
+		_photoScale = _from.Width / photo.Width;
+		_photoX = _from.X + _from.Width / 2 - photo.X - photo.Width / 2;
+		_photoY = _from.Y + _from.Height / 2 - photo.Y - photo.Height / 2;
+		_nameX = _fromTitle.X - name.X;
+		_nameY = _fromTitle.Y - name.Y;
+	}
+}
+
+// The picture and the name stand at the header's end, or at rest in the hero.
+void ChatInfoPage::Pose(bool header)
+{
+	header = header && _flies;
+	HeroPhotoMove->ScaleX = header ? _photoScale : 1;
+	HeroPhotoMove->ScaleY = HeroPhotoMove->ScaleX;
+	HeroPhotoMove->TranslateX = header ? _photoX : 0;
+	HeroPhotoMove->TranslateY = header ? _photoY : 0;
+	HeroNameMove->ScaleX = header ? 28.8 / 70.4 : 1;
+	HeroNameMove->ScaleY = HeroNameMove->ScaleX;
+	HeroNameMove->TranslateX = header ? _nameX : 0;
+	HeroNameMove->TranslateY = header ? _nameY : 0;
+}
+
 void ChatInfoPage::PlayMorph(bool back)
 {
 	_morphing = true;
-	if (!back)
-	{
-		g_morph.armed = false;
-		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
-		g_morph.image = nullptr;
-		if (under != nullptr)
-		{
-			Backdrop->Source = under;
-			Backdrop->Width = Root->ActualWidth;
-			Backdrop->Height = Root->ActualHeight;
-			Backdrop->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		}
-	}
-	else
+	if (back)
 	{
 		HeroBack->Background = nullptr;
 		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
 		Backdrop->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
 			: Windows::UI::Xaml::Visibility::Collapsed;
+		MeasureFlight();  // the page may have scrolled a little since
 	}
-	const Rect photo = InWindow(Hero), name = InWindow(HeroName);
 	const int fly = back ? 350 : 450;
 	const double place = back ? 2.5 : 5, size = back ? 5 : 2.5;  // the eases' exponents
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
@@ -173,22 +221,16 @@ void ChatInfoPage::PlayMorph(bool back)
 	{
 		board->Children->Append(To(target, property, back ? hero : header, back ? header : hero, delay, ms, exponent));
 	};
-	if (photo.Width > 0 && _from.Width > 0)
+	if (_flies)
 	{
-		// The whole hero shrunk to the header's width around its middle, which
-		// goes from the header's square's middle to its own.
-		const double scale = _from.Width / photo.Width;
-		add(HeroPhotoMove, L"ScaleX", scale, 1, 0, fly, size);
-		add(HeroPhotoMove, L"ScaleY", scale, 1, 0, fly, size);
-		add(HeroPhotoMove, L"TranslateX", _from.X + _from.Width / 2 - photo.X - photo.Width / 2, 0, 0, fly, place);
-		add(HeroPhotoMove, L"TranslateY", _from.Y + _from.Height / 2 - photo.Y - photo.Height / 2, 0, 0, fly, place);
-	}
-	if (name.Width > 0 && _fromTitle.Width > 0)
-	{
+		add(HeroPhotoMove, L"ScaleX", _photoScale, 1, 0, fly, size);
+		add(HeroPhotoMove, L"ScaleY", _photoScale, 1, 0, fly, size);
+		add(HeroPhotoMove, L"TranslateX", _photoX, 0, 0, fly, place);
+		add(HeroPhotoMove, L"TranslateY", _photoY, 0, 0, fly, place);
 		add(HeroNameMove, L"ScaleX", 28.8 / 70.4, 1, 0, fly, size);
 		add(HeroNameMove, L"ScaleY", 28.8 / 70.4, 1, 0, fly, size);
-		add(HeroNameMove, L"TranslateX", _fromTitle.X - name.X, 0, 0, fly, place);
-		add(HeroNameMove, L"TranslateY", _fromTitle.Y - name.Y, 0, 0, fly, place);
+		add(HeroNameMove, L"TranslateX", _nameX, 0, 0, fly, place);
+		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
 	}
 	add(Backdrop, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320, 5);
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
@@ -206,11 +248,16 @@ void ChatInfoPage::PlayMorph(bool back)
 			}
 			return;
 		}
+		if (self != nullptr)
+		{
+			self->Pose(false);
+		}
 		board->Stop();
 		if (self != nullptr)
 		{
 			self->_morphing = false;
 			self->Tabs->Opacity = 1;
+			self->Tabs->Height = (std::max)(0.0, self->Scroller->ActualHeight - self->CompactBar->Height);
 			if (self->_heldItems != nullptr)
 			{
 				self->Members->ItemsSource = self->_heldItems;  // held while the hero flew
@@ -234,7 +281,12 @@ void ChatInfoPage::OnScrollerSizeChanged(Object^ sender, SizeChangedEventArgs^ e
 	// compact bar once the hero is folded - the page scrolls by just the hero
 	// less that bar.
 	Hero->Height = e->NewSize.Width;
-	Tabs->Height = (std::max)(0.0, e->NewSize.Height - CompactBar->Height);
+	// Not in flight (but for the first time): the page grows as the chat's bar
+	// goes, and laying the pivot out again then cost the flight its frames.
+	if (!_morphing || _isnan(Tabs->Height))
+	{
+		Tabs->Height = (std::max)(0.0, e->NewSize.Height - CompactBar->Height);
+	}
 	ShowHero();
 }
 
@@ -302,28 +354,49 @@ void ChatInfoPage::Fold()
 }
 
 // The chat page's header in small once the hero has scrolled under it: the
-// picture, the name, who is online.
+// picture, the name, who is online. It comes out of the hero - the flight in
+// small: its name shrinks into place from where the hero's big one stands,
+// its picture grows up - and goes back into it as the hero unfolds.
 void ChatInfoPage::ShowCompact()
 {
 	const bool shown = !_morphing && _folded;
 	CompactName->Text = HeroName->Text;
 	CompactSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : HeroSub->Text;
 	CompactAvatar->Source = HeroPhoto->Source;
-	const double target = shown ? 1 : 0;
-	if (CompactBar->Opacity == target)
+	if (shown == _compact)
 	{
 		return;
 	}
-	CompactBar->IsHitTestVisible = shown;
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	board->Children->Append(To(CompactBar, L"Opacity", CompactBar->Opacity, target, 0, 150));
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, board, target](Object^, Object^)
+	_compact = shown;
+	if (_compactBoard != nullptr)
 	{
-		board->Stop();
-		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		_compactBoard->Stop();  // back to the values at rest, which the new one starts from
+	}
+	CompactBar->IsHitTestVisible = shown;
+	CompactBar->Opacity = shown ? 1 : 0;  // where the board leaves it; the transforms rest at none
+	const Rect big = InWindow(HeroName), text = InWindow(CompactText);  // the name is CompactText's top left
+	const int ms = shown ? 320 : 200;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	auto add = [board, shown, ms](DependencyObject^ target, String^ property, double hero, double bar)
+	{
+		board->Children->Append(To(target, property, shown ? hero : bar, shown ? bar : hero, 0, ms));
+	};
+	add(CompactBar, L"Opacity", 0, 1);
+	add(CompactNameMove, L"ScaleX", 70.4 / 28.8, 1);
+	add(CompactNameMove, L"ScaleY", 70.4 / 28.8, 1);
+	add(CompactNameMove, L"TranslateX", big.X - text.X, 0);
+	add(CompactNameMove, L"TranslateY", big.Y - text.Y, 0);
+	add(CompactAvatarMove, L"ScaleX", 0.3, 1);
+	add(CompactAvatarMove, L"ScaleY", 0.3, 1);
+	_compactBoard = board;
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self != nullptr && self->_compactBoard == board)
 		{
-			self->CompactBar->Opacity = target;
+			board->Stop();
+			self->_compactBoard = nullptr;
 		}
 	});
 	board->Begin();

@@ -21,7 +21,9 @@
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
 // header's picture and name leave the chat page (its picture, App::Seamless,
 // is taken without them) and fly to their places in the hero, growing on the
-// way, the rest fades in; Back flies the same way home.
+// way, the rest fades in; Back flies the same way home. The page's first
+// frame is the chat page's picture with the two standing where they stood,
+// and the flight begins only when the page's arrival is done.
 //
 // Under the hero the pivot, "profile" (or "info") / "media". The page has one
 // scroller of its own over both: scrolling folds the hero away first, and
@@ -75,6 +77,8 @@ namespace Sup
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
 			void ShowHero();
+			void MeasureFlight();
+			void Pose(bool header);
 			void PlayMorph(bool back);
 			void ShowCompact();
 			void Fold();
@@ -95,6 +99,10 @@ namespace Sup
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
 			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
 			bool _folded;           // the hero is scrolled away: the tabs' lists scroll
+			bool _compact;          // the compact bar is shown (or on its way)
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _compactBoard;  // its way in or out, while it runs
+			bool _flies;            // MeasureFlight found both ends
+			double _photoScale, _photoX, _photoY, _nameX, _nameY;  // the header's end of the flight (MeasureFlight)
 			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
 			int _subscription;
 			int _languageSubscription;

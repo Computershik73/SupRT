@@ -147,12 +147,21 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
+                <!-- The transforms: the bar comes out of the hero as it folds (ShowCompact). -->
+                <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top"
+                      RenderTransformOrigin="0.5,0.5">
+                    <Grid.RenderTransform>
+                        <CompositeTransform x:Name="CompactAvatarMove"/>
+                    </Grid.RenderTransform>
                     <Image x:Name="CompactAvatar" Stretch="UniformToFill"/>
                 </Grid>
-                <StackPanel Grid.Column="1" Margin="12,-7.2,0,0" VerticalAlignment="Top">
+                <StackPanel x:Name="CompactText" Grid.Column="1" Margin="12,-7.2,0,0" VerticalAlignment="Top">
                     <TextBlock x:Name="CompactName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="28.8"
-                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" RenderTransformOrigin="0,0">
+                        <TextBlock.RenderTransform>
+                            <CompositeTransform x:Name="CompactNameMove"/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
                     <TextBlock x:Name="CompactSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
                                Margin="0,-2.4,0,0" Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis"/>
