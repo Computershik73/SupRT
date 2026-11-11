@@ -13,6 +13,14 @@ struct Failure
     std::string what;
 };
 
+// State.me is our device's JID ("7900:29@s.whatsapp.net"); members are stored
+// without the device, so a straight compare made every group read-only.
+std::string withoutDevice(const std::string &jid)
+{
+    const size_t colon = jid.find(':'), at = jid.find('@');
+    return colon < at && at != std::string::npos ? jid.substr(0, colon) + jid.substr(at) : jid;
+}
+
 void check(sqlite3 *db, int rc)
 {
     if (rc != SQLITE_OK && rc != SQLITE_ROW && rc != SQLITE_DONE)
@@ -438,7 +446,7 @@ bool readChatHeader(sqlite3 *db, const std::string &jid, const std::string &me, 
             {
                 any = true;
                 const std::string memberJid = m.text(1);
-                if (!me.empty() && memberJid == me)
+                if (!me.empty() && memberJid == withoutDevice(me))
                 {
                     us = true;
                     continue;
@@ -532,7 +540,7 @@ bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, G
                 r.role = static_cast<int>(m.i64(2));
                 r.bookName = m.text(3);
                 r.notify = m.text(4);
-                r.me = !me.empty() && r.jid == me;
+                r.me = !me.empty() && r.jid == withoutDevice(me);
                 us = us || r.me;
                 g.members.push_back(r);
             }

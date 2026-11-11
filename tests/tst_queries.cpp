@@ -447,6 +447,11 @@ TEST(ChatHeader, GroupMembersAndMe)
     EXPECT_EQ(h.members[1], "Anna");
     EXPECT_TRUE(h.member);
 
+    // State.me is our device's JID (creds.me.id); members are stored without the device.
+    ASSERT_TRUE(data::readChatHeader(conn.db, "g@g.us", "me:29@s.whatsapp.net", &h, &error)) << error;
+    EXPECT_TRUE(h.member);
+    EXPECT_EQ(h.members.size(), 2u);
+
     ASSERT_TRUE(data::readChatHeader(conn.db, "h@g.us", "me@s.whatsapp.net", &h, &error)) << error;
     EXPECT_FALSE(h.member);
     ASSERT_TRUE(data::readChatHeader(conn.db, "u@g.us", "me@s.whatsapp.net", &h, &error)) << error;
@@ -533,6 +538,10 @@ TEST(Info, GroupMembersOrderAndMe)
     EXPECT_TRUE(g.members[3].bookName.empty());        // ...but is not the address book's
     EXPECT_EQ(g.members[3].notify, "Pushy");
     EXPECT_EQ(g.members[4].name, "Zoe");
+    data::GroupInfo d;
+    ASSERT_TRUE(data::readGroupInfo(conn.db, "g@g.us", "me:7@s.whatsapp.net", &d, &error)) << error;
+    EXPECT_TRUE(d.member);
+    EXPECT_TRUE(d.members[1].me);
     EXPECT_EQ(g.members[4].bookName, "Zoe");
     EXPECT_EQ(g.members[5].jid, "3@s.whatsapp.net");   // unnamed last
     EXPECT_TRUE(g.members[5].name.empty());
