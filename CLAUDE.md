@@ -56,7 +56,18 @@ written, waits for the phone - probes P3/P4): `Services/CallVideo` - the camera 
 `MediaCapture.StartRecordToCustomSinkAsync` into its own `IMFMediaSink`, H.264 made sendable by
 `Data/annexb` (host-tested), an IDR on request by restarting the recording; the peer's video a
 `MediaStreamSource` in a `MediaElement`; 2.18's video buttons and overlays on the call screen,
-"video call" in the chat's menu. V4 (in part): the calls tab of the Metro main page
+"video call" in the chat's menu. After the beta (2026-11-11, UI spec §17, protocol 16, C ABI 3): groups were
+wrongly read-only (State.me carries the device - `Data/phonematch` `bareJid`),
+digits vanished in some languages (Twemoji's empty `0-9#*`, gone from its cmap),
+calls in the chat list, `ProfilePage`, voice notes played and recorded
+(`Services/VoicePlayer`, `VoiceRecorder`; the core's `chat/voicenote`),
+2.16's emoji keyboard with a stickers tab (`Views/EmojiPanel`; stickers drawn via
+`chat/sticker`, libwebp in `deps/libwebp`), `ChatInfoPage` (person and group, group
+management), `NewGroupPage`, `SearchPage`, `StatusPage`, location and contact
+attachments (`Services/CardSharing`). Not yet: the media viewer, the profile
+photo's crop, the address book footer. The emulator refuses the package since
+the reserved call capabilities: checks are on the phone.
+V4 (in part): the calls tab of the Metro main page
 (`Views/CallHistoryList`, `ViewModels/CallLogModel`, `Data/calllog`, `readCalls`) and the
 missed calls in its title; still to come: the contact's call log (after U4), the banner, missed
 calls in the chat, deleting the log (needs a core command).

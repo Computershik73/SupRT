@@ -299,6 +299,22 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
 Остальные кадры Sup переносятся вместе с `wire` (тесты Sup на них есть),
 но в v1 UI их не шлёт.
 
+**Протокол 16 (2026-11-11)** — кадры SupRT после звонков (15):
+`CreateGroup` (тема, участники), `GroupAction` (тема, описание, добавить,
+удалить, повысить, понизить, выйти), `SendLocation` (широта и долгота × 1e7,
+название, адрес), `SendContact` (имя, vCard 3.0), `PostStatus` (текст
+статуса). `Reply` получил необязательное поле `value` (у `CreateGroup` —
+JID новой группы); пустое не пишется, так что ответ протокола 15 читается
+как прежде. Ядро хранит статусы сообщениями чата `status@broadcast` (Sup их
+выбрасывал); этот чат не уведомляет и не попадает в список чатов.
+
+**C ABI 3** — кроме кадров, три функции «файл → файл» без состояния, из
+любого потока, кроме UI, и при ядре в `supd`: `sup_voice_encode` (WAV →
+Ogg/Opus голосового WhatsApp: 16 кГц, моно, 20 мс), `sup_voice_decode`
+(обратно, в WAV 16 кГц — WinRT 8.1 Opus не играет) и
+`sup_image_webp_to_png` (стикер, первый кадр анимации — WinRT 8.1 не
+декодирует WebP; libwebp 1.4.0 в `deps/libwebp`).
+
 ## 6. Данные
 
 - Файлы: `ApplicationData::Current->LocalFolder` → `sup\sup.db`, `sup\auth.db`,
