@@ -51,7 +51,7 @@ namespace Sup
 			// jid's row on screen: its name's text block and where it rests in the
 			// frame (NameFlight::RestSpot); false: no such row realized.
 			bool NameOf(Platform::String^ jid, Windows::UI::Xaml::Controls::TextBlock^ *name,
-				Windows::Foundation::Point *spot);
+				Windows::Foundation::Point *spot, Windows::UI::Xaml::Controls::Image^ *picture);
 			void LandName();
 			void TryIntro();
 			void RunIntro();

@@ -34,6 +34,12 @@
 // The copies are placed by the frame's coordinates, and where the Popup's own
 // origin lies in them is measured each time (NameFlight.cpp, Open).
 //
+// The chat's picture goes with its name, one copy of it (the same picture at
+// both ends, 54.4 in the row and 51.2 in the title): it stands at a fixed
+// place against the name in the row and in the title alike, so its way is
+// the name's, shifted. The picture's own square (its parent, with the grey
+// under it) is hidden while its copy is out, as the name is.
+//
 // One flight at a time; UI thread only.
 //
 
@@ -52,23 +58,28 @@ namespace Sup
 
 			// The tap: rowName (at spot, its RestSpot) flies to the title's place.
 			// It is hidden; the caller shows it again once its page is off screen.
+			// rowPicture: the row's picture, which goes along; null: the name alone.
 			void Leave(Windows::UI::Xaml::Controls::TextBlock^ rowName, Windows::Foundation::Point spot,
-				Platform::String^ jid);
+				Platform::String^ jid, Windows::UI::Xaml::Controls::Image^ rowPicture);
+			// The square a picture stands in (what is hidden while its copy flies).
+			Windows::UI::Xaml::UIElement^ BoxOf(Windows::UI::Xaml::Controls::Image^ picture);
 			// A name is on its way to the title: the chat page keeps its own hidden.
 			bool Flying();
 			// The chat page is loaded: title is shown, and the copy taken away,
 			// once the copy has landed.
-			void Arrive(Windows::UI::Xaml::Controls::TextBlock^ title);
+			void Arrive(Windows::UI::Xaml::Controls::TextBlock^ title, Windows::UI::Xaml::UIElement^ pictureBox);
 
 			// Back from the chat jid to the main page: the title's twin stands in
 			// for title (hidden) until Land. False, and nothing done, unless the
 			// chat was opened by Leave - only then is there a row to go back to.
-			bool Return(Windows::UI::Xaml::Controls::TextBlock^ title, Platform::String^ jid);
+			bool Return(Windows::UI::Xaml::Controls::TextBlock^ title, Platform::String^ jid,
+				Windows::UI::Xaml::Controls::Image^ picture);
 			// The chat whose name waits to go back into its row; null: none.
 			Platform::String^ Returning();
 			// The main page is back: the waiting name flies into rowName (at spot),
 			// hidden until it lands.
-			void Land(Windows::UI::Xaml::Controls::TextBlock^ rowName, Windows::Foundation::Point spot);
+			void Land(Windows::UI::Xaml::Controls::TextBlock^ rowName, Windows::Foundation::Point spot,
+				Windows::UI::Xaml::Controls::Image^ rowPicture);
 			// Whatever flies or waits goes at once (no row, no page).
 			void Cancel();
 		}

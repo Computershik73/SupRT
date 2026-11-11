@@ -34,6 +34,7 @@ namespace
 		Canvas^ canvas;
 		Storyboard^ board;     // held at its end until the flight is over
 		TextBlock^ standing;   // Return's twin of the title, until Land
+		FrameworkElement^ standingPicture;  // and of the title's picture; null: none
 		String^ returning;     // the chat going back; null on the way to the title
 		ULONGLONG started;     // GetTickCount64 when the copies set off
 		Point origin;          // the popup's (0, 0) in the frame's coordinates
@@ -48,6 +49,11 @@ namespace
 	// The title stands right of the 51.2 picture (19.2 + 51.2 + 12) and
 	// about level with its top (the banner is 4.8 down).
 	const float kTitleInX = 82.4f, kTitleInY = -2.4f, kTitleOutX = 19.2f;  // 4.8 down, -7.2 its margin
+	// The picture against its name, and its side: in the chat list's row
+	// (WhatsApp.xaml: 54.4 + 14.4 left of the name, whose margin is -4.8) and
+	// in the chat page's title (ChatPage.xaml: 51.2 + 12, -7.2).
+	const float kRowPictureX = -68.8f, kRowPictureY = 4.8f, kRowPicture = 54.4f;
+	const float kTitlePictureX = -63.2f, kTitlePictureY = 7.2f, kTitlePicture = 51.2f;
 	bool g_titleKnown = false;
 	float g_titleX = 0, g_titleY = 0;
 
@@ -245,10 +251,35 @@ namespace
 		return twin;
 	}
 
+	// A picture's copy, side across, on its grey as in its square; placed at
+	// the name's place shifted by (dx, dy). Null without a picture.
+	FrameworkElement^ PictureTwin(Flight *f, Image^ of, double side, Point name, double dx, double dy)
+	{
+		if (of == nullptr)
+		{
+			return nullptr;
+		}
+		auto image = ref new Image();
+		image->Source = of->Source;
+		image->Stretch = Stretch::UniformToFill;
+		auto box = ref new Border();
+		box->Width = side;
+		box->Height = side;
+		box->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"WaChromeBrush"));
+		box->Child = image;
+		box->RenderTransform = ref new CompositeTransform();
+		Canvas::SetLeft(box, name.X + dx - f->origin.X);
+		Canvas::SetTop(box, name.Y + dy - f->origin.Y);
+		f->canvas->Children->Append(box);
+		return box;
+	}
+
 	// from (placed at a) and to (placed at b) on one path from a to b: from
 	// shrinks or grows to to's size as it goes, to starts drawn at from's. The
 	// new type comes in first, then the old one goes: never both half there.
-	void Fly(Flight *f, TextBlock^ from, Point a, TextBlock^ to, Point b)
+	// picture (placed by a; null: none) goes by (pdx, pdy) and grows by pscale.
+	void Fly(Flight *f, TextBlock^ from, Point a, TextBlock^ to, Point b, FrameworkElement^ picture, double pdx,
+		double pdy, double pscale)
 	{
 		const double scale = to->FontSize / from->FontSize;
 		const double dx = b.X - a.X, dy = b.Y - a.Y;
@@ -263,6 +294,13 @@ namespace
 		Motion::AddSlide(board, to->RenderTransform, L"ScaleY", 1 / scale, 1, 0, kFly);
 		Motion::AddFade(board, to, 0, 1, 0, kFly * 0.25);
 		Motion::AddFade(board, from, 1, 0, kFly * 0.1, kFly * 0.3);
+		if (picture != nullptr)
+		{
+			Motion::AddSlide(board, picture->RenderTransform, L"TranslateX", 0, pdx, 0, kFly);
+			Motion::AddSlide(board, picture->RenderTransform, L"TranslateY", 0, pdy, 0, kFly);
+			Motion::AddSlide(board, picture->RenderTransform, L"ScaleX", 1, pscale, 0, kFly);
+			Motion::AddSlide(board, picture->RenderTransform, L"ScaleY", 1, pscale, 0, kFly);
+		}
 		f->started = GetTickCount64();
 		board->Begin();
 	}
@@ -282,7 +320,13 @@ Point NameFlight::RestSpot(TextBlock^ name, ListViewItem^ container)
 	return parent->TransformToVisual(frame)->TransformPoint(Point(slot.X + inside.X, slot.Y + inside.Y));
 }
 
-void NameFlight::Leave(TextBlock^ rowName, Point spot, String^ jid)
+UIElement^ NameFlight::BoxOf(Image^ picture)
+{
+	auto box = picture != nullptr ? dynamic_cast<UIElement^>(VisualTreeHelper::GetParent(picture)) : nullptr;
+	return box != nullptr ? box : picture;
+}
+
+void NameFlight::Leave(TextBlock^ rowName, Point spot, String^ jid, Image^ rowPicture)
 {
 	if (g_flight != nullptr)
 	{
@@ -298,8 +342,14 @@ void NameFlight::Leave(TextBlock^ rowName, Point spot, String^ jid)
 	Note(L"popup origin used", f->origin.X, f->origin.Y);
 	Place(f, to, title);
 	Place(f, from, spot);
-	Fly(f, from, spot, to, title);
+	FrameworkElement^ picture = PictureTwin(f, rowPicture, kRowPicture, spot, kRowPictureX, kRowPictureY);
+	Fly(f, from, spot, to, title, picture, title.X + kTitlePictureX - spot.X - kRowPictureX,
+		title.Y + kTitlePictureY - spot.Y - kRowPictureY, kTitlePicture / kRowPicture);
 	rowName->Opacity = 0;  // its twin stands for it: two texts a hair apart read as bold
+	if (picture != nullptr)
+	{
+		BoxOf(rowPicture)->Opacity = 0;  // shown again with the name (ChatPage::OpenFrom)
+	}
 	g_came = jid->Data();
 }
 
@@ -308,7 +358,7 @@ bool NameFlight::Flying()
 	return g_flight != nullptr && g_flight->returning == nullptr;
 }
 
-void NameFlight::Arrive(TextBlock^ title)
+void NameFlight::Arrive(TextBlock^ title, UIElement^ pictureBox)
 {
 	SetTitleSpot(title);  // as it stands: the next name flies exactly there
 	NoteStage(L"Arrive (the chat page loaded)", g_flight != nullptr ? g_flight->canvas : nullptr);
@@ -316,18 +366,20 @@ void NameFlight::Arrive(TextBlock^ title)
 	if (!Flying())
 	{
 		title->Opacity = 1;  // no flight, or its guard ended it: the title as it is
+		pictureBox->Opacity = 1;
 		return;
 	}
 	// Under a page still half clear the title would dim as they swap: not
 	// before the page's own fade in is over.
 	const double flown = (GetTickCount64() - g_flight->started) / 1000.0;
-	EndAfter(kFly - flown > kPageIn ? kFly - flown : kPageIn, g_flight->id, [title]()
+	EndAfter(kFly - flown > kPageIn ? kFly - flown : kPageIn, g_flight->id, [title, pictureBox]()
 	{
 		title->Opacity = 1;
+		pictureBox->Opacity = 1;
 	});
 }
 
-bool NameFlight::Return(TextBlock^ title, String^ jid)
+bool NameFlight::Return(TextBlock^ title, String^ jid, Image^ picture)
 {
 	FrameworkElement^ frame = TheFrame();
 	if (g_flight != nullptr || frame == nullptr || g_came.empty() || g_came != jid->Data())
@@ -344,6 +396,11 @@ bool NameFlight::Return(TextBlock^ title, String^ jid)
 	f->returning = jid;
 	Place(f, f->standing, at);
 	title->Opacity = 0;  // shown again by the page when it next opens (ChatPage::OnNavigatedTo)
+	f->standingPicture = PictureTwin(f, picture, kTitlePicture, at, kTitlePictureX, kTitlePictureY);
+	if (f->standingPicture != nullptr)
+	{
+		BoxOf(picture)->Opacity = 0;  // as the title
+	}
 	return true;
 }
 
@@ -352,7 +409,7 @@ String^ NameFlight::Returning()
 	return g_flight != nullptr ? g_flight->returning : nullptr;
 }
 
-void NameFlight::Land(TextBlock^ rowName, Point spot)
+void NameFlight::Land(TextBlock^ rowName, Point spot, Image^ rowPicture)
 {
 	if (g_flight == nullptr || g_flight->standing == nullptr)
 	{
@@ -365,11 +422,24 @@ void NameFlight::Land(TextBlock^ rowName, Point spot)
 	NoteStage(L"Land (the main page is back)", f->canvas);
 	Note(L"row name at rest", spot.X, spot.Y);
 	Note(L"popup origin used", f->origin.X, f->origin.Y);
-	Fly(f, f->standing, TitleSpot(), to, spot);
+	const Point title = TitleSpot();
+	// No row picture to land in: the copy goes with the flight's end, where it stood.
+	FrameworkElement^ picture = rowPicture != nullptr ? f->standingPicture : nullptr;
+	Fly(f, f->standing, title, to, spot, picture, spot.X + kRowPictureX - title.X - kTitlePictureX,
+		spot.Y + kRowPictureY - title.Y - kTitlePictureY, kRowPicture / kTitlePicture);
 	rowName->Opacity = 0;
-	EndAfter(kFly > kPageIn ? kFly : kPageIn, f->id, [rowName]()
+	UIElement^ box = picture != nullptr ? BoxOf(rowPicture) : nullptr;
+	if (box != nullptr)
+	{
+		box->Opacity = 0;
+	}
+	EndAfter(kFly > kPageIn ? kFly : kPageIn, f->id, [rowName, box]()
 	{
 		rowName->Opacity = 1;
+		if (box != nullptr)
+		{
+			box->Opacity = 1;
+		}
 	});
 }
 

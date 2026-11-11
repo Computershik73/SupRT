@@ -107,18 +107,22 @@ namespace
 	}
 }
 
-void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
+void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowPicture)
 {
 	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
 	if (frame == nullptr)
 	{
 		return;
 	}
-	if (!Sup::App::FadeTo([frame, jid, rowName]()
+	if (!Sup::App::FadeTo([frame, jid, rowName, rowPicture]()
 		{
 			if (rowName != nullptr)
 			{
 				rowName->Opacity = 1;  // hidden under its flying twin; its page is faded out by now
+			}
+			if (rowPicture != nullptr)
+			{
+				Sup::Views::NameFlight::BoxOf(rowPicture)->Opacity = 1;  // as the name
 			}
 			if (!frame->Navigate(ChatPage::typeid, jid))
 			{
@@ -130,7 +134,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
 	}
 	if (rowName != nullptr && rowName->ActualWidth > 0)
 	{
-		Sup::Views::NameFlight::Leave(rowName, spot, jid);
+		Sup::Views::NameFlight::Leave(rowName, spot, jid, rowPicture);
 	}
 }
 
@@ -226,6 +230,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	// Hidden while its twin flies in from the chat's row (shown by Arrive, at
 	// Loaded); shown again after a Back that took it away (NameFlight::Return).
 	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
+	ChatAvatarBox->Opacity = ChatTitle->Opacity;  // the picture goes with the name
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
 		return;  // back from a page on top of it: the chat is still open
@@ -352,7 +357,7 @@ void ChatPage::Attach()
 					}
 				}) && toMain)
 			{
-				Sup::Views::NameFlight::Return(self->ChatTitle, self->_jid);
+				Sup::Views::NameFlight::Return(self->ChatTitle, self->_jid, self->ChatAvatar);
 			}
 		}
 	});
@@ -388,7 +393,7 @@ void ChatPage::Attach()
 	});
 	ShowHeader();
 	ShowBar();
-	Sup::Views::NameFlight::Arrive(ChatTitle);
+	Sup::Views::NameFlight::Arrive(ChatTitle, ChatAvatarBox);
 }
 
 void ChatPage::Detach()

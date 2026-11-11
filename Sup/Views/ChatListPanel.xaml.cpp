@@ -162,12 +162,13 @@ void ChatListPanel::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 		return;
 	}
 	TextBlock^ name = nullptr;
+	Image^ picture = nullptr;
 	Point spot(0, 0);
-	NameOf(chat->Jid, &name, &spot);
-	Sup::Pages::ChatPage::OpenFrom(chat->Jid, name, spot);
+	NameOf(chat->Jid, &name, &spot, &picture);
+	Sup::Pages::ChatPage::OpenFrom(chat->Jid, name, spot, picture);
 }
 
-bool ChatListPanel::NameOf(String^ jid, TextBlock^ *name, Point *spot)
+bool ChatListPanel::NameOf(String^ jid, TextBlock^ *name, Point *spot, Image^ *picture)
 {
 	auto chat = AppHost::Current().Chats().Find(jid);
 	auto container = chat != nullptr ? dynamic_cast<ListViewItem^>(List->ContainerFromItem(chat)) : nullptr;
@@ -177,6 +178,7 @@ bool ChatListPanel::NameOf(String^ jid, TextBlock^ *name, Point *spot)
 		return false;
 	}
 	*name = row->TitleBlock();
+	*picture = row->PictureImage();
 	*spot = NameFlight::RestSpot(*name, container);
 	return true;
 }
@@ -195,11 +197,12 @@ void ChatListPanel::LandName()
 	UpdateLayout();  // the rows where they will stand
 	auto frame = dynamic_cast<FrameworkElement^>(Window::Current->Content);
 	TextBlock^ name = nullptr;
+	Image^ picture = nullptr;
 	Point spot(0, 0);
-	if (frame != nullptr && NameOf(jid, &name, &spot) && spot.X >= 0 && spot.X < frame->ActualWidth
+	if (frame != nullptr && NameOf(jid, &name, &spot, &picture) && spot.X >= 0 && spot.X < frame->ActualWidth
 		&& spot.Y >= 0 && spot.Y < frame->ActualHeight)
 	{
-		NameFlight::Land(name, spot);
+		NameFlight::Land(name, spot, picture);
 	}
 	else
 	{

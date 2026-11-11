@@ -80,7 +80,7 @@ namespace Sup
 			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
 			// the fade.
 			static void OpenFrom(Platform::String^ jid, Windows::UI::Xaml::Controls::TextBlock^ rowName,
-				Windows::Foundation::Point spot);
+				Windows::Foundation::Point spot, Windows::UI::Xaml::Controls::Image^ rowPicture);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;

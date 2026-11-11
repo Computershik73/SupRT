@@ -61,7 +61,7 @@ void CallHistoryList::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 	(void) sender;
 	if (ViewModels::CallLogItem^ item = dynamic_cast<ViewModels::CallLogItem^>(e->ClickedItem))
 	{
-		Sup::Pages::ChatPage::OpenFrom(item->Jid, nullptr, Windows::Foundation::Point(0, 0));  // the chat list's fade, no name to fly
+		Sup::Pages::ChatPage::OpenFrom(item->Jid, nullptr, Windows::Foundation::Point(0, 0), nullptr);  // the chat list's fade, no name to fly
 	}
 }
 
