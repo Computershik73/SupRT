@@ -10,7 +10,8 @@
 // navigation, and only transforms and opacity move them, so they fly on while
 // the UI thread is busy bringing the page): one set as the place they leave,
 // fading out in the first part of the way, one set as the place they go to,
-// fading in under it - the two differ in size and weight, and the weight
+// fading in under it - the two differ in size (one font: a heavier title
+// showed as the name thickening on its way), and the size
 // changes as it moves. What lands is the twin of the text that stands there,
 // letter for letter, so the real one - hidden meanwhile - takes its place
 // unseen once the page around it has faded in (App::FadeTo).

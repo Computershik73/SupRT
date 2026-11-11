@@ -234,8 +234,7 @@ namespace
 		FrameworkElement^ frame = TheFrame();
 		auto twin = ref new TextBlock();
 		twin->Text = text;
-		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaTextFontFamily"));
-		twin->FontWeight = Windows::UI::Text::FontWeights::Medium;
+		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaLightTextFontFamily"));
 		twin->FontSize = 28.8;  // ChatTitle's
 		twin->TextWrapping = TextWrapping::NoWrap;
 		twin->TextTrimming = TextTrimming::CharacterEllipsis;

@@ -20,8 +20,11 @@
 // and the number or the group's count on it. Opened from the chat's header
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
 // header's picture and name leave the chat page (its picture, App::Seamless,
-// is taken without them) and fly to their places in the hero, growing on the
-// way, the rest fades in; Back flies the same way home. The page's first
+// has them patched over with the page's black) and fly to their places in the
+// hero, growing on the
+// way, the rest fades in; Back flies the same way home. A bar stands at the
+// bottom all through the flight (empty, in for the chat's; coming first on
+// the way back): a bar coming or going resizes the page. The page's first
 // frame is the chat page's picture with the two standing where they stood,
 // and the flight begins only when the page's arrival is done.
 //

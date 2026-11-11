@@ -131,13 +131,25 @@ ChatInfoPage::ChatInfoPage()
 		g_morph.image = nullptr;
 		HeroName->Text = g_morph.name;
 		HeroSub->Text = L" ";
+		Hero->Opacity = 0;  // until it stands at the header's places (Loaded)
+		// An empty bar stands where the chat's stood until the flight is over
+		// (ShowBar): a bar going resizes the page under the flight.
+		Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
 		if (under != nullptr && g_morph.page.Width > 0)
 		{
 			Backdrop->Source = under;
 			Backdrop->Width = g_morph.page.Width;
-			Backdrop->Height = g_morph.page.Height;
-			Backdrop->Visibility = Windows::UI::Xaml::Visibility::Visible;
+			const Rect patches[] = { _from, _fromTitle };
+			Windows::UI::Xaml::Shapes::Rectangle^ patch[] = { PatchPicture, PatchTitle };
+			for (int i = 0; i < 2; ++i)
+			{
+				Canvas::SetLeft(patch[i], patches[i].X);
+				Canvas::SetTop(patch[i], patches[i].Y);
+				patch[i]->Width = patches[i].Width;
+				patch[i]->Height = patches[i].Height;
+			}
+			Under->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		}
 		WeakReference weak(this);
 		Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -148,6 +160,7 @@ ChatInfoPage::ChatInfoPage()
 				self->UpdateLayout();
 				self->MeasureFlight();
 				self->Pose(true);
+				self->Hero->Opacity = 1;
 				// The flight itself once the page's arrival is off the UI thread:
 				// begun with it, its first frames - the fastest - were lost.
 				self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
@@ -164,8 +177,8 @@ ChatInfoPage::ChatInfoPage()
 }
 
 // The header's picture flies to the hero's middle, growing into it on the
-// way, its name to the hero's name (28.8 to 70.4) - they left the chat's
-// picture (ChatPage::ShowInfo), which fades under them; the rest fades in.
+// way, its name to the hero's name (28.8 to 70.4) - patched out of the chat's
+// picture, which fades under them; the rest fades in.
 // The place leads and the size follows (the eases differ), so it reads as a
 // flight, not as growing out of the corner the header's picture stands in.
 // back: the same the other way, then the frame goes back with no turnstile.
@@ -208,10 +221,14 @@ void ChatInfoPage::PlayMorph(bool back)
 	{
 		HeroBack->Background = nullptr;
 		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
-		Backdrop->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
+		Under->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
 			: Windows::UI::Xaml::Visibility::Collapsed;
 		MeasureFlight();  // the page may have scrolled a little since
 	}
+	// Back, the bar comes first (the chat page has one) and the flight after it,
+	// for the same reason it stays through the flight in.
+	const bool barComes = back && Bar->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
+	Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	const int fly = back ? 350 : 450;
 	const double place = back ? 2.5 : 5, size = back ? 5 : 2.5;  // the eases' exponents
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
@@ -232,7 +249,13 @@ void ChatInfoPage::PlayMorph(bool back)
 		add(HeroNameMove, L"TranslateX", _nameX, 0, 0, fly, place);
 		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
 	}
-	add(Backdrop, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320, 5);
+	add(Under, L"Opacity", 1, 0, back ? 0 : 60, back ? 220 : 320, 5);
+	if (barComes)
+	{
+		TimeSpan wait;
+		wait.Duration = 250 * 10000LL;
+		board->BeginTime = wait;
+	}
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
 	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250, 5);
 	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
@@ -265,7 +288,9 @@ void ChatInfoPage::PlayMorph(bool back)
 			}
 			self->HeroShade->Opacity = 1;
 			self->HeroSub->Opacity = 1;
-			self->Backdrop->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->Under->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->Under->Opacity = 0;  // where the flight back starts from, should it wait for the bar
+			self->ShowBar();           // the stand-in bar goes, unless it is the group's own
 			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 				Application::Current->Resources->Lookup(L"WaChromeBrush"));
 			self->ShowHero();  // the full picture, if it came meanwhile
@@ -668,7 +693,7 @@ void ChatInfoPage::ShowBar()
 {
 	const bool group = _model != nullptr && _model->IsGroup();
 	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
-	Bar->Visibility = Shown(member);
+	Bar->Visibility = Shown(member || _morphing);  // in flight a bar stands in for the chat's
 	if (!member || Bar->PrimaryCommands->Size > 0)
 	{
 		return;
