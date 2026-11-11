@@ -128,6 +128,7 @@
     <ClInclude Include="Data\bubblelayout.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\emoji.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phonematch.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\vcard.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\mediagroup.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\richtext.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
@@ -184,6 +185,7 @@
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Services\CardSharing.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\StickerCache.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\NewGroupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -431,6 +433,7 @@
     <ClCompile Include="Data\bubblelayout.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\emoji.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\phonematch.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\vcard.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\mediagroup.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\richtext.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -466,6 +469,7 @@
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Services\CardSharing.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\StickerCache.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

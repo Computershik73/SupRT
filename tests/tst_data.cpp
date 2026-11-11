@@ -18,6 +18,7 @@
 #include "Data/mainstatus.h"
 #include "Data/noisemath.h"
 #include "Data/phonematch.h"
+#include "Data/vcard.h"
 #include "Data/phoneformat.h"
 #include "Data/plurals.h"
 #include "Data/preview.h"
@@ -972,6 +973,20 @@ TEST(PhoneMatch, LocalAndInternational)
     EXPECT_EQ(internationalDigits("123", me), "");
     EXPECT_EQ(internationalDigits("030 1234567", "4915112345678@s.whatsapp.net"), "49301234567");
     EXPECT_EQ(userJid("79123456789"), "79123456789@s.whatsapp.net");
+}
+
+TEST(Vcard, WhatsAppsCardWithWaidAndEscapes)
+{
+    std::vector<std::string> phones, digits, emails;
+    phones.push_back("+7 900 123-45-67");
+    digits.push_back("79001234567");
+    phones.push_back("112");
+    digits.push_back("");
+    emails.push_back("ann@example.com");
+    EXPECT_EQ(makeVcard("Ann; Smith, Jr", phones, digits, emails),
+              "BEGIN:VCARD\nVERSION:3.0\nN:Ann\\; Smith\\, Jr;;;;\nFN:Ann\\; Smith\\, Jr\n"
+              "TEL;type=CELL;type=VOICE;waid=79001234567:+7 900 123-45-67\n"
+              "TEL;type=CELL;type=VOICE:112\nEMAIL;type=INTERNET:ann@example.com\nEND:VCARD");
 }
 
 TEST(PhoneMatch, BareJid)

@@ -398,6 +398,31 @@ TEST(Wire, GroupFramesRoundTrip)
     EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 3), truncated), Error);
 }
 
+TEST(Wire, CardFramesRoundTrip)
+{
+    SendLocation l;
+    l.jid = "7900@s.whatsapp.net";
+    l.latE7 = 557558000;
+    l.lonE7 = -376173000;
+    l.name = "Here";
+    SendLocation l2;
+    decode(onlyFrame(encode(1, l)).body, l2);
+    EXPECT_EQ(l2.latE7, l.latE7);
+    EXPECT_EQ(l2.lonE7, l.lonE7);
+    EXPECT_EQ(l2.name, "Here");
+    EXPECT_TRUE(l2.address.empty());
+
+    SendContact c;
+    c.jid = l.jid;
+    c.name = "Ann";
+    c.vcard = "BEGIN:VCARD";
+    const Frame f = onlyFrame(encode(2, c));
+    EXPECT_EQ(f.type, Type::SendContact);
+    SendContact c2;
+    decode(f.body, c2);
+    EXPECT_EQ(c2.vcard, c.vcard);
+}
+
 TEST(Wire, StartCallRoundTrip)
 {
     StartCall m;

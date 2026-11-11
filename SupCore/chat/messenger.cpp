@@ -1159,6 +1159,46 @@ void Messenger::resolveLids()
     });
 }
 
+void Messenger::sendLocation(const wire::SendLocation &m)
+{
+    lane_.post([this, m] {
+        proto::Message_LocationMessage l;
+        l.set_degreeslatitude(double(m.latE7) / 1e7);
+        l.set_degreeslongitude(double(m.lonE7) / 1e7);
+        if (!m.name.empty()) l.set_name(m.name);
+        if (!m.address.empty()) l.set_address(m.address);
+        wa::utils::AnyMessageContent content;
+        content.location = l;
+        sendCard(m.jid, content);
+    });
+}
+
+void Messenger::sendContact(const wire::SendContact &m)
+{
+    lane_.post([this, m] {
+        wa::utils::AnyMessageContent content;
+        content.contacts = std::vector<wa::utils::ContactCard>{{m.name, m.vcard}};
+        content.contactsDisplayName = m.name;
+        sendCard(m.jid, content);
+    });
+}
+
+// Interactive lane. Not kept for the outbox: offline, it is lost (the tile
+// is greyed in the app while the connection is down).
+void Messenger::sendCard(const std::string &jid, const wa::utils::AnyMessageContent &content)
+{
+    std::shared_ptr<Socket> sock = socket_();
+    if (!sock || !online_) {
+        SUP_WARN("wa") << "card not sent: offline";
+        return;
+    }
+    try {
+        sock->sendMessage(jid, content, wa::socket::SendMessageOptions());
+    } catch (const std::exception &e) {
+        SUP_WARN("wa") << "card not sent:" << e.what();
+    }
+}
+
 void Messenger::createGroup(const std::string &subject, const std::vector<std::string> &participants, GroupDone done)
 {
     bulk_.post([this, subject, participants, done] {

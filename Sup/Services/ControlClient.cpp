@@ -210,6 +210,27 @@ void ControlClient::CreateGroup(const std::string &subject, const std::vector<st
 	Request(wire::encode(reqId, m), reqId, done);
 }
 
+void ControlClient::SendLocation(const std::string &jid, int64_t latE7, int64_t lonE7, const std::string &name,
+	const std::string &address)
+{
+	wire::SendLocation m;
+	m.jid = jid;
+	m.latE7 = latE7;
+	m.lonE7 = lonE7;
+	m.name = name;
+	m.address = address;
+	Send(m);
+}
+
+void ControlClient::SendContact(const std::string &jid, const std::string &name, const std::string &vcard)
+{
+	wire::SendContact m;
+	m.jid = jid;
+	m.name = name;
+	m.vcard = vcard;
+	Send(m);
+}
+
 void ControlClient::GroupAction(const std::string &jid, int action, const std::string &value,
 	const std::vector<std::string> &participants, std::function<void(const wire::Reply &)> done)
 {

@@ -335,6 +335,20 @@ struct GroupAction {
     std::vector<std::string> participants;  // Add .. Demote
 };
 
+// A place: degrees x 1e7 (the wire has no floats), its name and address ("" none).
+struct SendLocation {
+    static const Type kType = Type::SendLocation;
+    std::string jid;
+    int64_t latE7 = 0, lonE7 = 0;
+    std::string name, address;
+};
+// A contact card: the name shown and the vCard 3.0 it is.
+struct SendContact {
+    static const Type kType = Type::SendContact;
+    std::string jid;
+    std::string name, vcard;
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -377,6 +391,8 @@ std::string encode(uint32_t reqId, const SetCallOrientation &m);
 std::string encode(uint32_t reqId, const CallState &m);
 std::string encode(uint32_t reqId, const CreateGroup &m);
 std::string encode(uint32_t reqId, const GroupAction &m);
+std::string encode(uint32_t reqId, const SendLocation &m);
+std::string encode(uint32_t reqId, const SendContact &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -416,5 +432,7 @@ void decode(const std::string &body, SetCallOrientation &m);
 void decode(const std::string &body, CallState &m);
 void decode(const std::string &body, CreateGroup &m);
 void decode(const std::string &body, GroupAction &m);
+void decode(const std::string &body, SendLocation &m);
+void decode(const std::string &body, SendContact &m);
 
 }} // namespace sup::wire

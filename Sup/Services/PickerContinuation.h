@@ -27,7 +27,8 @@ namespace Sup
 		{
 		public:
 			// The attach panel's tiles that pick a file.
-			enum Kind { Picture = 0, Document = 1, Audio = 2, ProfilePhoto = 3 };
+			enum Kind { Picture = 0, Document = 1, Audio = 2, ProfilePhoto = 3,
+				Contact = 4, Location = 5 };  // the last two: the attach panel's, no file (Services/CardSharing)
 
 			static void Pick(Platform::String^ jid, Kind kind);
 			// The chat's JID the pick was for; "" when it carried none.

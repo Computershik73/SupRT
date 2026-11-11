@@ -205,6 +205,7 @@
     <ClInclude Include="Data\bubblelayout.h" />
     <ClInclude Include="Data\emoji.h" />
     <ClInclude Include="Data\phonematch.h" />
+    <ClInclude Include="Data\vcard.h" />
     <ClInclude Include="Data\mediagroup.h" />
     <ClInclude Include="Data\richtext.h" />
     <ClInclude Include="Services\Format.h" />
@@ -282,6 +283,7 @@
     <ClInclude Include="ViewModels\MediaItem.h" />
     <ClInclude Include="ViewModels\MediaModel.h" />
     <ClInclude Include="ViewModels\InfoModel.h" />
+    <ClInclude Include="Services\CardSharing.h" />
     <ClInclude Include="Services\StickerCache.h" />
     <ClInclude Include="Services\VoiceRecorder.h" />
     <ClInclude Include="Services\VoicePlayer.h" />
@@ -834,6 +836,11 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
+    <ClCompile Include="Data\vcard.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
     <ClCompile Include="Data\mediagroup.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
@@ -882,6 +889,7 @@
     <ClCompile Include="ViewModels\MediaItem.cpp" />
     <ClCompile Include="ViewModels\MediaModel.cpp" />
     <ClCompile Include="ViewModels\InfoModel.cpp" />
+    <ClCompile Include="Services\CardSharing.cpp" />
     <ClCompile Include="Services\StickerCache.cpp" />
     <ClCompile Include="Services\VoiceRecorder.cpp" />
     <ClCompile Include="Services\VoicePlayer.cpp" />

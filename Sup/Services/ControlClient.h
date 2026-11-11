@@ -14,7 +14,7 @@
 // core's ThumbData, Progress and Presence handed to their subscribers; and
 // the info pages' (plan U4): FetchProfile, with Profile to its subscribers;
 // our own profile's (ProfilePage): UpdateProfile; the groups' (protocol 16):
-// CreateGroup, GroupAction;
+// CreateGroup, GroupAction, SendLocation, SendContact;
 // the calls' (voip plans V2, V3): StartCall, AcceptCall, RejectCall, EndCall,
 // SetCallMuted, SetCallVideo, AnswerVideoUpgrade, SetCallOrientation, with every CallState to its subscribers (CallService). A
 // call's media never comes here: it takes the C ABI's media channel
@@ -110,6 +110,11 @@ namespace Sup
 			// (CreateGroup's value: the new group's JID). action: wire::GroupAction::Action.
 			void CreateGroup(const std::string &subject, const std::vector<std::string> &participants,
 				std::function<void(const sup::wire::Reply &)> done);
+			// A place (degrees x 1e7) and a contact card (vCard 3.0); the message
+			// comes by the core's echo.
+			void SendLocation(const std::string &jid, int64_t latE7, int64_t lonE7, const std::string &name,
+				const std::string &address);
+			void SendContact(const std::string &jid, const std::string &name, const std::string &vcard);
 			void GroupAction(const std::string &jid, int action, const std::string &value,
 				const std::vector<std::string> &participants, std::function<void(const sup::wire::Reply &)> done);
 			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;

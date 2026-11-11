@@ -611,4 +611,34 @@ void decode(const std::string &body, GroupAction &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const SendLocation &m)
+{
+    return Writer(SendLocation::kType, reqId).str(m.jid).i64(m.latE7).i64(m.lonE7).str(m.name).str(m.address).finish();
+}
+
+std::string encode(uint32_t reqId, const SendContact &m)
+{
+    return Writer(SendContact::kType, reqId).str(m.jid).str(m.name).str(m.vcard).finish();
+}
+
+void decode(const std::string &body, SendLocation &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.latE7 = r.i64();
+    m.lonE7 = r.i64();
+    m.name = r.str();
+    m.address = r.str();
+    done(r);
+}
+
+void decode(const std::string &body, SendContact &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.name = r.str();
+    m.vcard = r.str();
+    done(r);
+}
+
 }} // namespace sup::wire

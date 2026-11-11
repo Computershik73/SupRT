@@ -40,5 +40,6 @@ void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 	}
 	// Camera and album: the camera roll's picker, which has the camera in it.
 	Chosen(sender == Document ? PickerContinuation::Document : sender == AudioTile ? PickerContinuation::Audio
+		: sender == ContactTile ? PickerContinuation::Contact : sender == LocationTile ? PickerContinuation::Location
 		: PickerContinuation::Picture);
 }

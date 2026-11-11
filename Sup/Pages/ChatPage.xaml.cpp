@@ -13,6 +13,7 @@
 #include "Services\Forwarding.h"
 #include "Platform\Clipboard.h"
 #include "Services\PickerContinuation.h"
+#include "Services\CardSharing.h"
 
 #include <algorithm>
 #include <cwctype>
@@ -1018,7 +1019,18 @@ void ChatPage::SetAttach(bool on)
 				if (ChatPage^ self = weak.Resolve<ChatPage>())
 				{
 					self->SetAttach(false);
-					PickerContinuation::Pick(self->_jid, static_cast<PickerContinuation::Kind>(kind));
+					if (kind == PickerContinuation::Contact)
+					{
+						CardSharing::ShareContact(self->_jid);
+					}
+					else if (kind == PickerContinuation::Location)
+					{
+						CardSharing::ShareLocation(self->_jid);
+					}
+					else
+					{
+						PickerContinuation::Pick(self->_jid, static_cast<PickerContinuation::Kind>(kind));
+					}
 				}
 			};
 			Input->AttachPanelHost()->Children->Append(_attachPanel);

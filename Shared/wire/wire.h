@@ -93,6 +93,10 @@ enum class Type : uint16_t {
     // WhatsApp has answered; the group's rows follow by Changed.
     CreateGroup,
     GroupAction,
+    // A place and a contact card (protocol 16), UI -> core; the message shows
+    // by the socket's own echo, as one sent from the phone would.
+    SendLocation,
+    SendContact,
 };
 
 struct Error : std::runtime_error {

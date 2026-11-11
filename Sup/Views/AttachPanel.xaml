@@ -111,7 +111,7 @@
                     <TextBlock x:Name="DocumentText" Grid.Row="2" Style="{StaticResource TileText}"/>
                 </Grid>
             </Button>
-            <Button Grid.Row="1" Grid.Column="0" IsEnabled="False" Style="{StaticResource Tile}">
+            <Button x:Name="ContactTile" Grid.Row="1" Grid.Column="0" Click="OnTile" Style="{StaticResource Tile}">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
                     <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-contact.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>
@@ -125,7 +125,7 @@
                     <TextBlock x:Name="AudioText" Grid.Row="2" Style="{StaticResource TileText}"/>
                 </Grid>
             </Button>
-            <Button Grid.Row="1" Grid.Column="2" IsEnabled="False" Style="{StaticResource Tile}">
+            <Button x:Name="LocationTile" Grid.Row="1" Grid.Column="2" Click="OnTile" Style="{StaticResource Tile}">
                 <Grid>
                     <Grid.RowDefinitions><RowDefinition Height="0.225*"/><RowDefinition Height="0.525*"/><RowDefinition Height="0.25*"/></Grid.RowDefinitions>
                     <Image Grid.Row="1" Source="ms-appx:///Assets/Wa/attach-location.png" Width="43.2" Height="43.2" VerticalAlignment="Top"/>

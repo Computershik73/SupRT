@@ -22,6 +22,7 @@ struct Config;
 }
 namespace wa::utils {
 struct ImageThumb;
+struct AnyMessageContent;
 }
 namespace wa::socket {
 class CallsSocket;
@@ -102,9 +103,14 @@ public:
     using GroupDone = std::function<void(const std::string &error, const std::string &value)>;
     void createGroup(const std::string &subject, const std::vector<std::string> &participants, GroupDone done);
     void groupAction(const wire::GroupAction &m, GroupDone done);
+    // SupRT, protocol 16: a place and a contact card (interactive lane); the
+    // row comes with the socket's own echo.
+    void sendLocation(const wire::SendLocation &m);
+    void sendContact(const wire::SendContact &m);
 
 private:
     void removeAbout(Socket &sock);
+    void sendCard(const std::string &jid, const wa::utils::AnyMessageContent &content);
     void sendNow(const std::string &jid, const std::string &waId, const std::string &text, int64_t ts,
                  const std::string &quotedWaId);
     void resendOutbox();

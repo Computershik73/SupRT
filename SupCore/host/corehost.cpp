@@ -483,6 +483,20 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
             startSelfTest(f.reqId);
         }
         break;
+    case wire::Type::SendLocation: {
+        wire::SendLocation m;
+        wire::decode(f.body, m);
+        messenger_->sendLocation(m);
+        reply(wire::Reply());
+        break;
+    }
+    case wire::Type::SendContact: {
+        wire::SendContact m;
+        wire::decode(f.body, m);
+        messenger_->sendContact(m);
+        reply(wire::Reply());
+        break;
+    }
     case wire::Type::CreateGroup:
     case wire::Type::GroupAction: {
         auto answer = [reply](const std::string &error, const std::string &value) {
