@@ -282,6 +282,7 @@
     <ClInclude Include="ViewModels\MediaItem.h" />
     <ClInclude Include="ViewModels\MediaModel.h" />
     <ClInclude Include="ViewModels\InfoModel.h" />
+    <ClInclude Include="Services\VoicePlayer.h" />
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
@@ -830,6 +831,7 @@
     <ClCompile Include="ViewModels\MediaItem.cpp" />
     <ClCompile Include="ViewModels\MediaModel.cpp" />
     <ClCompile Include="ViewModels\InfoModel.cpp" />
+    <ClCompile Include="Services\VoicePlayer.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClCompile>

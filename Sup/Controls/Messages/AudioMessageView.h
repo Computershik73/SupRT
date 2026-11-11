@@ -9,9 +9,9 @@
 //   duration;
 // - an audio file: WhatsApp's audio picture on the panel's white at 51/255,
 //   the button, the size until downloaded, then the bar.
-// The round button downloads, then plays - with the phone's app: Opus does
-// not play in WinRT 8.1, and playing in the app is the voice stage's (plan
-// U3); the bar stays at its start meanwhile. The picture is the chat's for
+// The round button downloads, then plays here (Services/VoicePlayer, which
+// makes Opus playable): the button pauses while it plays, the bar fills and
+// the duration counts the position, as 2.16's PlaybackSlider did. The picture is the chat's for
 // someone else's voice message in a one-to-one chat, else the default one
 // (Sup knows no pictures of group members yet).
 //
@@ -31,6 +31,7 @@ namespace Sup
 		{
 		public:
 			AudioMessageView();
+			virtual ~AudioMessageView();
 
 		internal:
 			void Show(ViewModels::MessageItem^ item);
@@ -43,6 +44,7 @@ namespace Sup
 
 		private:
 			void Fill();
+			void ShowPlayback();
 			void OnClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
@@ -52,6 +54,9 @@ namespace Sup
 			Windows::UI::Xaml::Controls::Image^ _mic;
 			Windows::UI::Xaml::FrameworkElement^ _button;
 			Windows::UI::Xaml::Controls::BitmapIcon^ _buttonIcon;
+			Windows::UI::Xaml::UIElement^ _pause;
+			Windows::UI::Xaml::FrameworkElement^ _barFill;
+			int _voiceSubscription;
 			Windows::UI::Xaml::FrameworkElement^ _bar;
 			Windows::UI::Xaml::Controls::TextBlock^ _duration;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;

@@ -28,6 +28,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- The voice notes' player (Services/VoicePlayer): in the tree, or it
+             plays nothing; no size, nothing to see. -->
+        <MediaElement x:Name="VoiceElement" Width="0" Height="0"/>
+
         <!-- TopBanner: the name Medium PhoneFontSizeMedium (22.667 -> 18.14),
              margins -12,4 -> 0,3.2 (WhatsApp's -12 made up for its
              RichTextBox's padding); the subtitle 20 -> 16, margins 0,-4,0,2

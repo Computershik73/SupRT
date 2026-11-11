@@ -27,6 +27,7 @@
 #include "Services\NetworkMonitor.h"
 #include "Services\PipeCoreLink.h"
 #include "Services\SwitchCoreLink.h"
+#include "Services\VoicePlayer.h"
 #include "Services\Settings.h"
 #include "ViewModels\CallLogModel.h"
 #include "ViewModels\ChatListModel.h"
@@ -61,6 +62,7 @@ namespace Sup
 			// once it has answered Hello.
 			bool CallsAvailable() const { return !_background && _client.IsReady(); }
 			Services::CallService &Calls() { return _calls; }
+			Services::VoicePlayer &Voice() { return _voice; }
 			// ApplicationData's LocalFolder (LocalState), UTF-8: the core's files
 			// are under it (Data/rows localFileUri).
 			const std::string &LocalFolder() const { return _localFolder; }
@@ -103,6 +105,7 @@ namespace Sup
 			bool _switching;        // UseBackground is closing one core and opening the other
 			ControlClient _client;  // after _switch: it registers itself as the link's sink
 			CallService _calls;     // after _client and _link: it serves them
+			VoicePlayer _voice;
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it
 			ViewModels::ContactListModel _contacts;

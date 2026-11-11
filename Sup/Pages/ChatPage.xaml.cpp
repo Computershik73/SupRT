@@ -272,6 +272,7 @@ void ChatPage::Attach()
 		return;
 	}
 	AppHost &host = AppHost::Current();
+	host.Voice().SetElement(VoiceElement);
 	WeakReference weak(this);
 	_modelSubscription = host.Messages().Subscribe([weak]()
 	{
@@ -379,6 +380,7 @@ void ChatPage::Detach()
 	}
 	AppHost &host = AppHost::Current();
 	host.Messages().Unsubscribe(_modelSubscription);
+	host.Voice().SetElement(nullptr);
 	host.Client().UnsubscribePresence(_presenceSubscription);
 	host.Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;

@@ -239,11 +239,14 @@
                             <Grid>
                                 <Ellipse Stroke="White" StrokeThickness="2.56"/>
                                 <BitmapIcon x:Name="PART_ButtonIcon" Foreground="White"/>
+                                <SymbolIcon x:Name="PART_Pause" Symbol="Pause" Foreground="White" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
                         <Grid x:Name="PART_Bar" MinHeight="25.6" Margin="14.4,16,9.6,0" VerticalAlignment="Top"
                               IsHitTestVisible="False">
                             <Rectangle Fill="White" Opacity="0.4" Height="3.2" Margin="0,4.8,0,0" VerticalAlignment="Top"/>
+                            <Rectangle x:Name="PART_BarFill" Fill="White" Height="3.2" Width="0" Margin="0,4.8,0,0"
+                                       HorizontalAlignment="Left" VerticalAlignment="Top"/>
                         </Grid>
                         <TextBlock x:Name="PART_Duration" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
                                    Margin="14.4,24,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>

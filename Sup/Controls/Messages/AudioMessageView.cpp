@@ -39,9 +39,22 @@ namespace
 }
 
 AudioMessageView::AudioMessageView()
-	: _icon(nullptr)
+	: _icon(nullptr), _voiceSubscription(0)
 {
 	DefaultStyleKey = L"Sup.Controls.AudioMessageView";
+	WeakReference weak(this);
+	_voiceSubscription = Sup::Services::AppHost::Current().Voice().Subscribe([weak]()
+	{
+		if (AudioMessageView^ self = weak.Resolve<AudioMessageView>())
+		{
+			self->ShowPlayback();
+		}
+	});
+}
+
+AudioMessageView::~AudioMessageView()
+{
+	Sup::Services::AppHost::Current().Voice().Unsubscribe(_voiceSubscription);
 }
 
 void AudioMessageView::OnApplyTemplate()
@@ -53,6 +66,8 @@ void AudioMessageView::OnApplyTemplate()
 	_mic = dynamic_cast<Image^>(GetTemplateChild(L"PART_Mic"));
 	_button = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Button"));
 	_buttonIcon = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_ButtonIcon"));
+	_pause = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Pause"));
+	_barFill = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_BarFill"));
 	_bar = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Bar"));
 	_duration = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Duration"));
 	_info = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Info"));
@@ -162,6 +177,28 @@ void AudioMessageView::Fill()
 		_info->Text = Sup::Services::AppHost::Current().Format().FileSize(row.size);
 	}
 	ShowProgress();
+	ShowPlayback();
+}
+
+// The one playing (or paused): the pause symbol, the bar filled so far, the
+// position for the duration; any other: as Fill left it.
+void AudioMessageView::ShowPlayback()
+{
+	if (_item == nullptr || _barFill == nullptr)
+	{
+		return;
+	}
+	const Sup::Services::VoicePlayer &player = Sup::Services::AppHost::Current().Voice();
+	const MessageRow &row = _item->Row();
+	const bool current = player.Current() == row.id;
+	const bool playing = current && player.Playing();
+	_pause->Visibility = Shown(playing);
+	_buttonIcon->Visibility = Shown(!playing);
+	_barFill->Width = current ? _bar->ActualWidth * player.Fraction() : 0;
+	if (_item->KindOf() == MessageKind::Voice)
+	{
+		_duration->Text = Str(formatDuration(current ? player.PositionSeconds() : row.duration));
+	}
 }
 
 void AudioMessageView::ShowProgress()
@@ -184,8 +221,15 @@ void AudioMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_item != nullptr)
+	if (_item == nullptr)
 	{
-		OpenOrDownload(_item);
+		return;
 	}
+	const MessageRow &row = _item->Row();
+	if (MediaHere(row) && !row.mediaPath.empty())
+	{
+		Sup::Services::AppHost::Current().Voice().Toggle(row.id, row.mediaPath);
+		return;
+	}
+	OpenOrDownload(_item);
 }
