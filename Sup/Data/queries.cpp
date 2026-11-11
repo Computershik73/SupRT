@@ -126,7 +126,8 @@ const char *const kMsgColumns =
     // 21..26: the quote of a reply - the quoted message when stored, else what the reply carried
     " m.quoted_wa_id IS NOT NULL, COALESCE(q.id, 0), COALESCE(q.from_me, 0), COALESCE(m.quoted_text, q.text, ''),"
     " COALESCE(NULLIF(qc.name, ''), NULLIF(qc.notify, ''), NULLIF(qs.name, ''), NULLIF(qs.notify, ''), ''),"
-    " COALESCE(qc.jid, m.quoted_sender, '')"
+    " COALESCE(qc.jid, m.quoted_sender, ''),"
+    " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL"  // 27, 28: the author's picture (SupRT)
     " FROM messages m LEFT JOIN contacts ct ON ct.id = m.sender LEFT JOIN media md ON md.msg = m.id"
     " LEFT JOIN messages q ON q.chat = m.chat AND q.wa_id = m.quoted_wa_id LEFT JOIN contacts qc ON qc.id = q.sender"
     " LEFT JOIN contacts qs ON qs.jid = m.quoted_sender ";
@@ -172,6 +173,8 @@ MessageRow msgRow(const Stmt &s, bool group)
         r.quotedSenderName = s.text(25);
         r.quotedSenderJid = s.text(26);
     }
+    r.senderAvatar = s.text(27);
+    r.senderAvatarKnown = s.i64(28) != 0;
     return r;
 }
 

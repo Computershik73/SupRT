@@ -108,6 +108,8 @@ struct MessageRow
     int flags = 0;              // MsgFlag
     std::string text;           // as stored: the text, a caption, a file's or place's or contact's name
     std::string senderJid;      // someone else's message in a group; "" otherwise
+    std::string senderAvatar;   // their 64x64 picture file ("" none or not yet)
+    bool senderAvatarKnown = false;  // asked already (a picture, or none)
     std::string senderName;     // their name or push name; "" -> phoneTitle(senderJid)
     bool hasMedia = false;      // a media row exists
     MediaState mediaState = MediaState::None;

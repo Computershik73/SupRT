@@ -336,6 +336,27 @@ std::wstring piece(const std::wstring &text, const TextPiece &p)
 
 } // namespace
 
+TEST(BubbleLayout, GroupIncomingTailBelowWithThePicture)
+{
+    MessageRow theirs;
+    theirs.fromMe = false;
+    const BubbleLayout top = bubbleLayout(theirs, Grouped::Top, true);
+    EXPECT_TRUE(top.header);
+    EXPECT_FALSE(top.tail);
+    EXPECT_FALSE(top.avatar);
+    const BubbleLayout bottom = bubbleLayout(theirs, Grouped::Bottom, true);
+    EXPECT_TRUE(bottom.tail);
+    EXPECT_TRUE(bottom.tailBelow);
+    EXPECT_TRUE(bottom.avatar);
+    EXPECT_FALSE(bottom.header);
+    const BubbleLayout alone = bubbleLayout(theirs, Grouped::None, true);
+    EXPECT_TRUE(alone.tail && alone.avatar && alone.header);
+    const BubbleLayout direct = bubbleLayout(theirs, Grouped::Top, false);  // 1:1 as 2.16
+    EXPECT_TRUE(direct.tail);
+    EXPECT_FALSE(direct.tailBelow);
+    EXPECT_FALSE(direct.avatar);
+}
+
 TEST(Emoji, SegmentsZwjAndFlags)
 {
     // a 👨‍👩‍👧 b 🇷🇺🏳️‍🌈

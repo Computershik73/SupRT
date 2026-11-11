@@ -49,7 +49,8 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
     const double joined = 3.2, apart = 9.6;
     BubbleLayout l;
     l.outgoing = r.fromMe;
-    if (r.fromMe)
+    l.tailBelow = r.fromMe || group;
+    if (l.tailBelow)
     {
         l.tail = g == Grouped::None || g == Grouped::Bottom;
         l.marginTop = g == Grouped::Bottom || g == Grouped::Middle ? joined : apart;
@@ -61,6 +62,7 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
         l.marginTop = 0;
         l.marginBottom = g == Grouped::Top || g == Grouped::Middle ? joined : apart;
     }
+    l.avatar = group && !r.fromMe && l.tail;
     l.header = group && !r.fromMe && (g == Grouped::None || g == Grouped::Top);
     l.contentTop = l.header ? 0 : 9.6;
     return l;

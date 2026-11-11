@@ -8,6 +8,11 @@
 // position BubbleMargin, ShouldShowTail, ShouldShowHeader and
 // ViewPanelMargin.Top, its numbers x 0.8 (spec UI §3.1, §6.2).
 //
+// SupRT (2026-11-11): in a group, someone else's run keeps its tail at the
+// bottom - on its last bubble, beside the author's picture (avatar) - as
+// messengers do; 2.16 put it on the first, at the top. Its margins are then
+// ours mirrored.
+//
 // Against WhatsApp: no MergedPosition - its LongMessageSplitter cut a long
 // text into several bubbles for Silverlight's 2048 px texture limit, which
 // WinRT does not have (plan U3); no starred-messages view (U5). Our own
@@ -32,6 +37,8 @@ struct BubbleLayout
 {
     bool outgoing;       // on the right, WaDarkAccentBrush
     bool tail;           // the corner triangle: incoming at the top, ours at the bottom
+    bool tailBelow;      // it is at the bottom (ours; a group's incoming, SupRT)
+    bool avatar;         // the author's picture beside it (a group's incoming, the last of its run)
     bool header;         // the author's line (a group's incoming message, first of its run)
     double marginTop;    // BubbleMargin
     double marginBottom;

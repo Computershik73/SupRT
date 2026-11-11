@@ -61,6 +61,11 @@
                             <ColumnDefinition Width="0.25*"/>
                             <ColumnDefinition Width="19.2"/>
                         </Grid.ColumnDefinitions>
+                        <!-- SupRT: a group's author's picture beside the last bubble of their run. -->
+                        <Grid x:Name="PART_AvatarBox" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
+                              VerticalAlignment="Bottom" Background="{StaticResource WaChromeBrush}" Visibility="Collapsed">
+                            <Image x:Name="PART_Avatar" Stretch="UniformToFill"/>
+                        </Grid>
                         <Grid x:Name="PART_Bubble" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -83,6 +88,9 @@
                                        FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
                                        Margin="9.6,3.2,9.6,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        HorizontalAlignment="Left" Visibility="Collapsed"/>
+                            <!-- SupRT: a line under the author sets their name off from the message. -->
+                            <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="9.6,0" VerticalAlignment="Bottom"
+                                       Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
                             <Border x:Name="PART_Content" Grid.Row="2" Margin="9.6"/>
                             <!-- FooterMargin 0,0,6,6 x 0.8. -->
                             <c:MessageFooter x:Name="PART_Footer" Grid.Row="2" Margin="0,0,4.8,4.8"

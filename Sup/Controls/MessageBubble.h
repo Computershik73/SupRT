@@ -27,6 +27,8 @@
 
 #pragma once
 
+#include <string>
+
 #include "Controls\MessageFooter.h"
 #include "ViewModels\MessageItem.h"
 
@@ -72,6 +74,7 @@ namespace Sup
 			void ShowDivider(ViewModels::MessageItem^ item);
 			Windows::UI::Xaml::Controls::Control^ ViewFor(sup::data::MessageKind kind);
 			void ShowQuote(ViewModels::MessageItem^ item);
+			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
 
 			ViewModels::MessageItem^ _item;
@@ -84,6 +87,11 @@ namespace Sup
 			Windows::UI::Xaml::Media::CompositeTransform^ _tailTransform;
 			Windows::UI::Xaml::Shapes::Rectangle^ _background;
 			Windows::UI::Xaml::Controls::TextBlock^ _author;
+			Windows::UI::Xaml::UIElement^ _authorLine;
+			Windows::UI::Xaml::FrameworkElement^ _avatarBox;
+			Windows::UI::Xaml::Controls::Image^ _avatar;
+			std::string _avatarPath;  // the author's picture shown (or "" the default)
+			unsigned _avatarGeneration;
 			Windows::UI::Xaml::Controls::Border^ _content;
 			Windows::UI::Xaml::Controls::Grid^ _inside;   // the quote above the view
 			Windows::UI::Xaml::Controls::Control^ _quote;

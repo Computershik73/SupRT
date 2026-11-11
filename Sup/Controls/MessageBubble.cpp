@@ -60,6 +60,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
+	: _avatarGeneration(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -83,6 +84,10 @@ void MessageBubble::OnApplyTemplate()
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
 	_background = dynamic_cast<Rectangle^>(GetTemplateChild(L"PART_Background"));
 	_author = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Author"));
+	_authorLine = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_AuthorLine"));
+	_avatarBox = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_AvatarBox"));
+	_avatar = dynamic_cast<Image^>(GetTemplateChild(L"PART_Avatar"));
+	_avatarPath = "-";  // nothing shown yet
 	_content = dynamic_cast<Border^>(GetTemplateChild(L"PART_Content"));
 	_inside = ref new Grid();
 	auto quoteRow = ref new RowDefinition();
@@ -258,7 +263,10 @@ void MessageBubble::Show()
 	Grid::SetColumnSpan(_bubble, 2);
 	_bubble->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 		: Windows::UI::Xaml::HorizontalAlignment::Left;
-	_bubble->Margin = Thickness(0, layout.marginTop, 0, layout.marginBottom);
+	// SupRT: a group's incoming bubbles stand right of their authors' pictures.
+	const bool pictured = item->IsGroup() && !layout.outgoing && !bare;
+	_bubble->Margin = Thickness(pictured ? 38.4 : 0, layout.marginTop, 0, layout.marginBottom);
+	ShowAvatar(item, layout.avatar && !bare);
 	// Short messages in a run end level: a word and a word plus a letter are the same bubble.
 	_bubble->MinWidth = bare ? 0 : 128;
 
@@ -270,15 +278,19 @@ void MessageBubble::Show()
 	if (layout.tail && !bare)
 	{
 		_tail->Fill = fill;
-		Grid::SetRow(_tail, layout.outgoing ? 3 : 0);
+		Grid::SetRow(_tail, layout.tailBelow ? 3 : 0);
 		_tail->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 			: Windows::UI::Xaml::HorizontalAlignment::Left;
+		// Ours turned round to the bottom right; a group's incoming mirrored down
+		// at the bottom left, by the author's picture (SupRT).
 		_tailTransform->Rotation = layout.outgoing ? 180 : 0;
-		_tailTransform->TranslateY = layout.outgoing ? -1 : 1;
+		_tailTransform->ScaleY = !layout.outgoing && layout.tailBelow ? -1 : 1;
+		_tailTransform->TranslateY = layout.tailBelow ? -1 : 1;
 	}
 
 	const bool header = layout.header && !item->Author->IsEmpty();
 	_author->Visibility = Shown(header);
+	_authorLine->Visibility = Shown(header);
 	if (header)
 	{
 		_author->Text = item->Author;
@@ -287,7 +299,7 @@ void MessageBubble::Show()
 	// ViewPanelMargin: 12 x 0.8 around, none above under an author; audio 6 x 0.8
 	// (AudioMessageViewModel); a document's bottom is its info line, level with
 	// the footer (25.6 there for WhatsApp's footer line under it).
-	const double top = header ? 0 : layout.contentTop;
+	const double top = header ? 4.8 : layout.contentTop;  // 4.8 under the author's line (SupRT)
 	const bool audio = kind == MessageKind::Audio || kind == MessageKind::Voice;
 	_content->Margin = audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
 		: kind == MessageKind::Document ? Thickness(9.6, top, 9.6, 4.8)
@@ -367,4 +379,46 @@ void MessageBubble::Show()
 		_reactions->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 			: Windows::UI::Xaml::HorizontalAlignment::Left;
 	}
+}
+
+// SupRT: the author's picture beside a group's incoming run - theirs from
+// sup.db, asked of the core once when not known yet (FetchAvatar: once per
+// session there), WhatsApp's default person meanwhile.
+void MessageBubble::ShowAvatar(MessageItem^ item, bool shown)
+{
+	_avatarBox->Visibility = Shown(shown);
+	if (!shown)
+	{
+		return;
+	}
+	const sup::data::MessageRow &row = item->Row();
+	if (!row.senderAvatarKnown && !row.senderJid.empty())
+	{
+		Sup::Services::AppHost::Current().Client().FetchAvatar(row.senderJid);
+	}
+	if (row.senderAvatar == _avatarPath)
+	{
+		return;
+	}
+	_avatarPath = row.senderAvatar;
+	const unsigned generation = ++_avatarGeneration;
+	String^ uri = !row.senderAvatar.empty() ? LocalUri(row.senderAvatar) : nullptr;
+	if (uri == nullptr)
+	{
+		auto fallback = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		fallback->UriSource = ref new Windows::Foundation::Uri(L"ms-appx:///Assets/Wa/default-contact-icon.png");
+		_avatar->Source = fallback;
+		return;
+	}
+	_avatar->Source = nullptr;
+	WeakReference weak(this);
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	DecodePicture(uri, static_cast<int>(32 * scale + 0.5), [weak, generation](Windows::UI::Xaml::Media::ImageSource^ image)
+	{
+		MessageBubble^ self = weak.Resolve<MessageBubble>();
+		if (self != nullptr && self->_avatarGeneration == generation)
+		{
+			self->_avatar->Source = image;
+		}
+	});
 }
