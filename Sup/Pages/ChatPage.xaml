@@ -20,7 +20,7 @@
         <CommandBar/>
     </Page.BottomAppBar>
 
-    <Grid x:Name="LayoutRoot">
+    <Grid x:Name="LayoutRoot" SizeChanged="OnRootSizeChanged">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>

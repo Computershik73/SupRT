@@ -155,10 +155,11 @@ ChatInfoPage::ChatInfoPage()
 				Windows::UI::Xaml::Shapes::Rectangle^ patch[] = { self->PatchPicture, self->PatchTitle };
 				for (int i = 0; i < 2; ++i)
 				{
-					Canvas::SetLeft(patch[i], spots[i].X - root.X);
-					Canvas::SetTop(patch[i], spots[i].Y - root.Y);
-					patch[i]->Width = spots[i].Width;
-					patch[i]->Height = spots[i].Height;
+					// 2 wider all round: on whole pixels an edge of the picture stayed out.
+					Canvas::SetLeft(patch[i], spots[i].X - root.X - 2);
+					Canvas::SetTop(patch[i], spots[i].Y - root.Y - 2);
+					patch[i]->Width = spots[i].Width + 4;
+					patch[i]->Height = spots[i].Height + 4;
 				}
 				self->MeasureFlight();
 				self->Pose(true);

@@ -33,7 +33,12 @@
         <!-- That picture, at the chat page's width and its own shape, and over it
              the page's black on the header's picture and title: those two are
              the hero's now, flying, and must not stay behind in the picture. -->
+        <!-- Cached as one bitmap: opacity is each element's own otherwise, and
+             the two showed through their half-faded patches all the way. -->
         <Grid x:Name="Under" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed">
+            <Grid.CacheMode>
+                <BitmapCache/>
+            </Grid.CacheMode>
             <Image x:Name="Backdrop" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
             <Canvas>
                 <Rectangle x:Name="PatchPicture" Fill="{ThemeResource PhoneBackgroundBrush}"/>
