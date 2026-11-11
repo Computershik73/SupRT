@@ -16,3 +16,8 @@
 	path = deps/zlib
 	url = https://github.com/madler/zlib.git
 	ignore = dirty
+# libwebp 1.4.0 (tag v1.4.0): stickers are WebP, which WinRT 8.1 cannot decode.
+[submodule "deps/libwebp"]
+	path = deps/libwebp
+	url = https://github.com/webmproject/libwebp.git
+	shallow = true

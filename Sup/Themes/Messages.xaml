@@ -350,13 +350,14 @@
     </Style>
 
     <!-- StickerMessageViewPanel (2.18): 190 x 0.8 square, 16 above and 32 below
-         x 0.8; the sticker icon and its word while stickers cannot be drawn. -->
+         x 0.8; the sticker icon and its word until its PNG is drawn. -->
     <Style TargetType="c:StickerMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:StickerMessageView">
-                    <Grid Width="152" Height="152" Margin="0,12.8,0,25.6" HorizontalAlignment="Left">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid Width="152" Height="152" Margin="0,12.8,0,25.6" HorizontalAlignment="Left" Background="Transparent">
+                        <Image x:Name="PART_Picture" Stretch="Uniform"/>
+                        <StackPanel x:Name="PART_Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <BitmapIcon UriSource="ms-appx:///Assets/Wa/inline-sticker.png" Width="38.4" Height="38.4"
                                         Foreground="{StaticResource WaMetadataBrush}"/>
                             <TextBlock x:Name="PART_Word" FontSize="{StaticResource WaFontSizeSmall}"

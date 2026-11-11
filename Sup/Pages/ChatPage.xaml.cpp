@@ -1067,6 +1067,16 @@ void ChatPage::SetEmoji(bool on)
 					self->Input->Insert(emoji);
 				}
 			};
+			_emojiPanel->StickerPicked = [weak](const std::string &webp)
+			{
+				ChatPage^ self = weak.Resolve<ChatPage>();
+				if (self != nullptr && !self->_readOnly)
+				{
+					AppHost::Current().Client().SendMedia(Utf8(self->_jid), webp, static_cast<int>(sup::data::MsgType::Sticker),
+						std::string());
+					self->Messages->ScrollToBottom();
+				}
+			};
 			_emojiPanel->Deleted = [weak]()
 			{
 				if (ChatPage^ self = weak.Resolve<ChatPage>())

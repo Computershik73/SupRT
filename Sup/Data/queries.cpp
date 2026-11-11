@@ -550,6 +550,32 @@ bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vecto
     }
 }
 
+bool readStickers(sqlite3 *db, int limit, std::vector<std::string> *paths, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        paths->clear();
+        Stmt s(db, "SELECT path FROM (SELECT path, 1 AS fav, ts FROM stickers WHERE state = 2 AND lottie = 0 AND path != ''"
+                   " UNION ALL SELECT md.path, 0, m.ts FROM messages m JOIN media md ON md.msg = m.id"
+                   " WHERE m.type = 6 AND md.state = 2 AND md.path != '' AND m.flags & ?1 = 0)"
+                   " ORDER BY fav DESC, ts DESC");
+        s.bind(1, static_cast<int64_t>(kHidden | kRevoked));
+        while (s.step() && static_cast<int>(paths->size()) < limit)
+        {
+            const std::string path = s.text(0);
+            if (std::find(paths->begin(), paths->end(), path) == paths->end())
+                paths->push_back(path);
+        }
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
 bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error)
 {
     try

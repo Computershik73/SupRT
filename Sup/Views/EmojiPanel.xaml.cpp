@@ -6,6 +6,9 @@
 #include "Views\EmojiPanel.xaml.h"
 #include "Data\emoji.h"
 #include "Services\AppHost.h"
+#include "Services\StickerCache.h"
+#include "Controls\Messages\MessageMedia.h"
+#include "Data\queries.h"
 
 #include <algorithm>
 #include <memory>
@@ -34,9 +37,11 @@ namespace
 	const size_t kRecent = 32;
 	const wchar_t *const kIcons[] = {
 		L"emoji-recent.png", L"emoji-people.png", L"emoji-nature.png", L"emoji-activity.png", L"emoji-food.png",
-		L"emoji-travel.png", L"emoji-objects.png", L"emoji-symbols.png", L"emoji-flags.png"
+		L"emoji-travel.png", L"emoji-objects.png", L"emoji-symbols.png", L"emoji-flags.png", L"inline-sticker.png"
 	};
-	const int kCategories = sizeof(kIcons) / sizeof(kIcons[0]);  // recent and WhatsApp's eight
+	const int kCategories = sizeof(kIcons) / sizeof(kIcons[0]);  // recent, WhatsApp's eight, stickers
+	const int kStickers = kCategories - 1;
+	const int kStickerCount = 60;
 
 	void Load(std::function<void()> done)
 	{
@@ -184,6 +189,17 @@ void EmojiPanel::ShowCategory(int index)
 		return;
 	}
 	_category = index;
+	Emoji->Visibility = index == kStickers ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+	Stickers->Visibility = index == kStickers ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	for (size_t i = 0; i < _icons.size(); ++i)
+	{
+		_icons[i]->Foreground = Resource(static_cast<int>(i) == index ? L"PhoneAccentBrush" : L"PhoneForegroundBrush");
+	}
+	if (index == kStickers)
+	{
+		ShowStickers();
+		return;
+	}
 	_shown = index == 0 ? Recent()
 		: static_cast<size_t>(index - 1) < g_categories->size() ? (*g_categories)[index - 1] : std::vector<std::wstring>();
 	auto cells = ref new Vector<String^>();
@@ -231,4 +247,61 @@ void EmojiPanel::RememberRecent(const std::wstring &emoji)
 		lines += (i ? L"\n" : L"") + recent[i];
 	}
 	Sup::Services::AppHost::Current().Settings().SetRecentEmoji(ref new String(lines.c_str()));
+}
+
+void EmojiPanel::ShowStickers()
+{
+	WeakReference weak(this);
+	Sup::Services::AppHost::Current().Reader().run(sup::data::newJobToken(), [weak](sqlite3 *db) -> std::function<void()>
+	{
+		std::vector<std::string> paths;
+		std::string error;
+		if (!sup::data::readStickers(db, kStickerCount, &paths, &error))
+		{
+			OutputDebugStringA(("EmojiPanel: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, paths]()
+		{
+			EmojiPanel^ self = weak.Resolve<EmojiPanel>();
+			if (self == nullptr || self->_stickers == paths)
+			{
+				return;
+			}
+			self->_stickers = paths;
+			self->Stickers->Items->Clear();
+			const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+			for (size_t i = 0; i < paths.size(); ++i)
+			{
+				auto image = ref new Image();
+				image->Width = 76.8;
+				image->Height = 76.8;
+				image->Margin = Thickness(0, 0, 4.8, 4.8);
+				self->Stickers->Items->Append(image);
+				Sup::Services::StickerCache::Png(paths[i], [image, scale](const std::string &png)
+				{
+					String^ uri = !png.empty() ? Sup::Controls::LocalUri(png) : nullptr;
+					if (uri != nullptr)
+					{
+						Sup::Controls::DecodePicture(uri, static_cast<int>(76.8 * scale + 0.5),
+							[image](Windows::UI::Xaml::Media::ImageSource^ source) { image->Source = source; });
+					}
+				});
+			}
+		};
+	}, []() {});
+}
+
+void EmojiPanel::OnStickerClick(Object^ sender, ItemClickEventArgs^ e)
+{
+	(void) sender;
+	unsigned index = 0;
+	if (!Stickers->Items->IndexOf(e->ClickedItem, &index) || index >= _stickers.size())
+	{
+		return;
+	}
+	if (StickerPicked)
+	{
+		StickerPicked(_stickers[index]);
+	}
 }

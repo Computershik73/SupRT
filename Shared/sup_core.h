@@ -45,7 +45,7 @@
 extern "C" {
 #endif
 
-#define SUP_CORE_ABI_VERSION 3u  /* 2: the media channel; 3: voice notes */
+#define SUP_CORE_ABI_VERSION 3u  /* 2: the media channel; 3: voice notes, stickers */
 
 /* Explicit: on x86 MSVC and clang must agree, and the emulator is x86. */
 #define SUP_CALL __cdecl
@@ -110,6 +110,11 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core);
    file not read or not written); SUP_E_INTERNAL (not audio it knows). */
 SUP_API int SUP_CALL sup_voice_encode(const wchar_t *wav_path, const wchar_t *ogg_path);
 SUP_API int SUP_CALL sup_voice_decode(const wchar_t *ogg_path, const wchar_t *wav_path);
+
+/* A sticker (WebP, still or animated: its first frame) -> PNG with alpha
+   (SupCore/chat/sticker.h): WinRT 8.1 decodes no WebP. As the voice exports:
+   file to file, any thread but the UI's, the same codes. */
+SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar_t *png_path);
 
 #ifdef __cplusplus
 }

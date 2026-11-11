@@ -100,6 +100,26 @@ target_compile_options(sqlite3 PRIVATE -w)
 import_lib(sqlite3)
 phone_link(sqlite3)
 
+# ---- libwebp 1.4.0 (deps/libwebp): stickers are WebP and WinRT 8.1 decodes
+# none - the core makes them PNG (chat/sticker). The libraries alone, no
+# threads (its Win32 path wants condition variables the phone's loader
+# checks; one sticker at a time needs none). SIMD stays on: off, it adds
+# -mno-sse2, which x86_64 (the host tests) cannot compile; on, libwebp picks
+# its code by the CPU at run time.
+set(WEBP_BUILD_ANIM_UTILS OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_CWEBP OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_DWEBP OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_GIF2WEBP OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_IMG2WEBP OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_VWEBP OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_WEBPINFO OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_LIBWEBPMUX OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_WEBPMUX OFF CACHE BOOL "" FORCE)
+set(WEBP_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
+set(WEBP_USE_THREAD OFF CACHE BOOL "" FORCE)
+set(WEBP_ENABLE_SIMD ON CACHE BOOL "" FORCE)
+add_subdirectory(${SUP_ROOT}/deps/libwebp libwebp EXCLUDE_FROM_ALL)
+
 # ---- supcore: every source of the core but the C ABI - Sup's common and core,
 # its daemon as host/ - one static library that SupCore.dll and the host tests
 # (tests/) both link. Include roots are Sup's: common/ ("db/db.h"), the core's
@@ -114,6 +134,7 @@ add_library(supcore STATIC
   chat/files.cpp
   chat/messenger.cpp
   chat/voicenote.cpp
+  chat/sticker.cpp
   notify/alerts.cpp
   ops/lane.cpp
   ingest/ingest.cpp
@@ -135,7 +156,7 @@ add_library(supcore STATIC
 target_include_directories(supcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common ${CMAKE_CURRENT_SOURCE_DIR} ${SUP_ROOT}/Shared)
 target_compile_definitions(supcore PUBLIC SUP_CORE_BUILD)
 target_compile_options(supcore PRIVATE -Wall -Wextra)
-target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3 PRIVATE opus)  # opus: chat/voicenote
+target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3 PRIVATE opus webpdemux webp stb)  # chat/voicenote, chat/sticker
 
 # ---- SupCore.dll
 add_library(SupCore SHARED api.cpp)

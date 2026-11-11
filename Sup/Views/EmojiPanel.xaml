@@ -32,6 +32,15 @@
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
         </GridView>
+        <!-- The stickers' tab (2.18's StickerPicker in this keyboard): 76.8 squares. -->
+        <GridView x:Name="Stickers" IsItemClickEnabled="True" SelectionMode="None" ItemClick="OnStickerClick"
+                  Padding="4.8,4.8,0,0" Visibility="Collapsed">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+        </GridView>
         <Grid x:Name="Tabs" Grid.Row="1" Height="44.8"/>
     </Grid>
 </UserControl>

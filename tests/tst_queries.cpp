@@ -201,6 +201,31 @@ TEST(Search, FindsEveryWordNewestFirst)
     EXPECT_TRUE(found.empty());
 }
 
+TEST(Stickers, FavoritesFirstThenNewestEachOnce)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO stickers (key, state, path, ts) VALUES ('f', 2, 'C:/fav.webp', 1), ('n', 0, NULL, 2);"
+              "INSERT INTO stickers (key, state, path, lottie) VALUES ('l', 2, 'C:/lottie.was', 1);"
+              "INSERT INTO chats (id, jid) VALUES (1, '1@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (1, 1, 'a', 100, 6), (2, 1, 'b', 300, 6),"
+              " (3, 1, 'c', 200, 6), (4, 1, 'd', 400, 1);"
+              "INSERT INTO media (msg, state, path) VALUES (1, 2, 'C:/a.webp'), (2, 2, 'C:/b.webp'), (3, 0, NULL),"
+              " (4, 2, 'C:/photo.jpg');"
+              "INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (5, 1, 'e', 500, 6);"
+              "INSERT INTO media (msg, state, path) VALUES (5, 2, 'C:/fav.webp');");
+    Conn conn(dir.file("sup.db"));
+    std::vector<std::string> paths;
+    std::string error;
+    ASSERT_TRUE(data::readStickers(conn.db, 10, &paths, &error)) << error;
+    ASSERT_EQ(paths.size(), 3u);
+    EXPECT_EQ(paths[0], "C:/fav.webp");
+    EXPECT_EQ(paths[1], "C:/b.webp");
+    EXPECT_EQ(paths[2], "C:/a.webp");
+    ASSERT_TRUE(data::readStickers(conn.db, 1, &paths, &error)) << error;
+    EXPECT_EQ(paths.size(), 1u);
+}
+
 TEST(Queries, TitleFallback)
 {
     TempDir dir;

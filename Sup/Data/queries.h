@@ -69,6 +69,11 @@ std::string ftsQuery(const std::string &words);
 bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vector<FoundMessage> *out,
                     std::string *error);
 
+// The sticker keyboard's: the favorites set on the phone (downloaded), then
+// the stickers of every chat, newest first - their WebP files, each once, at
+// most `limit`. Lottie (animated vector) favorites are left out: no PNG of them.
+bool readStickers(sqlite3 *db, int limit, std::vector<std::string> *paths, std::string *error);
+
 bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error);
 bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error);
 // The groups a person is in with us, latest first (their rows: readChats with these as hints).

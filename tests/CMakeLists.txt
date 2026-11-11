@@ -117,6 +117,8 @@ core_test(tst_selftest tst_selftest.cpp)
 core_test(tst_calls tst_calls.cpp)
 core_test(tst_voicenote tst_voicenote.cpp)
 target_link_libraries(tst_voicenote PRIVATE baileys::baileys-cpp)
+core_test(tst_sticker tst_sticker.cpp)
+target_link_libraries(tst_sticker PRIVATE webp stb)
 
 # The app's queries of sup.db, on a database the core made.
 core_test(tst_queries tst_queries.cpp)

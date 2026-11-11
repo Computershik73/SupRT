@@ -16,6 +16,7 @@
 #include <new>
 #include <string>
 
+#include "chat/sticker.h"
 #include "chat/voicenote.h"
 #include "host/corehost.h"
 #include "sup_core.h"
@@ -47,8 +48,8 @@ bool writeAll(const wchar_t *path, const sup::voice::Bytes &data)
     return std::fclose(f) == 0 && ok;
 }
 
-// Both voice exports: read, convert, write.
-int convertVoice(const wchar_t *from, const wchar_t *to,
+// The file exports: read, convert, write.
+int convertFile(const wchar_t *from, const wchar_t *to,
                  bool (*convert)(const sup::voice::Bytes &, sup::voice::Bytes *, std::string *))
 {
     if (!from || !to) return SUP_E_ARG;
@@ -157,12 +158,17 @@ SUP_API void SUP_CALL sup_core_close(sup_core *core)
 
 SUP_API int SUP_CALL sup_voice_encode(const wchar_t *wav_path, const wchar_t *ogg_path)
 {
-    return convertVoice(wav_path, ogg_path, sup::voice::encode);
+    return convertFile(wav_path, ogg_path, sup::voice::encode);
 }
 
 SUP_API int SUP_CALL sup_voice_decode(const wchar_t *ogg_path, const wchar_t *wav_path)
 {
-    return convertVoice(ogg_path, wav_path, sup::voice::decode);
+    return convertFile(ogg_path, wav_path, sup::voice::decode);
+}
+
+SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar_t *png_path)
+{
+    return convertFile(webp_path, png_path, sup::sticker::toPng);
 }
 
 }  // extern "C"
