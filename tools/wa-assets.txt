@@ -77,3 +77,9 @@
 216:Sounds/end_call.wav end_call
 # The call log and the main page's missed calls (voip plan V4)
 216:assets/dark/title-phone.png title-phone
+216:assets/notheme/mic-white.png mic-white
+216:assets/notheme/mic-red.png mic-red
+216:assets/notheme/mic-subtle.png mic-subtle
+216:Sounds/voice_note_start.wav voice_note_start
+216:Sounds/voice_note_stop.wav voice_note_stop
+216:Sounds/voice_note_error.wav voice_note_error

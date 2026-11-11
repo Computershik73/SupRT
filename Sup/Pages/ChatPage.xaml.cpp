@@ -187,6 +187,16 @@ ChatPage::ChatPage()
 			self->UpdateSend();
 		}
 	};
+	Input->VoiceReady = [weak](const std::wstring &ogg)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && !self->_readOnly)
+		{
+			AppHost::Current().Client().SendMedia(Utf8(self->_jid), sup::data::utf8(ogg.data(), ogg.size()),
+				static_cast<int>(sup::data::MsgType::Voice), std::string());
+			self->Messages->ScrollToBottom();
+		}
+	};
 	Messages->SelectionChanged = [weak]()
 	{
 		ChatPage^ self = weak.Resolve<ChatPage>();
@@ -381,6 +391,7 @@ void ChatPage::Detach()
 	AppHost &host = AppHost::Current();
 	host.Messages().Unsubscribe(_modelSubscription);
 	host.Voice().SetElement(nullptr);
+	Input->CancelRecording();
 	host.Client().UnsubscribePresence(_presenceSubscription);
 	host.Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;

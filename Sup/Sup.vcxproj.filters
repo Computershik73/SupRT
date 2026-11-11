@@ -184,6 +184,7 @@
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Services\VoiceRecorder.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\VoicePlayer.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\ProfilePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -285,6 +286,9 @@
     <Image Include="Assets\Wa\inline-solid-error.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\location.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-blue.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-red.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-subtle.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-white.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-green.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mic-grey.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\play.png"><Filter>Assets\Wa</Filter></Image>
@@ -317,6 +321,9 @@
     <None Include="WindowsPhoneReservedAppInfo.xml" />
     <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
     <None Include="Assets\Wa\end_call.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\voice_note_error.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\voice_note_start.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\voice_note_stop.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Wa\incoming.wav"><Filter>Assets\Wa</Filter></None>
     <None Include="Assets\Fonts\TwemojiMozilla.ttf"><Filter>Assets\Fonts</Filter></None>
   </ItemGroup>
@@ -439,6 +446,7 @@
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Services\VoiceRecorder.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\VoicePlayer.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\ProfilePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
