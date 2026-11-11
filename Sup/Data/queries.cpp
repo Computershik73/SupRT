@@ -249,6 +249,8 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
             ChatRow c;
             c.id = s.i64(0);
             c.jid = s.text(1);
+            if (c.jid == "status@broadcast")
+                continue;  // statuses: StatusPage's (readStatuses), never a chat row
             c.kind = static_cast<ChatKind>(s.i64(2));
             c.title = s.text(3);
             if (c.title.empty())
@@ -566,6 +568,46 @@ bool readStickers(sqlite3 *db, int limit, std::vector<std::string> *paths, std::
             const std::string path = s.text(0);
             if (std::find(paths->begin(), paths->end(), path) == paths->end())
                 paths->push_back(path);
+        }
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
+bool readStatuses(sqlite3 *db, int64_t sinceMs, std::vector<StatusRow> *out, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        out->clear();
+        Stmt s(db, "SELECT m.id, m.from_me, COALESCE(sn.jid, ''), COALESCE(NULLIF(sn.name, ''), NULLIF(sn.notify, ''), ''),"
+                   " m.ts, m.type, COALESCE(m.text, ''), COALESCE(md.path, ''), COALESCE(md.state, 0)"
+                   " FROM messages m JOIN chats c ON c.id = m.chat LEFT JOIN contacts sn ON sn.id = m.sender"
+                   " LEFT JOIN media md ON md.msg = m.id"
+                   " WHERE c.jid = 'status@broadcast' AND m.ts > ?1 AND m.flags & ?2 = 0 ORDER BY m.ts DESC");
+        s.bind(1, sinceMs);
+        s.bind(2, static_cast<int64_t>(kHidden | kRevoked));
+        while (s.step())
+        {
+            StatusRow r;
+            r.msgId = s.i64(0);
+            if (s.i64(1) == 0)
+            {
+                r.senderJid = s.text(2);
+                r.senderName = s.text(3);
+                if (r.senderName.empty())
+                    r.senderName = phoneTitle(r.senderJid);
+            }
+            r.ts = s.i64(4);
+            r.type = static_cast<MsgType>(s.i64(5));
+            r.text = s.text(6);
+            r.mediaPath = s.text(7);
+            r.mediaState = static_cast<MediaState>(s.i64(8));
+            out->push_back(r);
         }
         return true;
     }

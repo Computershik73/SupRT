@@ -226,6 +226,29 @@ TEST(Stickers, FavoritesFirstThenNewestEachOnce)
     EXPECT_EQ(paths.size(), 1u);
 }
 
+TEST(Statuses, OwnChatNotListedNewestFirstSinceADay)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO contacts (id, jid, name) VALUES (1, '1@s.whatsapp.net', 'Ann');"
+              "INSERT INTO chats (id, jid, kind, last_msg, last_ts) VALUES (1, 'status@broadcast', 2, 12, 3000);"
+              "INSERT INTO messages (id, chat, wa_id, from_me, sender, ts, type, text) VALUES"
+              " (10, 1, 'a', 0, 1, 500, 0, 'old'), (11, 1, 'b', 0, 1, 2000, 0, 'hello'), (12, 1, 'c', 1, NULL, 3000, 1, 'me');"
+              "INSERT INTO media (msg, state, path) VALUES (12, 2, 'C:/p.jpg');");
+    Conn conn(dir.file("sup.db"));
+    EXPECT_TRUE(chats(conn.db).rows.empty());
+    std::vector<data::StatusRow> rows;
+    std::string error;
+    ASSERT_TRUE(data::readStatuses(conn.db, 1000, &rows, &error)) << error;
+    ASSERT_EQ(rows.size(), 2u);
+    EXPECT_EQ(rows[0].msgId, 12);
+    EXPECT_TRUE(rows[0].senderJid.empty());  // ours
+    EXPECT_EQ(rows[0].type, data::MsgType::Image);
+    EXPECT_EQ(rows[0].mediaPath, "C:/p.jpg");
+    EXPECT_EQ(rows[1].senderName, "Ann");
+    EXPECT_EQ(rows[1].text, "hello");
+}
+
 TEST(Queries, TitleFallback)
 {
     TempDir dir;

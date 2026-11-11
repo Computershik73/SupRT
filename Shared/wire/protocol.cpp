@@ -641,4 +641,16 @@ void decode(const std::string &body, SendContact &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const PostStatus &m)
+{
+    return Writer(PostStatus::kType, reqId).str(m.text).finish();
+}
+
+void decode(const std::string &body, PostStatus &m)
+{
+    Reader r(body);
+    m.text = r.str();
+    done(r);
+}
+
 }} // namespace sup::wire

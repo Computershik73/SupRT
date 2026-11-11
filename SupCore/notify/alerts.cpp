@@ -21,7 +21,9 @@ std::vector<Alert> collect(db::Db &db, const std::vector<std::string> &notifyCha
             s.bind(1, jid);
             if (s.step()) {
                 const int64_t muted = s.i64(4);
-                const bool silent = s.i64(3) != 0 || muted == -1 || muted > nowMs;
+                // SupRT: statuses (status@broadcast, kind Broadcast) never alert.
+                const bool silent = s.i64(3) != 0 || muted == -1 || muted > nowMs ||
+                                    s.i64(0) == int64_t(db::ChatKind::Broadcast);
                 if (!silent && !s.isNull(6) && s.i64(8) == 0) {
                     Alert a;
                     a.jid = jid;

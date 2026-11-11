@@ -231,6 +231,14 @@ void ControlClient::SendContact(const std::string &jid, const std::string &name,
 	Send(m);
 }
 
+void ControlClient::PostStatus(const std::string &text, std::function<void(const wire::Reply &)> done)
+{
+	wire::PostStatus m;
+	m.text = text;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
 void ControlClient::GroupAction(const std::string &jid, int action, const std::string &value,
 	const std::vector<std::string> &participants, std::function<void(const wire::Reply &)> done)
 {

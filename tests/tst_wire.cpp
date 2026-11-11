@@ -423,6 +423,15 @@ TEST(Wire, CardFramesRoundTrip)
     EXPECT_EQ(c2.vcard, c.vcard);
 }
 
+TEST(Wire, PostStatusRoundTrip)
+{
+    PostStatus m;
+    m.text = "busy";
+    PostStatus back;
+    decode(onlyFrame(encode(3, m)).body, back);
+    EXPECT_EQ(back.text, "busy");
+}
+
 TEST(Wire, StartCallRoundTrip)
 {
     StartCall m;

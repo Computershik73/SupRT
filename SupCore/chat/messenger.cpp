@@ -1199,6 +1199,28 @@ void Messenger::sendCard(const std::string &jid, const wa::utils::AnyMessageCont
     }
 }
 
+void Messenger::postStatus(const std::string &text, GroupDone done)
+{
+    bulk_.post([this, text, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        wa::socket::SendMessageOptions opts;
+        db::Stmt q = reader().prepare("SELECT jid FROM contacts WHERE jid LIKE '%@s.whatsapp.net' AND name IS NOT NULL");
+        while (q.step()) opts.statusJidList.push_back(std::string(q.text(0)));
+        if (std::optional<wa::auth::Me> me = sock->user())
+            opts.statusJidList.push_back(wa::binary::jidNormalizedUser(me->id));  // our other devices
+        try {
+            wa::utils::AnyMessageContent content;
+            content.text = text;
+            sock->sendMessage("status@broadcast", content, opts);
+            done(std::string(), std::string());
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "status not posted:" << e.what();
+            done(e.what(), std::string());
+        }
+    });
+}
+
 void Messenger::createGroup(const std::string &subject, const std::vector<std::string> &participants, GroupDone done)
 {
     bulk_.post([this, subject, participants, done] {

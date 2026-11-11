@@ -255,6 +255,10 @@ store::ContactRec contact(const wa::Contact &c, Canon &canon)
 }
 
 bool storedChat(const std::string &jid) { return !jid.empty() && !isJidStatusBroadcast(jid); }
+// SupRT: statuses are kept as messages of the status@broadcast chat (the
+// app's status page reads them; its chat list leaves the chat out). Sup
+// dropped them; WhatsApp's own chats list never names that chat.
+bool storedMessageChat(const std::string &jid) { return !jid.empty(); }
 
 } // namespace
 
@@ -301,7 +305,7 @@ std::optional<store::MsgRec> message(const wa::WAMessage &m, Canon &canon)
     } catch (const std::exception &) {
         return std::nullopt;
     }
-    if (!storedChat(rawChat)) return std::nullopt;
+    if (!storedMessageChat(rawChat)) return std::nullopt;
 
     store::MsgRec r;
     r.chat = canon.jid(rawChat, m.key.remoteJidAlt);

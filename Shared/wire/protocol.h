@@ -349,6 +349,12 @@ struct SendContact {
     std::string name, vcard;
 };
 
+// A text status, seen by the people in our sup.db contacts; Reply when sent.
+struct PostStatus {
+    static const Type kType = Type::PostStatus;
+    std::string text;
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -393,6 +399,7 @@ std::string encode(uint32_t reqId, const CreateGroup &m);
 std::string encode(uint32_t reqId, const GroupAction &m);
 std::string encode(uint32_t reqId, const SendLocation &m);
 std::string encode(uint32_t reqId, const SendContact &m);
+std::string encode(uint32_t reqId, const PostStatus &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -434,5 +441,6 @@ void decode(const std::string &body, CreateGroup &m);
 void decode(const std::string &body, GroupAction &m);
 void decode(const std::string &body, SendLocation &m);
 void decode(const std::string &body, SendContact &m);
+void decode(const std::string &body, PostStatus &m);
 
 }} // namespace sup::wire

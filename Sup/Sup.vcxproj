@@ -290,6 +290,9 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\StatusPage.xaml.h">
+      <DependentUpon>Pages\StatusPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\NewGroupPage.xaml.h">
       <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>
     </ClInclude>
@@ -401,6 +404,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\StatusPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\NewGroupPage.xaml">
@@ -895,6 +901,9 @@
     <ClCompile Include="Services\VoicePlayer.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\StatusPage.xaml.cpp">
+      <DependentUpon>Pages\StatusPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp">
       <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>

@@ -8,6 +8,7 @@
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Pages\SearchPage.xaml.h"
 #include "Pages\NewGroupPage.xaml.h"
+#include "Pages\StatusPage.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -414,6 +415,17 @@ void MetroMainView::FillAppBar(int tab)
 			}
 		});
 		bar->PrimaryCommands->Append(group);
+		// Statuses (2.18's tab, here a page from the menu).
+		AppBarButton^ status = BarMenuItem(L"StatusV3Title", true);
+		status->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::StatusPage::typeid);
+			}
+		});
+		bar->SecondaryCommands->Append(status);
 		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
 	}

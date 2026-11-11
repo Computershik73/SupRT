@@ -269,7 +269,8 @@ TEST(Ingest, notStored)
         proto::Message_ProtocolMessage_Type_REVOKE);
     ASSERT_TRUE(!ingest::message(protocol, canon));
 
-    ASSERT_TRUE(!ingest::message(text("status@broadcast", "S1", "story"), canon));
+    // SupRT keeps statuses, in their own chat (the app's status page).
+    ASSERT_TRUE(ingest::message(text("status@broadcast", "S1", "story"), canon).has_value());
 }
 
 // chats.update: a positive count is an increment, 0 read, -1 marked unread.

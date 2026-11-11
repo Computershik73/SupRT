@@ -97,6 +97,8 @@ enum class Type : uint16_t {
     // by the socket's own echo, as one sent from the phone would.
     SendLocation,
     SendContact,
+    // Our text status to our contacts (protocol 16), UI -> core.
+    PostStatus,
 };
 
 struct Error : std::runtime_error {

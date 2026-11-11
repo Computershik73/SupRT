@@ -107,6 +107,9 @@ public:
     // row comes with the socket's own echo.
     void sendLocation(const wire::SendLocation &m);
     void sendContact(const wire::SendContact &m);
+    // SupRT, protocol 16: our text status, to the people of sup.db's
+    // contacts (WhatsApp's statusJidList); bulk lane, done as GroupDone.
+    void postStatus(const std::string &text, GroupDone done);
 
 private:
     void removeAbout(Socket &sock);

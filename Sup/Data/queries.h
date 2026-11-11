@@ -74,6 +74,10 @@ bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vecto
 // most `limit`. Lottie (animated vector) favorites are left out: no PNG of them.
 bool readStickers(sqlite3 *db, int limit, std::vector<std::string> *paths, std::string *error);
 
+// Statuses later than sinceMs (WhatsApp keeps them a day), newest first.
+// The chat they live in, status@broadcast, is never one of readChats' rows.
+bool readStatuses(sqlite3 *db, int64_t sinceMs, std::vector<StatusRow> *out, std::string *error);
+
 bool readContactInfo(sqlite3 *db, const std::string &jid, ContactInfo *out, std::string *error);
 bool readGroupInfo(sqlite3 *db, const std::string &jid, const std::string &me, GroupInfo *out, std::string *error);
 // The groups a person is in with us, latest first (their rows: readChats with these as hints).
