@@ -229,9 +229,11 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
             " COALESCE(c.last_ts, 0), c.unread, c.pinned, c.archived, COALESCE(c.muted_until, 0),"
             " m.id, m.type, m.text, m.from_me, m.status, m.flags, COALESCE(md.duration, 0),"
             " COALESCE(NULLIF(s.name, ''), NULLIF(s.notify, ''), ''), s.jid,"
-            " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL"
+            " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL,"
+            " k.ts, k.from_me, k.video, k.result"
             " FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid LEFT JOIN messages m ON m.id = c.last_msg"
-            " LEFT JOIN contacts s ON s.id = m.sender LEFT JOIN media md ON md.msg = m.id";
+            " LEFT JOIN contacts s ON s.id = m.sender LEFT JOIN media md ON md.msg = m.id"
+            " LEFT JOIN calls k ON k.id = (SELECT id FROM calls WHERE chat = c.id ORDER BY ts DESC LIMIT 1)";
         if (!r.full)
         {
             sql += " WHERE c.seq > ?1";
@@ -280,6 +282,15 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
             }
             c.avatarPath = s.text(18);
             c.avatarKnown = s.i64(19) != 0;
+            if (!s.isNull(20) && s.i64(20) > c.lastTs)
+            {
+                c.lastIsCall = true;
+                c.lastTs = s.i64(20);
+                c.lastFromMe = s.i64(21) != 0;
+                c.callVideo = s.i64(22) != 0;
+                c.callResult = static_cast<CallResult>(s.i64(23));
+                c.lastSender.clear();
+            }
             seen.push_back(c.id);
             r.rows.push_back(c);
         }

@@ -47,7 +47,7 @@ namespace Sup
 			// WhatsApp's ShowStatusIcon: our last message, not deleted for everyone.
 			property bool HasTicks
 			{
-				bool get() { return _row.hasLast && _row.lastFromMe && !(_row.lastFlags & sup::data::kRevoked); }
+				bool get() { return _row.hasLast && _row.lastFromMe && !_row.lastIsCall && !(_row.lastFlags & sup::data::kRevoked); }
 			}
 			// The chat's picture (ms-appdata URI) or ""; known: asked already, a
 			// picture or none - a row without one asks once (ChatListModel).

@@ -500,6 +500,20 @@ TEST(Preview, Media)
     EXPECT_EQ(p.icon, PreviewIcon::None);
 }
 
+TEST(Preview, Call)
+{
+    ChatRow r;
+    r.lastIsCall = true;
+    EXPECT_STREQ(previewOf(r).key, "CallLogItemMissedCall");
+    EXPECT_EQ(previewOf(r).icon, PreviewIcon::Call);
+    r.callResult = CallResult::Answered;
+    EXPECT_STREQ(previewOf(r).key, "CallLogItemIncoming");
+    r.lastFromMe = true;
+    r.callVideo = true;
+    EXPECT_STREQ(previewOf(r).key, "CallLogItemOutgoing");
+    EXPECT_EQ(previewOf(r).icon, PreviewIcon::Video);
+}
+
 TEST(Preview, Voice)
 {
     // One line: the duration only, beside the microphone (DateTimeUtils.FormatDuration).

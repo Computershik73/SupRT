@@ -27,6 +27,9 @@ enum class MsgStatus { Error = 0, Pending = 1, ServerAck = 2, Delivered = 3, Rea
 // messages.flags bits.
 enum MsgFlag { kHidden = 1, kEdited = 2, kRevoked = 4, kGif = 8 };
 
+// calls.result: how a 1:1 call ended (the call log, voip spec §3.5).
+enum class CallResult { Missed = 0, Answered = 1, Rejected = 2, Cancelled = 3, Unavailable = 4, Failed = 5 };
+
 // media.state: the core's download (or our upload's file) of a media message.
 enum class MediaState { None = 0, Loading = 1, Done = 2, Failed = 3 };
 
@@ -51,6 +54,13 @@ struct ChatRow
     std::string lastSender;     // a group's author of the last message; "" for ours and 1:1
     std::string avatarPath;     // the core's 64x64 picture file (UTF-8); "" none (yet)
     bool avatarKnown = false;   // asked already this install (a picture, or none): do not ask again
+    // The chat's newest call when it is later than the last message: then
+    // lastTs is the call's and lastFromMe says who called (WhatsApp lists a
+    // call as the chat's latest event). A call is no message: chats.last_ts
+    // does not follow it.
+    bool lastIsCall = false;
+    bool callVideo = false;
+    CallResult callResult = CallResult::Missed;
 };
 
 struct ContactRow
@@ -157,9 +167,6 @@ struct MediaRow
     int width = 0, height = 0, duration = 0;
     int64_t size = 0;
 };
-
-// calls.result: how a 1:1 call ended (the call log, voip spec §3.5).
-enum class CallResult { Missed = 0, Answered = 1, Rejected = 2, Cancelled = 3, Unavailable = 4, Failed = 5 };
 
 // One call of the call log, its peer named as the chat list names them.
 struct CallRow

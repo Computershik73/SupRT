@@ -1,5 +1,7 @@
 #include "Data/preview.h"
 
+#include "Data/calllog.h"
+
 #include <iomanip>
 #include <sstream>
 
@@ -72,6 +74,13 @@ std::string formatDuration(int seconds)
 
 Preview previewOf(const ChatRow &r)
 {
+    if (r.lastIsCall)
+    {
+        CallRow call;
+        call.fromMe = r.lastFromMe;
+        call.result = r.callResult;
+        return make(callLogKindKey(call), std::string(), r.callVideo ? PreviewIcon::Video : PreviewIcon::Call);
+    }
     if (!r.hasLast)
         return make(nullptr, std::string(), PreviewIcon::None);
     if (r.lastFlags & kRevoked)

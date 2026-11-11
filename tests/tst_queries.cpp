@@ -129,6 +129,39 @@ TEST(Queries, FullRead)
     EXPECT_EQ(p->mutedUntil, 0);
 }
 
+// A call later than the last message is the chat's latest event; an older one is not.
+TEST(Queries, LastCall)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO chats (id, jid, last_msg, last_ts) VALUES (1, '1@s.whatsapp.net', 100, 5000);"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, type, text, status) VALUES (100, 1, 'A', 1, 5000, 0, 'hi', 4);"
+              "INSERT INTO calls (wa_id, chat, from_me, video, ts, result) VALUES ('c1', 1, 0, 1, 4000, 1), ('c2', 1, 0, 0, 7000, 0);"
+              "INSERT INTO chats (id, jid, last_msg, last_ts) VALUES (2, '2@s.whatsapp.net', 101, 9000);"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, type, text, status) VALUES (101, 2, 'B', 0, 9000, 0, 'yo', 3);"
+              "INSERT INTO calls (wa_id, chat, from_me, ts, result) VALUES ('c3', 2, 1, 8000, 3);"
+              "INSERT INTO chats (id, jid) VALUES (3, '3@s.whatsapp.net');"
+              "INSERT INTO calls (wa_id, chat, from_me, ts, result) VALUES ('c4', 3, 1, 6000, 3);");
+    Conn conn(dir.file("sup.db"));
+    const data::ChatsResult r = chats(conn.db);
+    const data::ChatRow *a = find(r, 1);
+    ASSERT_NE(a, nullptr);
+    EXPECT_TRUE(a->lastIsCall);
+    EXPECT_EQ(a->lastTs, 7000);
+    EXPECT_FALSE(a->lastFromMe);
+    EXPECT_FALSE(a->callVideo);
+    EXPECT_EQ(a->callResult, data::CallResult::Missed);
+    const data::ChatRow *b = find(r, 2);
+    ASSERT_NE(b, nullptr);
+    EXPECT_FALSE(b->lastIsCall);
+    EXPECT_EQ(b->lastText, "yo");
+    const data::ChatRow *c = find(r, 3);  // only a call: listed by it
+    ASSERT_NE(c, nullptr);
+    EXPECT_TRUE(c->lastIsCall);
+    EXPECT_EQ(c->lastTs, 6000);
+    EXPECT_EQ(c->callResult, data::CallResult::Cancelled);
+}
+
 TEST(Queries, TitleFallback)
 {
     TempDir dir;

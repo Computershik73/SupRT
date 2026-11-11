@@ -23,7 +23,7 @@
 namespace sup { namespace data {
 
 // ChatItemViewModel.MediaIconSource: which icon stands before the preview.
-enum class PreviewIcon { None, Picture, Mic, Audio, Video, Contact, Location, Document, Gif, Sticker, Revoked };
+enum class PreviewIcon { None, Picture, Mic, Audio, Video, Contact, Location, Document, Gif, Sticker, Revoked, Call };
 
 // The microphone's colour (InlineMicBlue / InlineMicGreen / InlineMicSubtle).
 enum class MicColor { Subtle, Green, Blue };
@@ -37,6 +37,8 @@ struct Preview
     MicColor mic;      // PreviewIcon::Mic only
 };
 
+// A call (ChatRow.lastIsCall): the call log's word (Data/calllog), the phone
+// or the camera before it.
 Preview previewOf(const ChatRow &r);
 
 // "m:ss", "h:mm:ss" from an hour on (DateTimeUtils.FormatDuration); "" when < 0.

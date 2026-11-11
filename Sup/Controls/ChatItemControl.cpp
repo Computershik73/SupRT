@@ -56,6 +56,7 @@ namespace
 		case PreviewIcon::Document: return L"inline-doc.png";
 		case PreviewIcon::Gif: return L"inline-gif.png";
 		case PreviewIcon::Sticker: return L"inline-sticker.png";
+		case PreviewIcon::Call: return L"phone.png";
 		default: return L"inline-revoke.png";
 		}
 	}
