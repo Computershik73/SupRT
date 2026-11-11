@@ -226,7 +226,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	// Hidden while its twin flies in from the chat's row (shown by Arrive, at
 	// Loaded); shown again after a Back that took it away (NameFlight::Return).
 	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
-	safe_cast<UIElement^>(ChatAvatar->Parent)->Opacity = 1;  // hidden for the info page's flight (ShowInfo)
+	ChatAvatarBox->Opacity = 1;  // hidden for the info page's flight (ShowInfo)
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
 		return;  // back from a page on top of it: the chat is still open
@@ -894,7 +894,7 @@ void ChatPage::ShowInfo()
 		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence);
 		// They leave this page for real: its picture is taken without them, so
 		// nothing stays behind in the header while they fly (back in OnNavigatedTo).
-		safe_cast<UIElement^>(ChatAvatar->Parent)->Opacity = 0;
+		ChatAvatarBox->Opacity = 0;
 		ChatTitle->Opacity = 0;
 		auto frame = Frame;
 		String^ jid = _jid;

@@ -45,7 +45,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
+            <Grid x:Name="ChatAvatarBox" Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
                 <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
             </Grid>
             <!-- The title in the chat list's font (its row's PART_Title), its
