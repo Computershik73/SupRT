@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "App.xaml.h"
+#include "Pages\RecipientPickerPage.xaml.h"
 #include "Data\phonematch.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -200,7 +201,164 @@ void ChatInfoPage::Show()
 		ReadOnlyBar->Visibility = Shown(false);
 	}
 	PageTitle->SmallTitle = loc.Upper(Str(title));
+	ShowBar();
 }
+
+bool ChatInfoPage::WeAreAdmin() const
+{
+	const std::vector<sup::data::MemberRow> &members = _model->Group().members;
+	for (size_t i = 0; i < members.size(); ++i)
+	{
+		if (members[i].me)
+		{
+			return members[i].role > 0;
+		}
+	}
+	return false;
+}
+
+namespace
+{
+	void Tell(String^ text)
+	{
+		auto dialog = ref new Windows::UI::Popups::MessageDialog(text);
+		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+		});
+	}
+}
+
+void ChatInfoPage::Act(int action, const std::string &value, const std::string &member, String^ failKey, String^ name)
+{
+	std::vector<std::string> members;
+	if (!member.empty())
+	{
+		members.push_back(member);
+	}
+	AppHost::Current().Client().GroupAction(_jid, action, value, members, [failKey, name](const sup::wire::Reply &reply)
+	{
+		if (!reply.ok())
+		{
+			Localizer &loc = AppHost::Current().Localizer();
+			Tell(failKey != nullptr ? loc.Format(failKey, name != nullptr ? name : L"") : Str(reply.error));
+		}
+	});
+}
+
+// 2.16's GroupInfoPage bar for a group we are in: add; the subject, exit.
+void ChatInfoPage::ShowBar()
+{
+	const bool group = _model != nullptr && _model->IsGroup();
+	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
+	Bar->Visibility = Shown(member);
+	if (!member || Bar->PrimaryCommands->Size > 0)
+	{
+		return;
+	}
+	Localizer &loc = AppHost::Current().Localizer();
+	WeakReference weak(this);
+	auto add = ref new AppBarButton();
+	auto icon = ref new BitmapIcon();
+	icon->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/add.png");
+	add->Icon = icon;
+	add->Label = loc.GetLower(L"GroupAddParticipantAppBarButton");
+	add->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		RecipientPickerPage::Start(L"GroupAddParticipant", false, [weak](String^ jid, String^ title)
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
+			if (frame != nullptr && frame->CanGoBack)
+			{
+				frame->GoBack();  // the picker goes; the info page shows the new member by Changed
+			}
+			if (self != nullptr)
+			{
+				self->Act(sup::wire::GroupAction::Add, std::string(), sup::data::utf8(jid->Data(), jid->Length()),
+					L"GroupAddParticipantFailGeneric", title);
+			}
+		});
+	});
+	Bar->PrimaryCommands->Append(add);
+
+	auto subject = ref new AppBarButton();
+	subject->Label = loc.GetLower(L"GroupInfoSubjectFull");
+	subject->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		Localizer &loc = AppHost::Current().Localizer();
+		auto box = ref new TextBox();
+		box->Text = self->Subject->Text;
+		box->MaxLength = 100;
+		auto dialog = ref new ContentDialog();
+		dialog->Title = loc.Get(L"GroupInfoSubjectFull");
+		dialog->Content = box;
+		dialog->PrimaryButtonText = loc.Get(L"Done");
+		dialog->SecondaryButtonText = loc.Get(L"Cancel");
+		concurrency::create_task(dialog->ShowAsync()).then([weak, box](concurrency::task<ContentDialogResult> t)
+		{
+			try
+			{
+				ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+				if (t.get() == ContentDialogResult::Primary && self != nullptr && !box->Text->IsEmpty())
+				{
+					self->Act(sup::wire::GroupAction::Subject, sup::data::utf8(box->Text->Data(), box->Text->Length()),
+						std::string(), nullptr, nullptr);
+				}
+			}
+			catch (Exception^)
+			{
+			}
+		}, concurrency::task_continuation_context::use_current());
+	});
+	Bar->SecondaryCommands->Append(subject);
+
+	auto leave = ref new AppBarButton();
+	leave->Label = loc.GetLower(L"LeaveGroup");
+	leave->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		Localizer &loc = AppHost::Current().Localizer();
+		auto dialog = ref new ContentDialog();
+		auto body = ref new TextBlock();
+		body->Text = loc.Format(L"ConfirmLeaveGroup", self->Subject->Text);
+		body->TextWrapping = TextWrapping::Wrap;
+		dialog->Content = body;
+		dialog->PrimaryButtonText = loc.GetLower(L"LeaveGroup");
+		dialog->SecondaryButtonText = loc.Get(L"Cancel");
+		concurrency::create_task(dialog->ShowAsync()).then([weak](concurrency::task<ContentDialogResult> t)
+		{
+			try
+			{
+				ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+				if (t.get() == ContentDialogResult::Primary && self != nullptr)
+				{
+					self->Act(sup::wire::GroupAction::Leave, std::string(), std::string(), nullptr, nullptr);
+				}
+			}
+			catch (Exception^)
+			{
+			}
+		}, concurrency::task_continuation_context::use_current());
+	});
+	Bar->SecondaryCommands->Append(leave);
+}
+
 
 void ChatInfoPage::OnMessageClick(Object^ sender, RoutedEventArgs^ e)
 {
@@ -238,6 +396,34 @@ void ChatInfoPage::OnMemberClick(Object^ sender, ItemClickEventArgs^ e)
 		}
 	});
 	menu->Items->Append(info);
+	// An admin's: 2.16's make / dismiss admin and remove.
+	if (_model != nullptr && _model->IsGroup() && _model->Group().member && WeAreAdmin())
+	{
+		const std::string member = sup::data::utf8(jid->Data(), jid->Length());
+		String^ name = item->Name;
+		const bool admin = !item->UpperRight->IsEmpty();
+		auto role = ref new MenuFlyoutItem();
+		role->Text = loc.Get(admin ? L"DismissGroupAdmin" : L"MakeGroupAdmin");
+		role->Click += ref new RoutedEventHandler([weak, member, name, admin](Object^, RoutedEventArgs^)
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				self->Act(admin ? sup::wire::GroupAction::Demote : sup::wire::GroupAction::Promote, std::string(), member,
+					admin ? L"GroupDismissParticipantFail" : L"GroupPromoteParticipantFailGeneric", name);
+			}
+		});
+		menu->Items->Append(role);
+		auto remove = ref new MenuFlyoutItem();
+		remove->Text = loc.Format(L"RemoveFromGroup", name);
+		remove->Click += ref new RoutedEventHandler([weak, member, name](Object^, RoutedEventArgs^)
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				self->Act(sup::wire::GroupAction::Remove, std::string(), member, L"GroupRemoveParticipantFailGeneric", name);
+			}
+		});
+		menu->Items->Append(remove);
+	}
 	auto container = dynamic_cast<FrameworkElement^>(Members->ContainerFromItem(item));
 	menu->ShowAt(container != nullptr ? container : static_cast<FrameworkElement^>(Members));
 }

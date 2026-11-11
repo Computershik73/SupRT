@@ -10,6 +10,11 @@
 // read-only band when we are no longer in it. The divergence from the design
 // (two pages) saves a copy of that frame.
 //
+// A group we are in can be changed (protocol 16, GroupAction): the bar adds a
+// participant (the recipient picker), edits the subject, exits the group;
+// an admin's participant menu also makes or dismisses admins and removes. A
+// failure says 2.16's words for it; success shows by the rows' Changed.
+//
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
 // OnNavigatedFrom. Not cached. Left for later (design §4.2): the address
@@ -49,6 +54,11 @@ namespace Sup
 			void ShowTexts();
 			void OnMessageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
+			void ShowBar();
+			bool WeAreAdmin() const;
+			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
+			void Act(int action, const std::string &value, const std::string &member, Platform::String^ failKey,
+				Platform::String^ name);
 
 			std::unique_ptr<ViewModels::InfoModel> _model;
 			std::string _jid;

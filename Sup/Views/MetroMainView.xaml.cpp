@@ -7,6 +7,7 @@
 #include "Controls\Motion.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Pages\SearchPage.xaml.h"
+#include "Pages\NewGroupPage.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -403,7 +404,16 @@ void MetroMainView::FillAppBar(int tab)
 			});
 		});
 		bar->PrimaryCommands->Append(add);
-		bar->PrimaryCommands->Append(BarButton(L"newgroup.png", L"CreateGroup", false));
+		AppBarButton^ group = BarButton(L"newgroup.png", L"CreateGroup", true);
+		group->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::NewGroupPage::typeid);
+			}
+		});
+		bar->PrimaryCommands->Append(group);
 		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
 	}

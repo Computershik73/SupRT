@@ -18,6 +18,10 @@
         </TransitionCollection>
     </Page.Transitions>
 
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar" Visibility="Collapsed"/>
+    </Page.BottomAppBar>
+
     <Grid x:Name="Root">
         <Grid x:Name="Content">
             <Grid.RowDefinitions>
