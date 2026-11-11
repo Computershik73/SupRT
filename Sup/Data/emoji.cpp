@@ -1,6 +1,7 @@
 #include "Data/emoji.h"
 
 #include <stdint.h>
+#include <wchar.h>
 
 namespace sup { namespace data {
 
@@ -164,6 +165,27 @@ std::vector<TextPiece> splitEmoji(const std::wstring &text)
         i = end;
     }
     return pieces;
+}
+
+std::wstring emojiFontText(const std::wstring &piece)
+{
+    static const wchar_t kBases[] = L"0123456789#*";
+    std::wstring out;
+    for (size_t i = 0; i < piece.size();)
+    {
+        const wchar_t *base = keycapBase(piece[i]) ? wcschr(kBases, piece[i]) : nullptr;
+        size_t k = i + 1;
+        if (base != nullptr && k < piece.size() && piece[k] == kEmojiStyle)
+            ++k;
+        if (base != nullptr && k < piece.size() && piece[k] == kKeycap)
+        {
+            out += static_cast<wchar_t>(0xE100 + (base - kBases));
+            i = k + 1;
+            continue;
+        }
+        out += piece[i++];
+    }
+    return out;
 }
 
 int largeEmojiCount(const std::wstring &text)

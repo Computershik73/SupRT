@@ -353,6 +353,14 @@ TEST(Emoji, SegmentsZwjAndFlags)
     EXPECT_EQ(p[3].end, text.size());
 }
 
+TEST(Emoji, KeycapsTakeTheFontsPrivateCodes)
+{
+    // 1️⃣ #⃣ 🇷🇺 *️⃣ - and a lone digit stays itself
+    EXPECT_EQ(emojiFontText(L"1\xFE0F\x20E3#\x20E3\xD83C\xDDF7\xD83C\xDDFA*\xFE0F\x20E3"),
+              std::wstring(L"\xE101\xE10A\xD83C\xDDF7\xD83C\xDDFA\xE10B"));
+    EXPECT_EQ(emojiFontText(L"7"), L"7");
+}
+
 TEST(Emoji, TextStyleStaysText)
 {
     const std::wstring plain = L"\xA9 \x2642 1 \x2764";  // © ♂ 1 ❤

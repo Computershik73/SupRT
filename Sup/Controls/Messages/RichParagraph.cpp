@@ -23,11 +23,6 @@ namespace
 		return Application::Current->Resources->Lookup(ref new String(key));
 	}
 
-	String^ Part(const std::wstring &text, size_t begin, size_t end)
-	{
-		return ref new String(text.data() + begin, static_cast<unsigned>(end - begin));
-	}
-
 	// The runs of one span: emoji pieces in the emoji font alone, the rest
 	// with the span's formats.
 	void AddRuns(InlineCollection^ to, const std::wstring &text, size_t begin, size_t end, int formats)
@@ -37,7 +32,8 @@ namespace
 		for (size_t i = 0; i < pieces.size(); ++i)
 		{
 			auto run = ref new Run();
-			run->Text = Part(span, pieces[i].begin, pieces[i].end);
+			const std::wstring piece = span.substr(pieces[i].begin, pieces[i].end - pieces[i].begin);
+			run->Text = ref new String((pieces[i].emoji ? sup::data::emojiFontText(piece) : piece).c_str());
 			if (pieces[i].emoji)
 			{
 				run->FontFamily = safe_cast<FontFamily^>(Resource(L"WaEmojiFontFamily"));

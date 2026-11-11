@@ -18,6 +18,14 @@ same subtable; a sequence typed without them (as phones often send) joins
 too. Longer ligatures stay first under each first glyph, or a shorter one
 would win.
 
+Its 0-9 # * (the keycaps' bases) are empty glyphs: wherever the text font
+("Segoe WP, Twemoji Mozilla") fell back to it for a digit - Segoe WP is a
+composite whose map follows the app's language, and some languages' maps
+leave the digits out - the digits were invisible. They leave the cmap, so a
+digit always comes from a system font; each keycap stays reachable at a
+private code, U+E100 + "0123456789#*".index (Data/emoji's emojiFontText
+puts it there in an emoji run).
+
 Running it again changes nothing.
 
 fontTools lives in the user's site-packages, so not -I:
@@ -34,6 +42,9 @@ from fontTools.ttLib.tables import otTables
 SPACE_EM = 561.0 / 2048  # Segoe UI's space; Segoe WP has the same
 SPACES = ((0x20, "space"), (0xA0, "uni00A0"))
 VS16 = 0xFE0F
+KEYCAP = 0x20E3
+KEYCAP_BASES = "0123456789#*"
+KEYCAP_PUA = 0xE100
 
 
 def add_spaces(font):
@@ -85,9 +96,29 @@ def add_vs16_less(font):
             ligs.sort(key=lambda lig: -len(lig.Component))
 
 
+def keycaps_to_private_codes(font):
+    cmap = font.getBestCmap()
+    keycap = cmap.get(KEYCAP)
+    found = {}
+    for table in ligature_tables(font):
+        for first, ligs in table.ligatures.items():
+            for lig in ligs:
+                if lig.Component and lig.Component[-1] == keycap:
+                    found[first] = lig.LigGlyph
+    for i, base in enumerate(KEYCAP_BASES):
+        glyph = cmap.get(ord(base))
+        for table in font["cmap"].tables:
+            if not table.isUnicode():
+                continue
+            if glyph in found:
+                table.cmap[KEYCAP_PUA + i] = found[glyph]
+            table.cmap.pop(ord(base), None)
+
+
 def patch(font):
     add_spaces(font)
     add_vs16_less(font)
+    keycaps_to_private_codes(font)
 
 
 def run(argv):

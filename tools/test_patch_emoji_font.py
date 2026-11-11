@@ -122,6 +122,16 @@ class PatchEmojiFont(unittest.TestCase):
         self.assertEqual(found[("u1f468", "u200d", "u1f469")], "u1f468_200d_1f469")
         self.assertEqual(len(found), 5)
 
+    def test_keycap_bases_leave_the_cmap_for_private_codes(self):
+        # Twemoji's 0-9 # * are empty: a text font falling back to it drew no
+        # digits. The keycaps stay reachable at U+E100 + "0123456789#*".index.
+        load().run(["--in", self.source, "--out", self.out])
+        for table in TTFont(self.out)["cmap"].tables:
+            if table.isUnicode():
+                self.assertNotIn(0x31, table.cmap)
+                self.assertEqual(table.cmap[0xE101], "u31_fe0f_20e3")
+        self.assertEqual(TTFont(self.out).getBestCmap()[0x20E3], "u20e3")
+
     def test_longer_ligatures_come_first(self):
         load().run(["--in", self.source, "--out", self.out])
         for lookup in TTFont(self.out)["GSUB"].table.LookupList.Lookup:
