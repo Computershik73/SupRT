@@ -22,7 +22,7 @@
         <CommandBar x:Name="Bar" Visibility="Collapsed"/>
     </Page.BottomAppBar>
 
-    <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -32,62 +32,63 @@
         <Rectangle Grid.RowSpan="2" Fill="{ThemeResource PhoneBackgroundBrush}"/>
         <Image x:Name="Backdrop" Grid.RowSpan="2" Stretch="Fill" HorizontalAlignment="Left" VerticalAlignment="Top"
                IsHitTestVisible="False" Visibility="Collapsed"/>
-        <!-- No tab headers: the hero is the page's top; "media" is a line of
-             the profile (and a swipe). -->
-        <Pivot x:Name="Tabs" SelectionChanged="OnTabChanged">
-            <Pivot.HeaderTemplate>
-                <DataTemplate/>
-            </Pivot.HeaderTemplate>
+        <!-- One scroller for the page: the hero, then the pivot, as tall as the
+             page less the compact bar. Scrolling folds the hero away first; the
+             tabs' own lists scroll only once it is folded (ChatInfoPage.xaml.h). -->
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled"
+                      ZoomMode="Disabled" SizeChanged="OnScrollerSizeChanged" ViewChanged="OnScrolled">
+            <StackPanel>
+                <!-- The call screen's top (SupRT, 2026-11-11): the picture square across
+                     the page, shades top and bottom, the name 70.4 Light and under it
+                     the number or the group's count. It scrolls away;
+                     then the compact bar stands in for it. -->
+                <Grid x:Name="Hero" Height="400">
+                    <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
+                        <Image x:Name="HeroPhoto" Stretch="UniformToFill" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <Image.RenderTransform>
+                                <CompositeTransform x:Name="HeroPhotoMove"/>
+                            </Image.RenderTransform>
+                        </Image>
+                    </Grid>
+                    <Grid x:Name="HeroShade" IsHitTestVisible="False">
+                        <Rectangle Height="96" VerticalAlignment="Top">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="#99000000" Offset="0.0"/>
+                                    <GradientStop Color="#00000000" Offset="1.0"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <Rectangle Height="160" VerticalAlignment="Bottom">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="#00000000" Offset="0.0"/>
+                                    <GradientStop Color="#33000000" Offset="0.4"/>
+                                    <GradientStop Color="#66000000" Offset="1.0"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </Grid>
+                    <StackPanel Margin="19.2,0,19.2,19.2" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                IsHitTestVisible="False">
+                        <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="70.4"
+                                   FontWeight="Light" TextWrapping="Wrap" MaxHeight="192" Margin="0,-6.4,0,-4.8"
+                                   TextTrimming="WordEllipsis" RenderTransformOrigin="0,0">
+                            <TextBlock.RenderTransform>
+                                <CompositeTransform x:Name="HeroNameMove"/>
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="HeroSub" FontSize="20.27"/>
+                    </StackPanel>
+                    <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
+                </Grid>
+                <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}" SelectionChanged="OnTabChanged">
             <PivotItem x:Name="ProfileTab" Margin="0">
                 <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnMemberClick"
-                          Loaded="OnMembersLoaded">
+                          Loaded="OnListLoaded">
                     <ListView.Header>
                         <StackPanel>
-                            <!-- The call screen's top (SupRT, 2026-11-11): the picture square across
-                                 the page, shades top and bottom, the name 70.4 Light and under it
-                                 the number or the group's count. It scrolls away with the profile;
-                                 then the compact bar stands in for it. -->
-                            <Grid x:Name="Hero" Height="400">
-                                <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
-                                    <Image x:Name="HeroPhoto" Stretch="UniformToFill" HorizontalAlignment="Center"
-                                           VerticalAlignment="Center" RenderTransformOrigin="0,0">
-                                        <Image.RenderTransform>
-                                            <CompositeTransform x:Name="HeroPhotoMove"/>
-                                        </Image.RenderTransform>
-                                    </Image>
-                                </Grid>
-                                <Grid x:Name="HeroShade" IsHitTestVisible="False">
-                                    <Rectangle Height="96" VerticalAlignment="Top">
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                                <GradientStop Color="#99000000" Offset="0.0"/>
-                                                <GradientStop Color="#00000000" Offset="1.0"/>
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                    </Rectangle>
-                                    <Rectangle Height="160" VerticalAlignment="Bottom">
-                                        <Rectangle.Fill>
-                                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                                <GradientStop Color="#00000000" Offset="0.0"/>
-                                                <GradientStop Color="#33000000" Offset="0.4"/>
-                                                <GradientStop Color="#66000000" Offset="1.0"/>
-                                            </LinearGradientBrush>
-                                        </Rectangle.Fill>
-                                    </Rectangle>
-                                </Grid>
-                                <StackPanel Margin="19.2,0,19.2,19.2" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                            IsHitTestVisible="False">
-                                    <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="70.4"
-                                               FontWeight="Light" TextWrapping="Wrap" MaxHeight="192" Margin="0,-6.4,0,-4.8"
-                                               TextTrimming="WordEllipsis" RenderTransformOrigin="0,0">
-                                        <TextBlock.RenderTransform>
-                                            <CompositeTransform x:Name="HeroNameMove"/>
-                                        </TextBlock.RenderTransform>
-                                    </TextBlock>
-                                    <TextBlock x:Name="HeroSub" FontSize="20.27"/>
-                                </StackPanel>
-                                <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
-                            </Grid>
                             <!-- A person: "send message"; their status. A group: its description. -->
                             <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
                                 <Grid x:Name="PersonPart" Visibility="Collapsed" Margin="0,0,0,4.8">
@@ -110,10 +111,6 @@
                                 <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
                                            Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
                                            Visibility="Collapsed" Margin="0,0,0,4.8"/>
-                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left" Click="OnMediaClick" Margin="0,4.8,0,4.8">
-                                    <TextBlock x:Name="MediaLink" Style="{StaticResource WaTextExtraLargeStyle}"/>
-                                </Button>
                                 <v:ChatInfoTabHeader x:Name="Header"/>
                                 <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
                                             Margin="0,9.6,0,9.6">
@@ -135,13 +132,15 @@
                     </ListView.Footer>
                 </ListView>
             </PivotItem>
-            <PivotItem x:Name="MediaTab" Margin="19.2,72,0,0">
-                <v:MediaTabView x:Name="MediaView"/>
+            <PivotItem x:Name="MediaTab" Margin="19.2,0,0,0">
+                <v:MediaTabView x:Name="MediaView" Loaded="OnListLoaded"/>
             </PivotItem>
-        </Pivot>
+                </Pivot>
+            </StackPanel>
+        </ScrollViewer>
         <!-- The compact bar - the chat page's header (picture, name, presence) -
-             once the hero has scrolled away, and on the media tab. -->
-        <Grid x:Name="CompactBar" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}" Opacity="0"
+             once the hero has scrolled away. -->
+        <Grid x:Name="CompactBar" Height="60.8" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}" Opacity="0"
               IsHitTestVisible="False">
             <Grid Margin="19.2,4.8,19.2,4.8">
                 <Grid.ColumnDefinitions>

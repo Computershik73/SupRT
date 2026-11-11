@@ -247,7 +247,9 @@
         </Grid>
 
         <!-- The picture part: slides up out of the way for video. -->
-        <Grid x:Name="Top" Grid.RowSpan="2" VerticalAlignment="Top" Height="444">
+        <!-- Both parts are black under what they show: the page they fell onto
+             (Backdrop) must not show through a picture's alpha or between the buttons. -->
+        <Grid x:Name="Top" Grid.RowSpan="2" VerticalAlignment="Top" Height="444" Background="Black">
             <Grid.RenderTransform>
                 <TranslateTransform x:Name="TopMove"/>
             </Grid.RenderTransform>
@@ -286,7 +288,7 @@
         </Grid>
 
         <!-- The buttons part: slides down out of the way for video. -->
-        <Grid x:Name="Bottom" Grid.Row="1">
+        <Grid x:Name="Bottom" Grid.Row="1" Background="Black">
             <Grid.RenderTransform>
                 <TranslateTransform x:Name="BottomMove"/>
             </Grid.RenderTransform>

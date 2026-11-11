@@ -19,14 +19,15 @@
 // page - the full one the core fetched, decoded at that width - with the name
 // and the number or the group's count on it. Opened from the chat's header
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
-// The hero scrolls away with the profile; once it is under the top, a compact
-// bar - the chat page's header in small: picture, name, who is online - stands
-// in for it (always on the media tab). There are no tab headers: "media" is a
-// line of the profile, and a swipe.
+// header's picture and name leave the chat page (its picture, App::Seamless,
+// is taken without them) and fly to their places in the hero, growing on the
+// way, the rest fades in; Back flies the same way home.
 //
-// header's picture grows into it, the name moves and grows, the rest fades in,
-// over a picture of the chat page (App::Seamless: no frame turnstile); Back
-// flies the same way home.
+// Under the hero the pivot, "profile" (or "info") / "media". The page has one
+// scroller of its own over both: scrolling folds the hero away first, and
+// only then do the tabs' lists scroll (Fold); a compact bar - the chat page's
+// header in small: picture, name, who is online - stands in for the folded
+// hero. It unfolds only by a drag down from a list's top.
 //
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
@@ -76,10 +77,11 @@ namespace Sup
 			void ShowHero();
 			void PlayMorph(bool back);
 			void ShowCompact();
-			void OnMembersLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void Fold();
+			void OnListLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnTabChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
-			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnRootSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnScrolled(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
+			void OnScrollerSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			bool WeAreAdmin() const;
 			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
 			void Act(int action, const std::string &value, const std::string &member, Platform::String^ failKey,
@@ -92,7 +94,7 @@ namespace Sup
 			bool _morphed;          // came by the flight: Back flies back
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
 			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
-			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;  // the profile list's
+			bool _folded;           // the hero is scrolled away: the tabs' lists scroll
 			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
 			int _subscription;
 			int _languageSubscription;
