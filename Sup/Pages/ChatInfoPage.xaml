@@ -33,17 +33,17 @@
         <!-- That picture, at the chat page's width and its own shape, and over it
              the page's black on the header's picture and title: those two are
              the hero's now, flying, and must not stay behind in the picture. -->
-        <!-- Cached as one bitmap: opacity is each element's own otherwise, and
-             the two showed through their half-faded patches all the way. -->
+        <!-- It goes under UnderCover, the page's black coming over it, not by its
+             own opacity: opacity is each element's own, and the two showed
+             through their half-faded patches (and cached as one bitmap, it
+             did not come back for the way home). -->
         <Grid x:Name="Under" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed">
-            <Grid.CacheMode>
-                <BitmapCache/>
-            </Grid.CacheMode>
             <Image x:Name="Backdrop" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
             <Canvas>
                 <Rectangle x:Name="PatchPicture" Fill="{ThemeResource PhoneBackgroundBrush}"/>
                 <Rectangle x:Name="PatchTitle" Fill="{ThemeResource PhoneBackgroundBrush}"/>
             </Canvas>
+            <Rectangle x:Name="UnderCover" Fill="{ThemeResource PhoneBackgroundBrush}" Opacity="0"/>
         </Grid>
         <!-- One scroller for the page: the hero, then the pivot, as tall as the
              page less the compact bar. Scrolling folds the hero away first; the

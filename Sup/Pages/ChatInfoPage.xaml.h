@@ -22,9 +22,11 @@
 // header's picture and name leave the chat page (its picture, App::Seamless,
 // has them patched over with the page's black) and fly to their places in the
 // hero, growing on the
-// way, the rest fades in; Back flies the same way home. The chat's bar
-// just goes, as under the call screen: the chat's picture keeps its shape
-// (an empty bar standing in for it showed as empty frames). The page's first
+// way, the rest fades in; Back flies the same way home. A bar going or
+// coming resizes both pages, under the flight and after it (the chat page
+// jumped as its bar came back), so in flight this page's bar looks like the
+// chat's - its buttons' icons, doing nothing: it stays through the flight in
+// and goes after it; back it comes first, then the flight. The page's first
 // frame is the chat page's picture with the two standing where they stood,
 // and the flight begins only when the page's arrival is done.
 //
@@ -67,7 +69,8 @@ namespace Sup
 			// The next ChatInfoPage flies in from these (ChatPage's header): call
 			// right before navigating.
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
-				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
+				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle,
+				Windows::UI::Xaml::Controls::CommandBar^ bar);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
@@ -82,6 +85,7 @@ namespace Sup
 			void ShowHero();
 			void MeasureFlight();
 			void Pose(bool header);
+			void StandInBar(bool on);
 			void PlayMorph(bool back);
 			void ShowCompact();
 			void Fold();
@@ -101,6 +105,7 @@ namespace Sup
 			bool _morphed;          // came by the flight: Back flies back
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
 			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
+			Windows::UI::Xaml::Controls::CommandBar^ _chatBar;  // the chat page's, which ours looks like in flight
 			bool _folded;           // the hero is scrolled away: the tabs' lists scroll
 			bool _compact;          // the compact bar is shown (or on its way)
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _compactBoard;  // its way in or out, while it runs

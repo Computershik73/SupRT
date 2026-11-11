@@ -113,10 +113,6 @@ namespace Sup
 
 			Platform::String^ _jid;
 			bool _selecting;
-			// The page's height when a page went over it, kept until the bar is
-			// back after the return (OnRootSizeChanged); 0: nothing to keep.
-			double _heldHeight;
-			void OnRootSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			bool _readOnly;
 			double _keyboard;                // the keyboard's last height; 0: not seen yet
 			std::map<std::wstring, std::wstring> _drafts;  // jid -> the box's text

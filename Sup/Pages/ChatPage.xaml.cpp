@@ -136,7 +136,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot)
 
 ChatPage::ChatPage()
 	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _groupOnline(0), _revealPages(0), _modelSubscription(0), _presenceSubscription(0),
-	  _languageSubscription(0), _emojiShown(false), _heldHeight(0)
+	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -228,25 +228,6 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
-		if (_heldHeight > 0)
-		{
-			// The bar is back within a second, or it is not coming (OnRootSizeChanged).
-			WeakReference weak(this);
-			auto timer = ref new DispatcherTimer();
-			TimeSpan second;
-			second.Duration = 10000000LL;
-			timer->Interval = second;
-			timer->Tick += ref new EventHandler<Object^>([weak](Object^ sender, Object^)
-			{
-				safe_cast<DispatcherTimer^>(sender)->Stop();
-				if (ChatPage^ self = weak.Resolve<ChatPage>())
-				{
-					self->_heldHeight = 0;
-					self->LayoutRoot->Margin = Thickness(0);
-				}
-			});
-			timer->Start();
-		}
 		return;  // back from a page on top of it: the chat is still open
 	}
 	// The box's text stays with the chat it was written in.
@@ -289,26 +270,9 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	}
 }
 
-// Back from a page that came over this one (the info page, a call), the page
-// is first laid out without its bar - taller, everything a bar lower than in
-// the picture that page showed of it - and then the bar comes and pushes it
-// all up again: the page jerked down and up. A bottom margin stands in for
-// the bar until it is there.
-void ChatPage::OnRootSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
-{
-	(void) sender;
-	if (_heldHeight <= 0)
-	{
-		return;
-	}
-	const double room = e->NewSize.Height + LayoutRoot->Margin.Bottom;
-	LayoutRoot->Margin = Thickness(0, 0, 0, room > _heldHeight ? room - _heldHeight : 0);
-}
-
 void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
-	_heldHeight = e->NavigationMode != NavigationMode::Back ? LayoutRoot->ActualHeight + LayoutRoot->Margin.Bottom : 0;
 	_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
 	// Back to another chat on this same page: OnNavigatedTo opens it.
 	if (e->NavigationMode == NavigationMode::Back && e->SourcePageType.Name != ChatPage::typeid->FullName)
@@ -926,7 +890,7 @@ void ChatPage::ShowInfo()
 	{
 		// The page flies out of this header: no frame turnstile, this page kept as
 		// a picture under it (App::Seamless).
-		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence);
+		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence, safe_cast<CommandBar^>(BottomAppBar));
 		auto frame = Frame;
 		String^ jid = _jid;
 		App::Seamless([frame, jid]() { frame->Navigate(ChatInfoPage::typeid, jid); });
