@@ -12,8 +12,10 @@
 // the right, the recording panel fades in. Released, the voice note goes
 // (VoiceReady with its Ogg/Opus). Slid right, the microphone and "slide to
 // cancel" travel with the finger, the text fading; past 200 it is cancelled.
-// Slid up past 60 it locks: it records on after the release, the microphone
-// turns "send" (tap) and the text "cancel" (tap). A tap that let go before the
+// Slid up past 60 it locks (a capsule with a lock over the microphone shows
+// the way, following the finger): it records on after the release and the
+// microphone turns "send" - a tap sends, a slide right from it cancels, as
+// before the lock; there is no "cancel" to tap. A tap that let go before the
 // recording began shakes the microphone and draws the box back from the left
 // for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept).
 //
@@ -66,7 +68,6 @@ namespace Sup
 			void OnMicMoved(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicLost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
-			void OnSlideTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void BeginRecording();
 			void EndRecording(bool send);
 			void ShowRecording(bool on);
@@ -78,6 +79,7 @@ namespace Sup
 			Windows::UI::Xaml::DispatcherTimer^ _timer;
 			Windows::UI::Xaml::DispatcherTimer^ _delay;  // the 0.25 s before recording
 			Windows::UI::Xaml::DispatcherTimer^ _hintTimer;  // the hint's 1.5 s
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _bob;  // the lock's chevron, while it shows
 			double _pressX, _pressY;  // where the finger came down, in the panel
 			bool _pressed;       // the finger is on the microphone
 			bool _cancelled;     // slid away: nothing to send

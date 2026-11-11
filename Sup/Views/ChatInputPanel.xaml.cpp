@@ -119,12 +119,7 @@ void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
 	e->Handled = true;
-	if (_locked)
-	{
-		EndRecording(true);  // the locked microphone is "send"
-		return;
-	}
-	if (_pressed || _recorder.Active())
+	if (_pressed || (!_locked && _recorder.Active()))
 	{
 		return;
 	}
@@ -134,6 +129,10 @@ void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 	const Point at = e->GetCurrentPoint(this)->Position;
 	_pressX = at.X;
 	_pressY = at.Y;
+	if (_locked)
+	{
+		return;  // "send": a tap sends, a slide right cancels (OnMicMoved, OnMicLost)
+	}
 	// 2.16 began 0.25 s after the press: a tap is no message.
 	if (_delay == nullptr)
 	{
@@ -173,16 +172,23 @@ void ChatInputPanel::BeginRecording()
 void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (!_pressed || _cancelled || !_recording || _locked)
+	if (!_pressed || _cancelled || !_recording)
 	{
 		return;
 	}
 	const Point at = e->GetCurrentPoint(this)->Position;
 	const double dx = at.X - _pressX, dy = at.Y - _pressY;
-	if (dy < -kLock && -dy > dx)
+	if (!_locked)
 	{
-		Lock();
-		return;
+		if (dy < -kLock && -dy > dx)
+		{
+			Lock();
+			return;
+		}
+		// The capsule follows the finger up a little, the chevron fading.
+		const double up = dy < 0 ? -dy : 0;
+		LockMove->Y = -66 - up * 0.5;
+		Chevron->Opacity = 1.0 - up / kLock;
 	}
 	if (dx > kSlideCancel)
 	{
@@ -204,19 +210,12 @@ void ChatInputPanel::Lock()
 	MicShift->X = 0;
 	SlideShift->X = 0;
 	SlideText->Opacity = 1;
-	SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"Cancel");
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	LockHint->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-}
-
-void ChatInputPanel::OnSlideTapped(Object^ sender, TappedRoutedEventArgs^ e)
-{
-	(void) sender;
-	if (_locked)
+	if (_bob != nullptr)
 	{
-		e->Handled = true;
-		EndRecording(false);  // the locked recording's "cancel"
+		_bob->Stop();
 	}
 }
 
@@ -258,7 +257,22 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 		ShowHint(true);
 		return;
 	}
-	if (!_cancelled && !_locked && _recording)
+	if (_locked)
+	{
+		// The "send" let go: a tap sends; slid short of cancelling, back it goes.
+		if (!_cancelled && MicShift->X < 12)
+		{
+			EndRecording(true);
+		}
+		else if (!_cancelled)
+		{
+			MicShift->X = 0;
+			SlideShift->X = 0;
+			SlideText->Opacity = 1;
+		}
+		return;
+	}
+	if (!_cancelled && _recording)
 	{
 		EndRecording(true);
 	}
@@ -427,6 +441,25 @@ void ChatInputPanel::ShowRecording(bool on)
 			}
 		});
 		LockHint->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		LockMove->Y = -66;
+		Chevron->Opacity = 1;
+		if (_bob == nullptr)
+		{
+			auto up = ref new Media::Animation::DoubleAnimation();
+			up->From = 0.0;
+			up->To = -6.0;
+			up->Duration = Duration(Ms(500));
+			up->AutoReverse = true;
+			auto ease = ref new Media::Animation::SineEase();
+			ease->EasingMode = Media::Animation::EasingMode::EaseInOut;
+			up->EasingFunction = ease;
+			_bob = ref new Media::Animation::Storyboard();
+			_bob->RepeatBehavior = Media::Animation::RepeatBehaviorHelper::Forever;
+			Media::Animation::Storyboard::SetTarget(up, ChevronMove);
+			Media::Animation::Storyboard::SetTargetProperty(up, L"Y");
+			_bob->Children->Append(up);
+		}
+		_bob->Begin();
 		_ticks = 0;
 		_timer->Start();
 		return;
@@ -437,6 +470,10 @@ void ChatInputPanel::ShowRecording(bool on)
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	LockHint->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	if (_bob != nullptr)
+	{
+		_bob->Stop();
+	}
 	Box->IsHitTestVisible = true;
 	Animate(BoxShift, L"X", 0, kFadeMs, false, setShift);
 	Animate(Box, L"Opacity", 1, kFadeMs, false, setBox);

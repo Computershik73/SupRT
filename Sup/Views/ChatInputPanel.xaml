@@ -56,8 +56,9 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="19.2"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SlideText" FontFamily="{ThemeResource PhoneFontFamilySemiBold}"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Tapped="OnSlideTapped">
+                <TextBlock x:Name="SlideText" FontFamily="{ThemeResource PhoneFontFamilySemiBold}" FontSize="14.4"
+                           Foreground="{StaticResource WaSubtleBrush}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis">
                     <TextBlock.RenderTransform>
                         <TranslateTransform x:Name="SlideShift"/>
                     </TextBlock.RenderTransform>
@@ -72,13 +73,28 @@
                     <TranslateTransform x:Name="BoxShift"/>
                 </c:WaInputBox.RenderTransform>
             </c:WaInputBox>
-            <!-- Up locks a recording: the arrow over the microphone says so. -->
-            <SymbolIcon x:Name="LockHint" Symbol="Up" Margin="9.6,0,0,12" VerticalAlignment="Center"
-                        Foreground="{StaticResource WaSubtleBrush}" Visibility="Collapsed">
-                <SymbolIcon.RenderTransform>
-                    <TranslateTransform Y="-38.4"/>
-                </SymbolIcon.RenderTransform>
-            </SymbolIcon>
+            <!-- Up locks a recording: a capsule over the microphone with a lock
+                 and a chevron that bobs; it follows the finger up, the chevron
+                 fading, and goes when the recording locks. -->
+            <Border x:Name="LockHint" Width="38.4" Height="84" CornerRadius="19.2" Margin="9.6,0,0,12"
+                    VerticalAlignment="Center" Background="#26FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1"
+                    Visibility="Collapsed" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="LockMove" Y="-66"/>
+                </Border.RenderTransform>
+                <StackPanel HorizontalAlignment="Center" Margin="0,11.2,0,0">
+                    <Canvas Width="16" Height="20">
+                        <Path Data="M3.5,9 L3.5,6 A4.5,4.5 0 0 1 12.5,6 L12.5,9" Stroke="White" StrokeThickness="2"/>
+                        <Rectangle Canvas.Top="9" Width="16" Height="11" RadiusX="2" RadiusY="2" Fill="White"/>
+                    </Canvas>
+                    <Path x:Name="Chevron" Data="M0,7 L7,0 L14,7" Stroke="White" StrokeThickness="2"
+                          HorizontalAlignment="Center" Margin="0,14.4,0,0">
+                        <Path.RenderTransform>
+                            <TranslateTransform x:Name="ChevronMove"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </StackPanel>
+            </Border>
             <!-- Last: it travels over the recording panel with the finger. -->
             <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,12" Background="Transparent"
                     VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
