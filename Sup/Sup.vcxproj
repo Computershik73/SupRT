@@ -285,6 +285,9 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ProfilePage.xaml.h">
+      <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h">
       <DependentUpon>Views\InAppBanner.xaml</DependentUpon>
     </ClInclude>
@@ -381,6 +384,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ProfilePage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\InAppBanner.xaml">
@@ -826,6 +832,9 @@
     <ClCompile Include="ViewModels\InfoModel.cpp" />
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ProfilePage.xaml.cpp">
+      <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp">
       <DependentUpon>Views\InAppBanner.xaml</DependentUpon>

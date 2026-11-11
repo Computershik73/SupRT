@@ -182,6 +182,14 @@ void ControlClient::FetchProfile(const std::string &jid)
 	Send(m);
 }
 
+void ControlClient::UpdateProfile(int field, const std::string &value)
+{
+	wire::UpdateProfile m;
+	m.field = static_cast<uint8_t>(field);
+	m.value = value;
+	Send(m);
+}
+
 int ControlClient::SubscribeProfile(std::function<void(const wire::Profile &)> fn)
 {
 	return Add(_profileSubscribers, fn);

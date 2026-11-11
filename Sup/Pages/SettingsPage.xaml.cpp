@@ -6,6 +6,7 @@
 #include "Pages\SettingsPage.xaml.h"
 #include "Pages\BackgroundPage.xaml.h"
 #include "Pages\ProbePage.xaml.h"
+#include "Pages\ProfilePage.xaml.h"
 #include "Data\languages.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -279,6 +280,13 @@ void SettingsPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ 
 		host.Settings().SetLanguage(tag);
 		host.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
 	}
+}
+
+void SettingsPage::OnProfileClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Frame->Navigate(ProfilePage::typeid);
 }
 
 void SettingsPage::OnLogoutClick(Object^ sender, RoutedEventArgs^ e)

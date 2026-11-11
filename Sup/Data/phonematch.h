@@ -21,4 +21,8 @@ namespace sup { namespace data {
 std::string internationalDigits(const std::string &number, const std::string &myJid);
 std::string userJid(const std::string &digits);
 
+// A JID without its device: State.me is our device's ("7900:29@s.whatsapp.net"),
+// sup.db and the core's profiles name the user ("7900@s.whatsapp.net").
+std::string bareJid(const std::string &jid);
+
 }} // namespace sup::data

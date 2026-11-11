@@ -1,6 +1,6 @@
 //
 // SettingsPage.xaml.h
-// Settings (spec §8.3): the language (switched at once, every Loc.Key with
+// Settings (spec §8.3): our profile (Pages/ProfilePage), the language (switched at once, every Loc.Key with
 // it; the main page's own texts follow through Localizer::Subscribe), the
 // main page's style (the main page swaps its view when shown again), the
 // background (Pages/BackgroundPage installs or removes supd; greyed while
@@ -32,6 +32,7 @@ namespace Sup
 			void Detach();
 			void ShowCore();
 			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
+			void OnProfileClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnLogoutClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnSelfTestClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnProbeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);

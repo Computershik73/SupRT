@@ -36,4 +36,10 @@ std::string userJid(const std::string &digits)
     return digits + "@s.whatsapp.net";
 }
 
+std::string bareJid(const std::string &jid)
+{
+    const size_t colon = jid.find(':'), at = jid.find('@');
+    return colon < at && at != std::string::npos ? jid.substr(0, colon) + jid.substr(at) : jid;
+}
+
 }} // namespace sup::data

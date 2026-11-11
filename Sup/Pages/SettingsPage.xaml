@@ -29,6 +29,9 @@
 
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="19.2,0,19.2,19.2">
+                <Button c:Loc.Key="ProfileTitleUpper" Click="OnProfileClick" HorizontalAlignment="Stretch"
+                        Margin="0,0,0,9.6"/>
+
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupLanguageHeader"/>
                 <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguageChanged"/>
 

@@ -57,6 +57,13 @@ void PickerContinuation::Pick(String^ jid, Kind kind)
 	auto picker = ref new FileOpenPicker();
 	switch (kind)
 	{
+	case ProfilePhoto:
+		picker->SuggestedStartLocation = PickerLocationId::PicturesLibrary;
+		picker->ViewMode = PickerViewMode::Thumbnail;
+		picker->FileTypeFilter->Append(L".jpg");
+		picker->FileTypeFilter->Append(L".jpeg");
+		picker->FileTypeFilter->Append(L".png");
+		break;
 	case Picture:
 		// The phone's picker of the camera roll has the camera's button in it.
 		picker->SuggestedStartLocation = PickerLocationId::PicturesLibrary;
@@ -78,7 +85,10 @@ void PickerContinuation::Pick(String^ jid, Kind kind)
 		picker->FileTypeFilter->Append(L"*");
 		break;
 	}
-	picker->ContinuationData->Insert(L"jid", jid);
+	if (!jid->IsEmpty())
+	{
+		picker->ContinuationData->Insert(L"jid", jid);
+	}
 	picker->ContinuationData->Insert(L"kind", static_cast<int>(kind));
 	picker->PickSingleFileAndContinue();
 }
@@ -93,12 +103,12 @@ String^ PickerContinuation::JidOf(FileOpenPickerContinuationEventArgs^ args)
 void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 {
 	String^ jid = JidOf(args);
-	if (jid->IsEmpty() || args->Files->Size == 0)
+	ValueSet^ data = args->ContinuationData;
+	const int kind = data != nullptr && data->HasKey(L"kind") ? safe_cast<int>(data->Lookup(L"kind")) : static_cast<int>(Document);
+	if ((jid->IsEmpty() && kind != ProfilePhoto) || args->Files->Size == 0)
 	{
 		return;  // not ours, or the picker was left without a pick
 	}
-	ValueSet^ data = args->ContinuationData;
-	const int kind = data->HasKey(L"kind") ? safe_cast<int>(data->Lookup(L"kind")) : static_cast<int>(Document);
 	StorageFile^ picked = args->Files->GetAt(0);
 	const int type = TypeOf(kind, picked->Name);
 	// "<ms>-<name>": two picks of one file do not overwrite each other.
@@ -110,7 +120,7 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 	}).then([picked, name](StorageFolder^ outbox)
 	{
 		return picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName);
-	}).then([jid, type](task<StorageFile^> t)
+	}).then([jid, type, kind](task<StorageFile^> t)
 	{
 		StorageFile^ copy;
 		try
@@ -121,7 +131,12 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 		{
 			return;  // the file went away or could not be read
 		}
-		AppHost::Current().Client().SendMedia(sup::data::utf8(jid->Data(), jid->Length()),
-			sup::data::utf8(copy->Path->Data(), copy->Path->Length()), type, std::string());
+		const std::string path = sup::data::utf8(copy->Path->Data(), copy->Path->Length());
+		if (kind == ProfilePhoto)
+		{
+			AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
+			return;
+		}
+		AppHost::Current().Client().SendMedia(sup::data::utf8(jid->Data(), jid->Length()), path, type, std::string());
 	});
 }

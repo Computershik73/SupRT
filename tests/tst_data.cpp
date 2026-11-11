@@ -974,6 +974,14 @@ TEST(PhoneMatch, LocalAndInternational)
     EXPECT_EQ(userJid("79123456789"), "79123456789@s.whatsapp.net");
 }
 
+TEST(PhoneMatch, BareJid)
+{
+    EXPECT_EQ(bareJid("79001234567:29@s.whatsapp.net"), "79001234567@s.whatsapp.net");
+    EXPECT_EQ(bareJid("79001234567@s.whatsapp.net"), "79001234567@s.whatsapp.net");
+    EXPECT_EQ(bareJid("150930:3@lid"), "150930@lid");
+    EXPECT_EQ(bareJid(""), "");
+}
+
 TEST(PhoneMatch, CallingCodeOf)
 {
     EXPECT_EQ(callingCodeOf("79001234567"), "7");

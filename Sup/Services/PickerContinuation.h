@@ -11,7 +11,8 @@
 // file is a broker's handle: the core needs a path it can open itself, and
 // the file may go from the library later) and sent with SendMedia - its type
 // by the kind and the extension (a video picked from the album is a video).
-// Nothing of it waits on the UI thread.
+// Nothing of it waits on the UI thread. A picture for our profile
+// (ProfilePage) carries no JID: it goes to UpdateProfile, not to a chat.
 //
 // UI thread only.
 //
@@ -26,7 +27,7 @@ namespace Sup
 		{
 		public:
 			// The attach panel's tiles that pick a file.
-			enum Kind { Picture = 0, Document = 1, Audio = 2 };
+			enum Kind { Picture = 0, Document = 1, Audio = 2, ProfilePhoto = 3 };
 
 			static void Pick(Platform::String^ jid, Kind kind);
 			// The chat's JID the pick was for; "" when it carried none.
