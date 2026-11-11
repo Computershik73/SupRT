@@ -9,6 +9,7 @@
 #include "Pages\SearchPage.xaml.h"
 #include "Pages\NewGroupPage.xaml.h"
 #include "Pages\StatusPage.xaml.h"
+#include "Pages\ProfilePage.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -426,6 +427,17 @@ void MetroMainView::FillAppBar(int tab)
 			}
 		});
 		bar->SecondaryCommands->Append(status);
+		// Our own profile (Pages/ProfilePage), as Settings opens it.
+		AppBarButton^ profile = BarMenuItem(L"ProfileTitle", true);
+		profile->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::ProfilePage::typeid);
+			}
+		});
+		bar->SecondaryCommands->Append(profile);
 		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
 		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
 	}

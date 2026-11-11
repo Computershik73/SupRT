@@ -5,7 +5,8 @@
     xmlns:c="using:Sup.Controls">
 
     <!-- WhatsApp 2.16's ChatInputPanel: the microphone (RecordingButton, 48 x
-         0.8, 12 x 0.8 from the left) - press and hold to record, slide right
+         0.8, 12 x 0.8 from the left; its centre on the box's - 12 under it
+         makes up for the box's tail 8.8 and its 3.2 / 6.4 margins) - press and hold to record, slide right
          to cancel - and the recording panel over the box while it records
          (slide to cancel, the duration at 40 x 0.8, the red microphone); the
          input box at 4 above and 8 below x 0.8 (TextInputPanel),
@@ -43,7 +44,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,0" Background="Transparent"
+            <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,12" Background="Transparent"
                     VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
                     PointerReleased="OnMicReleased" PointerCaptureLost="OnMicLost" PointerCanceled="OnMicLost">
                 <Image Source="ms-appx:///Assets/Wa/mic-white.png" Stretch="Uniform"/>
