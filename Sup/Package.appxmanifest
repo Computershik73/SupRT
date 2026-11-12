@@ -3,7 +3,7 @@
 
   <Identity Name="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a"
             Publisher="CN=IarChep"
-            Version="0.1.0.1" />
+            Version="0.1.2.0" />
 
   <mp:PhoneIdentity PhoneProductId="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
