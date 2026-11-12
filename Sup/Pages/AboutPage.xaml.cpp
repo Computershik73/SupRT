@@ -22,13 +22,14 @@ namespace
 {
 	// The wizard's (SetupPage kEnterAt, kEnterSeconds): in at 60 % of the 0.8 s circle.
 	const double kEnterAt = 0.48;
-	const double kEnterSeconds = 0.5;
-	const double kEnterShift = 48;
+	const double kEnterSeconds = 0.25;
 	const double kLeaveSeconds = 0.2;
+	const double kSettleSeconds = 0.05;
+	const int kSettleTicks = 16;  // 0.8 s at most, then opened where it is
 }
 
 AboutPage::AboutPage()
-	: _opened(false), _closing(false)
+	: _opened(false), _closing(false), _ticks(0)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -52,13 +53,25 @@ void AboutPage::OnNavigatedTo(NavigationEventArgs^ e)
 			self->Close();
 		}
 	});
-	// The circle needs the page's size: after the first layout.
+	// The circle needs the page where it stays: from Loaded, until two ticks agree.
 	_loadedToken = Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
-		if (AboutPage^ self = weak.Resolve<AboutPage>())
+		AboutPage^ self = weak.Resolve<AboutPage>();
+		if (self == nullptr || self->_settle != nullptr)
 		{
-			self->Open();
+			return;
 		}
+		self->_place = self->Place();
+		self->_settle = ref new DispatcherTimer();
+		self->_settle->Interval = Controls::Motion::Seconds(kSettleSeconds);
+		self->_settle->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+		{
+			if (AboutPage^ page = weak.Resolve<AboutPage>())
+			{
+				page->OnSettleTick();
+			}
+		});
+		self->_settle->Start();
 	});
 }
 
@@ -67,6 +80,31 @@ void AboutPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
 	Loaded -= _loadedToken;
+	if (_settle != nullptr)
+	{
+		_settle->Stop();
+	}
+}
+
+Rect AboutPage::Place()
+{
+	const Point at = Root->TransformToVisual(nullptr)->TransformPoint(Point(0, 0));
+	return Rect(at.X, at.Y, float(Root->ActualWidth), float(Root->ActualHeight));
+}
+
+void AboutPage::OnSettleTick()
+{
+	const Rect now = Place();
+	wchar_t line[96];
+	swprintf_s(line, L"AboutPage: %d at %.1f,%.1f %.1fx%.1f\n", _ticks, now.X, now.Y, now.Width, now.Height);
+	OutputDebugStringW(line);
+	const bool still = now.X == _place.X && now.Y == _place.Y && now.Width == _place.Width && now.Height == _place.Height;
+	_place = now;
+	if ((still && now.Height > 0) || ++_ticks >= kSettleTicks)
+	{
+		_settle->Stop();
+		Open();
+	}
 }
 
 Point AboutPage::Center()
@@ -83,8 +121,7 @@ void AboutPage::Open()
 	_opened = true;
 	Noise->Reveal(Center(), nullptr);
 	auto board = ref new Storyboard();
-	Controls::Motion::AddFade(board, Content, 0, 1, kEnterAt, kEnterSeconds / 2);
-	Controls::Motion::AddSlide(board, Content->RenderTransform, L"X", kEnterShift, 0, kEnterAt, kEnterSeconds);
+	Controls::Motion::AddFade(board, Content, 0, 1, kEnterAt, kEnterSeconds);
 	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
 	{
 		safe_cast<Storyboard^>(sender)->Stop();

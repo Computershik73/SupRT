@@ -11,13 +11,11 @@
          Texts are Loc.Key; the authors' lines are not translated. -->
 
     <Grid x:Name="Root" Background="Black">
-        <Image x:Name="Backdrop" Stretch="Fill"/>
+        <!-- At its own size, from the top: the main page was shorter by its app bar. -->
+        <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
         <c:NoiseBackground x:Name="Noise"/>
 
         <Grid x:Name="Content" Opacity="0">
-            <Grid.RenderTransform>
-                <TranslateTransform/>
-            </Grid.RenderTransform>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
