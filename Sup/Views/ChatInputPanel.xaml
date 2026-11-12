@@ -9,7 +9,8 @@
          makes up for the box's tail 8.8 and its 3.2 / 6.4 margins) - press and hold to record, slide right
          to cancel (the microphone travels with the finger), up to lock - and
          the recording panel where the box was while it records (slide to
-         cancel, the duration at 40 x 0.8, the red microphone); the
+         cancel, the duration, the red microphone), exactly the box's height
+         (ChatInputPanel::ShowRecording: 2.16's 32 duration made the row grow); the
          input box at 4 above and 8 below x 0.8 (TextInputPanel),
          at most 190 -> 152 high, between the page's 24 -> 19.2 margins. Above it
          the reply being written - 2.18's QuotedMessageViewPanel composing: no
@@ -49,7 +50,7 @@
             <TextBlock x:Name="HoldHint" Grid.Column="1" Margin="14.4,0,0,12" VerticalAlignment="Center"
                        HorizontalAlignment="Left" FontFamily="{ThemeResource PhoneFontFamilySemiBold}" FontSize="14.4"
                        Foreground="{StaticResource WaSubtleBrush}" Opacity="0"/>
-            <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,0,19.2,12" VerticalAlignment="Center"
+            <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,3.2,19.2,6.4" VerticalAlignment="Top"
                   Visibility="Collapsed" Opacity="0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
@@ -63,7 +64,7 @@
                         <TranslateTransform x:Name="SlideShift"/>
                     </TextBlock.RenderTransform>
                 </TextBlock>
-                <TextBlock x:Name="DurationText" Grid.Column="1" FontSize="32" Margin="4.8,0,9.6,0"
+                <TextBlock x:Name="DurationText" Grid.Column="1" FontSize="25.6" Margin="4.8,0,9.6,0"
                            VerticalAlignment="Center"/>
                 <Image x:Name="RedMic" Grid.Column="2" Source="ms-appx:///Assets/Wa/mic-red.png" Stretch="Uniform"
                        VerticalAlignment="Center"/>
@@ -73,28 +74,27 @@
                     <TranslateTransform x:Name="BoxShift"/>
                 </c:WaInputBox.RenderTransform>
             </c:WaInputBox>
-            <!-- Up locks a recording: a capsule over the microphone with a lock
-                 and a chevron that bobs; it follows the finger up, the chevron
-                 fading, and goes when the recording locks. -->
-            <Border x:Name="LockHint" Width="38.4" Height="84" CornerRadius="19.2" Margin="9.6,0,0,12"
-                    VerticalAlignment="Center" Background="#26FFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1"
-                    Visibility="Collapsed" IsHitTestVisible="False">
-                <Border.RenderTransform>
-                    <TranslateTransform x:Name="LockMove" Y="-66"/>
-                </Border.RenderTransform>
-                <StackPanel HorizontalAlignment="Center" Margin="0,11.2,0,0">
-                    <Canvas Width="16" Height="20">
-                        <Path Data="M3.5,9 L3.5,6 A4.5,4.5 0 0 1 12.5,6 L12.5,9" Stroke="White" StrokeThickness="2"/>
-                        <Rectangle Canvas.Top="9" Width="16" Height="11" RadiusX="2" RadiusY="2" Fill="White"/>
-                    </Canvas>
-                    <Path x:Name="Chevron" Data="M0,7 L7,0 L14,7" Stroke="White" StrokeThickness="2"
-                          HorizontalAlignment="Center" Margin="0,14.4,0,0">
-                        <Path.RenderTransform>
+            <!-- Up locks a recording: a Metro tile over the microphone - square,
+                 the phone's chrome, Segoe UI Symbol's lock and up arrow (the app
+                 bar's own glyphs), the arrow bobbing. It follows the finger up
+                 to the lock, the arrow fading; locked, it turns the accent and
+                 stays, the lock alone: the recording goes on by itself. -->
+            <Grid x:Name="LockHint" Width="38.4" Height="76.8" Margin="9.6,0,0,12" VerticalAlignment="Center"
+                  Background="{ThemeResource PhoneChromeBrush}" Visibility="Collapsed" IsHitTestVisible="False">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="LockMove" Y="-62"/>
+                </Grid.RenderTransform>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,9.6,0,0">
+                    <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="17.6" HorizontalAlignment="Center"
+                               Foreground="White"/>
+                    <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="14.4"
+                               HorizontalAlignment="Center" Margin="0,9.6,0,0" Foreground="White">
+                        <TextBlock.RenderTransform>
                             <TranslateTransform x:Name="ChevronMove"/>
-                        </Path.RenderTransform>
-                    </Path>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
                 </StackPanel>
-            </Border>
+            </Grid>
             <!-- Last: it travels over the recording panel with the finger. -->
             <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="9.6,0,0,12" Background="Transparent"
                     VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"

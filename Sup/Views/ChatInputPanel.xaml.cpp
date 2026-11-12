@@ -32,11 +32,25 @@ namespace
 	}
 
 	// A buzz instead of 2.16's tones: the motor is felt in silent mode too.
+	// Stopped by hand as well: the first buzz on a chat page went on until the
+	// next one (Lumia 930, W10M).
 	void Buzz(int ms)
 	{
 		try
 		{
-			Windows::Phone::Devices::Notification::VibrationDevice::GetDefault()->Vibrate(Ms(ms));
+			auto motor = Windows::Phone::Devices::Notification::VibrationDevice::GetDefault();
+			motor->Vibrate(Ms(ms));
+			Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
+				[motor](Windows::System::Threading::ThreadPoolTimer^)
+			{
+				try
+				{
+					motor->Cancel();
+				}
+				catch (Exception^)
+				{
+				}
+			}), Ms(ms + 20));
 		}
 		catch (Exception^)
 		{
@@ -75,7 +89,7 @@ namespace
 
 ChatInputPanel::ChatInputPanel()
 	: _attach(false), _pressX(0), _pressY(0), _pressed(false), _cancelled(false), _recording(false), _locked(false),
-	  _hinting(false), _ticks(0)
+	  _lockingPress(false), _hinting(false), _ticks(0)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -172,7 +186,7 @@ void ChatInputPanel::BeginRecording()
 void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (!_pressed || _cancelled || !_recording)
+	if (!_pressed || _cancelled || !_recording || _lockingPress)
 	{
 		return;
 	}
@@ -185,9 +199,9 @@ void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 			Lock();
 			return;
 		}
-		// The capsule follows the finger up a little, the chevron fading.
-		const double up = dy < 0 ? -dy : 0;
-		LockMove->Y = -66 - up * 0.5;
+		// The tile follows the finger up to the lock, the arrow fading.
+		const double up = dy < 0 ? (std::min)(-dy, kLock) : 0;
+		LockMove->Y = -62 - up;
 		Chevron->Opacity = 1.0 - up / kLock;
 	}
 	if (dx > kSlideCancel)
@@ -206,13 +220,18 @@ void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 void ChatInputPanel::Lock()
 {
 	_locked = true;
+	_lockingPress = true;
 	Buzz(30);
 	MicShift->X = 0;
 	SlideShift->X = 0;
 	SlideText->Opacity = 1;
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	LockHint->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	// Locked, and it shows: the tile at its place, the accent, the lock alone.
+	LockMove->Y = -62;
+	Chevron->Opacity = 0;
+	LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+		Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
 	if (_bob != nullptr)
 	{
 		_bob->Stop();
@@ -234,6 +253,11 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 		return;
 	}
 	_pressed = false;
+	if (_lockingPress)
+	{
+		_lockingPress = false;  // the lock's own finger: it records on
+		return;
+	}
 	if (_delay != nullptr && _delay->IsEnabled)
 	{
 		_delay->Stop();
@@ -299,6 +323,7 @@ void ChatInputPanel::EndRecording(bool send)
 void ChatInputPanel::CancelRecording()
 {
 	_pressed = false;
+	_lockingPress = false;
 	if (_delay != nullptr)
 	{
 		_delay->Stop();
@@ -424,6 +449,7 @@ void ChatInputPanel::ShowRecording(bool on)
 	if (on)
 	{
 		ShowHint(false);
+		RecordPanel->Height = Box->ActualHeight;  // the row keeps the box's height
 		Box->IsHitTestVisible = false;
 		Animate(BoxShift, L"X", Box->ActualWidth + 19.2, kFadeMs, false, setShift);
 		Animate(Box, L"Opacity", 0, kFadeMs, false, setBox);
@@ -441,7 +467,9 @@ void ChatInputPanel::ShowRecording(bool on)
 			}
 		});
 		LockHint->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		LockMove->Y = -66;
+		LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+			Application::Current->Resources->Lookup(L"PhoneChromeBrush"));
+		LockMove->Y = -62;
 		Chevron->Opacity = 1;
 		if (_bob == nullptr)
 		{
@@ -466,6 +494,7 @@ void ChatInputPanel::ShowRecording(bool on)
 	}
 	_timer->Stop();
 	_locked = false;
+	_lockingPress = false;
 	MicShift->X = 0;
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Collapsed;

@@ -12,10 +12,12 @@
 // the right, the recording panel fades in. Released, the voice note goes
 // (VoiceReady with its Ogg/Opus). Slid right, the microphone and "slide to
 // cancel" travel with the finger, the text fading; past 200 it is cancelled.
-// Slid up past 60 it locks (a capsule with a lock over the microphone shows
-// the way, following the finger): it records on after the release and the
-// microphone turns "send" - a tap sends, a slide right from it cancels, as
-// before the lock; there is no "cancel" to tap. A tap that let go before the
+// Slid up past 60 it locks (a Metro tile with a lock over the microphone shows
+// the way, following the finger, and turns the accent when locked, staying):
+// it records on after the release and the microphone turns "send" - a new
+// tap sends, a new slide right from it cancels; there is no "cancel" to tap.
+// The finger that locked is done: its release sends nothing and its moves
+// cancel nothing (both did, and a locked note went at the release). A tap that let go before the
 // recording began shakes the microphone and draws the box back from the left
 // for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept).
 //
@@ -85,6 +87,7 @@ namespace Sup
 			bool _cancelled;     // slid away: nothing to send
 			bool _recording;     // the recording panel is up
 			bool _locked;        // slid up: it records on without the finger
+			bool _lockingPress;  // the finger on the microphone is the one that locked it
 			bool _hinting;       // the box is drawn back over the hint
 			int _ticks;
 
