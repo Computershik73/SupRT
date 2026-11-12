@@ -55,7 +55,6 @@ namespace
 		Rect picture, title;
 		Size page;                   // the chat page's, which its picture (the backdrop) shows
 		Platform::String^ name;      // the title's text: the hero's name is laid out before the model's
-		CommandBar^ bar;             // the chat page's
 		Windows::UI::Xaml::Media::ImageSource^ image;
 		Platform::String^ subtitle;  // who is online, as the chat's header said
 	};
@@ -89,10 +88,9 @@ namespace
 }
 
 void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Windows::UI::Xaml::Media::ImageSource^ image,
-	String^ subtitle, CommandBar^ bar)
+	String^ subtitle)
 {
 	g_morph.armed = true;
-	g_morph.bar = bar;
 	g_morph.subtitle = subtitle;
 	g_morph.picture = InWindow(picture);
 	g_morph.title = InWindow(title);
@@ -127,7 +125,7 @@ ChatInfoPage::ChatInfoPage()
 		HeroSub->Opacity = 0;
 		HeroBack->Background = nullptr;
 		// The first frame is the chat page again: its picture, at its size (this
-		// page grows as the chat's bar goes), and - once laid out, at Loaded -
+		// page is taller by the chat's bar's room), and - once laid out, at Loaded -
 		// the hero's picture and name standing where the header's stood. The
 		// name and a line under it are there for that layout; the model's come later.
 		g_morph.armed = false;
@@ -136,9 +134,6 @@ ChatInfoPage::ChatInfoPage()
 		FitName();
 		HeroSub->Text = L" ";
 		Hero->Opacity = 0;  // until it stands at the header's places (Loaded)
-		_chatBar = g_morph.bar;
-		g_morph.bar = nullptr;
-		StandInBar(true);
 		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
 		if (under != nullptr && g_morph.page.Width > 0)
 		{
@@ -224,55 +219,15 @@ void ChatInfoPage::Pose(bool header)
 	HeroNameMove->TranslateY = header ? _nameY : 0;
 }
 
-// on: the bar looks like the chat page's (its buttons' icons and labels; they
-// do nothing); off: it is this page's own again (ShowBar).
-void ChatInfoPage::StandInBar(bool on)
-{
-	if (_chatBar == nullptr)
-	{
-		return;
-	}
-	Bar->PrimaryCommands->Clear();
-	Bar->SecondaryCommands->Clear();
-	if (!on)
-	{
-		ShowBar();
-		return;
-	}
-	for (unsigned i = 0; i < _chatBar->PrimaryCommands->Size; ++i)
-	{
-		auto theirs = dynamic_cast<AppBarButton^>(_chatBar->PrimaryCommands->GetAt(i));
-		auto icon = theirs != nullptr ? dynamic_cast<BitmapIcon^>(theirs->Icon) : nullptr;
-		if (icon == nullptr)
-		{
-			continue;
-		}
-		auto copy = ref new BitmapIcon();
-		copy->UriSource = icon->UriSource;
-		auto button = ref new AppBarButton();
-		button->Icon = copy;
-		button->Label = theirs->Label;
-		Bar->PrimaryCommands->Append(button);
-	}
-	if (_chatBar->SecondaryCommands->Size > 0)
-	{
-		Bar->SecondaryCommands->Append(ref new AppBarButton());  // for the dots at the bar's end
-	}
-	Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
-}
-
 void ChatInfoPage::PlayMorph(bool back)
 {
 	StopMarquee();  // the flight moves the name by the same transform
-	// Back, the bar comes first (if this page had none) and the flight after it.
-	const bool barComes = back && _chatBar != nullptr && Bar->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
 	_morphing = true;
 	if (back)
 	{
-		StandInBar(true);
-	}
-	if (back)
-	{
+		// No bar in flight: the chat's comes back with its page (bars resize no
+		// page now - Controls/BarRoom - so nothing waits for it).
+		Bar->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		HeroBack->Background = nullptr;
 		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
 		Under->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
@@ -300,12 +255,6 @@ void ChatInfoPage::PlayMorph(bool back)
 		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
 	}
 	add(UnderCover, L"Opacity", 0, 1, back ? 0 : 60, back ? 220 : 320, 5);
-	if (barComes)
-	{
-		TimeSpan wait;
-		wait.Duration = 250 * 10000LL;
-		board->BeginTime = wait;
-	}
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
 	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250, 5);
 	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
@@ -340,7 +289,7 @@ void ChatInfoPage::PlayMorph(bool back)
 			self->HeroSub->Opacity = 1;
 			self->Under->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			self->UnderCover->Opacity = 1;  // where the way back starts, while it waits for the bar
-			self->StandInBar(false);
+			self->ShowBar();  // the page's own, if it has one, once the flight is over
 			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 				Application::Current->Resources->Lookup(L"WaChromeBrush"));
 			self->ShowHero();  // the full picture, if it came meanwhile
@@ -358,8 +307,8 @@ void ChatInfoPage::OnScrollerSizeChanged(Object^ sender, SizeChangedEventArgs^ e
 	// less that bar.
 	Hero->Height = e->NewSize.Width;
 	StartMarquee();  // the page's width is known now
-	// Not in flight (but for the first time): the page grows as the chat's bar
-	// goes, and laying the pivot out again then cost the flight its frames.
+	// Not in flight (but for the first time): laying the pivot out again then
+	// cost the flight its frames.
 	if (!_morphing || _isnan(Tabs->Height))
 	{
 		Tabs->Height = (std::max)(0.0, e->NewSize.Height - CompactBar->Height);
@@ -748,9 +697,9 @@ void ChatInfoPage::ShowBar()
 {
 	const bool group = _model != nullptr && _model->IsGroup();
 	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
-	if (_morphing && _chatBar != nullptr)
+	if (_morphing)
 	{
-		return;  // in flight the bar is the chat's look-alike (StandInBar)
+		return;  // no bar in flight; this comes again when it is over
 	}
 	Bar->Visibility = Shown(member);
 	if (!member || Bar->PrimaryCommands->Size > 0)

@@ -896,7 +896,7 @@ void ChatPage::ShowInfo()
 	{
 		// The page flies out of this header: no frame turnstile, this page kept as
 		// a picture under it (App::Seamless).
-		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence, safe_cast<CommandBar^>(BottomAppBar));
+		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence);
 		auto frame = Frame;
 		String^ jid = _jid;
 		App::Seamless([frame, jid]() { frame->Navigate(ChatInfoPage::typeid, jid); });
