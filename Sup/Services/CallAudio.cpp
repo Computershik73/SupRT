@@ -410,7 +410,7 @@ bool CallAudio::SetSpeaker(bool on)
 	}
 	catch (Exception^ e)
 	{
-		Log("no audio routing", e->HResult);  // the token lacks ID_CAP_VOIP
+		Log("no audio routing", e->HResult);
 		return false;
 	}
 }

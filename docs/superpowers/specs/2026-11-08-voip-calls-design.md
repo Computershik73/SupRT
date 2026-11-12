@@ -86,8 +86,9 @@ WhatsApp 2.16/2.18 — приложение Silverlight 8.1 с `ID_CAP_VOIP`, Vo
 SeShutdownPrivilege.
 
 Права, которых нет в словаре манифеста 8.1, — в `Sup/WindowsPhoneReservedAppInfo.xml` (установщик
-читает его при регистрации пакета): `ID_CAP_VOIP` (без него `AudioRoutingManager` отказывает),
-`ID_CAP_BUILTIN_SHUTDOWN` (даёт SeShutdownPrivilege), `ID_CAP_AUDIO_INTERNAL`. Последние два выдаёт
+читает его при регистрации пакета): `ID_CAP_BUILTIN_SHUTDOWN` (даёт SeShutdownPrivilege),
+`ID_CAP_AUDIO_INTERNAL`. (`ID_CAP_VOIP` был там же и убран 2026-11-12: на телефоне он ничего не
+давал.) Оба выдаёт
 только телефон с разблокированными правами (все права в классе third-party); на стоковом пакет не
 ставится. Запасных путей в коде звонка нет (проверено на Lumia 930, 2026-11-10).
 

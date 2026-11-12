@@ -16,10 +16,9 @@
 // late frame after Stop finds a stopped session, never a dead object.
 //
 // The speaker: AudioRoutingManager moves the call's streams between the
-// earpiece and the loudspeaker. The phone lets only a VoIP app do it
-// (AudioSrvPolicyManager asks for ID_CAP_VOIP), which Sup is by
-// WindowsPhoneReservedAppInfo.xml; without it the switch is refused and
-// logged, and the call stays in the earpiece.
+// earpiece and the loudspeaker. A switch the phone refuses is logged, and the
+// call stays where it is. (ID_CAP_VOIP, once asked for in
+// WindowsPhoneReservedAppInfo.xml to allow it, gave nothing on the phone.)
 //
 // A device that cannot be opened is logged and skipped: the call is not
 // ended for it (the peer still hears us without our speaker, and so on).

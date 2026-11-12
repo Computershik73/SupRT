@@ -16,7 +16,7 @@
 // NT 6.3.9651), 2026-10-21: answers, "yes" on both (spec §16.1).
 //
 // The token's capabilities (TokenCapabilities) the same way: whether a
-// capability an 8.1 appx manifest cannot name (ID_CAP_VOIP, asked for in
+// capability an 8.1 appx manifest cannot name (asked for in
 // WindowsPhoneReservedAppInfo.xml) reached the process.
 //
 

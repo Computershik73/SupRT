@@ -129,14 +129,14 @@ tests/build.cmd
   (mouse moves never reach XDE), keys need a click in its window first, `/update` fails there
   (0x81030137) - its docstring has the rest. Tests: `python -I tools/test_emu.py`.
 - The `ID_CAP_*` no 8.1 manifest can ask for are in `Sup/WindowsPhoneReservedAppInfo.xml`, which
-  the phone's installer reads from the package root: `ID_CAP_VOIP` (the speaker through
-  `AudioRoutingManager`), `ID_CAP_BUILTIN_SHUTDOWN` (SeShutdownPrivilege, for the screen off at
-  the ear) and `ID_CAP_AUDIO_INTERNAL`. The last two need a capability-unlocked phone (a stock one
+  the phone's installer reads from the package root: `ID_CAP_BUILTIN_SHUTDOWN` (SeShutdownPrivilege,
+  for the screen off at the ear) and `ID_CAP_AUDIO_INTERNAL` (`ID_CAP_VOIP` was dropped: it gave
+  nothing on the phone). Both need a capability-unlocked phone (a stock one
   refuses the package, the emulator too), and the phone reads the file only when the package is
   registered: after a change, uninstall Sup and deploy. The call's code has no path without
   them. `python -I tools/phone-cap.py` gives one capability by hand in the registry over CMD
   Injector's telnet, for experiments (SecurityManager and the AppModel repository must agree, or
-  Sup dies at launch with CO_E_WRONG_SERVER_IDENTITY; its docstring has them). Settings' Self-test shows `voip-cap`, `call-ui`, the call's streams and the last
+  Sup dies at launch with CO_E_WRONG_SERVER_IDENTITY; its docstring has them). Settings' Self-test shows `call-caps`, `call-ui`, the call's streams and the last
   `CallAudio` lines. Tests: `python -I tools/test_phone_cap.py`.
 - The appx (and bundle) is signed at packaging with `Sup/Sup_SigningKey.pfx` - a password-less
   self-signed `CN=IarChep` (the manifest's Publisher), kept out of git with its `.cer`; without it

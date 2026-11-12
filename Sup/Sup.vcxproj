@@ -575,7 +575,7 @@
       <DeploymentContent>true</DeploymentContent>
       <Link>cacert.pem</Link>
     </None>
-    <!-- ID_CAP_VOIP for the installer, read from the package root. -->
+    <!-- The reserved ID_CAP_* for the installer, read from the package root. -->
     <None Include="WindowsPhoneReservedAppInfo.xml">
       <DeploymentContent>true</DeploymentContent>
     </None>

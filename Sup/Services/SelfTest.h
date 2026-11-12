@@ -8,9 +8,6 @@
 //                 Sup.exe imported it, so it never had
 //   appcontainer  an import from lib/appimports answers from the sandbox
 //                 (Platform/AppContainer)
-//   voip-cap      ID_CAP_VOIP is in the process token: an 8.1 manifest cannot
-//                 ask for it, WindowsPhoneReservedAppInfo.xml does, and the
-//                 phone reads it only when the package is registered
 //   call-ui       the phone's call UI (VoipCallCoordinator): an outgoing call
 //                 asked for (then the incoming path), each HRESULT reported -
 //                 E_INVALIDARG is the app's missing VoIP agent (spec §2)
@@ -24,7 +21,7 @@
 //                 through to CMD Injector (background setup §9.2)
 //   call-log      what CallAudio logged since the app started: the phone has
 //                 no debugger to read it, and redeploying to attach one
-//                 would take ID_CAP_VOIP back
+//                 would drop the reserved capabilities
 // Lines in the core's format, "<name> ok|FAIL <detail>\n".
 //
 // Threads: called on the UI thread, which starts activating the call's

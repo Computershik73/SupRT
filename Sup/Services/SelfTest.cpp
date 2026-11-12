@@ -74,14 +74,6 @@ namespace
 		virtual HRESULT STDMETHODCALLTYPE NotifyCallEnded() = 0;
 	};
 
-	// ID_CAP_VOIP's SID: S-1-15-3-1024-<SHA-256 of the name in UTF-16>, as the
-	// phone's SecurityManager\Capabilities\ID_CAP_VOIP has it.
-	const unsigned char kVoipCapSid[] = {
-		0x01, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x03, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00,
-		0x02, 0x21, 0x4D, 0x41, 0x5A, 0xB3, 0xA7, 0xC5, 0x9A, 0x0D, 0x89, 0x78, 0xAB, 0xA7, 0xDF, 0x7D,
-		0x42, 0x29, 0xB0, 0xED, 0xD5, 0xA0, 0xBE, 0x66, 0xBE, 0x24, 0x27, 0x40, 0xD8, 0x18, 0xCE, 0xF7
-	};
-
 	std::string Line(const char *name, bool ok, const std::string &detail)
 	{
 		return std::string(name) + (ok ? " ok " : " FAIL ") + detail + "\n";
@@ -109,19 +101,6 @@ namespace
 			return Line("appcontainer", false, "error " + std::to_string(error));
 		}
 		return Line("appcontainer", true, inContainer ? "yes" : "no");
-	}
-
-	std::string CheckVoipCap()
-	{
-		bool has = false;
-		unsigned long count = 0;
-		unsigned long error = 0;
-		if (!Sup::Native::QueryHasCapability(kVoipCapSid, has, count, error))
-		{
-			return Line("voip-cap", false, "token error " + std::to_string(error));
-		}
-		return Line("voip-cap", has, std::string(has ? "in the token" : "not in the token") + ", " +
-			std::to_string(count) + " capabilities");
 	}
 
 	// Which of a call's capabilities the token has (voip plan V3: no camera
@@ -356,7 +335,6 @@ void Sup::Services::RunAppSelfTest(std::function<void(const std::string &report)
 		return Guarded("app-thread", &CheckThread) +
 			Guarded("sqlite", &CheckSqlite) +
 			Guarded("appcontainer", &CheckAppContainer) +
-			Guarded("voip-cap", &CheckVoipCap) +
 			Guarded("call-caps", &CheckCallCaps) +
 			Guarded("call-ui", &CheckCallUi) +
 			Guarded("proximity", &CheckProximity) +
