@@ -59,6 +59,7 @@ void VoicePlayer::SetElement(MediaElement^ element)
 	if (old != nullptr)
 	{
 		old->Stop();
+		old->Source = nullptr;  // the page is cached: back in the tree, it would open (and play) it again
 		old->MediaEnded -= _endedToken;
 		old->MediaFailed -= _failedToken;
 		old->MediaOpened -= _openedToken;
@@ -78,7 +79,10 @@ void VoicePlayer::SetElement(MediaElement^ element)
 	{
 		return;
 	}
-	element->AutoPlay = true;
+	// Played only when a tap opened it (MediaOpened below): with AutoPlay the
+	// cached chat page's element played its last note again whenever it came
+	// back into the tree - any chat, and no bubble knew to stop it.
+	element->AutoPlay = false;
 	element->AudioCategory = Windows::UI::Xaml::Media::AudioCategory::ForegroundOnlyMedia;
 	// The player lives as long as the app (AppHost): `this` outlives the element.
 	_endedToken = element->MediaEnded += ref new RoutedEventHandler([this](Object^, RoutedEventArgs^) { Stop(); });
@@ -87,7 +91,15 @@ void VoicePlayer::SetElement(MediaElement^ element)
 		OutputDebugStringW((L"VoicePlayer: " + e->ErrorMessage + L"\n")->Data());
 		Stop();
 	});
-	_openedToken = element->MediaOpened += ref new RoutedEventHandler([this](Object^, RoutedEventArgs^) { Notify(); });
+	_openedToken = element->MediaOpened += ref new RoutedEventHandler([this](Object^ sender, RoutedEventArgs^)
+	{
+		auto opened = dynamic_cast<MediaElement^>(sender);
+		if (opened != nullptr && _msgId != 0 && _playing)
+		{
+			opened->Play();
+		}
+		Notify();
+	});
 }
 
 void VoicePlayer::Toggle(int64_t msgId, const std::string &path)
@@ -191,7 +203,7 @@ void VoicePlayer::Open(int64_t msgId, String^ file)
 		{
 			return;
 		}
-		element->SetSource(opened.first, opened.second);  // AutoPlay: it plays once opened
+		element->SetSource(opened.first, opened.second);  // played once opened (MediaOpened)
 		_timer->Start();
 	}, task_continuation_context::use_current());
 }
@@ -202,6 +214,7 @@ void VoicePlayer::Stop()
 	if (element != nullptr)
 	{
 		element->Stop();
+		element->Source = nullptr;  // nothing left to open again
 	}
 	if (_timer != nullptr)
 	{

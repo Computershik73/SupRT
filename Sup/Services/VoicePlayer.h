@@ -9,7 +9,9 @@
 // (mp3, m4a, aac, wav) plays from its own file. The player is the page's
 // MediaElement (SetElement: a MediaElement plays only in the visual tree);
 // one message at a time - a tap on another stops the first, the page going
-// stops it all. Bubbles follow it by Subscribe: which message, playing or
+// stops it all. It plays only what a tap opened: no AutoPlay, and a stopped
+// element keeps no source (the chat page is cached, and its element played
+// the last note again each time the page came back). Bubbles follow it by Subscribe: which message, playing or
 // paused, how far - a DispatcherTimer reads the position 10 times a second
 // while it plays.
 //
