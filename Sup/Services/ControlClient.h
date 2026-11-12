@@ -133,6 +133,10 @@ namespace Sup
 			void SetCallOrientation(const std::string &callId, int quarterTurns);
 			int SubscribeCall(std::function<void(const sup::wire::CallState &)> fn);
 			void UnsubscribeCall(int id);
+			// The phone's history after a sign-in (protocol 18): the last SyncState
+			// and how many came; each tells the State subscribers.
+			const sup::wire::SyncState &Sync() const { return _sync; }
+			unsigned SyncFrames() const { return _syncFrames; }
 			// The core's live tile, drawn (LiveTile; for the life of the app).
 			void SubscribeTile(std::function<void(const sup::wire::TileState &)> fn);
 
@@ -208,6 +212,8 @@ namespace Sup
 			std::vector<std::pair<int, std::function<void(const sup::wire::Profile &)> > > _profileSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::CallState &)> > > _callSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::TileState &)> > > _tileSubscribers;
+			sup::wire::SyncState _sync;
+			unsigned _syncFrames;
 			int _nextSubscription;
 			bool _ready;
 		};

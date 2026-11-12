@@ -6087,4 +6087,13 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupCallMsgFailed" xml:space="preserve">
     <value>Fehlgeschlagener {0} um {1}</value>
   </data>
+  <data name="SupStatusSyncingContacts" xml:space="preserve">
+    <value>Kontakte werden synchronisiert…</value>
+  </data>
+  <data name="SupStatusSyncingStatuses" xml:space="preserve">
+    <value>Status werden synchronisiert…</value>
+  </data>
+  <data name="SupStatusSyncingMessages" xml:space="preserve">
+    <value>Nachrichten werden synchronisiert…</value>
+  </data>
 </root>

@@ -180,6 +180,9 @@ void Messenger::attach(Socket &sock)
     Socket *s = &sock;  // the handlers die with the socket
     // Consolidated batches (a whole history chunk at once): one writer operation each.
     sock.eventBuffer().process([this, s](const wa::EventBatch &b) {
+        if (b.historySet && hooks_.sync)
+            hooks_.sync(b.historySet->syncType.value_or(-1), b.historySet->progress ? int(*b.historySet->progress) : -1,
+                        false);
         ingest::Canon canon([s](const std::string &lid) { return s->signalRepository().lidMapping().getPNForLID(lid); });
         auto batch = std::make_shared<store::Batch>(ingest::batch(b, canon));
         if (batch->empty()) return;
@@ -207,6 +210,13 @@ void Messenger::attach(Socket &sock)
             SUP_LOG("wa") << "server clock offset" << *off << "ms";
         }
     });
+    // SupRT: the recent history complete, or paused (the phone stopped sending).
+    if (hooks_.sync) {
+        auto onSync = hooks_.sync;
+        sock.ev.on<wa::MessagingHistoryStatus>([onSync](const wa::MessagingHistoryStatus &st) {
+            if (st.syncType == proto::Message_HistorySyncType_RECENT) onSync(st.syncType, -1, true);
+        });
+    }
     sock.ev.on<wa::LidMappingUpdate>([this](const wa::LidMappingUpdate &u) {
         const std::string lid = wa::binary::jidNormalizedUser(u.lid);
         const std::string pn = wa::binary::jidNormalizedUser(u.pn);

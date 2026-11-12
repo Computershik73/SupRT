@@ -102,6 +102,8 @@ enum class Type : uint16_t {
     // The live tile (protocol 17, design 2026-11-12 §3), core -> UI: what to
     // put on it, drawn already.
     TileState,
+    // What the phone is sending after a sign-in (protocol 18), core -> UI.
+    SyncState,
 };
 
 struct Error : std::runtime_error {

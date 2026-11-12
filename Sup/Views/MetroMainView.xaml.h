@@ -94,6 +94,7 @@ namespace Sup
 			bool _fromSetup;            // IntroFromSetup asked, not played yet
 			bool _open;                 // the connection as ShowStatus last saw it
 			sup::data::SyncWatch _sync;
+			unsigned _syncFrames;  // the client's SyncFrames last seen
 			Windows::UI::Xaml::DispatcherTimer^ _syncTimer;  // while _sync is active
 		};
 	}

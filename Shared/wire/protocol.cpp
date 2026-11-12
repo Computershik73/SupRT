@@ -673,4 +673,18 @@ void decode(const std::string &body, TileState &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const SyncState &m)
+{
+    return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();
+}
+
+void decode(const std::string &body, SyncState &m)
+{
+    Reader r(body);
+    m.stage = static_cast<SyncStage>(r.u8());
+    m.percent = r.u8();
+    m.done = r.u8() != 0;
+    done(r);
+}
+
 }} // namespace sup::wire

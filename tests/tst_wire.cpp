@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(17));
+    EXPECT_EQ(kProtocolVersion, uint32_t(18));
 }
 
 // Protocol v11: a reply names its quoted message.
@@ -449,6 +449,20 @@ TEST(Wire, TileStateRoundTrip)
     EXPECT_EQ(back.smallTile, m.smallTile);
     EXPECT_EQ(back.chats, m.chats);
     EXPECT_EQ(back.wide, m.wide);
+}
+
+TEST(Wire, SyncStateRoundTrip)
+{
+    SyncState m;
+    m.stage = SyncStage::Messages;
+    m.percent = 45;
+    Frame f = onlyFrame(encode(0, m));
+    EXPECT_EQ(f.type, Type::SyncState);
+    SyncState back;
+    decode(f.body, back);
+    EXPECT_EQ(back.stage, SyncStage::Messages);
+    EXPECT_EQ(back.percent, 45);
+    EXPECT_FALSE(back.done);
 }
 
 TEST(Wire, StartCallRoundTrip)

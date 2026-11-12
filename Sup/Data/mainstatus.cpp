@@ -23,6 +23,21 @@ void SyncWatch::begin(int64_t nowMs)
 {
     active_ = true;
     seen_ = false;
+    held_ = false;
+    sinceMs_ = nowMs;
+}
+
+void SyncWatch::onSync(bool sending, bool done, int64_t nowMs)
+{
+    if (!active_)
+        return;
+    if (done)
+    {
+        active_ = false;
+        return;
+    }
+    held_ = sending;
+    seen_ = true;
     sinceMs_ = nowMs;
 }
 
@@ -36,7 +51,7 @@ void SyncWatch::onChanged(int64_t nowMs)
 
 bool SyncWatch::syncing(int64_t nowMs)
 {
-    if (active_ && nowMs - sinceMs_ >= (seen_ ? kSyncQuietMs : kSyncIdleMs))
+    if (active_ && nowMs - sinceMs_ >= (held_ ? kSyncHeldMs : seen_ ? kSyncQuietMs : kSyncIdleMs))
         active_ = false;
     return active_;
 }

@@ -170,6 +170,24 @@ bool CoreHost::start(std::string *error)
             m.online = online;
             broadcastLater(wire::encode(0, m));
         };
+        hooks.sync = [this](int syncType, int progress, bool done) {  // session thread
+            dispatcher_.post([this, syncType, progress, done] {
+                // baileys' HistorySyncType: what each chunk carries.
+                switch (syncType) {
+                case 0: sync_.stage = wire::SyncStage::Chats; break;     // INITIAL_BOOTSTRAP
+                case 1: sync_.stage = wire::SyncStage::Statuses; break;  // INITIAL_STATUS_V3
+                case 2:                                                   // FULL
+                case 3:                                                   // RECENT
+                case 6: sync_.stage = wire::SyncStage::Messages; break;  // ON_DEMAND
+                case 4: sync_.stage = wire::SyncStage::Contacts; break;  // PUSH_NAME
+                default: break;  // NON_BLOCKING_DATA and the end: the part stays
+                }
+                if (progress >= 0 && progress <= 100 && sync_.stage == wire::SyncStage::Messages)
+                    sync_.percent = static_cast<uint8_t>(progress);
+                sync_.done = done;
+                broadcast(wire::encode(0, sync_));
+            });
+        };
         messenger_.reset(new chat::Messenger(
             dbPath, *writer_, chat::Messenger::Lanes{*interactive_, *bulk_, *mediaLane_, *thumbs_, *avatars_},
             [this] { return session_ ? session_->socket() : nullptr; }, hooks));
@@ -331,6 +349,7 @@ void CoreHost::onFrame(const wire::Frame &frame)
         emit(wire::encode(frame.reqId, wire::Reply()));
         publishState();  // Sup's rule: State right after the handshake
         if (!lastTile_.empty()) emit(lastTile_);
+        if (sync_.stage != wire::SyncStage::None) emit(wire::encode(0, sync_));
         // A call that rang before this UI said Hello (voip plan, Review Focus).
         for (const wire::CallState &s : calls_->live()) emit(wire::encode(0, s));
         return;

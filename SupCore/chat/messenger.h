@@ -64,6 +64,9 @@ public:
         // Session thread: jid and participant canonical, state as baileys has it.
         std::function<void(std::string jid, std::string participant, std::string state, int64_t lastSeen, int online)>
             presence;
+        // SupRT, session thread: a history chunk came (baileys' syncType and
+        // progress, -1 none), or the recent history is in (done).
+        std::function<void(int syncType, int progress, bool done)> sync;
     };
 
     Messenger(const std::string &dbPath, store::Writer &writer, Lanes lanes, SocketFn socket, Hooks hooks = Hooks());

@@ -337,6 +337,24 @@ TEST(MainStatus, FirstSyncEndsWhenChangesStop)
     EXPECT_FALSE(w.syncing(50000 + kSyncIdleMs));
 }
 
+TEST(MainStatus, FirstSyncFollowsTheCoresWord)
+{
+    SyncWatch w;
+    w.begin(0);
+    w.onSync(true, false, 1000);  // messages coming: quiet does not end it
+    EXPECT_TRUE(w.syncing(1000 + kSyncQuietMs * 5));
+    EXPECT_FALSE(w.syncing(1000 + kSyncHeldMs));  // but not for ever
+    w.begin(0);
+    w.onSync(false, false, 1000);  // chats or contacts: the usual quiet
+    EXPECT_FALSE(w.syncing(1000 + kSyncQuietMs));
+    w.begin(0);
+    w.onSync(true, false, 1000);
+    w.onSync(false, true, 2000);  // done: over at once
+    EXPECT_FALSE(w.active());
+    w.onSync(true, false, 3000);  // a late word does not start it again
+    EXPECT_FALSE(w.active());
+}
+
 TEST(Phone, ExampleOfTheLanguagesCountry)
 {
     EXPECT_EQ(regionOfTag("ru-RU"), "RU");

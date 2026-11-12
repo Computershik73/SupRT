@@ -9,7 +9,7 @@ using namespace Sup::Services;
 namespace wire = sup::wire;
 
 ControlClient::ControlClient(CoreLink &link)
-	: _link(link), _nextReqId(0), _helloReqId(0), _selfTestReqId(0), _nextSubscription(0), _ready(false)
+	: _link(link), _nextReqId(0), _helloReqId(0), _selfTestReqId(0), _syncFrames(0), _nextSubscription(0), _ready(false)
 {
 	_link.SetSink([this](const std::string &bytes) { OnBytes(bytes); });
 }
@@ -571,6 +571,11 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			}
 			break;
 		}
+	case wire::Type::SyncState:
+		wire::decode(frame.body, _sync);
+		++_syncFrames;
+		Notify();
+		break;
 	case wire::Type::TileState:
 		{
 			wire::TileState tile;

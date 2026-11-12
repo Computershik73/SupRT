@@ -64,7 +64,7 @@ namespace
 
 MetroMainView::MetroMainView()
 	: _barTab(-1), _chatsSubscription(0), _callsSubscription(0), _languageSubscription(0), _stateSubscription(0),
-	  _changedSubscription(0), _networkSubscription(0), _fromSetup(false), _open(false)
+	  _changedSubscription(0), _networkSubscription(0), _fromSetup(false), _open(false), _syncFrames(0)
 {
 	InitializeComponent();
 	_syncTimer = ref new DispatcherTimer();
@@ -310,6 +310,12 @@ void MetroMainView::ShowStatus()
 		_sync.begin(now);
 	}
 	_open = open;
+	const sup::wire::SyncState &state = host.Client().Sync();
+	if (host.Client().SyncFrames() != _syncFrames)
+	{
+		_syncFrames = host.Client().SyncFrames();
+		_sync.onSync(state.stage == sup::wire::SyncStage::Messages && state.percent < 100, state.done, now);
+	}
 	bool syncing = false;
 	if (open && _sync.active())
 	{
@@ -333,10 +339,21 @@ void MetroMainView::ShowStatus()
 	{
 	case sup::data::MainStatus::NoNetwork: key = L"SupMainWaitingNetwork"; break;
 	case sup::data::MainStatus::Connecting: key = L"SupStatusConnecting"; break;
-	case sup::data::MainStatus::Syncing: key = L"SupStatusSyncing"; break;
+	case sup::data::MainStatus::Syncing:
+		// What the phone's last chunk carried (SyncState); chats until it says.
+		key = state.stage == sup::wire::SyncStage::Contacts ? L"SupStatusSyncingContacts"
+			: state.stage == sup::wire::SyncStage::Statuses ? L"SupStatusSyncingStatuses"
+			: state.stage == sup::wire::SyncStage::Messages ? L"SupStatusSyncingMessages"
+			: L"SupStatusSyncing";
+		break;
 	default: break;
 	}
-	Title->Status = key != nullptr ? host.Localizer().GetLower(ref new String(key)) : nullptr;
+	String^ status = key != nullptr ? host.Localizer().GetLower(ref new String(key)) : nullptr;
+	if (syncing && state.stage == sup::wire::SyncStage::Messages && state.percent <= 100)
+	{
+		status += L" " + state.percent.ToString() + L"%";
+	}
+	Title->Status = status;
 }
 
 void MetroMainView::ShowAppBar()

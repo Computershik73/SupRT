@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 17;  // 15: SupRT's call frames; 16: groups; 17: the live tile
+const uint32_t kProtocolVersion = 18;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -368,6 +368,22 @@ struct TileState {
     TileState() : unread(0) {}
 };
 
+// The phone's history after a sign-in (protocol 18), reqId 0, again after
+// Hello: which part its last chunk carried and how far the messages are
+// (baileys' syncType and progress), then done - the recent history is in
+// (100 %) or the phone stopped sending (120 s: baileys' "paused"). A session
+// with no history to send never says done: the UI also ends on quiet.
+enum class SyncStage : uint8_t { None = 0, Chats = 1, Contacts = 2, Messages = 3, Statuses = 4 };
+
+struct SyncState {
+    static const Type kType = Type::SyncState;
+    SyncStage stage;
+    uint8_t percent;  // the messages' 0..100; kNoPercent unknown
+    bool done;
+    static const uint8_t kNoPercent = 255;
+    SyncState() : stage(SyncStage::None), percent(kNoPercent), done(false) {}
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -414,6 +430,7 @@ std::string encode(uint32_t reqId, const SendLocation &m);
 std::string encode(uint32_t reqId, const SendContact &m);
 std::string encode(uint32_t reqId, const PostStatus &m);
 std::string encode(uint32_t reqId, const TileState &m);
+std::string encode(uint32_t reqId, const SyncState &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -457,5 +474,6 @@ void decode(const std::string &body, SendLocation &m);
 void decode(const std::string &body, SendContact &m);
 void decode(const std::string &body, PostStatus &m);
 void decode(const std::string &body, TileState &m);
+void decode(const std::string &body, SyncState &m);
 
 }} // namespace sup::wire

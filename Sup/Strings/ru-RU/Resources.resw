@@ -6087,4 +6087,13 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupCallMsgFailed" xml:space="preserve">
     <value>Сорвавшийся {0} в {1}</value>
   </data>
+  <data name="SupStatusSyncingContacts" xml:space="preserve">
+    <value>синхронизация контактов…</value>
+  </data>
+  <data name="SupStatusSyncingStatuses" xml:space="preserve">
+    <value>синхронизация статусов…</value>
+  </data>
+  <data name="SupStatusSyncingMessages" xml:space="preserve">
+    <value>синхронизация сообщений…</value>
+  </data>
 </root>

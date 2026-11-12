@@ -23,6 +23,8 @@
 //   what it draws leaves as TileState, the last one again after a Hello (the
 //   app puts it on the tile, and one that starts late must not wait for the
 //   next message).
+// - The phone's history after a sign-in (SyncState): each chunk's part and the
+//   messages' progress, then done; the last one again after a Hello.
 // - 1:1 calls (call/calls.h, voip spec §3): the call frames go to Calls, whose
 //   snapshots leave as CallState (also to a UI that says Hello late); a call's
 //   media skips the dispatcher both ways (postMedia, CoreConfig::media).
@@ -162,6 +164,7 @@ private:
     std::unique_ptr<session::Session> session_;
     std::unique_ptr<tile::Tiles> tiles_;
     std::string lastTile_;  // dispatch thread: the last TileState frame
+    wire::SyncState sync_;  // dispatch thread: the history so far
 
     // Started on the dispatch thread; stop() joins it after the dispatcher, so
     // no frame can start another while it is joined.

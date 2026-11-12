@@ -6051,4 +6051,13 @@ Get it for free at {0}</value>
   <data name="SupCallMsgFailed" xml:space="preserve">
     <value>Failed {0} at {1}</value>
   </data>
+  <data name="SupStatusSyncingContacts" xml:space="preserve">
+    <value>syncing contacts…</value>
+  </data>
+  <data name="SupStatusSyncingStatuses" xml:space="preserve">
+    <value>syncing statuses…</value>
+  </data>
+  <data name="SupStatusSyncingMessages" xml:space="preserve">
+    <value>syncing messages…</value>
+  </data>
 </root>

@@ -6091,4 +6091,13 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupCallMsgFailed" xml:space="preserve">
     <value>Başarısız {0}, {1}</value>
   </data>
+  <data name="SupStatusSyncingContacts" xml:space="preserve">
+    <value>kişiler eşitleniyor…</value>
+  </data>
+  <data name="SupStatusSyncingStatuses" xml:space="preserve">
+    <value>durumlar eşitleniyor…</value>
+  </data>
+  <data name="SupStatusSyncingMessages" xml:space="preserve">
+    <value>mesajlar eşitleniyor…</value>
+  </data>
 </root>
