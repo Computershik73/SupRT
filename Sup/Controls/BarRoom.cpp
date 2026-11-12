@@ -61,12 +61,12 @@ namespace
 		return bar != nullptr && bar->Visibility == Visibility::Visible;
 	}
 
-	void Arrange(Page^ page, bool fullScreen)
+	void Arrange(Page^ page, bool ownTop)
 	{
 		Learn();
 		Sup::Services::Settings &settings = Sup::Services::AppHost::Current().Settings();
 		double top = 0, bottom = 0;
-		if (!fullScreen)
+		if (!ownTop)
 		{
 			top = settings.StatusBarHeight() > 0 ? settings.StatusBarHeight() : (std::max)(0.0, VisibleTop());
 		}
@@ -94,7 +94,7 @@ namespace
 	}
 }
 
-void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> fullScreen)
+void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> ownTop)
 {
 	ApplicationView^ view = ApplicationView::GetForCurrentView();
 	view->SetDesiredBoundsMode(ApplicationViewBoundsMode::UseCoreWindow);
@@ -102,11 +102,11 @@ void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> fullScreen)
 	{
 		Learn();
 	});
-	frame->Navigated += ref new NavigatedEventHandler([fullScreen](Object^, NavigationEventArgs^ e)
+	frame->Navigated += ref new NavigatedEventHandler([ownTop](Object^, NavigationEventArgs^ e)
 	{
 		if (auto page = dynamic_cast<Page^>(e->Content))
 		{
-			Arrange(page, fullScreen && fullScreen(page));
+			Arrange(page, ownTop && ownTop(page));
 		}
 	});
 }

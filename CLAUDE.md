@@ -79,7 +79,8 @@ Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveT
 not post tiles yet (its probe P1 comes first). `Pages/AboutPage` (the main menu's "about"): the
 wizard's living background opened as a circle over a picture of the main page and closed onto it.
 Pages never move as bars come and go: the window is laid out whole (`UseCoreWindow`) and
-`Controls/BarRoom` gives each page, at navigation, a top margin of the status bar (not the wizard)
+`Controls/BarRoom` gives each page, at navigation, a top margin of the status bar (not the wizard,
+nor the main page: the phone's Pivot keeps that room itself)
 and a bottom one of its app bar, the heights learnt from the visible bounds (Settings
 `ui.statusheight`, `ui.barheight`).
 

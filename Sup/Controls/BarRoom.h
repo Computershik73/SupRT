@@ -12,9 +12,13 @@
 //
 // So the window is laid out whole, always (ApplicationViewBoundsMode::
 // UseCoreWindow): the frame never changes. Every page keeps its own room - a
-// top margin of the status bar's height (none for a page that hides the status
-// bar: fullScreen), a bottom margin of its app bar's height while it shows one
-// - set as it arrives, before its first layout. The bars lie over the margins.
+// top margin of the status bar's height, a bottom margin of its app bar's
+// height while it shows one - set as it arrives, before its first layout. The
+// bars lie over the margins. Not the top for a page that sees to it itself
+// (ownTop): one that hides the status bar, and one whose top is the phone's
+// Pivot - which in this mode keeps the status bar's room by itself (the main
+// page stood a status bar lower with both, while the chat page's title stood
+// where it should).
 //
 // The heights are the phone's, learnt from the visible bounds whenever they
 // change (the status bar or an app bar shows) and kept in the settings; until
@@ -35,9 +39,10 @@ namespace Sup
 		class BarRoom
 		{
 		public:
-			// Every page the frame shows from now on; fullScreen: the pages that hide the status bar.
+			// Every page the frame shows from now on; ownTop: the pages that see to
+			// the status bar's room themselves.
 			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame,
-				std::function<bool(Windows::UI::Xaml::Controls::Page^)> fullScreen);
+				std::function<bool(Windows::UI::Xaml::Controls::Page^)> ownTop);
 			// The bottom room this page keeps for its bar (0: none).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
 		};

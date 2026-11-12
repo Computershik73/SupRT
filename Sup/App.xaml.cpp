@@ -186,9 +186,12 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 
 	rootFrame = ref new Frame();
-	// Pages keep their place as app bars and the status bar come and go; the
-	// wizard hides the status bar.
-	Controls::BarRoom::Watch(rootFrame, [](Page^ page) { return dynamic_cast<Pages::SetupPage^>(page) != nullptr; });
+	// Pages keep their place as app bars and the status bar come and go. The
+	// wizard hides the status bar; the main page's Pivot keeps its room itself.
+	Controls::BarRoom::Watch(rootFrame, [](Page^ page)
+	{
+		return dynamic_cast<Pages::SetupPage^>(page) != nullptr || dynamic_cast<Pages::MainPage^>(page) != nullptr;
+	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch();
 	rootFrame->CacheSize = 1;
@@ -367,6 +370,7 @@ void App::ShowMain(bool fromSetup)
 namespace
 {
 	Windows::UI::Xaml::Media::ImageSource^ g_backdrop;  // Seamless' picture until taken; UI thread
+	double g_backdropTop = 0;  // where that page stood, from the window's top
 	bool g_shooting = false;  // Seamless is taking its picture: a second step waits its turn (none)
 }
 
@@ -390,6 +394,7 @@ void App::Seamless(std::function<void()> navigate)
 		return;
 	}
 	auto shot = ref new Windows::UI::Xaml::Media::Imaging::RenderTargetBitmap();
+	g_backdropTop = old->TransformToVisual(nullptr)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
 	g_shooting = true;
 	create_task(shot->RenderAsync(old)).then([frame, back, navigate, shot](task<void> t)
 	{
@@ -405,6 +410,11 @@ void App::Seamless(std::function<void()> navigate)
 		}
 		Quietly(frame, back, navigate);
 	}, task_continuation_context::use_current());
+}
+
+double App::BackdropTop()
+{
+	return g_backdropTop;
 }
 
 Windows::UI::Xaml::Media::ImageSource^ App::TakeBackdrop()
