@@ -26,6 +26,8 @@ AppPackages/
 BundleArtifacts/
 *.appx
 *.appxupload
+# The package's signing key (Sup.vcxproj): a private key, never in git
+/Sup/Sup_SigningKey.*
 
 # Core build output (and the Makefile project's per-configuration folders)
 /SupCore/out/
