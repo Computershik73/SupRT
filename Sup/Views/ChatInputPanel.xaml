@@ -78,17 +78,19 @@
                  the phone's chrome, Segoe UI Symbol's lock and up arrow (the app
                  bar's own glyphs), the arrow bobbing. It follows the finger up
                  to the lock, the arrow fading; locked, it turns the accent and
-                 stays, the lock alone: the recording goes on by itself. -->
-            <Grid x:Name="LockHint" Width="38.4" Height="76.8" Margin="9.6,0,0,12" VerticalAlignment="Center"
+                 stays, the lock alone: the recording goes on by itself. As narrow as
+                 the microphone's glyph and centred on it (the microphone's 38.4 box
+                 made a fat block). -->
+            <Grid x:Name="LockHint" Width="22.4" Height="62.4" Margin="17.6,0,0,12" VerticalAlignment="Center"
                   Background="{ThemeResource PhoneChromeBrush}" Visibility="Collapsed" IsHitTestVisible="False">
                 <Grid.RenderTransform>
-                    <TranslateTransform x:Name="LockMove" Y="-62"/>
+                    <TranslateTransform x:Name="LockMove" Y="-55"/>
                 </Grid.RenderTransform>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,9.6,0,0">
-                    <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="17.6" HorizontalAlignment="Center"
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
+                    <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="12.8" HorizontalAlignment="Center"
                                Foreground="White"/>
-                    <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="14.4"
-                               HorizontalAlignment="Center" Margin="0,9.6,0,0" Foreground="White">
+                    <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="11.2"
+                               HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="White">
                         <TextBlock.RenderTransform>
                             <TranslateTransform x:Name="ChevronMove"/>
                         </TextBlock.RenderTransform>

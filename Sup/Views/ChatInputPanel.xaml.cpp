@@ -201,7 +201,7 @@ void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 		}
 		// The tile follows the finger up to the lock, the arrow fading.
 		const double up = dy < 0 ? (std::min)(-dy, kLock) : 0;
-		LockMove->Y = -62 - up;
+		LockMove->Y = -55 - up;
 		Chevron->Opacity = 1.0 - up / kLock;
 	}
 	if (dx > kSlideCancel)
@@ -228,7 +228,7 @@ void ChatInputPanel::Lock()
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	// Locked, and it shows: the tile at its place, the accent, the lock alone.
-	LockMove->Y = -62;
+	LockMove->Y = -55;
 	Chevron->Opacity = 0;
 	LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 		Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
@@ -469,7 +469,7 @@ void ChatInputPanel::ShowRecording(bool on)
 		LockHint->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 			Application::Current->Resources->Lookup(L"PhoneChromeBrush"));
-		LockMove->Y = -62;
+		LockMove->Y = -55;
 		Chevron->Opacity = 1;
 		if (_bob == nullptr)
 		{
