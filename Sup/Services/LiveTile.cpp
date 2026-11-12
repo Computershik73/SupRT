@@ -76,12 +76,11 @@ void LiveTile::Show(const sup::wire::TileState &state)
 	try
 	{
 		TileUpdater^ tile = TileUpdateManager::CreateTileUpdaterForApplication();
-		BadgeUpdater^ badge = BadgeUpdateManager::CreateBadgeUpdaterForApplication();
+		BadgeUpdateManager::CreateBadgeUpdaterForApplication()->Clear();  // one an older build left
 		tile->EnableNotificationQueue(true);
 		tile->Clear();
 		if (state.chats.empty())
 		{
-			badge->Clear();
 			return;
 		}
 		const std::wstring medium = Src(_localFolder, state.mediumTile), little = Src(_localFolder, state.smallTile);
@@ -90,12 +89,11 @@ void LiveTile::Show(const sup::wire::TileState &state)
 			std::wstring xml = L"<tile><visual version=\"2\">"
 				L"<binding template=\"TileSquare71x71Image\" branding=\"none\"><image id=\"1\" src=\"" + little + L"\"/></binding>"
 				L"<binding template=\"TileSquare150x150Image\" branding=\"name\"><image id=\"1\" src=\"" + medium + L"\"/></binding>"
-				L"<binding template=\"TileWide310x150Image\" branding=\"none\"><image id=\"1\" src=\"" +
+				L"<binding template=\"TileWide310x150Image\" branding=\"name\"><image id=\"1\" src=\"" +
 				Src(_localFolder, state.wide[i]) + L"\"/></binding>"
 				L"</visual></tile>";
 			tile->Update(ref new TileNotification(Xml(xml)));
 		}
-		badge->Update(ref new BadgeNotification(Xml(L"<badge value=\"" + std::to_wstring(state.unread) + L"\"/>")));
 		Note(std::to_string(state.wide.size()) + " cards put on the tile");
 	}
 	catch (Exception^ e)
