@@ -20,6 +20,7 @@
 #include "Platform\AppContainer.h"
 #include "Platform\Proximity.h"
 #include "Services\CallAudio.h"
+#include "Services\LiveTile.h"
 
 using Sup::Services::CallAudio;
 
@@ -340,7 +341,8 @@ void Sup::Services::RunAppSelfTest(std::function<void(const std::string &report)
 			Guarded("proximity", &CheckProximity) +
 			audio +
 			Guarded("telnet", &CheckTelnet) +
-			CallAudio::RecentLog();
+			CallAudio::RecentLog() +
+			LiveTile::Report();
 	}).then([done](task<std::string> checks)
 	{
 		std::string report;

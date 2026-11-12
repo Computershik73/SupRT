@@ -19,6 +19,8 @@
 //   telnet        plain Winsock connects to :23 on 127.0.0.1 and each of the
 //                 phone's IPv4 addresses: which of them the sandbox lets
 //                 through to CMD Injector (background setup §9.2)
+//   tile          the live tile: TileState frames seen, the last one and how
+//                 putting it on the tile went (Services/LiveTile)
 //   call-log      what CallAudio logged since the app started: the phone has
 //                 no debugger to read it, and redeploying to attach one
 //                 would drop the reserved capabilities

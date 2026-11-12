@@ -13,8 +13,11 @@
 //   LockScreen); the tiles carry their own drawn one.
 // - With the app gone and no background core the tile keeps its last state
 //   (the person's choice, design §3.5); the next start catches up.
+// - What happens is said (OutputDebugString, and Report for the self-test):
+//   the first try on the phone showed nothing on the tile and nothing in any
+//   log - a failure here was swallowed.
 //
-// UI thread only.
+// UI thread only, but Report (any thread).
 //
 
 #pragma once
@@ -32,6 +35,8 @@ namespace Sup
 		public:
 			LiveTile(ControlClient &client, const std::string &localFolder);
 			void Start();
+			// The self-test's "tile" line: the frames seen, the last one, how it went.
+			static std::string Report();
 
 		private:
 			LiveTile(const LiveTile &);

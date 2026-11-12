@@ -5,6 +5,8 @@
 #include "pch.h"
 #include "Services\LiveTile.h"
 
+#include <mutex>
+
 #include "Data\rows.h"
 #include "Data\utf.h"
 
@@ -16,6 +18,17 @@ using namespace Windows::UI::Notifications;
 
 namespace
 {
+	std::mutex g_lock;
+	unsigned g_frames = 0;
+	std::string g_last = "no TileState from the core yet";
+
+	void Note(const std::string &line)
+	{
+		OutputDebugStringA(("LiveTile: " + line + "\n").c_str());
+		std::lock_guard<std::mutex> hold(g_lock);
+		g_last = line;
+	}
+
 	// ms-appdata URIs are percent-encoded (localFileUri); '&' still has to be escaped in XML.
 	std::wstring Src(const std::string &localFolder, const std::string &path)
 	{
@@ -46,8 +59,20 @@ void LiveTile::Start()
 	_client.SubscribeTile([this](const sup::wire::TileState &state) { Show(state); });
 }
 
+std::string LiveTile::Report()
+{
+	std::lock_guard<std::mutex> hold(g_lock);
+	return "tile " + std::string(g_frames > 0 ? "ok " : "FAIL ") + std::to_string(g_frames) + " frames; " + g_last + "\n";
+}
+
 void LiveTile::Show(const sup::wire::TileState &state)
 {
+	{
+		std::lock_guard<std::mutex> hold(g_lock);
+		++g_frames;
+	}
+	Note(std::to_string(state.chats.size()) + " chats, " + std::to_string(state.unread) + " unread, medium " +
+		sup::data::utf8(Src(_localFolder, state.mediumTile)) + " (" + state.mediumTile + ")");
 	try
 	{
 		TileUpdater^ tile = TileUpdateManager::CreateTileUpdaterForApplication();
@@ -71,9 +96,13 @@ void LiveTile::Show(const sup::wire::TileState &state)
 			tile->Update(ref new TileNotification(Xml(xml)));
 		}
 		badge->Update(ref new BadgeNotification(Xml(L"<badge value=\"" + std::to_wstring(state.unread) + L"\"/>")));
+		Note(std::to_string(state.wide.size()) + " cards put on the tile");
 	}
-	catch (Exception^)
+	catch (Exception^ e)
 	{
 		// A tile that cannot be updated keeps what it shows; the next state tries again.
+		char hr[16];
+		sprintf_s(hr, "0x%08X", static_cast<unsigned>(e->HResult));
+		Note(std::string("failed ") + hr + " " + sup::data::utf8(std::wstring(e->Message->Data())));
 	}
 }
