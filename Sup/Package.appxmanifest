@@ -35,6 +35,7 @@
             BackgroundColor="transparent"
             ToastCapable="true">
             <m3:DefaultTile Wide310x150Logo="Assets\WideLogo.png" Square71x71Logo="Assets\Square71x71Logo.png"/>
+            <m3:LockScreen Notification="badge" BadgeLogo="Assets\BadgeLogo.png"/>
             <m3:SplashScreen Image="Assets\SplashScreen.png"/>
         </m3:VisualElements>
     </Application>

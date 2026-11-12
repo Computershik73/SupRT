@@ -106,7 +106,11 @@ tests/build.cmd
   `tools/test_patch_emoji_font.py`. `tools/gen-emoji-tables.py` writes
   `Sup/Data/emojitables.inc` (UTS #51 ranges for `Data/emoji`) from Unicode 15.0's
   `emoji-data.txt`, downloaded outside the repo (its URL is in the script); tests:
-  `python -I tools/test_gen_emoji_tables.py`.
+  `python -I tools/test_gen_emoji_tables.py`. `tools/make-icons.py` draws Sup's icon (design
+  `2026-11-12-icon-and-live-tiles-design.md` §2) into every logo of the manifest
+  (`Sup/Assets/*Logo*`, `SplashScreen`, scales 100/140/240) and `SupCore/tile/glyphs.inc` from
+  Segoe WP's outlines with MSYS2's `rsvg-convert`; `python -E`, tests
+  `python -E tools/test_make_icons.py`.
 - A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
   the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
   SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);
