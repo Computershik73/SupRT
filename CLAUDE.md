@@ -128,6 +128,9 @@ tests/build.cmd
   Injector's telnet, for experiments (SecurityManager and the AppModel repository must agree, or
   Sup dies at launch with CO_E_WRONG_SERVER_IDENTITY; its docstring has them). Settings' Self-test shows `voip-cap`, `call-ui`, the call's streams and the last
   `CallAudio` lines. Tests: `python -I tools/test_phone_cap.py`.
+- The appx (and bundle) is signed at packaging with `Sup/Sup_SigningKey.pfx` - a password-less
+  self-signed `CN=yarch` (the manifest's Publisher), kept out of git with its `.cer`; without it
+  the package stays unsigned. `-p:SupSigningKey=<pfx>` takes another key.
 - `SupCore.vcxproj` is a desktop Makefile project: it has only `Win32`, so the phone platform is
   in its configuration name (`Debug-ARM`, `Debug-x86`, ...), mapped by `Sup.sln`. It lists every source of
   the core (plus the `Shared/` files it compiles and the build scripts) by folder in
