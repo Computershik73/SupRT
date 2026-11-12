@@ -13,72 +13,100 @@ using namespace Windows::Foundation;
 using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
-using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	// A bar's height is a few dozen DIPs; anything else is a keyboard or no bar.
-	bool Plausible(double h)
+	// The status bar and an app bar are a few dozen DIPs; anything else is none
+	// (0) or a keyboard.
+	bool StatusLike(double h)
+	{
+		return h > 10 && h < 60;
+	}
+
+	bool BarLike(double h)
 	{
 		return h > 20 && h < 120;
 	}
 
-	double OpaqueBarHeight()
+	double VisibleTop()
+	{
+		return ApplicationView::GetForCurrentView()->VisibleBounds.Y - Window::Current->Bounds.Y;
+	}
+
+	double VisibleBottom()
 	{
 		const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
 		return (window.Y + window.Height) - (visible.Y + visible.Height);
 	}
 
-	// The first page with a bar: its opaque bar measured once the phone has
-	// taken its room (at Loaded or a little later: VisibleBoundsChanged).
-	void Measure(Page^ page)
+	// What the visible bounds say now, kept.
+	void Learn()
 	{
-		auto token = std::make_shared<EventRegistrationToken>();
-		auto view = ApplicationView::GetForCurrentView();
-		auto take = [view, token]()
+		Sup::Services::Settings &settings = Sup::Services::AppHost::Current().Settings();
+		const double top = VisibleTop(), bottom = VisibleBottom();
+		if (StatusLike(top) && top != settings.StatusBarHeight())
 		{
-			const double h = OpaqueBarHeight();
-			if (!Plausible(h) || Sup::Services::AppHost::Current().Settings().BarHeight() > 0)
-			{
-				return;
-			}
-			Sup::Services::AppHost::Current().Settings().SetBarHeight(h);
-			view->VisibleBoundsChanged -= *token;
-		};
-		*token = view->VisibleBoundsChanged += ref new TypedEventHandler<ApplicationView^, Object^>(
-			[take](ApplicationView^, Object^) { take(); });
-		page->Loaded += ref new RoutedEventHandler([take](Object^, RoutedEventArgs^) { take(); });
+			settings.SetStatusBarHeight(top);
+		}
+		if (BarLike(bottom) && bottom != settings.BarHeight())
+		{
+			settings.SetBarHeight(bottom);
+		}
 	}
 
-	void Arrange(Page^ page)
+	bool ShowsBar(Page^ page)
 	{
 		auto bar = dynamic_cast<CommandBar^>(page->BottomAppBar);
-		const double height = Sup::Services::AppHost::Current().Settings().BarHeight();
-		if (bar == nullptr)
+		return bar != nullptr && bar->Visibility == Visibility::Visible;
+	}
+
+	void Arrange(Page^ page, bool fullScreen)
+	{
+		Learn();
+		Sup::Services::Settings &settings = Sup::Services::AppHost::Current().Settings();
+		double top = 0, bottom = 0;
+		if (!fullScreen)
 		{
-			page->Margin = Thickness(0);
-			return;
+			top = settings.StatusBarHeight() > 0 ? settings.StatusBarHeight() : (std::max)(0.0, VisibleTop());
 		}
-		if (height <= 0)
+		if (ShowsBar(page))
 		{
-			Measure(page);  // opaque this once: the phone makes the room
-			return;
+			bottom = settings.BarHeight();
+			if (bottom <= 0)
+			{
+				// Not known yet (the first page with a bar ever): from the visible
+				// bounds once its bar shows.
+				WeakReference weak(page);
+				page->Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+				{
+					Learn();
+					Page^ p = weak.Resolve<Page>();
+					const double h = Sup::Services::AppHost::Current().Settings().BarHeight();
+					if (p != nullptr && h > 0 && p->Margin.Bottom == 0)
+					{
+						p->Margin = Thickness(0, p->Margin.Top, 0, h);
+					}
+				});
+			}
 		}
-		Windows::UI::Color chrome = safe_cast<SolidColorBrush^>(Application::Current->Resources->Lookup(L"PhoneChromeBrush"))->Color;
-		chrome.A = 254;
-		bar->Background = ref new SolidColorBrush(chrome);
-		page->Margin = Thickness(0, 0, 0, bar->Visibility == Visibility::Visible ? height : 0);
+		page->Margin = Thickness(0, top, 0, bottom);
 	}
 }
 
-void BarRoom::Watch(Frame^ frame)
+void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> fullScreen)
 {
-	frame->Navigated += ref new NavigatedEventHandler([](Object^, NavigationEventArgs^ e)
+	ApplicationView^ view = ApplicationView::GetForCurrentView();
+	view->SetDesiredBoundsMode(ApplicationViewBoundsMode::UseCoreWindow);
+	view->VisibleBoundsChanged += ref new TypedEventHandler<ApplicationView^, Object^>([](ApplicationView^, Object^)
+	{
+		Learn();
+	});
+	frame->Navigated += ref new NavigatedEventHandler([fullScreen](Object^, NavigationEventArgs^ e)
 	{
 		if (auto page = dynamic_cast<Page^>(e->Content))
 		{
-			Arrange(page);
+			Arrange(page, fullScreen && fullScreen(page));
 		}
 	});
 }

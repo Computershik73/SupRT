@@ -1,26 +1,32 @@
 //
 // BarRoom.h
-// Keeps every page where it stays as app bars come and go between pages.
+// Keeps every page where it stays as app bars and the status bar come and go.
 //
-// The phone draws a page's CommandBar itself, and while the bar is opaque it
-// takes the bar's height off the window: going from a page with a bar to one
-// without (or back), the new page was laid out in the old room first and then
-// jumped when the bar went or came. A bar that is not quite opaque (alpha 254
-// of the chrome colour: no eye sees it) lies over the page instead, and the
-// window never changes - so the room for the bar is the page's own: a bottom
-// margin of the bar's height, set as the page arrives, before its first layout.
+// The phone lays the frame out in the "visible bounds": below the status bar
+// and above an opaque app bar. A page with a bar and one without had frames of
+// different heights, so a page arriving was laid out in the old room and jumped
+// when the bar went or came. Made a hair translucent, a bar did not resize the
+// frame - but then the phone laid the frame over the whole window, the status
+// bar's strip too (Lumia 930, W10M: frame 0,0 415x738, visible from y 25.8):
+// the page moved up and down by that strip between pages with and without a bar.
 //
-// The bar's height is the phone's: measured once (window bottom less the
-// visible bounds' while an opaque bar shows, the first time a page with a bar
-// comes - that page still gets the phone's way) and kept in the settings.
+// So the window is laid out whole, always (ApplicationViewBoundsMode::
+// UseCoreWindow): the frame never changes. Every page keeps its own room - a
+// top margin of the status bar's height (none for a page that hides the status
+// bar: fullScreen), a bottom margin of its app bar's height while it shows one
+// - set as it arrives, before its first layout. The bars lie over the margins.
 //
-// A bar shown or hidden on a page that stays (ChatInfoPage's) lies over the
-// page and leaves its margin as it was: the page does not move.
+// The heights are the phone's, learnt from the visible bounds whenever they
+// change (the status bar or an app bar shows) and kept in the settings; until
+// they are known, the visible bounds of the moment. A bar shown or hidden on a
+// page that stays (ChatInfoPage's) lies over the page: the page does not move.
 //
 // UI thread only.
 //
 
 #pragma once
+
+#include <functional>
 
 namespace Sup
 {
@@ -29,8 +35,9 @@ namespace Sup
 		class BarRoom
 		{
 		public:
-			// Every page the frame shows from now on.
-			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame);
+			// Every page the frame shows from now on; fullScreen: the pages that hide the status bar.
+			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame,
+				std::function<bool(Windows::UI::Xaml::Controls::Page^)> fullScreen);
 			// The bottom room this page keeps for its bar (0: none).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
 		};

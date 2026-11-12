@@ -22,6 +22,7 @@ namespace
 	const wchar_t *const kBackground = L"daemon.background";
 	const wchar_t *const kCallsSeen = L"calls.seen";
 	const wchar_t *const kBarHeight = L"ui.barheight";
+	const wchar_t *const kStatusHeight = L"ui.statusheight";
 	const wchar_t *const kRecentEmoji = L"emoji.recent";
 
 	bool Flag(Windows::Foundation::Collections::IPropertySet^ values, const wchar_t *key)
@@ -139,6 +140,17 @@ double Settings::BarHeight() const
 void Settings::SetBarHeight(double dip)
 {
 	_values->Insert(ref new String(kBarHeight), PropertyValue::CreateDouble(dip));
+}
+
+double Settings::StatusBarHeight() const
+{
+	String^ k = ref new String(kStatusHeight);
+	return _values->HasKey(k) ? safe_cast<double>(_values->Lookup(k)) : 0;
+}
+
+void Settings::SetStatusBarHeight(double dip)
+{
+	_values->Insert(ref new String(kStatusHeight), PropertyValue::CreateDouble(dip));
 }
 
 bool Settings::SetupDone() const
