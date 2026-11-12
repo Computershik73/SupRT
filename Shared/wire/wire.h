@@ -99,6 +99,9 @@ enum class Type : uint16_t {
     SendContact,
     // Our text status to our contacts (protocol 16), UI -> core.
     PostStatus,
+    // The live tile (protocol 17, design 2026-11-12 §3), core -> UI: what to
+    // put on it, drawn already.
+    TileState,
 };
 
 struct Error : std::runtime_error {

@@ -47,7 +47,7 @@ class MarkTest(unittest.TestCase):
 
     def test_inc_is_closed_contours(self):
         inc = [l for l in self.m.glyphs_inc().splitlines() if l.startswith("{")]
-        self.assertTrue(inc[0].startswith("{'M', 12f, 16f"))
+        self.assertTrue(inc[0].startswith("{'M', 12.0f, 16.0f"))
         self.assertEqual(sum(1 for l in inc if l.startswith("{'M'")), sum(1 for l in inc if l.startswith("{'Z'")))
         self.assertGreater(sum(1 for l in inc if l.startswith("{'Q'")), 4)
 

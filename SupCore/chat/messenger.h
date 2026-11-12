@@ -92,6 +92,10 @@ public:
     void downloadMedia(int64_t msgId);          // media lane -> ~/MyDocs/Sup; state + progress follow
     void thumbnail(int64_t msgId);              // thumbs lane -> hooks.thumb (embedded preview; none: downloads photos)
     void fetchAvatar(const std::string &jid);   // bulk lane -> ~/.sup/avatars (64x64), once per session
+    // SupRT: the live tile's picture of a chat (tile/tiles.h), 192x192 from the
+    // full one into `path`; `done` once it is there. Once per path a session;
+    // offline it is not asked (the next refresh asks again).
+    void fetchLargeAvatar(const std::string &jid, const std::string &path, std::function<void()> done);
     // Avatars lane -> hooks.profile: at once with the kept picture, then the
     // fresh full-size one (~/.sup/avatars/full) and the about text / description.
     void fetchProfile(const std::string &jid);
@@ -145,6 +149,7 @@ private:
     std::set<int64_t> inFlight_;         // being downloaded now
     std::set<std::string> mediaSending_; // uploads in progress or done this session (wa ids)
     std::set<std::string> avatarAsked_;  // avatars lane only: this session
+    std::set<std::string> largeAsked_;   // avatars lane only: the tile's pictures asked this session
     std::string ownName_;                 // avatars lane only: our name as last set here (creds lag behind)
     std::set<std::string> avatarWaiting_;  // avatars lane only: asked while offline, fetched on open
     std::atomic<bool> stopping_{false};

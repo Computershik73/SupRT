@@ -136,6 +136,9 @@ add_library(supcore STATIC
   chat/voicenote.cpp
   chat/sticker.cpp
   notify/alerts.cpp
+  tile/render.cpp
+  tile/tilestate.cpp
+  tile/tiles.cpp
   ops/lane.cpp
   ingest/ingest.cpp
   session/heartbeat.cpp
@@ -157,6 +160,10 @@ target_include_directories(supcore PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/common ${C
 target_compile_definitions(supcore PUBLIC SUP_CORE_BUILD)
 target_compile_options(supcore PRIVATE -Wall -Wextra)
 target_link_libraries(supcore PUBLIC baileys::baileys-cpp sqlite3 PRIVATE opus webpdemux webp stb)  # chat/voicenote, chat/sticker
+# tile/render: Direct2D, DirectWrite, WIC (the phone's own, first on the line:
+# phone_link); WhatsApp's chat-list icons compiled in by #embed.
+target_link_libraries(supcore PRIVATE d2d1 dwrite windowscodecs ole32 uuid)
+set_source_files_properties(tile/render.cpp PROPERTIES COMPILE_OPTIONS "--embed-dir=${SUP_ROOT}/Sup/Assets/Wa;-Wno-c23-extensions")
 
 # ---- SupCore.dll
 add_library(SupCore SHARED api.cpp)

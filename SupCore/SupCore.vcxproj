@@ -76,6 +76,9 @@
     <ClCompile Include="host\selftest_net.cpp" />
     <ClCompile Include="ingest\ingest.cpp" />
     <ClCompile Include="notify\alerts.cpp" />
+    <ClCompile Include="tile\render.cpp" />
+    <ClCompile Include="tile\tilestate.cpp" />
+    <ClCompile Include="tile\tiles.cpp" />
     <ClCompile Include="ops\lane.cpp" />
     <ClCompile Include="session\heartbeat.cpp" />
     <ClCompile Include="session\policy.cpp" />
@@ -106,6 +109,10 @@
     <ClInclude Include="host\selftest.h" />
     <ClInclude Include="ingest\ingest.h" />
     <ClInclude Include="notify\alerts.h" />
+    <ClInclude Include="tile\render.h" />
+    <ClInclude Include="tile\tilestate.h" />
+    <ClInclude Include="tile\tiles.h" />
+    <ClInclude Include="tile\glyphs.inc" />
     <ClInclude Include="ops\lane.h" />
     <ClInclude Include="session\heartbeat.h" />
     <ClInclude Include="session\policy.h" />

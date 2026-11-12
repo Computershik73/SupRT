@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(16));
+    EXPECT_EQ(kProtocolVersion, uint32_t(17));
 }
 
 // Protocol v11: a reply names its quoted message.
@@ -430,6 +430,25 @@ TEST(Wire, PostStatusRoundTrip)
     PostStatus back;
     decode(onlyFrame(encode(3, m)).body, back);
     EXPECT_EQ(back.text, "busy");
+}
+
+TEST(Wire, TileStateRoundTrip)
+{
+    TileState m;
+    m.unread = 12;
+    m.mediumTile = "C:\\d\\tiles\\m-5.png";
+    m.smallTile = "C:\\d\\tiles\\s-5.png";
+    m.chats = {"a@s.whatsapp.net", "1-2@g.us"};
+    m.wide = {"C:\\d\\tiles\\w-5-0.png", "C:\\d\\tiles\\w-5-1.png"};
+    Frame f = onlyFrame(encode(0, m));
+    EXPECT_EQ(f.type, Type::TileState);
+    TileState back;
+    decode(f.body, back);
+    EXPECT_EQ(back.unread, 12);
+    EXPECT_EQ(back.mediumTile, m.mediumTile);
+    EXPECT_EQ(back.smallTile, m.smallTile);
+    EXPECT_EQ(back.chats, m.chats);
+    EXPECT_EQ(back.wide, m.wide);
 }
 
 TEST(Wire, StartCallRoundTrip)

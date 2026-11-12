@@ -1005,6 +1005,36 @@ void Messenger::fetchAvatar(const std::string &jid)
     });
 }
 
+void Messenger::fetchLargeAvatar(const std::string &jid, const std::string &path, std::function<void()> done)
+{
+    avatars_.post([this, jid, path, done = std::move(done)] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_ || largeAsked_.count(path)) return;
+        largeAsked_.insert(path);
+        std::optional<std::string> url;
+        try {
+            url = sock->profilePictureUrl(jid, "image", std::chrono::milliseconds(10000));
+        } catch (const std::exception &e) {
+            SUP_LOG("wa") << "no large picture for" << jid.c_str() << e.what();
+        }
+        if (!url) return;
+        const wa::utils::HttpResult r = wa::utils::httpRequest("GET", *url, std::string(), sock->httpOptions());
+        if (r.status != 200 || r.body.empty()) {
+            largeAsked_.erase(path);  // try again later
+            return;
+        }
+        try {
+            // The tile's 156 px at scale 240, a little over. Named after the 64x64
+            // file: a new picture of the jid is a new name, and fetchAvatar's
+            // clean-up takes the old one with it.
+            const wa::Bytes large = wa::utils::generateProfilePicture(wa::Bytes(r.body.begin(), r.body.end()), 192, 192);
+            if (writeFile(path, reinterpret_cast<const char *>(large.data()), large.size()) && done) done();
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "large picture" << jid.c_str() << e.what();
+        }
+    });
+}
+
 void Messenger::fetchProfile(const std::string &jid)
 {
     avatars_.post([this, jid] {

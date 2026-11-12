@@ -71,6 +71,12 @@ V4 (in part): the calls tab of the Metro main page
 (`Views/CallHistoryList`, `ViewModels/CallLogModel`, `Data/calllog`, `readCalls`) and the
 missed calls in its title; still to come: the contact's call log (after U4), the banner, missed
 calls in the chat, deleting the log (needs a core command).
+Icon and live tiles (design `2026-11-12-icon-and-live-tiles-design.md`): Sup's own icon in every
+logo (`tools/make-icons.py`); the core reads what the tile shows (`SupCore/tile/tilestate`), draws
+it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`tile/render`), and
+sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flush and again after
+Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
+not post tiles yet (its probe P1 comes first); checks on the phone are to come.
 
 ## Build
 

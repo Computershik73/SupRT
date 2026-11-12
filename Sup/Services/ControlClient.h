@@ -16,7 +16,8 @@
 // our own profile's (ProfilePage): UpdateProfile; the groups' (protocol 16):
 // CreateGroup, GroupAction, SendLocation, SendContact, PostStatus;
 // the calls' (voip plans V2, V3): StartCall, AcceptCall, RejectCall, EndCall,
-// SetCallMuted, SetCallVideo, AnswerVideoUpgrade, SetCallOrientation, with every CallState to its subscribers (CallService). A
+// SetCallMuted, SetCallVideo, AnswerVideoUpgrade, SetCallOrientation, with every CallState to its subscribers (CallService);
+// the live tile's TileState (protocol 17) to LiveTile. A
 // call's media never comes here: it takes the C ABI's media channel
 // (InProcCoreLink::MediaSink), not this UI-thread path.
 // Commands come with their features.
@@ -132,6 +133,8 @@ namespace Sup
 			void SetCallOrientation(const std::string &callId, int quarterTurns);
 			int SubscribeCall(std::function<void(const sup::wire::CallState &)> fn);
 			void UnsubscribeCall(int id);
+			// The core's live tile, drawn (LiveTile; for the life of the app).
+			void SubscribeTile(std::function<void(const sup::wire::TileState &)> fn);
 
 			// A frame whose Reply goes to done (once, on the UI thread). reqId: the
 			// frame's, from NextReqId.
@@ -204,6 +207,7 @@ namespace Sup
 			std::vector<std::pair<int, std::function<void(const sup::wire::Presence &)> > > _presenceSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::Profile &)> > > _profileSubscribers;
 			std::vector<std::pair<int, std::function<void(const sup::wire::CallState &)> > > _callSubscribers;
+			std::vector<std::pair<int, std::function<void(const sup::wire::TileState &)> > > _tileSubscribers;
 			int _nextSubscription;
 			bool _ready;
 		};

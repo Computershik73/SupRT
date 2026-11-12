@@ -52,6 +52,7 @@ void AppHost::Start(CoreDispatcher^ dispatcher)
 	});
 	host->_reader.start();
 	host->_calls.Start();
+	host->_tile.Start();
 	host->_chats.Start();
 	host->_contacts.Start();
 	host->_callLog.Start();
@@ -89,6 +90,7 @@ AppHost::AppHost(CoreDispatcher^ dispatcher)
 	  _background(_settings.Background()), _switching(false),
 	  _client(_switch),
 	  _calls(_client, _link),
+	  _tile(_client, _localFolder),
 	  _reader(DbPath(), [dispatcher](std::function<void()> fn)
 	  {
 		  // From the Reader's thread: CoreDispatcher is agile.

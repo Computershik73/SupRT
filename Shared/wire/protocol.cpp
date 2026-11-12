@@ -653,4 +653,24 @@ void decode(const std::string &body, PostStatus &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const TileState &m)
+{
+    Writer w(TileState::kType, reqId);
+    w.i64(m.unread).str(m.mediumTile).str(m.smallTile);
+    putList(w, m.chats);
+    putList(w, m.wide);
+    return w.finish();
+}
+
+void decode(const std::string &body, TileState &m)
+{
+    Reader r(body);
+    m.unread = r.i64();
+    m.mediumTile = r.str();
+    m.smallTile = r.str();
+    m.chats = takeList(r);
+    m.wide = takeList(r);
+    done(r);
+}
+
 }} // namespace sup::wire

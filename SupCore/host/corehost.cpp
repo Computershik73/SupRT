@@ -19,6 +19,7 @@
 #include "session/session.h"
 #include "store/schema.h"
 #include "store/writer.h"
+#include "tile/tiles.h"
 
 namespace sup::host {
 
@@ -179,6 +180,21 @@ bool CoreHost::start(std::string *error)
     }
     chat::Messenger *m = messenger_.get();
 
+    tile::Tiles::Hooks tileHooks;
+    tileHooks.emit = [this](wire::TileState s) {  // the tile lane
+        std::string f = wire::encode(0, s);
+        dispatcher_.post([this, f = std::move(f)] {
+            lastTile_ = f;
+            broadcast(f);
+        });
+    };
+    tileHooks.fetchAvatar = [m](const std::string &jid) { m->fetchAvatar(jid); };
+    tileHooks.fetchLarge = [m](const std::string &jid, const std::string &path, std::function<void()> done) {
+        m->fetchLargeAvatar(jid, path, std::move(done));
+    };
+    tiles_.reset(new tile::Tiles(dbPath, paths::dataDir() + "\\tiles", tileHooks));
+    tiles_->refresh();  // what sup.db says now: the tile may be from before
+
     // Calls (voip spec §3.2): snapshots go out like Presence; media goes to the
     // host's callback straight from baileys' media thread, never through here.
     callLane_.reset(new ops::Lane("sup-calls"));
@@ -263,6 +279,7 @@ void CoreHost::stop()
         if (l) l->drop();
     for (ops::Lane *l : {interactive_.get(), bulk_.get(), mediaLane_.get(), thumbs_.get(), avatars_.get(), callLane_.get()})
         if (l) l->stop();
+    tiles_.reset();  // after the avatars lane: its fetches call back into it
     session_.reset();
     calls_.reset();  // after the socket: its call handlers point here
     callLane_.reset();
@@ -313,6 +330,7 @@ void CoreHost::onFrame(const wire::Frame &frame)
         greeted_ = true;
         emit(wire::encode(frame.reqId, wire::Reply()));
         publishState();  // Sup's rule: State right after the handshake
+        if (!lastTile_.empty()) emit(lastTile_);
         // A call that rang before this UI said Hello (voip plan, Review Focus).
         for (const wire::CallState &s : calls_->live()) emit(wire::encode(0, s));
         return;
@@ -598,6 +616,7 @@ void CoreHost::flushChanged()
     c.chats.assign(pendingChats_.begin(), pendingChats_.end());
     pendingChats_.clear();
     broadcast(wire::encode(0, c));
+    if (tiles_) tiles_->refresh();
 }
 
 // The UI in the background: Changed at most every 5 s (its reader would wake

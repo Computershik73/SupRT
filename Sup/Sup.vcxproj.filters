@@ -180,6 +180,7 @@
     <ClInclude Include="Services\MediaActions.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\CallAudio.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\CallService.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\LiveTile.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\Forwarding.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\MediaItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
@@ -478,6 +479,7 @@
     <ClCompile Include="Services\MediaActions.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\CallAudio.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\CallService.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\LiveTile.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\Forwarding.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="ViewModels\MediaItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>

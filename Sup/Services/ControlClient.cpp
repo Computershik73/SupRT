@@ -323,6 +323,11 @@ void ControlClient::UnsubscribeCall(int id)
 	Remove(_callSubscribers, id);
 }
 
+void ControlClient::SubscribeTile(std::function<void(const wire::TileState &)> fn)
+{
+	Add(_tileSubscribers, fn);
+}
+
 void ControlClient::Thumbnail(int64_t msgId)
 {
 	wire::Thumbnail m;
@@ -563,6 +568,16 @@ void ControlClient::OnFrame(const wire::Frame &frame)
 			for (size_t i = 0; i < subscribers.size(); ++i)
 			{
 				subscribers[i].second(call);
+			}
+			break;
+		}
+	case wire::Type::TileState:
+		{
+			wire::TileState tile;
+			wire::decode(frame.body, tile);
+			for (size_t i = 0; i < _tileSubscribers.size(); ++i)
+			{
+				_tileSubscribers[i].second(tile);
 			}
 			break;
 		}

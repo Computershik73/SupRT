@@ -108,6 +108,7 @@ core_test(tst_keystore tst_keystore.cpp)
 core_test(tst_ingest tst_ingest.cpp)
 core_test(tst_session tst_session.cpp)
 core_test(tst_alerts tst_alerts.cpp)
+core_test(tst_tiles tst_tiles.cpp)
 
 # CoreHost through the C ABI: api.cpp compiled in, as SupCore.dll has it.
 core_test(tst_corehost tst_corehost.cpp ${SUP_ROOT}/SupCore/api.cpp)

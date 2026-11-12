@@ -23,6 +23,7 @@
 #include "Services\ControlClient.h"
 #include "Services\Format.h"
 #include "Services\InProcCoreLink.h"
+#include "Services\LiveTile.h"
 #include "Services\Localizer.h"
 #include "Services\NetworkMonitor.h"
 #include "Services\PipeCoreLink.h"
@@ -105,6 +106,7 @@ namespace Sup
 			bool _switching;        // UseBackground is closing one core and opening the other
 			ControlClient _client;  // after _switch: it registers itself as the link's sink
 			CallService _calls;     // after _client and _link: it serves them
+			LiveTile _tile;         // after _client
 			VoicePlayer _voice;
 			sup::data::Reader _reader;
 			ViewModels::ChatListModel _chats;       // after _client and _reader: they serve it

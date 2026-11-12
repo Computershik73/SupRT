@@ -110,6 +110,12 @@ def svg(width, height, kind, box):
             % (_fmt(width), _fmt(height), _fmt(width), _fmt(height), _fmt(x), _fmt(y), _fmt(box / 100), d))
 
 
+def _float(v):
+    """A C++ float literal: 12 -> 12.0f."""
+    s = _fmt(v)
+    return (s if "." in s else s + ".0") + "f"
+
+
 class _Commands(BasePen):
     """Outlines as M/L/Q/Z commands (TrueType's runs of off-curve points split
     into single quadratics by BasePen), for an ID2D1GeometrySink."""
@@ -146,7 +152,7 @@ def glyphs_inc():
              "// letter's contours (fill mode alternate). {op, x1, y1, x2, y2}; Q: control, end."]
     for c in pen.out:
         pts = [v for p in c[1:] for v in p] + [0] * (4 - 2 * (len(c) - 1))
-        lines.append("{'%s', %sf, %sf, %sf, %sf}," % ((c[0],) + tuple(_fmt(v) for v in pts)))
+        lines.append("{'%s', %s, %s, %s, %s}," % ((c[0],) + tuple(_float(v) for v in pts)))
     return "\n".join(lines) + "\n"
 
 

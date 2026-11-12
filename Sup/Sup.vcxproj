@@ -289,6 +289,7 @@
     <ClInclude Include="Services\MediaActions.h" />
     <ClInclude Include="Services\CallAudio.h" />
     <ClInclude Include="Services\CallService.h" />
+    <ClInclude Include="Services\LiveTile.h" />
     <ClInclude Include="Services\Forwarding.h" />
     <ClInclude Include="ViewModels\MediaItem.h" />
     <ClInclude Include="ViewModels\MediaModel.h" />
@@ -907,6 +908,7 @@
     <ClCompile Include="Services\MediaActions.cpp" />
     <ClCompile Include="Services\CallAudio.cpp" />
     <ClCompile Include="Services\CallService.cpp" />
+    <ClCompile Include="Services\LiveTile.cpp" />
     <ClCompile Include="Services\Forwarding.cpp" />
     <ClCompile Include="ViewModels\MediaItem.cpp" />
     <ClCompile Include="ViewModels\MediaModel.cpp" />

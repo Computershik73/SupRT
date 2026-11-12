@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 16;  // 15: SupRT's call frames; 16: groups
+const uint32_t kProtocolVersion = 17;  // 15: SupRT's call frames; 16: groups; 17: the live tile
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -355,6 +355,19 @@ struct PostStatus {
     std::string text;
 };
 
+// The live tile (protocol 17), reqId 0, again after Hello: the core's pictures
+// (files under its data folder, scale 240). No chats: nothing unread, the tile
+// goes back to its logo.
+struct TileState {
+    static const Type kType = Type::TileState;
+    int64_t unread;
+    std::string mediumTile;          // the counter on the medium tile
+    std::string smallTile;           // and on the small one ("small" is a macro of rpcndr.h)
+    std::vector<std::string> chats;  // newest first, one card each
+    std::vector<std::string> wide;   // their wide pictures
+    TileState() : unread(0) {}
+};
+
 std::string encode(uint32_t reqId, const Hello &m);
 std::string encode(uint32_t reqId, const Reply &m);
 std::string encode(uint32_t reqId, const State &m);
@@ -400,6 +413,7 @@ std::string encode(uint32_t reqId, const GroupAction &m);
 std::string encode(uint32_t reqId, const SendLocation &m);
 std::string encode(uint32_t reqId, const SendContact &m);
 std::string encode(uint32_t reqId, const PostStatus &m);
+std::string encode(uint32_t reqId, const TileState &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -442,5 +456,6 @@ void decode(const std::string &body, GroupAction &m);
 void decode(const std::string &body, SendLocation &m);
 void decode(const std::string &body, SendContact &m);
 void decode(const std::string &body, PostStatus &m);
+void decode(const std::string &body, TileState &m);
 
 }} // namespace sup::wire

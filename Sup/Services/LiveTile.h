@@ -1,0 +1,46 @@
+//
+// LiveTile.h
+// Puts the core's live tile on Start (design 2026-11-12 §3.5): every TileState
+// from the core, whichever core it is (in this process or supd's on the pipe).
+//
+// - The core draws, this only shows: one notification per chat in the tile's
+//   queue (the system cycles them), each with the same medium and small
+//   counter, so the count does not jump while the wide tile turns. The queue
+//   cannot drop one card (no remove by tag on 8.1): every change clears it
+//   and adds them all again, the newest last - the queue shows it first.
+// - Nothing unread: the queue and the badge cleared, the tile is its logo.
+// - The badge is the lock screen's count (BadgeLogo, the manifest's
+//   LockScreen); the tiles carry their own drawn one.
+// - With the app gone and no background core the tile keeps its last state
+//   (the person's choice, design §3.5); the next start catches up.
+//
+// UI thread only.
+//
+
+#pragma once
+
+#include <string>
+
+#include "Services\ControlClient.h"
+
+namespace Sup
+{
+	namespace Services
+	{
+		class LiveTile
+		{
+		public:
+			LiveTile(ControlClient &client, const std::string &localFolder);
+			void Start();
+
+		private:
+			LiveTile(const LiveTile &);
+			LiveTile &operator=(const LiveTile &);
+
+			void Show(const sup::wire::TileState &state);
+
+			ControlClient &_client;
+			std::string _localFolder;
+		};
+	}
+}
