@@ -6063,4 +6063,28 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupAboutNotAffiliated" xml:space="preserve">
     <value>Sup не связан с WhatsApp и Meta.</value>
   </data>
+  <data name="SupCallMsgVoice" xml:space="preserve">
+    <value>голосовой звонок</value>
+  </data>
+  <data name="SupCallMsgVideo" xml:space="preserve">
+    <value>видеозвонок</value>
+  </data>
+  <data name="SupCallMsgOutgoing" xml:space="preserve">
+    <value>Исходящий {0} в {1}</value>
+  </data>
+  <data name="SupCallMsgIncoming" xml:space="preserve">
+    <value>Входящий {0} в {1}</value>
+  </data>
+  <data name="SupCallMsgCancelled" xml:space="preserve">
+    <value>Отменённый {0} в {1}</value>
+  </data>
+  <data name="SupCallMsgDeclined" xml:space="preserve">
+    <value>Отклонённый {0} в {1}</value>
+  </data>
+  <data name="SupCallMsgNoAnswer" xml:space="preserve">
+    <value>Неотвеченный {0} в {1}</value>
+  </data>
+  <data name="SupCallMsgFailed" xml:space="preserve">
+    <value>Сорвавшийся {0} в {1}</value>
+  </data>
 </root>

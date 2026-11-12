@@ -6067,4 +6067,28 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupAboutNotAffiliated" xml:space="preserve">
     <value>Sup'un WhatsApp veya Meta ile bir bağlantısı yoktur.</value>
   </data>
+  <data name="SupCallMsgVoice" xml:space="preserve">
+    <value>sesli arama</value>
+  </data>
+  <data name="SupCallMsgVideo" xml:space="preserve">
+    <value>görüntülü arama</value>
+  </data>
+  <data name="SupCallMsgOutgoing" xml:space="preserve">
+    <value>Giden {0}, {1}</value>
+  </data>
+  <data name="SupCallMsgIncoming" xml:space="preserve">
+    <value>Gelen {0}, {1}</value>
+  </data>
+  <data name="SupCallMsgCancelled" xml:space="preserve">
+    <value>İptal edilen {0}, {1}</value>
+  </data>
+  <data name="SupCallMsgDeclined" xml:space="preserve">
+    <value>Reddedilen {0}, {1}</value>
+  </data>
+  <data name="SupCallMsgNoAnswer" xml:space="preserve">
+    <value>Cevapsız {0}, {1}</value>
+  </data>
+  <data name="SupCallMsgFailed" xml:space="preserve">
+    <value>Başarısız {0}, {1}</value>
+  </data>
 </root>

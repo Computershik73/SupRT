@@ -234,7 +234,12 @@ void MessageBubble::ShowDivider(MessageItem^ item)
 	_content->Margin = Thickness(19.2, 9.6, 19.2, 9.6);
 	ShowQuote(item);
 	auto view = safe_cast<UnreadDividerView^>(ViewFor(MessageKind::Divider));
-	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount));
+	if (item->KindOf() == MessageKind::Call)
+	{
+		view->Show(item->Text, false);  // a call among the messages: the band, no arrow
+		return;
+	}
+	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount), true);
 }
 
 void MessageBubble::Show()

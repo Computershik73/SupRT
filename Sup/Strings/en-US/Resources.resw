@@ -6027,4 +6027,28 @@ Get it for free at {0}</value>
   <data name="SupAboutNotAffiliated" xml:space="preserve">
     <value>Sup is not affiliated with WhatsApp or Meta.</value>
   </data>
+  <data name="SupCallMsgVoice" xml:space="preserve">
+    <value>voice call</value>
+  </data>
+  <data name="SupCallMsgVideo" xml:space="preserve">
+    <value>video call</value>
+  </data>
+  <data name="SupCallMsgOutgoing" xml:space="preserve">
+    <value>Outgoing {0} at {1}</value>
+  </data>
+  <data name="SupCallMsgIncoming" xml:space="preserve">
+    <value>Incoming {0} at {1}</value>
+  </data>
+  <data name="SupCallMsgCancelled" xml:space="preserve">
+    <value>Cancelled {0} at {1}</value>
+  </data>
+  <data name="SupCallMsgDeclined" xml:space="preserve">
+    <value>Declined {0} at {1}</value>
+  </data>
+  <data name="SupCallMsgNoAnswer" xml:space="preserve">
+    <value>Unanswered {0} at {1}</value>
+  </data>
+  <data name="SupCallMsgFailed" xml:space="preserve">
+    <value>Failed {0} at {1}</value>
+  </data>
 </root>

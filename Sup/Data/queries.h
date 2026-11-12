@@ -43,12 +43,14 @@ bool readContacts(sqlite3 *db, int64_t knownEpoch, int64_t knownSeq, ContactsRes
 
 // A page of a chat's messages, not hidden ones, oldest first (Sup's latest()
 // and older()): beforeTs < 0 the newest `limit`, else the `limit` before
-// (beforeTs, beforeId). out->reachedStart: fewer than asked came.
+// (beforeTs, beforeId). out->reachedStart: fewer than asked came. SupRT: the
+// chat's calls of the page's span come with them (MessageRow.call), sorted in;
+// `limit` counts messages only.
 bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t beforeId, int limit,
                   MessagesResult *out, std::string *error);
 
 // Messages of a chat written after sinceSeq, hidden ones too (the window drops
-// them), oldest first (Sup's changed()).
+// them), oldest first (Sup's changed()); and its calls written since.
 bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,
                          std::string *error);
 

@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "ViewModels\MessageItem.h"
+#include "Data\preview.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -25,6 +26,34 @@ namespace
 	String^ Who(const std::string &name, const std::string &jid)
 	{
 		return Str(!name.empty() ? name : !jid.empty() ? phoneTitle(jid) : std::string());
+	}
+
+	// A call among the messages: WhatsApp's "Missed voice call at 9:41" for one
+	// we missed, Sup's own for the rest, an answered one with how long it went.
+	String^ CallText(const MessageRow &r)
+	{
+		Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
+		Sup::Services::Localizer &loc = host.Localizer();
+		String^ time = host.Format().BubbleTime(r.ts);
+		if (!r.fromMe && r.callResult == CallResult::Missed)
+		{
+			return loc.Format(r.callVideo ? L"MissedVideoCallSystemMessage" : L"MissedCallSystemMessage", time);
+		}
+		const wchar_t *key = L"SupCallMsgNoAnswer";
+		switch (r.callResult)
+		{
+		case CallResult::Answered: key = r.fromMe ? L"SupCallMsgOutgoing" : L"SupCallMsgIncoming"; break;
+		case CallResult::Cancelled: key = L"SupCallMsgCancelled"; break;
+		case CallResult::Rejected: key = L"SupCallMsgDeclined"; break;
+		case CallResult::Failed: key = L"SupCallMsgFailed"; break;
+		default: break;  // ours not answered (Unavailable; Missed is theirs)
+		}
+		String^ text = loc.Format(ref new String(key), loc.Get(r.callVideo ? L"SupCallMsgVideo" : L"SupCallMsgVoice"), time);
+		if (r.callResult == CallResult::Answered && r.duration > 0)
+		{
+			text += L" \u00B7 " + Str(formatDuration(r.duration));
+		}
+		return text;
 	}
 }
 
@@ -98,6 +127,13 @@ void MessageItem::SetProgress(double progress)
 
 bool MessageItem::MakeTexts()
 {
+	if (_kind == MessageKind::Call)
+	{
+		String^ text = CallText(_row);
+		const bool changed = text != _text;
+		_text = text;
+		return changed;
+	}
 	if (IsDivider())
 	{
 		return false;

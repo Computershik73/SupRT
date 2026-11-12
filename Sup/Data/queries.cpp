@@ -3,6 +3,7 @@
 #include "Data/phonematch.h"
 
 #include <algorithm>
+#include <limits>
 
 #include <sqlite3.h>
 
@@ -131,6 +132,37 @@ const char *const kMsgColumns =
     " FROM messages m LEFT JOIN contacts ct ON ct.id = m.sender LEFT JOIN media md ON md.msg = m.id"
     " LEFT JOIN messages q ON q.chat = m.chat AND q.wa_id = m.quoted_wa_id LEFT JOIN contacts qc ON qc.id = q.sender"
     " LEFT JOIN contacts qs ON qs.jid = m.quoted_sender ";
+
+// SupRT: a chat's calls as rows among its messages (id -calls.id), those with
+// fromTs <= ts < toTs written after sinceSeq, sorted in by (ts, id) - the
+// window's order.
+void addCalls(sqlite3 *db, int64_t chatId, int64_t fromTs, int64_t toTs, int64_t sinceSeq, std::vector<MessageRow> *rows)
+{
+    Stmt s(db, "SELECT id, ts, from_me, video, result, duration FROM calls"
+               " WHERE chat = ?1 AND ts >= ?2 AND ts < ?3 AND seq > ?4");
+    s.bind(1, chatId);
+    s.bind(2, fromTs);
+    s.bind(3, toTs);
+    s.bind(4, sinceSeq);
+    bool any = false;
+    while (s.step())
+    {
+        MessageRow r;
+        r.id = -s.i64(0);
+        r.ts = s.i64(1);
+        r.fromMe = s.i64(2) != 0;
+        r.call = true;
+        r.callVideo = s.i64(3) != 0;
+        r.callResult = static_cast<CallResult>(s.i64(4));
+        r.duration = static_cast<int>(s.i64(5));
+        rows->push_back(r);
+        any = true;
+    }
+    if (any)
+        std::stable_sort(rows->begin(), rows->end(), [](const MessageRow &a, const MessageRow &b) {
+            return a.ts < b.ts || (a.ts == b.ts && a.id < b.id);
+        });
+}
 
 MessageRow msgRow(const Stmt &s, bool group)
 {
@@ -374,8 +406,17 @@ bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t
             while (s.step())
                 r.rows.push_back(msgRow(s, group));
             std::reverse(r.rows.begin(), r.rows.end());
+            r.reachedStart = static_cast<int>(r.rows.size()) < limit;
+            // The calls of this page's span: back to the first message, or to
+            // the chat's start when it is reached; up to where the page ends.
+            const int64_t lo = r.reachedStart || r.rows.empty() ? std::numeric_limits<int64_t>::min() : r.rows.front().ts;
+            const int64_t hi = beforeTs >= 0 ? beforeTs : std::numeric_limits<int64_t>::max();
+            addCalls(db, r.chatId, lo, hi, -1, &r.rows);
         }
-        r.reachedStart = static_cast<int>(r.rows.size()) < limit;
+        else
+        {
+            r.reachedStart = true;
+        }
         out->rows.swap(r.rows);
         out->seq = r.seq;
         out->epoch = r.epoch;
@@ -408,6 +449,8 @@ bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, 
             const bool group = r.kind == ChatKind::Group;
             while (s.step())
                 r.rows.push_back(msgRow(s, group));
+            addCalls(db, r.chatId, std::numeric_limits<int64_t>::min(), std::numeric_limits<int64_t>::max(), sinceSeq,
+                     &r.rows);
         }
         out->rows.swap(r.rows);
         out->seq = r.seq;

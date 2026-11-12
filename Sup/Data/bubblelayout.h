@@ -53,7 +53,8 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group);
 // is the "N unread" line - no row has it, the UI model makes it.
 enum class MessageKind
 {
-    Text, LargeEmoji, Image, Video, Audio, Voice, Document, Contact, Location, Sticker, Revoked, Unsupported, Divider
+    Text, LargeEmoji, Image, Video, Audio, Voice, Document, Contact, Location, Sticker, Revoked, Unsupported, Divider,
+    Call  // SupRT: a call among the messages (MessageRow.call), a band as the divider
 };
 MessageKind messageKind(const MessageRow &r);
 

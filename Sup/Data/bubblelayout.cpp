@@ -14,6 +14,8 @@ namespace {
 // joins nothing.
 std::string runKey(const MessageRow &r, bool group)
 {
+    if (r.call)
+        return std::string();  // a band: no run goes through it
     if (r.fromMe)
         return "\x01me";
     if (!group)
@@ -70,6 +72,8 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
 
 MessageKind messageKind(const MessageRow &r)
 {
+    if (r.call)
+        return MessageKind::Call;
     if (r.flags & kRevoked)
         return MessageKind::Revoked;
     switch (r.type)

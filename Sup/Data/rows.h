@@ -127,6 +127,12 @@ struct MessageRow
     std::string quotedText;
     std::string quotedSenderJid;
     std::string quotedSenderName;  // "" -> phoneTitle(quotedSenderJid), or ours/unknown
+    // SupRT: a call of the chat (the calls table) among its messages, as
+    // WhatsApp shows one: id -calls.id (never a message's), fromMe the caller,
+    // duration its seconds (answered).
+    bool call = false;
+    bool callVideo = false;
+    CallResult callResult = CallResult::Missed;
 };
 
 struct MessagesResult

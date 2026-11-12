@@ -72,7 +72,12 @@ namespace Sup
 			sup::data::Grouped GroupedPosition() const { return _grouped; }
 			bool IsGroup() const { return _group; }
 			sup::data::BubbleLayout Layout() const { return sup::data::bubbleLayout(_row, _grouped, _group); }
-			bool IsDivider() const { return _kind == sup::data::MessageKind::Divider; }
+			// A band across the list, not a bubble: the unread divider, or a call
+			// (its Text says which); no menu, no selection.
+			bool IsDivider() const
+			{
+				return _kind == sup::data::MessageKind::Divider || _kind == sup::data::MessageKind::Call;
+			}
 
 			// A row from sup.db: keeps it and makes the texts.
 			void Fill(const sup::data::MessageRow &row, sup::data::Grouped grouped, bool group);

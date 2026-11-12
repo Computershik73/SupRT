@@ -397,6 +397,58 @@ const data::MessageRow *findMsg(const data::MessagesResult &r, int64_t id)
 
 } // namespace
 
+// SupRT: the chat's calls among its messages - in the page's span, sorted in,
+// ids negative; a page full of messages leaves older calls to the next page;
+// a call written since a seq comes as a change.
+TEST(Messages, CallsAmongMessages)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("UPDATE meta SET value = 9 WHERE key = 'seq';"
+              "INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, text) VALUES (1, 1, 'A', 0, 1000, 'one');"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, text) VALUES (2, 1, 'B', 1, 3000, 'two');"
+              "INSERT INTO messages (id, chat, wa_id, from_me, ts, text) VALUES (3, 1, 'C', 0, 5000, 'three');"
+              "INSERT INTO calls (id, wa_id, chat, from_me, video, ts, duration, result, seq) VALUES"
+              " (7, 'k0', 1, 1, 0, 500, 0, 3, 1), (8, 'k1', 1, 0, 1, 4000, 95, 1, 2), (9, 'k2', 1, 0, 0, 6000, 0, 0, 9);"
+              "INSERT INTO chats (id, jid) VALUES (2, 'b@s.whatsapp.net');"
+              "INSERT INTO calls (id, wa_id, chat, ts, seq) VALUES (10, 'k3', 2, 4500, 3);");
+    Conn conn(dir.file("sup.db"));
+
+    data::MessagesResult all = msgs(conn.db, "a@s.whatsapp.net");
+    ASSERT_EQ(all.rows.size(), 6u);  // everything: the start is reached, so the oldest call too
+    const int64_t order[] = {-7, 1, 2, -8, 3, -9};
+    for (size_t i = 0; i < 6; ++i)
+        EXPECT_EQ(all.rows[i].id, order[i]) << i;
+    const data::MessageRow &answered = all.rows[3];
+    EXPECT_TRUE(answered.call);
+    EXPECT_TRUE(answered.callVideo);
+    EXPECT_FALSE(answered.fromMe);
+    EXPECT_EQ(answered.callResult, data::CallResult::Answered);
+    EXPECT_EQ(answered.duration, 95);
+
+    // The two newest messages: the calls from the older of them on, no further.
+    data::MessagesResult page = msgs(conn.db, "a@s.whatsapp.net", -1, -1, 2);
+    EXPECT_FALSE(page.reachedStart);
+    ASSERT_EQ(page.rows.size(), 4u);
+    EXPECT_EQ(page.rows[0].id, 2);
+    EXPECT_EQ(page.rows[1].id, -8);
+    EXPECT_EQ(page.rows[3].id, -9);
+    // The page before it: its message and the call older than everything.
+    data::MessagesResult older = msgs(conn.db, "a@s.whatsapp.net", 3000, 2, 2);
+    EXPECT_TRUE(older.reachedStart);
+    ASSERT_EQ(older.rows.size(), 2u);
+    EXPECT_EQ(older.rows[0].id, -7);
+    EXPECT_EQ(older.rows[1].id, 1);
+
+    data::MessagesResult changed;
+    std::string error;
+    ASSERT_TRUE(data::readChangedMessages(conn.db, "a@s.whatsapp.net", 5, &changed, &error)) << error;
+    ASSERT_EQ(changed.rows.size(), 1u);  // the missed call only: no message has a seq past 5
+    EXPECT_EQ(changed.rows[0].id, -9);
+    EXPECT_EQ(changed.rows[0].callResult, data::CallResult::Missed);
+}
+
 TEST(Messages, LatestOldestFirstWithoutHidden)
 {
     TempDir dir;

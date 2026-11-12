@@ -69,8 +69,9 @@ photo's crop, the address book footer. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4 (in part): the calls tab of the Metro main page
 (`Views/CallHistoryList`, `ViewModels/CallLogModel`, `Data/calllog`, `readCalls`) and the
-missed calls in its title; still to come: the contact's call log (after U4), the banner, missed
-calls in the chat, deleting the log (needs a core command).
+missed calls in its title, every call of a chat among its messages as a band (`readMessages`'
+`MessageRow.call`, `MessageKind::Call`); still to come: the contact's call log (after U4), the
+banner, deleting the log (needs a core command).
 Icon and live tiles (design `2026-11-12-icon-and-live-tiles-design.md`): Sup's own icon in every
 logo (`tools/make-icons.py`); the core reads what the tile shows (`SupCore/tile/tilestate`), draws
 it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`tile/render`), and

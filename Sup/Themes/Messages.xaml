@@ -163,10 +163,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:UnreadDividerView">
                     <Grid>
-                        <Image Source="ms-appx:///Assets/Wa/unread-arrow.png" Width="21.12" Height="12.8"
+                        <Image x:Name="PART_Arrow" Source="ms-appx:///Assets/Wa/unread-arrow.png" Width="21.12" Height="12.8"
                                Stretch="UniformToFill" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <!-- A call's longer text wraps, centred. -->
                         <TextBlock x:Name="PART_Text" FontSize="19.2" Foreground="{StaticResource WaDividerTextBrush}"
-                                   HorizontalAlignment="Center" TextWrapping="NoWrap"/>
+                                   HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

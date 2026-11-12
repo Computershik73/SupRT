@@ -6063,4 +6063,28 @@ Obtenla gratis en {0}</value>
   <data name="SupAboutNotAffiliated" xml:space="preserve">
     <value>Sup no está afiliado a WhatsApp ni a Meta.</value>
   </data>
+  <data name="SupCallMsgVoice" xml:space="preserve">
+    <value>Llamada de voz</value>
+  </data>
+  <data name="SupCallMsgVideo" xml:space="preserve">
+    <value>Videollamada</value>
+  </data>
+  <data name="SupCallMsgOutgoing" xml:space="preserve">
+    <value>{0} saliente a las {1}</value>
+  </data>
+  <data name="SupCallMsgIncoming" xml:space="preserve">
+    <value>{0} entrante a las {1}</value>
+  </data>
+  <data name="SupCallMsgCancelled" xml:space="preserve">
+    <value>{0} cancelada a las {1}</value>
+  </data>
+  <data name="SupCallMsgDeclined" xml:space="preserve">
+    <value>{0} rechazada a las {1}</value>
+  </data>
+  <data name="SupCallMsgNoAnswer" xml:space="preserve">
+    <value>{0} sin respuesta a las {1}</value>
+  </data>
+  <data name="SupCallMsgFailed" xml:space="preserve">
+    <value>{0} fallida a las {1}</value>
+  </data>
 </root>

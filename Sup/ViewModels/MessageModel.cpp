@@ -341,9 +341,9 @@ void MessageModel::PlaceDivider(int unread)
 	int seen = 0;
 	for (size_t i = _byWindow.size(); i-- > 0;)
 	{
-		if (_byWindow[i]->FromMe)
+		if (_byWindow[i]->FromMe || _byWindow[i]->KindOf() == sup::data::MessageKind::Call)
 		{
-			continue;
+			continue;  // ours, or a call: no unread message
 		}
 		if (++seen == unread || i == 0)
 		{
