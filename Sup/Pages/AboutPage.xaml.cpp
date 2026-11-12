@@ -95,9 +95,6 @@ Rect AboutPage::Place()
 void AboutPage::OnSettleTick()
 {
 	const Rect now = Place();
-	wchar_t line[96];
-	swprintf_s(line, L"AboutPage: %d at %.1f,%.1f %.1fx%.1f\n", _ticks, now.X, now.Y, now.Width, now.Height);
-	OutputDebugStringW(line);
 	const bool still = now.X == _place.X && now.Y == _place.Y && now.Width == _place.Width && now.Height == _place.Height;
 	_place = now;
 	if ((still && now.Height > 0) || ++_ticks >= kSettleTicks)

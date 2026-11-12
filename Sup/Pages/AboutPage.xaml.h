@@ -11,6 +11,7 @@
 // The circle waits for the page to stop moving: it comes from a page with an
 // app bar and has none, and the phone gives the bar's room back after Loaded
 // - opened at Loaded, the circle and the texts started too high (Lumia, W10M).
+// There the page was where it stays by the first tick, 50 ms after Loaded.
 //
 // Not cached. UI thread only.
 //
