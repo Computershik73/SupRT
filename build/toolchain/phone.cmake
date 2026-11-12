@@ -8,8 +8,8 @@
 # unwinding entry points), KERNEL32LEGACY (GetActiveProcessorCount, behind
 # hardware_concurrency), WS2_32 (baileys' win32 socket backend), BCRYPT
 # (entropy), USERENV, SECHOST, COMBASE, Media Foundation (+ SHCORE) for
-# baileys' video thumbnailer, and D2D1, DWRITE, WINDOWSCODECS for the live
-# tile's pictures (tile/render). A library nothing references adds no import.
+# baileys' video thumbnailer, and D2D1, D3D11, DWRITE, WINDOWSCODECS for the
+# live tile's pictures (tile/render). A library nothing references adds no import.
 #
 # lib/phone was dumped from an ARM device; lib/phone-x86 is the same export
 # lists made for the emulator (tools/make_phone_x86_libs.py).
@@ -41,7 +41,7 @@ function(phone_link target)
     list(APPEND _paths ${_dir}/msvcrt_compat.lib)
   endif()
   foreach(_l kernelbase ntdll kernel32legacy ws2_32 bcrypt userenv sechost combase mfplat mfreadwrite shcore
-            d2d1 dwrite windowscodecs)
+            d2d1 d3d11 dwrite windowscodecs)
     list(APPEND _paths ${_dir}/${_l}.lib)
   endforeach()
   target_link_libraries(${target} PRIVATE ${_paths})

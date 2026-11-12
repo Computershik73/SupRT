@@ -3,6 +3,8 @@
 //
 // - Direct2D + DirectWrite + WIC, not XAML: supd has no XAML, and the core
 //   runs in both (the app and supd). Win32 COM, no WinRT (the core's rule).
+//   Drawn on a Direct3D 11 device and read back: the phone's Direct2D has no
+//   software target (a WIC render target failed with 0x8899000B on the Lumia).
 // - One picture fits every Start: the accent, a photo (8.1), W10M's
 //   see-through tiles. So what is "coloured" inside a white shape - the
 //   letters, the line under the name, the media icons - is a hole (alpha 0)

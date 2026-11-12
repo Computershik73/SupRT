@@ -1,7 +1,8 @@
 #include "tile/render.h"
 
 #include <windows.h>
-#include <d2d1.h>
+#include <d2d1_1.h>
+#include <d3d11.h>
 #include <dwrite.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -9,6 +10,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
+#include <vector>
 
 using Microsoft::WRL::ComPtr;
 
@@ -116,30 +119,56 @@ std::string hr(const char *what, HRESULT h)
 struct Renderer::Impl {
     bool com = false;
     ComPtr<IWICImagingFactory> wic;
-    ComPtr<ID2D1Factory> d2d;
+    ComPtr<ID2D1Factory1> d2d;
+    ComPtr<ID2D1Device> device;
     ComPtr<IDWriteFactory> dw;
 
-    // A picture being drawn: the white layer and the holes, each a WIC bitmap
-    // with a render target over it.
+    // A picture being drawn: the white layer and the holes, each a device
+    // context drawing into its own bitmap.
     struct Layer {
-        ComPtr<IWICBitmap> bmp;
-        ComPtr<ID2D1RenderTarget> rt;
+        UINT w = 0, h = 0;
+        ComPtr<ID2D1DeviceContext> rt;
+        ComPtr<ID2D1Bitmap1> target;
         ComPtr<ID2D1SolidColorBrush> white;
     };
 
-    HRESULT layer(int w, int h, Layer &l)
+    static D2D1_BITMAP_PROPERTIES1 props(D2D1_BITMAP_OPTIONS options)
     {
-        HRESULT r = wic->CreateBitmap(UINT(w), UINT(h), GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &l.bmp);
-        if (FAILED(r)) return r;
-        D2D1_RENDER_TARGET_PROPERTIES p = {};
-        p.type = D2D1_RENDER_TARGET_TYPE_SOFTWARE;
+        D2D1_BITMAP_PROPERTIES1 p = {};
         p.pixelFormat.format = DXGI_FORMAT_B8G8R8A8_UNORM;
         p.pixelFormat.alphaMode = D2D1_ALPHA_MODE_PREMULTIPLIED;
         p.dpiX = p.dpiY = 96;
-        r = d2d->CreateWicBitmapRenderTarget(l.bmp.Get(), &p, &l.rt);
+        p.bitmapOptions = options;
+        return p;
+    }
+
+    HRESULT layer(int w, int h, Layer &l)
+    {
+        l.w = UINT(w);
+        l.h = UINT(h);
+        HRESULT r = device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &l.rt);
         if (FAILED(r)) return r;
+        const D2D1_BITMAP_PROPERTIES1 p = props(D2D1_BITMAP_OPTIONS_TARGET);
+        if (FAILED(r = l.rt->CreateBitmap(D2D1_SIZE_U{l.w, l.h}, nullptr, 0, &p, &l.target))) return r;
+        l.rt->SetTarget(l.target.Get());
         l.rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
         return l.rt->CreateSolidColorBrush(D2D1_COLOR_F{1, 1, 1, 1}, &l.white);
+    }
+
+    // The layer's pixels back from the device, premultiplied BGRA rows.
+    HRESULT pixels(Layer &l, std::vector<BYTE> &out)
+    {
+        const D2D1_BITMAP_PROPERTIES1 p = props(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW);
+        ComPtr<ID2D1Bitmap1> cpu;
+        HRESULT r = l.rt->CreateBitmap(D2D1_SIZE_U{l.w, l.h}, nullptr, 0, &p, &cpu);
+        if (FAILED(r)) return r;
+        if (FAILED(r = cpu->CopyFromBitmap(nullptr, l.target.Get(), nullptr))) return r;
+        D2D1_MAPPED_RECT m = {};
+        if (FAILED(r = cpu->Map(D2D1_MAP_OPTIONS_READ, &m))) return r;
+        out.resize(size_t(l.w) * l.h * 4);
+        for (UINT y = 0; y < l.h; ++y)
+            std::copy(m.bits + size_t(y) * m.pitch, m.bits + size_t(y) * m.pitch + l.w * 4, &out[size_t(y) * l.w * 4]);
+        return cpu->Unmap();
     }
 
     HRESULT format(float size, DWRITE_FONT_WEIGHT weight, IDWriteTextFormat **out)
@@ -197,27 +226,20 @@ struct Renderer::Impl {
     {
         HRESULT r = white.rt->EndDraw();
         if (FAILED(r)) return r;
+        std::vector<BYTE> pw, ph;
+        if (FAILED(r = pixels(white, pw))) return r;
         if (holes) {
             if (FAILED(r = holes->rt->EndDraw())) return r;
-            UINT w = 0, h = 0;
-            white.bmp->GetSize(&w, &h);
-            WICRect all = {0, 0, INT(w), INT(h)};
-            ComPtr<IWICBitmapLock> lw, lh;
-            if (FAILED(r = white.bmp->Lock(&all, WICBitmapLockRead | WICBitmapLockWrite, &lw))) return r;
-            if (FAILED(r = holes->bmp->Lock(&all, WICBitmapLockRead, &lh))) return r;
-            UINT sw = 0, sh = 0, nw = 0, nh = 0;
-            BYTE *pw = nullptr, *ph = nullptr;
-            lw->GetStride(&sw);
-            lh->GetStride(&sh);
-            lw->GetDataPointer(&nw, &pw);
-            lh->GetDataPointer(&nh, &ph);
-            for (UINT y = 0; y < h; ++y)
-                for (UINT x = 0; x < w; ++x) {
-                    BYTE *p = pw + y * sw + x * 4;
-                    const unsigned keep = 255 - ph[y * sh + x * 4 + 3];
-                    for (int c = 0; c < 4; ++c) p[c] = BYTE((p[c] * keep + 127) / 255);
-                }
+            if (FAILED(r = pixels(*holes, ph))) return r;
+            for (size_t i = 0; i < pw.size(); i += 4) {
+                const unsigned keep = 255 - ph[i + 3];
+                for (int c = 0; c < 4; ++c) pw[i + c] = BYTE((pw[i + c] * keep + 127) / 255);
+            }
         }
+        ComPtr<IWICBitmap> bmp;
+        r = wic->CreateBitmapFromMemory(white.w, white.h, GUID_WICPixelFormat32bppPBGRA, white.w * 4, UINT(pw.size()),
+                                        pw.data(), &bmp);
+        if (FAILED(r)) return r;
         ComPtr<IWICStream> s;
         if (FAILED(r = wic->CreateStream(&s))) return r;
         if (FAILED(r = s->InitializeFromFilename(wide(out).c_str(), GENERIC_WRITE))) return r;
@@ -229,7 +251,7 @@ struct Renderer::Impl {
         if (FAILED(r = frame->Initialize(nullptr))) return r;
         WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;  // PNG keeps straight alpha
         if (FAILED(r = frame->SetPixelFormat(&fmt))) return r;
-        if (FAILED(r = frame->WriteSource(white.bmp.Get(), nullptr))) return r;
+        if (FAILED(r = frame->WriteSource(bmp.Get(), nullptr))) return r;
         if (FAILED(r = frame->Commit())) return r;
         return enc->Commit();
     }
@@ -244,9 +266,30 @@ Renderer::Renderer() : d_(new Impl)
         error_ = hr("WIC", r);
         return;
     }
-    if (FAILED(r = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory), nullptr,
+    if (FAILED(r = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, __uuidof(ID2D1Factory1), nullptr,
                                      reinterpret_cast<void **>(d_->d2d.GetAddressOf())))) {
         error_ = hr("Direct2D", r);
+        return;
+    }
+    // A hardware device (WARP where there is none: a host without a GPU). The
+    // phone's Direct2D has no software target: a WIC render target failed
+    // there with D2DERR_DISPLAY_FORMAT_NOT_SUPPORTED (0x8899000B).
+    const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_1,
+                                        D3D_FEATURE_LEVEL_10_0, D3D_FEATURE_LEVEL_9_3,  D3D_FEATURE_LEVEL_9_2,
+                                        D3D_FEATURE_LEVEL_9_1};
+    ComPtr<ID3D11Device> d3d;
+    r = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+                          UINT(std::size(levels)), D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
+    if (FAILED(r))
+        r = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+                              UINT(std::size(levels)), D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
+    if (FAILED(r)) {
+        error_ = hr("Direct3D", r);
+        return;
+    }
+    ComPtr<IDXGIDevice> dxgi;
+    if (FAILED(r = d3d.As(&dxgi)) || FAILED(r = d_->d2d->CreateDevice(dxgi.Get(), &d_->device))) {
+        error_ = hr("Direct2D device", r);
         return;
     }
     if (FAILED(r = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
