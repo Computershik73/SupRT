@@ -85,13 +85,17 @@
                     </Grid>
                     <StackPanel Margin="19.2,0,19.2,19.2" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                 IsHitTestVisible="False">
-                        <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="70.4"
-                                   FontWeight="Light" TextWrapping="Wrap" MaxHeight="192" Margin="0,-6.4,0,-4.8"
-                                   TextTrimming="WordEllipsis" RenderTransformOrigin="0,0">
-                            <TextBlock.RenderTransform>
-                                <CompositeTransform x:Name="HeroNameMove"/>
-                            </TextBlock.RenderTransform>
-                        </TextBlock>
+                        <!-- One line. A Canvas clips nothing (the flight moves the name
+                             out of it); a name wider than the page runs to and fro in it,
+                             clipped then (ChatInfoPage::StartMarquee). Its height: FitName. -->
+                        <Canvas x:Name="NameRail" Margin="0,-6.4,0,-4.8">
+                            <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="70.4"
+                                       FontWeight="Light" TextWrapping="NoWrap" RenderTransformOrigin="0,0">
+                                <TextBlock.RenderTransform>
+                                    <CompositeTransform x:Name="HeroNameMove"/>
+                                </TextBlock.RenderTransform>
+                            </TextBlock>
+                        </Canvas>
                         <TextBlock x:Name="HeroSub" FontSize="20.27"/>
                     </StackPanel>
                     <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>

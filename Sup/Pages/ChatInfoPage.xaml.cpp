@@ -8,6 +8,7 @@
 #include "Controls\Messages\MessageMedia.h"
 
 #include <algorithm>
+#include <limits>
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Data\phonematch.h"
@@ -106,7 +107,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 
 ChatInfoPage::ChatInfoPage()
 	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
-	_flies(false)
+	_flies(false), _marqueeRoom(0)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -132,6 +133,7 @@ ChatInfoPage::ChatInfoPage()
 		g_morph.armed = false;
 		g_morph.image = nullptr;
 		HeroName->Text = g_morph.name;
+		FitName();
 		HeroSub->Text = L" ";
 		Hero->Opacity = 0;  // until it stands at the header's places (Loaded)
 		_chatBar = g_morph.bar;
@@ -261,6 +263,7 @@ void ChatInfoPage::StandInBar(bool on)
 
 void ChatInfoPage::PlayMorph(bool back)
 {
+	StopMarquee();  // the flight moves the name by the same transform
 	// Back, the bar comes first (if this page had none) and the flight after it.
 	const bool barComes = back && _chatBar != nullptr && Bar->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
 	_morphing = true;
@@ -341,6 +344,7 @@ void ChatInfoPage::PlayMorph(bool back)
 			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 				Application::Current->Resources->Lookup(L"WaChromeBrush"));
 			self->ShowHero();  // the full picture, if it came meanwhile
+			self->StartMarquee();
 		}
 	});
 	board->Begin();
@@ -353,6 +357,7 @@ void ChatInfoPage::OnScrollerSizeChanged(Object^ sender, SizeChangedEventArgs^ e
 	// compact bar once the hero is folded - the page scrolls by just the hero
 	// less that bar.
 	Hero->Height = e->NewSize.Width;
+	StartMarquee();  // the page's width is known now
 	// Not in flight (but for the first time): the page grows as the chat's bar
 	// goes, and laying the pivot out again then cost the flight its frames.
 	if (!_morphing || _isnan(Tabs->Height))
@@ -446,7 +451,7 @@ void ChatInfoPage::ShowCompact()
 	}
 	CompactBar->IsHitTestVisible = shown;
 	CompactBar->Opacity = shown ? 1 : 0;  // where the board leaves it; the transforms rest at none
-	const Rect big = InWindow(HeroName), text = InWindow(CompactText);  // the name is CompactText's top left
+	const Rect big = InWindow(NameRail), text = InWindow(CompactText);  // the name's place, not where it ran to
 	const int ms = shown ? 320 : 200;
 	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
 	auto add = [board, shown, ms](DependencyObject^ target, String^ property, double hero, double bar)
@@ -590,6 +595,7 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	host.Localizer().Unsubscribe(_languageSubscription);
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _languageSubscription = 0;
+	StopMarquee();
 	MediaView->Close();
 }
 
@@ -683,6 +689,8 @@ void ChatInfoPage::Show()
 		ReadOnlyBar->Visibility = Shown(false);
 	}
 	HeroName->Text = Str(title);
+	FitName();
+	StartMarquee();
 	ShowHero();
 	ShowBar();
 }
@@ -913,4 +921,68 @@ void ChatInfoPage::OnMemberClick(Object^ sender, ItemClickEventArgs^ e)
 	}
 	auto container = dynamic_cast<FrameworkElement^>(Members->ContainerFromItem(item));
 	menu->ShowAt(container != nullptr ? container : static_cast<FrameworkElement^>(Members));
+}
+
+void ChatInfoPage::FitName()
+{
+	const float inf = std::numeric_limits<float>::infinity();
+	HeroName->Measure(Size(inf, inf));
+	NameRail->Height = HeroName->DesiredSize.Height;
+}
+
+// Held 1.5 s at each end, between them at 48 DIP a second, for as long as the
+// page shows; the rail clips it to the page's width meanwhile.
+void ChatInfoPage::StartMarquee()
+{
+	if (_morphing)
+	{
+		return;
+	}
+	const double room = Hero->ActualWidth - 2 * 19.2;
+	if (room <= 0 || (_marquee != nullptr && room == _marqueeRoom && String::CompareOrdinal(HeroName->Text, _marqueeText) == 0))
+	{
+		return;
+	}
+	StopMarquee();
+	const float inf = std::numeric_limits<float>::infinity();
+	HeroName->Measure(Size(inf, inf));
+	const double over = HeroName->DesiredSize.Width - room;
+	if (over <= 0)
+	{
+		return;
+	}
+	_marqueeText = HeroName->Text;
+	_marqueeRoom = room;
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, -48, float(room), float(NameRail->Height + 96));  // the line's accents and tails stay
+	NameRail->Clip = clip;
+	const double hold = 1.5, run = over / 48;
+	auto a = ref new Windows::UI::Xaml::Media::Animation::DoubleAnimationUsingKeyFrames();
+	const double keys[][2] = { { 0, 0 }, { hold, 0 }, { hold + run, -over }, { 2 * hold + run, -over }, { 2 * hold + 2 * run, 0 } };
+	for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+	{
+		auto key = ref new Windows::UI::Xaml::Media::Animation::LinearDoubleKeyFrame();
+		TimeSpan t;
+		t.Duration = static_cast<long long>(keys[i][0] * 10000000);
+		key->KeyTime = Windows::UI::Xaml::Media::Animation::KeyTimeHelper::FromTimeSpan(t);
+		key->Value = keys[i][1];
+		a->KeyFrames->Append(key);
+	}
+	_marquee = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	_marquee->RepeatBehavior = Windows::UI::Xaml::Media::Animation::RepeatBehaviorHelper::Forever;
+	Windows::UI::Xaml::Media::Animation::Storyboard::SetTarget(a, HeroNameMove);
+	Windows::UI::Xaml::Media::Animation::Storyboard::SetTargetProperty(a, L"TranslateX");
+	_marquee->Children->Append(a);
+	_marquee->Begin();
+}
+
+void ChatInfoPage::StopMarquee()
+{
+	if (_marquee != nullptr)
+	{
+		_marquee->Stop();
+		_marquee = nullptr;
+	}
+	_marqueeText = nullptr;
+	NameRail->Clip = nullptr;
 }

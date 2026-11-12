@@ -36,6 +36,10 @@
 // header in small: picture, name, who is online - stands in for the folded
 // hero. It unfolds only by a drag down from a list's top.
 //
+// The name is one line: a longer one runs to and fro across the page (a
+// marquee on the name's TranslateX, the flight's own transform - so it runs
+// only while no flight does, and stops before one).
+//
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
 // OnNavigatedFrom. Not cached. Left for later (design §4.2): the address
@@ -93,6 +97,9 @@ namespace Sup
 			void OnTabChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnScrolled(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
 			void OnScrollerSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void FitName();       // the rail as high as the name's one line
+			void StartMarquee();  // when the name is wider than the page; again with a new name or width
+			void StopMarquee();   // the name back at its place, unclipped
 			bool WeAreAdmin() const;
 			// GroupAction for this group; failKey: 2.16's string when it fails ({0}: name).
 			void Act(int action, const std::string &value, const std::string &member, Platform::String^ failKey,
@@ -112,6 +119,9 @@ namespace Sup
 			bool _flies;            // MeasureFlight found both ends
 			double _photoScale, _photoX, _photoY, _nameX, _nameY;  // the header's end of the flight (MeasureFlight)
 			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _marquee;  // while the name runs
+			Platform::String^ _marqueeText;  // the name and the room it runs for
+			double _marqueeRoom;
 			int _subscription;
 			int _languageSubscription;
 			Windows::Foundation::EventRegistrationToken _backToken;
