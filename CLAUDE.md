@@ -76,7 +76,8 @@ logo (`tools/make-icons.py`); the core reads what the tile shows (`SupCore/tile/
 it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`tile/render`), and
 sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flush and again after
 Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
-not post tiles yet (its probe P1 comes first); checks on the phone are to come.
+not post tiles yet (its probe P1 comes first). `Pages/AboutPage` (the main menu's "about"): the
+wizard's living background opened as a circle over a picture of the main page and closed onto it.
 
 ## Build
 

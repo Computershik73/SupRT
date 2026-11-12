@@ -6012,4 +6012,19 @@ Get it for free at {0}</value>
   <data name="SupGroupOnline" xml:space="preserve">
     <value>{0} online</value>
   </data>
+  <data name="SupAbout" xml:space="preserve">
+    <value>about</value>
+  </data>
+  <data name="SupAboutTagline" xml:space="preserve">
+    <value>WhatsApp for Windows Phone 8.1, as a linked device - like WhatsApp Web, right on your phone.</value>
+  </data>
+  <data name="SupAboutAuthors" xml:space="preserve">
+    <value>Authors</value>
+  </data>
+  <data name="SupAboutBuiltWith" xml:space="preserve">
+    <value>Built with</value>
+  </data>
+  <data name="SupAboutNotAffiliated" xml:space="preserve">
+    <value>Sup is not affiliated with WhatsApp or Meta.</value>
+  </data>
 </root>

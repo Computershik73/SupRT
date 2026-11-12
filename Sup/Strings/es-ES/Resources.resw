@@ -6048,4 +6048,19 @@ Obtenla gratis en {0}</value>
   <data name="SupGroupOnline" xml:space="preserve">
     <value>{0} en línea</value>
   </data>
+  <data name="SupAbout" xml:space="preserve">
+    <value>acerca de</value>
+  </data>
+  <data name="SupAboutTagline" xml:space="preserve">
+    <value>WhatsApp para Windows Phone 8.1 como dispositivo vinculado: como WhatsApp Web, en tu teléfono.</value>
+  </data>
+  <data name="SupAboutAuthors" xml:space="preserve">
+    <value>Autores</value>
+  </data>
+  <data name="SupAboutBuiltWith" xml:space="preserve">
+    <value>Hecho con</value>
+  </data>
+  <data name="SupAboutNotAffiliated" xml:space="preserve">
+    <value>Sup no está afiliado a WhatsApp ni a Meta.</value>
+  </data>
 </root>

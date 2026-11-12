@@ -6048,4 +6048,19 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupGroupOnline" xml:space="preserve">
     <value>{0} в сети</value>
   </data>
+  <data name="SupAbout" xml:space="preserve">
+    <value>о программе</value>
+  </data>
+  <data name="SupAboutTagline" xml:space="preserve">
+    <value>WhatsApp для Windows Phone 8.1 как связанное устройство - как WhatsApp Web, прямо в телефоне.</value>
+  </data>
+  <data name="SupAboutAuthors" xml:space="preserve">
+    <value>Авторы</value>
+  </data>
+  <data name="SupAboutBuiltWith" xml:space="preserve">
+    <value>Сделано на</value>
+  </data>
+  <data name="SupAboutNotAffiliated" xml:space="preserve">
+    <value>Sup не связан с WhatsApp и Meta.</value>
+  </data>
 </root>

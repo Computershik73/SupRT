@@ -1,0 +1,56 @@
+<Page
+    x:Class="Sup.Pages.AboutPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    RequestedTheme="Dark">
+
+    <!-- About Sup: the setup wizard's living background, opened over the page
+         it came from as the wizard's is (a circle from the middle, on a picture
+         of that page - App::Seamless) and closed back onto the same point.
+         Texts are Loc.Key; the authors' lines are not translated. -->
+
+    <Grid x:Name="Root" Background="Black">
+        <Image x:Name="Backdrop" Stretch="Fill"/>
+        <c:NoiseBackground x:Name="Noise"/>
+
+        <Grid x:Name="Content" Opacity="0">
+            <Grid.RenderTransform>
+                <TranslateTransform/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+
+            <ScrollViewer Grid.Row="1">
+                <StackPanel Margin="19.2,0,19.2,19.2">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="ms-appx:///Assets/Logo.png" Width="96" Height="96" Margin="-12,0,4,0"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Sup" FontSize="32" FontWeight="SemiLight"/>
+                            <TextBlock x:Name="VersionText" Style="{StaticResource SupCaptionTextStyle}" Margin="0"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource SupHintTextStyle}" Margin="0,14.4,0,0" c:Loc.Key="SupAboutTagline"/>
+
+                    <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" Margin="0,24,0,4.8"
+                               c:Loc.Key="SupAboutAuthors"/>
+                    <TextBlock Text="Extended and improved by IarChep" FontSize="20" TextWrapping="Wrap"/>
+                    <TextBlock Text="Started by Computershik" FontSize="20" TextWrapping="Wrap" Margin="0,4.8,0,0"/>
+
+                    <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" Margin="0,24,0,4.8"
+                               c:Loc.Key="SupAboutBuiltWith"/>
+                    <TextBlock Text="baileys-cpp · SQLite · mbed TLS · protobuf · Opus · libwebp" FontSize="17"
+                               TextWrapping="Wrap" Opacity="0.85"/>
+
+                    <TextBlock Style="{StaticResource SupCaptionTextStyle}" Margin="0,24,0,0" Opacity="0.75"
+                               c:Loc.Key="SupAboutNotAffiliated"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>

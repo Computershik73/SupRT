@@ -6052,4 +6052,19 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupGroupOnline" xml:space="preserve">
     <value>{0} çevrimiçi</value>
   </data>
+  <data name="SupAbout" xml:space="preserve">
+    <value>hakkında</value>
+  </data>
+  <data name="SupAboutTagline" xml:space="preserve">
+    <value>Bağlı cihaz olarak Windows Phone 8.1 için WhatsApp - WhatsApp Web gibi, doğrudan telefonunuzda.</value>
+  </data>
+  <data name="SupAboutAuthors" xml:space="preserve">
+    <value>Yazarlar</value>
+  </data>
+  <data name="SupAboutBuiltWith" xml:space="preserve">
+    <value>Şunlarla yapıldı</value>
+  </data>
+  <data name="SupAboutNotAffiliated" xml:space="preserve">
+    <value>Sup'un WhatsApp veya Meta ile bir bağlantısı yoktur.</value>
+  </data>
 </root>

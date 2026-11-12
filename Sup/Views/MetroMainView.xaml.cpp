@@ -10,6 +10,8 @@
 #include "Pages\NewGroupPage.xaml.h"
 #include "Pages\StatusPage.xaml.h"
 #include "Pages\ProfilePage.xaml.h"
+#include "Pages\AboutPage.xaml.h"
+#include "App.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 
@@ -452,4 +454,15 @@ void MetroMainView::FillAppBar(int tab)
 		}
 	});
 	bar->SecondaryCommands->Append(settings);
+	// About (Pages/AboutPage): it opens its own circle over a picture of this page.
+	AppBarButton^ about = BarMenuItem(L"SupAbout", true);
+	about->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+	{
+		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+		if (frame != nullptr)
+		{
+			App::Seamless([frame]() { frame->Navigate(Sup::Pages::AboutPage::typeid); });
+		}
+	});
+	bar->SecondaryCommands->Append(about);
 }
