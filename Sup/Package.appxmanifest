@@ -2,14 +2,14 @@
 <Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
 
   <Identity Name="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a"
-            Publisher="CN=yarch"
+            Publisher="CN=IarChep"
             Version="0.1.0.1" />
 
   <mp:PhoneIdentity PhoneProductId="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>Sup</DisplayName>
-    <PublisherDisplayName>yarch</PublisherDisplayName>
+    <PublisherDisplayName>IarChep</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
