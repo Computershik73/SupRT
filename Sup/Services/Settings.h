@@ -38,6 +38,9 @@ namespace Sup
 			// LastSeenMissedCallTimeUtc): later missed calls are counted in the title.
 			int64_t CallsSeenMs() const;
 			void SetCallsSeenMs(int64_t ms);
+			// The phone's app bar height, DIP, as Controls/BarRoom measured it; 0 not yet.
+			double BarHeight() const;
+			void SetBarHeight(double dip);
 			// The emoji keyboard's recent ones, newest first, one per line.
 			Platform::String^ RecentEmoji() const;
 			void SetRecentEmoji(Platform::String^ lines);

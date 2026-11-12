@@ -78,6 +78,9 @@ sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flu
 Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
 not post tiles yet (its probe P1 comes first). `Pages/AboutPage` (the main menu's "about"): the
 wizard's living background opened as a circle over a picture of the main page and closed onto it.
+App bars never resize the window: `Controls/BarRoom` makes every page's bar a hair translucent (the
+phone then lays it over the page) and gives the page a bottom margin of the bar's height at
+navigation - measured once from an opaque bar, kept in Settings (`ui.barheight`).
 
 ## Build
 

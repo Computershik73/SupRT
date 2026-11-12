@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\ChatPage.xaml.h"
 #include "App.xaml.h"
+#include "Controls\BarRoom.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
@@ -1217,11 +1218,13 @@ void ChatPage::SetEmoji(bool on)
 
 void ChatPage::OnKeyboard(bool shown, double height)
 {
-	// The page ends at the keyboard's top: the list shrinks, the box stays in sight.
+	// The page ends at the keyboard's top: the list shrinks, the box stays in
+	// sight. The keyboard is measured from the window's bottom; the page ends
+	// its bar's room above it (Controls/BarRoom).
 	if (shown)
 	{
 		_keyboard = height;
 		SetAttach(false);
 	}
-	LayoutRoot->Margin = Thickness(0, 0, 0, shown ? height : 0);
+	LayoutRoot->Margin = Thickness(0, 0, 0, shown ? (std::max)(0.0, height - Controls::BarRoom::Of(this)) : 0);
 }

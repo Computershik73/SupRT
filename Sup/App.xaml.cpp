@@ -5,6 +5,7 @@
 //
 
 #include "pch.h"
+#include "Controls\BarRoom.h"
 #include "Controls\Loc.h"
 #include "Controls\Motion.h"
 #include "Pages\CallScreenPage.xaml.h"
@@ -185,6 +186,7 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 
 	rootFrame = ref new Frame();
+	Controls::BarRoom::Watch(rootFrame);  // pages keep their place as app bars come and go
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch();
 	rootFrame->CacheSize = 1;

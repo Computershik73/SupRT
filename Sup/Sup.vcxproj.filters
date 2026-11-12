@@ -114,6 +114,7 @@
     <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\BarRoom.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\SetupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -391,6 +392,7 @@
     <ClCompile Include="Controls\NoiseRenderer.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\NoiseBackground.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\BarRoom.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\SetupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
