@@ -75,7 +75,7 @@ Icon and live tiles (design `2026-11-12-icon-and-live-tiles-design.md`): Sup's o
 logo (`tools/make-icons.py`); the core reads what the tile shows (`SupCore/tile/tilestate`), draws
 it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`tile/render`), and
 sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flush and again after
-Hello); the app puts it on the tile, no badge (`Services/LiveTile`). supd does
+Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
 not post tiles yet (its probe P1 comes first); checks on the phone are to come.
 
 ## Build

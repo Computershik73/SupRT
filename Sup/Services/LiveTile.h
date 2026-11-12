@@ -8,10 +8,11 @@
 //   counter, so the count does not jump while the wide tile turns. The queue
 //   cannot drop one card (no remove by tag on 8.1): every change clears it
 //   and adds them all again, the newest last - the queue shows it first.
-// - Nothing unread: the queue cleared, the tile is its logo.
-// - No badge: the phone draws it on the medium and small tiles too, beside
-//   the count they carry already (on the small one, over the bubble). So the
-//   lock screen has no count either (the manifest's LockScreen stays).
+// - Nothing unread: the queue and the badge cleared, the tile is its logo.
+// - The badge is the lock screen's count (BadgeLogo, the manifest's
+//   LockScreen). The phone draws it on the medium and small tiles too, beside
+//   their own count; without it the lock screen had none (tried, and the
+//   person chose the lock screen's count).
 // - The wide cards and the medium tile carry the app's name (branding
 //   "name"), as an app's tile does; the small one has no room.
 // - With the app gone and no background core the tile keeps its last state

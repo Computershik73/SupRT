@@ -76,11 +76,12 @@ void LiveTile::Show(const sup::wire::TileState &state)
 	try
 	{
 		TileUpdater^ tile = TileUpdateManager::CreateTileUpdaterForApplication();
-		BadgeUpdateManager::CreateBadgeUpdaterForApplication()->Clear();  // one an older build left
+		BadgeUpdater^ badge = BadgeUpdateManager::CreateBadgeUpdaterForApplication();
 		tile->EnableNotificationQueue(true);
 		tile->Clear();
 		if (state.chats.empty())
 		{
+			badge->Clear();
 			return;
 		}
 		const std::wstring medium = Src(_localFolder, state.mediumTile), little = Src(_localFolder, state.smallTile);
@@ -94,6 +95,7 @@ void LiveTile::Show(const sup::wire::TileState &state)
 				L"</visual></tile>";
 			tile->Update(ref new TileNotification(Xml(xml)));
 		}
+		badge->Update(ref new BadgeNotification(Xml(L"<badge value=\"" + std::to_wstring(state.unread) + L"\"/>")));
 		Note(std::to_string(state.wide.size()) + " cards put on the tile");
 	}
 	catch (Exception^ e)
