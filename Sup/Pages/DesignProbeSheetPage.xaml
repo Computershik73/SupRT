@@ -6,10 +6,12 @@
     <!-- D2 of the modern Metro probes (Pages/DesignProbePage.xaml.h): the
          location page's map and sheet (spec §6.7) with grey lines for a map.
          No Page.Transitions: it comes in through App::Seamless and moves
-         itself, the page it came from kept as a picture under it. The map
-         and the sheet are BitmapCache: moved from the UI thread (the map by
-         the scroll, the sheet by hand) a cached layer is only recomposed,
-         not drawn again. -->
+         itself, the page it came from kept as a picture under it. The map is
+         BitmapCache: moved from the UI thread (by the scroll) a cached layer
+         is only recomposed, not drawn again. Not the sheet: an animation
+         inside a cached element is a dependent one, and the phone skipped
+         its buttons' tilt ("Animation of ... on P is not independent and
+         will be skipped", the press's PlaneProjection; 2026-11-13). -->
 
     <Grid x:Name="Root" SizeChanged="OnSized">
         <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
@@ -36,7 +38,7 @@
                       ZoomMode="Disabled">
             <StackPanel>
                 <Border x:Name="Room"/>
-                <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2Style}" CacheMode="BitmapCache"
+                <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2Style}"
                                 Background="{ThemeResource PhoneChromeBrush}" Opacity="0"
                                 ManipulationDelta="OnSheetDelta" ManipulationCompleted="OnSheetCompleted">
                     <ContentControl.RenderTransform>
