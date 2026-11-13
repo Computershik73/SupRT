@@ -9,9 +9,11 @@
          SystemColorControlAccentColor (themeresources.xaml, Default) is
          redefined here with it: the system's brushes resolve that colour in
          their own dictionary, so redefining only the colour would change
-         nothing. The app is always dark (App.xaml RequestedTheme), so the
-         Default dictionary is the only one; its brushes spell the colour out
-         (a theme dictionary is looked up on its own: no StaticResource out). -->
+         nothing. The accent is the same in the dark and the light theme
+         (modern Metro spec §3), so the Default dictionary is the only one:
+         a theme without its own dictionary takes Default's. Its brushes spell
+         the colour out (a theme dictionary is looked up on its own: no
+         StaticResource out). -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="PhoneHighContrastSelectedForegroundThemeBrush" Color="#FF086458"/>

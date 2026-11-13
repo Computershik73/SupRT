@@ -9,10 +9,19 @@
          code fills the parts. Apart from Themes/WhatsApp.xaml (spec UI §15:
          split when it grows); merged after it, so the Wa* keys are seen. -->
 
-    <!-- UnreadDividerViewModel on the dark theme: a band of white at 38/255
-         and text 153,153,153 - constant here, as the theme is. -->
-    <SolidColorBrush x:Key="WaDividerBrush" Color="#26FFFFFF"/>
-    <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF999999"/>
+    <!-- UnreadDividerViewModel: on the dark theme a band of white at 38/255
+         and text 153,153,153; on the light one the same in black (it lies on
+         the page, not on a bubble). Only literals in a theme dictionary. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#26FFFFFF"/>
+            <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF999999"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#26000000"/>
+            <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF666666"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
 
     <!-- A tap on a part of a bubble is a Button around it, drawn as its content
          alone: the inverted list (spec UI §6.1) let no Tapped, Holding or

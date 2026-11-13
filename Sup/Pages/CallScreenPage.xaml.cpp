@@ -619,7 +619,10 @@ void CallScreenPage::Ring(bool on)
 
 void CallScreenPage::SetToggle(Grid^ face, bool on)
 {
-	face->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(on ? L"PhoneAccentBrush" : L"PhoneChromeBrush"));
+	// Off: the dark theme's chrome, fixed - the page is always dark, and a
+	// lookup gives the app's theme (light chrome in the light one).
+	face->Background = on ? safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"))
+		: ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0xFF, 0x1F, 0x1F, 0x1F));
 }
 
 void CallScreenPage::Leave()

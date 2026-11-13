@@ -4,6 +4,31 @@
     xmlns:c="using:Sup.Controls"
     xmlns:p="using:Windows.UI.Xaml.Controls.Primitives">
 
+    <!-- What is drawn on the page or on chrome follows the theme (modern
+         Metro spec §3): PhoneSubtleBrush (= WinRT's PhoneMidBrush) and
+         PhoneChromeBrush of each theme, as app resources - code looks them up
+         by name (Application Resources, the app's theme: a page held dark
+         takes fixed colours instead, CallScreenPage). What lies on a bubble,
+         the accent or a picture is the same in both and stays outside.
+         Black (Settings) recolours WaChromeBrush at launch (App::App).
+         Inside a theme dictionary only literals: it is looked up on its own. -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="WaSubtleBrush" Color="#99FFFFFF"/>
+            <SolidColorBrush x:Key="WaChromeBrush" Color="#FF1F1F1F"/>
+            <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF666666"/>
+            <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33FFFFFF"/>
+            <SolidColorBrush x:Key="WaJumpBackdropBrush" Color="#CC000000"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WaSubtleBrush" Color="#73000000"/>
+            <SolidColorBrush x:Key="WaChromeBrush" Color="#FFDDDDDD"/>
+            <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF999999"/>
+            <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33000000"/>
+            <SolidColorBrush x:Key="WaJumpBackdropBrush" Color="#CCFFFFFF"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
     <!-- WhatsApp 2.16's look in WinRT's units (spec UI §3.1). Silverlight saw
          every phone 480 wide and WhatsApp shrank its pages on big screens with
          its ZoomBox; WinRT 8.1 gives each phone its own width (384..~600) and
@@ -30,10 +55,6 @@
     <!-- PhoneFontSizeSmall 18.667 x 0.8. -->
     <x:Double x:Key="WaFontSizeSmall">14.933</x:Double>
 
-    <!-- The dark theme's PhoneSubtleBrush (= WinRT's PhoneMidBrush) and
-         PhoneChromeBrush, as app resources: code looks them up by name. -->
-    <SolidColorBrush x:Key="WaSubtleBrush" Color="#99FFFFFF"/>
-    <SolidColorBrush x:Key="WaChromeBrush" Color="#FF1F1F1F"/>
 
     <!-- UIUtils' brushes (spec UI §3.2). The accent is Sup's #086458 (always:
          Themes/Sup.xaml), so the ones made from it are constant here -
@@ -41,8 +62,6 @@
          Sup's accent changes, recompute DarkAccent = accent x 0.65, DarkerAccent
          = accent x 0.3, DarkAccentMetadata = DarkAccent at alpha 165. -->
     <SolidColorBrush x:Key="WaMetadataBrush" Color="#99FFFFFF"/>
-    <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF666666"/>
-    <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33FFFFFF"/>
     <SolidColorBrush x:Key="WaDarkAccentBrush" Color="#FF054139"/>
     <SolidColorBrush x:Key="WaDarkerAccentBrush" Color="#FF021E1A"/>
     <SolidColorBrush x:Key="WaDarkAccentMetadataBrush" Color="#A5054139"/>
@@ -104,7 +123,7 @@
     <p:JumpListItemBackgroundConverter x:Key="WaJumpBackground" Enabled="{ThemeResource PhoneAccentBrush}"/>
     <p:JumpListItemForegroundConverter x:Key="WaJumpForeground"/>
     <Style x:Key="WaJumpGridStyle" TargetType="GridView">
-        <Setter Property="Background" Value="#CC000000"/>
+        <Setter Property="Background" Value="{ThemeResource WaJumpBackdropBrush}"/>
         <Setter Property="Padding" Value="19.2,19.2,9.6,0"/>
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
