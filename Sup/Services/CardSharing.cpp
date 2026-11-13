@@ -33,16 +33,23 @@ namespace
 	void Tell(String^ text)
 	{
 		auto dialog = ref new Windows::UI::Popups::MessageDialog(text);
-		create_task(dialog->ShowAsync()).then([](task<Windows::UI::Popups::IUICommand^> t)
+		try
 		{
-			try
+			create_task(dialog->ShowAsync()).then([](task<Windows::UI::Popups::IUICommand^> t)
 			{
-				t.get();
-			}
-			catch (Exception^)
-			{
-			}
-		});
+				try
+				{
+					t.get();
+				}
+				catch (Exception^)
+				{
+				}
+			});
+		}
+		catch (Exception^)
+		{
+			// Another dialog is up (it comes after an async wait): ShowAsync throws at once.
+		}
 	}
 
 	TimeSpan Seconds(int s)
@@ -55,11 +62,21 @@ namespace
 
 void CardSharing::ShareLocation(String^ jid)
 {
+	// One at a time (UI thread only): the fix takes seconds, a second tap on the
+	// tile meanwhile asked for a second dialog, and the phone shows only one -
+	// ShowAsync threw and took the app down.
+	static bool busy = false;
+	if (busy)
+	{
+		return;
+	}
+	busy = true;
 	auto geo = ref new Geolocator();
 	geo->DesiredAccuracyInMeters = ref new Platform::Box<unsigned int>(50);
 	// A fix up to a minute old will do; at most 20 s to get one.
 	create_task(geo->GetGeopositionAsync(Seconds(60), Seconds(20))).then([jid](task<Geoposition^> t)
 	{
+		busy = false;
 		Localizer &loc = AppHost::Current().Localizer();
 		Geoposition^ position;
 		try
@@ -86,7 +103,16 @@ void CardSharing::ShareLocation(String^ jid)
 		dialog->SecondaryButtonText = loc.Get(L"Cancel");
 		const int64_t lat = static_cast<int64_t>(std::floor(at.Latitude * 1e7 + 0.5));
 		const int64_t lon = static_cast<int64_t>(std::floor(at.Longitude * 1e7 + 0.5));
-		create_task(dialog->ShowAsync()).then([jid, lat, lon](task<ContentDialogResult> shown)
+		Windows::Foundation::IAsyncOperation<ContentDialogResult>^ asked;
+		try
+		{
+			asked = dialog->ShowAsync();
+		}
+		catch (Exception^)
+		{
+			return;  // another dialog is up: the phone shows one at a time
+		}
+		create_task(asked).then([jid, lat, lon](task<ContentDialogResult> shown)
 		{
 			try
 			{
