@@ -42,6 +42,10 @@
   </Applications>
   <Capabilities>
     <Capability Name="internetClientServer" />
+    <!-- The system's HTTP stack (the location map's tiles, Pages/LocationPage): with
+         internetClientServer alone its request ended in "access denied" and
+         0x80072EFD on the phone, while the core's own sockets went through. -->
+    <Capability Name="internetClient" />
     <!-- Saving a chat's photos and videos (plan U4: the viewer, the profile photo). -->
     <Capability Name="picturesLibrary" />
     <Capability Name="videosLibrary" />

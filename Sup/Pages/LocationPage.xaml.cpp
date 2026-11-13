@@ -163,16 +163,19 @@ Image^ LocationPage::MakeTile(int x, int y)
 	tile->Height = _tile + 0.6;
 	tile->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
 	auto uri = ref new Uri(L"https://tile.openstreetmap.org/" + _zoom.ToString() + L"/" + x.ToString() + L"/" + y.ToString() + L".png");
-	create_task(_http->GetBufferAsync(uri)).then([tile](task<IBuffer^> t)
+	create_task(_http->GetBufferAsync(uri)).then([tile, uri](task<IBuffer^> t)
 	{
 		IBuffer^ bytes;
 		try
 		{
 			bytes = t.get();
 		}
-		catch (Exception^)
+		catch (Exception^ failed)
 		{
-			return;  // offline, or refused: the tile stays empty
+			// Offline, or refused: the tile stays empty. Said aloud: a map of empty tiles has to be explained.
+			OutputDebugStringW((L"LocationPage: tile " + uri->AbsoluteUri + L" failed, HRESULT (decimal) "
+				+ ref new String(std::to_wstring(static_cast<unsigned>(failed->HResult)).c_str()) + L"\n")->Data());
+			return;
 		}
 		auto stream = ref new InMemoryRandomAccessStream();
 		create_task(stream->WriteAsync(bytes)).then([tile, stream](unsigned)
