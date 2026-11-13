@@ -254,6 +254,9 @@
     <ClInclude Include="Pages\BackgroundPage.xaml.h">
       <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\DesignProbeSheetPage.xaml.h">
+      <DependentUpon>Pages\DesignProbeSheetPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\DesignProbePage.xaml.h">
       <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>
     </ClInclude>
@@ -409,6 +412,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\BackgroundPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\DesignProbeSheetPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\DesignProbePage.xaml">
@@ -721,6 +727,9 @@
     </ClCompile>
     <ClCompile Include="Pages\BackgroundPage.xaml.cpp">
       <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\DesignProbeSheetPage.xaml.cpp">
+      <DependentUpon>Pages\DesignProbeSheetPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\DesignProbePage.xaml.cpp">
       <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>

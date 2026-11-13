@@ -40,8 +40,20 @@ namespace Sup
 			void Attach();
 			void Detach();
 			void ShowAppBar();
+			void FillD1();
+			void MoveD1Photo(double offset);
+			void ShowD1Info();
+			void OnD2K(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnD2Open(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ShowD6();
 
+			// D1: 0 off, 1 from ViewChanged, 2 from ViewChanging's next view.
+			int _d1Mode;
+			int _d1Events;  // this second's events of the chosen mode
+			Windows::UI::Xaml::DispatcherTimer^ _d1Load;  // busies the UI thread 8 ms of 16
+			Windows::Foundation::EventRegistrationToken _d1ChangedToken;
+			Windows::Foundation::EventRegistrationToken _d1ChangingToken;
+			int _d2K;     // D2: which k, round 1.0 / 1.4 / 1.8
 			int _d6Back;  // D6: which background, round the three
 
 			Windows::Foundation::EventRegistrationToken _backToken;

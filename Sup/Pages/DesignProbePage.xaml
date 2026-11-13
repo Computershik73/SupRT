@@ -43,8 +43,53 @@
         <TextBlock x:Name="FpsText" Margin="19.2,0,0,0" FontSize="16"/>
 
         <Pivot x:Name="Tabs" Grid.Row="1">
-            <PivotItem Header="D1" Margin="0"/>
-            <PivotItem Header="D2" Margin="19.2,0,19.2,0"/>
+            <!-- D1: the info page's photo at half the scroll (spec §6.4). -->
+            <PivotItem Header="D1" Margin="0">
+                <Grid>
+                    <ScrollViewer x:Name="D1Scroller">
+                        <Grid>
+                            <Grid x:Name="D1Photo" Height="240" VerticalAlignment="Top">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform/>
+                                </Grid.RenderTransform>
+                                <Rectangle>
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#FF086458" Offset="0"/>
+                                            <GradientStop Color="#FFE0A030" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Height="96" VerticalAlignment="Bottom">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#00000000" Offset="0"/>
+                                            <GradientStop Color="#99000000" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <TextBlock Text="Anna Ivanova" Foreground="White" FontSize="43.2"
+                                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"
+                                           VerticalAlignment="Bottom" Margin="19.2,0,19.2,9.6"/>
+                            </Grid>
+                            <!-- Opaque, after the photo: the rows go over it. -->
+                            <StackPanel x:Name="D1Rows" Margin="0,240,0,0" Background="{ThemeResource PhoneBackgroundBrush}"/>
+                        </Grid>
+                    </ScrollViewer>
+                    <TextBlock x:Name="D1Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- D2: the location page, opened for real (Pages/DesignProbeSheetPage). -->
+            <PivotItem Header="D2" Margin="19.2,0,19.2,0">
+                <StackPanel>
+                    <TextBlock FontSize="16" TextWrapping="Wrap"
+                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half."/>
+                    <Button x:Name="D2KButton" Click="OnD2K" HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                    <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+            </PivotItem>
             <PivotItem Header="D3" Margin="0"/>
             <PivotItem Header="D4" Margin="0"/>
             <PivotItem Header="D5" Margin="0"/>
