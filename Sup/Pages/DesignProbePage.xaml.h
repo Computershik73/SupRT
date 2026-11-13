@@ -54,6 +54,10 @@ namespace Sup
 			void OnD4Quote(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnD4Cancel(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnD4Keyboard(bool shown, Windows::Foundation::Rect occluded);
+			void FillD5();
+			void OnD5Tapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void OnD5Back(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void D5Board(bool grow);
 			void ShowD6();
 
 			// D1: 0 off, 1 from ViewChanged, 2 from ViewChanging's next view.
@@ -74,6 +78,12 @@ namespace Sup
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _d4Board;
 			Windows::Foundation::EventRegistrationToken _d4ShowingToken;
 			Windows::Foundation::EventRegistrationToken _d4HidingToken;
+			// D5: the thumbnail grown from, the move under way, the tap's time
+			// until the next frame is drawn.
+			Windows::UI::Xaml::Controls::Image^ _d5Thumb;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _d5Board;
+			ULONGLONG _d5Tap;
+			bool _d5Waiting;
 			int _d6Back;  // D6: which background, round the three
 
 			Windows::Foundation::EventRegistrationToken _backToken;

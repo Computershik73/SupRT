@@ -35,7 +35,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid>
+    <Grid x:Name="Root">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -203,7 +203,14 @@
                                FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
                 </Grid>
             </PivotItem>
-            <PivotItem Header="D5" Margin="0"/>
+            <!-- D5: a thumbnail grows to the screen (spec §6.5). -->
+            <PivotItem Header="D5" Margin="19.2,0,19.2,0">
+                <Grid>
+                    <Grid x:Name="D5Grid" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="D5Info" VerticalAlignment="Bottom" FontSize="16" TextWrapping="Wrap"
+                               Margin="0,0,0,9.6"/>
+                </Grid>
+            </PivotItem>
 
             <!-- D6: the layers' shadow over black, grey and a picture. -->
             <PivotItem Header="D6" Margin="0">
@@ -226,5 +233,16 @@
                 </Grid>
             </PivotItem>
         </Pivot>
+
+        <!-- D5's picture over the whole page: a second Image of the same file,
+             put where the thumbnail is and grown to the screen. -->
+        <Canvas x:Name="D5Layer" Grid.RowSpan="2" Visibility="Collapsed" Tapped="OnD5Back">
+            <Rectangle x:Name="D5Shade" Fill="Black" Opacity="0"/>
+            <Image x:Name="D5Big" Stretch="UniformToFill" RenderTransformOrigin="0,0">
+                <Image.RenderTransform>
+                    <CompositeTransform/>
+                </Image.RenderTransform>
+            </Image>
+        </Canvas>
     </Grid>
 </Page>

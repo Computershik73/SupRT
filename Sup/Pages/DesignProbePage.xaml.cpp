@@ -37,6 +37,8 @@ namespace
 	const double kD3Most = 90;
 	const double kD4Quote = 48;   // the quote line's height
 	const double kD4Move = 0.25;  // s
+	const double kD5In = 0.35;    // s, the slide's in (spec §5)
+	const double kD5Out = 0.25;
 
 	const wchar_t kSentence[] = L"Lorem ipsum dolor sit amet, consectetur adipiscing elit. ";
 
@@ -104,7 +106,7 @@ namespace
 
 DesignProbePage::DesignProbePage()
 	: _d1Mode(1), _d1Events(0), _d2K(1), _d3Started(0), _d3Replies(0), _d3Scrolled(0), _d3Swiping(false),
-	_d6Back(0), _frames(0), _attached(false)
+	_d5Tap(0), _d5Waiting(false), _d6Back(0), _frames(0), _attached(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -115,6 +117,7 @@ DesignProbePage::DesignProbePage()
 	auto flip = ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &DesignProbePage::OnFlip);
 	D3List->ContainerContentChanging += flip;
 	D4List->ContainerContentChanging += flip;
+	FillD5();
 
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -162,6 +165,11 @@ void DesignProbePage::Attach()
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			++self->_frames;
+			if (self->_d5Waiting)
+			{
+				self->_d5Waiting = false;
+				self->D5Info->Text = L"tap to first frame: " + static_cast<int>(GetTickCount64() - self->_d5Tap).ToString() + L" ms";
+			}
 		}
 	});
 	_fpsTimer = ref new DispatcherTimer();
@@ -267,6 +275,12 @@ void DesignProbePage::Detach()
 		_d4Board->Stop();
 		_d4Board = nullptr;
 	}
+	if (_d5Board != nullptr)
+	{
+		_d5Board->Stop();
+		_d5Board = nullptr;
+	}
+	D5Layer->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 }
 
 void DesignProbePage::ShowAppBar()
@@ -546,6 +560,116 @@ void DesignProbePage::OnD4Keyboard(bool shown, Rect occluded)
 	const Rect window = Window::Current->Bounds;
 	D4Root->Margin = Thickness(0, 0, 0,
 		shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - BarRoom::Of(this)) : 0);
+}
+
+void DesignProbePage::FillD5()
+{
+	for (int i = 0; i < 3; ++i)
+	{
+		D5Grid->ColumnDefinitions->Append(ref new ColumnDefinition());
+	}
+	for (int i = 0; i < 4; ++i)
+	{
+		auto row = ref new RowDefinition();
+		row->Height = GridLength(1, GridUnitType::Auto);
+		D5Grid->RowDefinitions->Append(row);
+	}
+	for (int i = 0; i < 12; ++i)
+	{
+		// Thumbnails decoded small, as the media strip will have them.
+		auto source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		source->DecodePixelWidth = 128;
+		source->UriSource = ref new Uri(L"ms-appx:///Assets/SplashScreen.png");
+		auto thumb = ref new Image();
+		thumb->Source = source;
+		thumb->Stretch = Stretch::UniformToFill;
+		thumb->Height = 96;
+		thumb->Margin = Thickness(0, 0, 4.8, 4.8);
+		thumb->Tapped += ref new TappedEventHandler(this, &DesignProbePage::OnD5Tapped);
+		Grid::SetColumn(thumb, i % 3);
+		Grid::SetRow(thumb, i / 3);
+		D5Grid->Children->Append(thumb);
+	}
+}
+
+void DesignProbePage::OnD5Tapped(Object^ sender, TappedRoutedEventArgs^ e)
+{
+	(void) e;
+	if (_d5Board != nullptr)
+	{
+		return;
+	}
+	_d5Thumb = safe_cast<Image^>(sender);
+	_d5Tap = GetTickCount64();
+	_d5Waiting = true;
+	// The big one: its own decode of the file, a square of the page's width
+	// in the middle of the page.
+	auto source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+	source->UriSource = ref new Uri(L"ms-appx:///Assets/SplashScreen.png");
+	D5Big->Source = source;
+	const double width = Root->ActualWidth;
+	D5Big->Width = width;
+	D5Big->Height = width;
+	Canvas::SetTop(D5Big, (Root->ActualHeight - width) / 2);
+	D5Shade->Width = width;
+	D5Shade->Height = Root->ActualHeight;
+	D5Layer->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	D5Board(true);
+}
+
+void DesignProbePage::OnD5Back(Object^ sender, TappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_d5Board == nullptr && _d5Thumb != nullptr)
+	{
+		D5Board(false);
+	}
+}
+
+void DesignProbePage::D5Board(bool grow)
+{
+	// From the thumbnail's square to the page's: the big one scaled down onto
+	// the thumbnail (origin at its top left), then up to 1, or back.
+	const Point at = _d5Thumb->TransformToVisual(Root)->TransformPoint(Point(0, 0));
+	const double width = Root->ActualWidth;
+	const double scale = _d5Thumb->ActualWidth / width;
+	const double dx = at.X;
+	const double dy = at.Y - Canvas::GetTop(D5Big);
+	const double seconds = grow ? kD5In : kD5Out;
+	_d5Board = ref new Storyboard();
+	typedef void (*Add)(Storyboard^, DependencyObject^, String^, double, double, double, double);
+	Add add = grow ? &Motion::AddSlide : &Motion::AddSlideAway;
+	add(_d5Board, D5Big, L"(UIElement.RenderTransform).(CompositeTransform.ScaleX)", grow ? scale : 1, grow ? 1 : scale, 0, seconds);
+	add(_d5Board, D5Big, L"(UIElement.RenderTransform).(CompositeTransform.ScaleY)", grow ? scale : 1, grow ? 1 : scale, 0, seconds);
+	add(_d5Board, D5Big, L"(UIElement.RenderTransform).(CompositeTransform.TranslateX)", grow ? dx : 0, grow ? 0 : dx, 0, seconds);
+	add(_d5Board, D5Big, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", grow ? dy : 0, grow ? 0 : dy, 0, seconds);
+	Motion::AddFade(_d5Board, D5Shade, grow ? 0 : 1, grow ? 1 : 0, 0, seconds);
+	WeakReference weak(this);
+	Storyboard^ board = _d5Board;
+	_d5Board->Completed += ref new EventHandler<Object^>([weak, board, grow](Object^, Object^)
+	{
+		DesignProbePage^ self = weak.Resolve<DesignProbePage>();
+		if (self == nullptr || self->_d5Board != board)
+		{
+			return;
+		}
+		auto move = safe_cast<CompositeTransform^>(self->D5Big->RenderTransform);
+		move->ScaleX = 1;
+		move->ScaleY = 1;
+		move->TranslateX = 0;
+		move->TranslateY = 0;
+		self->D5Shade->Opacity = grow ? 1 : 0;
+		board->Stop();
+		self->_d5Board = nullptr;
+		if (!grow)
+		{
+			self->D5Layer->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->D5Big->Source = nullptr;
+			self->_d5Thumb = nullptr;
+		}
+	});
+	_d5Board->Begin();
 }
 
 void DesignProbePage::ShowD6()
