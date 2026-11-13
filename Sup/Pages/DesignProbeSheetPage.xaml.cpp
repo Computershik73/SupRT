@@ -192,10 +192,10 @@ void DesignProbeSheetPage::ComeIn()
 			return;
 		}
 		const ULONGLONG now = GetTickCount64();
+		board->Stop();  // Stop first, then the final values: written while the board held them, they were lost to Stop (the phone, 2026-11-13).
 		self->MapLayer->Opacity = 1;
 		self->Sheet->Opacity = 1;
 		self->Place(0);
-		board->Stop();
 		self->_board = nullptr;
 		const ULONGLONG first = self->_firstFrame != 0 ? self->_firstFrame : now;
 		self->_inText = L"k = " + self->_k.ToString() +
@@ -227,8 +227,8 @@ void DesignProbeSheetPage::Settle(double sheetY, double seconds)
 		{
 			return;
 		}
+		board->Stop();  // first: see ComeIn
 		self->Place(sheetY);
-		board->Stop();
 		self->_board = nullptr;
 	});
 	_board->Begin();

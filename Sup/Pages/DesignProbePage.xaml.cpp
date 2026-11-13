@@ -581,9 +581,9 @@ void DesignProbePage::ReturnD3(Border^ bubble)
 			return;  // stopped: a finger or a recycled container has it now
 		}
 		bubble->Tag = nullptr;
+		board->Stop();  // Stop first, then the final values: written while the board held them, they were lost to Stop (the phone, 2026-11-13).
 		move->X = 0;
 		sign->Opacity = 0;
-		board->Stop();
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->TraceD3(L'E');
@@ -628,9 +628,9 @@ void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
 	Storyboard^ board = _d4Board;
 	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list, start](Object^, Object^)
 	{
+		board->Stop();  // first: see ReturnD3
 		body->Y = 0;
 		list->TranslateY = 0;
-		board->Stop();
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->_d4Board = nullptr;
@@ -663,9 +663,9 @@ void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
 	Storyboard^ board = _d4Board;
 	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list](Object^, Object^)
 	{
+		board->Stop();  // first: see ReturnD3
 		body->Y = 0;
 		list->TranslateY = 0;
-		board->Stop();
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->D4QuoteRow->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -782,13 +782,13 @@ void DesignProbePage::D5Board(bool grow)
 		{
 			return;
 		}
+		board->Stop();  // first: see ReturnD3
 		auto move = safe_cast<CompositeTransform^>(self->D5Big->RenderTransform);
 		move->ScaleX = 1;
 		move->ScaleY = 1;
 		move->TranslateX = 0;
 		move->TranslateY = 0;
 		self->D5Shade->Opacity = grow ? 1 : 0;
-		board->Stop();
 		self->_d5Board = nullptr;
 		if (!grow)
 		{
