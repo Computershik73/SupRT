@@ -116,6 +116,7 @@ public:
     void sendContact(const wire::SendContact &m);
     // SupRT, protocol 16: our text status, to the people of sup.db's
     // contacts (WhatsApp's statusJidList); bulk lane, done as GroupDone.
+    // A photo or a video status is SendMedia to status@broadcast.
     void postStatus(const std::string &text, GroupDone done);
 
 private:
@@ -139,6 +140,10 @@ private:
     SocketFn socket_;
     Hooks hooks_;
     db::Db &reader();                    // this thread's read connection (spec §2: R)
+    // Who sees a status of ours: sup.db's named contacts and our other devices
+    // (WhatsApp's statusJidList) - a text's (postStatus) and a photo's or
+    // video's (SendMedia to status@broadcast).
+    std::vector<std::string> statusAudience(Socket &sock);
     std::string dbPath_;
     std::mutex readersMtx_;              // guards the map; each Db is used by its own thread only
     std::map<std::thread::id, std::unique_ptr<db::Db>> readers_;

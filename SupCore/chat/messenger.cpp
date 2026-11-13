@@ -475,6 +475,8 @@ void Messenger::sendMediaNow(const std::string &jid, const std::string &waId, in
         wa::socket::SendMessageOptions opts;
         opts.messageId = waId;
         opts.timestampSec = ts / 1000;
+        // SupRT: a photo or a video sent to status@broadcast is our status.
+        if (jid == "status@broadcast") opts.statusJidList = statusAudience(*sock);
         opts.onUploadProgress = [&](uint64_t sent, uint64_t total) {
             if (stopping_) throw std::runtime_error("daemon stopping");
             const auto now = std::chrono::steady_clock::now();
@@ -1239,16 +1241,23 @@ void Messenger::sendCard(const std::string &jid, const wa::utils::AnyMessageCont
     }
 }
 
+std::vector<std::string> Messenger::statusAudience(Socket &sock)
+{
+    std::vector<std::string> jids;
+    db::Stmt q = reader().prepare("SELECT jid FROM contacts WHERE jid LIKE '%@s.whatsapp.net' AND name IS NOT NULL");
+    while (q.step()) jids.push_back(std::string(q.text(0)));
+    if (std::optional<wa::auth::Me> me = sock.user())
+        jids.push_back(wa::binary::jidNormalizedUser(me->id));  // our other devices
+    return jids;
+}
+
 void Messenger::postStatus(const std::string &text, GroupDone done)
 {
     bulk_.post([this, text, done] {
         std::shared_ptr<Socket> sock = socket_();
         if (!sock || !online_) return done("not connected", std::string());
         wa::socket::SendMessageOptions opts;
-        db::Stmt q = reader().prepare("SELECT jid FROM contacts WHERE jid LIKE '%@s.whatsapp.net' AND name IS NOT NULL");
-        while (q.step()) opts.statusJidList.push_back(std::string(q.text(0)));
-        if (std::optional<wa::auth::Me> me = sock->user())
-            opts.statusJidList.push_back(wa::binary::jidNormalizedUser(me->id));  // our other devices
+        opts.statusJidList = statusAudience(*sock);
         try {
             wa::utils::AnyMessageContent content;
             content.text = text;

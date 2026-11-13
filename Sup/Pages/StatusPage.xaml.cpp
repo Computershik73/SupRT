@@ -4,6 +4,8 @@
 
 #include "pch.h"
 #include "Pages\StatusPage.xaml.h"
+#include "Pages\ChatMediaPage.xaml.h"
+#include "Services\PickerContinuation.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Data\queries.h"
 #include "Data\utf.h"
@@ -131,6 +133,12 @@ void StatusPage::Show(const std::vector<sup::data::StatusRow> &rows)
 			image->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
 			image->Margin = Thickness(0, 4.8, 0, 4.8);
 			row->Children->Append(image);
+			const int64_t shown = r.msgId;
+			image->Tapped += ref new Windows::UI::Xaml::Input::TappedEventHandler(
+				[shown](Object^, Windows::UI::Xaml::Input::TappedRoutedEventArgs^)
+			{
+				ChatMediaPage::Show(L"status@broadcast", shown);
+			});
 			String^ uri = Sup::Controls::LocalUri(r.mediaPath);
 			if (uri != nullptr)
 			{
@@ -176,6 +184,13 @@ void StatusPage::Show(const std::vector<sup::data::StatusRow> &rows)
 		}
 		Rows->Children->Append(row);
 	}
+}
+
+void StatusPage::OnPhotoClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	PickerContinuation::Pick(L"status@broadcast", PickerContinuation::Picture);
 }
 
 void StatusPage::OnPostClick(Object^ sender, RoutedEventArgs^ e)
