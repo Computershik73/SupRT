@@ -18,12 +18,14 @@
 //        UI thread): it scrolled better but had no end to a fling, squeezed
 //        the sheet at its end (W10M's overscroll) and shifted on a tap (the
 //        focused button brought into view); the author kept the hand. That
-//        one sometimes stumbled in a fast drag: each drag now reports the
-//        largest gap between its deltas and between its frames, to tell
-//        input from drawing.
+//        one sometimes stumbled in a fast drag: the page reports the
+//        largest gap between deltas and between frames over all its drags
+//        (a stumble is rare: its numbers must outlive the next drag), to
+//        tell input from drawing.
 //   Back: both down at once in 250 ms, speeding up, then App::GoBackQuietly.
-// A finished storyboard's values are written back as local values before it
-// stops, so the next drag starts where the eye sees the sheet.
+// A finished storyboard is stopped first and its values then written as
+// local ones (written before Stop they were lost on the phone), so the next
+// drag starts where the eye sees the sheet.
 //
 // Debug only. UI thread only.
 //
@@ -65,8 +67,8 @@ namespace Sup
 			ULONGLONG _begun;      // when the entrance began (GetTickCount64)
 			ULONGLONG _firstFrame; // its first frame drawn, 0 until then
 			Platform::String^ _inText;    // the entrance's numbers
-			Platform::String^ _dragText;  // the last drag's numbers
-			// The drag under way: its deltas, the last delta's and frame's time,
+			Platform::String^ _dragText;  // all the drags' numbers
+			// The drags since the page opened: their deltas, the last delta's and frame's time,
 			// the largest gaps, and the gaps over two frames (33 ms).
 			bool _dragging;
 			int _deltas;

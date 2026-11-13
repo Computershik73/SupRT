@@ -238,14 +238,11 @@ void DesignProbeSheetPage::OnSheetStarted(Object^ sender, ManipulationStartedRou
 {
 	(void) sender;
 	(void) e;
+	// The counts are kept from drag to drag: a stumble is rare, and its
+	// numbers are still there after the drags that follow it.
 	_dragging = true;
-	_deltas = 0;
 	_lastDelta = GetTickCount64();
 	_lastFrame = _lastDelta;
-	_deltaGap = 0;
-	_frameGap = 0;
-	_deltaStalls = 0;
-	_frameStalls = 0;
 }
 
 void DesignProbeSheetPage::OnSheetDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
@@ -283,7 +280,7 @@ void DesignProbeSheetPage::OnSheetCompleted(Object^ sender, ManipulationComplete
 	if (_dragging)
 	{
 		_dragging = false;
-		_dragText = L"\ndrag: " + _deltas.ToString() + L" deltas, longest gap " + static_cast<int>(_deltaGap).ToString() +
+		_dragText = L"\nall drags: " + _deltas.ToString() + L" deltas, longest gap " + static_cast<int>(_deltaGap).ToString() +
 			L" ms (" + _deltaStalls.ToString() + L" over 33)\nframes: longest gap " + static_cast<int>(_frameGap).ToString() +
 			L" ms (" + _frameStalls.ToString() + L" over 33)";
 		ShowInfo();

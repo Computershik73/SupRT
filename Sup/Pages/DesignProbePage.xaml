@@ -91,7 +91,7 @@
             <PivotItem Header="D2" Margin="19.2,0,19.2,0">
                 <StackPanel>
                     <TextBlock FontSize="16" TextWrapping="Wrap"
-                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half. After each drag the page shows its longest gaps between deltas and between frames."/>
+                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half. The page shows the longest gaps between deltas and between frames over all the drags since it opened."/>
                     <Button x:Name="D2KButton" Click="OnD2K" HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
                     <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
                 </StackPanel>
