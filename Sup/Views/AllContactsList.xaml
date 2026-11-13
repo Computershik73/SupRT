@@ -20,7 +20,7 @@
     <Grid>
         <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Center" Margin="0,0,19.2,0"/>
         <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,9.6,19.2,0"
-                   FontFamily="Segoe WP SemiLight" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"/>
+                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"/>
 
         <SemanticZoom x:Name="Zoom" Visibility="Collapsed" Margin="0,9.6,0,0">
             <SemanticZoom.ZoomedInView>
@@ -45,7 +45,7 @@
                                     <Image Stretch="UniformToFill"/>
                                 </Grid>
                                 <TextBlock Grid.Column="1" Margin="12.8,0,0,0" VerticalAlignment="Center"
-                                           FontFamily="Segoe WP SemiLight" FontWeight="ExtraLight"
+                                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontWeight="ExtraLight"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                             </Grid>
@@ -57,7 +57,7 @@
                                 <DataTemplate>
                                     <Border Width="49.6" Height="49.6" Margin="0,0,0,9.6" HorizontalAlignment="Left"
                                             Background="{ThemeResource PhoneAccentBrush}">
-                                        <TextBlock Text="{Binding Key}" FontFamily="Segoe WP SemiLight" FontSize="38.4"
+                                        <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="38.4"
                                                    Foreground="White" Margin="4.8,0,0,4.8"
                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
                                     </Border>

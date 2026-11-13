@@ -202,7 +202,7 @@
                                     </LinearGradientBrush>
                                 </Rectangle.Fill>
                             </Rectangle>
-                            <TextBlock x:Name="PART_Info" FontFamily="Segoe WP Light" FontSize="44.8" Foreground="White"
+                            <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="44.8" Foreground="White"
                                        Opacity="0.75" Margin="9.6,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                        IsHitTestVisible="False" Visibility="Collapsed"/>
                             <Grid x:Name="PART_Button" Width="76.8" Height="76.8" HorizontalAlignment="Center"

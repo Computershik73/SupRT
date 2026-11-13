@@ -61,7 +61,7 @@
 
     <!-- A setup step's explanation: 20, Segoe WP, white at 80 %, margins 19. -->
     <Style x:Key="SupHintTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
         <Setter Property="FontSize" Value="20"/>
         <Setter Property="Foreground" Value="{StaticResource SupHintBrush}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -82,7 +82,7 @@
 
     <!-- A small caption over what it names ("your phone number"): 15, white at 60 %. -->
     <Style x:Key="SupCaptionTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="Foreground" Value="#99FFFFFF"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -93,7 +93,7 @@
          the line beside it, hairlines between the rows. The number is white,
          not the accent: the accent is the background's own green. -->
     <Style x:Key="SupStepNumberStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
         <Setter Property="FontSize" Value="32"/>
         <Setter Property="Foreground" Value="#99FFFFFF"/>
         <Setter Property="Width" Value="36"/>
@@ -101,7 +101,7 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="SupStepTextStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe WP"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
         <Setter Property="FontSize" Value="18"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
@@ -136,7 +136,7 @@
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
         <Setter Property="FontSize" Value="40"/>
         <Setter Property="Padding" Value="0"/>
         <Setter Property="Margin" Value="0"/>
@@ -204,7 +204,7 @@
     <!-- A character of the pairing code (the page builds them from code): big
          light type, as Sup for MeeGo shows it. -->
     <Style x:Key="SupCodeCharStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="Segoe WP Light"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
         <Setter Property="FontSize" Value="56"/>
         <Setter Property="Foreground" Value="White"/>
     </Style>

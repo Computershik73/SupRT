@@ -90,6 +90,12 @@ learnt from the visible bounds (Settings `ui.statusheight`, `ui.appbarheight`). 
 stands above the app bar, so the chat ends at its top (`OccludedRect.Y`), and the message menu
 is shown at a line inside the page (the phone would put it under the bars). What the phone does
 with the whole window was measured with `experiments/bounds-probe` (its README).
+The font is 8.1's Segoe WP from the package (`Sup/Assets/Fonts/SegoeWP.ttc`,
+`tools/make-segoe-font.py`): Windows 10 Mobile answers for that name with another. XAML names it
+by URI (`...SegoeWP.ttc#Segoe WP`, and the one-face families `Segoe WP L` / `SL` / `SB` for Light /
+SemiLight / Semibold - never the bare "Segoe WP ..."), `App.xaml` overrides the phone's
+`PhoneFontFamily*` keys for its control templates, the frame gives it to text that names none.
+The core's tile (`tile/render`) still draws with the phone's own.
 
 ## Build
 
@@ -129,7 +135,9 @@ tests/build.cmd
   `2026-11-12-icon-and-live-tiles-design.md` §2) into every logo of the manifest
   (`Sup/Assets/*Logo*`, `SplashScreen`, scales 100/140/240) and `SupCore/tile/glyphs.inc` from
   Segoe WP's outlines with MSYS2's `rsvg-convert`; `python -E`, tests
-  `python -E tools/test_make_icons.py`.
+  `python -E tools/test_make_icons.py`. `tools/make-segoe-font.py <folder>` makes
+  `Sup/Assets/Fonts/SegoeWP.ttc` from an 8.1 phone's `SegoeWP*.ttf` (`python -E`; it checks the
+  families it wrote).
 - A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
   the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
   SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);

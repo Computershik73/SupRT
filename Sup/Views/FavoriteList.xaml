@@ -44,7 +44,7 @@
             <ListView.Footer>
                 <StackPanel Margin="0,0,0,19.2">
                     <Button x:Name="FlatInvite" IsEnabled="False" Margin="0"/>
-                    <TextBlock x:Name="FlatCount" FontFamily="Segoe WP SemiLight"
+                    <TextBlock x:Name="FlatCount" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
                                FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                                Foreground="{StaticResource WaSubtleBrush}"/>
                 </StackPanel>
@@ -61,7 +61,7 @@
                                 <DataTemplate>
                                     <Border Width="54.4" Height="54.4" Margin="0,0,0,19.2" HorizontalAlignment="Left"
                                             Background="{ThemeResource PhoneAccentBrush}">
-                                        <TextBlock Text="{Binding Key}" FontFamily="Segoe WP SemiLight" FontSize="38.4"
+                                        <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="38.4"
                                                    Foreground="White" Margin="4.8,0,0,4.8"
                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
                                     </Border>
@@ -72,7 +72,7 @@
                     <ListView.Footer>
                         <StackPanel Margin="0,0,0,19.2">
                             <Button x:Name="GroupedInvite" IsEnabled="False" Margin="0"/>
-                            <TextBlock x:Name="GroupedCount" FontFamily="Segoe WP SemiLight"
+                            <TextBlock x:Name="GroupedCount" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
                                        FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                                        Foreground="{StaticResource WaSubtleBrush}"/>
                         </StackPanel>

@@ -48,7 +48,7 @@
             </Grid.ColumnDefinitions>
             <!-- A tap's hint, uncovered as the box draws back to the right. -->
             <TextBlock x:Name="HoldHint" Grid.Column="1" Margin="14.4,0,0,12" VerticalAlignment="Center"
-                       HorizontalAlignment="Left" FontFamily="{ThemeResource PhoneFontFamilySemiBold}" FontSize="14.4"
+                       HorizontalAlignment="Left" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
                        Foreground="{StaticResource WaSubtleBrush}" Opacity="0"/>
             <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,3.2,19.2,6.4" VerticalAlignment="Top"
                   Visibility="Collapsed" Opacity="0">
@@ -57,7 +57,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="19.2"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SlideText" FontFamily="{ThemeResource PhoneFontFamilySemiBold}" FontSize="14.4"
+                <TextBlock x:Name="SlideText" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
                            Foreground="{StaticResource WaSubtleBrush}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis">
                     <TextBlock.RenderTransform>

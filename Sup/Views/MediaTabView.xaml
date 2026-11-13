@@ -45,7 +45,7 @@
                         <DataTemplate>
                             <Grid Height="64">
                                 <TextBlock Text="{Binding Title}" Margin="0,0,0,9.6" VerticalAlignment="Bottom"
-                                           FontFamily="Segoe WP SemiLight" FontSize="22.4"
+                                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="22.4"
                                            Foreground="{ThemeResource PhoneAccentBrush}"/>
                             </Grid>
                         </DataTemplate>

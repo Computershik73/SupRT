@@ -22,7 +22,7 @@
         <Setter Property="Height" Value="72"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="FontSize" Value="24"/>
-        <Setter Property="FontFamily" Value="{ThemeResource PhoneFontFamilySemiLight}"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:FlowButton">

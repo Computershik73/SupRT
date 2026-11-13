@@ -15,6 +15,18 @@
                 <ResourceDictionary Source="Themes/WhatsApp.xaml"/>
                 <ResourceDictionary Source="Themes/Messages.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Windows Phone 8.1's Segoe WP from the package: Windows 10 Mobile
+                 answers for that name with another font. These are the keys the
+                 phone's own control templates take their font from; Sup's XAML
+                 names the packaged font itself, and text with no family takes the
+                 frame's (App.xaml.cpp). The families: tools/make-segoe-font.py. -->
+            <FontFamily x:Key="PhoneFontFamilyNormal">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP</FontFamily>
+            <FontFamily x:Key="PhoneFontFamilyLight">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L</FontFamily>
+            <FontFamily x:Key="PhoneFontFamilySemiLight">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL</FontFamily>
+            <FontFamily x:Key="PhoneFontFamilySemiBold">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB</FontFamily>
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP</FontFamily>
+            <FontFamily x:Key="PivotHeaderItemFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL</FontFamily>
         </ResourceDictionary>
     </Application.Resources>
 

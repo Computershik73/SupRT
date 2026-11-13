@@ -370,7 +370,7 @@ void BackgroundSetupView::ShowCommands()
 		row->Opacity = i < _next ? 0.5 : 1.0;
 		TextBlock^ line = ref new TextBlock();
 		line->Text = ToPlatform(_manual[i].line);
-		line->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily(L"Segoe WP");
+		line->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily(L"ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP");
 		line->FontSize = 15;
 		line->TextWrapping = TextWrapping::Wrap;
 		line->Margin = Thickness(19, 10, 19, 0);

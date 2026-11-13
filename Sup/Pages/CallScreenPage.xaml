@@ -156,7 +156,7 @@
                     <TranslateTransform x:Name="TopBarMove"/>
                 </Border.RenderTransform>
                 <StackPanel>
-                    <TextBlock x:Name="BarName" FontFamily="Segoe WP SemiLight" FontSize="25.6" Foreground="White"
+                    <TextBlock x:Name="BarName" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="25.6" Foreground="White"
                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     <TextBlock x:Name="BarState" FontSize="16" Foreground="#CCFFFFFF"/>
                 </StackPanel>

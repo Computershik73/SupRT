@@ -36,6 +36,8 @@ namespace BoundsProbe
 		void OnStatus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void OnRoom(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 		void OnPresenter(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void OnFont(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+		void OnFontsTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 		void OnMenu(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 	};
 }

@@ -37,6 +37,7 @@
                 <Button Content="room" Click="OnRoom" Style="{StaticResource Small}"/>
                 <Button Content="pm" Click="OnPresenter" Style="{StaticResource Small}"/>
                 <Button Content="mini" Click="OnMini" Style="{StaticResource Small}"/>
+                <Button Content="font" Click="OnFont" Style="{StaticResource Small}"/>
             </StackPanel>
             <TextBox x:Name="Box" PlaceholderText="keyboard" Margin="0,4,0,0"/>
         </StackPanel>
@@ -45,6 +46,9 @@
             <Button Content="menu B" Click="OnMenu" Style="{StaticResource Small}" Margin="0,0,0,60"/>
             <Button Content="menu C" Click="OnMenu" Style="{StaticResource Small}" Margin="0"/>
         </StackPanel>
+        <!-- The font probe ("font"; a tap closes it): Segoe WP from the package
+             against the phone's, by weight and by name. -->
+        <StackPanel x:Name="Fonts" Background="Black" Visibility="Collapsed" Tapped="OnFontsTapped"/>
     </Grid>
 
     <Page.BottomAppBar>

@@ -190,6 +190,73 @@ void MainPage::OnPresenter(Object^, RoutedEventArgs^)
 	_presenter = _presenter == 0 ? 60 : _presenter == 60 ? 120 : 0;
 }
 
+// A line per family and weight; "Sup WP" is Segoe WP renamed, so that only the
+// package can answer for it (the phone has its own Segoe WP).
+void MainPage::OnFont(Object^, RoutedEventArgs^)
+{
+	using Windows::UI::Text::FontWeight;
+	using Windows::UI::Text::FontWeights;
+	if (Fonts->Children->Size == 0)
+	{
+		struct Line { const wchar_t *family; int weight; };
+		const wchar_t *const ttc = L"ms-appx:///Assets/Fonts/SupWP.ttc#";
+		const wchar_t *const orig = L"ms-appx:///Assets/Fonts/SegoeWP.ttc#";
+		const std::wstring lines[][2] = {
+			{ L"Segoe WP", L"" },
+			{ std::wstring(ttc) + L"Sup WP", L"" },
+			{ std::wstring(orig) + L"Segoe WP", L"" },
+		};
+		const int weights[] = { 300, 350, 400, 600, 700 };
+		auto add = [this](const std::wstring &family, int weight)
+		{
+			auto t = ref new TextBlock();
+			t->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily(ref new String(family.c_str()));
+			FontWeight w;
+			w.Weight = static_cast<unsigned short>(weight);
+			t->FontWeight = w;
+			t->FontSize = 15;
+			t->Foreground = ref new SolidColorBrush(Colors::White);
+			const size_t hash = family.find(L'#');
+			t->Text = ref new String((L"Hamburg \x0416\x0449 0123 " + std::to_wstring(weight) + L" " +
+				(hash == std::wstring::npos ? family : family.substr(family.rfind(L'/') + 1))).c_str());
+			Fonts->Children->Append(t);
+		};
+		for (const auto &line : lines)
+		{
+			for (int w : weights)
+			{
+				add(line[0], w);
+			}
+		}
+		// By the faces' own names, at the normal weight: only SemiLight's works.
+		add(std::wstring(ttc) + L"Sup WP Light", 400);
+		add(std::wstring(ttc) + L"Sup WP SemiLight", 400);
+		add(std::wstring(ttc) + L"Sup WP Semibold", 400);
+		// Sup's collection: its one-face families, and a list with the emoji font.
+		add(std::wstring(orig) + L"Segoe WP L", 400);
+		add(std::wstring(orig) + L"Segoe WP SL", 400);
+		add(std::wstring(orig) + L"Segoe WP SB", 400);
+		add(std::wstring(orig) + L"Segoe WP SB, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla", 400);
+		safe_cast<TextBlock^>(Fonts->Children->GetAt(Fonts->Children->Size - 1))->Text = L"list \xD83D\xDE00 1\xFE0F\x20E3 Hamburg";
+		// Weights between the faces: the phone's family against the package's.
+		add(L"Segoe WP", 500);
+		add(std::wstring(orig) + L"Segoe WP", 500);
+		add(L"Segoe WP SemiLight", 200);
+		add(std::wstring(orig) + L"Segoe WP SL", 200);
+		add(L"Segoe WP SemiLight", 700);
+		add(std::wstring(orig) + L"Segoe WP SL", 700);
+		// One face in a file of its own, and a name nobody has.
+		add(L"ms-appx:///Assets/Fonts/SupWP-Bold.ttf#Sup WP", 400);
+		add(std::wstring(ttc) + L"No Such", 400);
+	}
+	Fonts->Visibility = Windows::UI::Xaml::Visibility::Visible;
+}
+
+void MainPage::OnFontsTapped(Object^, Windows::UI::Xaml::Input::TappedRoutedEventArgs^)
+{
+	Fonts->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+}
+
 void MainPage::OnMenu(Object^ sender, RoutedEventArgs^)
 {
 	auto menu = ref new MenuFlyout();

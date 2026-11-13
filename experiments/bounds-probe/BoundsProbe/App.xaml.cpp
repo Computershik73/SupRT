@@ -23,6 +23,8 @@ void App::OnLaunched(LaunchActivatedEventArgs^ args)
 	if (rootFrame == nullptr)
 	{
 		rootFrame = ref new Frame();
+		// The font probe: does text with no family of its own take the frame's? Light, to be seen.
+		rootFrame->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily("ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L");
 		rootFrame->Navigate(MainPage::typeid, args->Arguments);
 		Window::Current->Content = rootFrame;
 	}

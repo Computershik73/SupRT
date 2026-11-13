@@ -186,6 +186,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 
 	rootFrame = ref new Frame();
+	// 8.1's Segoe WP from the package for all text that names no font (App.xaml).
+	rootFrame->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily("ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP");
 	// Pages keep their place as app bars and the status bar come and go. The
 	// wizard hides the status bar; the main page's Pivot keeps its room itself.
 	Controls::BarRoom::Watch(rootFrame, [](Page^ page)
