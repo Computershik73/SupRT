@@ -60,4 +60,29 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- Level 2 standing on the screen's bottom (the location sheet, the
+         attach panel): its shadow is offset up. Offset down, the only edge of
+         it one sees - the top - had next to none (probe D2 on the phone,
+         2026-11-13: 4 DIP is over one sigma of the blur). -->
+    <Style x:Key="WaLayer2UpStyle" TargetType="ContentControl">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
+                               Margin="-10.625,-14.625,-10.625,-6.625" IsHitTestVisible="False"/>
+                        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

@@ -31,7 +31,7 @@
                        HorizontalAlignment="Right" VerticalAlignment="Top" TextAlignment="Right"/>
         </Grid>
 
-        <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2Style}" VerticalAlignment="Bottom"
+        <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2UpStyle}" VerticalAlignment="Bottom"
                         Background="{ThemeResource PhoneChromeBrush}" Opacity="0" ManipulationMode="TranslateY"
                         ManipulationStarted="OnSheetStarted" ManipulationDelta="OnSheetDelta"
                         ManipulationCompleted="OnSheetCompleted">
