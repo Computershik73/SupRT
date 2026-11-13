@@ -6,27 +6,53 @@
 #include "Controls\BarRoom.h"
 #include "Services\AppHost.h"
 
-#include <cmath>
-
 using namespace Sup::Controls;
 
 using namespace Platform;
 using namespace Windows::Foundation;
+using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	WeakReference g_page;      // the page on screen
-	bool g_pageBar = false;    // it showed a bar when it came: the room it is laid out for
-	bool g_windowBar = false;  // the window has a bar's height taken off now
-	Size g_window;             // the frame's size last seen: the window's room
+	// The status bar and an app bar are a few dozen DIPs; anything else is none
+	// (0) or a keyboard.
+	bool StatusLike(double h)
+	{
+		return h > 10 && h < 60;
+	}
 
-	// An app bar is a few dozen DIPs; the status bar less, a keyboard more.
 	bool BarLike(double h)
 	{
-		return h > 40 && h < 120;
+		return h > 20 && h < 120;
+	}
+
+	double VisibleTop()
+	{
+		return ApplicationView::GetForCurrentView()->VisibleBounds.Y - Window::Current->Bounds.Y;
+	}
+
+	double VisibleBottom()
+	{
+		const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
+		return (window.Y + window.Height) - (visible.Y + visible.Height);
+	}
+
+	// What the visible bounds say now, kept.
+	void Learn()
+	{
+		Sup::Services::Settings &settings = Sup::Services::AppHost::Current().Settings();
+		const double top = VisibleTop(), bottom = VisibleBottom();
+		if (StatusLike(top) && top != settings.StatusBarHeight())
+		{
+			settings.SetStatusBarHeight(top);
+		}
+		if (BarLike(bottom) && bottom != settings.BarHeight())
+		{
+			settings.SetBarHeight(bottom);
+		}
 	}
 
 	bool ShowsBar(Page^ page)
@@ -35,61 +61,52 @@ namespace
 		return bar != nullptr && bar->Visibility == Visibility::Visible;
 	}
 
-	void Fit()
+	void Arrange(Page^ page, bool ownTop)
 	{
-		Page^ page = g_page.Resolve<Page>();
-		if (page == nullptr)
-		{
-			return;
-		}
-		const double bar = Sup::Services::AppHost::Current().Settings().BarHeight();
-		const bool portrait = g_window.Height > g_window.Width;
-		page->Margin = Thickness(0, 0, 0, portrait ? (g_pageBar ? bar : 0) - (g_windowBar ? bar : 0) : 0);
-	}
-
-	void Resized(Size size)
-	{
-		const double dh = size.Height - g_window.Height;
-		const bool turned = size.Width != g_window.Width;
-		g_window = size;
-		Page^ page = g_page.Resolve<Page>();
-		const bool shows = page != nullptr && ShowsBar(page);
+		Learn();
 		Sup::Services::Settings &settings = Sup::Services::AppHost::Current().Settings();
-		const double bar = settings.BarHeight();
-		if (turned || size.Height < size.Width)
+		double top = 0, bottom = 0;
+		if (!ownTop)
 		{
-			// A new layout anyway: the page takes the room as it is.
-			g_windowBar = shows;
-			g_pageBar = shows;
+			top = settings.StatusBarHeight() > 0 ? settings.StatusBarHeight() : (std::max)(0.0, VisibleTop());
 		}
-		else if (bar > 0 && std::fabs(std::fabs(dh) - bar) < 1)
+		if (ShowsBar(page))
 		{
-			g_windowBar = dh < 0;
+			bottom = settings.BarHeight();
+			if (bottom <= 0)
+			{
+				// Not known yet (the first page with a bar ever): from the visible
+				// bounds once its bar shows.
+				WeakReference weak(page);
+				page->Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+				{
+					Learn();
+					Page^ p = weak.Resolve<Page>();
+					const double h = Sup::Services::AppHost::Current().Settings().BarHeight();
+					if (p != nullptr && h > 0 && p->Margin.Bottom == 0)
+					{
+						p->Margin = Thickness(0, p->Margin.Top, 0, h);
+					}
+				});
+			}
 		}
-		else if (BarLike(std::fabs(dh)) && g_windowBar != shows && (dh < 0) == shows)
-		{
-			settings.SetBarHeight(std::fabs(dh));
-			g_windowBar = shows;
-		}
-		Fit();
+		page->Margin = Thickness(0, top, 0, bottom);
 	}
 }
 
-void BarRoom::Watch(Frame^ frame)
+void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> ownTop)
 {
-	// The frame's own size, not the window's: SizeChanged comes in the layout
-	// pass, so the margin changes before the frame is drawn at its new size.
-	frame->SizeChanged += ref new SizeChangedEventHandler([](Object^, SizeChangedEventArgs^ e)
+	ApplicationView^ view = ApplicationView::GetForCurrentView();
+	view->SetDesiredBoundsMode(ApplicationViewBoundsMode::UseCoreWindow);
+	view->VisibleBoundsChanged += ref new TypedEventHandler<ApplicationView^, Object^>([](ApplicationView^, Object^)
 	{
-		Resized(e->NewSize);
+		Learn();
 	});
-	frame->Navigated += ref new NavigatedEventHandler([](Object^, NavigationEventArgs^ e)
+	frame->Navigated += ref new NavigatedEventHandler([ownTop](Object^, NavigationEventArgs^ e)
 	{
 		if (auto page = dynamic_cast<Page^>(e->Content))
 		{
-			g_page = WeakReference(page);
-			g_pageBar = ShowsBar(page);
-			Fit();
+			Arrange(page, ownTop && ownTop(page));
 		}
 	});
 }

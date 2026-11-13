@@ -43,6 +43,7 @@ void AboutPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
 	Backdrop->Source = App::TakeBackdrop();  // the main page as it was: the circle opens over it
+	Backdrop->Margin = Thickness(0, App::BackdropTop() - Margin.Top, 0, 0);  // Margin: Controls/BarRoom's
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{

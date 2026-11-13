@@ -186,8 +186,12 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 
 	rootFrame = ref new Frame();
-	// Pages keep their place as app bars come and go.
-	Controls::BarRoom::Watch(rootFrame);
+	// Pages keep their place as app bars and the status bar come and go. The
+	// wizard hides the status bar; the main page's Pivot keeps its room itself.
+	Controls::BarRoom::Watch(rootFrame, [](Page^ page)
+	{
+		return dynamic_cast<Pages::SetupPage^>(page) != nullptr || dynamic_cast<Pages::MainPage^>(page) != nullptr;
+	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch();
 	rootFrame->CacheSize = 1;

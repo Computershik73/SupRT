@@ -44,8 +44,8 @@ namespace Sup
 		static void Seamless(std::function<void()> navigate);
 		// That picture, once (nullptr when there was none or it failed).
 		static Windows::UI::Xaml::Media::ImageSource^ TakeBackdrop();
-		// Where the page in that picture stood, DIP from the window's top: the
-		// new page puts it there, wherever it starts itself.
+		// Where the page in that picture stood, DIP from the window's top: pages
+		// do not all start at the same height (Controls/BarRoom).
 		static double BackdropTop();
 		// Back with no transition of the frame's (the page animated itself out).
 		static void GoBackQuietly();
