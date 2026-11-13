@@ -71,7 +71,8 @@ the address book's rows under a person's info (`Services/BookFooter`), `Pages/Cr
 (the square of a picked picture: the profile photo, and a sticker of one's own from the
 stickers tab's "+" - the core's `sup_image_png_to_webp`), a photo or a video as our
 status (SendMedia to `status@broadcast`), the place to send picked on the phone's map
-(`Pages/LocationPage`, a pin at the centre of a `MapControl`). Not yet: invitations and an info page for
+(`Pages/LocationPage`, a pin at the centre of OpenStreetMap's tiles laid out by the page -
+`Data/tilemath`; the phone's `MapControl` was black without a Store token). Not yet: invitations and an info page for
 people without WhatsApp, rich text in the viewer's caption. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4: the calls tab of the Metro main page

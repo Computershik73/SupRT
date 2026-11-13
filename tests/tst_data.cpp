@@ -19,6 +19,7 @@
 #include "Data/noisemath.h"
 #include "Data/phonematch.h"
 #include "Data/vcard.h"
+#include "Data/tilemath.h"
 #include "Data/phoneformat.h"
 #include "Data/plurals.h"
 #include "Data/preview.h"
@@ -1021,4 +1022,30 @@ TEST(PhoneMatch, CallingCodeOf)
     EXPECT_EQ(callingCodeOf("4915112345678"), "49");
     EXPECT_EQ(callingCodeOf("12015550123"), "1");
     EXPECT_EQ(callingCodeOf(""), "");
+}
+
+// The slippy map of LocationPage: Web Mercator in tiles.
+TEST(TileMath, CoordinatesToTilesAndBack)
+{
+    EXPECT_DOUBLE_EQ(tileX(0.0, 0), 0.5);
+    EXPECT_NEAR(tileY(0.0, 0), 0.5, 1e-12);
+    EXPECT_DOUBLE_EQ(tileX(-180.0, 3), 0.0);
+    EXPECT_DOUBLE_EQ(tileX(180.0, 3), 8.0);
+    // Moscow's Kremlin at zoom 10: tile 619 / 320 (OSM's own numbering).
+    EXPECT_EQ(static_cast<int>(tileX(37.6176, 10)), 619);
+    EXPECT_EQ(static_cast<int>(tileY(55.7520, 10)), 320);
+    EXPECT_NEAR(tileLon(tileX(37.6176, 16), 16), 37.6176, 1e-9);
+    EXPECT_NEAR(tileLat(tileY(55.7520, 16), 16), 55.7520, 1e-9);
+    EXPECT_NEAR(tileLat(tileY(-33.8688, 5), 5), -33.8688, 1e-9);
+    // The poles are off the map: clamped to its edge.
+    EXPECT_NEAR(tileY(90.0, 2), 0.0, 1e-6);
+    EXPECT_NEAR(tileY(-90.0, 2), 4.0, 1e-6);
+}
+
+TEST(TileMath, WrapsAroundTheDateLine)
+{
+    EXPECT_EQ(wrapTile(-1, 2), 3);
+    EXPECT_EQ(wrapTile(4, 2), 0);
+    EXPECT_EQ(wrapTile(5, 3), 5);
+    EXPECT_EQ(wrapTile(0, 0), 0);
 }
