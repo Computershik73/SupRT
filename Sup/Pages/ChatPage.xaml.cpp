@@ -1199,6 +1199,14 @@ void ChatPage::SetEmoji(bool on)
 					self->Messages->ScrollToBottom();
 				}
 			};
+			_emojiPanel->StickerNew = [weak]()
+			{
+				ChatPage^ self = weak.Resolve<ChatPage>();
+				if (self != nullptr && !self->_readOnly)
+				{
+					PickerContinuation::Pick(self->_jid, PickerContinuation::Sticker);
+				}
+			};
 			_emojiPanel->Deleted = [weak]()
 			{
 				if (ChatPage^ self = weak.Resolve<ChatPage>())

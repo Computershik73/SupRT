@@ -42,6 +42,8 @@ namespace Sup
 			std::function<void(Platform::String^ emoji)> Picked;
 			std::function<void()> Deleted;
 			std::function<void(const std::string &webp)> StickerPicked;
+			// The stickers tab's first tile, "+": a sticker from a photo (the page picks and crops it).
+			std::function<void()> StickerNew;
 
 		private:
 			void ShowCategory(int index);  // 0: recent, 1..8: WhatsApp's, 9: stickers

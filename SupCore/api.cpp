@@ -171,4 +171,9 @@ SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar
     return convertFile(webp_path, png_path, sup::sticker::toPng);
 }
 
+SUP_API int SUP_CALL sup_image_png_to_webp(const wchar_t *png_path, const wchar_t *webp_path)
+{
+    return convertFile(png_path, webp_path, sup::sticker::toWebp);
+}
+
 }  // extern "C"

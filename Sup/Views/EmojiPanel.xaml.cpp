@@ -264,12 +264,20 @@ void EmojiPanel::ShowStickers()
 		return [weak, paths]()
 		{
 			EmojiPanel^ self = weak.Resolve<EmojiPanel>();
-			if (self == nullptr || self->_stickers == paths)
+			if (self == nullptr || (self->Stickers->Items->Size > 0 && self->_stickers == paths))
 			{
 				return;
 			}
 			self->_stickers = paths;
 			self->Stickers->Items->Clear();
+			auto plus = ref new TextBlock();  // the first tile: a sticker of one's own (StickerNew)
+			plus->Text = L"+";
+			plus->FontSize = 44.8;
+			plus->Width = 76.8;
+			plus->Height = 76.8;
+			plus->TextAlignment = TextAlignment::Center;
+			plus->Margin = Thickness(0, 0, 4.8, 4.8);
+			self->Stickers->Items->Append(plus);
 			const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
 			for (size_t i = 0; i < paths.size(); ++i)
 			{
@@ -296,12 +304,19 @@ void EmojiPanel::OnStickerClick(Object^ sender, ItemClickEventArgs^ e)
 {
 	(void) sender;
 	unsigned index = 0;
-	if (!Stickers->Items->IndexOf(e->ClickedItem, &index) || index >= _stickers.size())
+	if (!Stickers->Items->IndexOf(e->ClickedItem, &index) || index > _stickers.size())
 	{
 		return;
 	}
-	if (StickerPicked)
+	if (index == 0)  // "+"
 	{
-		StickerPicked(_stickers[index]);
+		if (StickerNew)
+		{
+			StickerNew();
+		}
+	}
+	else if (StickerPicked)
+	{
+		StickerPicked(_stickers[index - 1]);
 	}
 }

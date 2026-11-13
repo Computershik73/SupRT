@@ -115,6 +115,9 @@ SUP_API int SUP_CALL sup_voice_decode(const wchar_t *ogg_path, const wchar_t *wa
    (SupCore/chat/sticker.h): WinRT 8.1 decodes no WebP. As the voice exports:
    file to file, any thread but the UI's, the same codes. */
 SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar_t *png_path);
+/* The way back: a PNG the app made of a photo's square -> a lossy WebP to
+   send as a sticker. The same rules and codes. */
+SUP_API int SUP_CALL sup_image_png_to_webp(const wchar_t *png_path, const wchar_t *webp_path);
 
 #ifdef __cplusplus
 }

@@ -59,6 +59,7 @@ void PickerContinuation::Pick(String^ jid, Kind kind)
 	switch (kind)
 	{
 	case ProfilePhoto:
+	case Sticker:
 		picker->SuggestedStartLocation = PickerLocationId::PicturesLibrary;
 		picker->ViewMode = PickerViewMode::Thumbnail;
 		picker->FileTypeFilter->Append(L".jpg");
@@ -133,11 +134,13 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 			return;  // the file went away or could not be read
 		}
 		const std::string path = sup::data::utf8(copy->Path->Data(), copy->Path->Length());
-		if (kind == ProfilePhoto)
+		if (kind == ProfilePhoto || kind == Sticker)
 		{
-			// Its square is chosen on CropPage, which sends it; no frame (never seen): the centre, by baileys.
+			// Its square is chosen on CropPage, which sends it ("<jid>|<path>": a sticker for that chat);
+			// no frame (never seen): a profile photo's centre, by baileys.
 			auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
-			if (frame == nullptr || !frame->Navigate(Sup::Pages::CropPage::typeid, copy->Path))
+			String^ parameter = kind == Sticker ? jid + L"|" + copy->Path : copy->Path;
+			if ((frame == nullptr || !frame->Navigate(Sup::Pages::CropPage::typeid, parameter)) && kind == ProfilePhoto)
 			{
 				AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
 			}

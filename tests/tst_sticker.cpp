@@ -48,6 +48,28 @@ TEST(Sticker, WebpBecomesPngWithItsAlpha)
     stbi_image_free(px);
 }
 
+// The way back, for a sticker made from a photo: a PNG becomes a WebP that reads as the same picture.
+TEST(Sticker, PngBecomesWebp)
+{
+    sup::sticker::Bytes png, webp, again;
+    std::string error;
+    ASSERT_TRUE(sup::sticker::toPng(sample(), &png, &error)) << error;
+    ASSERT_TRUE(sup::sticker::toWebp(png, &webp, &error)) << error;
+    ASSERT_GT(webp.size(), 12u);
+    EXPECT_EQ(std::memcmp(webp.data(), "RIFF", 4), 0);
+    ASSERT_TRUE(sup::sticker::toPng(webp, &again, &error)) << error;
+    int w = 0, h = 0, n = 0;
+    unsigned char *px = stbi_load_from_memory(again.data(), int(again.size()), &w, &h, &n, 4);
+    ASSERT_NE(px, nullptr);
+    EXPECT_EQ(w, 16);
+    EXPECT_EQ(h, 8);
+    EXPECT_GT(px[0], 200);           // red still (lossy)
+    EXPECT_EQ(px[3], 255);
+    EXPECT_EQ(px[(15 * 4) + 3], 0);  // the right edge: clear
+    stbi_image_free(px);
+    EXPECT_FALSE(sup::sticker::toWebp(sup::sticker::Bytes{'x'}, &webp, &error));
+}
+
 TEST(Sticker, RejectsWhatIsNotWebp)
 {
     sup::sticker::Bytes png;

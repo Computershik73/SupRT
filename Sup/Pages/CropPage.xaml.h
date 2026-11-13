@@ -11,12 +11,20 @@
 // orientation XAML and the decoder do not agree on. The cost: the photo is at
 // most as wide as the screen in pixels (480 on a Lumia 520; WhatsApp keeps 640).
 //
+// The same square makes a sticker of a photo (the stickers tab's "+"): the
+// parameter is then "<jid>|<path>", the square is taken at 512x512 as a PNG,
+// the core makes WhatsApp's WebP of it (sup_image_png_to_webp, off the UI
+// thread) and it goes to that chat as a sticker. The whole square is the
+// sticker: no cut-out of the background.
+//
 // The parameter is the picked file's copy (a path under LocalFolder,
 // Services/PickerContinuation). Back leaves without sending. Not cached.
 // UI thread only.
 //
 
 #pragma once
+
+#include <string>
 
 #include "Pages\CropPage.g.h"
 
@@ -37,6 +45,7 @@ namespace Sup
 		private:
 			void OnDoneClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
+			std::string _jid;  // a sticker for this chat; "" - our profile photo
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

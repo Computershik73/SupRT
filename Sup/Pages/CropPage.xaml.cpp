@@ -9,6 +9,7 @@
 #include "Services\AppHost.h"
 #include "Services\Format.h"
 #include "wire\protocol.h"
+#include "sup_core.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -49,8 +50,15 @@ void CropPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const double side = Window::Current->Bounds.Width;
 	Crop->Width = side;
 	Crop->Height = side;
-	String^ path = dynamic_cast<String^>(e->Parameter);
-	String^ uri = path != nullptr ? Sup::Controls::LocalUri(sup::data::utf8(path->Data(), path->Length())) : nullptr;
+	String^ parameter = dynamic_cast<String^>(e->Parameter);
+	std::wstring file = parameter != nullptr ? std::wstring(parameter->Data(), parameter->Length()) : std::wstring();
+	const size_t bar = file.find(L'|');
+	if (bar != std::wstring::npos)
+	{
+		_jid = sup::data::utf8(file.c_str(), static_cast<unsigned>(bar));
+		file = file.substr(bar + 1);
+	}
+	String^ uri = Sup::Controls::LocalUri(sup::data::utf8(file.c_str(), static_cast<unsigned>(file.size())));
 	if (uri == nullptr)
 	{
 		return;
@@ -92,7 +100,9 @@ void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)
 	auto stream = std::make_shared<IRandomAccessStream^>();
 	auto encoder = std::make_shared<BitmapEncoder^>();
 	WeakReference weak(this);
-	create_task(shot->RenderAsync(Crop)).then([shot]()
+	const std::string jid = _jid;
+	const bool sticker = !jid.empty();
+	create_task(sticker ? shot->RenderAsync(Crop, 512, 512) : shot->RenderAsync(Crop)).then([shot]()
 	{
 		return shot->GetPixelsAsync();
 	}).then([pixels](IBuffer^ buffer)
@@ -102,17 +112,18 @@ void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)
 	}).then([](StorageFolder^ sup)
 	{
 		return sup->CreateFolderAsync(L"outbox", CreationCollisionOption::OpenIfExists);
-	}).then([](StorageFolder^ outbox)
+	}).then([sticker](StorageFolder^ outbox)
 	{
-		return outbox->CreateFileAsync(Format::NowMs().ToString() + L"-profile.jpg", CreationCollisionOption::GenerateUniqueName);
+		return outbox->CreateFileAsync(Format::NowMs().ToString() + (sticker ? L"-sticker.png" : L"-profile.jpg"),
+			CreationCollisionOption::GenerateUniqueName);
 	}).then([file](StorageFile^ created)
 	{
 		*file = created;
 		return created->OpenAsync(FileAccessMode::ReadWrite);
-	}).then([stream](IRandomAccessStream^ opened)
+	}).then([stream, sticker](IRandomAccessStream^ opened)
 	{
 		*stream = opened;
-		return BitmapEncoder::CreateAsync(BitmapEncoder::JpegEncoderId, opened);
+		return BitmapEncoder::CreateAsync(sticker ? BitmapEncoder::PngEncoderId : BitmapEncoder::JpegEncoderId, opened);
 	}).then([shot, pixels, encoder](BitmapEncoder^ made)
 	{
 		*encoder = made;
@@ -122,16 +133,39 @@ void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)
 		made->SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, static_cast<unsigned>(shot->PixelWidth),
 			static_cast<unsigned>(shot->PixelHeight), 96, 96, bytes);
 		return made->FlushAsync();
-	}).then([weak, file, stream](task<void> t)
+	}).then([file, stream]()
+	{
+		delete *stream;  // closed: the core opens the file next
+		String^ path = (*file)->Path;
+		return std::wstring(path->Data(), path->Length());
+	}).then([sticker](std::wstring made)
+	{
+		if (sticker)
+		{
+			// WhatsApp's stickers are WebP, which WinRT 8.1 cannot write: the core's libwebp.
+			const std::wstring webp = made.substr(0, made.size() - 4) + L".webp";
+			if (sup_image_png_to_webp(made.c_str(), webp.c_str()) != SUP_OK)
+			{
+				throw ref new FailureException();
+			}
+			DeleteFileW(made.c_str());
+			made = webp;
+		}
+		return sup::data::utf8(made.c_str(), static_cast<unsigned>(made.size()));
+	}, task_continuation_context::use_arbitrary()).then([weak, jid](task<std::string> t)
 	{
 		CropPage^ self = weak.Resolve<CropPage>();
 		try
 		{
-			t.get();
-			delete *stream;  // closed: the core opens the file next
-			String^ path = (*file)->Path;
-			AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo,
-				sup::data::utf8(path->Data(), path->Length()));
+			const std::string path = t.get();
+			if (jid.empty())
+			{
+				AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
+			}
+			else
+			{
+				AppHost::Current().Client().SendMedia(jid, path, static_cast<int>(sup::data::MsgType::Sticker), std::string());
+			}
 		}
 		catch (Exception^)
 		{
