@@ -6060,4 +6060,7 @@ Get it for free at {0}</value>
   <data name="SupStatusSyncingMessages" xml:space="preserve">
     <value>syncing messages…</value>
   </data>
+  <data name="SupReturnToCall" xml:space="preserve">
+    <value>Tap to return to call</value>
+  </data>
 </root>

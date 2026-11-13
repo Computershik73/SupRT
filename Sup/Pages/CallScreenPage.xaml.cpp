@@ -138,11 +138,16 @@ CallScreenPage::CallScreenPage()
 		{
 			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
 			{
-				args->Handled = true;  // a ringing or running call keeps the page (no banner before V4)
+				args->Handled = true;  // a ringing call keeps the page
 				if (page->_ended)
 				{
 					page->_leaveTimer->Stop();
 					page->Leave();
+				}
+				else if (!page->_ringing && page->Frame != nullptr && page->Frame->CanGoBack)
+				{
+					// 2.18: the call goes on, the page under comes back, a banner leads here again (InAppBanner).
+					Sup::App::GoBackQuietly();
 				}
 			}
 		});

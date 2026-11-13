@@ -6100,4 +6100,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupStatusSyncingMessages" xml:space="preserve">
     <value>mesajlar eşitleniyor…</value>
   </data>
+  <data name="SupReturnToCall" xml:space="preserve">
+    <value>Aramaya dönmek için dokunun</value>
+  </data>
 </root>

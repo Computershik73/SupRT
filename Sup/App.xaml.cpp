@@ -200,7 +200,7 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 			|| dynamic_cast<Pages::ChatMediaPage^>(page) != nullptr;
 	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
-	Views::InAppBanner::Watch();
+	Views::InAppBanner::Watch(rootFrame);
 	rootFrame->CacheSize = 1;
 
 	auto prerequisite = task<void>([](){});

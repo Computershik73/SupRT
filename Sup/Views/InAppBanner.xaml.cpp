@@ -6,6 +6,7 @@
 #include "Views\InAppBanner.xaml.h"
 #include "Data\preview.h"
 #include "Data\utf.h"
+#include "Pages\CallScreenPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Pages\SetupPage.xaml.h"
@@ -37,6 +38,7 @@ namespace
 
 	// UI thread only.
 	InAppBanner ^g_shown;
+	InAppBanner ^g_call;  // the staying one of a running call (UpdateCall)
 	bool g_active = true;
 
 	TimeSpan Ticks(int64_t ticks)
@@ -138,7 +140,7 @@ InAppBanner::InAppBanner()
 	LayoutRoot->Tapped += ref new TappedEventHandler(this, &InAppBanner::OnTapped);
 }
 
-void InAppBanner::Watch()
+void InAppBanner::Watch(Frame^ frame)
 {
 	AppHost::Current().Chats().Incoming = [](ChatItem^ chat)
 	{
@@ -148,6 +150,37 @@ void InAppBanner::Watch()
 	{
 		g_active = e->WindowActivationState != CoreWindowActivationState::Deactivated;
 	});
+	AppHost::Current().Calls().Subscribe([]() { UpdateCall(false); });
+	frame->Navigated += ref new Windows::UI::Xaml::Navigation::NavigatedEventHandler(
+		[](Object^, Windows::UI::Xaml::Navigation::NavigationEventArgs^) { UpdateCall(true); });
+}
+
+void InAppBanner::UpdateCall(bool navigated)
+{
+	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+	const bool wanted = frame != nullptr && AppHost::Current().Calls().Live()
+		&& dynamic_cast<Sup::Pages::CallScreenPage^>(frame->Content) == nullptr;
+	if (wanted == (g_call != nullptr))
+	{
+		return;
+	}
+	if (!wanted)
+	{
+		InAppBanner^ banner = g_call;
+		g_call = nullptr;
+		banner->Close();
+		return;
+	}
+	if (!navigated)
+	{
+		return;  // a call beginning: its screen is on its way, no banner flashes before it
+	}
+	auto banner = ref new InAppBanner();
+	banner->Open(nullptr, AppHost::Current().Localizer().Get(L"SupReturnToCall"));  // a message's banner goes: the same place
+	banner->_timeout->Stop();
+	banner->LayoutRoot->ManipulationMode = ManipulationModes::None;
+	g_shown = nullptr;  // not a message's: the next message's banner does not close it
+	g_call = banner;
 }
 
 void InAppBanner::OnIncoming(ChatItem^ chat)
@@ -332,6 +365,11 @@ void InAppBanner::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 	e->Handled = true;
 	if (_tapped)
 	{
+		return;
+	}
+	if (g_call == this)
+	{
+		AppHost::Current().Calls().ShowScreen();  // the navigation takes this banner away (UpdateCall)
 		return;
 	}
 	_tapped = true;

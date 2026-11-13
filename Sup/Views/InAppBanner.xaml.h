@@ -20,8 +20,11 @@
 // line is made from the chat list's row (sender, title, preview) rather than
 // from PushResources' sentences, which the app does not carry.
 //
+// The same banner, staying, leads back to a running call whose screen was
+// left by Back (2.18; UpdateCall): "tap to return to call".
+//
 // A Popup on the window, not in a page: it outlives navigation. Watch is
-// called once, by App, after the frame exists. UI thread only.
+// called once, by App, with the app's frame. UI thread only.
 //
 
 #pragma once
@@ -39,11 +42,18 @@ namespace Sup
 			InAppBanner();
 
 		internal:
-			static void Watch();
+			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame);
 			// The banner shown, if any, gone at once: the app is being suspended -
 			// its timers and storyboards stop there, and a banner kept across it
 			// once stayed on screen for good (seen on the emulator, not repeated).
 			static void Dismiss();
+
+		private:
+			// A call runs and its screen is not the page shown (left by Back, 2.18):
+			// a banner that stays - no timeout, no swipe - and a tap brings the
+			// call screen back. Shown by a navigation only (a call just begun has
+			// its screen coming); taken away by one or by the call's end.
+			static void UpdateCall(bool navigated);
 
 		private:
 			static void OnIncoming(ViewModels::ChatItem^ chat);

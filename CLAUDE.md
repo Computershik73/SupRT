@@ -64,16 +64,21 @@ calls in the chat list, `ProfilePage`, voice notes played and recorded
 2.16's emoji keyboard with a stickers tab (`Views/EmojiPanel`; stickers drawn via
 `chat/sticker`, libwebp in `deps/libwebp`), `ChatInfoPage` (person and group, group
 management), `NewGroupPage`, `SearchPage`, `StatusPage`, location and contact
-attachments (`Services/CardSharing`), the media viewer (`Pages/ChatMediaPage`: a
-chat's photos and videos one by one with zoom, from the media tab and a bubble's
-tap; built, waits for the phone). Not yet: the profile
-photo's crop, the address book footer. The emulator refuses the package since
+attachments (`Services/CardSharing`). 2026-11-13, built for ARM and host-tested, all
+waiting for the phone: the media viewer (`Pages/ChatMediaPage`: a chat's photos and
+videos one by one with zoom, from the media tab, a bubble's tap and a status photo),
+the address book's rows under a person's info (`Services/BookFooter`), `Pages/CropPage`
+(the square of a picked picture: the profile photo, and a sticker of one's own from the
+stickers tab's "+" - the core's `sup_image_png_to_webp`), a photo or a video as our
+status (SendMedia to `status@broadcast`). Not yet: invitations and an info page for
+people without WhatsApp, rich text in the viewer's caption. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
-V4 (in part): the calls tab of the Metro main page
+V4: the calls tab of the Metro main page
 (`Views/CallHistoryList`, `ViewModels/CallLogModel`, `Data/calllog`, `readCalls`) and the
 missed calls in its title, every call of a chat among its messages as a band (`readMessages`'
-`MessageRow.call`, `MessageKind::Call`); still to come: the contact's call log (after U4), the
-banner, deleting the log (needs a core command).
+`MessageRow.call`, `MessageKind::Call`), a person's last calls under their info, the banner
+back to a running call left by Back (`Views/InAppBanner` `UpdateCall`), "delete call history"
+(`ClearCalls`, protocol 19).
 Icon and live tiles (design `2026-11-12-icon-and-live-tiles-design.md`): Sup's own icon in every
 logo (`tools/make-icons.py`); the core reads what the tile shows (`SupCore/tile/tilestate`), draws
 it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`tile/render`), and

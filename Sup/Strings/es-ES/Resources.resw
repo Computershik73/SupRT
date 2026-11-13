@@ -6096,4 +6096,7 @@ Obtenla gratis en {0}</value>
   <data name="SupStatusSyncingMessages" xml:space="preserve">
     <value>sincronizando mensajes…</value>
   </data>
+  <data name="SupReturnToCall" xml:space="preserve">
+    <value>Toca para volver a la llamada</value>
+  </data>
 </root>

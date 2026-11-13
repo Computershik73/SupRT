@@ -53,6 +53,8 @@ namespace Sup
 			void Start();
 			// Brings the call screen up (App: navigates to CallScreenPage unless it is shown).
 			void SetShowScreen(std::function<void()> show) { _showScreen = show; }
+			// The call screen again, left by Back while the call runs (the banner's tap).
+			void ShowScreen() { if (_showScreen) { _showScreen(); } }
 
 			const sup::wire::CallState *Current() const { return _has ? &_state : nullptr; }
 			bool Live() const { return _has && _state.phase != sup::wire::CallPhase::Ended; }
