@@ -97,8 +97,34 @@ namespace
 	}
 }
 
+namespace
+{
+	Sup::Services::UiTheme g_launchTheme = Sup::Services::UiTheme::Dark;
+}
+
+Sup::Services::UiTheme App::LaunchTheme()
+{
+	return g_launchTheme;
+}
+
 App::App()
 {
+	// The theme before any XAML: Application::RequestedTheme throws once the
+	// constructor is over, and a live switch would mean building every page
+	// anew - so a new choice shows from the next launch (Settings). AppHost
+	// does not exist yet: a Settings of our own, over the same values.
+	{
+		Services::Settings settings;
+		g_launchTheme = settings.Theme();
+	}
+	if (g_launchTheme == Services::UiTheme::Light)
+	{
+		RequestedTheme = ApplicationTheme::Light;
+	}
+	else if (g_launchTheme != Services::UiTheme::System)
+	{
+		RequestedTheme = ApplicationTheme::Dark;
+	}
 	// Our dependency properties, before any XAML can use them.
 	Controls::Loc::Register();
 	Controls::FlowButton::Register();
@@ -107,6 +133,13 @@ App::App()
 	Controls::MediaCell::Register();
 	Controls::MessageBubble::Register();
 	InitializeComponent();
+	if (g_launchTheme == Services::UiTheme::Black)
+	{
+		// Sup's chrome black as the page (the phone's own bars and menus keep
+		// theirs). One brush object for the whole app: XAML and code see it.
+		safe_cast<Windows::UI::Xaml::Media::SolidColorBrush^>(Resources->Lookup(L"WaChromeBrush"))->Color =
+			Windows::UI::Colors::Black;
+	}
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);
 }

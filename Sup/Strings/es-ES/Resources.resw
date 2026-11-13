@@ -6039,6 +6039,24 @@ Obtenla gratis en {0}</value>
   <data name="SupBgSetting" xml:space="preserve">
     <value>notificaciones en segundo plano</value>
   </data>
+  <data name="SupSettingsTheme" xml:space="preserve">
+    <value>tema</value>
+  </data>
+  <data name="SupThemeSystem" xml:space="preserve">
+    <value>como el teléfono</value>
+  </data>
+  <data name="SupThemeDark" xml:space="preserve">
+    <value>oscuro</value>
+  </data>
+  <data name="SupThemeBlack" xml:space="preserve">
+    <value>negro</value>
+  </data>
+  <data name="SupThemeLight" xml:space="preserve">
+    <value>claro</value>
+  </data>
+  <data name="SupThemeRestart" xml:space="preserve">
+    <value>Sup se verá así a partir del próximo inicio.</value>
+  </data>
   <data name="SupBgRemove" xml:space="preserve">
     <value>eliminar</value>
   </data>

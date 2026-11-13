@@ -2,11 +2,12 @@
     x:Class="Sup.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Sup"
-    RequestedTheme="Dark">
+    xmlns:local="using:Sup">
 
-    <!-- Always dark, whatever the phone's theme: Sup's look is white on black
-         and on its green (spec §8.2); the accent is Sup's (Themes/Sup.xaml). -->
+    <!-- The theme is the person's (Settings, modern Metro spec §3), set in
+         App::App before this is read; the wizard, About, the call, the media
+         viewer and the crop stay dark on their own. The accent is always
+         Sup's (Themes/Sup.xaml). -->
 
     <Application.Resources>
         <ResourceDictionary>

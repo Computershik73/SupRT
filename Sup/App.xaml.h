@@ -8,6 +8,7 @@
 #pragma once
 
 #include "App.g.h"
+#include "Services\Settings.h"
 
 namespace Sup
 {
@@ -53,6 +54,9 @@ namespace Sup
 		// intro begun before plays under it - the splash stays a few hundred
 		// milliseconds after the first page is drawn. UI thread.
 		static void WhenSplashGone(std::function<void()> fn);
+		// The theme this run was started with (Settings::Theme at launch): a
+		// change in Settings shows from the next launch.
+		static Services::UiTheme LaunchTheme();
 
 	private:
 		Windows::UI::Xaml::Media::Animation::TransitionCollection^ _transitions;

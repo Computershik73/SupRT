@@ -6003,6 +6003,24 @@ Get it for free at {0}</value>
   <data name="SupBgSetting" xml:space="preserve">
     <value>background notifications</value>
   </data>
+  <data name="SupSettingsTheme" xml:space="preserve">
+    <value>theme</value>
+  </data>
+  <data name="SupThemeSystem" xml:space="preserve">
+    <value>same as the phone</value>
+  </data>
+  <data name="SupThemeDark" xml:space="preserve">
+    <value>dark</value>
+  </data>
+  <data name="SupThemeBlack" xml:space="preserve">
+    <value>black</value>
+  </data>
+  <data name="SupThemeLight" xml:space="preserve">
+    <value>light</value>
+  </data>
+  <data name="SupThemeRestart" xml:space="preserve">
+    <value>Sup will look like this from its next start.</value>
+  </data>
   <data name="SupBgRemove" xml:space="preserve">
     <value>remove</value>
   </data>

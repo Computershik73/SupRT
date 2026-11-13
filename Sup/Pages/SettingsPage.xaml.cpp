@@ -76,6 +76,7 @@ SettingsPage::SettingsPage()
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
+	FillThemes();
 	_filling = false;
 #ifdef NDEBUG
 	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -139,6 +140,9 @@ void SettingsPage::Attach()
 		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
 		{
 			self->ShowTitle();
+			self->_filling = true;
+			self->FillThemes();  // their names in the new language
+			self->_filling = false;
 		}
 	});
 	ShowCore();
@@ -282,6 +286,41 @@ void SettingsPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ 
 		host.Settings().SetLanguage(tag);
 		host.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
 	}
+}
+
+void SettingsPage::FillThemes()
+{
+	// In UiTheme's order: the index is the value.
+	static const wchar_t *const kKeys[] = { L"SupThemeSystem", L"SupThemeDark", L"SupThemeBlack", L"SupThemeLight" };
+	Localizer &loc = AppHost::Current().Localizer();
+	ThemeBox->Items->Clear();
+	for (int i = 0; i < 4; ++i)
+	{
+		ThemeBox->Items->Append(loc.Get(ref new String(kKeys[i])));
+	}
+	ThemeBox->SelectedIndex = static_cast<int>(AppHost::Current().Settings().Theme());
+	ShowThemeNote();
+}
+
+void SettingsPage::OnThemeChanged(Object^ sender, SelectionChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	const int index = ThemeBox->SelectedIndex;
+	if (_filling || index < 0 || index > static_cast<int>(UiTheme::Light))
+	{
+		return;
+	}
+	AppHost::Current().Settings().SetTheme(static_cast<UiTheme>(index));
+	ShowThemeNote();
+}
+
+void SettingsPage::ShowThemeNote()
+{
+	// The theme is taken at launch (App::App): say so while the choice differs.
+	const bool later = AppHost::Current().Settings().Theme() != App::LaunchTheme();
+	ThemeNote->Text = AppHost::Current().Localizer().Get(L"SupThemeRestart");
+	ThemeNote->Visibility = later ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 }
 
 void SettingsPage::OnProfileClick(Object^ sender, RoutedEventArgs^ e)

@@ -6039,6 +6039,24 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupBgSetting" xml:space="preserve">
     <value>mitteilungen im hintergrund</value>
   </data>
+  <data name="SupSettingsTheme" xml:space="preserve">
+    <value>Design</value>
+  </data>
+  <data name="SupThemeSystem" xml:space="preserve">
+    <value>wie das Telefon</value>
+  </data>
+  <data name="SupThemeDark" xml:space="preserve">
+    <value>dunkel</value>
+  </data>
+  <data name="SupThemeBlack" xml:space="preserve">
+    <value>schwarz</value>
+  </data>
+  <data name="SupThemeLight" xml:space="preserve">
+    <value>hell</value>
+  </data>
+  <data name="SupThemeRestart" xml:space="preserve">
+    <value>So sieht Sup ab dem nächsten Start aus.</value>
+  </data>
   <data name="SupBgRemove" xml:space="preserve">
     <value>entfernen</value>
   </data>

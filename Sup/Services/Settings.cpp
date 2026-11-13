@@ -24,6 +24,7 @@ namespace
 	const wchar_t *const kBarHeight = L"ui.appbarheight";  // not ui.barheight: that one could hold the navigation bar too
 	const wchar_t *const kStatusHeight = L"ui.statusheight";
 	const wchar_t *const kRecentEmoji = L"emoji.recent";
+	const wchar_t *const kTheme = L"ui.theme";
 
 	bool Flag(Windows::Foundation::Collections::IPropertySet^ values, const wchar_t *key)
 	{
@@ -172,4 +173,17 @@ String^ Settings::RecentEmoji() const
 void Settings::SetRecentEmoji(String^ lines)
 {
 	_values->Insert(ref new String(kRecentEmoji), lines);
+}
+
+UiTheme Settings::Theme() const
+{
+	String^ k = ref new String(kTheme);
+	const int v = _values->HasKey(k) ? safe_cast<int>(_values->Lookup(k)) : static_cast<int>(UiTheme::Dark);
+	return v >= static_cast<int>(UiTheme::System) && v <= static_cast<int>(UiTheme::Light) ? static_cast<UiTheme>(v)
+		: UiTheme::Dark;
+}
+
+void Settings::SetTheme(UiTheme theme)
+{
+	_values->Insert(ref new String(kTheme), PropertyValue::CreateInt32(static_cast<int>(theme)));
 }

@@ -35,6 +35,12 @@
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupLanguageHeader"/>
                 <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguageChanged"/>
 
+                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSettingsTheme"
+                           Margin="0,9.6,0,0"/>
+                <ComboBox x:Name="ThemeBox" SelectionChanged="OnThemeChanged"/>
+                <TextBlock x:Name="ThemeNote" Style="{StaticResource SupCaptionTextStyle}" Margin="0"
+                           Visibility="Collapsed"/>
+
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupBgSetting"
                            Margin="0,9.6,0,0"/>
                 <ToggleSwitch x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled"/>

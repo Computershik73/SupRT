@@ -15,6 +15,10 @@ namespace Sup
 {
 	namespace Services
 	{
+		// The look (modern Metro spec §3): the phone's own theme, or one of
+		// three. Black is the dark theme with Sup's chrome black too.
+		enum class UiTheme { System = 0, Dark = 1, Black = 2, Light = 3 };
+
 		class Settings
 		{
 		public:
@@ -47,6 +51,10 @@ namespace Sup
 			// The emoji keyboard's recent ones, newest first, one per line.
 			Platform::String^ RecentEmoji() const;
 			void SetRecentEmoji(Platform::String^ lines);
+			// Taken at launch only (App::App): Dark until chosen, so an
+			// upgrade looks as before.
+			UiTheme Theme() const;
+			void SetTheme(UiTheme theme);
 
 		private:
 			Settings(const Settings &);

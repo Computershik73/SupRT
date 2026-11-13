@@ -6039,6 +6039,24 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupBgSetting" xml:space="preserve">
     <value>фоновые уведомления</value>
   </data>
+  <data name="SupSettingsTheme" xml:space="preserve">
+    <value>оформление</value>
+  </data>
+  <data name="SupThemeSystem" xml:space="preserve">
+    <value>как в телефоне</value>
+  </data>
+  <data name="SupThemeDark" xml:space="preserve">
+    <value>тёмное</value>
+  </data>
+  <data name="SupThemeBlack" xml:space="preserve">
+    <value>чёрное</value>
+  </data>
+  <data name="SupThemeLight" xml:space="preserve">
+    <value>светлое</value>
+  </data>
+  <data name="SupThemeRestart" xml:space="preserve">
+    <value>Так Sup будет выглядеть со следующего запуска.</value>
+  </data>
   <data name="SupBgRemove" xml:space="preserve">
     <value>удалить</value>
   </data>

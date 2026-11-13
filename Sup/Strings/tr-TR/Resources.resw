@@ -6043,6 +6043,24 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupBgSetting" xml:space="preserve">
     <value>arka plan bildirimleri</value>
   </data>
+  <data name="SupSettingsTheme" xml:space="preserve">
+    <value>tema</value>
+  </data>
+  <data name="SupThemeSystem" xml:space="preserve">
+    <value>telefonla aynı</value>
+  </data>
+  <data name="SupThemeDark" xml:space="preserve">
+    <value>koyu</value>
+  </data>
+  <data name="SupThemeBlack" xml:space="preserve">
+    <value>siyah</value>
+  </data>
+  <data name="SupThemeLight" xml:space="preserve">
+    <value>açık</value>
+  </data>
+  <data name="SupThemeRestart" xml:space="preserve">
+    <value>Sup bir sonraki açılışta böyle görünecek.</value>
+  </data>
   <data name="SupBgRemove" xml:space="preserve">
     <value>kaldır</value>
   </data>
