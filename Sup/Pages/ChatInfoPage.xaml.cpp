@@ -12,7 +12,9 @@
 #include <limits>
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\RecipientPickerPage.xaml.h"
+#include "Data\calllog.h"
 #include "Data\phonematch.h"
+#include "Data\queries.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\BookFooter.h"
@@ -45,6 +47,7 @@ namespace
 	}
 
 	const int kMaxMembers = 1024;  // WhatsApp's limit now (2.16 asked its settings)
+	const int kCallLogRows = 10;   // a person's last calls under their info
 }
 
 namespace
@@ -532,6 +535,7 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	if (_jid.find("@g.us") == std::string::npos)
 	{
 		BookFooter::Fill(Book, _jid);
+		ShowCallLog();
 	}
 	ShowTexts();
 	Show();
@@ -647,6 +651,48 @@ void ChatInfoPage::Show()
 	StartMarquee();
 	ShowHero();
 	ShowBar();
+}
+
+void ChatInfoPage::ShowCallLog()
+{
+	// Read once, as the page comes: a call made from here leaves the page anyway.
+	const std::string jid = _jid;
+	WeakReference weak(this);
+	AppHost::Current().Reader().run(sup::data::newJobToken(), [weak, jid](sqlite3 *db) -> std::function<void()>
+	{
+		sup::data::CallsResult calls;
+		std::string error;
+		if (!sup::data::readCalls(db, jid, -1, -1, kCallLogRows, &calls, &error))
+		{
+			OutputDebugStringA(("ChatInfoPage: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, calls]()
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (self == nullptr)
+			{
+				return;
+			}
+			AppHost &host = AppHost::Current();
+			self->CallLog->Children->Clear();
+			for (size_t i = 0; i < calls.rows.size(); ++i)
+			{
+				const sup::data::CallRow &c = calls.rows[i];
+				auto row = ref new TextBlock();
+				row->Text = host.Localizer().Get(Str(sup::data::callLogKindKey(c))) + L", " + host.Format().CallTime(c.ts);
+				row->FontSize = 17.6;
+				row->Opacity = 0.6;
+				if (c.result == sup::data::CallResult::Missed)
+				{
+					row->Foreground = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+						Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
+					row->Opacity = 1;
+				}
+				self->CallLog->Children->Append(row);
+			}
+		};
+	}, []() {});
 }
 
 bool ChatInfoPage::WeAreAdmin() const

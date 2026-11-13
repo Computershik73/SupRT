@@ -43,7 +43,8 @@
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
 // OnNavigatedFrom. Not cached. Under a person's info: what the phone's
-// address book has on them (Services/BookFooter). A photo or a video of the
+// address book has on them (Services/BookFooter) and our last calls with
+// them (2.16's ContactCallLogView, a line each). A photo or a video of the
 // media tab opens in the viewer (Pages/ChatMediaPage). Left out (design
 // §4.2): invitations.
 //
@@ -86,6 +87,7 @@ namespace Sup
 			void OnMessageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
+			void ShowCallLog();   // a person's: our last calls with them, under their info
 			void ShowHero();
 			void MeasureFlight();
 			void Pose(bool header);
