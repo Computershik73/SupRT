@@ -534,6 +534,10 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
         reply(wire::Reply());
         break;
     }
+    case wire::Type::ClearCalls:
+        writer_->post([](store::Txn &t) { store::clearCalls(t); });
+        reply(wire::Reply());
+        break;
     case wire::Type::CreateGroup:
     case wire::Type::GroupAction:
     case wire::Type::PostStatus: {

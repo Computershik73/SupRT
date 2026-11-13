@@ -858,4 +858,18 @@ TEST(Calls, ReadNewestFirstWithNames)
     ASSERT_TRUE(data::readCalls(conn.db, "a@s.whatsapp.net", -1, -1, 1, &ann, &error)) << error;
     ASSERT_EQ(ann.rows.size(), 1u);
     EXPECT_EQ(ann.rows[0].ts, 2000);
+
+    // The log deleted (ClearCalls) is a change too, though a contact's seq is now the latest.
+    core.exec("UPDATE contacts SET seq = 9; DELETE FROM calls;");
+    data::CallsResult live;
+    ASSERT_TRUE(data::readCalls(conn.db, "", -1, -1, 10, &live, &error)) << error;
+    core.exec("INSERT INTO calls (wa_id, chat, ts, seq) VALUES ('c9', 1, 9000, 8);");
+    data::CallsResult one;
+    ASSERT_TRUE(data::readCalls(conn.db, "", live.epoch, live.seq, 10, &one, &error)) << error;
+    EXPECT_TRUE(one.changed);
+    core.exec("DELETE FROM calls;");
+    data::CallsResult gone;
+    ASSERT_TRUE(data::readCalls(conn.db, "", one.epoch, one.seq, 10, &gone, &error)) << error;
+    EXPECT_TRUE(gone.changed);
+    EXPECT_TRUE(gone.rows.empty());
 }

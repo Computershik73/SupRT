@@ -538,6 +538,19 @@ TEST(Records, mergeLidMovesCalls)
     ASSERT_EQ(f.text("SELECT c.jid FROM calls l JOIN chats c ON c.id = l.chat"), std::string(B));
 }
 
+// "Delete call history": every call goes, the chats and their messages stay.
+TEST(Records, clearCallsDeletesTheLog)
+{
+    Fixture f;
+    f.tx([](store::Txn &t) {
+        store::recordCall(t, call("C1", A, db::CallResult::Missed));
+        store::recordCall(t, call("C2", B, db::CallResult::Answered, 5));
+    });
+    f.tx([](store::Txn &t) { store::clearCalls(t); });
+    ASSERT_EQ(f.one("SELECT count(*) FROM calls"), int64_t(0));
+    ASSERT_EQ(f.one("SELECT count(*) FROM chats"), int64_t(2));
+}
+
 TEST(Records, wipeClearsCalls)
 {
     Fixture f;

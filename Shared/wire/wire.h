@@ -104,6 +104,8 @@ enum class Type : uint16_t {
     TileState,
     // What the phone is sending after a sign-in (protocol 18), core -> UI.
     SyncState,
+    // "Delete call history" (protocol 19), UI -> core: the whole call log.
+    ClearCalls,
 };
 
 struct Error : std::runtime_error {

@@ -381,7 +381,7 @@ void MetroMainView::FillAppBar(int tab)
 	{
 		// GetCallsAppBar 2.16: a new call (the recipient picker, then the call;
 		// 2.18 has no AppBarNewCall, so its "voice call"), settings, and "delete
-		// call history" - off: the core has no command for it yet.
+		// call history" (ClearCalls, protocol 19; no question first, as 2.16).
 		AppBarButton^ call = BarButton(L"phone.png", L"InitiateVoiceCall", true);  // asked again on the tap: the bar is not remade when the core comes
 		call->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
 		{
@@ -395,7 +395,15 @@ void MetroMainView::FillAppBar(int tab)
 			});
 		});
 		bar->PrimaryCommands->Append(call);
-		bar->SecondaryCommands->Append(BarMenuItem(L"CallLogMenuDeleteCallHistory", false));
+		AppBarButton^ clear = BarMenuItem(L"CallLogMenuDeleteCallHistory", true);
+		clear->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			if (AppHost::Current().Client().IsReady())
+			{
+				AppHost::Current().Client().ClearCalls();
+			}
+		});
+		bar->SecondaryCommands->Append(clear);
 	}
 	else if (tab == kAll)
 	{

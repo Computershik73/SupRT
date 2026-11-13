@@ -118,6 +118,8 @@ namespace Sup
 			void SendContact(const std::string &jid, const std::string &name, const std::string &vcard);
 			// Our text status; done once WhatsApp took it.
 			void PostStatus(const std::string &text, std::function<void(const sup::wire::Reply &)> done);
+			// "Delete call history" (protocol 19); the lists follow by Changed.
+			void ClearCalls();
 			void GroupAction(const std::string &jid, int action, const std::string &value,
 				const std::vector<std::string> &participants, std::function<void(const sup::wire::Reply &)> done);
 			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;

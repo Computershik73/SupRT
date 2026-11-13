@@ -231,6 +231,11 @@ void ControlClient::SendContact(const std::string &jid, const std::string &name,
 	Send(m);
 }
 
+void ControlClient::ClearCalls()
+{
+	Send(wire::ClearCalls());
+}
+
 void ControlClient::PostStatus(const std::string &text, std::function<void(const wire::Reply &)> done)
 {
 	wire::PostStatus m;

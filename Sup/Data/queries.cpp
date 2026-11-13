@@ -824,7 +824,10 @@ bool readCalls(sqlite3 *db, const std::string &jid, int64_t knownEpoch, int64_t 
         Snapshot snap(db);
         CallsResult r;
         r.epoch = snap.epoch;
-        Stmt m(db, "SELECT MAX((SELECT COALESCE(MAX(seq), 0) FROM calls), (SELECT COALESCE(MAX(seq), 0) FROM contacts))");
+        // Negative with no calls: the log deleted (ClearCalls) must read as a
+        // change even when a contact's seq was the latest before and after.
+        Stmt m(db, "SELECT MAX((SELECT COALESCE(MAX(seq), 0) FROM calls), (SELECT COALESCE(MAX(seq), 0) FROM contacts))"
+                   " * (CASE WHEN EXISTS (SELECT 1 FROM calls) THEN 1 ELSE -1 END)");
         r.seq = m.step() ? m.i64(0) : 0;
         r.changed = r.epoch != knownEpoch || r.seq != knownSeq;
         if (r.changed)

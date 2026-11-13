@@ -573,6 +573,13 @@ void recordCall(Txn &t, const CallRecord &r)
     t.touchChat(chat);
 }
 
+void clearCalls(Txn &t)
+{
+    db::Stmt chats = t.db().prepare("SELECT DISTINCT chat FROM calls");
+    while (chats.step()) t.touchChat(chats.i64(0));
+    t.db().exec("DELETE FROM calls");
+}
+
 void wipe(Txn &t)
 {
     t.db().exec("DELETE FROM calls; DELETE FROM stickers; DELETE FROM message_raw; DELETE FROM media; DELETE FROM reactions; DELETE FROM receipts;"

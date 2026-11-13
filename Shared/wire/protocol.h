@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 18;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState
+const uint32_t kProtocolVersion = 19;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -375,6 +375,12 @@ struct TileState {
 // with no history to send never says done: the UI also ends on quiet.
 enum class SyncStage : uint8_t { None = 0, Chats = 1, Contacts = 2, Messages = 3, Statuses = 4 };
 
+// Deletes the call log (protocol 19; 2.16's "delete call history"): every
+// call, on this device only. No fields; the lists follow by Changed.
+struct ClearCalls {
+    static const Type kType = Type::ClearCalls;
+};
+
 struct SyncState {
     static const Type kType = Type::SyncState;
     SyncStage stage;
@@ -431,6 +437,7 @@ std::string encode(uint32_t reqId, const SendContact &m);
 std::string encode(uint32_t reqId, const PostStatus &m);
 std::string encode(uint32_t reqId, const TileState &m);
 std::string encode(uint32_t reqId, const SyncState &m);
+std::string encode(uint32_t reqId, const ClearCalls &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -475,5 +482,6 @@ void decode(const std::string &body, SendContact &m);
 void decode(const std::string &body, PostStatus &m);
 void decode(const std::string &body, TileState &m);
 void decode(const std::string &body, SyncState &m);
+void decode(const std::string &body, ClearCalls &m);
 
 }} // namespace sup::wire

@@ -131,6 +131,9 @@ struct CallRecord {
 // Upsert by wa_id (the end rewrites duration and result, never the start); a LID
 // sup.db knows as a number's goes to that number's chat. Touches the chat.
 void recordCall(Txn &t, const CallRecord &r);
+// "Delete call history": every call goes; touches their chats (the chat list
+// and an open chat show calls too).
+void clearCalls(Txn &t);
 // A favorite sticker from the phone (app state): stored, or gone.
 struct StickerRec {
     std::string key;                     // its hash (the mutation's index)

@@ -250,7 +250,17 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(18));
+    EXPECT_EQ(kProtocolVersion, uint32_t(19));
+}
+
+// Protocol 19: the call log is deleted whole; the frame carries nothing.
+TEST(Wire, ClearCallsRoundTrip)
+{
+    const Frame f = onlyFrame(encode(4, ClearCalls()));
+    EXPECT_EQ(int(f.type), int(Type::ClearCalls));
+    EXPECT_EQ(f.reqId, 4u);
+    ClearCalls back;
+    decode(f.body, back);
 }
 
 // Protocol v11: a reply names its quoted message.

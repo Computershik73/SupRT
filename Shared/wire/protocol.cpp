@@ -673,6 +673,17 @@ void decode(const std::string &body, TileState &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const ClearCalls &)
+{
+    return Writer(ClearCalls::kType, reqId).finish();
+}
+
+void decode(const std::string &body, ClearCalls &)
+{
+    Reader r(body);
+    done(r);
+}
+
 std::string encode(uint32_t reqId, const SyncState &m)
 {
     return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();
