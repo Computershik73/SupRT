@@ -8,6 +8,7 @@
 #include "Controls\BarRoom.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Pages\ChatInfoPage.xaml.h"
+#include "Pages\LocationPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
@@ -1135,7 +1136,7 @@ void ChatPage::SetAttach(bool on)
 					}
 					else if (kind == PickerContinuation::Location)
 					{
-						CardSharing::ShareLocation(self->_jid);
+						self->Frame->Navigate(LocationPage::typeid, self->_jid);
 					}
 					else
 					{

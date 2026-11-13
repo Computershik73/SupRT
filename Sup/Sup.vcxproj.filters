@@ -194,6 +194,7 @@
     <ClInclude Include="Services\StickerCache.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\NewGroupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\LocationPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ChatMediaPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ChatInfoPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Views\EmojiPanel.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -242,6 +243,7 @@
     <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\SearchPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\LocationPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ChatMediaPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ChatInfoPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\EmojiPanel.xaml"><Filter>Views</Filter></Page>
@@ -501,6 +503,7 @@
     <ClCompile Include="Services\StickerCache.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\LocationPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ChatMediaPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ChatInfoPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Views\EmojiPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>

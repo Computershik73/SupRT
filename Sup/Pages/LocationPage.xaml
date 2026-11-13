@@ -1,0 +1,75 @@
+<Page
+    x:Class="Sup.Pages.LocationPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:m="using:Windows.UI.Xaml.Controls.Maps"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- The place to send, picked on a map (Pages/LocationPage.xaml.h). -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <SlideNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <m:MapControl x:Name="Map" CenterChanged="OnCenterChanged">
+            <!-- Where the phone is. -->
+            <Grid x:Name="Me" Width="19.2" Height="19.2" Visibility="Collapsed">
+                <Ellipse Fill="White"/>
+                <Ellipse Fill="#FF1E88E5" Margin="3.2"/>
+            </Grid>
+        </m:MapControl>
+
+        <!-- The pin stands still at the map's centre, its foot on the place; the map moves under it. -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+            <StackPanel.RenderTransform>
+                <TranslateTransform Y="-22.4"/>
+            </StackPanel.RenderTransform>
+            <Grid Width="28.8" Height="28.8">
+                <Ellipse Fill="{ThemeResource PhoneAccentBrush}" Stroke="White" StrokeThickness="3.2"/>
+                <Ellipse Fill="White" Width="8" Height="8"/>
+            </Grid>
+            <Rectangle Width="3.2" Height="16" Fill="{ThemeResource PhoneAccentBrush}"/>
+        </StackPanel>
+
+        <!-- Back to where the phone is. -->
+        <Button Style="{StaticResource WaBareButtonStyle}" Width="48" Height="48" Margin="0,0,14.4,14.4"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="OnMineClick">
+            <Grid>
+                <Ellipse Fill="{ThemeResource PhoneChromeBrush}" Stroke="{ThemeResource PhoneForegroundBrush}"
+                         StrokeThickness="2.4"/>
+                <BitmapIcon UriSource="ms-appx:///Assets/Wa/location.png" Margin="9.6"/>
+            </Grid>
+        </Button>
+
+        <Button x:Name="SendButton" Grid.Row="1" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                IsEnabled="False" Click="OnSendClick">
+            <Grid Background="{ThemeResource PhoneChromeBrush}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="38.4" Height="38.4" Margin="19.2,14.4,14.4,14.4">
+                    <Ellipse Fill="{ThemeResource PhoneAccentBrush}"/>
+                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/location.png" Foreground="White" Margin="8"/>
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,19.2,0">
+                    <TextBlock x:Name="SendText" FontSize="20.8" Foreground="{ThemeResource PhoneAccentBrush}"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SendSub" FontSize="14.4" Foreground="{StaticResource WaSubtleBrush}"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Grid>
+        </Button>
+    </Grid>
+</Page>
