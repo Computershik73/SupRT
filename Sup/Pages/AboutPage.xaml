@@ -11,8 +11,8 @@
          Texts are Loc.Key; the authors' lines are not translated. -->
 
     <Grid x:Name="Root" Background="Black">
-        <!-- At its own size, where that page stood (Place): the main page starts
-             higher than this one and is shorter by its app bar. -->
+        <!-- At its own size, where that page stood (Place): the main page is
+             shorter by its app bar. -->
         <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
         <c:NoiseBackground x:Name="Noise"/>
 

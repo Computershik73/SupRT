@@ -82,11 +82,11 @@ wizard's living background opened as a circle over a picture of the main page an
 The first sync's status line says what the phone sends (chats, contacts, statuses, messages with
 their per cent) from the core's `SyncState` (protocol 18: baileys' history chunks and its "complete"/
 "paused"), ending on its done or, without it, on quiet (`Data/mainstatus` `SyncWatch`).
-Pages never move as bars come and go: the window is laid out whole (`UseCoreWindow`) and
-`Controls/BarRoom` gives each page, at navigation, a top margin of the status bar (not the wizard,
-nor the main page: the phone's Pivot keeps that room itself)
-and a bottom one of its app bar, the heights learnt from the visible bounds (Settings
-`ui.statusheight`, `ui.barheight`).
+Pages never move as bars come and go: the phone keeps its own layout (the visible bounds -
+`UseCoreWindow` put the wizard under the on-screen navigation bar, the chat's box under the
+keyboard, the message menu under the app bar) and `Controls/BarRoom` lays a page arriving out
+for its own bar until the frame catches up (a bottom margin, negative when a bar leaves), the
+bar's height learnt from the frame's resize (Settings `ui.appbarheight`); portrait only.
 
 ## Build
 

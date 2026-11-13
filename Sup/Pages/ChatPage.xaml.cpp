@@ -1219,8 +1219,8 @@ void ChatPage::SetEmoji(bool on)
 void ChatPage::OnKeyboard(bool shown, double height)
 {
 	// The page ends at the keyboard's top: the list shrinks, the box stays in
-	// sight. The keyboard is measured from the window's bottom; the page ends
-	// its bar's room above it (Controls/BarRoom).
+	// sight. The keyboard stands on the window's bottom; the page may end off
+	// it while a bar catches up (Controls/BarRoom).
 	if (shown)
 	{
 		_keyboard = height;

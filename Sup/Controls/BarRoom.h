@@ -1,36 +1,33 @@
 //
 // BarRoom.h
-// Keeps every page where it stays as app bars and the status bar come and go.
+// Keeps every page where it stays as app bars come and go.
 //
-// The phone lays the frame out in the "visible bounds": below the status bar
-// and above an opaque app bar. A page with a bar and one without had frames of
-// different heights, so a page arriving was laid out in the old room and jumped
-// when the bar went or came. Made a hair translucent, a bar did not resize the
-// frame - but then the phone laid the frame over the whole window, the status
-// bar's strip too (Lumia 930, W10M: frame 0,0 415x738, visible from y 25.8):
-// the page moved up and down by that strip between pages with and without a bar.
+// The phone lays the window out in the visible bounds: below the status bar,
+// above the navigation bar and above an opaque app bar. A page with a bar and
+// one without had windows of different heights, so a page arriving was laid out
+// in the old room and jumped when the bar went or came.
 //
-// So the window is laid out whole, always (ApplicationViewBoundsMode::
-// UseCoreWindow): the frame never changes. Every page keeps its own room - a
-// top margin of the status bar's height, a bottom margin of its app bar's
-// height while it shows one - set as it arrives, before its first layout. The
-// bars lie over the margins. Not the top for a page that sees to it itself
-// (ownTop): one that hides the status bar, and one whose top is the phone's
-// Pivot - which in this mode keeps the status bar's room by itself (the main
-// page stood a status bar lower with both, while the chat page's title stood
-// where it should).
+// Laying the window out whole (UseCoreWindow) kept the window still but left
+// every bit of the phone's chrome to the app, and the app missed some: the wizard
+// went under the on-screen navigation bar (bottom, or a side in landscape), the
+// chat's box under the keyboard, the message menu (a system MenuFlyout, placed
+// in the window) under the app bar. So the phone keeps its own layout, and a
+// page only makes up for a bar that has not caught up with it yet: it is laid
+// out as if the window had the room it will have with the page's own bar - a
+// bottom margin of the bar's height arriving where the old page had none, a
+// negative one (it reaches under the leaving bar) the other way - and the
+// margin goes as the window takes the bar's height off or gives it back. A bar
+// shown or hidden on a page that stays (ChatInfoPage's) gets the same: the
+// page does not move, the bar lies over it.
 //
-// The heights are the phone's, learnt from the visible bounds whenever they
-// change (the status bar or an app bar shows) and kept in the settings; until
-// they are known, the visible bounds of the moment. A bar shown or hidden on a
-// page that stays (ChatInfoPage's) lies over the page: the page does not move.
+// The bar's height is the phone's: learnt from the window's first resize by one
+// while a page waits for its bar, and kept in the settings. Portrait only: in
+// landscape the bar stands at a side, and the page just takes what it is given.
 //
 // UI thread only.
 //
 
 #pragma once
-
-#include <functional>
 
 namespace Sup
 {
@@ -39,11 +36,10 @@ namespace Sup
 		class BarRoom
 		{
 		public:
-			// Every page the frame shows from now on; ownTop: the pages that see to
-			// the status bar's room themselves.
-			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame,
-				std::function<bool(Windows::UI::Xaml::Controls::Page^)> ownTop);
-			// The bottom room this page keeps for its bar (0: none).
+			// Every page the frame shows from now on.
+			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame);
+			// The bottom room this page keeps beyond the window's (negative: it
+			// reaches below the window's bottom).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
 		};
 	}
