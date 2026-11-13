@@ -199,6 +199,7 @@
     <ClInclude Include="Views\EmojiPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\VoiceRecorder.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\VoicePlayer.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Pages\CropPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ProfilePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\BackgroundSetupView.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -244,6 +245,7 @@
     <Page Include="Pages\ChatMediaPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ChatInfoPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\EmojiPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\CropPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ProfilePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
@@ -504,6 +506,7 @@
     <ClCompile Include="Views\EmojiPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\VoiceRecorder.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\VoicePlayer.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Pages\CropPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ProfilePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\BackgroundSetupView.xaml.cpp"><Filter>Views</Filter></ClCompile>

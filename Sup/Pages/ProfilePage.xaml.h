@@ -11,7 +11,8 @@
 //
 // The picture goes through the phone's picker (PickerContinuation's
 // ProfilePhoto): the app leaves and comes back activated, the page may be
-// gone by then, so the picked file goes to UpdateProfile from there.
+// gone by then, so the picked file goes from there to CropPage (its square is
+// chosen and sent with UpdateProfile).
 //
 // Not cached. UI thread only.
 //

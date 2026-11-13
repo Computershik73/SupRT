@@ -12,7 +12,8 @@
 // the file may go from the library later) and sent with SendMedia - its type
 // by the kind and the extension (a video picked from the album is a video).
 // Nothing of it waits on the UI thread. A picture for our profile
-// (ProfilePage) carries no JID: it goes to UpdateProfile, not to a chat.
+// (ProfilePage) carries no JID: it goes to CropPage, which sends its square
+// with UpdateProfile, not to a chat.
 //
 // UI thread only.
 //

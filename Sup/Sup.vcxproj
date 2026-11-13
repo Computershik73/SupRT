@@ -324,6 +324,9 @@
     <ClInclude Include="Views\EmojiPanel.xaml.h">
       <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\CropPage.xaml.h">
+      <DependentUpon>Pages\CropPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\ProfilePage.xaml.h">
       <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
     </ClInclude>
@@ -444,6 +447,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\EmojiPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\CropPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\ProfilePage.xaml">
@@ -960,6 +966,9 @@
     </ClCompile>
     <ClCompile Include="Views\EmojiPanel.xaml.cpp">
       <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\CropPage.xaml.cpp">
+      <DependentUpon>Pages\CropPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ProfilePage.xaml.cpp">
       <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>

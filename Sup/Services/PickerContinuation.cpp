@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Services\PickerContinuation.h"
+#include "Pages\CropPage.xaml.h"
 #include "Data\rows.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -134,7 +135,12 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 		const std::string path = sup::data::utf8(copy->Path->Data(), copy->Path->Length());
 		if (kind == ProfilePhoto)
 		{
-			AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
+			// Its square is chosen on CropPage, which sends it; no frame (never seen): the centre, by baileys.
+			auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
+			if (frame == nullptr || !frame->Navigate(Sup::Pages::CropPage::typeid, copy->Path))
+			{
+				AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
+			}
 			return;
 		}
 		AppHost::Current().Client().SendMedia(sup::data::utf8(jid->Data(), jid->Length()), path, type, std::string());
