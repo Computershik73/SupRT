@@ -39,7 +39,20 @@ void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 		return;
 	}
 	// Camera and album: the camera roll's picker, which has the camera in it.
-	Chosen(sender == Document ? PickerContinuation::Document : sender == AudioTile ? PickerContinuation::Audio
-		: sender == ContactTile ? PickerContinuation::Contact : sender == LocationTile ? PickerContinuation::Location
-		: PickerContinuation::Picture);
+	String^ kind = dynamic_cast<String^>(safe_cast<FrameworkElement^>(sender)->Tag);
+	Chosen(kind != nullptr ? _wtoi(kind->Data()) : static_cast<int>(PickerContinuation::Picture));
+}
+
+Windows::Foundation::Size AttachPanel::MeasureOverride(Windows::Foundation::Size available)
+{
+	// Three squares across: the grid's 19.2 + 9.6 and each tile's 9.6 off the width.
+	const double width = available.Width < 10000 ? available.Width : Window::Current->Bounds.Width;
+	const double side = floor((width - 28.8) / 3 - 9.6);
+	Windows::UI::Xaml::Controls::Button^ tiles[] = { Camera, Album, Document, ContactTile, AudioTile, LocationTile };
+	for (int i = 0; i < 6; ++i)
+	{
+		tiles[i]->Width = side;
+		tiles[i]->Height = side;
+	}
+	return Windows::UI::Xaml::Controls::UserControl::MeasureOverride(available);
 }

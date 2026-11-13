@@ -1,10 +1,12 @@
 //
 // AttachPanel.xaml.h
 // The tiles in the keyboard's place (ChatPage's attach mode) - WhatsApp
-// 2.16's AttachPanel, its tiles sized to the panel and pressed as the phone's
-// buttons are (AttachPanel.xaml). A tile that picks a file reports its kind
-// (PickerContinuation::Kind); the page closes the panel and opens the
-// phone's picker. Its words follow the language (Refresh).
+// 2.16's AttachPanel, its tiles squares of a third of the panel's width
+// (MeasureOverride; AttachPanel.xaml says why) and pressed as the phone's
+// buttons are. A tile reports its kind (PickerContinuation::Kind, its Tag in
+// XAML - on the phone every tile opened the photo picker while the kind came
+// from comparing the click's sender with the named buttons); the page closes the
+// panel and opens what the kind needs. Its words follow the language (Refresh).
 //
 // UI thread only.
 //
@@ -28,6 +30,9 @@ namespace Sup
 		internal:
 			std::function<void(int kind)> Chosen;  // PickerContinuation::Kind
 			void Refresh();
+
+		protected:
+			virtual Windows::Foundation::Size MeasureOverride(Windows::Foundation::Size available) override;
 
 		private:
 			void OnTile(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
