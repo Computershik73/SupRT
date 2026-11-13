@@ -76,6 +76,13 @@ namespace
 		return button;
 	}
 
+	// To the debugger's Output window: what a property reads around a board's
+	// end (the phone showed other than the code said, 2026-11-13).
+	void Log(const wchar_t *what, double a, double b)
+	{
+		OutputDebugStringW((std::wstring(L"probe: ") + what + L" " + std::to_wstring(a) + L" " + std::to_wstring(b) + L'\n').c_str());
+	}
+
 	Brush^ D6Background(int which)
 	{
 		switch (which % 3)
@@ -484,6 +491,7 @@ void DesignProbePage::OnD3Started(Object^ sender, ManipulationStartedRoutedEvent
 	_d3Active = safe_cast<Border^>(sender);
 	_d3Counted = false;
 	++_d3Started;
+	Log(L"D3 start: x, tag", safe_cast<TranslateTransform^>(_d3Active->RenderTransform)->X, _d3Active->Tag != nullptr);
 	TraceD3(L'S');
 }
 
@@ -569,10 +577,17 @@ void DesignProbePage::ReturnD3(Border^ bubble)
 		return;  // in place, or already on its way
 	}
 	TraceD3(L'R');
+	// The end values now, as local ones, under the board: on the phone a value
+	// written at the board's end - before its Stop or after - did not show
+	// (2026-11-13), so the end writes nothing.
+	const double shown = sign->Opacity;
+	move->X = 0;
+	sign->Opacity = 0;
+	Log(L"D3 return: from, local now", x, move->X);
 	auto board = ref new Storyboard();
 	bubble->Tag = board;
 	Motion::AddSlide(board, bubble, L"(UIElement.RenderTransform).(TranslateTransform.X)", x, 0, 0, 0.3);
-	Motion::AddFade(board, sign, sign->Opacity, 0, 0, 0.3);
+	Motion::AddFade(board, sign, shown, 0, 0, 0.3);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak, board, bubble, move, sign](Object^, Object^)
 	{
@@ -581,9 +596,9 @@ void DesignProbePage::ReturnD3(Border^ bubble)
 			return;  // stopped: a finger or a recycled container has it now
 		}
 		bubble->Tag = nullptr;
-		board->Stop();  // Stop first, then the final values: written while the board held them, they were lost to Stop (the phone, 2026-11-13).
-		move->X = 0;
-		sign->Opacity = 0;
+		const double held = move->X;
+		board->Stop();
+		Log(L"D3 end: held, stopped", held, move->X);
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->TraceD3(L'E');
@@ -614,10 +629,11 @@ void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
 	// down, the quote's body sits under the input line, outside the row's clip.
 	D4QuoteClip->Rect = Rect(0, 0, static_cast<float>(D4Root->ActualWidth), static_cast<float>(kD4Quote));
 	D4QuoteRow->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	// Their local values stay 0, the end's: the board holds them at the line's
+	// height from its first frame (see ReturnD3).
 	auto body = safe_cast<TranslateTransform^>(D4QuoteBody->RenderTransform);
 	auto list = safe_cast<CompositeTransform^>(D4List->RenderTransform);
-	body->Y = kD4Quote;
-	list->TranslateY = kD4Quote;
+	Log(L"D4 quote: body, list", body->Y, list->TranslateY);
 	_d4Board = ref new Storyboard();
 	const double seconds = kD4Move * (_d4Slow ? 4 : 1);
 	++_d4Shown;
@@ -628,9 +644,9 @@ void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
 	Storyboard^ board = _d4Board;
 	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list, start](Object^, Object^)
 	{
-		board->Stop();  // first: see ReturnD3
-		body->Y = 0;
-		list->TranslateY = 0;
+		const double held = body->Y;
+		board->Stop();
+		Log(L"D4 quote end: held, stopped", held, body->Y);
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->_d4Board = nullptr;
@@ -653,6 +669,7 @@ void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
 	// The text typed stays (spec §6.3).
 	auto body = safe_cast<TranslateTransform^>(D4QuoteBody->RenderTransform);
 	auto list = safe_cast<CompositeTransform^>(D4List->RenderTransform);
+	Log(L"D4 cancel: body, list", body->Y, list->TranslateY);
 	_d4Board = ref new Storyboard();
 	const double seconds = kD4Move * (_d4Slow ? 4 : 1);
 	++_d4Cancelled;
@@ -663,9 +680,8 @@ void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
 	Storyboard^ board = _d4Board;
 	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list](Object^, Object^)
 	{
-		board->Stop();  // first: see ReturnD3
-		body->Y = 0;
-		list->TranslateY = 0;
+		board->Stop();  // back to the local 0, with the row gone
+		Log(L"D4 cancel end: body, list", body->Y, list->TranslateY);
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->D4QuoteRow->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
