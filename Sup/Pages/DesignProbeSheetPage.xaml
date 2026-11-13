@@ -7,11 +7,11 @@
          location page's map and sheet (spec §6.7) with grey lines for a map.
          No Page.Transitions: it comes in through App::Seamless and moves
          itself, the page it came from kept as a picture under it. The map is
-         BitmapCache: moved from the UI thread (by the scroll) a cached layer
-         is only recomposed, not drawn again. Not the sheet: an animation
-         inside a cached element is a dependent one, and the phone skipped
-         its buttons' tilt ("Animation of ... on P is not independent and
-         will be skipped", the press's PlaneProjection; 2026-11-13). -->
+         BitmapCache: moved from the UI thread a cached layer is only
+         recomposed, not drawn again. Not the sheet: an animation inside a
+         cached element is a dependent one, and the phone skipped its
+         buttons' tilt ("Animation of ... on P is not independent and will be
+         skipped", the press's PlaneProjection; 2026-11-13). -->
 
     <Grid x:Name="Root" SizeChanged="OnSized">
         <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
@@ -31,38 +31,30 @@
                        HorizontalAlignment="Right" VerticalAlignment="Top" TextAlignment="Right"/>
         </Grid>
 
-        <!-- The sheet under a room of the map's height: scrolled by the system
-             (scroll mode), or held still while the sheet moves by hand. The
-             room has no background, so touches above the sheet are the map's. -->
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled"
-                      ZoomMode="Disabled">
+        <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2Style}" VerticalAlignment="Bottom"
+                        Background="{ThemeResource PhoneChromeBrush}" Opacity="0" ManipulationMode="TranslateY"
+                        ManipulationStarted="OnSheetStarted" ManipulationDelta="OnSheetDelta"
+                        ManipulationCompleted="OnSheetCompleted">
+            <ContentControl.RenderTransform>
+                <TranslateTransform/>
+            </ContentControl.RenderTransform>
             <StackPanel>
-                <Border x:Name="Room"/>
-                <ContentControl x:Name="Sheet" Style="{StaticResource WaLayer2Style}"
-                                Background="{ThemeResource PhoneChromeBrush}" Opacity="0"
-                                ManipulationDelta="OnSheetDelta" ManipulationCompleted="OnSheetCompleted">
-                    <ContentControl.RenderTransform>
-                        <TranslateTransform/>
-                    </ContentControl.RenderTransform>
-                    <StackPanel>
-                        <Rectangle Width="35" Height="4" Fill="{ThemeResource PhoneMidBrush}" Margin="0,9.6,0,0"/>
-                        <TextBlock Text="Pushkin street, 10" FontSize="25.5" Margin="19.2,9.6,19.2,0"
-                                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
-                        <TextBlock Text="Moscow · accurate to 12 m" FontSize="16" Foreground="{ThemeResource PhoneAccentBrush}"
-                                   Margin="19.2,0,19.2,0"/>
-                        <Grid Margin="9.6,9.6,9.6,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition/>
-                                <ColumnDefinition/>
-                            </Grid.ColumnDefinitions>
-                            <Button Content="find a place" HorizontalAlignment="Stretch"/>
-                            <Button Grid.Column="1" Content="send" HorizontalAlignment="Stretch"
-                                    Background="{ThemeResource PhoneAccentBrush}" BorderBrush="{ThemeResource PhoneAccentBrush}"/>
-                        </Grid>
-                        <StackPanel x:Name="Nearby" Margin="19.2,9.6,19.2,0"/>
-                    </StackPanel>
-                </ContentControl>
+                <Rectangle Width="35" Height="4" Fill="{ThemeResource PhoneMidBrush}" Margin="0,9.6,0,0"/>
+                <TextBlock Text="Pushkin street, 10" FontSize="25.5" Margin="19.2,9.6,19.2,0"
+                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
+                <TextBlock Text="Moscow · accurate to 12 m" FontSize="16" Foreground="{ThemeResource PhoneAccentBrush}"
+                           Margin="19.2,0,19.2,0"/>
+                <Grid Margin="9.6,9.6,9.6,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Button Content="find a place" HorizontalAlignment="Stretch"/>
+                    <Button Grid.Column="1" Content="send" HorizontalAlignment="Stretch"
+                            Background="{ThemeResource PhoneAccentBrush}" BorderBrush="{ThemeResource PhoneAccentBrush}"/>
+                </Grid>
+                <StackPanel x:Name="Nearby" Margin="19.2,9.6,19.2,0"/>
             </StackPanel>
-        </ScrollViewer>
+        </ContentControl>
     </Grid>
 </Page>

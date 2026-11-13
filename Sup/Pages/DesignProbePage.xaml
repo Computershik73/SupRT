@@ -91,9 +91,8 @@
             <PivotItem Header="D2" Margin="19.2,0,19.2,0">
                 <StackPanel>
                     <TextBlock FontSize="16" TextWrapping="Wrap"
-                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half - by the system's scroll (off the UI thread, the map from ViewChanging) or by hand."/>
+                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half. After each drag the page shows its longest gaps between deltas and between frames."/>
                     <Button x:Name="D2KButton" Click="OnD2K" HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
-                    <Button x:Name="D2DragButton" Click="OnD2Drag" HorizontalAlignment="Stretch"/>
                     <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
                 </StackPanel>
             </PivotItem>
@@ -194,7 +193,7 @@
                                     <TextBlock Text="See you tomorrow at the station, then" FontSize="14.933"
                                                Foreground="{ThemeResource PhoneMidBrush}" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
-                                <Button Grid.Column="2" Content="✕" Click="OnD4Cancel" MinWidth="48" BorderThickness="0"
+                                <Button Grid.Column="2" Content="✕" Click="OnD4Cancel" IsTabStop="False" MinWidth="48" BorderThickness="0"
                                         Margin="0,-6,9.6,-6"/>
                             </Grid>
                         </Grid>
@@ -204,7 +203,7 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBox x:Name="D4Box" Margin="19.2,9.6,9.6,9.6"/>
-                            <Button Grid.Column="1" Content="quote" Click="OnD4Quote" Margin="0,0,19.2,0"/>
+                            <Button Grid.Column="1" Content="quote" Click="OnD4Quote" IsTabStop="False" Margin="0,0,19.2,0"/>
                         </Grid>
                     </StackPanel>
                     <TextBlock x:Name="D4Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"

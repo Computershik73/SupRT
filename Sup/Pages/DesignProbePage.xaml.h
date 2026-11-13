@@ -44,7 +44,6 @@ namespace Sup
 			void MoveD1Photo(double offset);
 			void ShowD1Info();
 			void OnD2K(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnD2Drag(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ShowD2();
 			void OnD2Open(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnFlip(Windows::UI::Xaml::Controls::ListViewBase^ sender,
@@ -53,6 +52,8 @@ namespace Sup
 			void OnD3Delta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnD3Completed(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnD3Lost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnD3Up();
+			void TraceD3(wchar_t what);
 			void ReturnD3(Windows::UI::Xaml::Controls::Border^ bubble);
 			void ShowD3Info();
 			void OnD4Quote(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -71,7 +72,6 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _d1ChangedToken;
 			Windows::Foundation::EventRegistrationToken _d1ChangingToken;
 			int _d2K;     // D2: which k, round 1.0 / 1.4 / 1.8
-			bool _d2Scroll;  // D2: the sheet dragged by the system's scroll, not by hand
 			// D3: swipes begun, replies, swipes that ended for us or were taken by
 			// the list's scroll, and scrolls of the list while a bubble moved. A
 			// bubble on its way back keeps that storyboard in its Tag.
@@ -79,12 +79,20 @@ namespace Sup
 			int _d3Replies;
 			int _d3Completed;
 			int _d3Lost;
+			bool _d3Counted;  // this swipe's reply is counted
+			Windows::UI::Xaml::Controls::Border^ _d3Active;  // the bubble under the finger
+			std::wstring _d3Trace;  // the last events (ShowD3Info's key)
+			Windows::Foundation::EventRegistrationToken _d3UpToken;  // the window's PointerReleased
 			int _d3Scrolled;
 			bool _d3Swiping;
 			Windows::UI::Xaml::Controls::ScrollViewer^ _d3Scroller;
 			Windows::Foundation::EventRegistrationToken _d3ViewToken;
 			// D4: the quote's move under way (one at a time), the keyboard's events.
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _d4Board;
+			int _d4Shown;      // quotes shown and taken away, to see what made one go
+			int _d4Cancelled;
+			bool _d4Slow;      // four times slower, to see the move
+			void ShowD4Info(Platform::String^ last);
 			Windows::Foundation::EventRegistrationToken _d4ShowingToken;
 			Windows::Foundation::EventRegistrationToken _d4HidingToken;
 			// D5: the thumbnail grown from, the move under way, the tap's time

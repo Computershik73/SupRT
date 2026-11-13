@@ -105,9 +105,9 @@ namespace
 }
 
 DesignProbePage::DesignProbePage()
-	: _d1Mode(1), _d1Events(0), _d2K(1), _d2Scroll(true), _d3Started(0), _d3Replies(0), _d3Completed(0), _d3Lost(0),
+	: _d1Mode(1), _d1Events(0), _d2K(1), _d3Started(0), _d3Replies(0), _d3Completed(0), _d3Lost(0), _d3Counted(false),
 	_d3Scrolled(0), _d3Swiping(false),
-	_d5Tap(0), _d5Waiting(false), _d6Back(0), _frames(0), _attached(false)
+	_d4Shown(0), _d4Cancelled(0), _d4Slow(false), _d5Tap(0), _d5Waiting(false), _d6Back(0), _frames(0), _attached(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -221,6 +221,15 @@ void DesignProbePage::Attach()
 			}
 		});
 	}
+	_d3UpToken = Window::Current->CoreWindow->PointerReleased +=
+		ref new TypedEventHandler<Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^>(
+		[weak](Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^)
+	{
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			self->OnD3Up();
+		}
+	});
 	InputPane^ pane = InputPane::GetForCurrentView();
 	_d4ShowingToken = pane->Showing += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
 		[weak](InputPane^, InputPaneVisibilityEventArgs^ args)
@@ -268,6 +277,8 @@ void DesignProbePage::Detach()
 		_d3Scroller->ViewChanged -= _d3ViewToken;
 		_d3Scroller = nullptr;
 	}
+	Window::Current->CoreWindow->PointerReleased -= _d3UpToken;
+	_d3Active = nullptr;
 	InputPane^ pane = InputPane::GetForCurrentView();
 	pane->Showing -= _d4ShowingToken;
 	pane->Hiding -= _d4HidingToken;
@@ -339,6 +350,16 @@ void DesignProbePage::ShowAppBar()
 			self->ShowD1Info();
 		}));
 		break;
+	case kD4:
+		bar->PrimaryCommands->Append(MakeButton(L"slow", Symbol::Clock, [weak]()
+		{
+			if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+			{
+				self->_d4Slow = !self->_d4Slow;
+				self->ShowD4Info(L"");
+			}
+		}));
+		break;
 	case kD6:
 		bar->PrimaryCommands->Append(MakeButton(L"background", Symbol::Pictures, [weak]()
 		{
@@ -403,18 +424,9 @@ void DesignProbePage::OnD2K(Object^ sender, RoutedEventArgs^ e)
 	ShowD2();
 }
 
-void DesignProbePage::OnD2Drag(Object^ sender, RoutedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	_d2Scroll = !_d2Scroll;
-	ShowD2();
-}
-
 void DesignProbePage::ShowD2()
 {
 	D2KButton->Content = L"k = " + kD2Ks[_d2K].ToString();
-	D2DragButton->Content = _d2Scroll ? L"drag: the system's scroll" : L"drag: by hand (ManipulationDelta)";
 }
 
 void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
@@ -422,9 +434,8 @@ void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
-	// "<k> scroll" or "<k> hand" (Pages/DesignProbeSheetPage.xaml.h).
-	String^ how = kD2Ks[_d2K].ToString() + (_d2Scroll ? L" scroll" : L" hand");
-	Sup::App::Seamless([frame, how]() { frame->Navigate(DesignProbeSheetPage::typeid, how); });
+	String^ k = kD2Ks[_d2K].ToString();  // Pages/DesignProbeSheetPage.xaml.h
+	Sup::App::Seamless([frame, k]() { frame->Navigate(DesignProbeSheetPage::typeid, k); });
 }
 
 void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
@@ -468,16 +479,33 @@ void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEvent
 
 void DesignProbePage::OnD3Started(Object^ sender, ManipulationStartedRoutedEventArgs^ e)
 {
-	(void) sender;
 	(void) e;
 	_d3Swiping = true;
+	_d3Active = safe_cast<Border^>(sender);
+	_d3Counted = false;
 	++_d3Started;
+	TraceD3(L'S');
+}
+
+void DesignProbePage::TraceD3(wchar_t what)
+{
+	// The last events, oldest first; a run of deltas is one 'd'.
+	if (what == L'd' && !_d3Trace.empty() && _d3Trace.back() == L'd')
+	{
+		return;
+	}
+	_d3Trace += what;
+	if (_d3Trace.size() > 28)
+	{
+		_d3Trace.erase(0, _d3Trace.size() - 28);
+	}
 	ShowD3Info();
 }
 
 void DesignProbePage::OnD3Delta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
 {
 	auto bubble = safe_cast<Border^>(sender);
+	TraceD3(L'd');
 	if (auto board = dynamic_cast<Storyboard^>(bubble->Tag))
 	{
 		board->Stop();  // caught on its way back: the finger has it again
@@ -494,40 +522,59 @@ void DesignProbePage::OnD3Completed(Object^ sender, ManipulationCompletedRoutedE
 {
 	(void) e;
 	++_d3Completed;
-	auto bubble = safe_cast<Border^>(sender);
-	if (safe_cast<TranslateTransform^>(bubble->RenderTransform)->X >= kD3Reply)
-	{
-		++_d3Replies;
-	}
-	ReturnD3(bubble);
+	TraceD3(L'C');
+	ReturnD3(safe_cast<Border^>(sender));
 }
 
 void DesignProbePage::OnD3Lost(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) e;
 	// The list's scroll took the finger (ManipulationMode System): this
-	// manipulation never completes for us - the bubble stayed where it was
-	// left. Back without a reply.
+	// manipulation may never complete for us.
 	++_d3Lost;
+	TraceD3(L'L');
 	ReturnD3(safe_cast<Border^>(sender));
+}
+
+void DesignProbePage::OnD3Up()
+{
+	// The finger off the glass, as the window saw it - whatever the bubble
+	// was told: the first fix's events alone still left a fast flick's bubble
+	// where it was (the phone, 2026-11-13).
+	TraceD3(L'U');
+	if (_d3Active != nullptr)
+	{
+		ReturnD3(_d3Active);
+	}
 }
 
 void DesignProbePage::ReturnD3(Border^ bubble)
 {
 	_d3Swiping = false;
-	ShowD3Info();
+	if (bubble == _d3Active)
+	{
+		_d3Active = nullptr;
+	}
 	auto move = safe_cast<TranslateTransform^>(bubble->RenderTransform);
 	UIElement^ sign = safe_cast<Panel^>(VisualTreeHelper::GetParent(bubble))->Children->GetAt(0);
 	const double x = move->X;
+	if (x >= kD3Reply && !_d3Counted)
+	{
+		_d3Counted = true;  // once per swipe, whichever event ends it
+		++_d3Replies;
+	}
 	if (x == 0 || bubble->Tag != nullptr)
 	{
+		ShowD3Info();
 		return;  // in place, or already on its way
 	}
+	TraceD3(L'R');
 	auto board = ref new Storyboard();
 	bubble->Tag = board;
 	Motion::AddSlide(board, bubble, L"(UIElement.RenderTransform).(TranslateTransform.X)", x, 0, 0, 0.3);
 	Motion::AddFade(board, sign, sign->Opacity, 0, 0, 0.3);
-	board->Completed += ref new EventHandler<Object^>([board, bubble, move, sign](Object^, Object^)
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, board, bubble, move, sign](Object^, Object^)
 	{
 		if (bubble->Tag != board)
 		{
@@ -537,6 +584,10 @@ void DesignProbePage::ReturnD3(Border^ bubble)
 		move->X = 0;
 		sign->Opacity = 0;
 		board->Stop();
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			self->TraceD3(L'E');
+		}
 	});
 	board->Begin();
 }
@@ -544,8 +595,10 @@ void DesignProbePage::ReturnD3(Border^ bubble)
 void DesignProbePage::ShowD3Info()
 {
 	D3Info->Text = L"swipes: " + _d3Started.ToString() + L"\nreplies: " + _d3Replies.ToString() +
-		L"\ncompleted: " + _d3Completed.ToString() + L", lost to the scroll: " + _d3Lost.ToString() +
-		L"\nscrolled while swiping: " + _d3Scrolled.ToString();
+		L"\ncompleted: " + _d3Completed.ToString() + L", lost: " + _d3Lost.ToString() +
+		L"\nscrolled while swiping: " + _d3Scrolled.ToString() +
+		L"\n" + ref new String(_d3Trace.c_str()) +
+		L"\nS start d moves C done L lost\nU finger up R back E in place";
 }
 
 void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
@@ -566,8 +619,10 @@ void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
 	body->Y = kD4Quote;
 	list->TranslateY = kD4Quote;
 	_d4Board = ref new Storyboard();
-	Motion::AddSlide(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", kD4Quote, 0, 0, kD4Move);
-	Motion::AddSlide(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", kD4Quote, 0, 0, kD4Move);
+	const double seconds = kD4Move * (_d4Slow ? 4 : 1);
+	++_d4Shown;
+	Motion::AddSlide(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", kD4Quote, 0, 0, seconds);
+	Motion::AddSlide(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", kD4Quote, 0, 0, seconds);
 	const ULONGLONG start = GetTickCount64();
 	WeakReference weak(this);
 	Storyboard^ board = _d4Board;
@@ -579,7 +634,7 @@ void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
 		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
 		{
 			self->_d4Board = nullptr;
-			self->D4Info->Text = L"quote in: " + static_cast<int>(GetTickCount64() - start).ToString() + L" ms";
+			self->ShowD4Info(L"quote in: " + static_cast<int>(GetTickCount64() - start).ToString() + L" ms");
 		}
 	});
 	_d4Board->Begin();
@@ -599,8 +654,11 @@ void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
 	auto body = safe_cast<TranslateTransform^>(D4QuoteBody->RenderTransform);
 	auto list = safe_cast<CompositeTransform^>(D4List->RenderTransform);
 	_d4Board = ref new Storyboard();
-	Motion::AddSlideAway(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, kD4Quote, 0, kD4Move);
-	Motion::AddSlideAway(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", 0, kD4Quote, 0, kD4Move);
+	const double seconds = kD4Move * (_d4Slow ? 4 : 1);
+	++_d4Cancelled;
+	ShowD4Info(L"quote out");
+	Motion::AddSlideAway(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, kD4Quote, 0, seconds);
+	Motion::AddSlideAway(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", 0, kD4Quote, 0, seconds);
 	WeakReference weak(this);
 	Storyboard^ board = _d4Board;
 	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list](Object^, Object^)
@@ -615,6 +673,12 @@ void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
 		}
 	});
 	_d4Board->Begin();
+}
+
+void DesignProbePage::ShowD4Info(String^ last)
+{
+	String^ slow = _d4Slow ? L"\nslow (x4)" : L"";
+	D4Info->Text = last + L"\nshown " + _d4Shown.ToString() + L", taken away " + _d4Cancelled.ToString() + slow;
 }
 
 void DesignProbePage::OnD4Keyboard(bool shown, Rect occluded)
