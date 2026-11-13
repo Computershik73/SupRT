@@ -105,6 +105,13 @@ by URI (`...SegoeWP.ttc#Segoe WP`, and the one-face families `Segoe WP L` / `SL`
 SemiLight / Semibold - never the bare "Segoe WP ..."), `App.xaml` overrides the phone's
 `PhoneFontFamily*` keys for its control templates, the frame gives it to text that names none.
 The core's tile (`tile/render`) still draws with the phone's own.
+Modern Metro (spec [docs/superpowers/specs/2026-11-13-modern-metro-design.md](docs/superpowers/specs/2026-11-13-modern-metro-design.md),
+the redesign past 2.16's look; stages M0-M7): M0-M1 are built and wait for the phone - the probes
+D1-D6 (`Pages/DesignProbePage`, `Pages/DesignProbeSheetPage`, Settings' "Design probes" in Debug),
+the layers' shadow (`Themes/Layers.xaml` `WaLayer1Style`/`WaLayer2Style` over
+`tools/make-shadows.py`'s PNGs), and the theme - same as phone, dark, black, light
+(`Settings::Theme`), set in `App::App` and so taken at the next launch; `Wa*` brushes drawn on the
+page are per theme, the always-dark pages (wizard, About, call, media viewer, crop) keep fixed colours.
 
 ## Build
 
