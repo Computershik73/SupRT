@@ -31,6 +31,14 @@ namespace
 	const double kFlick = 0.5;     // DIP/ms
 	const ULONGLONG kStall = 33;   // ms: two frames at 60
 
+	// To the debugger's Output window, in order with the app's other lines:
+	// a gap of over two frames in a drag, and where the sheet was.
+	void LogGap(const wchar_t *what, ULONGLONG gap, double sheetY)
+	{
+		OutputDebugStringW((std::wstring(L"probe: D2 ") + what + L" gap " + std::to_wstring(gap) + L" ms at tick " +
+			std::to_wstring(GetTickCount64()) + L", sheet y " + std::to_wstring(sheetY) + L'\n').c_str());
+	}
+
 	Line^ MapLine(double x1, double y1, double x2, double y2, Brush^ ink)
 	{
 		auto line = ref new Line();
@@ -153,7 +161,11 @@ void DesignProbeSheetPage::OnFrame()
 	{
 		const ULONGLONG gap = now - _lastFrame;
 		_frameGap = (std::max)(_frameGap, gap);
-		_frameStalls += gap > kStall ? 1 : 0;
+		if (gap > kStall)
+		{
+			++_frameStalls;
+			LogGap(L"frame", gap, SheetMove()->Y);
+		}
 	}
 	_lastFrame = now;
 }
@@ -255,7 +267,11 @@ void DesignProbeSheetPage::OnSheetDelta(Object^ sender, ManipulationDeltaRoutedE
 	const ULONGLONG now = GetTickCount64();
 	const ULONGLONG gap = now - _lastDelta;
 	_deltaGap = (std::max)(_deltaGap, gap);
-	_deltaStalls += gap > kStall ? 1 : 0;
+	if (gap > kStall)
+	{
+		++_deltaStalls;
+		LogGap(L"delta", gap, SheetMove()->Y);
+	}
 	_lastDelta = now;
 	++_deltas;
 	if (_board != nullptr)
