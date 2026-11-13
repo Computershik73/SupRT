@@ -58,7 +58,7 @@
                 <TextBox x:Name="AboutBox" MaxLength="139" TextWrapping="Wrap"
                          FontFamily="{StaticResource WaTextFontFamily}"/>
 
-                <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="PushNameExplanation"
+                <TextBlock Style="{StaticResource SupNoteTextStyle}" c:Loc.Key="PushNameExplanation"
                            Margin="0,9.6,0,0"/>
             </StackPanel>
         </ScrollViewer>

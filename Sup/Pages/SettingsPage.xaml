@@ -38,21 +38,21 @@
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSettingsTheme"
                            Margin="0,9.6,0,0"/>
                 <ComboBox x:Name="ThemeBox" SelectionChanged="OnThemeChanged"/>
-                <TextBlock x:Name="ThemeNote" Style="{StaticResource SupCaptionTextStyle}" Margin="0"
+                <TextBlock x:Name="ThemeNote" Style="{StaticResource SupNoteTextStyle}" Margin="0"
                            Visibility="Collapsed"/>
 
                 <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupBgSetting"
                            Margin="0,9.6,0,0"/>
                 <ToggleSwitch x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled"/>
-                <TextBlock x:Name="BackgroundNote" Style="{StaticResource SupCaptionTextStyle}" Margin="0,0,0,0"/>
+                <TextBlock x:Name="BackgroundNote" Style="{StaticResource SupNoteTextStyle}" Margin="0,0,0,0"/>
 
                 <Button x:Name="LogoutButton" c:Loc.Key="SupSettingsLogout" Click="OnLogoutClick"
                         HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
 
                 <Button x:Name="SelfTestButton" c:Loc.Key="SupSelfTest" Click="OnSelfTestClick"
                         HorizontalAlignment="Stretch" Margin="0,38.4,0,0"/>
-                <TextBlock x:Name="CoreText" Style="{StaticResource SupCaptionTextStyle}" Margin="0,9.6,0,0"/>
-                <TextBlock x:Name="SelfTestText" Style="{StaticResource SupCaptionTextStyle}" Margin="0,9.6,0,0"/>
+                <TextBlock x:Name="CoreText" Style="{StaticResource SupNoteTextStyle}" Margin="0,9.6,0,0"/>
+                <TextBlock x:Name="SelfTestText" Style="{StaticResource SupNoteTextStyle}" Margin="0,9.6,0,0"/>
 
                 <!-- The 2.16 UI probes (Pages/ProbePage.xaml.h): Debug only. -->
                 <Button x:Name="ProbeButton" Content="Probes" Click="OnProbeClick"

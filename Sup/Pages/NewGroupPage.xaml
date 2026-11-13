@@ -33,7 +33,7 @@
         </Grid.RowDefinitions>
         <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
         <StackPanel Grid.Row="1" Margin="19.2,0,19.2,0">
-            <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="GroupNameExplanation"/>
+            <TextBlock Style="{StaticResource SupNoteTextStyle}" c:Loc.Key="GroupNameExplanation"/>
             <TextBox x:Name="SubjectBox" MaxLength="100" FontFamily="{StaticResource WaTextFontFamily}"
                      TextChanged="OnChanged"/>
         </StackPanel>

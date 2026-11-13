@@ -88,9 +88,9 @@
                 </Grid.RenderTransform>
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
                     <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="12.8" HorizontalAlignment="Center"
-                               Foreground="White"/>
+                               Foreground="{ThemeResource PhoneForegroundBrush}"/>
                     <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="11.2"
-                               HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="White">
+                               HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{ThemeResource PhoneForegroundBrush}">
                         <TextBlock.RenderTransform>
                             <TranslateTransform x:Name="ChevronMove"/>
                         </TextBlock.RenderTransform>

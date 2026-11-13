@@ -91,6 +91,14 @@
         <Setter Property="Margin" Value="19,0,19,0"/>
     </Style>
 
+    <!-- The same caption on the app's own pages (Settings, Profile, a new
+         group): there the page follows the theme (modern Metro spec §3), so
+         the colour is the theme's PhoneMidBrush, not white - the wizard and
+         About stay dark and keep the caption above. -->
+    <Style x:Key="SupNoteTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SupCaptionTextStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource PhoneMidBrush}"/>
+    </Style>
+
     <!-- What to do, in order (StepLines of Sup for MeeGo): a big light number,
          the line beside it, hairlines between the rows. The number is white,
          not the accent: the accent is the background's own green. -->
