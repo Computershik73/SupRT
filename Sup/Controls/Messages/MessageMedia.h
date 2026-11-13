@@ -10,8 +10,9 @@
 // - MediaPath: the core's file as an ms-appdata URI (Data/rows localFileUri),
 //   which both BitmapImage and StorageFile take.
 // - OpenOrDownload: a tap on a media message - not on the phone yet: the
-//   core downloads it (MessageModel::Download); there: the phone's app for
-//   its type opens it (Launcher), as Sup has no viewer of its own yet (U4).
+//   core downloads it (MessageModel::Download); there: a photo or a video
+//   opens in Sup's viewer (Pages/ChatMediaPage), anything else in the phone's
+//   app for its type (Launcher).
 // - PictureLoader: a bubble's picture, decoded at the width it is shown
 //   (DecodePixelWidth in raw pixels) off the UI thread by BitmapImage's own
 //   SetSourceAsync - from the downloaded file for a photo, else from the

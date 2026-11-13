@@ -9,6 +9,7 @@
 #include "Controls\Loc.h"
 #include "Controls\Motion.h"
 #include "Pages\CallScreenPage.xaml.h"
+#include "Pages\ChatMediaPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Pages\SetupPage.xaml.h"
@@ -189,10 +190,12 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	// 8.1's Segoe WP from the package for all text that names no font (App.xaml).
 	rootFrame->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily("ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP");
 	// Pages keep their place as app bars and the status bar come and go. The
-	// wizard hides the status bar; the main page's Pivot keeps its room itself.
+	// wizard and the media viewer hide the status bar; the main page's Pivot
+	// keeps its room itself.
 	Controls::BarRoom::Watch(rootFrame, [](Page^ page)
 	{
-		return dynamic_cast<Pages::SetupPage^>(page) != nullptr || dynamic_cast<Pages::MainPage^>(page) != nullptr;
+		return dynamic_cast<Pages::SetupPage^>(page) != nullptr || dynamic_cast<Pages::MainPage^>(page) != nullptr
+			|| dynamic_cast<Pages::ChatMediaPage^>(page) != nullptr;
 	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch();

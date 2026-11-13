@@ -314,6 +314,9 @@
     <ClInclude Include="Pages\SearchPage.xaml.h">
       <DependentUpon>Pages\SearchPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ChatMediaPage.xaml.h">
+      <DependentUpon>Pages\ChatMediaPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\ChatInfoPage.xaml.h">
       <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>
     </ClInclude>
@@ -431,6 +434,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SearchPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatMediaPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\ChatInfoPage.xaml">
@@ -943,6 +949,9 @@
     </ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp">
       <DependentUpon>Pages\SearchPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatMediaPage.xaml.cpp">
+      <DependentUpon>Pages\ChatMediaPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ChatInfoPage.xaml.cpp">
       <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>

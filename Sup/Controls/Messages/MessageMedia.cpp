@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Data\utf.h"
+#include "Pages\ChatMediaPage.xaml.h"
 #include "Services\AppHost.h"
 
 #include <cmath>
@@ -139,6 +140,13 @@ void Sup::Controls::OpenOrDownload(MessageItem^ item)
 	String^ uri = MediaPath(row);
 	if (uri != nullptr)
 	{
+		if (row.type == MsgType::Image || row.type == MsgType::Video)
+		{
+			// Sup's viewer, over the chat's media (Pages/ChatMediaPage).
+			const std::wstring jid = utf16(Sup::Services::AppHost::Current().Messages().Jid());
+			Sup::Pages::ChatMediaPage::Show(ref new String(jid.c_str()), row.id);
+			return;
+		}
 		create_task(StorageFile::GetFileFromApplicationUriAsync(ref new Uri(uri))).then([](StorageFile^ file)
 		{
 			return Windows::System::Launcher::LaunchFileAsync(file);

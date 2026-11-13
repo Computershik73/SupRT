@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\ChatInfoPage.xaml.h"
+#include "Pages\ChatMediaPage.xaml.h"
 #include "App.xaml.h"
 #include "Controls\Messages\MessageMedia.h"
 
@@ -516,12 +517,11 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 			}
 		}
 	});
-	// No viewer of Sup's own yet: the phone's app for a photo or a video.
-	MediaView->Opened = [](MediaItem^ item)
-	{
-		MediaActions::Open(item->Row());
-	};
 	String^ chat = Str(_jid);
+	MediaView->Opened = [chat](MediaItem^ item)
+	{
+		ChatMediaPage::Show(chat, item->Id());
+	};
 	MediaView->AudioOpened = [chat](MediaItem^ item)
 	{
 		ChatPage::ShowMessage(chat, item->Id());

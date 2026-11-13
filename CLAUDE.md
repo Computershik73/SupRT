@@ -64,7 +64,9 @@ calls in the chat list, `ProfilePage`, voice notes played and recorded
 2.16's emoji keyboard with a stickers tab (`Views/EmojiPanel`; stickers drawn via
 `chat/sticker`, libwebp in `deps/libwebp`), `ChatInfoPage` (person and group, group
 management), `NewGroupPage`, `SearchPage`, `StatusPage`, location and contact
-attachments (`Services/CardSharing`). Not yet: the media viewer, the profile
+attachments (`Services/CardSharing`), the media viewer (`Pages/ChatMediaPage`: a
+chat's photos and videos one by one with zoom, from the media tab and a bubble's
+tap; built, waits for the phone). Not yet: the profile
 photo's crop, the address book footer. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4 (in part): the calls tab of the Metro main page
