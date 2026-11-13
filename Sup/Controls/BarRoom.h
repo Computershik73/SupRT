@@ -12,18 +12,31 @@
 //
 // So the window is laid out whole, always (ApplicationViewBoundsMode::
 // UseCoreWindow): the frame never changes. Every page keeps its own room - a
-// top margin of the status bar's height, a bottom margin of its app bar's
-// height while it shows one - set as it arrives, before its first layout. The
-// bars lie over the margins. Not the top for a page that sees to it itself
-// (ownTop): one that hides the status bar, and one whose top is the phone's
-// Pivot - which in this mode keeps the status bar's room by itself (the main
-// page stood a status bar lower with both, while the chat page's title stood
-// where it should).
+// top margin of the status bar's height, a bottom margin of the navigation
+// bar's height plus its app bar's while it shows one - set as it arrives,
+// before its first layout. The bars lie over the margins. Not the top for a
+// page that sees to it itself (ownTop): one that hides the status bar, and
+// one whose top is the phone's Pivot - which in this mode keeps the status
+// bar's room by itself (the main page stood a status bar lower with both,
+// while the chat page's title stood where it should).
 //
-// The heights are the phone's, learnt from the visible bounds whenever they
-// change (the status bar or an app bar shows) and kept in the settings; until
-// they are known, the visible bounds of the moment. A bar shown or hidden on a
-// page that stays (ChatInfoPage's) lies over the page: the page does not move.
+// What the phone does in this mode (experiments/bounds-probe, the 8.1
+// emulator with on-screen buttons, 2026-11-13): the window is the whole
+// screen, under the status bar, the app bar and the navigation bar; the
+// visible bounds leave all three out and change with each of them, the
+// navigation bar too as the user hides and shows it - not with the keyboard,
+// which stands above the app bar (the bar stays at the bottom, on the
+// navigation bar). XAML's own idea of the bar (its ActualHeight, its place)
+// is not the phone's. Before, only the app bar's room was kept, and whatever
+// the bounds' bottom said was taken for its height: the wizard lay under the
+// navigation bar, and that bar's height came to be kept as the app bar's.
+//
+// The status bar's and the app bar's heights are the phone's, learnt from the
+// visible bounds whenever they change and kept in the settings; until they
+// are known, the visible bounds of the moment. The navigation bar's is
+// followed live: the page on screen gets its room as it comes and goes. A bar
+// shown or hidden on a page that stays (ChatInfoPage's) lies over the page:
+// the page does not move.
 //
 // UI thread only.
 //
@@ -43,7 +56,7 @@ namespace Sup
 			// the status bar's room themselves.
 			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame,
 				std::function<bool(Windows::UI::Xaml::Controls::Page^)> ownTop);
-			// The bottom room this page keeps for its bar (0: none).
+			// The bottom room this page keeps for the bars under it (0: none).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
 		};
 	}

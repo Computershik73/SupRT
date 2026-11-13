@@ -21,7 +21,7 @@ namespace
 	const wchar_t *const kFirstSync = L"setup.firstSync";
 	const wchar_t *const kBackground = L"daemon.background";
 	const wchar_t *const kCallsSeen = L"calls.seen";
-	const wchar_t *const kBarHeight = L"ui.barheight";
+	const wchar_t *const kBarHeight = L"ui.appbarheight";  // not ui.barheight: that one could hold the navigation bar too
 	const wchar_t *const kStatusHeight = L"ui.statusheight";
 	const wchar_t *const kRecentEmoji = L"emoji.recent";
 

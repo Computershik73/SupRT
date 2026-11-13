@@ -62,6 +62,9 @@
 
         <v:MessageListView x:Name="Messages" Grid.Row="1"/>
 
+        <!-- The message menu's target (ChatPage::OnHeld): a line the page moves. -->
+        <Border x:Name="MenuAnchor" Grid.RowSpan="4" Height="0" VerticalAlignment="Top" IsHitTestVisible="False"/>
+
         <!-- InputPanel: 4 above, -1 below x 0.8. -->
         <v:ChatInputPanel x:Name="Input" Grid.Row="2" Margin="0,3.2,0,-0.8" VerticalAlignment="Bottom"/>
 

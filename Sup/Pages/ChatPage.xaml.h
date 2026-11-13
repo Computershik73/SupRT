@@ -108,7 +108,7 @@ namespace Sup
 			void RevealWanted();  // the message ShowMessage asked for, once it is in the window
 			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
-			void OnKeyboard(bool shown, double height);
+			void OnKeyboard(bool shown, Windows::Foundation::Rect occluded);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
 
 			Platform::String^ _jid;

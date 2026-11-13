@@ -380,7 +380,7 @@ void ChatPage::Attach()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			args->EnsuredFocusedElementInView = true;  // the page makes its own room
-			self->OnKeyboard(true, args->OccludedRect.Height);
+			self->OnKeyboard(true, args->OccludedRect);
 		}
 	});
 	_hidingToken = pane->Hiding += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
@@ -389,7 +389,7 @@ void ChatPage::Attach()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			args->EnsuredFocusedElementInView = true;
-			self->OnKeyboard(false, 0);
+			self->OnKeyboard(false, Rect());
 		}
 	});
 	ShowHeader();
@@ -413,7 +413,7 @@ void ChatPage::Detach()
 	auto pane = Windows::UI::ViewManagement::InputPane::GetForCurrentView();
 	pane->Showing -= _showingToken;
 	pane->Hiding -= _hidingToken;
-	OnKeyboard(false, 0);
+	OnKeyboard(false, Rect());
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
 	SetSelecting(false);
 }
@@ -655,7 +655,22 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 	{
 		menu->Items->Append(MenuItem(loc.Get(L"MessageDetails"), false));  // MessageDetailPage: U5
 	}
-	menu->ShowAt(bubble);
+	// The phone puts a menu above its target, or below it when there is no room
+	// above - down to the window's bottom, which is under the app bar and the
+	// navigation bar (Controls/BarRoom): a tall bubble's menu went there. So
+	// the target is a line inside the page, at the bubble's bottom: the menu
+	// stands on it, or hangs from it where it would not fit above.
+	const double room = LayoutRoot->ActualHeight;
+	const double height = 30 + 56.0 * menu->Items->Size;  // the phone's menu, a little over (4 items: 241.5)
+	const Point bottom = bubble->TransformToVisual(LayoutRoot)->TransformPoint(Point(0, static_cast<float>(bubble->ActualHeight)));
+	double line = (std::min)(room, static_cast<double>(bottom.Y));
+	if (line < height)
+	{
+		line = (std::min)(line, room - height);  // it will hang: not past the page's bottom
+	}
+	MenuAnchor->Margin = Thickness(0, (std::max)(0.0, line), 0, 0);
+	MenuAnchor->UpdateLayout();
+	menu->ShowAt(MenuAnchor);
 }
 
 void ChatPage::ShowBar()
@@ -1216,15 +1231,19 @@ void ChatPage::SetEmoji(bool on)
 	}
 }
 
-void ChatPage::OnKeyboard(bool shown, double height)
+void ChatPage::OnKeyboard(bool shown, Rect occluded)
 {
 	// The page ends at the keyboard's top: the list shrinks, the box stays in
-	// sight. The keyboard is measured from the window's bottom; the page ends
-	// its bar's room above it (Controls/BarRoom).
+	// sight. Its top, not its height: the keyboard does not stand on the
+	// window's bottom but above the app bar and the navigation bar (taking the
+	// height off the bottom left the box under it by a bar), and the page ends
+	// above those already (Controls/BarRoom).
 	if (shown)
 	{
-		_keyboard = height;
+		_keyboard = occluded.Height;
 		SetAttach(false);
 	}
-	LayoutRoot->Margin = Thickness(0, 0, 0, shown ? (std::max)(0.0, height - Controls::BarRoom::Of(this)) : 0);
+	const Rect window = Window::Current->Bounds;
+	LayoutRoot->Margin = Thickness(0, 0, 0,
+		shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - Controls::BarRoom::Of(this)) : 0);
 }
