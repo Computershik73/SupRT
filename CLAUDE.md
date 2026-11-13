@@ -146,7 +146,9 @@ tests/build.cmd
   Segoe WP's outlines with MSYS2's `rsvg-convert`; `python -E`, tests
   `python -E tools/test_make_icons.py`. `tools/make-segoe-font.py <folder>` makes
   `Sup/Assets/Fonts/SegoeWP.ttc` from an 8.1 phone's `SegoeWP*.ttf` (`python -E`; it checks the
-  families it wrote).
+  families it wrote). `tools/make-shadows.py` draws the two layers' shadows (modern Metro spec
+  §4) into `Sup/Assets/Shadow/layer{1,2}.scale-240.png` for `Image.NineGrid`
+  (`Themes/Layers.xaml`); `python -I`, tests `python -I tools/test_make_shadows.py`.
 - A signed-in Sup survives an emulator reset: `python -I tools/emu-data.py save` (Sup closed in
   the task switcher, not just suspended - SQLite holds its files) copies its LocalFolder with the
   SDK's ISETool to `%LOCALAPPDATA%\SupRT\emu-data`, outside the repo (it is credentials);

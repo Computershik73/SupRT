@@ -10,6 +10,9 @@
     <Filter Include="Assets\Probe">
       <UniqueIdentifier>{1fd34a7b-2f6a-543c-9e4e-0e90568877b7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Assets\Shadow">
+      <UniqueIdentifier>{5c1d6a0e-7f3b-4e2a-9d41-3b8e2f0a6c11}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Assets\Wa">
       <UniqueIdentifier>{b62b9e5d-08f3-59ac-b625-dd2f218d22da}</UniqueIdentifier>
     </Filter>
@@ -282,6 +285,8 @@
     <Image Include="Assets\Probe\scale.scale-100.png"><Filter>Assets\Probe</Filter></Image>
     <Image Include="Assets\Probe\scale.scale-140.png"><Filter>Assets\Probe</Filter></Image>
     <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets\Probe</Filter></Image>
+    <Image Include="Assets\Shadow\layer1.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
+    <Image Include="Assets\Shadow\layer2.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
     <Image Include="Assets\Wa\add.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\message.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mute-call.scale-240.png"><Filter>Assets\Wa</Filter></Image>

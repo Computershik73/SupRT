@@ -504,6 +504,8 @@
     <Image Include="Assets\Probe\scale.scale-100.png" />
     <Image Include="Assets\Probe\scale.scale-140.png" />
     <Image Include="Assets\Probe\scale.scale-240.png" />
+    <Image Include="Assets\Shadow\layer1.scale-240.png" />
+    <Image Include="Assets\Shadow\layer2.scale-240.png" />
     <Image Include="Assets\Wa\add.png" />
     <Image Include="Assets\Wa\message.scale-240.png" />
     <Image Include="Assets\Wa\mute-call.scale-240.png" />
