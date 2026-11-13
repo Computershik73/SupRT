@@ -9,8 +9,8 @@
          them. Debug only, from Settings; removed once the results are in the
          spec. -->
     <Page.Resources>
-        <!-- D6: level 2 with NineGrid in DIP, not in the picture's pixels
-             (51 / 2.4): the other reading of NineGrid, side by side. -->
+        <!-- D6: level 2 with NineGrid in the picture's pixels (51): the reading
+             the phone does not take (no shadow), kept to show the difference. -->
         <Style x:Key="ProbeLayer2DipStyle" TargetType="ContentControl">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Stretch"/>
@@ -18,7 +18,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ContentControl">
                         <Grid>
-                            <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
+                            <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="51"
                                    Margin="-10.625,-6.625,-10.625,-14.625" IsHitTestVisible="False"/>
                             <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter Content="{TemplateBinding Content}"/>
@@ -34,6 +34,12 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Page.Resources>
+
+    <!-- Here before navigation: BarRoom keeps the bottom room for the app bar
+         a page has as it arrives (D4's input lay under a bar made in Loaded). -->
+    <Page.BottomAppBar>
+        <CommandBar ClosedDisplayMode="Compact"/>
+    </Page.BottomAppBar>
 
     <Grid x:Name="Root">
         <Grid.RowDefinitions>
@@ -85,8 +91,9 @@
             <PivotItem Header="D2" Margin="19.2,0,19.2,0">
                 <StackPanel>
                     <TextBlock FontSize="16" TextWrapping="Wrap"
-                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half."/>
+                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half - by the system's scroll (off the UI thread, the map from ViewChanging) or by hand."/>
                     <Button x:Name="D2KButton" Click="OnD2K" HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                    <Button x:Name="D2DragButton" Click="OnD2Drag" HorizontalAlignment="Stretch"/>
                     <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
                 </StackPanel>
             </PivotItem>
@@ -117,7 +124,8 @@
                                     <Border Background="{ThemeResource PhoneAccentBrush}" MaxWidth="288"
                                             ManipulationMode="TranslateX,TranslateRailsX,System"
                                             ManipulationStarted="OnD3Started" ManipulationDelta="OnD3Delta"
-                                            ManipulationCompleted="OnD3Completed">
+                                            ManipulationCompleted="OnD3Completed"
+                                            PointerCaptureLost="OnD3Lost" PointerCanceled="OnD3Lost">
                                         <Border.RenderTransform>
                                             <TranslateTransform/>
                                         </Border.RenderTransform>
@@ -226,7 +234,7 @@
                         </ContentControl>
                         <ContentControl Style="{StaticResource ProbeLayer2DipStyle}" Width="200" Height="56" Margin="0,38.4,0,0"
                                         HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
-                            <TextBlock Text="2 · NineGrid ÷2.4" Style="{StaticResource ProbeLayerTextStyle}"/>
+                            <TextBlock Text="2 · NineGrid in px" Style="{StaticResource ProbeLayerTextStyle}"/>
                         </ContentControl>
                         <TextBlock x:Name="D6Info" FontSize="16" TextWrapping="Wrap" Margin="0,38.4,0,0"/>
                     </StackPanel>

@@ -9,10 +9,12 @@
          banner). Lists, bubbles and the system's menus and dialogs have none.
          WP 8.1 has no DropShadow, so the shadow is a PNG drawn by
          tools/make-shadows.py and stretched by NineGrid; the offset down is
-         the Margin, so the picture is even on every side. The Margin puts the
-         content's edge where the picture has it, pad/2 px in (pad = NineGrid)
-         at scale 240: L1 11/2.4 = 4.583 DIP plus 1 down, L2 25.5/2.4 = 10.625
-         plus 4 down. On pure black the shadow cannot show: there a layer
+         the Margin, so the picture is even on every side. NineGrid is in the
+         image's DIP, not its pixels (probe D6 on the phone, 2026-11-13: with
+         the pixels' 51 the level-2 shadow did not draw at all): pad / 2.4 -
+         L1 22/2.4 = 9.167, L2 51/2.4 = 21.25. The Margin puts the content's
+         edge where the picture has it, pad/2 px in: L1 11/2.4 = 4.583 DIP plus
+         1 down, L2 25.5/2.4 = 10.625 plus 4 down. On pure black the shadow cannot show: there a layer
          reads by its colour (WaChromeBrush); in full only over pictures, the
          map and the light theme. A layer's Background must be opaque - the
          shadow is full under the content. -->
@@ -24,7 +26,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid>
-                        <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="22"
+                        <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
                                Margin="-4.583,-3.583,-4.583,-5.583" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter Content="{TemplateBinding Content}"
@@ -45,7 +47,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Grid>
-                        <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="51"
+                        <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
                                Margin="-10.625,-6.625,-10.625,-14.625" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter Content="{TemplateBinding Content}"

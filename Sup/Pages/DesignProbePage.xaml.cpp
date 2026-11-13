@@ -105,13 +105,14 @@ namespace
 }
 
 DesignProbePage::DesignProbePage()
-	: _d1Mode(1), _d1Events(0), _d2K(1), _d3Started(0), _d3Replies(0), _d3Scrolled(0), _d3Swiping(false),
+	: _d1Mode(1), _d1Events(0), _d2K(1), _d2Scroll(true), _d3Started(0), _d3Replies(0), _d3Completed(0), _d3Lost(0),
+	_d3Scrolled(0), _d3Swiping(false),
 	_d5Tap(0), _d5Waiting(false), _d6Back(0), _frames(0), _attached(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	FillD1();
-	D2KButton->Content = L"k = " + kD2Ks[_d2K].ToString();
+	ShowD2();
 	D3List->ItemsSource = Messages();
 	D4List->ItemsSource = Messages();
 	auto flip = ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &DesignProbePage::OnFlip);
@@ -399,7 +400,21 @@ void DesignProbePage::OnD2K(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	_d2K = (_d2K + 1) % 3;
+	ShowD2();
+}
+
+void DesignProbePage::OnD2Drag(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	_d2Scroll = !_d2Scroll;
+	ShowD2();
+}
+
+void DesignProbePage::ShowD2()
+{
 	D2KButton->Content = L"k = " + kD2Ks[_d2K].ToString();
+	D2DragButton->Content = _d2Scroll ? L"drag: the system's scroll" : L"drag: by hand (ManipulationDelta)";
 }
 
 void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
@@ -407,8 +422,9 @@ void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
-	Object^ k = kD2Ks[_d2K];
-	Sup::App::Seamless([frame, k]() { frame->Navigate(DesignProbeSheetPage::typeid, k); });
+	// "<k> scroll" or "<k> hand" (Pages/DesignProbeSheetPage.xaml.h).
+	String^ how = kD2Ks[_d2K].ToString() + (_d2Scroll ? L" scroll" : L" hand");
+	Sup::App::Seamless([frame, how]() { frame->Navigate(DesignProbeSheetPage::typeid, how); });
 }
 
 void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
@@ -426,6 +442,22 @@ void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEvent
 	if (args->InRecycleQueue)
 	{
 		return;
+	}
+	// D3: a container comes back with its bubble where the last swipe left
+	// it if that swipe never ended for us - upright and in place again.
+	if (sender == D3List)
+	{
+		if (auto row = dynamic_cast<Panel^>(container->ContentTemplateRoot))
+		{
+			auto bubble = safe_cast<Border^>(row->Children->GetAt(1));
+			if (auto board = dynamic_cast<Storyboard^>(bubble->Tag))
+			{
+				board->Stop();
+				bubble->Tag = nullptr;
+			}
+			safe_cast<TranslateTransform^>(bubble->RenderTransform)->X = 0;
+			row->Children->GetAt(0)->Opacity = 0;
+		}
 	}
 	// Even numbers on the left, odd on the right, as two people talking.
 	String^ text = dynamic_cast<String^>(args->Item);
@@ -446,6 +478,11 @@ void DesignProbePage::OnD3Started(Object^ sender, ManipulationStartedRoutedEvent
 void DesignProbePage::OnD3Delta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
 {
 	auto bubble = safe_cast<Border^>(sender);
+	if (auto board = dynamic_cast<Storyboard^>(bubble->Tag))
+	{
+		board->Stop();  // caught on its way back: the finger has it again
+		bubble->Tag = nullptr;
+	}
 	const double moved = e->Cumulative.Translation.X;
 	const double x = moved < kD3Slop ? 0 : (moved > kD3Most ? kD3Most : moved);
 	safe_cast<TranslateTransform^>(bubble->RenderTransform)->X = x;
@@ -456,21 +493,47 @@ void DesignProbePage::OnD3Delta(Object^ sender, ManipulationDeltaRoutedEventArgs
 void DesignProbePage::OnD3Completed(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
 {
 	(void) e;
-	_d3Swiping = false;
+	++_d3Completed;
 	auto bubble = safe_cast<Border^>(sender);
-	auto move = safe_cast<TranslateTransform^>(bubble->RenderTransform);
-	UIElement^ sign = safe_cast<Panel^>(VisualTreeHelper::GetParent(bubble))->Children->GetAt(0);
-	const double x = move->X;
-	if (x >= kD3Reply)
+	if (safe_cast<TranslateTransform^>(bubble->RenderTransform)->X >= kD3Reply)
 	{
 		++_d3Replies;
 	}
+	ReturnD3(bubble);
+}
+
+void DesignProbePage::OnD3Lost(Object^ sender, PointerRoutedEventArgs^ e)
+{
+	(void) e;
+	// The list's scroll took the finger (ManipulationMode System): this
+	// manipulation never completes for us - the bubble stayed where it was
+	// left. Back without a reply.
+	++_d3Lost;
+	ReturnD3(safe_cast<Border^>(sender));
+}
+
+void DesignProbePage::ReturnD3(Border^ bubble)
+{
+	_d3Swiping = false;
 	ShowD3Info();
+	auto move = safe_cast<TranslateTransform^>(bubble->RenderTransform);
+	UIElement^ sign = safe_cast<Panel^>(VisualTreeHelper::GetParent(bubble))->Children->GetAt(0);
+	const double x = move->X;
+	if (x == 0 || bubble->Tag != nullptr)
+	{
+		return;  // in place, or already on its way
+	}
 	auto board = ref new Storyboard();
+	bubble->Tag = board;
 	Motion::AddSlide(board, bubble, L"(UIElement.RenderTransform).(TranslateTransform.X)", x, 0, 0, 0.3);
 	Motion::AddFade(board, sign, sign->Opacity, 0, 0, 0.3);
-	board->Completed += ref new EventHandler<Object^>([board, move, sign](Object^, Object^)
+	board->Completed += ref new EventHandler<Object^>([board, bubble, move, sign](Object^, Object^)
 	{
+		if (bubble->Tag != board)
+		{
+			return;  // stopped: a finger or a recycled container has it now
+		}
+		bubble->Tag = nullptr;
 		move->X = 0;
 		sign->Opacity = 0;
 		board->Stop();
@@ -481,6 +544,7 @@ void DesignProbePage::OnD3Completed(Object^ sender, ManipulationCompletedRoutedE
 void DesignProbePage::ShowD3Info()
 {
 	D3Info->Text = L"swipes: " + _d3Started.ToString() + L"\nreplies: " + _d3Replies.ToString() +
+		L"\ncompleted: " + _d3Completed.ToString() + L", lost to the scroll: " + _d3Lost.ToString() +
 		L"\nscrolled while swiping: " + _d3Scrolled.ToString();
 }
 
@@ -680,5 +744,5 @@ void DesignProbePage::ShowD6()
 		->QualifierValues->Lookup(L"Scale");
 	D6Info->Text = L"raw pixels per DIP: " + DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel.ToString() +
 		L"\nMRT scale: " + scale +
-		L"\n1: NineGrid 22 px; 2: 51 px; 2 ÷2.4: 21.25";
+		L"\n1: NineGrid 9.167 DIP; 2: 21.25 DIP; last: 51 (as px)";
 }

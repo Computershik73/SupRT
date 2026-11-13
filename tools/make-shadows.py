@@ -15,7 +15,8 @@ picture - the styles' Margin gives it, so one PNG is even on all sides.
 
 The numbers are Material's z1/z2 as remembered, not measured (spec §4).
 Drawn at scale 240 only (an 8.1 phone has no scale 100):
-sigma_px = sigma * 2.4, pad = ceil(6 sigma_px), NineGrid = pad.
+sigma_px = sigma * 2.4, pad = ceil(6 sigma_px); NineGrid = pad / 2.4 - it is in
+the image's DIP (probe D6 on the phone).
 
     python -I tools/make-shadows.py
 
@@ -69,7 +70,7 @@ def main():
         size, rows = shadow(sigma_px, opacity)
         path = os.path.join(out, "layer%d.scale-240.png" % level)
         write_png(path, size, rows)
-        print("%s: %dx%d, NineGrid %d" % (os.path.normpath(path), size, size, math.ceil(6 * sigma_px)))
+        print("%s: %dx%d, NineGrid %.3f DIP" % (os.path.normpath(path), size, size, math.ceil(6 * sigma_px) / SCALE))
 
 
 if __name__ == "__main__":

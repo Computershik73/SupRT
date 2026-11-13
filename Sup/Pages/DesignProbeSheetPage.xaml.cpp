@@ -44,7 +44,7 @@ namespace
 }
 
 DesignProbeSheetPage::DesignProbeSheetPage()
-	: _k(1.4), _closed(0), _in(false), _leaving(false)
+	: _k(1.4), _scroll(true), _closed(0), _frames(0), _begun(0), _firstFrame(0), _leaving(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Windows::UI::Xaml::Navigation::NavigationCacheMode::Disabled;
@@ -70,15 +70,35 @@ DesignProbeSheetPage::DesignProbeSheetPage()
 		row->Children->Append(kind);
 		Nearby->Children->Append(row);
 	}
+
+	WeakReference weak(this);
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>();
+		if (self == nullptr || self->_frames != 0)
+		{
+			return;
+		}
+		self->_renderToken = CompositionTarget::Rendering += ref new EventHandler<Object^>([weak](Object^, Object^)
+		{
+			if (DesignProbeSheetPage^ page = weak.Resolve<DesignProbeSheetPage>())
+			{
+				page->OnFrame();
+			}
+		});
+	});
 }
 
 void DesignProbeSheetPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
-	if (auto k = dynamic_cast<IBox<double>^>(e->Parameter))
+	if (auto how = dynamic_cast<String^>(e->Parameter))
 	{
-		_k = k->Value;
+		_k = _wtof(how->Data());
+		_scroll = wcsstr(how->Data(), L"scroll") != nullptr;
 	}
+	Scroller->VerticalScrollMode = _scroll ? ScrollMode::Enabled : ScrollMode::Disabled;
+	Sheet->ManipulationMode = _scroll ? ManipulationModes::System : ManipulationModes::TranslateY;
 	Backdrop->Source = Sup::App::TakeBackdrop();  // the probes' page as it was: the map comes in over it
 	Backdrop->Margin = Thickness(0, Sup::App::BackdropTop() - Margin.Top, 0, 0);  // Margin: Controls/BarRoom's
 	WeakReference weak(this);
@@ -91,12 +111,44 @@ void DesignProbeSheetPage::OnNavigatedTo(NavigationEventArgs^ e)
 			self->Leave();
 		}
 	});
+	if (_scroll)
+	{
+		_changingToken = Scroller->ViewChanging += ref new EventHandler<ScrollViewerViewChangingEventArgs^>(
+			[weak](Object^, ScrollViewerViewChangingEventArgs^ args)
+		{
+			if (DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>())
+			{
+				self->FollowScroll(args->NextView->VerticalOffset);
+			}
+		});
+		_changedToken = Scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(
+			[weak](Object^, ScrollViewerViewChangedEventArgs^ args)
+		{
+			DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>();
+			if (self == nullptr || args->IsIntermediate || self->_leaving)
+			{
+				return;
+			}
+			// Let go between the ends: to the nearer one, the system's own glide.
+			const double at = self->Scroller->VerticalOffset;
+			if (at > 0.5 && at < self->_closed - 0.5)
+			{
+				self->Scroller->ChangeView(nullptr, ref new Box<double>(at > self->_closed / 2 ? self->_closed : 0), nullptr, false);
+			}
+		});
+	}
 }
 
 void DesignProbeSheetPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
+	CompositionTarget::Rendering -= _renderToken;
+	if (_scroll)
+	{
+		Scroller->ViewChanging -= _changingToken;
+		Scroller->ViewChanged -= _changedToken;
+	}
 	if (_board != nullptr)
 	{
 		_board->Stop();
@@ -110,12 +162,29 @@ void DesignProbeSheetPage::OnSized(Object^ sender, SizeChangedEventArgs^ e)
 	const double height = e->NewSize.Height;
 	Sheet->Height = height * 0.65;
 	_closed = height * 0.30;
+	// Scroll: the room is the closed sheet's top (the open one is scrolled
+	// _closed up); by hand: the open sheet's, the sheet moved down from there.
+	Room->Height = height * (_scroll ? 0.65 : 0.35);
 	// The middle of the map's room above the open sheet; the map's own move
 	// keeps it there when the sheet closes (half of 30 % is the room's growth / 2).
 	Pin->Margin = Thickness(0, height * 0.35 / 2 - 40, 0, 0);
-	if (!_in)
+}
+
+void DesignProbeSheetPage::OnFrame()
+{
+	++_frames;
+	if (_frames == 1 && _scroll)
+	{
+		Scroller->ChangeView(nullptr, ref new Box<double>(_closed), nullptr, true);  // open, before it shows
+	}
+	else if (_frames == 2)
 	{
 		ComeIn();
+	}
+	else if (_frames > 2 && _firstFrame == 0)
+	{
+		_firstFrame = GetTickCount64();
+		CompositionTarget::Rendering -= _renderToken;
 	}
 }
 
@@ -131,29 +200,32 @@ TranslateTransform^ DesignProbeSheetPage::MapMove()
 
 void DesignProbeSheetPage::ComeIn()
 {
-	_in = true;
 	const double sheetSeconds = kSlide * _k;
 	_board = ref new Storyboard();
 	Motion::AddFade(_board, MapLayer, 0, 1, 0, 0.01);
 	Motion::AddSlide(_board, MapLayer, ref new String(kMoveY), kMapRise, 0, 0, kSlide);
 	Motion::AddFade(_board, Sheet, 0, 1, 0, 0.01);
 	Motion::AddSlide(_board, Sheet, ref new String(kMoveY), Sheet->Height, 0, 0, sheetSeconds);
-	const ULONGLONG start = GetTickCount64();
+	_begun = GetTickCount64();
 	WeakReference weak(this);
 	Storyboard^ board = _board;
-	_board->Completed += ref new EventHandler<Object^>([weak, board, start](Object^, Object^)
+	_board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
 	{
 		DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>();
 		if (self == nullptr || self->_board != board)
 		{
 			return;
 		}
+		const ULONGLONG now = GetTickCount64();
 		self->MapLayer->Opacity = 1;
 		self->Sheet->Opacity = 1;
 		self->Place(0);
 		board->Stop();
 		self->_board = nullptr;
-		self->Info->Text = L"k = " + self->_k.ToString() + L"\nin: " + static_cast<int>(GetTickCount64() - start).ToString() +
+		const ULONGLONG first = self->_firstFrame != 0 ? self->_firstFrame : now;
+		self->Info->Text = L"k = " + self->_k.ToString() + (self->_scroll ? L", scroll" : L", hand") +
+			L"\nfirst frame after " + static_cast<int>(first - self->_begun).ToString() + L" ms" +
+			L"\nin: " + static_cast<int>(now - self->_begun).ToString() +
 			L" ms (planned " + static_cast<int>(kSlide * self->_k * 1000 + 0.5).ToString() + L")";
 	});
 	_board->Begin();
@@ -162,7 +234,20 @@ void DesignProbeSheetPage::ComeIn()
 void DesignProbeSheetPage::Place(double sheetY)
 {
 	SheetMove()->Y = sheetY;
-	MapMove()->Y = sheetY * 0.5;
+	if (_scroll)
+	{
+		FollowScroll(Scroller->VerticalOffset);
+	}
+	else
+	{
+		MapMove()->Y = sheetY * 0.5;
+	}
+}
+
+void DesignProbeSheetPage::FollowScroll(double offset)
+{
+	// offset _closed is open (the map in place), 0 closed (the map down half the way).
+	MapMove()->Y = (_closed - offset) * 0.5;
 }
 
 void DesignProbeSheetPage::Settle(double sheetY, double seconds)
@@ -189,7 +274,7 @@ void DesignProbeSheetPage::Settle(double sheetY, double seconds)
 void DesignProbeSheetPage::OnSheetDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (_leaving)
+	if (_leaving || _scroll)
 	{
 		return;
 	}
@@ -212,7 +297,7 @@ void DesignProbeSheetPage::OnSheetDelta(Object^ sender, ManipulationDeltaRoutedE
 void DesignProbeSheetPage::OnSheetCompleted(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (_leaving || _board != nullptr)
+	if (_leaving || _scroll || _board != nullptr)
 	{
 		return;
 	}

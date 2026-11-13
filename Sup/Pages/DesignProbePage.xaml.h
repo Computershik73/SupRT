@@ -44,12 +44,16 @@ namespace Sup
 			void MoveD1Photo(double offset);
 			void ShowD1Info();
 			void OnD2K(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnD2Drag(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowD2();
 			void OnD2Open(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnFlip(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
 			void OnD3Started(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
 			void OnD3Delta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnD3Completed(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
+			void OnD3Lost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void ReturnD3(Windows::UI::Xaml::Controls::Border^ bubble);
 			void ShowD3Info();
 			void OnD4Quote(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnD4Cancel(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -67,9 +71,14 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _d1ChangedToken;
 			Windows::Foundation::EventRegistrationToken _d1ChangingToken;
 			int _d2K;     // D2: which k, round 1.0 / 1.4 / 1.8
-			// D3: swipes begun, replies, and scrolls of the list while a bubble moved.
+			bool _d2Scroll;  // D2: the sheet dragged by the system's scroll, not by hand
+			// D3: swipes begun, replies, swipes that ended for us or were taken by
+			// the list's scroll, and scrolls of the list while a bubble moved. A
+			// bubble on its way back keeps that storyboard in its Tag.
 			int _d3Started;
 			int _d3Replies;
+			int _d3Completed;
+			int _d3Lost;
 			int _d3Scrolled;
 			bool _d3Swiping;
 			Windows::UI::Xaml::Controls::ScrollViewer^ _d3Scroller;
