@@ -90,8 +90,119 @@
                     <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
                 </StackPanel>
             </PivotItem>
-            <PivotItem Header="D3" Margin="0"/>
-            <PivotItem Header="D4" Margin="0"/>
+            <!-- D3: a bubble swiped right is a reply (spec §6.3), in the inverted list. -->
+            <PivotItem Header="D3" Margin="0">
+                <Grid>
+                    <ListView x:Name="D3List" SelectionMode="None" RenderTransformOrigin="0.5,0.5">
+                        <ListView.RenderTransform>
+                            <ScaleTransform ScaleY="-1"/>
+                        </ListView.RenderTransform>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="19.2,4.8">
+                                    <!-- The reply sign, shown as the bubble moves off it. -->
+                                    <SymbolIcon Symbol="MailReply" HorizontalAlignment="Left" Opacity="0"/>
+                                    <Border Background="{ThemeResource PhoneAccentBrush}" MaxWidth="288"
+                                            ManipulationMode="TranslateX,TranslateRailsX,System"
+                                            ManipulationStarted="OnD3Started" ManipulationDelta="OnD3Delta"
+                                            ManipulationCompleted="OnD3Completed">
+                                        <Border.RenderTransform>
+                                            <TranslateTransform/>
+                                        </Border.RenderTransform>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="D3Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- D4: the input panel grows a quote line (spec §6.3). -->
+            <PivotItem Header="D4" Margin="0">
+                <Grid x:Name="D4Root">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ListView x:Name="D4List" SelectionMode="None" RenderTransformOrigin="0.5,0.5">
+                        <ListView.RenderTransform>
+                            <CompositeTransform ScaleY="-1"/>
+                        </ListView.RenderTransform>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{ThemeResource PhoneAccentBrush}" Margin="19.2,4.8" MaxWidth="288">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <StackPanel Grid.Row="1">
+                        <!-- The quote's row: its body slides up from under the input
+                             line inside the row's clip (OnD4Quote). -->
+                        <Grid x:Name="D4QuoteRow" Height="48" Visibility="Collapsed">
+                            <Grid.Clip>
+                                <RectangleGeometry x:Name="D4QuoteClip"/>
+                            </Grid.Clip>
+                            <Grid x:Name="D4QuoteBody" Background="{ThemeResource PhoneChromeBrush}">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform/>
+                                </Grid.RenderTransform>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Width="3" Fill="{ThemeResource PhoneAccentBrush}" Margin="19.2,6,9.6,6"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Anna" FontSize="14.933"
+                                               FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"/>
+                                    <TextBlock Text="See you tomorrow at the station, then" FontSize="14.933"
+                                               Foreground="{ThemeResource PhoneMidBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="✕" Click="OnD4Cancel" MinWidth="48" BorderThickness="0"
+                                        Margin="0,-6,9.6,-6"/>
+                            </Grid>
+                        </Grid>
+                        <Grid Background="{ThemeResource PhoneChromeBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="D4Box" Margin="19.2,9.6,9.6,9.6"/>
+                            <Button Grid.Column="1" Content="quote" Click="OnD4Quote" Margin="0,0,19.2,0"/>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock x:Name="D4Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
             <PivotItem Header="D5" Margin="0"/>
 
             <!-- D6: the layers' shadow over black, grey and a picture. -->

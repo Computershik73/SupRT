@@ -6,19 +6,24 @@
 #include "Pages\DesignProbePage.xaml.h"
 #include "Pages\DesignProbeSheetPage.xaml.h"
 #include "App.xaml.h"
+#include "Controls\BarRoom.h"
 #include "Controls\Motion.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
 
 using namespace Platform;
+using namespace Platform::Collections;
 using namespace Windows::Foundation;
 using namespace Windows::Graphics::Display;
 using namespace Windows::Phone::UI::Input;
 using namespace Windows::UI;
 using namespace Windows::UI::Xaml;
+using namespace Windows::UI::ViewManagement;
 using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Input;
 using namespace Windows::UI::Xaml::Media;
+using namespace Windows::UI::Xaml::Media::Animation;
 
 namespace
 {
@@ -27,6 +32,33 @@ namespace
 	const wchar_t *const kD1Modes[] = { L"off", L"ViewChanged", L"ViewChanging" };
 	const double kD2Ks[] = { 1.0, 1.4, 1.8 };
 	const double kD1Photo = 240;  // the photo's height, DIP
+	const double kD3Slop = 5;     // DIP before a bubble moves (spec §6.3)
+	const double kD3Reply = 60;   // DIP: a reply when let go past it
+	const double kD3Most = 90;
+	const double kD4Quote = 48;   // the quote line's height
+	const double kD4Move = 0.25;  // s
+
+	const wchar_t kSentence[] = L"Lorem ipsum dolor sit amet, consectetur adipiscing elit. ";
+
+	String^ Message(int number)
+	{
+		std::wstring text = L"#" + std::to_wstring(number) + L" ";
+		for (int i = 0, n = number % 4 + 1; i < n; ++i)
+		{
+			text += kSentence;
+		}
+		return ref new String(text.c_str());
+	}
+
+	Vector<String^>^ Messages()
+	{
+		auto items = ref new Vector<String^>();
+		for (int i = 200; i > 0; --i)  // newest first: the list is upside down
+		{
+			items->Append(Message(i));
+		}
+		return items;
+	}
 
 	AppBarButton^ MakeButton(String^ label, Symbol symbol, std::function<void()> click)
 	{
@@ -71,12 +103,18 @@ namespace
 }
 
 DesignProbePage::DesignProbePage()
-	: _d1Mode(1), _d1Events(0), _d2K(1), _d6Back(0), _frames(0), _attached(false)
+	: _d1Mode(1), _d1Events(0), _d2K(1), _d3Started(0), _d3Replies(0), _d3Scrolled(0), _d3Swiping(false),
+	_d6Back(0), _frames(0), _attached(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	FillD1();
 	D2KButton->Content = L"k = " + kD2Ks[_d2K].ToString();
+	D3List->ItemsSource = Messages();
+	D4List->ItemsSource = Messages();
+	auto flip = ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &DesignProbePage::OnFlip);
+	D3List->ContainerContentChanging += flip;
+	D4List->ContainerContentChanging += flip;
 
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -159,6 +197,41 @@ void DesignProbePage::Attach()
 			self->MoveD1Photo(e->NextView->VerticalOffset);
 		}
 	});
+	// The list's ScrollViewer exists once its template is applied.
+	_d3Scroller = dynamic_cast<ScrollViewer^>(Motion::TemplatePart(D3List, L"ScrollViewer"));
+	if (_d3Scroller != nullptr)
+	{
+		_d3ViewToken = _d3Scroller->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(
+			[weak](Object^, ScrollViewerViewChangedEventArgs^)
+		{
+			DesignProbePage^ self = weak.Resolve<DesignProbePage>();
+			if (self != nullptr && self->_d3Swiping)
+			{
+				++self->_d3Scrolled;
+				self->ShowD3Info();
+			}
+		});
+	}
+	InputPane^ pane = InputPane::GetForCurrentView();
+	_d4ShowingToken = pane->Showing += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
+		[weak](InputPane^, InputPaneVisibilityEventArgs^ args)
+	{
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			args->EnsuredFocusedElementInView = true;  // the page makes its own room
+			self->OnD4Keyboard(true, args->OccludedRect);
+		}
+	});
+	_d4HidingToken = pane->Hiding += ref new TypedEventHandler<InputPane^, InputPaneVisibilityEventArgs^>(
+		[weak](InputPane^, InputPaneVisibilityEventArgs^ args)
+	{
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			args->EnsuredFocusedElementInView = true;
+			self->OnD4Keyboard(false, Rect());
+		}
+	});
+	ShowD3Info();
 	ShowD6();
 	ShowAppBar();
 }
@@ -180,6 +253,19 @@ void DesignProbePage::Detach()
 	{
 		_d1Load->Stop();
 		_d1Load = nullptr;
+	}
+	if (_d3Scroller != nullptr)
+	{
+		_d3Scroller->ViewChanged -= _d3ViewToken;
+		_d3Scroller = nullptr;
+	}
+	InputPane^ pane = InputPane::GetForCurrentView();
+	pane->Showing -= _d4ShowingToken;
+	pane->Hiding -= _d4HidingToken;
+	if (_d4Board != nullptr)
+	{
+		_d4Board->Stop();
+		_d4Board = nullptr;
 	}
 }
 
@@ -309,6 +395,157 @@ void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
 	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
 	Object^ k = kD2Ks[_d2K];
 	Sup::App::Seamless([frame, k]() { frame->Navigate(DesignProbeSheetPage::typeid, k); });
+}
+
+void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
+{
+	(void) sender;
+	// Each container upright again in the upside-down list; its own transform:
+	// one object in a style setter would be shared by every container.
+	Primitives::SelectorItem^ container = args->ItemContainer;
+	if (dynamic_cast<ScaleTransform^>(container->RenderTransform) == nullptr)
+	{
+		auto flip = ref new ScaleTransform();
+		flip->ScaleY = -1;
+		container->RenderTransform = flip;
+	}
+	if (args->InRecycleQueue)
+	{
+		return;
+	}
+	// Even numbers on the left, odd on the right, as two people talking.
+	String^ text = dynamic_cast<String^>(args->Item);
+	const int number = text != nullptr && text->Length() > 1 ? _wtoi(text->Data() + 1) : 0;
+	container->HorizontalContentAlignment = number % 2 == 0
+		? Windows::UI::Xaml::HorizontalAlignment::Left : Windows::UI::Xaml::HorizontalAlignment::Right;
+}
+
+void DesignProbePage::OnD3Started(Object^ sender, ManipulationStartedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	_d3Swiping = true;
+	++_d3Started;
+	ShowD3Info();
+}
+
+void DesignProbePage::OnD3Delta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
+{
+	auto bubble = safe_cast<Border^>(sender);
+	const double moved = e->Cumulative.Translation.X;
+	const double x = moved < kD3Slop ? 0 : (moved > kD3Most ? kD3Most : moved);
+	safe_cast<TranslateTransform^>(bubble->RenderTransform)->X = x;
+	auto row = safe_cast<Panel^>(VisualTreeHelper::GetParent(bubble));
+	row->Children->GetAt(0)->Opacity = x >= kD3Reply ? 1 : x / kD3Reply;
+}
+
+void DesignProbePage::OnD3Completed(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
+{
+	(void) e;
+	_d3Swiping = false;
+	auto bubble = safe_cast<Border^>(sender);
+	auto move = safe_cast<TranslateTransform^>(bubble->RenderTransform);
+	UIElement^ sign = safe_cast<Panel^>(VisualTreeHelper::GetParent(bubble))->Children->GetAt(0);
+	const double x = move->X;
+	if (x >= kD3Reply)
+	{
+		++_d3Replies;
+	}
+	ShowD3Info();
+	auto board = ref new Storyboard();
+	Motion::AddSlide(board, bubble, L"(UIElement.RenderTransform).(TranslateTransform.X)", x, 0, 0, 0.3);
+	Motion::AddFade(board, sign, sign->Opacity, 0, 0, 0.3);
+	board->Completed += ref new EventHandler<Object^>([board, move, sign](Object^, Object^)
+	{
+		move->X = 0;
+		sign->Opacity = 0;
+		board->Stop();
+	});
+	board->Begin();
+}
+
+void DesignProbePage::ShowD3Info()
+{
+	D3Info->Text = L"swipes: " + _d3Started.ToString() + L"\nreplies: " + _d3Replies.ToString() +
+		L"\nscrolled while swiping: " + _d3Scrolled.ToString();
+}
+
+void DesignProbePage::OnD4Quote(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_d4Board != nullptr || D4QuoteRow->Visibility == Windows::UI::Xaml::Visibility::Visible)
+	{
+		return;
+	}
+	// The height at once (one layout pass, on the UI thread), the eye's move
+	// after it on transforms: the list jumped up by the line and is put back
+	// down, the quote's body sits under the input line, outside the row's clip.
+	D4QuoteClip->Rect = Rect(0, 0, static_cast<float>(D4Root->ActualWidth), static_cast<float>(kD4Quote));
+	D4QuoteRow->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	auto body = safe_cast<TranslateTransform^>(D4QuoteBody->RenderTransform);
+	auto list = safe_cast<CompositeTransform^>(D4List->RenderTransform);
+	body->Y = kD4Quote;
+	list->TranslateY = kD4Quote;
+	_d4Board = ref new Storyboard();
+	Motion::AddSlide(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", kD4Quote, 0, 0, kD4Move);
+	Motion::AddSlide(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", kD4Quote, 0, 0, kD4Move);
+	const ULONGLONG start = GetTickCount64();
+	WeakReference weak(this);
+	Storyboard^ board = _d4Board;
+	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list, start](Object^, Object^)
+	{
+		body->Y = 0;
+		list->TranslateY = 0;
+		board->Stop();
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			self->_d4Board = nullptr;
+			self->D4Info->Text = L"quote in: " + static_cast<int>(GetTickCount64() - start).ToString() + L" ms";
+		}
+	});
+	_d4Board->Begin();
+}
+
+void DesignProbePage::OnD4Cancel(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_d4Board != nullptr)
+	{
+		return;
+	}
+	// The way back: the body down under the input line, the list down over
+	// the row, then the row gone and the list's move undone in one layout.
+	// The text typed stays (spec §6.3).
+	auto body = safe_cast<TranslateTransform^>(D4QuoteBody->RenderTransform);
+	auto list = safe_cast<CompositeTransform^>(D4List->RenderTransform);
+	_d4Board = ref new Storyboard();
+	Motion::AddSlideAway(_d4Board, D4QuoteBody, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, kD4Quote, 0, kD4Move);
+	Motion::AddSlideAway(_d4Board, D4List, L"(UIElement.RenderTransform).(CompositeTransform.TranslateY)", 0, kD4Quote, 0, kD4Move);
+	WeakReference weak(this);
+	Storyboard^ board = _d4Board;
+	_d4Board->Completed += ref new EventHandler<Object^>([weak, board, body, list](Object^, Object^)
+	{
+		body->Y = 0;
+		list->TranslateY = 0;
+		board->Stop();
+		if (DesignProbePage^ self = weak.Resolve<DesignProbePage>())
+		{
+			self->D4QuoteRow->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->_d4Board = nullptr;
+		}
+	});
+	_d4Board->Begin();
+}
+
+void DesignProbePage::OnD4Keyboard(bool shown, Rect occluded)
+{
+	// As the chat (ChatPage::OnKeyboard): the probe ends at the keyboard's
+	// top, which stands above the app bar and the navigation bar.
+	const Rect window = Window::Current->Bounds;
+	D4Root->Margin = Thickness(0, 0, 0,
+		shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - BarRoom::Of(this)) : 0);
 }
 
 void DesignProbePage::ShowD6()

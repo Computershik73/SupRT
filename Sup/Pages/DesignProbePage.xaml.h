@@ -45,6 +45,15 @@ namespace Sup
 			void ShowD1Info();
 			void OnD2K(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnD2Open(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnFlip(Windows::UI::Xaml::Controls::ListViewBase^ sender,
+				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
+			void OnD3Started(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
+			void OnD3Delta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
+			void OnD3Completed(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
+			void ShowD3Info();
+			void OnD4Quote(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnD4Cancel(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnD4Keyboard(bool shown, Windows::Foundation::Rect occluded);
 			void ShowD6();
 
 			// D1: 0 off, 1 from ViewChanged, 2 from ViewChanging's next view.
@@ -54,6 +63,17 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _d1ChangedToken;
 			Windows::Foundation::EventRegistrationToken _d1ChangingToken;
 			int _d2K;     // D2: which k, round 1.0 / 1.4 / 1.8
+			// D3: swipes begun, replies, and scrolls of the list while a bubble moved.
+			int _d3Started;
+			int _d3Replies;
+			int _d3Scrolled;
+			bool _d3Swiping;
+			Windows::UI::Xaml::Controls::ScrollViewer^ _d3Scroller;
+			Windows::Foundation::EventRegistrationToken _d3ViewToken;
+			// D4: the quote's move under way (one at a time), the keyboard's events.
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _d4Board;
+			Windows::Foundation::EventRegistrationToken _d4ShowingToken;
+			Windows::Foundation::EventRegistrationToken _d4HidingToken;
 			int _d6Back;  // D6: which background, round the three
 
 			Windows::Foundation::EventRegistrationToken _backToken;
