@@ -190,6 +190,7 @@
     <ClInclude Include="Pages\StatusPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\AboutPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Services\CardSharing.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\BookFooter.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\StickerCache.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\NewGroupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -494,6 +495,7 @@
     <ClCompile Include="Pages\StatusPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\AboutPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Services\CardSharing.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\BookFooter.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\StickerCache.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

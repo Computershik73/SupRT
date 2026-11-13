@@ -296,6 +296,7 @@
     <ClInclude Include="ViewModels\MediaModel.h" />
     <ClInclude Include="ViewModels\InfoModel.h" />
     <ClInclude Include="Services\CardSharing.h" />
+    <ClInclude Include="Services\BookFooter.h" />
     <ClInclude Include="Services\StickerCache.h" />
     <ClInclude Include="Services\VoiceRecorder.h" />
     <ClInclude Include="Services\VoicePlayer.h" />
@@ -932,6 +933,7 @@
     <ClCompile Include="ViewModels\MediaModel.cpp" />
     <ClCompile Include="ViewModels\InfoModel.cpp" />
     <ClCompile Include="Services\CardSharing.cpp" />
+    <ClCompile Include="Services\BookFooter.cpp" />
     <ClCompile Include="Services\StickerCache.cpp" />
     <ClCompile Include="Services\VoiceRecorder.cpp" />
     <ClCompile Include="Services\VoicePlayer.cpp" />

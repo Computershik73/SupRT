@@ -129,6 +129,8 @@
                                            Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
                                            Visibility="Collapsed" Margin="0,0,0,4.8"/>
                                 <v:ChatInfoTabHeader x:Name="Header"/>
+                                <!-- A person: what the phone's address book has on them (Services/BookFooter). -->
+                                <StackPanel x:Name="Book" Margin="0,0,0,19.2"/>
                                 <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
                                             Margin="0,9.6,0,9.6">
                                     <TextBlock x:Name="MembersTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>

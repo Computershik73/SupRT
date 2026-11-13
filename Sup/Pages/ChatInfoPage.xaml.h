@@ -42,9 +42,10 @@
 //
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
-// OnNavigatedFrom. Not cached. Left for later (design §4.2): the address
-// book's footer and invitations, and the full-screen viewer (a photo or a
-// video of the media tab opens in the phone's app meanwhile).
+// OnNavigatedFrom. Not cached. Under a person's info: what the phone's
+// address book has on them (Services/BookFooter). A photo or a video of the
+// media tab opens in the viewer (Pages/ChatMediaPage). Left out (design
+// §4.2): invitations.
 //
 // UI thread only.
 //

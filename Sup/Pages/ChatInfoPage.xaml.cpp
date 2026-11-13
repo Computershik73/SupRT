@@ -15,6 +15,7 @@
 #include "Data\phonematch.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\BookFooter.h"
 #include "Services\MediaActions.h"
 #include "ViewModels\ContactItem.h"
 
@@ -528,6 +529,10 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	};
 	_model->Open(_jid);
 	MediaView->Open(Str(_jid));
+	if (_jid.find("@g.us") == std::string::npos)
+	{
+		BookFooter::Fill(Book, _jid);
+	}
 	ShowTexts();
 	Show();
 }
