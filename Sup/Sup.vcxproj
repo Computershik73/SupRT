@@ -254,6 +254,9 @@
     <ClInclude Include="Pages\BackgroundPage.xaml.h">
       <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\DesignProbePage.xaml.h">
+      <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h">
       <DependentUpon>Pages\ProbePage.xaml</DependentUpon>
     </ClInclude>
@@ -378,6 +381,9 @@
     <Page Include="Themes\WhatsApp.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Themes\Layers.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Themes\Messages.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -403,6 +409,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\BackgroundPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\DesignProbePage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\ProbePage.xaml">
@@ -712,6 +721,9 @@
     </ClCompile>
     <ClCompile Include="Pages\BackgroundPage.xaml.cpp">
       <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\DesignProbePage.xaml.cpp">
+      <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp">
       <DependentUpon>Pages\ProbePage.xaml</DependentUpon>

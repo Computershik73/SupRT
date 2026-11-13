@@ -14,6 +14,7 @@
                 <ResourceDictionary Source="Themes/Sup.xaml"/>
                 <ResourceDictionary Source="Themes/WhatsApp.xaml"/>
                 <ResourceDictionary Source="Themes/Messages.xaml"/>
+                <ResourceDictionary Source="Themes/Layers.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Windows Phone 8.1's Segoe WP from the package: Windows 10 Mobile

@@ -51,6 +51,9 @@
                 <!-- The 2.16 UI probes (Pages/ProbePage.xaml.h): Debug only. -->
                 <Button x:Name="ProbeButton" Content="Probes" Click="OnProbeClick"
                         HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                <!-- The modern Metro probes (Pages/DesignProbePage.xaml.h): Debug only. -->
+                <Button x:Name="DesignProbeButton" Content="Design probes" Click="OnDesignProbeClick"
+                        HorizontalAlignment="Stretch" Margin="0,9.6,0,0"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>

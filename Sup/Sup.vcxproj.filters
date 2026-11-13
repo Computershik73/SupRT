@@ -156,6 +156,7 @@
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\CallScreenPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\BackgroundPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\DesignProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\MessageModel.h"><Filter>ViewModels</Filter></ClInclude>
@@ -225,6 +226,7 @@
     <Page Include="Themes\Generic.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Themes\Sup.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Themes\WhatsApp.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\Layers.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Themes\Messages.xaml"><Filter>Themes</Filter></Page>
     <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
@@ -234,6 +236,7 @@
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\CallScreenPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\BackgroundPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\DesignProbePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>
@@ -428,6 +431,7 @@
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\CallScreenPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\BackgroundPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\DesignProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>

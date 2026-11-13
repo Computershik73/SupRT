@@ -1,0 +1,74 @@
+<Page
+    x:Class="Sup.Pages.DesignProbePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- The probes D1-D6 of the modern Metro spec (§8): what the redesign's
+         motion and layers do on an 8.1 phone before the pages are built on
+         them. Debug only, from Settings; removed once the results are in the
+         spec. -->
+    <Page.Resources>
+        <!-- D6: level 2 with NineGrid in DIP, not in the picture's pixels
+             (51 / 2.4): the other reading of NineGrid, side by side. -->
+        <Style x:Key="ProbeLayer2DipStyle" TargetType="ContentControl">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
+                                   Margin="-10.625,-6.625,-10.625,-14.625" IsHitTestVisible="False"/>
+                            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter Content="{TemplateBinding Content}"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ProbeLayerTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18.14"/>
+            <Setter Property="Margin" Value="9.6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="FpsText" Margin="19.2,0,0,0" FontSize="16"/>
+
+        <Pivot x:Name="Tabs" Grid.Row="1">
+            <PivotItem Header="D1" Margin="0"/>
+            <PivotItem Header="D2" Margin="19.2,0,19.2,0"/>
+            <PivotItem Header="D3" Margin="0"/>
+            <PivotItem Header="D4" Margin="0"/>
+            <PivotItem Header="D5" Margin="0"/>
+
+            <!-- D6: the layers' shadow over black, grey and a picture. -->
+            <PivotItem Header="D6" Margin="0">
+                <Grid x:Name="D6Back">
+                    <StackPanel Margin="28.8,28.8,28.8,0">
+                        <ContentControl Style="{StaticResource WaLayer1Style}" Width="200" Height="56"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="1" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <ContentControl Style="{StaticResource WaLayer2Style}" Width="200" Height="56" Margin="0,38.4,0,0"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="2" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <ContentControl Style="{StaticResource ProbeLayer2DipStyle}" Width="200" Height="56" Margin="0,38.4,0,0"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="2 · NineGrid ÷2.4" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <TextBlock x:Name="D6Info" FontSize="16" TextWrapping="Wrap" Margin="0,38.4,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+        </Pivot>
+    </Grid>
+</Page>

@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\SettingsPage.xaml.h"
 #include "Pages\BackgroundPage.xaml.h"
+#include "Pages\DesignProbePage.xaml.h"
 #include "Pages\ProbePage.xaml.h"
 #include "Pages\ProfilePage.xaml.h"
 #include "Data\languages.h"
@@ -78,6 +79,7 @@ SettingsPage::SettingsPage()
 	_filling = false;
 #ifdef NDEBUG
 	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	DesignProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 #endif
 
 	WeakReference weak(this);
@@ -362,4 +364,11 @@ void SettingsPage::OnProbeClick(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	Frame->Navigate(ProbePage::typeid);
+}
+
+void SettingsPage::OnDesignProbeClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Frame->Navigate(DesignProbePage::typeid);
 }
