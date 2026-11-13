@@ -28,7 +28,8 @@ namespace
 	const double kMapRise = 200;   // the map's slide, DIP (spec §5)
 	const double kSlide = 0.35;    // s
 	const double kLeave = 0.25;    // s
-	const double kFlick = 0.5;     // DIP/ms
+	const double kFlick = 0.5;     // DIP/ms, at the finger's release
+	const double kThrow = 1.0;     // DIP/ms, in a drag: the storyboard takes over
 	const ULONGLONG kStall = 33;   // ms: two frames at 60
 
 	// To the debugger's Output window, in order with the app's other lines:
@@ -284,6 +285,13 @@ void DesignProbeSheetPage::OnSheetDelta(Object^ sender, ManipulationDeltaRoutedE
 		MapLayer->Opacity = 1;
 		Sheet->Opacity = 1;
 		Place(seen);
+	}
+	const double v = e->Velocities.Linear.Y;
+	if (v > kThrow || v < -kThrow)
+	{
+		Settle(v > 0 ? _closed : 0, kSlide);
+		e->Complete();  // OnSheetCompleted leaves the board alone
+		return;
 	}
 	double y = SheetMove()->Y + e->Delta.Translation.Y;
 	y = y < 0 ? 0 : (y > _closed ? _closed : y);

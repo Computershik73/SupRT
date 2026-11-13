@@ -14,7 +14,9 @@
 //        at 35 % of the height) and closed (at 65 %) and the map at half of
 //        it, so the pin stays in the map's room; let go, a storyboard of
 //        350 ms takes both to the nearer end, or the way a flick of over
-//        0.5 DIP/ms goes. The second run tried a ScrollViewer for it (off the
+//        0.5 DIP/ms goes. A drag that gets over 1 DIP/ms is let go of at
+//        once: the same storyboard takes the sheet the way it goes, off the
+//        UI thread, where a fast drag by hand stumbled. The second run tried a ScrollViewer for it (off the
 //        UI thread): it scrolled better but had no end to a fling, squeezed
 //        the sheet at its end (W10M's overscroll) and shifted on a tap (the
 //        focused button brought into view); the author kept the hand. That
