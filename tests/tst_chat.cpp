@@ -247,16 +247,16 @@ TEST(BubbleLayout, MarginsIncoming)
     BubbleLayout top = bubbleLayout(in(), Grouped::Top, false);
     EXPECT_FALSE(top.outgoing);
     EXPECT_DOUBLE_EQ(top.marginTop, 0);
-    EXPECT_DOUBLE_EQ(top.marginBottom, 3.2);
+    EXPECT_DOUBLE_EQ(top.marginBottom, 4.8);
     EXPECT_TRUE(top.tail);
     BubbleLayout middle = bubbleLayout(in(), Grouped::Middle, false);
-    EXPECT_DOUBLE_EQ(middle.marginBottom, 3.2);
+    EXPECT_DOUBLE_EQ(middle.marginBottom, 4.8);
     EXPECT_FALSE(middle.tail);
     BubbleLayout none = bubbleLayout(in(), Grouped::None, false);
-    EXPECT_DOUBLE_EQ(none.marginBottom, 9.6);
+    EXPECT_DOUBLE_EQ(none.marginBottom, 14.4);
     EXPECT_TRUE(none.tail);
     BubbleLayout bottom = bubbleLayout(in(), Grouped::Bottom, false);
-    EXPECT_DOUBLE_EQ(bottom.marginBottom, 9.6);
+    EXPECT_DOUBLE_EQ(bottom.marginBottom, 14.4);
     EXPECT_FALSE(bottom.tail);
 }
 
@@ -264,17 +264,17 @@ TEST(BubbleLayout, MarginsOutgoing)
 {
     BubbleLayout bottom = bubbleLayout(ours(), Grouped::Bottom, false);
     EXPECT_TRUE(bottom.outgoing);
-    EXPECT_DOUBLE_EQ(bottom.marginTop, 3.2);
+    EXPECT_DOUBLE_EQ(bottom.marginTop, 4.8);
     EXPECT_DOUBLE_EQ(bottom.marginBottom, 0);
     EXPECT_TRUE(bottom.tail);
     BubbleLayout middle = bubbleLayout(ours(), Grouped::Middle, false);
-    EXPECT_DOUBLE_EQ(middle.marginTop, 3.2);
+    EXPECT_DOUBLE_EQ(middle.marginTop, 4.8);
     EXPECT_FALSE(middle.tail);
     BubbleLayout none = bubbleLayout(ours(), Grouped::None, false);
-    EXPECT_DOUBLE_EQ(none.marginTop, 9.6);
+    EXPECT_DOUBLE_EQ(none.marginTop, 14.4);
     EXPECT_TRUE(none.tail);
     BubbleLayout top = bubbleLayout(ours(), Grouped::Top, false);
-    EXPECT_DOUBLE_EQ(top.marginTop, 9.6);
+    EXPECT_DOUBLE_EQ(top.marginTop, 14.4);
     EXPECT_FALSE(top.tail);
 }
 
@@ -286,7 +286,7 @@ TEST(BubbleLayout, HeaderOnlyFirstIncomingInGroup)
     EXPECT_TRUE(bubbleLayout(in("a@s.whatsapp.net"), Grouped::None, true).header);
     BubbleLayout next = bubbleLayout(in("a@s.whatsapp.net"), Grouped::Bottom, true);
     EXPECT_FALSE(next.header);
-    EXPECT_DOUBLE_EQ(next.contentTop, 9.6);
+    EXPECT_DOUBLE_EQ(next.contentTop, 8);
     EXPECT_FALSE(bubbleLayout(in(), Grouped::None, false).header);
     EXPECT_FALSE(bubbleLayout(ours(), Grouped::None, true).header);
 }
@@ -355,6 +355,123 @@ TEST(BubbleLayout, GroupIncomingTailBelowWithThePicture)
     EXPECT_TRUE(direct.tail);
     EXPECT_FALSE(direct.tailBelow);
     EXPECT_FALSE(direct.avatar);
+}
+
+// ---- the feed's layout (modern Metro M3) ------------------------------------
+
+namespace {
+
+const int64_t kM3Now = 1794657600000LL;  // 2026-11-14 12:00 UTC
+const int64_t kH = 3600 * 1000LL;
+const int64_t kMsk = 3 * kH;
+
+MessageRow photo(const char *album, bool fromMe = false, const char *sender = "")
+{
+    MessageRow r;
+    r.type = MsgType::Image;
+    r.album = album;
+    r.fromMe = fromMe;
+    r.senderJid = sender;
+    return r;
+}
+
+} // namespace
+
+TEST(DayStarts, FirstAndEachNewLocalDay)
+{
+    // 23:50, 00:10, 00:20 at UTC+3.
+    std::vector<MessageRow> rows;
+    rows.push_back(row(1, 1794603000000LL));
+    rows.push_back(row(2, 1794603000000LL + 20 * 60000));
+    rows.push_back(row(3, 1794603000000LL + 30 * 60000));
+    const std::vector<bool> d = dayStarts(rows, kMsk);
+    ASSERT_EQ(d.size(), 3u);
+    EXPECT_TRUE(d[0]);
+    EXPECT_TRUE(d[1]);
+    EXPECT_FALSE(d[2]);
+    EXPECT_FALSE(dayStarts(rows, 0)[1]);  // at UTC all three are one day
+}
+
+TEST(DayStarts, CallsCount)
+{
+    std::vector<MessageRow> rows;
+    MessageRow call = row(-1, kM3Now - 30 * kH);
+    call.call = true;
+    rows.push_back(call);
+    rows.push_back(row(1, kM3Now));
+    const std::vector<bool> d = dayStarts(rows, kMsk);
+    EXPECT_TRUE(d[0]);
+    EXPECT_TRUE(d[1]);
+}
+
+TEST(DayTitle, Styles)
+{
+    EXPECT_EQ(dayTitleStyle(kM3Now - kH, kM3Now, kMsk), DayTitleStyle::Today);
+    EXPECT_EQ(dayTitleStyle(kM3Now - 24 * kH, kM3Now, kMsk), DayTitleStyle::Yesterday);
+    EXPECT_EQ(dayTitleStyle(kM3Now - 3 * 24 * kH, kM3Now, kMsk), DayTitleStyle::Weekday);
+    EXPECT_EQ(dayTitleStyle(kM3Now - 20 * 24 * kH, kM3Now, kMsk), DayTitleStyle::Date);
+    EXPECT_EQ(dayTitleStyle(kM3Now - 400 * 24 * kH, kM3Now, kMsk), DayTitleStyle::DateYear);
+    // 2025-12-31 seen on 2026-01-02: the year is said, though it is days ago.
+    const int64_t jan2 = 1767355200000LL;  // 2026-01-02 12:00 UTC
+    EXPECT_EQ(dayTitleStyle(jan2 - 2 * 24 * kH, jan2, kMsk), DayTitleStyle::Weekday);
+    EXPECT_EQ(dayTitleStyle(jan2 - 9 * 24 * kH, jan2, kMsk), DayTitleStyle::DateYear);
+}
+
+TEST(Album, FourMakeAMosaic)
+{
+    std::vector<MessageRow> rows(4, photo("A"));
+    rows.insert(rows.begin(), row(0, 0));
+    const std::vector<AlbumRole> a = albumRoles(rows, 4);
+    ASSERT_EQ(a.size(), 5u);
+    EXPECT_EQ(a[0], AlbumRole::None);
+    EXPECT_EQ(a[1], AlbumRole::Member);
+    EXPECT_EQ(a[3], AlbumRole::Member);
+    EXPECT_EQ(a[4], AlbumRole::Head);
+}
+
+TEST(Album, ThreeStayApart)
+{
+    const std::vector<MessageRow> rows(3, photo("A"));
+    for (AlbumRole r : albumRoles(rows, 4))
+        EXPECT_EQ(r, AlbumRole::None);
+}
+
+TEST(Album, BrokenByAnotherSender)
+{
+    std::vector<MessageRow> rows(2, photo("A", false, "a@s.whatsapp.net"));
+    rows.push_back(photo("A", false, "b@s.whatsapp.net"));
+    rows.push_back(photo("A", false, "a@s.whatsapp.net"));
+    rows.push_back(photo("A", false, "a@s.whatsapp.net"));
+    for (AlbumRole r : albumRoles(rows, 4))
+        EXPECT_EQ(r, AlbumRole::None);
+    rows.assign(4, photo("A"));
+    rows.push_back(photo("B"));
+    const std::vector<AlbumRole> a = albumRoles(rows, 4);
+    EXPECT_EQ(a[3], AlbumRole::Head);
+    EXPECT_EQ(a[4], AlbumRole::None);
+}
+
+TEST(Album, RevokedOrTextLeavesIt)
+{
+    std::vector<MessageRow> rows(4, photo("A"));
+    rows[1].flags = kRevoked;
+    for (AlbumRole r : albumRoles(rows, 4))
+        EXPECT_EQ(r, AlbumRole::None);
+    rows.assign(4, photo("A"));
+    rows[2].type = MsgType::Text;
+    for (AlbumRole r : albumRoles(rows, 4))
+        EXPECT_EQ(r, AlbumRole::None);
+    rows.assign(4, photo("A"));
+    rows[0].type = MsgType::Video;
+    EXPECT_EQ(albumRoles(rows, 4)[3], AlbumRole::Head);
+}
+
+TEST(ShowsTime, LastOfRun)
+{
+    EXPECT_TRUE(showsTime(Grouped::None));
+    EXPECT_TRUE(showsTime(Grouped::Bottom));
+    EXPECT_FALSE(showsTime(Grouped::Top));
+    EXPECT_FALSE(showsTime(Grouped::Middle));
 }
 
 TEST(Emoji, SegmentsZwjAndFlags)

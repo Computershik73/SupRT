@@ -47,6 +47,21 @@ LastSeenStyle lastSeenStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
 enum class MuteEnd { Forever, Today, Tomorrow, Full };
 MuteEnd muteEndStyle(int64_t endMs, int64_t nowMs, int64_t utcOffsetMs);
 
+// The local day of ms: days since 1970-01-01 in the zone (floor), and its
+// calendar date - what the feed's day titles and the media tab group by.
+int64_t localDay(int64_t ms, int64_t utcOffsetMs);
+struct CivilDate
+{
+    int year, month, day;
+};
+CivilDate localDate(int64_t ms, int64_t utcOffsetMs);
+
+// A day's title over its first message (modern Metro M3, the artifact's
+// ".day": "today", "yesterday", "12 november"): the weekday within a week, the
+// date without its year in this year, with it before.
+enum class DayTitleStyle { Today, Yesterday, Weekday, Date, DateYear };
+DayTitleStyle dayTitleStyle(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs);
+
 // ms from nowMs to the next local midnight (a full day when it is midnight):
 // when "today" ends and the list's times must be made again.
 int64_t untilNextLocalDay(int64_t nowMs, int64_t utcOffsetMs);

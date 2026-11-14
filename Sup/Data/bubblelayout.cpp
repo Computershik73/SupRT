@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <string>
 
+#include "Data/chattime.h"
 #include "Data/emoji.h"
 #include "Data/utf.h"
 
@@ -47,8 +48,8 @@ std::vector<Grouped> groupPositions(const std::vector<MessageRow> &rows, bool gr
 
 BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
 {
-    // WhatsApp's 4 and 12 between bubbles, x 0.8.
-    const double joined = 3.2, apart = 9.6;
+    // Modern Metro: the artifact's 3 px within a run and 3 + 6 px after it, x 1.6.
+    const double joined = 4.8, apart = 14.4;
     BubbleLayout l;
     l.outgoing = r.fromMe;
     l.tailBelow = r.fromMe || group;
@@ -66,8 +67,56 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
     }
     l.avatar = group && !r.fromMe && l.tail;
     l.header = group && !r.fromMe && (g == Grouped::None || g == Grouped::Top);
-    l.contentTop = l.header ? 0 : 9.6;
+    l.contentTop = l.header ? 0 : 8;
     return l;
+}
+
+bool showsTime(Grouped g)
+{
+    return g == Grouped::None || g == Grouped::Bottom;
+}
+
+std::vector<bool> dayStarts(const std::vector<MessageRow> &rows, int64_t utcOffsetMs)
+{
+    std::vector<bool> d(rows.size(), false);
+    for (size_t i = 0; i < rows.size(); ++i)
+        d[i] = i == 0 || localDay(rows[i].ts, utcOffsetMs) != localDay(rows[i - 1].ts, utcOffsetMs);
+    return d;
+}
+
+namespace {
+
+bool albumJoins(const MessageRow &a, const MessageRow &b)
+{
+    return a.album == b.album && a.fromMe == b.fromMe && a.senderJid == b.senderJid;
+}
+
+bool albumPiece(const MessageRow &r)
+{
+    return !r.call && !r.album.empty() && !(r.flags & kRevoked) && (r.type == MsgType::Image || r.type == MsgType::Video);
+}
+
+} // namespace
+
+std::vector<AlbumRole> albumRoles(const std::vector<MessageRow> &rows, size_t minCount)
+{
+    std::vector<AlbumRole> a(rows.size(), AlbumRole::None);
+    size_t i = 0;
+    while (i < rows.size())
+    {
+        size_t end = i + 1;
+        if (albumPiece(rows[i]))
+            while (end < rows.size() && albumPiece(rows[end]) && albumJoins(rows[i], rows[end]))
+                ++end;
+        if (end - i >= minCount)
+        {
+            for (size_t k = i; k + 1 < end; ++k)
+                a[k] = AlbumRole::Member;
+            a[end - 1] = AlbumRole::Head;
+        }
+        i = end;
+    }
+    return a;
 }
 
 MessageKind messageKind(const MessageRow &r)

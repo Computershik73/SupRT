@@ -20,7 +20,17 @@
 // as one author, as WhatsApp's own JID did; an incoming message without a
 // known author never joins.
 //
+// Modern Metro M3 (the artifact's chat): its own gaps - 4.8 within a run,
+// 14.4 after one (3 and 3 + 6 px x 1.6), 8 above the content; the time only on
+// a run's last bubble (showsTime); a day's title over its first message
+// (dayStarts - part of that bubble, not a row of the list, so no index moves
+// when a day starts or stops at a neighbour); four or more photos of one album
+// in a row as one mosaic (albumRoles: the newest holds it, the others fold
+// away; fewer stay tiles of their own, as WhatsApp).
+//
 // Plain C++11, no WinRT.
+
+#include <stdint.h>
 
 #include <vector>
 
@@ -46,6 +56,19 @@ struct BubbleLayout
 };
 
 BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group);
+
+// The run's time and ticks show on its last bubble only.
+bool showsTime(Grouped g);
+
+// true for the window's first row and each whose local day differs from the
+// row before it (calls count: they are rows too).
+std::vector<bool> dayStarts(const std::vector<MessageRow> &rows, int64_t utcOffsetMs);
+
+// Album rows (same non-empty album, same side and author, photos and videos
+// not deleted) in a run of at least minCount: the newest is Head (it shows the
+// mosaic), the rest Member (folded away).
+enum class AlbumRole { None, Head, Member };
+std::vector<AlbumRole> albumRoles(const std::vector<MessageRow> &rows, size_t minCount);
 
 // The view inside a bubble (spec UI §6.2, MessageViewPanel.GetViewType 2.16
 // with 2.18's revoked and stickers): by type, "deleted for everyone" first,

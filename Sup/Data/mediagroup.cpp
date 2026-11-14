@@ -2,39 +2,13 @@
 
 #include <map>
 
+#include "Data/chattime.h"
+
 namespace sup { namespace data {
 
 namespace {
 
 const int64_t kDayMs = 24 * 3600 * 1000LL;
-
-struct Civil
-{
-    int year, month, day;
-};
-
-// Days since 1970-01-01 to the calendar date (H. Hinnant's civil_from_days).
-Civil civilFromDays(int64_t z)
-{
-    z += 719468;
-    const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
-    const int64_t doe = z - era * 146097;
-    const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    const int64_t mp = (5 * doy + 2) / 153;
-    Civil c;
-    c.day = static_cast<int>(doy - (153 * mp + 2) / 5 + 1);
-    c.month = static_cast<int>(mp < 10 ? mp + 3 : mp - 9);
-    c.year = static_cast<int>(yoe + era * 400 + (c.month <= 2 ? 1 : 0));
-    return c;
-}
-
-Civil localDate(int64_t ms, int64_t utcOffsetMs)
-{
-    const int64_t local = ms + utcOffsetMs;
-    const int64_t day = local >= 0 ? local / kDayMs : (local - kDayMs + 1) / kDayMs;
-    return civilFromDays(day);
-}
 
 bool sameData(const MediaRow &a, const MediaRow &b)
 {
@@ -47,8 +21,8 @@ bool sameData(const MediaRow &a, const MediaRow &b)
 
 MediaGroupKey mediaGroupKey(int64_t tsMs, int64_t nowMs, int64_t utcOffsetMs)
 {
-    const Civil t = localDate(tsMs, utcOffsetMs);
-    const Civil now = localDate(nowMs, utcOffsetMs);
+    const CivilDate t = localDate(tsMs, utcOffsetMs);
+    const CivilDate now = localDate(nowMs, utcOffsetMs);
     const int64_t span = nowMs - tsMs;
     MediaGroupKey k;
     k.month = t.month;
