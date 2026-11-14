@@ -4,34 +4,43 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- WhatsApp 2.16's EmojiKeyboard in the keyboard's place: the emoji of
-         one category in a grid (its emoji_picker_model.json, in the packaged
-         font), under it the categories' icons - recent first - and delete
-         (Views/EmojiPanel.xaml.h). -->
-    <Grid Background="{ThemeResource PhoneChromeBrush}">
+         one category (its emoji_picker_model.json, in the packaged font), under
+         it the categories' icons - recent first - and delete
+         (Views/EmojiPanel.xaml.h).
+         The emoji are a list of rows, not a grid of cells (2026-11-14: the
+         grid lagged): a row is one container and a line of plain TextBlocks
+         that code makes once and fills as the row comes
+         (EmojiPanel::OnRowChanging), where every cell was a GridViewItem with
+         its presenter - an eighth of the containers, and nothing of a
+         selectable item's. A cell is 48 (2.16's 56 x 0.8 was 44.8); a tap is the
+         row's, the cell told by where it fell. No container transitions: rows
+         of another category slid in each time.
+         The tabs are 54.4 x 51.2 with icons 32 in a strip that scrolls
+         sideways, delete 57.6 wide always at its right: eleven in equal
+         columns were 37 wide on a 415 page, too small to hit. On the layer's
+         chrome, as the attach panel. -->
+    <Grid Background="{ThemeResource WaChromeBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <GridView x:Name="Emoji" IsItemClickEnabled="True" SelectionMode="None" ItemClick="OnEmojiClick"
-                  Padding="4.8,4.8,0,0">
-            <GridView.ItemContainerStyle>
-                <Style TargetType="GridViewItem">
+        <ListView x:Name="Emoji" SelectionMode="None" IsItemClickEnabled="False">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection/>
+            </ListView.ItemContainerTransitions>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
                     <Setter Property="Margin" Value="0"/>
                     <Setter Property="Padding" Value="0"/>
+                    <Setter Property="MinHeight" Value="0"/>
                 </Style>
-            </GridView.ItemContainerStyle>
-            <GridView.ItemTemplate>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding}" FontFamily="{StaticResource WaEmojiFontFamily}" FontSize="28.8"
-                               Width="44.8" Height="44.8" TextAlignment="Center" Padding="0,4.8,0,0"/>
+                    <StackPanel Orientation="Horizontal" Height="48" Background="Transparent" Tapped="OnRowTapped"/>
                 </DataTemplate>
-            </GridView.ItemTemplate>
-            <GridView.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <ItemsWrapGrid Orientation="Horizontal"/>
-                </ItemsPanelTemplate>
-            </GridView.ItemsPanel>
-        </GridView>
+            </ListView.ItemTemplate>
+        </ListView>
         <!-- The stickers' tab (2.18's StickerPicker in this keyboard): 76.8 squares. -->
         <GridView x:Name="Stickers" IsItemClickEnabled="True" SelectionMode="None" ItemClick="OnStickerClick"
                   Padding="4.8,4.8,0,0" Visibility="Collapsed">
@@ -41,6 +50,20 @@
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
         </GridView>
-        <Grid x:Name="Tabs" Grid.Row="1" Height="44.8"/>
+        <Grid Grid.Row="1" Height="51.2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="57.6"/>
+            </Grid.ColumnDefinitions>
+            <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" ZoomMode="Disabled">
+                <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+            </ScrollViewer>
+            <Button x:Name="DeleteButton" Grid.Column="1" Style="{StaticResource WaBareButtonStyle}"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsTabStop="False" Click="OnDelete">
+                <BitmapIcon UriSource="ms-appx:///Assets/Wa/emoji-delete.png" Width="32" Height="32"
+                            Foreground="{ThemeResource PhoneForegroundBrush}"/>
+            </Button>
+        </Grid>
     </Grid>
 </UserControl>

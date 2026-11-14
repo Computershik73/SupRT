@@ -147,7 +147,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowP
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0), _barClosed(0),
+	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0),
 	  _downShown(false), _activity(false), _groupOnline(0),
 	  _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
@@ -434,32 +434,6 @@ void ChatPage::Attach()
 			}
 		}
 	});
-	// The bar opened by its dots grows over the page's bottom: the page ends on it.
-	auto bar = safe_cast<CommandBar^>(BottomAppBar);
-	auto fit = ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (ChatPage^ self = weak.Resolve<ChatPage>())
-		{
-			self->FitBottom(true);
-		}
-	});
-	_barOpenedToken = bar->Opened += fit;
-	_barClosedToken = bar->Closed += fit;
-	_barSizedToken = bar->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
-	{
-		if (ChatPage^ self = weak.Resolve<ChatPage>())
-		{
-			self->FitBottom(true);
-		}
-	});
-	_boundsToken = ApplicationView::GetForCurrentView()->VisibleBoundsChanged +=
-		ref new TypedEventHandler<ApplicationView^, Object^>([weak](ApplicationView^, Object^)
-	{
-		if (ChatPage^ self = weak.Resolve<ChatPage>())
-		{
-			self->FitBottom(true);
-		}
-	});
 	ShowHeader();
 	ShowBar();
 	Sup::Views::NameFlight::Arrive(ChatTitle, ChatAvatarBox);
@@ -481,11 +455,6 @@ void ChatPage::Detach()
 	auto pane = Windows::UI::ViewManagement::InputPane::GetForCurrentView();
 	pane->Showing -= _showingToken;
 	pane->Hiding -= _hidingToken;
-	auto bar = safe_cast<CommandBar^>(BottomAppBar);
-	bar->Opened -= _barOpenedToken;
-	bar->Closed -= _barClosedToken;
-	bar->SizeChanged -= _barSizedToken;
-	ApplicationView::GetForCurrentView()->VisibleBoundsChanged -= _boundsToken;
 	OnKeyboard(false, Rect());
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
 	SetSelecting(false);
@@ -1642,33 +1611,11 @@ void ChatPage::OnKeyboard(bool shown, Rect occluded)
 
 void ChatPage::FitBottom(bool slide)
 {
-	// The app bar opened by its dots takes more of the window's bottom than the
-	// room the page keeps for it closed (Controls/BarRoom); the input line lay
-	// under it. How much: the visible bounds, if the phone moves them for it
-	// (the author's W10M one did not, 2026-11-14), else what the bar itself
-	// grew by since it was lowest - XAML's own height of it, the only other
-	// measure there is.
-	double bar = 0;
-	auto commands = dynamic_cast<CommandBar^>(BottomAppBar);
-	if (commands != nullptr)
-	{
-		const double height = commands->ActualHeight;
-		if (height > 0 && (_barClosed == 0 || height < _barClosed))
-		{
-			_barClosed = height;
-		}
-		if (_barClosed > 0)
-		{
-			bar = height - _barClosed;
-		}
-		if (commands->IsOpen)
-		{
-			const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
-			bar = (std::max)(bar, (window.Y + window.Height) - (visible.Y + visible.Height) - Controls::BarRoom::Of(this));
-		}
-		bar = (std::max)(0.0, bar);
-	}
-	const double room = (std::max)(_keyboardRoom, bar);
+	// The keyboard's room alone. The app bar opened by its dots still lies over
+	// the input line: the phone (W10M) moves neither the visible bounds nor
+	// XAML's height of the bar for it, so there is nothing to follow (tried
+	// twice, 2026-11-14).
+	const double room = _keyboardRoom;
 	const double was = LayoutRoot->Margin.Bottom;
 	if (was == room)
 	{

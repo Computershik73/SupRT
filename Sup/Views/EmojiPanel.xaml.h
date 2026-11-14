@@ -7,6 +7,10 @@
 // Windows.Data.Json), shared by every panel. "Recent" is first, as there:
 // the last 32 picked, newest first, kept in Settings.
 //
+// The emoji are rows of a list (EmojiPanel.xaml says why): one item a row,
+// filled by its index as it comes into sight, in two phases - the row at
+// once, its glyphs when the list has time; a tap is the row's.
+//
 // A cell shows the emoji through Data/emoji's emojiFontText (the keycaps live
 // at private codes in the packaged font); what is picked is the emoji itself.
 // Delete takes the whole character before the caret (Data/emoji's
@@ -47,7 +51,10 @@ namespace Sup
 
 		private:
 			void ShowCategory(int index);  // 0: recent, 1..8: WhatsApp's, 9: stickers
-			void OnEmojiClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
+			void OnRowChanging(Windows::UI::Xaml::Controls::ListViewBase^ sender,
+				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
+			void OnRowTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void OnDelete(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void RememberRecent(const std::wstring &emoji);
 			void ShowStickers();
 			void OnStickerClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
@@ -55,6 +62,9 @@ namespace Sup
 			std::vector<Windows::UI::Xaml::Controls::BitmapIcon^> _icons;
 			std::vector<std::wstring> _shown;  // the category on screen: what each cell picks
 			int _category;
+			int _columns;  // cells in a row, by the page's width
+			Windows::Foundation::TypedEventHandler<Windows::UI::Xaml::Controls::ListViewBase^,
+				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^>^ _rowHandler;
 			std::vector<std::string> _stickers;  // the stickers tab's WebP files, as its items
 		};
 	}

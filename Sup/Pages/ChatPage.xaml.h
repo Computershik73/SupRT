@@ -38,9 +38,8 @@
 // of the page before the keyboard was ever seen. The panels come up from
 // under the page's bottom and Back sends them back there
 // (ChatInputPanel::ShowAttach); where the keyboard takes or leaves their room
-// they change places with it at once. The app bar opened by its dots lifts
-// the page as the keyboard does (FitBottom: the input line stays on the bar,
-// which lay over it). Send: SendText with the
+// they change places with it at once; the keyboard itself carries the input
+// line and the list to their place in sight (FitBottom). Send: SendText with the
 // reply's message, the box emptied, the list to its newest. The box's text
 // is kept per chat in memory while the app lives (no drafts in sup.db).
 // The chat's own search (the bar's fourth button, modern Metro §6.3): a field
@@ -123,9 +122,8 @@ namespace Sup
 			// not where the keyboard follows it.
 			void SetAttach(bool on, bool slide = true);  // off closes the emoji keyboard too
 			void SetEmoji(bool on, bool slide = true);
-			// The page ends over the keyboard, or over the open app bar; slide: the
-			// input line and the list go there in sight (not where a panel and
-			// the keyboard change places).
+			// The page ends over the keyboard; slide: the input line and the list
+			// go there in sight (not where a panel and the keyboard change places).
 			void FitBottom(bool slide);
 			void OnSearchSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
@@ -149,14 +147,9 @@ namespace Sup
 			bool _readOnly;
 			double _keyboard;                // the keyboard's last height; 0: not seen yet
 			double _keyboardRoom;            // the page's bottom room for it now; 0: it is down
-			double _barClosed;               // the app bar's own height closed, as XAML has it; 0: not seen
-			Windows::Foundation::EventRegistrationToken _barSizedToken;
 			bool _downShown;                 // the "down" button is up (or coming)
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _downBoard;
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _searchBoard;
-			Windows::Foundation::EventRegistrationToken _barOpenedToken;
-			Windows::Foundation::EventRegistrationToken _barClosedToken;
-			Windows::Foundation::EventRegistrationToken _boundsToken;
 			std::map<std::wstring, std::wstring> _drafts;  // jid -> the box's text
 			Windows::UI::Xaml::Controls::AppBarButton^ _send;
 			Windows::UI::Xaml::Controls::AppBarButton^ _attach;

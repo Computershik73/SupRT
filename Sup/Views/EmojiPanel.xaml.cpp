@@ -8,6 +8,7 @@
 #include "Services\AppHost.h"
 #include "Services\StickerCache.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Controls\Motion.h"
 #include "Data\queries.h"
 
 #include <algorithm>
@@ -42,6 +43,8 @@ namespace
 	const int kCategories = sizeof(kIcons) / sizeof(kIcons[0]);  // recent, WhatsApp's eight, stickers
 	const int kStickers = kCategories - 1;
 	const int kStickerCount = 60;
+	const double kCell = 48;       // an emoji's square
+	const double kTabWidth = 54.4; // a category's button, 51.2 high (EmojiPanel.xaml)
 
 	void Load(std::function<void()> done)
 	{
@@ -127,50 +130,35 @@ namespace
 }
 
 EmojiPanel::EmojiPanel()
-	: _category(-1)
+	: _category(-1), _columns(1)
 {
 	InitializeComponent();
 	WeakReference weak(this);
-	// The categories' icons and delete, in equal columns.
-	for (int i = 0; i <= kCategories; ++i)
+	_rowHandler = ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &EmojiPanel::OnRowChanging);
+	Emoji->ContainerContentChanging += _rowHandler;
+	// The categories' icons, in a strip that scrolls sideways.
+	for (int i = 0; i < kCategories; ++i)
 	{
-		auto column = ref new ColumnDefinition();
-		column->Width = GridLength(1, GridUnitType::Star);
-		Tabs->ColumnDefinitions->Append(column);
 		auto icon = ref new BitmapIcon();
-		icon->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Wa/") +
-			ref new String(i < kCategories ? kIcons[i] : L"emoji-delete.png"));
-		icon->Width = 28.8;
-		icon->Height = 28.8;
+		icon->UriSource = ref new Uri(ref new String(L"ms-appx:///Assets/Wa/") + ref new String(kIcons[i]));
+		icon->Width = 32;
+		icon->Height = 32;
 		auto button = ref new Button();
 		button->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaBareButtonStyle"));
-		button->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
+		button->Width = kTabWidth;
 		button->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Stretch;
+		button->IsTabStop = false;  // the keyboard's focus is the page's
 		button->Content = icon;
-		Grid::SetColumn(button, i);
 		const int index = i;
 		button->Click += ref new RoutedEventHandler([weak, index](Object^, RoutedEventArgs^)
 		{
-			EmojiPanel^ self = weak.Resolve<EmojiPanel>();
-			if (self == nullptr)
+			if (EmojiPanel^ self = weak.Resolve<EmojiPanel>())
 			{
-				return;
+				self->ShowCategory(index);
 			}
-			if (index == kCategories)
-			{
-				if (self->Deleted)
-				{
-					self->Deleted();
-				}
-				return;
-			}
-			self->ShowCategory(index);
 		});
 		Tabs->Children->Append(button);
-		if (i < kCategories)
-		{
-			_icons.push_back(icon);
-		}
+		_icons.push_back(icon);
 	}
 	Load([weak]()
 	{
@@ -180,6 +168,16 @@ EmojiPanel::EmojiPanel()
 			self->ShowCategory(Recent().empty() ? 1 : 0);
 		}
 	});
+}
+
+void EmojiPanel::OnDelete(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (Deleted)
+	{
+		Deleted();
+	}
 }
 
 void EmojiPanel::ShowCategory(int index)
@@ -202,28 +200,83 @@ void EmojiPanel::ShowCategory(int index)
 	}
 	_shown = index == 0 ? Recent()
 		: static_cast<size_t>(index - 1) < g_categories->size() ? (*g_categories)[index - 1] : std::vector<std::wstring>();
-	auto cells = ref new Vector<String^>();
-	for (size_t i = 0; i < _shown.size(); ++i)
+	// As many cells as the page's width takes, the rows in its middle. The
+	// panel is as wide as the page (its own width is none before its first layout).
+	const double width = ActualWidth > 0 ? ActualWidth : Window::Current->Bounds.Width;
+	_columns = (std::max)(1, static_cast<int>(width / kCell));
+	Emoji->Padding = Thickness((width - _columns * kCell) / 2, 4.8, 0, 0);
+	// One item a row; what it shows is told by its index (OnRowChanging).
+	auto rows = ref new Vector<Object^>();
+	for (size_t i = 0; i < _shown.size(); i += _columns)
 	{
-		cells->Append(ref new String(sup::data::emojiFontText(_shown[i]).c_str()));
+		rows->Append(static_cast<int>(i / _columns));
 	}
-	Emoji->ItemsSource = cells;
-	for (size_t i = 0; i < _icons.size(); ++i)
-	{
-		_icons[i]->Foreground = Resource(static_cast<int>(i) == index ? L"PhoneAccentBrush" : L"PhoneForegroundBrush");
-	}
+	Emoji->ItemsSource = rows;
 }
 
-void EmojiPanel::OnEmojiClick(Object^ sender, ItemClickEventArgs^ e)
+// A row comes into sight (or its container is used again): its cells are made
+// once and emptied now; their emoji are set in the next phase - a colour glyph
+// is the cost here, and rows that only fly past in a flick never draw theirs.
+void EmojiPanel::OnRowChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
 {
 	(void) sender;
-	auto cells = dynamic_cast<Windows::Foundation::Collections::IVector<String^>^>(Emoji->ItemsSource);
-	String^ cell = dynamic_cast<String^>(e->ClickedItem);
-	unsigned index = 0;
-	if (cells == nullptr || cell == nullptr || !cells->IndexOf(cell, &index) || index >= _shown.size())
+	auto row = dynamic_cast<StackPanel^>(args->ItemContainer->ContentTemplateRoot);
+	if (row == nullptr || args->InRecycleQueue)
 	{
 		return;
 	}
+	const unsigned first = static_cast<unsigned>(args->ItemIndex) * _columns;
+	if (args->Phase == 0)
+	{
+		while (row->Children->Size < static_cast<unsigned>(_columns))
+		{
+			auto cell = ref new TextBlock();
+			cell->FontFamily = safe_cast<Windows::UI::Xaml::Media::FontFamily^>(Application::Current->Resources->Lookup(L"WaEmojiFontFamily"));
+			cell->FontSize = 28.8;
+			cell->Width = kCell;
+			cell->Height = kCell;
+			cell->TextAlignment = TextAlignment::Center;
+			cell->Padding = Thickness(0, 6.4, 0, 0);
+			cell->IsHitTestVisible = false;  // the row takes the tap
+			row->Children->Append(cell);
+		}
+		for (unsigned i = 0; i < row->Children->Size; ++i)
+		{
+			safe_cast<TextBlock^>(row->Children->GetAt(i))->Text = L"";
+		}
+		row->Tag = args->ItemIndex;  // which row: OnRowTapped
+		args->Handled = true;
+		args->RegisterUpdateCallback(_rowHandler);
+		return;
+	}
+	for (unsigned i = 0; i < row->Children->Size && first + i < _shown.size(); ++i)
+	{
+		safe_cast<TextBlock^>(row->Children->GetAt(i))->Text = ref new String(sup::data::emojiFontText(_shown[first + i]).c_str());
+	}
+}
+
+void EmojiPanel::OnRowTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+{
+	auto row = safe_cast<StackPanel^>(sender);
+	auto number = dynamic_cast<Platform::IBox<int>^>(row->Tag);
+	const int column = static_cast<int>(e->GetPosition(row).X / kCell);
+	if (number == nullptr || column < 0 || column >= _columns)
+	{
+		return;
+	}
+	const size_t index = static_cast<size_t>(number->Value) * _columns + column;
+	if (index >= _shown.size() || static_cast<unsigned>(column) >= row->Children->Size)
+	{
+		return;
+	}
+	// The cell answers the touch: dimmed, and back.
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Sup::Controls::Motion::AddFade(board, row->Children->GetAt(column), 0.4, 1, 0, 0.2);
+	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+	{
+		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
+	});
+	board->Begin();
 	const std::wstring emoji = _shown[index];
 	RememberRecent(emoji);
 	if (Picked)
