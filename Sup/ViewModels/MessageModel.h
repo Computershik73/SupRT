@@ -61,6 +61,8 @@ namespace Sup
 			void SetForeground(bool on);
 			// The list's far end was reached: an older page, or the phone asked.
 			void LoadOlder();
+			// Nothing older is stored: LoadOlder would ask the phone.
+			bool AtStart() const { return _window.atStart(); }
 			// A message brought into the window (a quote's tap, the chat's search,
 			// ShowMessage): at once when it is there, else everything from it down
 			// to the window in one read (Data/queries readMessagesDownTo), at most
@@ -92,6 +94,8 @@ namespace Sup
 			void Download(MessageItem^ item);
 
 		private:
+			static const int kFirstRows;  // the first read, and an older page (MessageModel.cpp says why)
+			static const int kOlderRows;
 			MessageModel(const MessageModel &);
 			MessageModel &operator=(const MessageModel &);
 

@@ -170,7 +170,7 @@ void MessageModel::LoadOlder()
 	{
 		MessagesResult r;
 		std::string error;
-		if (!readMessages(db, jid, ts, id, MessageWindow::kPage, &r, &error))
+		if (!readMessages(db, jid, ts, id, kOlderRows, &r, &error))
 		{
 			OutputDebugStringA(("MessageModel: " + error + "\n").c_str());
 			return std::function<void()>();
@@ -289,6 +289,14 @@ void MessageModel::Download(MessageItem^ item)
 	_client.DownloadMedia(item->Id());
 }
 
+// The list makes every row it is given (no virtualizing panel,
+// Views/MessageListView.xaml), and a row is some milliseconds of the UI thread:
+// Sup's 50 at once were a pause before the chat showed. So the first read is
+// what fills a screen and a half, and the list asks for older ones in small
+// pages as soon as it has drawn (MessageListView::LoadOlderIfNear).
+const int MessageModel::kFirstRows = 24;
+const int MessageModel::kOlderRows = 25;
+
 void MessageModel::LoadLatest()
 {
 	SetLoading(true);
@@ -298,7 +306,7 @@ void MessageModel::LoadLatest()
 	{
 		MessagesResult r;
 		std::string error;
-		if (!readMessages(db, jid, -1, -1, MessageWindow::kPage, &r, &error))
+		if (!readMessages(db, jid, -1, -1, kFirstRows, &r, &error))
 		{
 			OutputDebugStringA(("MessageModel: " + error + "\n").c_str());
 			return std::function<void()>();

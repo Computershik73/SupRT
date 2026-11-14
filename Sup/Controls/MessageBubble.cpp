@@ -271,7 +271,12 @@ void MessageBubble::ShowDivider(MessageItem^ item)
 	Grid::SetColumn(_bubble, 0);
 	Grid::SetColumnSpan(_bubble, 5);
 	_bubble->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
-	_bubble->Margin = Thickness(0, 6.4, 0, 6.4);
+	// As far from the bubble over it as the next bubble stands from it: that
+	// one's own gap above is a run's (a call ends a run), 14.4; the unread line
+	// goes through runs, so it keeps a little of its own under it. Under a day's
+	// title, the title's gap.
+	const bool call = item->KindOf() == MessageKind::Call;
+	_bubble->Margin = Thickness(0, item->DayTitle != nullptr ? 4.8 : call ? 14.4 : 9.6, 0, call ? 0 : 4.8);
 	_bubble->MinWidth = 0;
 	_background->Fill = nullptr;
 	_tail->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -511,7 +516,8 @@ void MessageBubble::Show()
 		: Windows::UI::Xaml::HorizontalAlignment::Left;
 	// SupRT: a group's incoming bubbles stand right of their authors' pictures.
 	const bool pictured = item->IsGroup() && !layout.outgoing && !bare;
-	_bubble->Margin = Thickness(pictured ? 38.4 : 0, layout.marginTop, 0, layout.marginBottom);
+	// Under its day's title the title's own gap is the gap (a run's on top of it was a hole).
+	_bubble->Margin = Thickness(pictured ? 38.4 : 0, item->DayTitle != nullptr ? 4.8 : layout.marginTop, 0, layout.marginBottom);
 	ShowAvatar(item, layout.avatar && !bare);
 	// Short messages in a run end level: a word and a word plus a letter are the same bubble.
 	_bubble->MinWidth = bare ? 0 : 128;

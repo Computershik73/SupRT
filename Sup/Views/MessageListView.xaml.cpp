@@ -95,6 +95,12 @@ void MessageListView::Attach()
 				if (MessageListView^ again = weak.Resolve<MessageListView>())
 				{
 					again->ShowDay();
+					// The first, short page is drawn: the next behind it - what is
+					// stored only; the phone is asked when the user scrolls there.
+					if (!AppHost::Current().Messages().AtStart())
+					{
+						again->LoadOlderIfNear();
+					}
 				}
 			}));
 		}
@@ -316,8 +322,14 @@ void MessageListView::OnViewChanged()
 	ShowDay();
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
+	LoadOlderIfNear();
+}
+
+void MessageListView::LoadOlderIfNear()
+{
 	// Two screens from the far end (the top): the next page.
-	if (_scroller->ScrollableHeight > 0 && offset >= _scroller->ScrollableHeight - 2 * _scroller->ViewportHeight)
+	if (_scroller != nullptr && _scroller->ScrollableHeight > 0
+		&& _scroller->VerticalOffset >= _scroller->ScrollableHeight - 2 * _scroller->ViewportHeight)
 	{
 		AppHost::Current().Messages().LoadOlder();
 	}

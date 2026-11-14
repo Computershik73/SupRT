@@ -9,7 +9,9 @@
 //   both, switched by hand. A row is set upright and moved in as its container
 //   comes (ContainerContentChanging) or, should a plain panel not raise that,
 //   as its bubble gets its template (MessageBubble::Made) - whichever is first.
-// - Older messages load at the far end (offset near ScrollableHeight).
+// - Older messages load at the far end (offset near ScrollableHeight) - and
+//   right after a change is drawn, while that end is near: the model's first
+//   page is short, so the chat shows soon (MessageModel kFirstRows).
 // - A hold: the platform's Holding and HoldGesture both listen on the list;
 //   the first to fire gets Held the item and its bubble, the other is
 //   dropped. The probe S1 saw no Holding under the flip, but its emulator
@@ -98,6 +100,7 @@ namespace Sup
 			void ShowLoading();
 			void OnArrived(ViewModels::MessageItem^ item);
 			void ShowDay();
+			void LoadOlderIfNear();
 			void SetFar(bool away, int newBelow);
 
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;
