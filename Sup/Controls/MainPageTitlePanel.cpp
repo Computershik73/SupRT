@@ -97,7 +97,12 @@ void MainPageTitlePanel::ShowStatus(bool animate)
 	_statusPanel->Opacity = on ? 1 : 0;
 	if (!animate)
 	{
-		_statusPanel->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+		// Through the page all the same: what is under the title gets its room.
+		FrameworkElement^ panel = _statusPanel;
+		Change([panel, on]()
+		{
+			panel->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+		});
 		return;
 	}
 	if (on && _statusPanel->Visibility != Windows::UI::Xaml::Visibility::Visible)

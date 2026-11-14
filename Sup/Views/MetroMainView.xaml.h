@@ -79,7 +79,7 @@ namespace Sup
 			void OnLoaded();
 			void Detach();
 			// Runs change (the connection's line taking or giving room) and slides
-			// the pivot from where its headers were to where they are now.
+			// the pivot by the room it took or gave back (the pivot's top margin).
 			void MoveHeaders(std::function<void()> change);
 			void ShowHeaders();
 			void ShowUnread();

@@ -107,6 +107,14 @@ MetroMainView::MetroMainView()
 			change();
 		}
 	};
+	Title->SizeChanged += ref new SizeChangedEventHandler([moved](Object^, SizeChangedEventArgs^ e)
+	{
+		// Whatever moved the line: the pivot's room is its height.
+		if (MetroMainView^ self = moved.Resolve<MetroMainView>())
+		{
+			self->Tabs->Margin = Thickness(0, e->NewSize.Height, 0, 0);
+		}
+	});
 	_people = ref new PeopleList();
 	PeopleHost->Children->Append(_people);
 	WeakReference page(this);
@@ -169,6 +177,7 @@ void MetroMainView::Intro()
 	// Hidden until the splash screen is gone, then turned in: begun now, the
 	// feather played under the splash (seen on the emulator).
 	Tabs->Opacity = 0;
+	Title->Opacity = 0;  // the line turns in with the page
 	Chats->Intro(-1);
 	WeakReference weak(this);
 	Sup::App::WhenSplashGone([weak]()
@@ -186,6 +195,7 @@ void MetroMainView::Intro()
 		std::vector<UIElement^> targets(1, self->Tabs);
 		Sup::Controls::Motion::AddTurnstileIn(board, self->Tabs, 0, self);
 		self->Tabs->Opacity = 1;
+		self->Title->Opacity = 1;
 		Sup::Controls::Motion::BeginTurnstile(board, targets);
 		self->Chats->Intro(0.04);
 	});
@@ -319,19 +329,21 @@ void MetroMainView::Detach()
 
 void MetroMainView::MoveHeaders(std::function<void()> change)
 {
-	// Where the headers stand before and after the change: the pivot drawn
-	// back by the difference, then brought to its place over 350 ms
-	// (ExponentialEase 6 out) - a transform only, off the UI thread.
-	FrameworkElement^ header = Sup::Controls::Motion::TemplatePart(Tabs, L"Header");
-	if (header == nullptr || ActualHeight <= 0)
+	// The line's room is the pivot's top margin - the line's own height, 0
+	// when it is out of the layout - and the pivot is drawn back by what the
+	// margin moved, then brought to its place over 350 ms (ExponentialEase 6
+	// out): a transform only, off the UI thread. Not the headers' measured
+	// place: the pivot's title row kept its height after its content went.
+	if (ActualHeight <= 0)
 	{
-		change();
+		change();  // not on screen yet (the first layout): Title's SizeChanged gives the room
 		return;
 	}
-	const double before = header->TransformToVisual(Tabs)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
+	const double before = Tabs->Margin.Top;
 	change();
-	Tabs->UpdateLayout();
-	const double after = header->TransformToVisual(Tabs)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
+	Title->UpdateLayout();
+	const double after = Title->ActualHeight;
+	Tabs->Margin = Thickness(0, after, 0, 0);
 	if (before == after)
 	{
 		return;

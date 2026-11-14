@@ -6,21 +6,23 @@
     xmlns:v="using:Sup.Views">
 
     <!-- The Metro main page (spec UI §5.2, modern Metro §6.1): the system
-         pivot as it is, the connection's line alone as the title, shown only
-         while it says something (MainPageTitlePanel without "SUP"; the pivot
-         slides by the room it takes or gives back, TabsShift), the headers in
+         pivot as it is, no title; over it, where the pivot's title would
+         stand (the phone's PivotPortraitThemePadding 19,38 - the 38 is the
+         status bar's room), the connection's line alone, shown only while it
+         says something (MainPageTitlePanel without "SUP"). The room for it is
+         the pivot's top margin, set by MetroMainView::MoveHeaders, and the
+         pivot slides by it (TabsShift): as the pivot's own title it left the
+         headers low after it went (the phone, 2026-11-14). The headers in
          lower case at 32 with their
          counts (WaTabHeaderTemplate): chats / calls / statuses / people. The
          chats, calls and statuses items have no margin (their rows and
          tiles set their own), people 24 -> 19.2 in; its content is its own
          view (PeopleHost). -->
+    <Grid>
     <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaTabHeaderTemplate}">
         <Pivot.RenderTransform>
             <TranslateTransform x:Name="TabsShift"/>
         </Pivot.RenderTransform>
-        <Pivot.Title>
-            <c:MainPageTitlePanel x:Name="Title"/>
-        </Pivot.Title>
         <PivotItem x:Name="ChatsItem" Margin="0">
             <v:ChatListPanel x:Name="Chats">
                 <v:ChatListPanel.RenderTransform>
@@ -38,4 +40,6 @@
             <Grid x:Name="PeopleHost"/>
         </PivotItem>
     </Pivot>
+    <c:MainPageTitlePanel x:Name="Title" Margin="19,38,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+    </Grid>
 </UserControl>
