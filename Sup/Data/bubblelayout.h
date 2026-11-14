@@ -70,6 +70,12 @@ std::vector<bool> dayStarts(const std::vector<MessageRow> &rows, int64_t utcOffs
 enum class AlbumRole { None, Head, Member };
 std::vector<AlbumRole> albumRoles(const std::vector<MessageRow> &rows, size_t minCount);
 
+// The folded members' places go to their holder: it starts its run where the
+// album's first photo did and ends it where it does itself, and it opens the
+// day when any of them did (else an incoming album lost its tail, a group's
+// its author, an album opening a day its title).
+void foldAlbumPlaces(const std::vector<AlbumRole> &roles, std::vector<Grouped> *grouped, std::vector<bool> *days);
+
 // The view inside a bubble (spec UI §6.2, MessageViewPanel.GetViewType 2.16
 // with 2.18's revoked and stickers): by type, "deleted for everyone" first,
 // and a text of one to three emoji alone is LargeEmoji (Data/emoji). Divider

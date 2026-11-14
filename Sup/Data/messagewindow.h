@@ -5,7 +5,8 @@
 // time from the list's far end, changes by seq; when nothing older is
 // stored, the phone is asked (FetchHistory, at most every 10 s) and what it
 // sends lands on top as a change. Only new messages bound it: past 500, the
-// oldest fall out (and "at start" is no longer true).
+// oldest fall out (and "at start" is no longer true) - not while the list is
+// away from its bottom (holdOldest, modern Metro M3).
 //
 // Sup emitted Qt signals; here each apply* returns the operations it made, in
 // the window's own order (oldest first, as Sup's, so a diff with MeeGo stays
@@ -54,6 +55,12 @@ public:
     bool applyOlder(const MessagesResult &r, std::vector<WindowOp> *ops);
     bool applyChanged(const MessagesResult &r, std::vector<WindowOp> *ops);
 
+    // Modern Metro M3: while the list is away from its bottom (a quote or a
+    // search read far back), new messages do not push the oldest out - the
+    // one being read stayed there; the bound comes back with the next change
+    // after the list is at its bottom again.
+    void holdOldest(bool on) { _holdOldest = on; }
+
     // What the list's far end should do now: read the next page, ask the
     // phone for older ones (and remember when), or nothing.
     enum class Older { Query, AskPhone, Nothing };
@@ -66,6 +73,7 @@ private:
     int64_t _chatId;
     int64_t _phoneAskedAt;          // ms, the last AskPhone
     bool _atStart;
+    bool _holdOldest;
 };
 
 }} // namespace sup::data

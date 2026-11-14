@@ -21,7 +21,7 @@ WindowOp op(WindowOp::Kind kind, int index, int count)
 
 } // namespace
 
-MessageWindow::MessageWindow() : _seq(0), _epoch(-1), _chatId(0), _phoneAskedAt(-kPhoneAskEveryMs), _atStart(false)
+MessageWindow::MessageWindow() : _seq(0), _epoch(-1), _chatId(0), _phoneAskedAt(-kPhoneAskEveryMs), _atStart(false), _holdOldest(false)
 {
 }
 
@@ -91,7 +91,7 @@ bool MessageWindow::applyChanged(const MessagesResult &r, std::vector<WindowOp> 
         ops->push_back(op(WindowOp::Insert, pos, 1));
     }
     // Keep the window bounded: new messages push the oldest out.
-    if (static_cast<int>(_rows.size()) > kMaxRows)
+    if (static_cast<int>(_rows.size()) > kMaxRows && !_holdOldest)
     {
         const int drop = static_cast<int>(_rows.size()) - kMaxRows;
         _rows.erase(_rows.begin(), _rows.begin() + drop);

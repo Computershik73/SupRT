@@ -189,6 +189,11 @@ void MessageModel::LoadOlder()
 	}, [self]() { self->SetLoading(false); });
 }
 
+void MessageModel::SetAtBottom(bool on)
+{
+	_window.holdOldest(!on);
+}
+
 void MessageModel::RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done)
 {
 	if (MessageItem^ item = Find(msgId))
@@ -403,8 +408,10 @@ void MessageModel::ApplyLatest(const MessagesResult &r)
 	std::vector<WindowOp> ops;
 	_window.applyLatest(r, &ops);
 	_group = r.kind == ChatKind::Group;
-	const std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
-	const std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
+	std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
+	foldAlbumPlaces(roles, &grouped, &days);
 	_byWindow.clear();
 	_byWindow.reserve(_window.rows().size());
 	for (size_t i = 0; i < _window.rows().size(); ++i)
@@ -413,7 +420,7 @@ void MessageModel::ApplyLatest(const MessagesResult &r)
 		item->Fill(_window.rows()[i], grouped[i], days[i], _group);
 		_byWindow.push_back(item);
 	}
-	PlaceAlbums();
+	PlaceAlbums(roles);
 	_divider = nullptr;
 	_dividerBelow = 0;
 	// One Reset, newest first.
@@ -566,8 +573,10 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 		}
 	}
 	// Fill what is new or changed, regroup the rest (a neighbour came or went).
-	const std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
-	const std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
+	std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
+	foldAlbumPlaces(roles, &grouped, &days);
 	for (size_t i = 0; i < _byWindow.size() && i < _window.rows().size(); ++i)
 	{
 		MessageItem^ item = _byWindow[i];
@@ -580,13 +589,12 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 			item->SetPlace(grouped[i], days[i]);
 		}
 	}
-	PlaceAlbums();
+	PlaceAlbums(roles);
 }
 
-void MessageModel::PlaceAlbums()
+void MessageModel::PlaceAlbums(const std::vector<AlbumRole> &roles)
 {
 	// Albums of four and more as one mosaic on their newest (spec M §6.3).
-	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
 	std::vector<MessageItem^> album;
 	for (size_t i = 0; i < _byWindow.size() && i < roles.size(); ++i)
 	{

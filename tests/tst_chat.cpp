@@ -104,6 +104,27 @@ TEST(MessageWindow, ChangedAppendsAndTrims)
     EXPECT_FALSE(w.atStart());
 }
 
+// Modern Metro M3: away from the bottom (a quote or a search read far back)
+// the oldest are kept; the bound comes back with the next change at the bottom.
+TEST(MessageWindow, HeldOldestAreNotTrimmed)
+{
+    MessageWindow w;
+    std::vector<WindowOp> ops;
+    w.applyLatest(result(1, 500, true), &ops);
+    w.holdOldest(true);
+    ops.clear();
+    EXPECT_TRUE(w.applyChanged(result(501, 2), &ops));
+    ASSERT_EQ(ops.size(), 2u);
+    EXPECT_EQ(w.rows().size(), 502u);
+    EXPECT_TRUE(w.atStart());
+    w.holdOldest(false);
+    ops.clear();
+    EXPECT_TRUE(w.applyChanged(result(503, 1), &ops));
+    ASSERT_EQ(ops.size(), 2u);
+    EXPECT_TRUE(same(ops[1], WindowOp::Remove, 0, 3));
+    EXPECT_EQ(w.rows().size(), 500u);
+}
+
 TEST(MessageWindow, ChangedUpdatesInPlace)
 {
     MessageWindow w;
@@ -464,6 +485,30 @@ TEST(Album, RevokedOrTextLeavesIt)
     rows.assign(4, photo("A"));
     rows[0].type = MsgType::Video;
     EXPECT_EQ(albumRoles(rows, 4)[3], AlbumRole::Head);
+}
+
+// The folded members of an album leave its holder the run's start and the
+// day's title they had (the reviewer's finding: an incoming album lost its
+// tail, a group's its author, an album opening a day its "today").
+TEST(Album, HolderTakesTheRunsStartAndTheDay)
+{
+    std::vector<MessageRow> rows;
+    rows.push_back(row(1, 1000, true));  // ours, then their album of four
+    for (int i = 0; i < 4; ++i)
+        rows.push_back(photo("A"));
+    std::vector<Grouped> g = groupPositions(rows, false);
+    std::vector<bool> days(rows.size(), false);
+    days[1] = true;  // the album's first photo opens a day
+    foldAlbumPlaces(albumRoles(rows, 4), &g, &days);
+    EXPECT_EQ(g[4], Grouped::None);  // alone: it starts and ends its run
+    EXPECT_TRUE(days[4]);
+    // Followed by one more of theirs: the holder starts a run, not ends it.
+    rows.push_back(photo(""));
+    g = groupPositions(rows, false);
+    days.assign(rows.size(), false);
+    foldAlbumPlaces(albumRoles(rows, 4), &g, &days);
+    EXPECT_EQ(g[4], Grouped::Top);
+    EXPECT_FALSE(days[4]);
 }
 
 TEST(ShowsTime, LastOfRun)

@@ -256,6 +256,7 @@ void MessageListView::OnViewChanged()
 	}
 	const double offset = _scroller->VerticalOffset;
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
+	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
 	panel->ItemsUpdatingScrollMode = offset <= kAtBottom ? ItemsUpdatingScrollMode::KeepScrollOffset
 		: ItemsUpdatingScrollMode::KeepItemsInView;
 	// Two screens from the far end (the top): the next page.
@@ -306,7 +307,13 @@ void MessageListView::ShowLoading()
 void MessageListView::ScrollToBottom()
 {
 	SetFar(false, 0);
-	if (List->Items->Size > 0)
+	// Offset 0 is the bottom, "typing..." included: ScrollIntoView of the newest
+	// message stopped at the list's header, off the bottom by the header's height.
+	if (_scroller != nullptr)
+	{
+		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, true);
+	}
+	else if (List->Items->Size > 0)
 	{
 		List->ScrollIntoView(List->Items->GetAt(0), ScrollIntoViewAlignment::Leading);
 	}

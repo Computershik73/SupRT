@@ -98,6 +98,28 @@ bool albumPiece(const MessageRow &r)
 
 } // namespace
 
+void foldAlbumPlaces(const std::vector<AlbumRole> &roles, std::vector<Grouped> *grouped, std::vector<bool> *days)
+{
+    size_t first = 0;
+    for (size_t i = 0; i < roles.size() && i < grouped->size() && i < days->size(); ++i)
+    {
+        if (roles[i] == AlbumRole::None)
+            continue;
+        if (i == 0 || roles[i - 1] == AlbumRole::None || roles[i - 1] == AlbumRole::Head)
+            first = i;  // an album begins here
+        if (roles[i] != AlbumRole::Head)
+            continue;
+        const Grouped start = (*grouped)[first];
+        const bool starts = start == Grouped::None || start == Grouped::Top;
+        const bool ends = (*grouped)[i] == Grouped::None || (*grouped)[i] == Grouped::Bottom;
+        (*grouped)[i] = starts ? (ends ? Grouped::None : Grouped::Top) : (ends ? Grouped::Bottom : Grouped::Middle);
+        bool day = false;
+        for (size_t k = first; k <= i; ++k)
+            day = day || (*days)[k];
+        (*days)[i] = day;
+    }
+}
+
 std::vector<AlbumRole> albumRoles(const std::vector<MessageRow> &rows, size_t minCount)
 {
     std::vector<AlbumRole> a(rows.size(), AlbumRole::None);

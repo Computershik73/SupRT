@@ -66,6 +66,10 @@ namespace Sup
 			// to the window in one read (Data/queries readMessagesDownTo), at most
 			// kRevealMost; done(nullptr) when it is not of this chat or farther.
 			static const int kRevealMost = 1500;
+			// The list is at its bottom (or not): only then do new messages push
+			// the oldest out of the window (MessageWindow::holdOldest) - else a
+			// message read far back vanished from under the reader.
+			void SetAtBottom(bool on);
 			void RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done);
 
 			// MessageItem^, newest first.
@@ -102,7 +106,7 @@ namespace Sup
 			void SetLoading(bool on);
 			void Notify();
 			void ArmDayTimer();
-			void PlaceAlbums();
+			void PlaceAlbums(const std::vector<sup::data::AlbumRole> &roles);
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;
