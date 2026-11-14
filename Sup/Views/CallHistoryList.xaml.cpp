@@ -28,7 +28,7 @@ DataTemplate^ CallRowTemplateSelector::SelectTemplateCore(Object^ item, Dependen
 }
 
 CallHistoryList::CallHistoryList()
-	: _subscription(0), _rolling(false)
+	: _subscription(0), _rolling(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().CallLog().Items();
@@ -72,41 +72,40 @@ void CallHistoryList::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 {
 	(void) sender;
 	auto group = dynamic_cast<ViewModels::CallLogItem^>(e->ClickedItem);
-	if (group == nullptr || _rolling)
+	if (group == nullptr || _rolling > 0)
 	{
 		return;
 	}
 	ViewModels::CallLogModel &log = AppHost::Current().CallLog();
-	if (log.IsOpen(group))
+	// The panel open now rolls up and only then goes out (the rows follow it
+	// up); another group's opens at the same time, unrolling under its row.
+	ViewModels::CallGroupPanel^ old = log.OpenPanel();
+	const bool again = log.IsOpen(group);
+	if (!again)
 	{
-		// Rolled up first, taken out after: the rows follow it up.
-		FrameworkElement^ panel = PanelElement(nullptr);
-		if (panel == nullptr)
+		ViewModels::CallGroupPanel^ panel = log.Open(group);
+		List->UpdateLayout();  // the panel's container, to measure it
+		if (FrameworkElement^ element = PanelElement(panel))
 		{
-			log.Close();
-			return;
+			Roll(element, true, []() {});
 		}
-		Roll(panel, false, []() { AppHost::Current().CallLog().Close(); });
-		return;
 	}
-	ViewModels::CallGroupPanel^ panel = log.Open(group);
-	List->UpdateLayout();  // the panel's container, to measure it
-	if (FrameworkElement^ element = PanelElement(panel))
+	if (old != nullptr)
 	{
-		Roll(element, true, []() {});
+		FrameworkElement^ element = PanelElement(old);
+		if (element == nullptr)
+		{
+			log.Remove(old);  // not on screen: nothing to see go
+		}
+		else
+		{
+			Roll(element, false, [old]() { AppHost::Current().CallLog().Remove(old); });
+		}
 	}
 }
 
 FrameworkElement^ CallHistoryList::PanelElement(Object^ panel)
 {
-	// nullptr: the open one, wherever it is.
-	for (unsigned i = 0; panel == nullptr && i < List->Items->Size; ++i)
-	{
-		if (dynamic_cast<ViewModels::CallGroupPanel^>(List->Items->GetAt(i)) != nullptr)
-		{
-			panel = List->Items->GetAt(i);
-		}
-	}
 	auto container = panel != nullptr ? dynamic_cast<ListViewItem^>(List->ContainerFromItem(panel)) : nullptr;
 	auto element = container != nullptr ? dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot) : nullptr;
 	return element != nullptr && element->ActualHeight > 0 ? element : nullptr;
@@ -131,14 +130,14 @@ void CallHistoryList::Roll(FrameworkElement^ element, bool open, std::function<v
 	{
 		Sup::Controls::Motion::AddSlideAway(board, scale, L"ScaleY", 1, 0, 0, 0.25);
 	}
-	_rolling = true;
+	++_rolling;
 	WeakReference weak(this);
 	board->Completed += ref new Windows::Foundation::EventHandler<Object^>([weak, element, done](Object^ sender, Object^)
 	{
 		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
 		if (CallHistoryList^ self = weak.Resolve<CallHistoryList>())
 		{
-			self->_rolling = false;
+			--self->_rolling;
 		}
 		done();                 // rolled up: out before the clip goes, or it shows whole for a frame
 		element->Clip = nullptr;

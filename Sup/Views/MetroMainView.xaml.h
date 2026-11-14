@@ -1,7 +1,7 @@
 //
 // MetroMainView.xaml.h
 // The Metro main page (spec UI §5.2, modern Metro §6.1): the system pivot
-// with "SUP" and chats, calls (voip plan V4), statuses (Views/StatusGrid)
+// with chats, calls (voip plan V4), statuses (Views/StatusGrid)
 // and people (Views/PeopleList: 2.16's favorites and all in one). The
 // unread chats and the missed calls are counted in their tabs' headers
 // (ViewModels/TabHeader, remade when a count moves). Showing the calls tab
@@ -37,10 +37,10 @@
 // the title says what the connection does while it is not simply there
 // (Data/mainstatus: the core's state, the phone's network, and after the
 // wizard the first sync, watched by the Changed frames and checked once a
-// second while it lasts); the title's badge
-// counts the chats not read (ChatListModel::UnreadChats); the hardware back
-// key closes the favorites' and all's jump lists before it leaves the app;
-// the address book is read the first time all is shown.
+// second while it lasts) - and only then: connected, there is no title, and
+// the pivot slides by the room the line takes or gives back (MoveHeaders);
+// the hardware back key closes the people tab's jump list before it leaves
+// the app; the address book is read the first time people is shown.
 // UI thread only.
 //
 
@@ -78,6 +78,9 @@ namespace Sup
 		private:
 			void OnLoaded();
 			void Detach();
+			// Runs change (the connection's line taking or giving room) and slides
+			// the pivot from where its headers were to where they are now.
+			void MoveHeaders(std::function<void()> change);
 			void ShowHeaders();
 			void ShowUnread();
 			void ShowStatus();

@@ -59,8 +59,13 @@
                                     <TextBlock Text="{Binding Title}" Foreground="White" Margin="8,0,8,8"
                                                VerticalAlignment="Bottom" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                                FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                                    <!-- Its ink 8.5 from the top and the right, as the name's
+                                         from the left and the bottom (measured on the phone):
+                                         the line cut to the cap height and the side bearings
+                                         trimmed, else the glyph's own room added 3 or 4. -->
                                     <TextBlock Text="{Binding UnreadText}" Visibility="{Binding UnreadVisibility}" Foreground="White"
-                                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3.2,8,0"
+                                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8.5,8.5,0"
+                                               TextLineBounds="TrimToCapHeight" OpticalMarginAlignment="TrimSideBearings"
                                                FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="24"/>
                                 </Grid>
                             </ContentControl>

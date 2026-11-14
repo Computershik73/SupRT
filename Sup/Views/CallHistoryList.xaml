@@ -10,15 +10,18 @@
          sides and 17.6 apart. A row: the picture 54.4 on the chrome, 14.4 to
          the name - Segoe WP Light 25.6 with its "(3)" 17.6 at 0.6 - and under
          it "↙ missed · 21:40" 16 (PhoneMidBrush; missed in the accent as text);
-         at the right the round "call" button, its ring 41.6 with a 2.4 line.
-         No log yet: CallHistoryEmptyTooltip, subtle.
+         at the right 2.16's round "call" button as it was (the author kept it:
+         its ring 33.6 with WhatsApp's phone PNG, filled with the accent while
+         pressed, in a column of 72). No log yet: CallHistoryEmptyTooltip, subtle.
          A tap opens the group in place: its panel on the chrome inside the
          rows' margins, 11.2 under the row, 3.2 / 12.8 in; a line per call (8
          above and under, a hairline between): the arrow Light 22.4 and the
-         kind 17.6 (both in the accent when missed), under the kind the type
-         and length 14.4 mid, at the right the day and the time 14.4 mid on two
-         lines; then 12.8 lower the two framed buttons, 9.6 apart: a 2.4 white
-         line, the icon and the label 16. The panel is unrolled by the view
+         kind 17.6 (both in the accent when missed; the arrow drawn, 16 square,
+         centred on the two lines - a font's arrow stood off them), under the
+         kind the type and length 14.4 mid, at the right the day and the time
+         14.4 mid on two lines; then 12.8 lower the two buttons, 9.6 apart: the
+         phone's own Button as it is (its border, press, font), its content a
+         system SymbolIcon and the label, centred. The panel is unrolled by the view
          (CallHistoryList::Unroll, a clip over 350 ms); the neighbours move by
          the list's RepositionThemeTransition alone - no add/delete transition,
          which faded the panel in on its own. -->
@@ -28,27 +31,25 @@
         <Style x:Key="RoundButton" TargetType="Button">
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Width" Value="64"/>
-            <Setter Property="Height" Value="64"/>
+            <Setter Property="Width" Value="72"/>
+            <Setter Property="Height" Value="72"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <!-- The touch target: the ring and 11.2 around it. -->
-                        <Grid x:Name="Root" Width="64" Height="64" Background="Transparent">
+                        <!-- The touch target: a square of the ring and 19.2 on each side. -->
+                        <Grid x:Name="Root" Width="72" Height="72" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal">
-                                        <Storyboard>
-                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
-                                        </Storyboard>
-                                    </VisualState>
+                                    <VisualState x:Name="Normal"/>
                                     <VisualState x:Name="PointerOver"/>
                                     <VisualState x:Name="Pressed">
                                         <Storyboard>
-                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneAccentBrush}"/>
+                                            </ObjectAnimationUsingKeyFrames>
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
@@ -58,44 +59,8 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse Width="41.6" Height="41.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
-                            <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="28.8" Height="28.8"
-                                        Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <!-- The panel's framed buttons: the line, the icon and the label at the
-             left; the press tilts, nothing changes colour (modern Metro §3.7). -->
-        <Style x:Key="FramedButton" TargetType="Button">
-            <Setter Property="MinWidth" Value="0"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid x:Name="Root" Background="Transparent">
-                            <VisualStateManager.VisualStateGroups>
-                                <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal">
-                                        <Storyboard>
-                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="PointerOver"/>
-                                    <VisualState x:Name="Pressed">
-                                        <Storyboard>
-                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
-                                        </Storyboard>
-                                    </VisualState>
-                                    <VisualState x:Name="Disabled"/>
-                                </VisualStateGroup>
-                            </VisualStateManager.VisualStateGroups>
-                            <Border BorderBrush="{ThemeResource PhoneForegroundBrush}" BorderThickness="2.4" Padding="9.6,6.4">
-                                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Left"/>
-                            </Border>
+                            <Ellipse x:Name="Ring" Width="33.6" Height="33.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
+                            <Image Source="ms-appx:///Assets/Wa/phone.png" Width="33.6" Height="33.6" Stretch="Uniform"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -107,11 +72,11 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         </Style>
         <DataTemplate x:Key="GroupTemplate">
-            <Grid Margin="19.2,0,8,17.6" Background="Transparent">
+            <Grid Margin="19.2,0,0,17.6" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="72"/>
                 </Grid.ColumnDefinitions>
                 <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Center"
                       Background="{StaticResource WaChromeBrush}">
@@ -133,7 +98,7 @@
                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="2" Style="{StaticResource RoundButton}" Tag="{Binding Jid}" Click="OnCall"
-                        Margin="0,-4.8,0,-4.8" VerticalAlignment="Center"/>
+                        Margin="0,-8.8,0,-8.8" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="PanelTemplate">
@@ -152,8 +117,12 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Arrow}" Foreground="{Binding KindBrush}" VerticalAlignment="Center"
-                                                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="22.4"/>
+                                        <Path Data="M2,14 L14,2 M5,2 L14,2 L14,11" Width="16" Height="16" Stroke="{Binding KindBrush}"
+                                              StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                              Visibility="{Binding OutVisibility}"/>
+                                        <Path Data="M14,2 L2,14 M2,5 L2,14 L11,14" Width="16" Height="16" Stroke="{Binding KindBrush}"
+                                              StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                              Visibility="{Binding InVisibility}"/>
                                         <StackPanel Grid.Column="1" Margin="9.6,0,9.6,0" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Kind}" Foreground="{Binding KindBrush}"
                                                        FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"/>
@@ -177,20 +146,16 @@
                             <ColumnDefinition Width="9.6"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Button Style="{StaticResource FramedButton}" Tag="{Binding Jid}" Click="OnWrite">
+                        <Button Tag="{Binding Jid}" Click="OnWrite" HorizontalAlignment="Stretch">
                             <StackPanel Orientation="Horizontal">
-                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/message.png" Width="22.4" Height="22.4"
-                                            Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                                <TextBlock c:Loc.Key="SupCallWrite" Margin="8,0,0,0" VerticalAlignment="Center"
-                                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"/>
+                                <SymbolIcon Symbol="Message" VerticalAlignment="Center"/>
+                                <TextBlock c:Loc.Key="SupCallWrite" Margin="9.6,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="2" Style="{StaticResource FramedButton}" Tag="{Binding Jid}" Click="OnVideo">
+                        <Button Grid.Column="2" Tag="{Binding Jid}" Click="OnVideo" HorizontalAlignment="Stretch">
                             <StackPanel Orientation="Horizontal">
-                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/inline-video.png" Width="22.4" Height="22.4"
-                                            Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                                <TextBlock c:Loc.Key="SupCallVideoButton" Margin="8,0,0,0" VerticalAlignment="Center"
-                                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"/>
+                                <SymbolIcon Symbol="Video" VerticalAlignment="Center"/>
+                                <TextBlock c:Loc.Key="SupCallVideoButton" Margin="9.6,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </Grid>

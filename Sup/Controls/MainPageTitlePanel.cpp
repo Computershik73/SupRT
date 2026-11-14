@@ -15,7 +15,7 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 
 MainPageTitlePanel::MainPageTitlePanel()
-	: _statusShown(false)
+	: _named(true), _statusShown(false)
 {
 	DefaultStyleKey = L"Sup.Controls.MainPageTitlePanel";
 }
@@ -33,11 +33,41 @@ void MainPageTitlePanel::Status::set(String^ value)
 void MainPageTitlePanel::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
+	_name = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Name"));
 	_statusPanel = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Status"));
+	ShowName();
 	_ring = dynamic_cast<ProgressRing^>(GetTemplateChild(L"PART_Ring"));
 	_statusText = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_StatusText"));
 	_statusShown = false;
 	ShowStatus(false);
+}
+
+void MainPageTitlePanel::SetNamed(bool named)
+{
+	_named = named;
+	ShowName();
+}
+
+void MainPageTitlePanel::ShowName()
+{
+	if (_name == nullptr || _statusPanel == nullptr)
+	{
+		return;  // no template yet: OnApplyTemplate shows it
+	}
+	_name->Visibility = _named ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	_statusPanel->Margin = Thickness(_named ? 9.6 : 0, 0, 0, 0);  // 9.6 from "SUP"
+}
+
+void MainPageTitlePanel::Change(std::function<void()> change)
+{
+	if (Reflow)
+	{
+		Reflow(change);
+	}
+	else
+	{
+		change();
+	}
 }
 
 // The line's text changes in place; the line itself comes and goes by a fade
@@ -64,12 +94,17 @@ void MainPageTitlePanel::ShowStatus(bool animate)
 		_fade = nullptr;
 	}
 	_ring->IsActive = on;
-	_statusPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	_statusPanel->Opacity = on ? 1 : 0;
 	if (!animate)
 	{
 		_statusPanel->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 		return;
+	}
+	if (on && _statusPanel->Visibility != Windows::UI::Xaml::Visibility::Visible)
+	{
+		// Laid out first (the page moves the headers down), then faded in.
+		FrameworkElement^ panel = _statusPanel;
+		Change([panel]() { panel->Visibility = Windows::UI::Xaml::Visibility::Visible; });
 	}
 	_fade = ref new Storyboard();
 	Motion::AddFade(_fade, _statusPanel, on ? 0 : 1, on ? 1 : 0, 0, 0.2);
@@ -85,7 +120,9 @@ void MainPageTitlePanel::ShowStatus(bool animate)
 		self->_fade = nullptr;
 		if (!self->_statusShown)
 		{
-			self->_statusPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			// Faded out: now out of the layout (the page moves the headers up).
+			FrameworkElement^ panel = self->_statusPanel;
+			self->Change([panel]() { panel->Visibility = Windows::UI::Xaml::Visibility::Collapsed; });
 		}
 	});
 	_fade->Begin();

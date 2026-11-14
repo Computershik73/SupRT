@@ -59,10 +59,12 @@ namespace Sup
 			int MissedUnseen() const;
 			// The log was looked at: nothing missed is new any more.
 			void MarkSeen();
-			// The group in place: Open closes the one open first (at once) and
-			// gives the panel inserted; Close takes the open one's panel out.
+			// The group in place: Open inserts its panel and makes it the open
+			// one - the panel open before stays until Remove (the view rolls it up
+			// meanwhile); Remove takes a panel out (gone already: nothing).
 			CallGroupPanel^ Open(CallLogItem^ group);
-			void Close();
+			void Remove(CallGroupPanel^ panel);
+			CallGroupPanel^ OpenPanel() const { return _panel; }
 			bool IsOpen(CallLogItem^ group) const { return _open != 0 && group->LatestId == _open; }
 			// fn runs after every change of the list or the count; it may unsubscribe from inside.
 			int Subscribe(std::function<void()> fn);
@@ -93,8 +95,8 @@ namespace Sup
 			bool _busy;
 			bool _dirty;
 			std::vector<sup::data::CallRow> _rows;
-			int64_t _open;          // the open group's LatestId; 0 none
-			unsigned _openIndex;    // its row in _items; its panel at _openIndex + 1
+			int64_t _open;           // the open group's LatestId; 0 none
+			CallGroupPanel^ _panel;  // its panel in _items; nullptr none
 			Platform::Collections::Vector<Platform::Object^>^ _items;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;

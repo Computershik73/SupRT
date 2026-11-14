@@ -112,13 +112,14 @@
     <!-- WhatsApp's pivot headers (App.xaml 2.16: PhoneTextExtraLargeStyle at
          54, smaller than the system's 72): 54 x 0.8. -->
     <!-- The main page's tabs (modern Metro §6.1, its mock-up at 1 px = 1.6):
-         Segoe WP Light 32 (20 px) instead of 2.16's SemiLight 43.2; the count
-         after the name Semibold 14.4 (9 px), 3.2 from it, 4.8 down from the
-         line's top, in the accent as text (ViewModels/TabHeader). 9.6 above:
-         the smaller line stood too close under "SUP" (seen on the phone,
-         2026-11-14). -->
+         Segoe WP Light 32 (20 px) instead of 2.16's SemiLight 43.2 - measured
+         equal to the mock-up's on the phone (2026-11-14: x-height and descent
+         0.71 em both); the count after the name Semibold 14.4 (9 px), 3.2 from
+         it, 4.8 down from the line's top, in the accent as text
+         (ViewModels/TabHeader). 6.4 above, the mock-up's 4 px: no "SUP" over
+         them any more, only the connection's line while it shows. -->
     <DataTemplate x:Key="WaTabHeaderTemplate">
-        <StackPanel Orientation="Horizontal" Margin="0,9.6,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,6.4,0,0">
             <TextBlock Text="{Binding Title}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"/>
             <TextBlock Text="{Binding Count}" Visibility="{Binding CountVisibility}" Margin="3.2,4.8,0,0" VerticalAlignment="Top"
                        FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
@@ -240,7 +241,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:MainPageTitlePanel">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="SUP" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontWeight="Medium" FontSize="18.4"
+                        <TextBlock x:Name="PART_Name" Text="SUP" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontWeight="Medium" FontSize="18.4"
                                    TextWrapping="NoWrap" VerticalAlignment="Center"/>
                         <!-- The connection's state (Sup's): the wizard's ring and the
                              line. The ring is laid out at the wizard's 64 and scaled
@@ -344,7 +345,9 @@
          (WhatsApp's -6); the time FontSizeSmall, 14.4 from the name and 3.2 off
          its bottom; under them one row of at most 22.4: the author (20) or the
          status icon (25 x 18 -> 20 x 14.4, 0,-1.6,4.8,0), the media icon (24
-         high -> 19.2, 0,1.6,4.8,0), the preview (PhoneFontSizeNormal, subtle),
+         high -> 19.2, 0,4,4.8,-2.4: 2.4 lower than WhatsApp's 1.6, measured on
+         the phone - its middle stood 2.4 above the text's), the preview
+         (PhoneFontSizeNormal, subtle),
          "muted" (24 -> 19.2, 9.6,1.6,0,-1.6), "pinned" beside it (2.18's icon:
          a Sup feature 2.16 lacks), the unread count (20 -> 16, 14.4 in). The
          icons are WhatsApp's PNGs: the white ones as BitmapIcon, which paints
@@ -403,7 +406,7 @@
                                     <Image x:Name="PART_StatusImage" Stretch="UniformToFill"
                                            Source="ms-appx:///Assets/Wa/inline-blue-checks.png"/>
                                 </Grid>
-                                <Grid x:Name="PART_Media" Grid.Column="1" Height="19.2" Margin="0,1.6,4.8,0" Visibility="Collapsed">
+                                <Grid x:Name="PART_Media" Grid.Column="1" Height="19.2" Margin="0,4,4.8,-2.4" Visibility="Collapsed">
                                     <BitmapIcon x:Name="PART_MediaIcon" Width="19.2" Height="19.2"/>
                                     <Image x:Name="PART_MediaImage" Width="13.12" Height="19.2" Stretch="UniformToFill"/>
                                 </Grid>

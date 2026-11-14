@@ -17,10 +17,19 @@
 // The setup wizard shows the same control bare, so its title is the main
 // page's to the pixel (SetupPage.xaml.h).
 //
+// The main page shows the line alone (SetNamed(false), the author's ruling
+// of 2026-11-14: "SUP" was one line too many): nothing at all when connected.
+// Its coming and going then changes the title's height, so the page is
+// asked around the change (Reflow) to move the pivot's headers smoothly
+// instead of letting them jump: shown, the line is laid out first and fades
+// in; going, it fades out first and is taken out of the layout after.
+//
 // The template is in Themes/WhatsApp.xaml (implicit style). UI thread only.
 //
 
 #pragma once
+
+#include <functional>
 
 namespace Sup
 {
@@ -39,12 +48,23 @@ namespace Sup
 				void set(Platform::String^ value);
 			}
 
+		internal:
+			// "SUP" before the line (the wizard); false: the line alone (the main page).
+			void SetNamed(bool named);
+			// Called with the change that makes the line take room or give it back;
+			// the page runs it and moves what is under the title. Unset: just run.
+			std::function<void(std::function<void()> change)> Reflow;
+
 		protected:
 			virtual void OnApplyTemplate() override;
 
 		private:
 			void ShowStatus(bool animate);
+			void ShowName();
+			void Change(std::function<void()> change);
 
+			bool _named;
+			Windows::UI::Xaml::FrameworkElement^ _name;
 			Platform::String^ _status;
 			bool _statusShown;
 			Windows::UI::Xaml::FrameworkElement^ _statusPanel;

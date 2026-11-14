@@ -92,6 +92,21 @@ MetroMainView::MetroMainView()
 			self->ShowStatus();
 		}
 	});
+	// The connection's line alone, and the headers moved smoothly by the room
+	// it takes or gives back (the author's ruling of 2026-11-14).
+	Title->SetNamed(false);
+	WeakReference moved(this);
+	Title->Reflow = [moved](std::function<void()> change)
+	{
+		if (MetroMainView^ self = moved.Resolve<MetroMainView>())
+		{
+			self->MoveHeaders(change);
+		}
+		else
+		{
+			change();
+		}
+	};
 	_people = ref new PeopleList();
 	PeopleHost->Children->Append(_people);
 	WeakReference page(this);
@@ -300,6 +315,36 @@ void MetroMainView::Detach()
 	_open = false;  // back on screen, the first sync's watch begins anew
 	_chatsSubscription = _callsSubscription = _languageSubscription = 0;
 	_stateSubscription = _changedSubscription = _networkSubscription = 0;
+}
+
+void MetroMainView::MoveHeaders(std::function<void()> change)
+{
+	// Where the headers stand before and after the change: the pivot drawn
+	// back by the difference, then brought to its place over 350 ms
+	// (ExponentialEase 6 out) - a transform only, off the UI thread.
+	FrameworkElement^ header = Sup::Controls::Motion::TemplatePart(Tabs, L"Header");
+	if (header == nullptr || ActualHeight <= 0)
+	{
+		change();
+		return;
+	}
+	const double before = header->TransformToVisual(Tabs)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
+	change();
+	Tabs->UpdateLayout();
+	const double after = header->TransformToVisual(Tabs)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
+	if (before == after)
+	{
+		return;
+	}
+	// The end value set before Begin, only Stop at the end (probes D3, D4).
+	TabsShift->Y = 0;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Sup::Controls::Motion::AddSlide(board, TabsShift, L"Y", before - after, 0, 0, 0.35);
+	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+	{
+		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
+	});
+	board->Begin();
 }
 
 void MetroMainView::ShowHeaders()

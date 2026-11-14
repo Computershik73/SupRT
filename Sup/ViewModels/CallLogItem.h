@@ -61,11 +61,26 @@ namespace Sup
 		// One call of an opened group: its arrow and kind ("missed"), under it
 		// its type and length ("voice · 4 min 11 s"), at the right its day and
 		// time on two lines; the arrow and the kind in the accent when missed.
+		// The arrow is drawn (one of two Paths shown), not a font's glyph: "↗"
+		// and "↙" stood off the middle of the line on the phone.
 		[Windows::UI::Xaml::Data::Bindable]
 		public ref class CallDetailItem sealed
 		{
 		public:
-			property Platform::String^ Arrow { Platform::String^ get() { return _arrow; } }
+			property Windows::UI::Xaml::Visibility OutVisibility
+			{
+				Windows::UI::Xaml::Visibility get()
+				{
+					return _out ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+				}
+			}
+			property Windows::UI::Xaml::Visibility InVisibility
+			{
+				Windows::UI::Xaml::Visibility get()
+				{
+					return _out ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
+				}
+			}
 			property Platform::String^ Kind { Platform::String^ get() { return _kind; } }
 			property Platform::String^ Detail { Platform::String^ get() { return _detail; } }
 			property Platform::String^ Day { Platform::String^ get() { return _day; } }
@@ -73,12 +88,12 @@ namespace Sup
 			property Windows::UI::Xaml::Media::Brush^ KindBrush { Windows::UI::Xaml::Media::Brush^ get() { return _brush; } }
 
 		internal:
-			CallDetailItem(Platform::String^ arrow, Platform::String^ kind, Platform::String^ detail, Platform::String^ day,
+			CallDetailItem(bool out, Platform::String^ kind, Platform::String^ detail, Platform::String^ day,
 				Platform::String^ time, Windows::UI::Xaml::Media::Brush^ brush)
-				: _arrow(arrow), _kind(kind), _detail(detail), _day(day), _time(time), _brush(brush) {}
+				: _out(out), _kind(kind), _detail(detail), _day(day), _time(time), _brush(brush) {}
 
 		private:
-			Platform::String^ _arrow;
+			bool _out;
 			Platform::String^ _kind;
 			Platform::String^ _detail;
 			Platform::String^ _day;

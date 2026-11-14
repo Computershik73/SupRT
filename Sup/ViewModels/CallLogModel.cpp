@@ -44,7 +44,7 @@ namespace
 CallLogModel::CallLogModel(Sup::Services::ControlClient &client, Sup::Services::Localizer &localizer,
 	Sup::Services::Format &format, Sup::Services::Settings &settings, Reader &reader)
 	: _client(client), _localizer(localizer), _format(format), _settings(settings), _reader(reader),
-	  _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true), _open(0), _openIndex(0),
+	  _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true), _open(0),
 	  _items(ref new Vector<Object^>()), _nextSubscription(0)
 {
 }
@@ -167,6 +167,7 @@ void CallLogModel::Fill()
 	// The group that was open, open again if it is still there.
 	const int64_t open = _open;
 	_open = 0;
+	_panel = nullptr;  // ReplaceAll took every panel out
 	for (unsigned i = 0; i < _items->Size && open != 0; ++i)
 	{
 		CallLogItem^ group = safe_cast<CallLogItem^>(_items->GetAt(i));
@@ -181,7 +182,6 @@ void CallLogModel::Fill()
 
 CallGroupPanel^ CallLogModel::Open(CallLogItem^ group)
 {
-	Close();
 	unsigned index = 0;
 	return _items->IndexOf(group, &index) ? OpenAt(index, group) : nullptr;
 }
@@ -205,21 +205,26 @@ CallGroupPanel^ CallLogModel::OpenAt(unsigned index, CallLogItem^ group)
 		const int64_t ago = today - (c.ts + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
 		String^ day = ago == 0 ? _localizer.GetLower(L"Today") : ago == 1 ? _localizer.GetLower(L"Yesterday") : _format.ChatTime(c.ts);
 		const bool missed = callArrow(c) == CallArrow::Missed;
-		calls->Append(ref new CallDetailItem(Arrow(c), _localizer.GetLower(Str(callLogKindKey(c))), detail, day,
+		calls->Append(ref new CallDetailItem(callArrow(c) == CallArrow::Out, _localizer.GetLower(Str(callLogKindKey(c))), detail, day,
 			_format.DateOf(ChatTimeStyle::Time, c.ts), Resource(missed ? L"WaAccentTextBrush" : L"PhoneForegroundBrush")));
 	}
 	auto panel = ref new CallGroupPanel(group->Jid, calls);
 	_items->InsertAt(index + 1, panel);
 	_open = group->LatestId;
-	_openIndex = index;
+	_panel = panel;
 	return panel;
 }
 
-void CallLogModel::Close()
+void CallLogModel::Remove(CallGroupPanel^ panel)
 {
-	if (_open != 0)
+	unsigned index = 0;
+	if (panel != nullptr && _items->IndexOf(panel, &index))
 	{
-		_items->RemoveAt(_openIndex + 1);
+		_items->RemoveAt(index);
+	}
+	if (panel == _panel)
+	{
+		_panel = nullptr;
 		_open = 0;
 	}
 }
