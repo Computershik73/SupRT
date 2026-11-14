@@ -27,9 +27,27 @@ namespace
 }
 
 MessageListView::MessageListView()
-	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0)
+	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0), _headGrew(false), _dayTop(0)
 {
 	InitializeComponent();
+	// The one message list of the app (ChatPage is kept): set for good, before any row is made.
+	{
+		WeakReference list(this);
+		Sup::Controls::MessageBubble::Made = [list](Sup::Controls::MessageBubble^ bubble)
+		{
+			MessageListView^ self = list.Resolve<MessageListView>();
+			DependencyObject^ node = bubble;
+			while (node != nullptr && dynamic_cast<ListViewItem^>(node) == nullptr)
+			{
+				node = VisualTreeHelper::GetParent(node);
+			}
+			auto container = dynamic_cast<ListViewItem^>(node);
+			if (self != nullptr && container != nullptr)
+			{
+				self->OnRow(container, dynamic_cast<MessageItem^>(bubble->Item), bubble);
+			}
+		};
+	}
 	List->ItemsSource = AppHost::Current().Messages().Items();
 	List->ContainerContentChanging +=
 		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &MessageListView::OnChanging);
@@ -90,6 +108,17 @@ void MessageListView::Attach()
 			if (MessageListView^ self = weak.Resolve<MessageListView>())
 			{
 				self->OnViewChanged();
+			}
+		});
+	}
+	_panel = dynamic_cast<FrameworkElement^>(List->ItemsPanelRoot);
+	if (_panel != nullptr)
+	{
+		_panelToken = _panel->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^ e)
+		{
+			if (MessageListView^ self = weak.Resolve<MessageListView>())
+			{
+				self->OnPanelSized(e->PreviousSize.Height, e->NewSize.Height);
 			}
 		});
 	}
@@ -157,6 +186,11 @@ void MessageListView::Detach()
 		_scroller->ViewChanged -= _viewToken;
 		_scroller = nullptr;
 	}
+	if (_panel != nullptr)
+	{
+		_panel->SizeChanged -= _panelToken;
+		_panel = nullptr;
+	}
 	if (_hold != nullptr)
 	{
 		_hold->Detach();
@@ -178,12 +212,24 @@ void MessageListView::OnArrived(MessageItem^ item)
 	}
 	if (_scroller->VerticalOffset <= kAtBottom)
 	{
-		_entering.push_back(item);  // OnChanging moves it in
+		_entering.push_back(item);  // OnRow moves it in
+		return;
 	}
-	else if (!item->FromMe)
+	_headGrew = true;  // OnPanelSized keeps what is read in its place
+	if (!item->FromMe)
 	{
 		SetFar(_far, _newBelow + 1);
 	}
+}
+
+void MessageListView::OnPanelSized(double was, double now)
+{
+	// The head grew by a message while the list was away from it: on by as much.
+	if (_headGrew && now > was && _scroller != nullptr)
+	{
+		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(_scroller->VerticalOffset + now - was), nullptr, true);
+	}
+	_headGrew = false;
 }
 
 void MessageListView::SetFar(bool away, int newBelow)
@@ -216,22 +262,25 @@ void MessageListView::SetTyping(String^ text)
 void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
 {
 	(void) sender;
+	OnRow(args->ItemContainer, args->InRecycleQueue ? nullptr : dynamic_cast<MessageItem^>(args->Item),
+		dynamic_cast<UIElement^>(args->ItemContainer->ContentTemplateRoot));
+}
+
+void MessageListView::OnRow(Primitives::SelectorItem^ container, MessageItem^ item, UIElement^ bubble)
+{
 	// Each container flipped back upright, with a transform of its own.
-	auto container = args->ItemContainer;
 	if (dynamic_cast<ScaleTransform^>(container->RenderTransform) == nullptr)
 	{
 		auto flip = ref new ScaleTransform();
 		flip->ScaleY = -1;
 		container->RenderTransform = flip;
 	}
-	if (args->InRecycleQueue || _entering.empty())
+	if (item == nullptr || bubble == nullptr || _entering.empty())
 	{
 		return;
 	}
-	auto item = dynamic_cast<MessageItem^>(args->Item);
 	std::vector<MessageItem^>::iterator at = std::find(_entering.begin(), _entering.end(), item);
-	auto bubble = dynamic_cast<UIElement^>(container->ContentTemplateRoot);
-	if (at == _entering.end() || bubble == nullptr)
+	if (at == _entering.end())
 	{
 		return;
 	}
@@ -258,8 +307,7 @@ void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingE
 
 void MessageListView::OnViewChanged()
 {
-	auto panel = dynamic_cast<ItemsStackPanel^>(List->ItemsPanelRoot);
-	if (_scroller == nullptr || panel == nullptr)
+	if (_scroller == nullptr)
 	{
 		return;
 	}
@@ -268,8 +316,6 @@ void MessageListView::OnViewChanged()
 	ShowDay();
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
-	panel->ItemsUpdatingScrollMode = offset <= kAtBottom ? ItemsUpdatingScrollMode::KeepScrollOffset
-		: ItemsUpdatingScrollMode::KeepItemsInView;
 	// Two screens from the far end (the top): the next page.
 	if (_scroller->ScrollableHeight > 0 && offset >= _scroller->ScrollableHeight - 2 * _scroller->ViewportHeight)
 	{
@@ -320,12 +366,11 @@ void MessageListView::ShowLoading()
 
 void MessageListView::ShowDay()
 {
-	auto panel = dynamic_cast<ItemsStackPanel^>(List->ItemsPanelRoot);
 	auto items = List->Items;
 	const int size = static_cast<int>(items->Size);
-	// The list is upside down: its last row in sight is the screen's topmost.
-	int top = panel != nullptr ? panel->LastVisibleIndex : -1;
-	auto row = top >= 0 && top < size ? dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top)) : nullptr;
+	// From the row it stood for last (a plain panel tells no "last in sight").
+	int top = (std::min)(_dayTop, size - 1);
+	auto row = top >= 0 ? dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top)) : nullptr;
 	if (row == nullptr)
 	{
 		if (size == 0)
@@ -360,6 +405,7 @@ void MessageListView::ShowDay()
 		--top;
 		row = newer;
 	}
+	_dayTop = top;
 	// At or under the list's top now: the chat's first row, its own title in
 	// sight and nothing older - no band.
 	String^ day = nullptr;

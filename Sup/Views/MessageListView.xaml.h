@@ -2,11 +2,13 @@
 // MessageListView.xaml.h
 // The chat's inverted message list (spec UI §6.1) over the app's one
 // MessageModel. What the inversion asks of it:
-// - ItemsStackPanel.ItemsUpdatingScrollMode switched by hand, as WinRT 8.1
-//   has no KeepLastItemInView: at the bottom (offset ~0) KeepScrollOffset, so
-//   a new message shows at once; away from it KeepItemsInView, so what is
-//   read does not move. Set when the list loads too, not only on ViewChanged:
-//   before the first scroll the panel was in the wrong mode (probe S1).
+// - Its panel is a StackPanel (MessageListView.xaml says why), which keeps the
+//   scroll offset: at the bottom (offset ~0) a new message shows at once; away
+//   from it the list is scrolled on by what the head grew (OnPanelSized), so
+//   what is read does not move - ItemsStackPanel's ItemsUpdatingScrollMode did
+//   both, switched by hand. A row is set upright and moved in as its container
+//   comes (ContainerContentChanging) or, should a plain panel not raise that,
+//   as its bubble gets its template (MessageBubble::Made) - whichever is first.
 // - Older messages load at the far end (offset near ScrollableHeight).
 // - A hold: the platform's Holding and HoldGesture both listen on the list;
 //   the first to fire gets Held the item and its bubble, the other is
@@ -87,6 +89,10 @@ namespace Sup
 			void Detach();
 			void OnChanging(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
+			// A row came: upright under the list's flip, and moved in if it just arrived.
+			void OnRow(Windows::UI::Xaml::Controls::Primitives::SelectorItem^ container, ViewModels::MessageItem^ item,
+				Windows::UI::Xaml::UIElement^ bubble);
+			void OnPanelSized(double was, double now);
 			void OnViewChanged();
 			void OnHeld(Windows::UI::Xaml::UIElement^ source);
 			void ShowLoading();
@@ -96,6 +102,10 @@ namespace Sup
 
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;
 			Windows::Foundation::EventRegistrationToken _viewToken;
+			Windows::UI::Xaml::FrameworkElement^ _panel;  // the rows' StackPanel
+			Windows::Foundation::EventRegistrationToken _panelToken;
+			bool _headGrew;     // a message came at the head while the list was away from it
+			int _dayTop;        // the row the day's band last stood for: where ShowDay looks from
 			Controls::HoldGesture^ _hold;
 			Windows::UI::Xaml::Input::HoldingEventHandler^ _holding;
 			ULONGLONG _heldAt;  // the last hold, from either recognizer

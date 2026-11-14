@@ -39,6 +39,7 @@ using namespace Windows::UI::Xaml::Shapes;
 DependencyProperty^ MessageBubble::s_itemProperty = nullptr;
 std::function<void(int64_t)> MessageBubble::QuoteTapped;
 std::function<void(MessageItem^)> MessageBubble::Swiped;
+std::function<void(MessageBubble^)> MessageBubble::Made;
 
 namespace
 {
@@ -139,6 +140,10 @@ void MessageBubble::OnApplyTemplate()
 	_incoming = Resource(L"WaIncomingBrush");
 	_outgoing = Resource(L"PhoneAccentBrush");
 	_divider = Resource(L"WaDividerBrush");
+	if (Made)
+	{
+		Made(this);
+	}
 	Show();
 }
 

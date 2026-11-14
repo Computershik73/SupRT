@@ -82,6 +82,9 @@ namespace Sup
 			// A quote was tapped: the quoted message's id. Set by the list on the
 			// UI thread while it is loaded (one chat page).
 			static std::function<void(int64_t)> QuoteTapped;
+			// A bubble got its template, in its row: the list sets the row upright
+			// (set once, by the app's one message list).
+			static std::function<void(MessageBubble^)> Made;
 			// A bubble swiped right past 60 (a reply). Set as QuoteTapped.
 			static std::function<void(ViewModels::MessageItem^)> Swiped;
 			// A bubble moved under a finger a moment ago: the release that ends a

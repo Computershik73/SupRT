@@ -18,7 +18,13 @@
          own sticky group titles would stand at its head, the screen's bottom,
          under the flip. The band is the page's colour, the title as a bubble's
          PART_Day (Themes/Messages.xaml); hidden by Opacity, so it keeps its
-         height. -->
+         height.
+         No virtualizing panel (a trial, 2026-11-14): ItemsStackPanel only
+         guesses the height of rows it has not made, and with rows as unlike as
+         texts and photos the list shook as it scrolled towards its head; a
+         StackPanel makes every row of the window (up to 500) and knows them.
+         The list's head - "typing..." - is at least 9.6 high: the newest
+         message stood right on the input line. -->
     <Grid x:Name="Root">
     <Grid.RenderTransform>
         <TranslateTransform/>
@@ -41,7 +47,7 @@
         </ListView.ItemContainerStyle>
         <ListView.ItemsPanel>
             <ItemsPanelTemplate>
-                <ItemsStackPanel/>
+                <StackPanel/>
             </ItemsPanelTemplate>
         </ListView.ItemsPanel>
         <ListView.ItemTemplate>
@@ -53,13 +59,15 @@
              bottom): 14.4 in the accent's text colour, 19.2 in, upright again
              under the flip (spec M §6.3, Viber's line). -->
         <ListView.Header>
-            <TextBlock x:Name="TypingLine" FontSize="14.4" Foreground="{ThemeResource WaAccentTextBrush}"
-                       Margin="19.2,4.8,19.2,4.8" TextTrimming="CharacterEllipsis" RenderTransformOrigin="0.5,0.5"
-                       Visibility="Collapsed">
-                <TextBlock.RenderTransform>
-                    <ScaleTransform ScaleY="-1"/>
-                </TextBlock.RenderTransform>
-            </TextBlock>
+            <Grid MinHeight="9.6">
+                <TextBlock x:Name="TypingLine" FontSize="14.4" Foreground="{ThemeResource WaAccentTextBrush}"
+                           Margin="19.2,4.8,19.2,4.8" TextTrimming="CharacterEllipsis" RenderTransformOrigin="0.5,0.5"
+                           Visibility="Collapsed">
+                    <TextBlock.RenderTransform>
+                        <ScaleTransform ScaleY="-1"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Grid>
         </ListView.Header>
         <ListView.Footer>
             <ProgressBar x:Name="Loading" Visibility="Collapsed" Margin="0,9.6"/>
