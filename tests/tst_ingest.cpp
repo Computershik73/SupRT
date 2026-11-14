@@ -414,6 +414,32 @@ TEST(Ingest, updatesAndDeletes)
     ASSERT_EQ(out.deletedChats.size(), size_t(1));
 }
 
+// A star from app state (baileys' MessagesUpdate with starred) and one that
+// comes with a history message.
+TEST(Ingest, starFromAppStateAndHistory)
+{
+    wa::EventBatch b;
+    b.messagesUpdate = wa::MessagesUpdate();
+    wa::WAMessageUpdate star;
+    star.key.remoteJid = "7900@s.whatsapp.net";
+    star.key.id = "S1";
+    star.update.set_starred(true);
+    wa::WAMessageUpdate unstar = star;
+    unstar.key.id = "S2";
+    unstar.update.set_starred(false);
+    b.messagesUpdate->updates = {star, unstar};
+    ingest::Canon canon;
+    store::Batch out = ingest::batch(b, canon);
+    ASSERT_EQ(out.updates.size(), size_t(2));
+    ASSERT_TRUE(*out.updates[0].starred);
+    ASSERT_FALSE(*out.updates[1].starred);
+
+    wa::WAMessage m = text("7900@s.whatsapp.net", "H1", "kept");
+    ASSERT_FALSE(ingest::message(m, canon)->starred);
+    m.info.set_starred(true);
+    ASSERT_TRUE(ingest::message(m, canon)->starred);
+}
+
 // Live incoming messages notify (one entry per chat); history, our own and
 // re-syncs ("append") do not. A chat read elsewhere clears.
 TEST(Ingest, notifyAndReadChats)

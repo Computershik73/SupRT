@@ -1448,4 +1448,28 @@ void Messenger::chatAction(const std::string &jid, uint8_t action, int64_t value
     });
 }
 
+void Messenger::star(int64_t msgId, bool on, GroupDone done)
+{
+    bulk_.post([this, msgId, on, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        std::optional<Target> t = targetOf(reader(), msgId);
+        if (!t) return done("no such message", std::string());
+        try {
+            sock->star(t->key.remoteJid, {{t->key.id, t->key.fromMe}}, on);
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "star not sent:" << e.what();
+            return done(e.what(), std::string());
+        }
+        store::Batch b;
+        store::MsgUpdate u;
+        u.chat = t->chat;
+        u.waId = t->waId;
+        u.starred = on;
+        b.updates.push_back(u);
+        writer_.post([b](store::Txn &tx) { store::apply(tx, b); });
+        done(std::string(), std::string());
+    });
+}
+
 } // namespace sup::chat

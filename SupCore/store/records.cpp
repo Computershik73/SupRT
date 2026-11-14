@@ -225,7 +225,7 @@ void apply(Txn &t, const Batch &b)
         else insMsg.bind(12, m.quotedText);
         if (m.quotedSender.empty()) insMsg.bindNull(13);
         else insMsg.bind(13, m.quotedSender);
-        insMsg.bind(14, int64_t(m.gif ? db::Gif : 0));
+        insMsg.bind(14, int64_t((m.gif ? db::Gif : 0) | (m.starred ? db::Starred : 0)));
         insMsg.step();
         const int64_t msgId = insMsg.i64(0);
         insMsg.reset();
@@ -243,7 +243,7 @@ void apply(Txn &t, const Batch &b)
 
     db::Stmt upMsg = t.db().prepare(
         "UPDATE messages SET status = CASE WHEN ?2 IS NOT NULL AND ?2 > status THEN ?2 ELSE status END,"
-        " flags = flags | ?3, text = CASE WHEN ?3 & 4 THEN '' WHEN ?4 IS NOT NULL THEN ?4 ELSE text END,"
+        " flags = (flags | ?3) & ~?6, text = CASE WHEN ?3 & 4 THEN '' WHEN ?4 IS NOT NULL THEN ?4 ELSE text END,"
         " seq = ?5 WHERE id = ?1");
     db::Stmt requote = t.db().prepare("UPDATE messages SET quoted_text = ?3, seq = ?4 WHERE chat = ?1 AND quoted_wa_id = ?2");
     for (const MsgUpdate &u : b.updates) {
@@ -254,6 +254,8 @@ void apply(Txn &t, const Batch &b)
         if (u.revoked) flags |= db::Revoked;
         if (u.hidden) flags |= db::Hidden;
         if (u.editedText) flags |= db::Edited;
+        if (u.starred && *u.starred) flags |= db::Starred;
+        upMsg.bind(6, int64_t(u.starred && !*u.starred ? db::Starred : 0));
         upMsg.bind(1, *id);
         if (u.status) upMsg.bind(2, int64_t(*u.status));
         else upMsg.bindNull(2);

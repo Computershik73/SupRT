@@ -59,6 +59,7 @@ struct MsgRec {
     std::string quotedText;              // … and its text as a preview shows it
     std::string album;                   // a photo / video sent as one album: its album message's id
     bool gif = false;                    // a video sent as a GIF (db::Gif)
+    bool starred = false;                // WebMessageInfo.starred (db::Starred); history only sets it
     std::string proto;                   // serialized WebMessageInfo (message_raw)
     std::optional<MediaRec> media;
 };
@@ -70,6 +71,7 @@ struct MsgUpdate {
     bool revoked = false;
     bool hidden = false;
     std::optional<std::string> editedText;
+    std::optional<bool> starred;         // SupRT: set or cleared (app state's star, StarMessage)
     std::string message;                 // serialized proto::Message: media re-uploaded (new link) -> message_raw
 };
 

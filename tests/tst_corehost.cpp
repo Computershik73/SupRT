@@ -356,6 +356,8 @@ TEST(CoreHost, commandsAreRouted)
     wire::ChatAction chat;
     chat.jid = A;
     routed(wire::encode(++id, chat), "ChatAction");
+    wire::StarMessage star;
+    routed(wire::encode(++id, star), "StarMessage");
     routed(wire::encode(++id, wire::Logout()), "Logout");
 
     ASSERT_EQ(c.postRaw(wire::Writer(wire::Type::Cancel, ++id).finish()), SUP_OK);
@@ -382,6 +384,19 @@ TEST(CoreHost, chatActionOfflineFails)
     db::Stmt s = db.prepare("SELECT count(*) FROM chats WHERE pinned != 0");
     ASSERT_TRUE(s.step());
     EXPECT_EQ(s.i64(0), int64_t(0));
+}
+
+TEST(CoreHost, starOfflineFails)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    ASSERT_TRUE(c.hello());
+    wire::StarMessage star;
+    star.msgId = 1;
+    ASSERT_EQ(c.postRaw(wire::encode(7, star)), SUP_OK);
+    const wire::Reply r = c.reply(7);
+    EXPECT_EQ(int(r.code), int(wire::ErrorCode::Failed));
+    EXPECT_EQ(r.error, std::string("not connected"));
 }
 
 // The chat read here: whoever shows its notification (supd's toast) takes it

@@ -25,7 +25,7 @@ enum class MsgType
 enum class MsgStatus { Error = 0, Pending = 1, ServerAck = 2, Delivered = 3, Read = 4, Played = 5 };
 
 // messages.flags bits.
-enum MsgFlag { kHidden = 1, kEdited = 2, kRevoked = 4, kGif = 8 };
+enum MsgFlag { kHidden = 1, kEdited = 2, kRevoked = 4, kGif = 8, kStarred = 16 };
 
 // calls.result: how a 1:1 call ended (the call log, voip spec §3.5).
 enum class CallResult { Missed = 0, Answered = 1, Rejected = 2, Cancelled = 3, Unavailable = 4, Failed = 5 };

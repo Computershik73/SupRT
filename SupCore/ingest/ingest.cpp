@@ -324,6 +324,7 @@ std::optional<store::MsgRec> message(const wa::WAMessage &m, Canon &canon)
     content(*c, r);
     r.album = x.album;
     r.gif = x.gif;
+    r.starred = m.info.starred();
     r.quotedId = x.quotedId;
     r.quotedText = x.quotedText;
     if (!x.quotedParticipant.empty()) r.quotedSender = canon.jid(x.quotedParticipant);
@@ -413,6 +414,7 @@ store::Batch batch(const wa::EventBatch &b, Canon &canon)
             r.chat = canon.jid(rawChat, u.key.remoteJidAlt);
             r.waId = u.key.id;
             if (u.update.has_status()) r.status = static_cast<int>(u.update.status());
+            if (u.update.has_starred()) r.starred = u.update.starred();
             r.revoked = u.messageDeleted;
             if (u.update.has_message() && u.update.message().has_editedmessage()) {
                 store::MsgRec edited;
@@ -421,7 +423,7 @@ store::Batch batch(const wa::EventBatch &b, Canon &canon)
             } else if (u.update.has_message() && wa::utils::getMediaContent(u.update.message())) {
                 r.message = u.update.message().SerializeAsString();  // media re-uploaded: its new link
             }
-            if (r.status || r.revoked || r.editedText || !r.message.empty()) out.updates.push_back(std::move(r));
+            if (r.status || r.revoked || r.editedText || r.starred || !r.message.empty()) out.updates.push_back(std::move(r));
         }
     }
     if (b.messagesReaction)

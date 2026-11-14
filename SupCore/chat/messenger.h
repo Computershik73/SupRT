@@ -122,6 +122,9 @@ public:
     // app state (bulk lane), written here only once the patch went out - not
     // queued, so offline nothing changes rather than snapping back later.
     void chatAction(const std::string &jid, uint8_t action, int64_t value, GroupDone done);
+    // SupRT, protocol 21: a message starred or not, the same way - app state
+    // first, the flag written only once the patch went out.
+    void star(int64_t msgId, bool on, GroupDone done);
 
 private:
     void removeAbout(Socket &sock);

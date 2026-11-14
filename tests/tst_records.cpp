@@ -308,6 +308,41 @@ TEST(Records, editsRevokesHides)
     ASSERT_EQ(f.text("SELECT quoted_text FROM messages WHERE wa_id = 'Q'"), std::string("fixed twice"));
 }
 
+// A star sets and clears its bit alone (protocol 21); a starred message from
+// history comes with it.
+TEST(Records, starredFlipsOnlyItsBit)
+{
+    Fixture f;
+    store::Batch b;
+    b.messages = {msg(A, "S", 1)};
+    f.apply(b);
+    store::MsgUpdate e;
+    e.chat = A;
+    e.waId = "S";
+    e.editedText = std::string("fixed");
+    store::Batch u;
+    u.updates = {e};
+    f.apply(u);
+    const int64_t before = f.one("SELECT seq FROM messages WHERE wa_id = 'S'");
+    store::MsgUpdate s;
+    s.chat = A;
+    s.waId = "S";
+    s.starred = true;
+    u.updates = {s};
+    f.apply(u);
+    ASSERT_EQ(f.one("SELECT flags FROM messages WHERE wa_id = 'S'"), int64_t(db::Edited | db::Starred));
+    ASSERT_GT(f.one("SELECT seq FROM messages WHERE wa_id = 'S'"), before);
+    s.starred = false;
+    u.updates = {s};
+    f.apply(u);
+    ASSERT_EQ(f.one("SELECT flags FROM messages WHERE wa_id = 'S'"), int64_t(db::Edited));
+
+    store::MsgRec h = msg(A, "H", 2);
+    h.starred = true;
+    f.apply(store::Batch{{}, {}, {h}, {}, {}, {}});
+    ASSERT_EQ(f.one("SELECT flags FROM messages WHERE wa_id = 'H'"), int64_t(db::Starred));
+}
+
 // Re-uploaded media: message_raw gets the new message, the rest of the
 // stored WebMessageInfo (key, timestamp) stays.
 TEST(Records, reuploadedMediaUpdatesRaw)

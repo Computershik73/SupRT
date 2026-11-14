@@ -43,6 +43,7 @@ enum MsgFlag : int {
     Edited = 2,
     Revoked = 4,  // deleted for everyone: shown as "deleted"
     Gif = 8,      // a video sent as a GIF (VideoMessage.gifPlayback): loops, silent
+    Starred = 16, // SupRT, protocol 21: starred here or on the phone (app state)
 };
 
 } // namespace sup::db
