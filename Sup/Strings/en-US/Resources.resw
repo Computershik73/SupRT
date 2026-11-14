@@ -6105,4 +6105,22 @@ Get it for free at {0}</value>
   <data name="SupArchiveEmpty" xml:space="preserve">
     <value>No archived chats. Hold a chat and choose "archive" to put it here.</value>
   </data>
+  <data name="SupCallKindVoice" xml:space="preserve">
+    <value>voice</value>
+  </data>
+  <data name="SupCallKindVideo" xml:space="preserve">
+    <value>video</value>
+  </data>
+  <data name="SupDurationMinSec" xml:space="preserve">
+    <value>{0} min {1} s</value>
+  </data>
+  <data name="SupDurationSec" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="SupCallWrite" xml:space="preserve">
+    <value>message</value>
+  </data>
+  <data name="SupCallVideoButton" xml:space="preserve">
+    <value>video call</value>
+  </data>
 </root>

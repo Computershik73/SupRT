@@ -51,12 +51,15 @@ namespace Sup
 			static int64_t NowMs();
 			static int64_t UtcOffsetMs();
 
+			// tsMs in one style of the chat list's ("12:34", "Mon", ...): an opened
+			// group of calls shows its day and its time apart.
+			Platform::String^ DateOf(sup::data::ChatTimeStyle style, int64_t tsMs);
+
 		private:
 			Format(const Format &);
 			Format &operator=(const Format &);
 
 			void Prepare();
-			Platform::String^ DateOf(sup::data::ChatTimeStyle style, int64_t tsMs);
 
 			Services::Localizer &_localizer;
 			Platform::String^ _language;  // of the formatters below

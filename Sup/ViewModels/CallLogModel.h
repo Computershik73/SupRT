@@ -15,10 +15,11 @@
 // (MarkSeen). Counted in the rows read (the newest kLimit): older ones are
 // long seen.
 //
-// One group can be open (modern Metro §6.2, Toggle): its calls and their
-// actions are inserted after its row, not a Reset - the list moves its
-// neighbours itself. A change of the log remakes the list and opens again
-// the group with the same newest call, if it is still there.
+// One group can be open (modern Metro §6.2): its panel (CallGroupPanel) is
+// inserted after its row, not a Reset - the list moves its neighbours
+// itself, the view unrolls the panel (CallHistoryList). A change of the log
+// remakes the list and opens again the group with the same newest call, if
+// it is still there.
 //
 // UI thread only; one instance, owned by AppHost.
 //
@@ -52,14 +53,17 @@ namespace Sup
 			void Start();
 			void Resume();
 
-			// CallLogItem^, newest first; after the open one, its CallDetailItem^ and CallActionsItem^.
+			// CallLogItem^, newest first; after the open one, its CallGroupPanel^.
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }
 			bool IsLoaded() const { return _epoch >= 0; }
 			int MissedUnseen() const;
 			// The log was looked at: nothing missed is new any more.
 			void MarkSeen();
-			// Opens the group in place, closing the one open; closes it if it was.
-			void Toggle(CallLogItem^ group);
+			// The group in place: Open closes the one open first (at once) and
+			// gives the panel inserted; Close takes the open one's panel out.
+			CallGroupPanel^ Open(CallLogItem^ group);
+			void Close();
+			bool IsOpen(CallLogItem^ group) const { return _open != 0 && group->LatestId == _open; }
 			// fn runs after every change of the list or the count; it may unsubscribe from inside.
 			int Subscribe(std::function<void()> fn);
 			void Unsubscribe(int id);
@@ -75,9 +79,8 @@ namespace Sup
 			void Apply(const sup::data::CallsResult &r);
 			void Fill();
 			void Notify();
-			// The open group's rows after its own at index (Toggle, Fill).
-			void Open(unsigned index, CallLogItem^ group);
-			void Close();
+			// The open group's panel after its own row at index (Open, Fill).
+			CallGroupPanel^ OpenAt(unsigned index, CallLogItem^ group);
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;
@@ -91,8 +94,7 @@ namespace Sup
 			bool _dirty;
 			std::vector<sup::data::CallRow> _rows;
 			int64_t _open;          // the open group's LatestId; 0 none
-			unsigned _openIndex;    // its row in _items
-			unsigned _openRows;     // the rows inserted after it
+			unsigned _openIndex;    // its row in _items; its panel at _openIndex + 1
 			Platform::Collections::Vector<Platform::Object^>^ _items;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;

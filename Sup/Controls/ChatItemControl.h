@@ -14,8 +14,10 @@
 //
 // ShouldHighlight is WhatsApp's: a chat not read (unread, or marked so),
 // muted or not - the author, the preview's icons, "muted", "pinned" and the
-// count turn accent then, the rest stays PhoneSubtleBrush. Modern Metro
-// (§6.1) adds the name's weight: Semibold while not read, else Light; and
+// count turn accent then (the accent as text, WaAccentTextBrush: Sup's
+// #086458 is nearly black on black), the rest stays PhoneSubtleBrush. Modern
+// Metro (§6.1) adds the name's weight: Semibold while not read, else Segoe
+// WP Light (the mock-ups' display face, not 2.16's SemiLight); and
 // someone typing (ChatItem::Typing) takes the whole preview line, in the
 // accent. The name and the preview line slide in as the pivot's two groups
 // when the tab changes (Pivot.SlideInAnimationGroup).

@@ -57,15 +57,11 @@ namespace Sup
 			property Platform::String^ AvatarUri { Platform::String^ get() { return _avatarUri; } }
 			property bool AvatarKnown { bool get() { return _row.avatarKnown; } }
 			// For {Binding} in the pinned chats' tiles (ChatListPanel): the
-			// picture or WhatsApp's default for the kind of chat, the count as text
-			// and whether it shows.
+			// picture (nullptr none: the tile stays the accent, as the mock-up's),
+			// the count as text and whether it shows.
 			property Platform::String^ PictureUri
 			{
-				Platform::String^ get()
-				{
-					return !_avatarUri->IsEmpty() ? _avatarUri
-						: IsGroup ? L"ms-appx:///Assets/Wa/default-group-icon.png" : L"ms-appx:///Assets/Wa/default-contact-icon.png";
-				}
+				Platform::String^ get() { return _avatarUri->IsEmpty() ? nullptr : _avatarUri; }
 			}
 			property Platform::String^ UnreadText { Platform::String^ get() { return Unread > 0 ? Unread.ToString() : L""; } }
 			property Windows::UI::Xaml::Visibility UnreadVisibility

@@ -6141,4 +6141,22 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupArchiveEmpty" xml:space="preserve">
     <value>Архив пуст. Удерживайте чат и выберите «в архив», чтобы убрать его сюда.</value>
   </data>
+  <data name="SupCallKindVoice" xml:space="preserve">
+    <value>голосовой</value>
+  </data>
+  <data name="SupCallKindVideo" xml:space="preserve">
+    <value>видео</value>
+  </data>
+  <data name="SupDurationMinSec" xml:space="preserve">
+    <value>{0} мин {1} с</value>
+  </data>
+  <data name="SupDurationSec" xml:space="preserve">
+    <value>{0} с</value>
+  </data>
+  <data name="SupCallWrite" xml:space="preserve">
+    <value>написать</value>
+  </data>
+  <data name="SupCallVideoButton" xml:space="preserve">
+    <value>видеозвонок</value>
+  </data>
 </root>

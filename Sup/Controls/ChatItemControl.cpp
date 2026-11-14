@@ -153,12 +153,12 @@ void ChatItemControl::Show()
 	_title->Text = item->Title;
 	// Not read: the name by its weight (modern Metro §6.1), Light otherwise.
 	_title->FontFamily = safe_cast<Windows::UI::Xaml::Media::FontFamily^>(Application::Current->Resources->Lookup(
-		item->HasUnread ? L"WaSemiboldTextFontFamily" : L"WaLightTextFontFamily"));
+		item->HasUnread ? L"WaSemiboldTextFontFamily" : L"WaDisplayFontFamily"));
 	_time->Text = item->Time;
 
 	// SubtitleBrush: the accent (Sup's, spec §8.2) while the chat is not
 	// read, else subtle - the author, the preview, its icons, the count.
-	Brush^ subtitle = item->HasUnread ? Resource(L"SupAccentBrush") : Resource(L"WaSubtleBrush");
+	Brush^ subtitle = item->HasUnread ? Resource(L"WaAccentTextBrush") : Resource(L"WaSubtleBrush");
 	// Someone typing takes the whole preview line, in the accent.
 	const bool typing = item->Typing != nullptr;
 	_sender->Text = item->Sender;
@@ -172,7 +172,7 @@ void ChatItemControl::Show()
 		_media->Visibility = Shown(false);
 	}
 	_preview->Text = typing ? item->Typing : item->Preview;
-	_preview->Foreground = typing ? Resource(L"SupAccentBrush") : subtitle;
+	_preview->Foreground = typing ? Resource(L"WaAccentTextBrush") : subtitle;
 	_muted->Foreground = subtitle;
 	_muted->Visibility = Shown(item->Muted);
 	_pinned->Foreground = subtitle;

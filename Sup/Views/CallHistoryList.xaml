@@ -5,45 +5,50 @@
     xmlns:v="using:Sup.Views"
     xmlns:c="using:Sup.Controls">
 
-    <!-- The calls tab (voip plan V4): 2.16's CallHistoryList
-         (controls/callhistorylist.xaml) and its rows, CallLogItemControl over
-         ItemControlBase, numbers x 0.8: 12 -> 9.6 above the list, a row
-         24,0,24,24 -> 19.2,0,19.2,19.2; the picture 68 -> 54.4 and 18 -> 14.4
-         after it; the name SemiLight PhoneFontSizeLarge with "(count)" kept
-         when the name is cut (CallLogItemTitleBlock); the subtitle; a column
-         of 72 -> 57.6 with the RoundButton of 42 -> 33.6 and the phone icon.
-         No log yet: CallHistoryEmptyTooltip, PhoneTextLargeStyle, subtle.
-         A tap opens the group in place (modern Metro §6.2): under its row,
-         on the chrome's colour across the whole width, a line per call - the
-         arrow, its kind and length, its day and time at the right, a missed
-         one in the accent - and the two framed buttons "send message" and
-         "video call"; inserted rows, so the list's own transitions move the
-         neighbours. -->
+    <!-- The calls tab (modern Metro §6.2), the design's mock-up at 1 px = 1.6
+         (artifact "журнал звонков"): 12.8 above the list, rows 19.2 from the
+         sides and 17.6 apart. A row: the picture 54.4 on the chrome, 14.4 to
+         the name - Segoe WP Light 25.6 with its "(3)" 17.6 at 0.6 - and under
+         it "↙ missed · 21:40" 16 (PhoneMidBrush; missed in the accent as text);
+         at the right the round "call" button, its ring 41.6 with a 2.4 line.
+         No log yet: CallHistoryEmptyTooltip, subtle.
+         A tap opens the group in place: its panel on the chrome inside the
+         rows' margins, 11.2 under the row, 3.2 / 12.8 in; a line per call (8
+         above and under, a hairline between): the arrow Light 22.4 and the
+         kind 17.6 (both in the accent when missed), under the kind the type
+         and length 14.4 mid, at the right the day and the time 14.4 mid on two
+         lines; then 12.8 lower the two framed buttons, 9.6 apart: a 2.4 white
+         line, the icon and the label 16. The panel is unrolled by the view
+         (CallHistoryList::Unroll, a clip over 350 ms); the neighbours move by
+         the list's RepositionThemeTransition alone - no add/delete transition,
+         which faded the panel in on its own. -->
     <UserControl.Resources>
         <!-- Every size set: the phone's Button style, still under an explicit
              one, keeps MinWidth 109, which pushed the button out of its column. -->
         <Style x:Key="RoundButton" TargetType="Button">
             <Setter Property="MinWidth" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Width" Value="72"/>
-            <Setter Property="Height" Value="72"/>
+            <Setter Property="Width" Value="64"/>
+            <Setter Property="Height" Value="64"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <!-- The touch target: a square of the ring and 19.2 on each side. -->
-                        <Grid x:Name="Root" Width="72" Height="72" Background="Transparent">
+                        <!-- The touch target: the ring and 11.2 around it. -->
+                        <Grid x:Name="Root" Width="64" Height="64" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
                                     <VisualState x:Name="PointerOver"/>
                                     <VisualState x:Name="Pressed">
                                         <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneAccentBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
@@ -53,8 +58,44 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Width="33.6" Height="33.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
-                            <Image Source="ms-appx:///Assets/Wa/phone.png" Width="33.6" Height="33.6" Stretch="Uniform"/>
+                            <Ellipse Width="41.6" Height="41.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
+                            <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="28.8" Height="28.8"
+                                        Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The panel's framed buttons: the line, the icon and the label at the
+             left; the press tilts, nothing changes colour (modern Metro §3.7). -->
+        <Style x:Key="FramedButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border BorderBrush="{ThemeResource PhoneForegroundBrush}" BorderThickness="2.4" Padding="9.6,6.4">
+                                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Left"/>
+                            </Border>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -66,84 +107,109 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         </Style>
         <DataTemplate x:Key="GroupTemplate">
-            <Grid Margin="19.2,0,0,19.2" Background="Transparent">
+            <Grid Margin="19.2,0,8,17.6" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="72"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
+                <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Center"
                       Background="{StaticResource WaChromeBrush}">
                     <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <Grid HorizontalAlignment="Left" Margin="0,-4.8,0,0">
+                    <Grid HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}" TextWrapping="NoWrap"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource WaDisplayFontFamily}"
+                                   FontSize="17.6" Opacity="0.6" Margin="6.4,0,0,0" VerticalAlignment="Center" TextWrapping="NoWrap"/>
                     </Grid>
                     <TextBlock Text="{Binding Subtitle}" Foreground="{Binding SubtitleBrush}"
-                               FontFamily="{StaticResource WaTextFontFamily}"
-                               FontSize="{ThemeResource TextStyleMediumFontSize}"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="2" Style="{StaticResource RoundButton}" Tag="{Binding Jid}" Click="OnCall"
-                        Margin="0,-8.8,0,-8.8" VerticalAlignment="Center"/>
+                        Margin="0,-4.8,0,-4.8" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
-        <DataTemplate x:Key="DetailTemplate">
+        <DataTemplate x:Key="PanelTemplate">
             <!-- Grid has no Padding on 8.1: the Border gives it. -->
-            <Border Background="{StaticResource WaChromeBrush}" Padding="19.2,7.2,19.2,7.2">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="24"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Arrow}" Foreground="{Binding TextBrush}" FontFamily="Segoe UI Symbol"
-                           FontSize="{ThemeResource TextStyleMediumFontSize}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Text}" Foreground="{Binding TextBrush}"
-                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource TextStyleMediumFontSize}"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                <TextBlock Grid.Column="2" Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}" Margin="9.6,0,0,0"
-                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource TextStyleMediumFontSize}"/>
-            </Grid>
-            </Border>
-        </DataTemplate>
-        <DataTemplate x:Key="ActionsTemplate">
-            <Border Background="{StaticResource WaChromeBrush}" Padding="19.2,0,19.2,4.8" Margin="0,0,0,19.2">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Button c:Loc.Key="SendMessage" Tag="{Binding Jid}" Click="OnWrite" HorizontalAlignment="Stretch"
-                        Margin="0,0,4.8,0"/>
-                <Button Grid.Column="1" c:Loc.Key="InitiateVideoCall" Tag="{Binding Jid}" Click="OnVideo"
-                        HorizontalAlignment="Stretch" Margin="4.8,0,0,0"/>
-            </Grid>
+            <!-- A press on it is its own (OnPanelPressed): the row's tilt is not for the whole panel. -->
+            <Border Background="{StaticResource WaChromeBrush}" Margin="19.2,-6.4,19.2,17.6" Padding="12.8,3.2,12.8,12.8"
+                    PointerPressed="OnPanelPressed">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Calls}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="{ThemeResource WaDividerBrush}" BorderThickness="0,0,0,1.6" Padding="0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="25.6"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Arrow}" Foreground="{Binding KindBrush}" VerticalAlignment="Center"
+                                                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="22.4"/>
+                                        <StackPanel Grid.Column="1" Margin="9.6,0,9.6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Kind}" Foreground="{Binding KindBrush}"
+                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"/>
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource WaSubtleBrush}"
+                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Day}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
+                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                                            <TextBlock Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
+                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Grid Margin="0,12.8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="9.6"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource FramedButton}" Tag="{Binding Jid}" Click="OnWrite">
+                            <StackPanel Orientation="Horizontal">
+                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/message.png" Width="22.4" Height="22.4"
+                                            Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                                <TextBlock c:Loc.Key="SupCallWrite" Margin="8,0,0,0" VerticalAlignment="Center"
+                                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource FramedButton}" Tag="{Binding Jid}" Click="OnVideo">
+                            <StackPanel Orientation="Horizontal">
+                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/inline-video.png" Width="22.4" Height="22.4"
+                                            Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                                <TextBlock c:Loc.Key="SupCallVideoButton" Margin="8,0,0,0" VerticalAlignment="Center"
+                                           FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
             </Border>
         </DataTemplate>
         <v:CallRowTemplateSelector x:Key="RowTemplates" Group="{StaticResource GroupTemplate}"
-                                   Detail="{StaticResource DetailTemplate}" Actions="{StaticResource ActionsTemplate}"/>
+                                   Panel="{StaticResource PanelTemplate}"/>
     </UserControl.Resources>
 
-    <Grid Margin="0,9.6,0,0">
+    <Grid Margin="0,12.8,0,0">
         <TextBlock x:Name="Empty" Visibility="Collapsed" Margin="19.2,0,19.2,0" TextWrapping="Wrap"
-                   FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                    Foreground="{StaticResource WaSubtleBrush}"/>
         <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
                   ItemContainerStyle="{StaticResource RowStyle}"
                   ItemTemplateSelector="{StaticResource RowTemplates}">
             <ListView.ItemContainerTransitions>
                 <TransitionCollection>
-                    <AddDeleteThemeTransition/>
                     <RepositionThemeTransition/>
                 </TransitionCollection>
             </ListView.ItemContainerTransitions>

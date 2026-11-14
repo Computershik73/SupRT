@@ -2,13 +2,16 @@
 // CallLogItem.h
 // One row of the call log (voip plan V4): 2.16's CallLogItemViewModel - the
 // calls one after another with one person on one day (Data/calllog), titled
-// with the name and " (count)" apart (the name is cut, never the count),
-// under it "missed call, 12:34" in the accent when missed, else subtle. Immutable: the list is made anew when the log changes
+// with the name and "(count)" apart (the name is cut, never the count),
+// under it the modern Metro mock-up's "↙ missed · 21:40" (the newest call's
+// arrow and kind, "video" when it was, then when) in the accent as text when
+// missed, else subtle. Immutable: the list is made anew when the log changes
 // (CallLogModel), so nothing here notifies.
 //
 // A group opened in place (modern Metro §6.2) is followed in the same list
-// by a CallDetailItem per call and one CallActionsItem: rows of other kinds,
-// each with its template (CallHistoryList's selector).
+// by one CallGroupPanel - its calls (CallDetailItem) and its two buttons on
+// the chrome, the mock-up's panel - a row of another kind with its own
+// template (CallHistoryList's selector).
 //
 
 #pragma once
@@ -55,40 +58,53 @@ namespace Sup
 			Platform::String^ _photo;
 		};
 
-		// One call of an opened group: its arrow, "incoming, video call, 3:12" and when.
+		// One call of an opened group: its arrow and kind ("missed"), under it
+		// its type and length ("voice · 4 min 11 s"), at the right its day and
+		// time on two lines; the arrow and the kind in the accent when missed.
 		[Windows::UI::Xaml::Data::Bindable]
 		public ref class CallDetailItem sealed
 		{
 		public:
 			property Platform::String^ Arrow { Platform::String^ get() { return _arrow; } }
-			property Platform::String^ Text { Platform::String^ get() { return _text; } }
+			property Platform::String^ Kind { Platform::String^ get() { return _kind; } }
+			property Platform::String^ Detail { Platform::String^ get() { return _detail; } }
+			property Platform::String^ Day { Platform::String^ get() { return _day; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
-			property Windows::UI::Xaml::Media::Brush^ TextBrush { Windows::UI::Xaml::Media::Brush^ get() { return _brush; } }
+			property Windows::UI::Xaml::Media::Brush^ KindBrush { Windows::UI::Xaml::Media::Brush^ get() { return _brush; } }
 
 		internal:
-			CallDetailItem(Platform::String^ arrow, Platform::String^ text, Platform::String^ time,
-				Windows::UI::Xaml::Media::Brush^ brush)
-				: _arrow(arrow), _text(text), _time(time), _brush(brush) {}
+			CallDetailItem(Platform::String^ arrow, Platform::String^ kind, Platform::String^ detail, Platform::String^ day,
+				Platform::String^ time, Windows::UI::Xaml::Media::Brush^ brush)
+				: _arrow(arrow), _kind(kind), _detail(detail), _day(day), _time(time), _brush(brush) {}
 
 		private:
 			Platform::String^ _arrow;
-			Platform::String^ _text;
+			Platform::String^ _kind;
+			Platform::String^ _detail;
+			Platform::String^ _day;
 			Platform::String^ _time;
 			Windows::UI::Xaml::Media::Brush^ _brush;
 		};
 
-		// The foot of an opened group: "send message" and "video call" to its person.
+		// An opened group's panel: its calls, newest first, and "send message"
+		// and "video call" to its person (Jid).
 		[Windows::UI::Xaml::Data::Bindable]
-		public ref class CallActionsItem sealed
+		public ref class CallGroupPanel sealed
 		{
 		public:
 			property Platform::String^ Jid { Platform::String^ get() { return _jid; } }
+			property Windows::Foundation::Collections::IVector<Platform::Object^>^ Calls
+			{
+				Windows::Foundation::Collections::IVector<Platform::Object^>^ get() { return _calls; }
+			}
 
 		internal:
-			CallActionsItem(Platform::String^ jid) : _jid(jid) {}
+			CallGroupPanel(Platform::String^ jid, Windows::Foundation::Collections::IVector<Platform::Object^>^ calls)
+				: _jid(jid), _calls(calls) {}
 
 		private:
 			Platform::String^ _jid;
+			Windows::Foundation::Collections::IVector<Platform::Object^>^ _calls;
 		};
 	}
 }

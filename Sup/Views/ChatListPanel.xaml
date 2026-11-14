@@ -19,8 +19,9 @@
          Over the rows, as the list's header, the pinned chats as tiles
          (modern Metro §6.1): three a row, 19.2 from the sides and 9.6 apart,
          square (their side is code's, from the width), level 1 of the layers;
-         the picture over the whole tile, the name at the bottom left over a
-         darkening, the count at the top right on the accent. -->
+         the picture over the whole tile (none: the accent), the name 14.4 at
+         the bottom left over a darkening, the count Light 24 white at the top
+         right, 8 in - the mock-up's at 1 px = 1.6, as a live tile's count. -->
     <Grid>
         <StackPanel x:Name="Empty" Margin="19.2" Visibility="Collapsed">
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
@@ -44,7 +45,7 @@
                     <GridView.ItemTemplate>
                         <DataTemplate>
                             <ContentControl Style="{StaticResource WaLayer1Style}" Margin="0,0,9.6,9.6"
-                                            Background="{StaticResource WaChromeBrush}" Holding="OnRowHolding">
+                                            Background="{StaticResource SupAccentBrush}" Holding="OnRowHolding">
                                 <Grid>
                                     <Image Source="{Binding PictureUri}" Stretch="UniformToFill"/>
                                     <Rectangle VerticalAlignment="Bottom" Height="40">
@@ -55,17 +56,12 @@
                                             </LinearGradientBrush>
                                         </Rectangle.Fill>
                                     </Rectangle>
-                                    <TextBlock Text="{Binding Title}" Foreground="White" Margin="7.2,0,7.2,7.2"
+                                    <TextBlock Text="{Binding Title}" Foreground="White" Margin="8,0,8,8"
                                                VerticalAlignment="Bottom" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                               FontFamily="{StaticResource WaTextFontFamily}"
-                                               FontSize="{ThemeResource TextStyleMediumFontSize}"/>
-                                    <Border Background="{StaticResource SupAccentBrush}" HorizontalAlignment="Right"
-                                            VerticalAlignment="Top" MinWidth="24" Padding="4.8,0"
-                                            Visibility="{Binding UnreadVisibility}">
-                                        <TextBlock Text="{Binding UnreadText}" Foreground="White" HorizontalAlignment="Center"
-                                                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
-                                                   FontSize="{ThemeResource TextStyleMediumFontSize}"/>
-                                    </Border>
+                                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                                    <TextBlock Text="{Binding UnreadText}" Visibility="{Binding UnreadVisibility}" Foreground="White"
+                                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3.2,8,0"
+                                               FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="24"/>
                                 </Grid>
                             </ContentControl>
                         </DataTemplate>

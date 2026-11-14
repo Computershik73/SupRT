@@ -6141,4 +6141,22 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupArchiveEmpty" xml:space="preserve">
     <value>Keine archivierten Chats. Halte einen Chat gedrückt und wähle „Archivieren“.</value>
   </data>
+  <data name="SupCallKindVoice" xml:space="preserve">
+    <value>Sprache</value>
+  </data>
+  <data name="SupCallKindVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="SupDurationMinSec" xml:space="preserve">
+    <value>{0} Min. {1} s</value>
+  </data>
+  <data name="SupDurationSec" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="SupCallWrite" xml:space="preserve">
+    <value>schreiben</value>
+  </data>
+  <data name="SupCallVideoButton" xml:space="preserve">
+    <value>Videoanruf</value>
+  </data>
 </root>

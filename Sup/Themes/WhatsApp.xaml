@@ -11,7 +11,12 @@
          takes fixed colours instead, CallScreenPage). What lies on a bubble,
          the accent or a picture is the same in both and stays outside.
          Black (Settings) recolours WaChromeBrush at launch (App::App).
-         Inside a theme dictionary only literals: it is looked up on its own. -->
+         Inside a theme dictionary only literals: it is looked up on its own.
+         WaAccentTextBrush: the accent as text (modern Metro mock-ups: counts,
+         "typing...", missed calls, unread previews) - Sup's #086458 on black
+         reads as nearly black, so the dark theme takes its light tint.
+         WaDividerBrush: a hairline between lines on chrome (an opened group
+         of calls). -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="WaSubtleBrush" Color="#99FFFFFF"/>
@@ -19,6 +24,8 @@
             <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF666666"/>
             <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33FFFFFF"/>
             <SolidColorBrush x:Key="WaJumpBackdropBrush" Color="#CC000000"/>
+            <SolidColorBrush x:Key="WaAccentTextBrush" Color="#FF5FD6C2"/>
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#1FFFFFFF"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="WaSubtleBrush" Color="#73000000"/>
@@ -26,6 +33,8 @@
             <SolidColorBrush x:Key="WaInactiveBrush" Color="#FF999999"/>
             <SolidColorBrush x:Key="WaPhoneInactiveBrush" Color="#33000000"/>
             <SolidColorBrush x:Key="WaJumpBackdropBrush" Color="#CCFFFFFF"/>
+            <SolidColorBrush x:Key="WaAccentTextBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#1F000000"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -50,6 +59,9 @@
          alone - Segoe WP has "1" and would break 1️⃣. -->
     <FontFamily x:Key="WaTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     <FontFamily x:Key="WaLightTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+    <!-- Names and big lines of modern Metro (its mock-ups' display face,
+         weight 300): Segoe WP Light, not 2.16's SemiLight. -->
+    <FontFamily x:Key="WaDisplayFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     <!-- A chat row's name while the chat is not read (modern Metro §6.1). -->
     <FontFamily x:Key="WaSemiboldTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     <FontFamily x:Key="WaEmojiFontFamily">ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
@@ -99,15 +111,18 @@
 
     <!-- WhatsApp's pivot headers (App.xaml 2.16: PhoneTextExtraLargeStyle at
          54, smaller than the system's 72): 54 x 0.8. -->
-    <!-- The main page's tabs (modern Metro §6.1): 30 instead of 2.16's 43.2,
-         a count after the name, small, in the accent, at the top
-         (ViewModels/TabHeader). -->
+    <!-- The main page's tabs (modern Metro §6.1, its mock-up at 1 px = 1.6):
+         Segoe WP Light 32 (20 px) instead of 2.16's SemiLight 43.2; the count
+         after the name Semibold 14.4 (9 px), 3.2 from it, 4.8 down from the
+         line's top, in the accent as text (ViewModels/TabHeader). 9.6 above:
+         the smaller line stood too close under "SUP" (seen on the phone,
+         2026-11-14). -->
     <DataTemplate x:Key="WaTabHeaderTemplate">
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Text="{Binding Title}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="30"/>
-            <TextBlock Text="{Binding Count}" Visibility="{Binding CountVisibility}" Margin="2.4,3.2,0,0" VerticalAlignment="Top"
-                       FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="16"
-                       Foreground="{StaticResource SupAccentBrush}"/>
+        <StackPanel Orientation="Horizontal" Margin="0,9.6,0,0">
+            <TextBlock Text="{Binding Title}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"/>
+            <TextBlock Text="{Binding Count}" Visibility="{Binding CountVisibility}" Margin="3.2,4.8,0,0" VerticalAlignment="Top"
+                       FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
+                       Foreground="{ThemeResource WaAccentTextBrush}"/>
         </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="WaPivotHeaderTemplate">
@@ -361,7 +376,7 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaDisplayFontFamily}"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
                                            Pivot.SlideInAnimationGroup="GroupOne"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>

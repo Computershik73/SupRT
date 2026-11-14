@@ -27,6 +27,14 @@ namespace
 		return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
 	}
 
+	const int64_t kDayMs = 24LL * 3600 * 1000;
+
+	// The mock-up's arrows: in and missed down-left, out up-right.
+	String^ Arrow(const CallRow &c)
+	{
+		return callArrow(c) == CallArrow::Out ? L"\x2197" : L"\x2199";
+	}
+
 	Brush^ Resource(const wchar_t *key)
 	{
 		return safe_cast<Brush^>(Application::Current->Resources->Lookup(ref new String(key)));
@@ -36,7 +44,7 @@ namespace
 CallLogModel::CallLogModel(Sup::Services::ControlClient &client, Sup::Services::Localizer &localizer,
 	Sup::Services::Format &format, Sup::Services::Settings &settings, Reader &reader)
 	: _client(client), _localizer(localizer), _format(format), _settings(settings), _reader(reader),
-	  _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true), _open(0), _openIndex(0), _openRows(0),
+	  _job(newJobToken()), _epoch(-1), _seq(-1), _busy(false), _dirty(true), _open(0), _openIndex(0),
 	  _items(ref new Vector<Object^>()), _nextSubscription(0)
 {
 }
@@ -136,10 +144,13 @@ void CallLogModel::Fill()
 	for (size_t i = 0; i < groups.size(); ++i)
 	{
 		const CallRow &c = _rows[groups[i].first];
-		String^ count = groups[i].count > 1 ? L" (" + ref new String(std::to_wstring(groups[i].count).c_str()) + L")"
+		String^ count = groups[i].count > 1 ? L"(" + ref new String(std::to_wstring(groups[i].count).c_str()) + L")"
 			: L"";
-		String^ subtitle = _localizer.Get(Str(callLogKindKey(c))) + L", " + _format.CallTime(c.ts);
-		Brush^ brush = Resource(c.result == CallResult::Missed && !c.fromMe ? L"SupAccentBrush" : L"WaSubtleBrush");
+		// The mock-up's "↙ missed · 21:40": the newest call's arrow and kind, video
+		// said, then when; missed in the accent as text.
+		String^ subtitle = Arrow(c) + L" " + _localizer.GetLower(Str(callLogKindKey(c)))
+			+ (c.video ? L" \x00B7 " + _localizer.Get(L"SupCallKindVideo") : L"") + L" \x00B7 " + _format.CallTime(c.ts);
+		Brush^ brush = Resource(callArrow(c) == CallArrow::Missed ? L"WaAccentTextBrush" : L"WaSubtleBrush");
 		const std::string photo = localFileUri(folder, c.avatarPath);
 		items.push_back(ref new CallLogItem(Str(c.jid), Str(c.title), count, subtitle, brush,
 			photo.empty() ? L"ms-appx:///Assets/Wa/default-contact-icon.png" : Str(photo), c.id, groups[i].first,
@@ -156,66 +167,61 @@ void CallLogModel::Fill()
 	// The group that was open, open again if it is still there.
 	const int64_t open = _open;
 	_open = 0;
-	_openRows = 0;
 	for (unsigned i = 0; i < _items->Size && open != 0; ++i)
 	{
 		CallLogItem^ group = safe_cast<CallLogItem^>(_items->GetAt(i));
 		if (group->LatestId == open)
 		{
-			Open(i, group);
+			OpenAt(i, group);
 			break;
 		}
 	}
 	Notify();
 }
 
-void CallLogModel::Toggle(CallLogItem^ group)
+CallGroupPanel^ CallLogModel::Open(CallLogItem^ group)
 {
-	const int64_t was = _open;
 	Close();
-	if (was == group->LatestId)
-	{
-		return;
-	}
 	unsigned index = 0;
-	if (_items->IndexOf(group, &index))
-	{
-		Open(index, group);
-	}
+	return _items->IndexOf(group, &index) ? OpenAt(index, group) : nullptr;
 }
 
-void CallLogModel::Open(unsigned index, CallLogItem^ group)
+CallGroupPanel^ CallLogModel::OpenAt(unsigned index, CallLogItem^ group)
 {
-	// Each call: its arrow (Data/calllog), the word of its kind, voice or
-	// video, how long when answered; when; the missed in the accent.
-	unsigned at = index + 1;
+	// Each call: its arrow (Data/calllog) and the word of its kind; voice or
+	// video and, answered, how long in words; its day and time apart.
+	auto calls = ref new Vector<Object^>();
+	const int64_t today = (Sup::Services::Format::NowMs() + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
 	for (size_t k = group->First; k < group->First + group->Calls && k < _rows.size(); ++k)
 	{
 		const CallRow &c = _rows[k];
-		const CallArrow arrow = callArrow(c);
-		String^ text = _localizer.Get(Str(callLogKindKey(c))) + L", "
-			+ _localizer.GetLower(c.video ? L"InitiateVideoCall" : L"InitiateVoiceCall");
+		String^ detail = _localizer.Get(c.video ? L"SupCallKindVideo" : L"SupCallKindVoice");
 		if (c.result == CallResult::Answered && c.duration > 0)
 		{
-			text += L", " + Str(formatDuration(c.duration));
+			detail += L" \x00B7 " + (c.duration >= 60
+				? _localizer.Format(L"SupDurationMinSec", (c.duration / 60).ToString(), (c.duration % 60).ToString())
+				: _localizer.Format(L"SupDurationSec", c.duration.ToString()));
 		}
-		_items->InsertAt(at++, ref new CallDetailItem(arrow == CallArrow::Out ? L"\x2197" : L"\x2199", text,
-			_format.CallTime(c.ts), Resource(arrow == CallArrow::Missed ? L"SupAccentBrush" : L"WaSubtleBrush")));
+		const int64_t ago = today - (c.ts + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
+		String^ day = ago == 0 ? _localizer.GetLower(L"Today") : ago == 1 ? _localizer.GetLower(L"Yesterday") : _format.ChatTime(c.ts);
+		const bool missed = callArrow(c) == CallArrow::Missed;
+		calls->Append(ref new CallDetailItem(Arrow(c), _localizer.GetLower(Str(callLogKindKey(c))), detail, day,
+			_format.DateOf(ChatTimeStyle::Time, c.ts), Resource(missed ? L"WaAccentTextBrush" : L"PhoneForegroundBrush")));
 	}
-	_items->InsertAt(at++, ref new CallActionsItem(group->Jid));
+	auto panel = ref new CallGroupPanel(group->Jid, calls);
+	_items->InsertAt(index + 1, panel);
 	_open = group->LatestId;
 	_openIndex = index;
-	_openRows = at - index - 1;
+	return panel;
 }
 
 void CallLogModel::Close()
 {
-	for (unsigned i = 0; i < _openRows; ++i)
+	if (_open != 0)
 	{
 		_items->RemoveAt(_openIndex + 1);
+		_open = 0;
 	}
-	_open = 0;
-	_openRows = 0;
 }
 
 void CallLogModel::Notify()

@@ -6145,4 +6145,22 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupArchiveEmpty" xml:space="preserve">
     <value>Arşivlenmiş sohbet yok. Bir sohbete basılı tutup "arşivle"yi seçin.</value>
   </data>
+  <data name="SupCallKindVoice" xml:space="preserve">
+    <value>sesli</value>
+  </data>
+  <data name="SupCallKindVideo" xml:space="preserve">
+    <value>görüntülü</value>
+  </data>
+  <data name="SupDurationMinSec" xml:space="preserve">
+    <value>{0} dk {1} sn</value>
+  </data>
+  <data name="SupDurationSec" xml:space="preserve">
+    <value>{0} sn</value>
+  </data>
+  <data name="SupCallWrite" xml:space="preserve">
+    <value>mesaj</value>
+  </data>
+  <data name="SupCallVideoButton" xml:space="preserve">
+    <value>görüntülü arama</value>
+  </data>
 </root>
