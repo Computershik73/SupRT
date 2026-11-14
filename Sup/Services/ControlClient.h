@@ -120,6 +120,10 @@ namespace Sup
 			void PostStatus(const std::string &text, std::function<void(const sup::wire::Reply &)> done);
 			// "Delete call history" (protocol 19); the lists follow by Changed.
 			void ClearCalls();
+			// A chat's own state (protocol 20, wire::ChatAction::Action): done with the
+			// core's Reply - Failed when the patch could not go out.
+			void ChatAction(const std::string &jid, int action, int64_t value,
+				std::function<void(const sup::wire::Reply &)> done);
 			void GroupAction(const std::string &jid, int action, const std::string &value,
 				const std::vector<std::string> &participants, std::function<void(const sup::wire::Reply &)> done);
 			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;

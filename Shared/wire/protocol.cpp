@@ -684,6 +684,20 @@ void decode(const std::string &body, ClearCalls &)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const ChatAction &m)
+{
+    return Writer(ChatAction::kType, reqId).str(m.jid).u8(m.action).i64(m.value).finish();
+}
+
+void decode(const std::string &body, ChatAction &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.action = r.u8();
+    m.value = r.i64();
+    done(r);
+}
+
 std::string encode(uint32_t reqId, const SyncState &m)
 {
     return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();

@@ -256,6 +256,17 @@ void ControlClient::GroupAction(const std::string &jid, int action, const std::s
 	Request(wire::encode(reqId, m), reqId, done);
 }
 
+void ControlClient::ChatAction(const std::string &jid, int action, int64_t value,
+	std::function<void(const wire::Reply &)> done)
+{
+	wire::ChatAction m;
+	m.jid = jid;
+	m.action = static_cast<uint8_t>(action);
+	m.value = value;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
 void ControlClient::StartCall(const std::string &jid, bool video, std::function<void(const wire::Reply &)> done)
 {
 	wire::StartCall m;

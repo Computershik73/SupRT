@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 19;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls
+const uint32_t kProtocolVersion = 20;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -381,6 +381,18 @@ struct ClearCalls {
     static const Type kType = Type::ClearCalls;
 };
 
+// A chat's own state, changed through app state as WhatsApp Web does it
+// (protocol 20). Reply when the patch went out - Failed offline, and then
+// nothing changes here; the chat follows by Changed.
+struct ChatAction {
+    static const Type kType = Type::ChatAction;
+    enum Action : uint8_t { Pin = 0, Unpin = 1, Archive = 2, Unarchive = 3, Mute = 4,
+                            MarkUnread = 5, MarkRead = 6, Delete = 7, Clear = 8 };
+    std::string jid;
+    uint8_t action = Pin;
+    int64_t value = 0;  // Mute: until, ms since the epoch; 0 unmutes, -1 always
+};
+
 struct SyncState {
     static const Type kType = Type::SyncState;
     SyncStage stage;
@@ -438,6 +450,7 @@ std::string encode(uint32_t reqId, const PostStatus &m);
 std::string encode(uint32_t reqId, const TileState &m);
 std::string encode(uint32_t reqId, const SyncState &m);
 std::string encode(uint32_t reqId, const ClearCalls &m);
+std::string encode(uint32_t reqId, const ChatAction &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -483,5 +496,6 @@ void decode(const std::string &body, PostStatus &m);
 void decode(const std::string &body, TileState &m);
 void decode(const std::string &body, SyncState &m);
 void decode(const std::string &body, ClearCalls &m);
+void decode(const std::string &body, ChatAction &m);
 
 }} // namespace sup::wire

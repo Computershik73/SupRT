@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(19));
+    EXPECT_EQ(kProtocolVersion, uint32_t(20));
 }
 
 // Protocol 19: the call log is deleted whole; the frame carries nothing.
@@ -261,6 +261,31 @@ TEST(Wire, ClearCallsRoundTrip)
     EXPECT_EQ(f.reqId, 4u);
     ClearCalls back;
     decode(f.body, back);
+}
+
+// Protocol 20: a chat's own state, one frame for every change of it.
+TEST(Wire, ChatActionRoundTrip)
+{
+    ChatAction m;
+    m.jid = "7900@s.whatsapp.net";
+    m.action = ChatAction::Mute;
+    m.value = -1;
+    Frame f = onlyFrame(encode(9, m));
+    EXPECT_EQ(int(f.type), int(Type::ChatAction));
+    EXPECT_EQ(f.reqId, 9u);
+    ChatAction back;
+    decode(f.body, back);
+    EXPECT_EQ(back.jid, m.jid);
+    EXPECT_EQ(int(back.action), int(ChatAction::Mute));
+    EXPECT_EQ(back.value, -1);
+
+    m.action = ChatAction::Pin;
+    m.value = 1700000000000LL;
+    f = onlyFrame(encode(10, m));
+    decode(f.body, back);
+    EXPECT_EQ(int(back.action), int(ChatAction::Pin));
+    EXPECT_EQ(back.value, 1700000000000LL);
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
 }
 
 // Protocol v11: a reply names its quoted message.

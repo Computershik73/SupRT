@@ -106,6 +106,9 @@ enum class Type : uint16_t {
     SyncState,
     // "Delete call history" (protocol 19), UI -> core: the whole call log.
     ClearCalls,
+    // A chat pinned, archived, muted, marked, deleted or cleared (protocol 20),
+    // UI -> core, answered when the app state patch went out.
+    ChatAction,
 };
 
 struct Error : std::runtime_error {
