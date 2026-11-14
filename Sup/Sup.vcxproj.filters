@@ -173,6 +173,7 @@
     <ClInclude Include="Controls\Messages\ImageMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\AudioMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\DocumentMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\LayerPanel.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\AlbumMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\ContactMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
     <ClInclude Include="Controls\Messages\LocationMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
@@ -496,6 +497,7 @@
     <ClCompile Include="Controls\Messages\ImageMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\AudioMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\DocumentMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\LayerPanel.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\AlbumMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\ContactMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
     <ClCompile Include="Controls\Messages\LocationMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>

@@ -1,6 +1,7 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
 
     <!-- The layers of the modern Metro spec (§4): Sup's own rectangles lie on
          what is under them, and a shadow says so - level 1 rests on it (the
@@ -17,7 +18,9 @@
          1 down, L2 25.5/2.4 = 10.625 plus 4 down. On pure black the shadow cannot show: there a layer
          reads by its colour (WaChromeBrush); in full only over pictures, the
          map and the light theme. A layer's Background must be opaque - the
-         shadow is full under the content. -->
+         shadow is full under the content. The root is a LayerPanel: the
+         shadow takes the content's size and never sets it (in a Grid, an
+         Auto-high layer grew as high as wide - Controls/LayerPanel.h). -->
 
     <Style x:Key="WaLayer1Style" TargetType="ContentControl">
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -25,7 +28,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid>
+                    <c:LayerPanel>
                         <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
                                Margin="-4.583,-3.583,-4.583,-5.583" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
@@ -34,7 +37,7 @@
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
-                    </Grid>
+                    </c:LayerPanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -48,7 +51,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid>
+                    <c:LayerPanel>
                         <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
                                Margin="-4.583,-5.583,-4.583,-3.583" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
@@ -57,7 +60,7 @@
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
-                    </Grid>
+                    </c:LayerPanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -69,7 +72,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid>
+                    <c:LayerPanel>
                         <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
                                Margin="-10.625,-6.625,-10.625,-14.625" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
@@ -78,7 +81,7 @@
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
-                    </Grid>
+                    </c:LayerPanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -94,7 +97,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Grid>
+                    <c:LayerPanel>
                         <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="21.25"
                                Margin="-10.625,-14.625,-10.625,-6.625" IsHitTestVisible="False"/>
                         <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
@@ -103,7 +106,7 @@
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Border>
-                    </Grid>
+                    </c:LayerPanel>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

@@ -493,6 +493,10 @@
          the Foreground with the ring. Only the ring takes a touch: no Background
          at the root, the ring filled Transparent. Pressed tilts, as all here. -->
     <Style x:Key="WaCircleButtonStyle" TargetType="Button">
+        <!-- The phone's theme style still gives every Button its minimum
+             (PhoneButtonMinWidth 109 x MinHeight 57.5): the rings were ovals. -->
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Width" Value="35.2"/>
         <Setter Property="Height" Value="35.2"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
