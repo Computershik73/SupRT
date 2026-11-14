@@ -50,6 +50,8 @@
          alone - Segoe WP has "1" and would break 1️⃣. -->
     <FontFamily x:Key="WaTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     <FontFamily x:Key="WaLightTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+    <!-- A chat row's name while the chat is not read (modern Metro §6.1). -->
+    <FontFamily x:Key="WaSemiboldTextFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
     <FontFamily x:Key="WaEmojiFontFamily">ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
 
     <!-- PhoneFontSizeSmall 18.667 x 0.8. -->
@@ -122,43 +124,43 @@
          Sup.xaml's JumpListDefaultEnabledBackground (the tiles came out blue). -->
     <p:JumpListItemBackgroundConverter x:Key="WaJumpBackground" Enabled="{ThemeResource PhoneAccentBrush}"/>
     <p:JumpListItemForegroundConverter x:Key="WaJumpForeground"/>
+    <!-- A grid's bare container: the tile and the press's tilt, nothing of
+         the phone's selection, check marks and reorder states (see below);
+         the jump list's tiles and the pinned chats' (ChatListPanel). -->
+    <Style x:Key="WaTiltGridItemStyle" TargetType="GridViewItem">
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="GridViewItem">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="WaJumpGridStyle" TargetType="GridView">
         <Setter Property="Background" Value="{ThemeResource WaJumpBackdropBrush}"/>
         <Setter Property="Padding" Value="19.2,19.2,9.6,0"/>
-        <Setter Property="ItemContainerStyle">
-            <Setter.Value>
-                <Style TargetType="GridViewItem">
-                    <Setter Property="Margin" Value="0"/>
-                    <Setter Property="Padding" Value="0"/>
-                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="GridViewItem">
-                                <Grid x:Name="Root" Background="Transparent">
-                                    <VisualStateManager.VisualStateGroups>
-                                        <VisualStateGroup x:Name="CommonStates">
-                                            <VisualState x:Name="Normal">
-                                                <Storyboard>
-                                                    <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
-                                                </Storyboard>
-                                            </VisualState>
-                                            <VisualState x:Name="Pressed">
-                                                <Storyboard>
-                                                    <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
-                                                </Storyboard>
-                                            </VisualState>
-                                        </VisualStateGroup>
-                                    </VisualStateManager.VisualStateGroups>
-                                    <ContentPresenter Content="{TemplateBinding Content}"
-                                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
-                                </Grid>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Style>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="ItemContainerStyle" Value="{StaticResource WaTiltGridItemStyle}"/>
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
@@ -362,12 +364,13 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaLightTextFontFamily}"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
+                                           Pivot.SlideInAnimationGroup="GroupOne"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="PART_Time" Grid.Column="1" Style="{StaticResource WaTextNormalStyle}"
                                            FontSize="{StaticResource WaFontSizeSmall}" Margin="14.4,0,0,3.2"
                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
                             </Grid>
-                            <Grid Grid.Row="1" MaxHeight="22.4">
+                            <Grid Grid.Row="1" MaxHeight="22.4" Pivot.SlideInAnimationGroup="GroupTwo">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>

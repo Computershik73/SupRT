@@ -57,6 +57,7 @@ namespace Sup
 			void RunIntro();
 			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnRowHolding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
+			void OnPinnedSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 
 			int _subscription;  // ChatListModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen

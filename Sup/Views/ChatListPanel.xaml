@@ -15,7 +15,12 @@
          empty band at the end of the list. Empty: TooltipPanel, 24
          in, PhoneTextLargeStyle - the text
          is code's (StartNewChatHelpText with its "➕"). The list virtualizes
-         (ItemsStackPanel); its items are the app's one ChatListModel's. -->
+         (ItemsStackPanel); its items are the app's one ChatListModel's.
+         Over the rows, as the list's header, the pinned chats as tiles
+         (modern Metro §6.1): three a row, 19.2 from the sides and 9.6 apart,
+         square (their side is code's, from the width), level 1 of the layers;
+         the picture over the whole tile, the name at the bottom left over a
+         darkening, the count at the top right on the accent. -->
     <Grid>
         <StackPanel x:Name="Empty" Margin="19.2" Visibility="Collapsed">
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
@@ -25,6 +30,48 @@
              flies in from (ChatPage::OpenFrom). -->
         <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0" IsItemClickEnabled="True"
                   ItemClick="OnRowClick">
+            <ListView.Header>
+                <GridView x:Name="PinnedGrid" SelectionMode="None" IsItemClickEnabled="True"
+                          ItemClick="OnRowClick" Padding="19.2,0,9.6,0" Visibility="Collapsed"
+                          ItemContainerStyle="{StaticResource WaTiltGridItemStyle}"
+                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+                          SizeChanged="OnPinnedSizeChanged">
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3"/>
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Style="{StaticResource WaLayer1Style}" Margin="0,0,9.6,9.6"
+                                            Background="{StaticResource WaChromeBrush}" Holding="OnRowHolding">
+                                <Grid>
+                                    <Image Source="{Binding PictureUri}" Stretch="UniformToFill"/>
+                                    <Rectangle VerticalAlignment="Bottom" Height="40">
+                                        <Rectangle.Fill>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Color="#00000000" Offset="0"/>
+                                                <GradientStop Color="#99000000" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <TextBlock Text="{Binding Title}" Foreground="White" Margin="7.2,0,7.2,7.2"
+                                               VerticalAlignment="Bottom" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                               FontFamily="{StaticResource WaTextFontFamily}"
+                                               FontSize="{ThemeResource TextStyleMediumFontSize}"/>
+                                    <Border Background="{StaticResource SupAccentBrush}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Top" MinWidth="24" Padding="4.8,0"
+                                            Visibility="{Binding UnreadVisibility}">
+                                        <TextBlock Text="{Binding UnreadText}" Foreground="White" HorizontalAlignment="Center"
+                                                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
+                                                   FontSize="{ThemeResource TextStyleMediumFontSize}"/>
+                                    </Border>
+                                </Grid>
+                            </ContentControl>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </ListView.Header>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="Margin" Value="0"/>

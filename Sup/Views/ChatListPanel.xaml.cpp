@@ -16,6 +16,7 @@ using namespace Sup::Services;
 
 using namespace Platform;
 using namespace Windows::Foundation;
+using namespace Windows::Foundation::Collections;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
@@ -25,6 +26,7 @@ ChatListPanel::ChatListPanel()
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Chats().Items();
+	PinnedGrid->ItemsSource = AppHost::Current().Chats().Pinned();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -138,7 +140,18 @@ void ChatListPanel::SetSyncing(bool on)
 void ChatListPanel::ShowEmpty()
 {
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
-	const bool empty = chats.IsLoaded() && chats.Items()->Size == 0 && !_syncing;
+	IObservableVector<Object^>^ pinned = chats.Pinned();
+	PinnedGrid->Visibility = pinned->Size > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	for (unsigned i = 0; i < pinned->Size; ++i)
+	{
+		// The tiles bind their picture: one not asked for yet is asked here (the rows ask in ChatItemControl).
+		auto chat = safe_cast<ViewModels::ChatItem^>(pinned->GetAt(i));
+		if (!chat->AvatarKnown)
+		{
+			chats.RequestAvatar(sup::data::utf8(chat->Jid->Data(), chat->Jid->Length()));
+		}
+	}
+	const bool empty = chats.IsLoaded() && chats.Items()->Size == 0 && pinned->Size == 0 && !_syncing;
 	Empty->Visibility = empty ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	if (empty)
 	{
@@ -216,8 +229,9 @@ void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::Holdi
 	{
 		return;
 	}
-	auto row = safe_cast<Sup::Controls::ChatItemControl^>(sender);
-	auto chat = dynamic_cast<ViewModels::ChatItem^>(row->Item);
+	// A row or a pinned chat's tile: both stand on their ChatItem.
+	auto row = safe_cast<FrameworkElement^>(sender);
+	auto chat = dynamic_cast<ViewModels::ChatItem^>(row->DataContext);
 	if (chat == nullptr)
 	{
 		return;
@@ -259,4 +273,19 @@ void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::Holdi
 	}
 	menu->ShowAt(row);
 	e->Handled = true;
+}
+
+void ChatListPanel::OnPinnedSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	// Three squares across the width: 19.2 at the sides, 9.6 between (each
+	// tile's own right margin, the grid's right padding 9.6 less).
+	auto panel = dynamic_cast<ItemsWrapGrid^>(PinnedGrid->ItemsPanelRoot);
+	if (panel == nullptr || e->NewSize.Width <= 0)
+	{
+		return;
+	}
+	const double side = (e->NewSize.Width - 2 * 19.2 - 2 * 9.6) / 3;
+	panel->ItemWidth = side + 9.6;
+	panel->ItemHeight = side + 9.6;
 }

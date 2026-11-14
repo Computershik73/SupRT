@@ -14,7 +14,11 @@
 //
 // ShouldHighlight is WhatsApp's: a chat not read (unread, or marked so),
 // muted or not - the author, the preview's icons, "muted", "pinned" and the
-// count turn accent then, the rest stays PhoneSubtleBrush.
+// count turn accent then, the rest stays PhoneSubtleBrush. Modern Metro
+// (§6.1) adds the name's weight: Semibold while not read, else Light; and
+// someone typing (ChatItem::Typing) takes the whole preview line, in the
+// accent. The name and the preview line slide in as the pivot's two groups
+// when the tab changes (Pivot.SlideInAnimationGroup).
 //
 // The parts are filled from code when the ChatItem says it changed - no
 // {Binding} inside the template, as WhatsApp's: one PropertyChanged("") of

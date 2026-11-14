@@ -56,6 +56,25 @@ namespace Sup
 			// picture or none - a row without one asks once (ChatListModel).
 			property Platform::String^ AvatarUri { Platform::String^ get() { return _avatarUri; } }
 			property bool AvatarKnown { bool get() { return _row.avatarKnown; } }
+			// For {Binding} in the pinned chats' tiles (ChatListPanel): the
+			// picture or WhatsApp's default for the kind of chat, the count as text
+			// and whether it shows.
+			property Platform::String^ PictureUri
+			{
+				Platform::String^ get()
+				{
+					return !_avatarUri->IsEmpty() ? _avatarUri
+						: IsGroup ? L"ms-appx:///Assets/Wa/default-group-icon.png" : L"ms-appx:///Assets/Wa/default-contact-icon.png";
+				}
+			}
+			property Platform::String^ UnreadText { Platform::String^ get() { return Unread > 0 ? Unread.ToString() : L""; } }
+			property Windows::UI::Xaml::Visibility UnreadVisibility
+			{
+				Windows::UI::Xaml::Visibility get()
+				{
+					return Unread > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+				}
+			}
 			// sup::data::MsgStatus, 0-5.
 			property int LastStatus { int get() { return static_cast<int>(_row.lastStatus); } }
 
