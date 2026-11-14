@@ -186,7 +186,7 @@ TEST(Search, FindsEveryWordNewestFirst)
     Conn conn(dir.file("sup.db"));
     std::vector<data::FoundMessage> found;
     std::string error;
-    ASSERT_TRUE(data::searchMessages(conn.db, "meet", 10, &found, &error)) << error;
+    ASSERT_TRUE(data::searchMessages(conn.db, "meet", "", 10, &found, &error)) << error;
     ASSERT_EQ(found.size(), 2u);
     EXPECT_EQ(found[0].msgId, 11);
     EXPECT_EQ(found[0].chatTitle, "Ann");
@@ -194,11 +194,29 @@ TEST(Search, FindsEveryWordNewestFirst)
     EXPECT_EQ(found[1].msgId, 10);
     EXPECT_EQ(found[1].chatTitle, "Team");
     EXPECT_EQ(found[1].senderName, "Ann");
-    ASSERT_TRUE(data::searchMessages(conn.db, "meeting noon", 10, &found, &error)) << error;
+    ASSERT_TRUE(data::searchMessages(conn.db, "meeting noon", "", 10, &found, &error)) << error;
     ASSERT_EQ(found.size(), 1u);
     EXPECT_EQ(found[0].msgId, 10);
-    ASSERT_TRUE(data::searchMessages(conn.db, "", 10, &found, &error)) << error;
+    ASSERT_TRUE(data::searchMessages(conn.db, "", "", 10, &found, &error)) << error;
     EXPECT_TRUE(found.empty());
+}
+
+// Modern Metro M3: the chat's own search (its app bar's button).
+TEST(Search, WithinAChat)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO chats (id, jid) VALUES (1, '1@s.whatsapp.net'), (2, '2@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, ts, type, text) VALUES"
+              " (10, 1, 'a', 1000, 0, 'lunch today'), (11, 2, 'b', 2000, 0, 'lunch tomorrow');");
+    Conn conn(dir.file("sup.db"));
+    std::vector<data::FoundMessage> found;
+    std::string error;
+    ASSERT_TRUE(data::searchMessages(conn.db, "lunch", "1@s.whatsapp.net", 10, &found, &error)) << error;
+    ASSERT_EQ(found.size(), 1u);
+    EXPECT_EQ(found[0].msgId, 10);
+    ASSERT_TRUE(data::searchMessages(conn.db, "lunch", "", 10, &found, &error)) << error;
+    EXPECT_EQ(found.size(), 2u);
 }
 
 TEST(Stickers, FavoritesFirstThenNewestEachOnce)
@@ -495,6 +513,82 @@ TEST(Messages, OlderPagesByTsAndId)
     EXPECT_TRUE(older.reachedStart);
     EXPECT_EQ(older.rows.front().id, 1);
     EXPECT_EQ(older.rows.back().id, 10);
+}
+
+// Modern Metro M3: a quote's tap or a search reads everything from the message
+// down to the window's oldest in one go, the calls between sorted in.
+namespace {
+
+struct DownTo {
+    bool ok = false;
+    bool within = false;
+    data::MessagesResult r;
+};
+
+DownTo downTo(sqlite3 *conn, int64_t target, int64_t beforeTs, int64_t beforeId, int maxCount)
+{
+    DownTo d;
+    std::string error;
+    d.ok = data::readMessagesDownTo(conn, "a@s.whatsapp.net", target, beforeTs, beforeId, maxCount, &d.r, &d.within,
+                                    &error);
+    EXPECT_TRUE(d.ok) << error;
+    return d;
+}
+
+void tenMessages(CoreDb &core)
+{
+    core.exec("INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net'), (2, 'b@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, ts) VALUES (99, 2, 'X', 500);"
+              "INSERT INTO calls (id, wa_id, chat, ts, seq) VALUES (5, 'k', 1, 4500, 1);");
+    for (int i = 1; i <= 10; ++i)
+        core.exec(("INSERT INTO messages (id, chat, wa_id, ts) VALUES (" + std::to_string(i) + ", 1, 'M" +
+                   std::to_string(i) + "', " + std::to_string(i * 1000) + ");").c_str());
+}
+
+} // namespace
+
+TEST(Messages, DownToTheTarget)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    tenMessages(core);
+    Conn conn(dir.file("sup.db"));
+    const DownTo d = downTo(conn.db, 3, 8000, 8, 100);
+    ASSERT_TRUE(d.within);
+    EXPECT_FALSE(d.r.reachedStart);
+    const int64_t order[] = {3, 4, -5, 5, 6, 7};
+    ASSERT_EQ(d.r.rows.size(), 6u);
+    for (size_t i = 0; i < 6; ++i)
+        EXPECT_EQ(d.r.rows[i].id, order[i]) << i;
+    EXPECT_TRUE(downTo(conn.db, 1, 8000, 8, 100).r.reachedStart);
+}
+
+TEST(Messages, DownToTooFarOrElsewhere)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    tenMessages(core);
+    Conn conn(dir.file("sup.db"));
+    DownTo d = downTo(conn.db, 3, 8000, 8, 3);
+    EXPECT_FALSE(d.within);
+    EXPECT_TRUE(d.r.rows.empty());
+    d = downTo(conn.db, 99, 8000, 8, 100);  // another chat's message
+    EXPECT_FALSE(d.within);
+    EXPECT_TRUE(d.r.rows.empty());
+}
+
+TEST(Messages, AlbumIsRead)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    core.exec("INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net');"
+              "INSERT INTO messages (id, chat, wa_id, ts, type, album) VALUES (1, 1, 'P', 1000, 1, 'ALB');"
+              "INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (2, 1, 'Q', 2000, 1);");
+    Conn conn(dir.file("sup.db"));
+    const data::MessagesResult r = msgs(conn.db, "a@s.whatsapp.net");
+    ASSERT_EQ(r.rows.size(), 2u);
+    EXPECT_EQ(r.rows[0].album, "ALB");
+    EXPECT_EQ(r.rows[1].album, "");
 }
 
 TEST(Messages, GroupSenderAndRead)

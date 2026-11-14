@@ -123,6 +123,7 @@ struct MessageRow
     std::string reactions;      // grouped, most used first: "👍 2  ❤"; "" none
     bool hasQuote = false;      // a reply
     int64_t quotedId = 0;       // the quoted message when stored; 0 otherwise
+    std::string album;          // a photo / video sent in an album: the album's id; "" none (M3's mosaic)
     bool quotedFromMe = false;
     std::string quotedText;
     std::string quotedSenderJid;

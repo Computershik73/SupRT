@@ -135,7 +135,7 @@ void SearchPage::Search()
 	{
 		std::vector<sup::data::FoundMessage> found;
 		std::string error;
-		if (!sup::data::searchMessages(db, words, kMessages, &found, &error))
+		if (!sup::data::searchMessages(db, words, std::string(), kMessages, &found, &error))
 		{
 			OutputDebugStringA(("SearchPage: " + error + "\n").c_str());
 			return std::function<void()>();

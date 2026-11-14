@@ -49,6 +49,14 @@ bool readContacts(sqlite3 *db, int64_t knownEpoch, int64_t knownSeq, ContactsRes
 bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t beforeId, int limit,
                   MessagesResult *out, std::string *error);
 
+// Modern Metro M3: a chat's messages from targetId (included) down to
+// (beforeTs, beforeId) (excluded) - a quote's or a found message's way to the
+// window's oldest in one read instead of page after page - oldest first, with
+// the calls between, as readMessages. *within false and no rows when more than
+// maxCount lie between, or targetId is not a shown message of this chat.
+bool readMessagesDownTo(sqlite3 *db, const std::string &jid, int64_t targetId, int64_t beforeTs, int64_t beforeId,
+                        int maxCount, MessagesResult *out, bool *within, std::string *error);
+
 // Messages of a chat written after sinceSeq, hidden ones too (the window drops
 // them), oldest first (Sup's changed()); and its calls written since.
 bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,
@@ -68,7 +76,8 @@ std::string ftsQuery(const std::string &words);
 
 // Messages whose text has every word of `words` (as typed: Data/search makes
 // the FTS5 query), newest first, at most `limit`. Hidden and deleted ones not.
-bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vector<FoundMessage> *out,
+// jid: only that chat's (the chat's own search, modern Metro M3); "" all.
+bool searchMessages(sqlite3 *db, const std::string &words, const std::string &jid, int limit, std::vector<FoundMessage> *out,
                     std::string *error);
 
 // The sticker keyboard's: the favorites set on the phone (downloaded), then

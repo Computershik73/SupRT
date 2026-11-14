@@ -128,7 +128,8 @@ const char *const kMsgColumns =
     " m.quoted_wa_id IS NOT NULL, COALESCE(q.id, 0), COALESCE(q.from_me, 0), COALESCE(m.quoted_text, q.text, ''),"
     " COALESCE(NULLIF(qc.name, ''), NULLIF(qc.notify, ''), NULLIF(qs.name, ''), NULLIF(qs.notify, ''), ''),"
     " COALESCE(qc.jid, m.quoted_sender, ''),"
-    " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL"  // 27, 28: the author's picture (SupRT)
+    " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL,"  // 27, 28: the author's picture (SupRT)
+    " COALESCE(m.album, '')"  // 29: a photo's album (modern Metro M3: the mosaic)
     " FROM messages m LEFT JOIN contacts ct ON ct.id = m.sender LEFT JOIN media md ON md.msg = m.id"
     " LEFT JOIN messages q ON q.chat = m.chat AND q.wa_id = m.quoted_wa_id LEFT JOIN contacts qc ON qc.id = q.sender"
     " LEFT JOIN contacts qs ON qs.jid = m.quoted_sender ";
@@ -207,6 +208,7 @@ MessageRow msgRow(const Stmt &s, bool group)
     }
     r.senderAvatar = s.text(27);
     r.senderAvatarKnown = s.i64(28) != 0;
+    r.album = s.text(29);
     return r;
 }
 
@@ -432,6 +434,70 @@ bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t
     }
 }
 
+bool readMessagesDownTo(sqlite3 *db, const std::string &jid, int64_t targetId, int64_t beforeTs, int64_t beforeId,
+                        int maxCount, MessagesResult *out, bool *within, std::string *error)
+{
+    try
+    {
+        Snapshot snap(db);
+        MessagesResult r;
+        r.seq = snap.seq;
+        r.epoch = snap.epoch;
+        *within = false;
+        if (chatOf(db, jid, &r))
+        {
+            Stmt t(db, "SELECT ts FROM messages WHERE id = ?1 AND chat = ?2 AND (flags & 1) = 0");
+            t.bind(1, targetId);
+            t.bind(2, r.chatId);
+            if (t.step())
+            {
+                const int64_t targetTs = t.i64(0);
+                const char *const span = " m.chat = ?1 AND (m.flags & 1) = 0 AND (m.ts > ?2 OR (m.ts = ?2 AND m.id >= ?3))"
+                                         " AND (m.ts < ?4 OR (m.ts = ?4 AND m.id < ?5))";
+                Stmt n(db, std::string("SELECT count(*) FROM messages m WHERE") + span);
+                Stmt s(db, std::string(kMsgColumns) + "WHERE" + span + " ORDER BY m.ts, m.id");
+                Stmt* both[] = {&n, &s};
+                for (Stmt *x : both)
+                {
+                    x->bind(1, r.chatId);
+                    x->bind(2, targetTs);
+                    x->bind(3, targetId);
+                    x->bind(4, beforeTs);
+                    x->bind(5, beforeId);
+                }
+                if (n.step() && n.i64(0) <= maxCount)
+                {
+                    *within = true;
+                    const bool group = r.kind == ChatKind::Group;
+                    while (s.step())
+                        r.rows.push_back(msgRow(s, group));
+                    Stmt older(db, "SELECT 1 FROM messages WHERE chat = ?1 AND (flags & 1) = 0"
+                                   " AND (ts < ?2 OR (ts = ?2 AND id < ?3)) LIMIT 1");
+                    older.bind(1, r.chatId);
+                    older.bind(2, targetTs);
+                    older.bind(3, targetId);
+                    r.reachedStart = !older.step();
+                    // The calls of the span, as readMessages: to the chat's start when it is reached.
+                    addCalls(db, r.chatId, r.reachedStart ? std::numeric_limits<int64_t>::min() : targetTs, beforeTs, -1,
+                             &r.rows);
+                }
+            }
+        }
+        out->rows.swap(r.rows);
+        out->seq = r.seq;
+        out->epoch = r.epoch;
+        out->chatId = r.chatId;
+        out->kind = r.kind;
+        out->reachedStart = r.reachedStart;
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
 bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,
                          std::string *error)
 {
@@ -550,7 +616,7 @@ std::string ftsQuery(const std::string &words)
     return query;
 }
 
-bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vector<FoundMessage> *out,
+bool searchMessages(sqlite3 *db, const std::string &words, const std::string &jid, int limit, std::vector<FoundMessage> *out,
                     std::string *error)
 {
     try
@@ -565,10 +631,11 @@ bool searchMessages(sqlite3 *db, const std::string &words, int limit, std::vecto
                    " m.ts, m.text, m.from_me, COALESCE(NULLIF(sn.name, ''), NULLIF(sn.notify, ''), ''), sn.jid"
                    " FROM messages_fts f JOIN messages m ON m.id = f.rowid JOIN chats c ON c.id = m.chat"
                    " LEFT JOIN contacts ct ON ct.jid = c.jid LEFT JOIN contacts sn ON sn.id = m.sender"
-                   " WHERE messages_fts MATCH ?1 AND m.flags & ?2 = 0 ORDER BY m.ts DESC LIMIT ?3");
+                   " WHERE messages_fts MATCH ?1 AND m.flags & ?2 = 0 AND (?4 = '' OR c.jid = ?4) ORDER BY m.ts DESC LIMIT ?3");
         s.bind(1, match);
         s.bind(2, static_cast<int64_t>(kHidden | kRevoked));
         s.bind(3, static_cast<int64_t>(limit));
+        s.bind(4, jid);
         while (s.step())
         {
             FoundMessage f;
