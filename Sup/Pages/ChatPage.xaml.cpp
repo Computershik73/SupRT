@@ -218,6 +218,13 @@ ChatPage::ChatPage()
 			self->OnHeld(item, bubble);
 		}
 	};
+	Input->RecordingChanged = [weak]()
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->ShowDown();
+		}
+	};
 	Input->TextChanged = [weak]()
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
@@ -1237,7 +1244,8 @@ void ChatPage::ShowDown()
 	const int count = Messages->NewBelow();
 	DownCount->Visibility = count > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	DownCount->Text = count.ToString();
-	const bool shown = Messages->IsFar() || count > 0;
+	// Not while a voice note records: the lock's ring comes up in its place.
+	const bool shown = (Messages->IsFar() || count > 0) && !Input->Recording();
 	if (shown == _downShown)
 	{
 		return;
@@ -1510,10 +1518,10 @@ void ChatPage::SetAttach(bool on, bool slide)
 		{
 			_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // it kept the room until now
 		}
-		// Never less than its two rows of tiles: 0.4 of a WVGA page cut the second.
+		// Its two rows of tiles and their margins, no more (the keyboard's height
+		// left bare chrome under them).
 		_attachPanel->Measure(Size(static_cast<float>(ActualWidth), (std::numeric_limits<float>::infinity)()));
-		Input->ShowAttach((std::max)(_keyboard > 0 ? _keyboard : ActualHeight * 0.4,
-			static_cast<double>(_attachPanel->DesiredSize.Height)), slide && _keyboardRoom == 0);
+		Input->ShowAttach(_attachPanel->DesiredSize.Height, slide && _keyboardRoom == 0);
 		_attachPanel->Open();
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}

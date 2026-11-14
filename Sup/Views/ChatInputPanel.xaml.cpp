@@ -558,6 +558,10 @@ void ChatInputPanel::ShowRecording(bool on)
 		return;
 	}
 	_recording = on;
+	if (RecordingChanged)
+	{
+		RecordingChanged();
+	}
 	WeakReference weak(this);
 	auto setShift = [weak](double x)
 	{

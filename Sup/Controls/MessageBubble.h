@@ -28,7 +28,10 @@
 // line across the feed, not a band. Swiped right (spec M §6.3, probe D3), a
 // bubble follows the finger past 12 DIP, up to 90, the reply's sign - put by
 // its transform in the middle of the room the bubble leaves - showing on the
-// way to 60; let go past 60 it is a reply (Swiped), and it slides back in 300 ms
+// way to 60 - but only a finger that went sideways by then (not along a
+// scroll's arc; OnPressed / OnMoved keep its way up and down), and not once
+// the list scrolls under it (Scrolled): bubbles jumped right and back under a
+// scrolling finger. Let go past 60 it is a reply (Swiped), and it slides back in 300 ms
 // whatever ended the swipe - the manipulation's end, the list's scroll taking
 // the finger (PointerCaptureLost), or the finger off the glass as the window
 // saw it (CoreWindow.PointerReleased: a fast flick's bubble stayed put without
@@ -76,6 +79,8 @@ namespace Sup
 			static std::function<void(int64_t)> QuoteTapped;
 			// A bubble swiped right past 60 (a reply). Set as QuoteTapped.
 			static std::function<void(ViewModels::MessageItem^)> Swiped;
+			// The list scrolled: a finger not swiping yet is not going to (the list calls it).
+			static void Scrolled();
 			// Fills it again: the list's check boxes came or went (SetBubblesSelecting).
 			void Refresh() { Show(); }
 
@@ -93,6 +98,8 @@ namespace Sup
 			void ShowQuote(ViewModels::MessageItem^ item);
 			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
+			void OnPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnMoved(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnSwipeStarted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
 			void OnSwipeDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnSwipeCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
@@ -112,6 +119,10 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _sign;
 			Windows::UI::Xaml::Media::TranslateTransform^ _signShift;
 			double _signLeft;     // the bubble's left edge in the row, as the swipe began
+			double _pressY;       // where the finger came down, in the window
+			double _strayed;      // its farthest way up or down since
+			bool _swipeArmed;     // it went sideways: the bubble follows it
+			bool _swipeDead;      // it scrolls: the bubble stays
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _swipeBoard;  // on its way back
 			unsigned _swipeRun;   // which board is the last begun (its Completed is its own)
 			Windows::UI::Xaml::Controls::Grid^ _bubble;

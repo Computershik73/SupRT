@@ -19,7 +19,10 @@
          under the flip. The band is the page's colour, the title as a bubble's
          PART_Day (Themes/Messages.xaml); hidden by Opacity, so it keeps its
          height. -->
-    <Grid>
+    <Grid x:Name="Root">
+    <Grid.RenderTransform>
+        <TranslateTransform/>
+    </Grid.RenderTransform>
     <ListView x:Name="List" SelectionMode="None" RenderTransformOrigin="0.5,0.5"
               IsItemClickEnabled="False">
         <ListView.RenderTransform>

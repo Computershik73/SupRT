@@ -59,6 +59,10 @@ namespace Sup
 			std::function<void()> TextChanged;
 			// A voice note recorded and made Ogg/Opus: its file, to send.
 			std::function<void(const std::wstring &ogg)> VoiceReady;
+			// The recording panel is up, and it came or went (the page's "down"
+			// button stands where the lock's ring comes up).
+			bool Recording() const { return _recording; }
+			std::function<void()> RecordingChanged;
 			// The page goes: a recording under way is dropped.
 			void CancelRecording();
 

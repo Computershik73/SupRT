@@ -28,7 +28,12 @@
 // - The day of the topmost message in sight stays over the list's top
 //   (ShowDay, on every ViewChanged): the band shows while that message's row
 //   begins above the top, and the next day's own title pushes it up and out as
-//   it comes. "Down" scrolls there (ChangeView's own animation).
+//   it comes. The panel's LastVisibleIndex lags behind a scroll, so the row
+//   is looked for from it, and a row not made yet leaves the band as it is:
+//   hidden for those frames, it let the messages blink through.
+// - "Down" jumps to the bottom and the list slides up into place, 300 ms:
+//   ChangeView's own animation went through rows whose heights the panel only
+//   guesses, and they shifted about all the way down (the phone, 2026-11-14).
 // UI thread only; heard from Loaded to Unloaded.
 //
 

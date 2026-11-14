@@ -26,8 +26,8 @@
          panel on the page's background; three across with 8 between them
          (5 px), 19.2 at the sides and 12.8 under them; a tile square
          (MeasureOverride; the artifact's 1.25 : 1 read as squashed - the
-         author, 2026-11-14), the accent, a level-1 shadow each
-         (WaLayer1Style, ".hy .att div"), its word 14.4 at the bottom left 6.4
+         author, 2026-11-14), the accent, flat (the artifact's level-1 shadow
+         on each went the same day: the panel is a layer itself), its word 14.4 at the bottom left 6.4
          in (9 px, 4 px), the picture in the middle; opening, the tiles come
          as a readerboard, 20 ms apart (Motion::AddBoardIn, Open). -->
     <UserControl.Resources>
@@ -76,10 +76,9 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <ContentControl Style="{StaticResource WaLayer1Style}" Background="{ThemeResource PhoneAccentBrush}"
-                                            IsTabStop="False">
+                            <Border Background="{ThemeResource PhoneAccentBrush}">
                                 <ContentPresenter Content="{TemplateBinding Content}"/>
-                            </ContentControl>
+                            </Border>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>

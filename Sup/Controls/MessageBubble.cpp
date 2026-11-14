@@ -56,9 +56,12 @@ namespace
 	// artifact's 8 px x 1.6.
 	const double kFooterGap = 12.8;
 	// The swipe (spec M §6.3, probe D3): a reply past 60, no further than 90,
-	// back in 300 ms. 12 before it moves, taken off the way (the probe's 5 let a
-	// scroll's sideways drift throw the bubble under the finger right and back).
-	const double kSwipeSlop = 12, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3;
+	// back in 300 ms. 12 before it moves, taken off the way - and only when the
+	// finger went sideways by then, not along a scroll's arc (kSwipeSlant: its
+	// way down or up at most that much of its way right). A scroll's drift threw
+	// the bubble under the finger right and back, the wider the bubble the
+	// likelier (the phone, 2026-11-14: "the list jerks", most with media).
+	const double kSwipeSlop = 12, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3, kSwipeSlant = 0.6;
 	// The bubble a finger swipes, for the window's "finger up"; UI thread only.
 	Platform::WeakReference s_swiping;
 	bool s_fingerHooked = false;
@@ -76,7 +79,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0), _signLeft(0), _swipeRun(0)
+	: _avatarGeneration(0), _signLeft(0), _pressY(0), _strayed(0), _swipeArmed(false), _swipeDead(false), _swipeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -105,6 +108,12 @@ void MessageBubble::OnApplyTemplate()
 	_bubble->ManipulationCompleted += ref new Windows::UI::Xaml::Input::ManipulationCompletedEventHandler(this, &MessageBubble::OnSwipeCompleted);
 	_bubble->PointerCaptureLost += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
 	_bubble->PointerCanceled += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
+	// The finger's way up and down, which a sideways manipulation does not tell;
+	// handled presses too: a picture's button takes its own.
+	_bubble->AddHandler(UIElement::PointerPressedEvent,
+		ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnPressed), true);
+	_bubble->AddHandler(UIElement::PointerMovedEvent,
+		ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnMoved), true);
 	_tail = dynamic_cast<Polygon^>(GetTemplateChild(L"PART_Tail"));
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
 	_background = dynamic_cast<Rectangle^>(GetTemplateChild(L"PART_Background"));
@@ -281,6 +290,8 @@ void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::Man
 {
 	(void) sender;
 	(void) e;
+	_swipeArmed = false;
+	_swipeDead = false;
 	s_swiping = WeakReference(this);
 	if (!s_fingerHooked)
 	{
@@ -307,7 +318,20 @@ void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::Manip
 		_swipeBoard->Stop();  // caught on its way back: the finger has it again
 		_swipeBoard = nullptr;
 	}
+	if (_swipeDead)
+	{
+		return;  // this finger scrolls
+	}
 	const double moved = e->Cumulative.Translation.X - kSwipeSlop;
+	if (!_swipeArmed && moved >= 0)
+	{
+		if (_strayed > e->Cumulative.Translation.X * kSwipeSlant)
+		{
+			_swipeDead = true;
+			return;
+		}
+		_swipeArmed = true;
+	}
 	const double x = moved < 0 ? 0 : (moved > kSwipeMost ? kSwipeMost : moved);
 	_shift->X = x;
 	// In the middle of the room the bubble left, once that is wider than the sign.
@@ -329,6 +353,30 @@ void MessageBubble::OnSwipeLost(Object^ sender, Windows::UI::Xaml::Input::Pointe
 	SwipeBack();  // the list's scroll took the finger: this swipe may never complete
 }
 
+void MessageBubble::OnPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	_pressY = e->GetCurrentPoint(nullptr)->Position.Y;  // the window's: the row is flipped
+	_strayed = 0;
+}
+
+void MessageBubble::OnMoved(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	_strayed = (std::max)(_strayed, std::abs(static_cast<double>(e->GetCurrentPoint(nullptr)->Position.Y) - _pressY));
+}
+
+void MessageBubble::Scrolled()
+{
+	// The list moves under a finger that has not yet shown it swipes: it scrolls.
+	MessageBubble^ bubble = s_swiping.Resolve<MessageBubble>();
+	if (bubble != nullptr && !bubble->_swipeArmed)
+	{
+		bubble->_swipeDead = true;
+		bubble->SwipeBack();
+	}
+}
+
 void MessageBubble::OnFingerUp()
 {
 	if (MessageBubble^ bubble = s_swiping.Resolve<MessageBubble>())
@@ -348,7 +396,7 @@ void MessageBubble::SwipeBack()
 	{
 		return;  // in place, or already on its way
 	}
-	if (x >= kSwipeReply && _item != nullptr && Swiped)
+	if (x >= kSwipeReply && !_swipeDead && _item != nullptr && Swiped)
 	{
 		Swiped(_item);
 	}

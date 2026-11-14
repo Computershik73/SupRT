@@ -264,6 +264,7 @@ void MessageListView::OnViewChanged()
 		return;
 	}
 	const double offset = _scroller->VerticalOffset;
+	Sup::Controls::MessageBubble::Scrolled();
 	ShowDay();
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
@@ -321,19 +322,51 @@ void MessageListView::ShowDay()
 {
 	auto panel = dynamic_cast<ItemsStackPanel^>(List->ItemsPanelRoot);
 	auto items = List->Items;
+	const int size = static_cast<int>(items->Size);
 	// The list is upside down: its last row in sight is the screen's topmost.
-	const int top = panel != nullptr ? panel->LastVisibleIndex : -1;
-	auto row = top >= 0 && top < static_cast<int>(items->Size) ? dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top))
-		: nullptr;
+	int top = panel != nullptr ? panel->LastVisibleIndex : -1;
+	auto row = top >= 0 && top < size ? dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top)) : nullptr;
+	if (row == nullptr)
+	{
+		if (size == 0)
+		{
+			DayBand->Opacity = 0;
+		}
+		return;  // not made yet (a scroll under way): the band as it is
+	}
 	// Its row's top on the screen (both flips: the row's own origin is its
-	// screen top). At or under the list's top, its own title - if it begins a
-	// day - is in sight, and nothing older is: no band.
-	const double rowTop = row != nullptr ? row->TransformToVisual(this)->TransformPoint(Point(0, 0)).Y : 0;
+	// screen top). The index lags behind a scroll: on to the row that crosses
+	// the list's top, older or newer.
+	double rowTop = row->TransformToVisual(this)->TransformPoint(Point(0, 0)).Y;
+	while (rowTop >= 0 && top + 1 < size)
+	{
+		auto older = dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top + 1));
+		if (older == nullptr)
+		{
+			return;  // not made yet
+		}
+		++top;
+		row = older;
+		rowTop -= row->ActualHeight;
+	}
+	while (rowTop + row->ActualHeight <= 0 && top > 0)
+	{
+		auto newer = dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top - 1));
+		if (newer == nullptr)
+		{
+			return;
+		}
+		rowTop += row->ActualHeight;
+		--top;
+		row = newer;
+	}
+	// At or under the list's top now: the chat's first row, its own title in
+	// sight and nothing older - no band.
 	String^ day = nullptr;
-	if (row != nullptr && rowTop < 0)
+	if (rowTop < 0)
 	{
 		// The unread line has no day of its own: the message's over it.
-		for (unsigned i = top; i < items->Size && day == nullptr; ++i)
+		for (int i = top; i < size && day == nullptr; ++i)
 		{
 			auto item = dynamic_cast<MessageItem^>(items->GetAt(i));
 			day = item != nullptr ? item->Day() : nullptr;
@@ -342,6 +375,10 @@ void MessageListView::ShowDay()
 	if (day == nullptr)
 	{
 		DayBand->Opacity = 0;
+		return;
+	}
+	if (top < 0)
+	{
 		return;
 	}
 	if (DayText->Text != day)
@@ -377,10 +414,22 @@ void MessageListView::ScrollToBottom()
 	SetFar(false, 0);
 	// Offset 0 is the bottom, "typing..." included: ScrollIntoView of the newest
 	// message stopped at the list's header, off the bottom by the header's height.
-	// Scrolled there in sight, not jumped: "down" had no way back to see.
 	if (_scroller != nullptr)
 	{
-		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, false);
+		// From away, the way back is the list sliding up into place (the header
+		// says why not ChangeView's own); the end is the local 0 (spec M §8.3).
+		if (_scroller->VerticalOffset > kAtBottom)
+		{
+			auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+			Sup::Controls::Motion::AddSlide(board, Root, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 160, 0, 0, 0.3);
+			Sup::Controls::Motion::AddFade(board, Root, 0, 1, 0, 0.15);
+			board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+			{
+				safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
+			});
+			board->Begin();
+		}
+		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, true);
 	}
 	else if (List->Items->Size > 0)
 	{
