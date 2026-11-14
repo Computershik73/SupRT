@@ -46,14 +46,16 @@ namespace
 	// Where the chat page's title stands in the frame, once a chat page has
 	// been measured; before any, ChatPage.xaml's numbers (TopBanner 19.2 in,
 	// the title 3.2 down) from where the page on screen starts (TitleSpot).
-	// The title stands right of the 51.2 picture (19.2 + 51.2 + 12) and
-	// about level with its top (the banner is 4.8 down).
-	const float kTitleInX = 82.4f, kTitleInY = -2.4f, kTitleOutX = 19.2f;  // 4.8 down, -7.2 its margin
+	// The title stands right of the 35.2 picture (19.2 + 35.2 + 12.8), the
+	// banner 4.8 down; the name and the state (20.8 and 14.4, about 47 high)
+	// are taller than the picture, so the name is at the top.
+	const float kTitleInX = 67.2f, kTitleInY = 4.8f, kTitleOutX = 19.2f;
 	// The picture against its name, and its side: in the chat list's row
 	// (WhatsApp.xaml: 54.4 + 14.4 left of the name, whose margin is -4.8) and
-	// in the chat page's title (ChatPage.xaml: 51.2 + 12, -7.2).
+	// in the chat page's title (ChatPage.xaml: 35.2 + 12.8, centred on the
+	// name and the state: (47 - 35.2) / 2 down).
 	const float kRowPictureX = -68.8f, kRowPictureY = 4.8f, kRowPicture = 54.4f;
-	const float kTitlePictureX = -63.2f, kTitlePictureY = 7.2f, kTitlePicture = 51.2f;
+	const float kTitlePictureX = -48.0f, kTitlePictureY = 5.9f, kTitlePicture = 35.2f;
 	bool g_titleKnown = false;
 	float g_titleX = 0, g_titleY = 0;
 
@@ -240,8 +242,8 @@ namespace
 		FrameworkElement^ frame = TheFrame();
 		auto twin = ref new TextBlock();
 		twin->Text = text;
-		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaLightTextFontFamily"));
-		twin->FontSize = 28.8;  // ChatTitle's
+		twin->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaSemiboldTextFontFamily"));
+		twin->FontSize = 20.8;  // ChatTitle's
 		twin->TextWrapping = TextWrapping::NoWrap;
 		twin->TextTrimming = TextTrimming::CharacterEllipsis;
 		if (frame != nullptr && frame->ActualWidth > kTitleInX + kTitleOutX)

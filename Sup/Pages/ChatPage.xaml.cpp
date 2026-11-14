@@ -41,7 +41,6 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const int64_t kTipTicks = 25000000;      // 2.5 s: ChatSubtitleText's tooltip timer
 	const int64_t kTypingTicks = 250000000;  // 25 s without news: no longer typing
 	const int64_t kFadeTicks = 2000000;      // 200 ms out, 200 ms in
 
@@ -141,7 +140,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowP
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _tipOver(false), _activity(false), _groupOnline(0), _revealPages(0), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _activity(false), _groupOnline(0), _revealPages(0), _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
@@ -158,17 +157,6 @@ ChatPage::ChatPage()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			self->Detach();
-		}
-	});
-	_tipTimer = ref new DispatcherTimer();
-	_tipTimer->Interval = Ticks(kTipTicks);
-	_tipTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (ChatPage^ self = weak.Resolve<ChatPage>())
-		{
-			self->_tipTimer->Stop();
-			self->_tipOver = true;
-			self->ShowSubtitle();
 		}
 	});
 	_typingTimer = ref new DispatcherTimer();
@@ -252,14 +240,11 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	ChatTitle->Text = row != nullptr ? row->Title : ContactTitle(_jid);
 	_presence = nullptr;
 	_activity = false;
-	_tipOver = false;
 	_groupOnline = 0;
 	_revealPages = 0;
 	_avatarUri = nullptr;
 	ChatAvatar->Source = nullptr;
 	_typingTimer->Stop();
-	_tipTimer->Stop();
-	_tipTimer->Start();
 	ChatSubtitle->Opacity = 1;
 	ReadOnlyPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	AppHost::Current().Messages().Open(Utf8(_jid), row != nullptr ? row->Unread : 0);
@@ -285,7 +270,6 @@ void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	if (e->NavigationMode == NavigationMode::Back && e->SourcePageType.Name != ChatPage::typeid->FullName)
 	{
 		AppHost::Current().Messages().Close();
-		_tipTimer->Stop();
 		_typingTimer->Stop();
 	}
 }
@@ -452,7 +436,6 @@ void ChatPage::ShowSubtitle()
 	const bool group = h.kind == sup::data::ChatKind::Group;
 	// SupRT: no 2.16 "tap for info" tip - the header shows who is online, as
 	// messengers do; a group, its count and how many of it are online.
-	(void) _tipOver;
 	if (_presence != nullptr)
 	{
 		SetSubtitle(_presence, _activity);
@@ -460,8 +443,9 @@ void ChatPage::ShowSubtitle()
 	}
 	if (!group || h.memberCount == 0)
 	{
-		// Not known yet (or hidden by them): 2.16's line rather than an empty one.
-		SetSubtitle(host.Localizer().Get(group ? L"TapForGroupInfo" : L"TapForContactInfo"), false);
+		// Not known yet (or hidden by them): no line - the modern Metro title
+		// says nothing rather than 2.16's "tap for contact info".
+		SetSubtitle(ref new String(L""), false);
 		return;
 	}
 	Localizer &loc = host.Localizer();
@@ -475,24 +459,26 @@ void ChatPage::ShowSubtitle()
 
 void ChatPage::SetSubtitle(String^ text, bool activity)
 {
+	// Modern Metro: the state is always the accent's text colour (the
+	// artifact's ".acc"), typing as anything else.
+	(void) activity;
 	if (text == ChatSubtitle->Text && _fade == nullptr)
 	{
 		return;
 	}
-	Brush^ brush = activity ? Resource(L"SupAccentBrush") : Resource(L"WaSubtleBrush");
-	Windows::UI::Text::FontWeight weight = activity ? Windows::UI::Text::FontWeights::SemiBold
-		: Windows::UI::Text::FontWeights::Normal;
 	if (_fade != nullptr)
 	{
 		_fade->Stop();
 		_fade = nullptr;
 	}
-	if (ChatSubtitle->Text->IsEmpty())
+	if (ChatSubtitle->Text->IsEmpty() || text->IsEmpty())
 	{
+		// Nothing to fade from, or to: the line comes or goes at once (the
+		// name then stands alone, in the middle of the title).
 		ChatSubtitle->Text = text;
-		ChatSubtitle->Foreground = brush;
-		ChatSubtitle->FontWeight = weight;
 		ChatSubtitle->Opacity = 1;
+		ChatSubtitle->Visibility = text->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed
+			: Windows::UI::Xaml::Visibility::Visible;
 		return;
 	}
 	// ChatItemViewModel's subtitle change: out 200 ms, the new text, in 200 ms.
@@ -504,7 +490,7 @@ void ChatPage::SetSubtitle(String^ text, bool activity)
 	_fade = ref new Storyboard();
 	_fade->Children->Append(out);
 	WeakReference weak(this);
-	_fade->Completed += ref new EventHandler<Object^>([weak, text, brush, weight](Object^, Object^)
+	_fade->Completed += ref new EventHandler<Object^>([weak, text](Object^, Object^)
 	{
 		ChatPage^ self = weak.Resolve<ChatPage>();
 		if (self == nullptr)
@@ -512,8 +498,6 @@ void ChatPage::SetSubtitle(String^ text, bool activity)
 			return;
 		}
 		self->ChatSubtitle->Text = text;
-		self->ChatSubtitle->Foreground = brush;
-		self->ChatSubtitle->FontWeight = weight;
 		auto in = ref new DoubleAnimation();
 		in->To = 1.0;
 		in->Duration = Duration(Ticks(kFadeTicks));
@@ -770,42 +754,17 @@ void ChatPage::ShowBar()
 	});
 	bar->PrimaryCommands->Append(_send);
 	bar->PrimaryCommands->Append(_attach);
-	// 2.16's call button, third (InitDefaultAppBar: Buttons.Insert(2, callButton)),
-	// a person's chat only - told by the jid, which is known before the header.
+	bar->PrimaryCommands->Append(_emoji);
+	UpdateSend();
+	// The call and the video call stand in the title (spec M §6.3), a person's
+	// chat only - told by the jid, which is known before the header.
 	std::wstring jid(_jid != nullptr ? _jid->Data() : L"");
 	const bool person = (jid.size() > 15 && jid.compare(jid.size() - 15, 15, L"@s.whatsapp.net") == 0) ||
 		(jid.size() > 4 && jid.compare(jid.size() - 4, 4, L"@lid") == 0);
-	if (person)
-	{
-		AppBarButton^ call = BarButton(L"phone.png", loc.GetLower(L"InitiateVoiceCall"));
-		call->IsEnabled = AppHost::Current().CallsAvailable() && !_readOnly;
-		call->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-		{
-			if (ChatPage^ self = weak.Resolve<ChatPage>())
-			{
-				AppHost::Current().Calls().Place(sup::data::utf8(self->_jid->Data(), self->_jid->Length()));
-			}
-		});
-		bar->PrimaryCommands->Append(call);
-	}
-	bar->PrimaryCommands->Append(_emoji);
-	UpdateSend();
-	// A video call (2.18's VideoCall_Click), first in the menu: 2.18 put both
-	// call buttons in its title, and the bar has no fifth place.
-	if (person)
-	{
-		auto video = ref new AppBarButton();
-		video->Label = loc.GetLower(L"InitiateVideoCall");
-		video->IsEnabled = AppHost::Current().CallsAvailable() && !_readOnly;
-		video->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-		{
-			if (ChatPage^ self = weak.Resolve<ChatPage>())
-			{
-				AppHost::Current().Calls().Place(sup::data::utf8(self->_jid->Data(), self->_jid->Length()), true);
-			}
-		});
-		bar->SecondaryCommands->Append(video);
-	}
+	CallButtons->Visibility = person ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	const bool calls = AppHost::Current().CallsAvailable() && !_readOnly;
+	CallButton->IsEnabled = calls;
+	VideoButton->IsEnabled = calls;
 	// Its menu: the chat's info (U4); a tile, the wallpaper - off; select messages.
 	const bool group = AppHost::Current().Messages().Header().kind == sup::data::ChatKind::Group;
 	auto info = ref new AppBarButton();
@@ -858,7 +817,7 @@ void ChatPage::ShowAvatar()
 	}
 	WeakReference weak(this);
 	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
-	Sup::Controls::DecodePicture(uri, static_cast<int>(51.2 * scale + 0.5), [weak, uri](Windows::UI::Xaml::Media::ImageSource^ image)
+	Sup::Controls::DecodePicture(uri, static_cast<int>(35.2 * scale + 0.5), [weak, uri](Windows::UI::Xaml::Media::ImageSource^ image)
 	{
 		ChatPage^ self = weak.Resolve<ChatPage>();
 		if (self != nullptr && image != nullptr && self->_avatarUri == uri)
@@ -924,6 +883,20 @@ void ChatPage::OnBannerTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRo
 	(void) sender;
 	(void) e;
 	ShowInfo();
+}
+
+void ChatPage::OnCall(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().Place(Utf8(_jid));
+}
+
+void ChatPage::OnVideoCall(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().Place(Utf8(_jid), true);
 }
 
 void ChatPage::SetSelecting(bool on)

@@ -490,4 +490,47 @@
         </Setter>
     </Style>
 
+    <!-- Modern Metro: an action in a circle ("icons in a circle represent
+         actions") - the chat's call and video in its title, the "down" button.
+         The artifact's 22 px ring at 1.5 px x 1.6: 35.2 and 2.4 (the size is
+         the button's Width / Height). The content is a BitmapIcon, so it takes
+         the Foreground with the ring. Only the ring takes a touch: no Background
+         at the root, the ring filled Transparent. Pressed tilts, as all here. -->
+    <Style x:Key="WaCircleButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="35.2"/>
+        <Setter Property="Height" Value="35.2"/>
+        <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Ellipse Stroke="{TemplateBinding Foreground}" StrokeThickness="2.4" Fill="Transparent"/>
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

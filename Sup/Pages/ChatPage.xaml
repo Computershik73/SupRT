@@ -6,9 +6,9 @@
     NavigationCacheMode="Required"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- A chat: WhatsApp 2.16's ChatPage (pages/chatpage.xaml), its numbers
-         x 0.8 (spec UI §5.5). Rows: the title (TopBanner, at most 60 -> 48),
-         the messages, the input, the read-only band. The title comes in from
+    <!-- A chat: WhatsApp 2.16's ChatPage (pages/chatpage.xaml) redrawn as the
+         modern Metro artifact's chat (spec M §6.3). Rows: the title, the
+         messages, the input, the read-only band. The title comes in from
          the tapped chat row and goes back into it - WhatsApp's
          ChatTitleContinuumIn storyboard, here Views/NameFlight: the row's
          name itself flies up into the title while the pages fade into each
@@ -32,33 +32,52 @@
              plays nothing; no size, nothing to see. -->
         <MediaElement x:Name="VoiceElement" Width="0" Height="0"/>
 
-        <!-- TopBanner: the name Medium PhoneFontSizeMedium (22.667 -> 18.14),
-             margins -12,4 -> 0,3.2 (WhatsApp's -12 made up for its
-             RichTextBox's padding); the subtitle 20 -> 16, margins 0,-4,0,2
-             -> 0,-3.2,0,1.6. -->
-        <!-- SupRT (2026-11-11): a messenger's header rather than 2.16's line -
-             the chat's picture 51.2 square, the name 25.6, under it who is
-             online (a person: online / last seen; a group: its count and how
-             many are online). NameFlight knows these numbers (kTitleIn*). -->
-        <Grid x:Name="TopBanner" Margin="19.2,4.8,19.2,4.8" Background="Transparent" Tapped="OnBannerTapped">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid x:Name="ChatAvatarBox" Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
-                <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
+        <!-- The title, the artifact's ".ch" x 1.6: 19.2 at the sides, 4.8 above,
+             9.6 below; the picture 35.2, 12.8 to the name; the name Semibold
+             20.8, under it the state 14.4 in the accent's text colour ("online",
+             "typing..."; nothing when not known - 2.16's "tap for info" is gone:
+             the tilt says it is tappable); at the right the call and the video
+             call in circles 35.2, 14.4 apart (WaCircleButtonStyle). A level-1
+             layer (spec M §4, ".hy .ch"): its shadow falls on the messages,
+             which go under it - drawn over the list by ZIndex. The picture and
+             the name open the info; the buttons do not reach them.
+             NameFlight knows these numbers (kTitleIn*). -->
+        <ContentControl x:Name="TopBanner" Style="{StaticResource WaLayer1Style}" Canvas.ZIndex="1"
+                        Background="{ThemeResource PhoneBackgroundBrush}">
+            <Grid Margin="19.2,4.8,19.2,9.6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid Background="Transparent" Tapped="OnBannerTapped">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid x:Name="ChatAvatarBox" Width="35.2" Height="35.2" Background="{StaticResource WaChromeBrush}"
+                          VerticalAlignment="Center">
+                        <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="12.8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaSemiboldTextFontFamily}"
+                                   FontSize="20.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                                   Foreground="{ThemeResource WaAccentTextBrush}" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Grid>
+                <StackPanel x:Name="CallButtons" Grid.Column="1" Orientation="Horizontal" Margin="12.8,0,0,0"
+                            VerticalAlignment="Center" Visibility="Collapsed">
+                    <Button x:Name="CallButton" Style="{StaticResource WaCircleButtonStyle}" Click="OnCall">
+                        <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="30" Height="30"/>
+                    </Button>
+                    <Button x:Name="VideoButton" Style="{StaticResource WaCircleButtonStyle}" Margin="14.4,0,0,0"
+                            Click="OnVideoCall">
+                        <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-video.png" Width="17.6" Height="17.6"/>
+                    </Button>
+                </StackPanel>
             </Grid>
-            <!-- The title in the chat list's font (its row's PART_Title), its
-                 capitals level with the picture's top: -7.2 takes the font's
-                 room above them away. -->
-            <StackPanel Grid.Column="1" Margin="12,-7.2,0,0" VerticalAlignment="Top">
-                <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaLightTextFontFamily}"
-                           FontSize="28.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
-                           Margin="0,-2.4,0,0" Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-        </Grid>
+        </ContentControl>
 
         <v:MessageListView x:Name="Messages" Grid.Row="1"/>
 

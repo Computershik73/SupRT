@@ -6,11 +6,13 @@
 // navigation opens the app's one MessageModel on the JID it carries; leaving
 // it backwards closes it; a page on top of it (info, U4) leaves it open.
 //
-// The subtitle, as ChatSubtitleText: for 2.5 s "tap here for contact / group
-// info", then what presence says - typing (accent, SemiBold), recording,
-// online, last seen - or a group's members; each change fades out and in
-// (200 ms each). "Typing" lapses after 25 s without news, as WhatsApp's
-// composing timeout.
+// The title (modern Metro, spec M §6.3): the picture, the name and under it
+// what presence says - typing, recording, online, last seen - or a group's
+// members, always in the accent's text colour; nothing while not known (no
+// 2.16 "tap for info": the tilt shows it is tappable). A change fades out and
+// in (200 ms each). "Typing" lapses after 25 s without news, as WhatsApp's
+// composing timeout. The call and the video call stand at its right, a
+// person's chat only.
 //
 // A held bubble opens WhatsApp's message menu (MessageMenu.GetMessageMenuItems
 // 2.16, with 2.18's "delete for everyone"): star (Sup has no stars yet: off),
@@ -108,6 +110,8 @@ namespace Sup
 			void RevealWanted();  // the message ShowMessage asked for, once it is in the window
 			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void OnCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnVideoCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnKeyboard(bool shown, Windows::Foundation::Rect occluded);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);
 
@@ -127,13 +131,11 @@ namespace Sup
 			Windows::UI::Xaml::Controls::AppBarButton^ _forwardSelected;  // the select-mode bar's
 			Windows::UI::Xaml::Controls::AppBarButton^ _copySelected;
 			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;
-			bool _tipOver;                   // the 2.5 s "tap for info" passed
 			int _groupOnline;                // a group's members online, as Presence last said
 			int _revealPages;                // older pages loaded looking for s_wanted
 			Platform::String^ _avatarUri;    // the header's picture as asked for
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording
-			Windows::UI::Xaml::DispatcherTimer^ _tipTimer;
 			Windows::UI::Xaml::DispatcherTimer^ _typingTimer;
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _fade;
 			int _modelSubscription;

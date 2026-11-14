@@ -35,7 +35,7 @@
 // origin lies in them is measured each time (NameFlight.cpp, Open).
 //
 // The chat's picture goes with its name, one copy of it (the same picture at
-// both ends, 54.4 in the row and 51.2 in the title): it stands at a fixed
+// both ends, 54.4 in the row and 35.2 in the title): it stands at a fixed
 // place against the name in the row and in the title alike, so its way is
 // the name's, shifted. The picture's own square (its parent, with the grey
 // under it) is hidden while its copy is out, as the name is.
