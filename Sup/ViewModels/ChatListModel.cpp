@@ -6,6 +6,9 @@
 #include "ViewModels\ChatListModel.h"
 #include "Data\chattime.h"
 #include "Data\queries.h"
+#include "Data\rows.h"
+#include "Data\utf.h"
+#include "Controls\Motion.h"
 #include "Services\Format.h"
 
 using namespace Sup::ViewModels;
@@ -20,6 +23,12 @@ using namespace Windows::UI::Xaml;
 namespace
 {
 	const int64_t kHalfHourMs = 30 * 60 * 1000;
+
+	String^ Str(const std::string &utf8)
+	{
+		const std::wstring s = utf16(utf8);
+		return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
+	}
 }
 
 ChatListModel::ChatListModel(Sup::Services::ControlClient &client, Sup::Services::Localizer &localizer, Reader &reader)
@@ -52,6 +61,7 @@ void ChatListModel::Start()
 		}
 	});
 	_localizer.Subscribe([this]() { RefreshTexts(); });
+	_client.SubscribePresence([this](const sup::wire::Presence &p) { OnPresence(p); });
 	ArmTimer();
 	Pump();
 }
@@ -321,6 +331,68 @@ void ChatListModel::ArmTimer()
 	interval.Duration = wait * 10000;
 	_timer->Interval = interval;
 	_timer->Start();
+}
+
+void ChatListModel::OnPresence(const sup::wire::Presence &p)
+{
+	if (!_typing.onPresence(p.jid, p.participant, p.state, Services::Format::NowMs()))
+	{
+		return;
+	}
+	ShowTyping(p.jid);
+	if (_typingTimer == nullptr)
+	{
+		_typingTimer = ref new DispatcherTimer();
+		_typingTimer->Interval = Sup::Controls::Motion::Seconds(5);
+		ChatListModel *self = this;
+		_typingTimer->Tick += ref new EventHandler<Object^>([self](Object^, Object^) { self->ExpireTyping(); });
+	}
+	if (_typing.empty())
+	{
+		_typingTimer->Stop();
+	}
+	else
+	{
+		_typingTimer->Start();
+	}
+}
+
+void ChatListModel::ExpireTyping()
+{
+	const std::vector<std::string> gone = _typing.expire(Services::Format::NowMs());
+	for (size_t i = 0; i < gone.size(); ++i)
+	{
+		ShowTyping(gone[i]);
+	}
+	if (_typing.empty())
+	{
+		_typingTimer->Stop();
+	}
+}
+
+void ChatListModel::ShowTyping(const std::string &jid)
+{
+	ChatItem^ item = Find(Str(jid));
+	if (item == nullptr)
+	{
+		return;
+	}
+	// ChatPage::OnPresence's words: "typing..." / "recording audio...", in a
+	// group "<name> is typing..." with the participant.
+	TypingState s;
+	String^ text = nullptr;
+	if (_typing.stateOf(jid, Services::Format::NowMs(), &s))
+	{
+		if (item->IsGroup && !s.participant.empty())
+		{
+			text = _localizer.Format(s.recording ? L"UserIsRecording" : L"UserIsTyping", Str(phoneTitle(s.participant)));
+		}
+		else
+		{
+			text = _localizer.Get(s.recording ? L"ComposingAudio" : L"Typing");
+		}
+	}
+	item->SetTyping(text);
 }
 
 void ChatListModel::Notify()

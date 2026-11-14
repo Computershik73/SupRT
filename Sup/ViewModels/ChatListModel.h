@@ -16,6 +16,10 @@
 // merged from the same answer: the rows, the pinned chats' tiles and the
 // archive. A chat moving between them is a new ChatItem in the other list.
 //
+// Someone typing (Presence, which the core sends for every chat) shows in
+// the chat's row as ChatPage's subtitle words it (Data/typing: it lapses
+// after 25 s; a timer runs only while someone types).
+//
 // Texts depending on the moment are made again on a language switch, on
 // Resume and when the day turns (a timer at local midnight, and every half
 // hour for WhatsApp's "within 10 hours" rule); unchanged items stay quiet.
@@ -33,6 +37,7 @@
 
 #include "Data\chatlistmerge.h"
 #include "Data\reader.h"
+#include "Data\typing.h"
 #include "Services\ControlClient.h"
 #include "Services\Localizer.h"
 #include "ViewModels\ChatItem.h"
@@ -86,6 +91,9 @@ namespace Sup
 			void RefreshTexts();
 			void ArmTimer();
 			void Notify();
+			void OnPresence(const sup::wire::Presence &p);
+			void ShowTyping(const std::string &jid);
+			void ExpireTyping();
 
 			struct Part
 			{
@@ -107,6 +115,8 @@ namespace Sup
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;
 			std::set<std::string> _avatarAsked;
+			sup::data::TypingBook _typing;
+			Windows::UI::Xaml::DispatcherTimer^ _typingTimer;  // while _typing is not empty
 		};
 	}
 }

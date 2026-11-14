@@ -27,6 +27,7 @@
 #include "Data/reloadgate.h"
 #include "Data/rows.h"
 #include "Data/setupflow.h"
+#include "Data/typing.h"
 #include "wire/protocol.h"
 
 using namespace sup::data;
@@ -1107,4 +1108,65 @@ TEST(TileMath, WrapsAroundTheDateLine)
     EXPECT_EQ(wrapTile(4, 2), 0);
     EXPECT_EQ(wrapTile(5, 3), 5);
     EXPECT_EQ(wrapTile(0, 0), 0);
+}
+
+// "typing..." in the chat list (modern Metro §6.1): every chat's Presence,
+// lapsing on its own when nothing ends it.
+TEST(Typing, ComposingThenPaused)
+{
+    TypingBook book;
+    TypingState s;
+    EXPECT_TRUE(book.onPresence("a", "", "composing", 1000));
+    ASSERT_TRUE(book.stateOf("a", 1000, &s));
+    EXPECT_FALSE(s.recording);
+    EXPECT_FALSE(book.onPresence("a", "", "composing", 2000));  // the same: no change
+    EXPECT_TRUE(book.onPresence("a", "", "paused", 3000));
+    EXPECT_FALSE(book.stateOf("a", 3000, &s));
+    EXPECT_FALSE(book.onPresence("b", "", "paused", 3000));  // nobody typed there
+}
+
+TEST(Typing, RecordingIsNotTyping)
+{
+    TypingBook book;
+    TypingState s;
+    book.onPresence("a", "", "recording", 0);
+    ASSERT_TRUE(book.stateOf("a", 0, &s));
+    EXPECT_TRUE(s.recording);
+    EXPECT_TRUE(book.onPresence("a", "", "composing", 10));
+    ASSERT_TRUE(book.stateOf("a", 10, &s));
+    EXPECT_FALSE(s.recording);
+}
+
+TEST(Typing, LapsesAfter25s)
+{
+    TypingBook book;
+    TypingState s;
+    book.onPresence("a", "", "composing", 1000);
+    EXPECT_TRUE(book.stateOf("a", 1000 + TypingBook::kLapseMs - 1, &s));
+    EXPECT_FALSE(book.stateOf("a", 1000 + TypingBook::kLapseMs, &s));
+    EXPECT_TRUE(book.expire(1000 + TypingBook::kLapseMs - 1).empty());
+    EXPECT_EQ(book.expire(1000 + TypingBook::kLapseMs), std::vector<std::string>(1, "a"));
+    EXPECT_TRUE(book.expire(1000 + TypingBook::kLapseMs).empty());
+    EXPECT_TRUE(book.empty());
+}
+
+TEST(Typing, AvailableEndsIt)
+{
+    TypingBook book;
+    TypingState s;
+    book.onPresence("a", "", "composing", 0);
+    EXPECT_TRUE(book.onPresence("a", "", "available", 1));
+    EXPECT_FALSE(book.stateOf("a", 1, &s));
+}
+
+TEST(Typing, GroupKeepsTheParticipant)
+{
+    TypingBook book;
+    TypingState s;
+    book.onPresence("g@g.us", "7900@s.whatsapp.net", "composing", 0);
+    ASSERT_TRUE(book.stateOf("g@g.us", 0, &s));
+    EXPECT_EQ(s.participant, "7900@s.whatsapp.net");
+    EXPECT_TRUE(book.onPresence("g@g.us", "7911@s.whatsapp.net", "composing", 5));  // someone else now
+    ASSERT_TRUE(book.stateOf("g@g.us", 5, &s));
+    EXPECT_EQ(s.participant, "7911@s.whatsapp.net");
 }

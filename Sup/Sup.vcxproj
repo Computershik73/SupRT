@@ -359,6 +359,7 @@
       <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Data\calllog.h" />
+    <ClInclude Include="Data\typing.h" />
     <ClInclude Include="ViewModels\CallLogItem.h" />
     <ClInclude Include="ViewModels\CallLogModel.h" />
     <ClInclude Include="Views\CallHistoryList.xaml.h">
@@ -1028,6 +1029,11 @@
     </ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
       <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Data\typing.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\calllog.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

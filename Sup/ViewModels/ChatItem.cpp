@@ -76,6 +76,15 @@ bool ChatItem::MakeTexts()
 	return changed;
 }
 
+void ChatItem::SetTyping(String^ text)
+{
+	if (text != _typing)
+	{
+		_typing = text;
+		Changed();
+	}
+}
+
 void ChatItem::Changed()
 {
 	PropertyChanged(this, ref new PropertyChangedEventArgs(L""));

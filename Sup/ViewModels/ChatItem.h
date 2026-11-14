@@ -37,6 +37,9 @@ namespace Sup
 			property int PreviewIcon { int get() { return _previewIcon; } }
 			property int MicColor { int get() { return _micColor; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
+			// "typing..." / "<name> is recording audio..." while someone does
+			// (ChatListModel's Presence); nullptr otherwise. Kept across Fill.
+			property Platform::String^ Typing { Platform::String^ get() { return _typing; } }
 			// Unread messages; 0 also when only marked unread (HasUnread).
 			property int Unread { int get() { return _row.unread > 0 ? _row.unread : 0; } }
 			property bool HasUnread { bool get() { return _row.unread != 0; } }
@@ -65,6 +68,8 @@ namespace Sup
 			// The texts again from the kept row (a language switch, a new day);
 			// raises PropertyChanged only when one of them changed.
 			void Refresh();
+			// Raises PropertyChanged only when the text changed.
+			void SetTyping(Platform::String^ text);
 
 		private:
 			bool MakeTexts();
@@ -76,6 +81,7 @@ namespace Sup
 			Platform::String^ _sender;
 			Platform::String^ _preview;
 			Platform::String^ _time;
+			Platform::String^ _typing;
 			Platform::String^ _avatarUri;
 			bool _muted;
 			int _previewIcon;
