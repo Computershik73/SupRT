@@ -32,6 +32,11 @@ std::vector<CallGroup> coalesceCalls(const std::vector<CallRow> &rows, int64_t u
 // The resw key of the subtitle's word.
 const char *callLogKindKey(const CallRow &latest);
 
+// The arrow of one call in an opened group (modern Metro §6.2): ours out,
+// theirs in, theirs never answered missed (a declined one is in).
+enum class CallArrow { In, Out, Missed };
+CallArrow callArrow(const CallRow &c);
+
 // Missed calls later than sinceMs.
 int missedCallsSince(const std::vector<CallRow> &rows, int64_t sinceMs);
 

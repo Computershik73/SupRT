@@ -15,6 +15,19 @@ using namespace Platform;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 
+DataTemplate^ CallRowTemplateSelector::SelectTemplateCore(Object^ item)
+{
+	return dynamic_cast<ViewModels::CallDetailItem^>(item) != nullptr ? Detail
+		: dynamic_cast<ViewModels::CallActionsItem^>(item) != nullptr ? Actions
+		: Group;
+}
+
+DataTemplate^ CallRowTemplateSelector::SelectTemplateCore(Object^ item, DependencyObject^ container)
+{
+	(void) container;
+	return SelectTemplateCore(item);
+}
+
 CallHistoryList::CallHistoryList()
 	: _subscription(0)
 {
@@ -61,7 +74,27 @@ void CallHistoryList::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 	(void) sender;
 	if (ViewModels::CallLogItem^ item = dynamic_cast<ViewModels::CallLogItem^>(e->ClickedItem))
 	{
-		Sup::Pages::ChatPage::OpenFrom(item->Jid, nullptr, Windows::Foundation::Point(0, 0), nullptr);  // the chat list's fade, no name to fly
+		AppHost::Current().CallLog().Toggle(item);
+	}
+}
+
+void CallHistoryList::OnWrite(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	if (String^ jid = dynamic_cast<String^>(safe_cast<FrameworkElement^>(sender)->Tag))
+	{
+		Sup::Pages::ChatPage::OpenFrom(jid, nullptr, Windows::Foundation::Point(0, 0), nullptr);  // the chat list's fade, no name to fly
+	}
+}
+
+void CallHistoryList::OnVideo(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	AppHost &host = AppHost::Current();
+	String^ jid = dynamic_cast<String^>(safe_cast<FrameworkElement^>(sender)->Tag);
+	if (jid != nullptr && host.CallsAvailable())
+	{
+		host.Calls().Place(sup::data::utf8(jid->Data(), jid->Length()), true);
 	}
 }
 

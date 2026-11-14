@@ -45,6 +45,13 @@ const char *callLogKindKey(const CallRow &latest)
     return latest.result == CallResult::Missed ? "CallLogItemMissedCall" : "CallLogItemIncoming";
 }
 
+CallArrow callArrow(const CallRow &c)
+{
+    if (c.fromMe)
+        return CallArrow::Out;
+    return c.result == CallResult::Missed ? CallArrow::Missed : CallArrow::In;
+}
+
 int missedCallsSince(const std::vector<CallRow> &rows, int64_t sinceMs)
 {
     int n = 0;

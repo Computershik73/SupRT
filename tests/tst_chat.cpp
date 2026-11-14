@@ -996,6 +996,16 @@ TEST(CallLog, KindAndMissedCount)
     EXPECT_EQ(missedCallsSince(rows, 30), 0);
 }
 
+// The arrow of a call in an opened group (modern Metro §6.2).
+TEST(CallLog, Arrow)
+{
+    EXPECT_EQ(callArrow(call("a", 1, CallResult::Answered)), CallArrow::In);
+    EXPECT_EQ(callArrow(call("a", 1, CallResult::Rejected)), CallArrow::In);
+    EXPECT_EQ(callArrow(call("a", 1, CallResult::Missed)), CallArrow::Missed);
+    EXPECT_EQ(callArrow(call("a", 1, CallResult::Unavailable, true)), CallArrow::Out);
+    EXPECT_EQ(callArrow(call("a", 1, CallResult::Missed, true)), CallArrow::Out);  // ours, never answered
+}
+
 namespace {
 
 // An SPS written bit by bit: baseline (66) or high (100), with emulation
