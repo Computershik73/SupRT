@@ -67,6 +67,7 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _name;
 			Platform::String^ _status;
 			bool _statusShown;
+			unsigned _fadeRun;  // which fade is the last begun (see ShowStatus)
 			Windows::UI::Xaml::FrameworkElement^ _statusPanel;
 			Windows::UI::Xaml::Controls::ProgressRing^ _ring;
 			Windows::UI::Xaml::Controls::TextBlock^ _statusText;

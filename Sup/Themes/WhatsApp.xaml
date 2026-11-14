@@ -116,10 +116,12 @@
          equal to the mock-up's on the phone (2026-11-14: x-height and descent
          0.71 em both); the count after the name Semibold 14.4 (9 px), 3.2 from
          it, 4.8 down from the line's top, in the accent as text
-         (ViewModels/TabHeader). 6.4 above, the mock-up's 4 px: no "SUP" over
-         them any more, only the connection's line while it shows. -->
+         (ViewModels/TabHeader). The mock-up's 4 px (6.4) are from the status
+         bar, 26 high, and the pivot keeps 38 for it over its headers: so 0.8
+         here, not 6.4 (12 under the bar on the phone, 2026-11-14). No "SUP"
+         over them any more, only the connection's line while it shows. -->
     <DataTemplate x:Key="WaTabHeaderTemplate">
-        <StackPanel Orientation="Horizontal" Margin="0,6.4,0,0">
+        <StackPanel Orientation="Horizontal" Margin="0,0.8,0,0">
             <TextBlock Text="{Binding Title}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"/>
             <TextBlock Text="{Binding Count}" Visibility="{Binding CountVisibility}" Margin="3.2,4.8,0,0" VerticalAlignment="Top"
                        FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"

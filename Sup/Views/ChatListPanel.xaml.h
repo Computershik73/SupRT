@@ -127,8 +127,10 @@ namespace Sup
 			void OnPinnedPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnPinAdd(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			// Grouped ("pinned", "chats") while any chat is pinned, a plain list
-			// otherwise; made anew when that flips or the language changes.
-			void ShowGroups(bool again);
+			// otherwise; made anew when that flips or the headers' words are not
+			// the language's any more - compared, not told: the language is
+			// switched in Settings, while this page is unloaded and hears nothing.
+			void ShowGroups();
 			// The "+" in the cell after the last tile; hidden at three.
 			void PlacePinAdd();
 
@@ -138,6 +140,7 @@ namespace Sup
 			bool _syncing;
 			double _introDelay;
 			bool _grouped;      // the list shows the groups
+			Platform::String^ _pinnedTitle;  // "pinned" as the headers have it
 			Windows::UI::Xaml::Controls::Grid^ _pinnedRoot;  // the tiles' row on screen, or nullptr
 			double _tileSide;   // a tile's side, DIP; 0 before the row's first layout
 		};

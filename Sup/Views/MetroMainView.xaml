@@ -40,6 +40,8 @@
             <Grid x:Name="PeopleHost"/>
         </PivotItem>
     </Pivot>
-    <c:MainPageTitlePanel x:Name="Title" Margin="19,38,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+    <!-- 32.4, not the pivot's 38: the status bar is 26 and the mock-up has 6.4
+         under it (the headers come up by the same 5.6 in WaTabHeaderTemplate). -->
+    <c:MainPageTitlePanel x:Name="Title" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
     </Grid>
 </UserControl>

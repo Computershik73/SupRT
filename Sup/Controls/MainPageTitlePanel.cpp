@@ -15,7 +15,7 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 
 MainPageTitlePanel::MainPageTitlePanel()
-	: _named(true), _statusShown(false)
+	: _named(true), _statusShown(false), _fadeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MainPageTitlePanel";
 }
@@ -113,11 +113,16 @@ void MainPageTitlePanel::ShowStatus(bool animate)
 	}
 	_fade = ref new Storyboard();
 	Motion::AddFade(_fade, _statusPanel, on ? 0 : 1, on ? 1 : 0, 0, 0.2);
+	// Which fade ended is told by a count, not by the sender: Completed's
+	// sender need not be the same interface pointer as _fade, and with
+	// ReferenceEquals the line faded out but kept its room (the phone,
+	// 2026-11-14).
+	const unsigned run = ++_fadeRun;
 	WeakReference weak(this);
-	_fade->Completed += ref new EventHandler<Object^>([weak](Object^ sender, Object^)
+	_fade->Completed += ref new EventHandler<Object^>([weak, run](Object^, Object^)
 	{
 		MainPageTitlePanel^ self = weak.Resolve<MainPageTitlePanel>();
-		if (self == nullptr || !Object::ReferenceEquals(self->_fade, sender))
+		if (self == nullptr || self->_fadeRun != run || self->_fade == nullptr)
 		{
 			return;  // a newer fade took over
 		}

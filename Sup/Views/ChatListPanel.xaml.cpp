@@ -61,8 +61,7 @@ ChatListPanel::ChatListPanel()
 		{
 			if (ChatListPanel^ panel = weak.Resolve<ChatListPanel>())
 			{
-				panel->ShowEmpty();
-				panel->ShowGroups(true);  // the headers' words
+				panel->ShowEmpty();  // and the headers' words (ShowGroups)
 			}
 		});
 		self->ShowEmpty();
@@ -156,7 +155,7 @@ void ChatListPanel::ShowEmpty()
 {
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
 	IObservableVector<Object^>^ pinned = chats.Pinned();
-	ShowGroups(false);
+	ShowGroups();
 	PlacePinAdd();
 	for (unsigned i = 0; i < pinned->Size; ++i)
 	{
@@ -476,30 +475,33 @@ void ChatListPanel::OnPinnedPressed(Object^ sender, Windows::UI::Xaml::Input::Po
 	e->Handled = true;  // the tiles and the "+" tilt on their own; the row does not
 }
 
-void ChatListPanel::ShowGroups(bool again)
+void ChatListPanel::ShowGroups()
 {
 	// Grouped only with pinned chats: the tiles' row under "pinned", the rows
 	// under "chats"; the headers stick to the list's top as the people tab's
 	// letters do. A new source resets the scroll - so only when the mode flips
 	// (the first pin, the last unpin) or the words change.
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
+	Localizer &loc = AppHost::Current().Localizer();
+	String^ pinnedTitle = loc.GetLower(L"SupPinnedHeader");
 	const bool grouped = chats.Pinned()->Size > 0;
-	if (grouped == _grouped && !(again && grouped))
+	if (grouped == _grouped && !(grouped && pinnedTitle != _pinnedTitle))
 	{
 		return;
 	}
 	_grouped = grouped;
+	List->Margin = Thickness(0, grouped ? 0 : 9.6, 0, 0);  // a header brings its own room
 	if (!grouped)
 	{
 		_pinnedRoot = nullptr;
 		List->ItemsSource = chats.Items();
 		return;
 	}
-	Localizer &loc = AppHost::Current().Localizer();
+	_pinnedTitle = pinnedTitle;
 	auto row = ref new Platform::Collections::Vector<Object^>();
 	row->Append(ref new PinnedRow(chats.Pinned()));
 	auto groups = ref new Platform::Collections::Vector<Object^>();
-	groups->Append(ref new ChatGroup(loc.GetLower(L"SupPinnedHeader"), row));
+	groups->Append(ref new ChatGroup(pinnedTitle, row));
 	groups->Append(ref new ChatGroup(loc.GetLower(L"ChatsHeader"), chats.Items()));
 	auto source = safe_cast<Windows::UI::Xaml::Data::CollectionViewSource^>(Resources->Lookup(L"Groups"));
 	source->Source = groups;

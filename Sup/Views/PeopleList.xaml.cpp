@@ -232,11 +232,11 @@ void PeopleList::OnRowChanging(ListViewBase^ sender, ContainerContentChangingEve
 		args->Handled = true;
 		return;
 	}
-	// Phase 1: the contact's picture, at 49.6 DIP in the screen's pixels.
+	// Phase 1: the contact's picture, at 54.4 DIP in the screen's pixels.
 	if (_decodeWidth == 0)
 	{
 		const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
-		_decodeWidth = static_cast<int>(std::ceil(49.6 * scale));
+		_decodeWidth = static_cast<int>(std::ceil(54.4 * scale));
 	}
 	const int width = _decodeWidth;
 	create_task(person->Thumbnail->OpenReadAsync()).then([picture, person, width](IRandomAccessStreamWithContentType^ stream)

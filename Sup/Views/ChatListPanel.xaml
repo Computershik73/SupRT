@@ -27,8 +27,10 @@
         <!-- With pinned chats the list is grouped (ChatListPanel::ShowGroups):
              "pinned" over the tiles, "chats" over the rows - the design's day
              label (its chat mock-up's "сегодня": Light 16 px -> 25.6, lower
-             case, PhoneMidBrush, 6 px above and 4 under -> 9.6 / 6.4, 19.2 in),
-             on the page's background so it reads where it sticks to the
+             case, PhoneMidBrush, 4 px under -> 6.4, 19.2 in; 3.2 above, and the
+             list's own 9.6 off while grouped (ShowGroups): the line's leading
+             is room enough, with 9.6 + 9.6 the label stood 40 under the tabs
+             where the mock-up has 12.8 to the content), on the page's background so it reads where it sticks to the
              list's top, as the people tab's letters do. -->
         <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
         <DataTemplate x:Key="RowTemplate">
@@ -36,9 +38,14 @@
                                CommonNavigationTransitionInfo.IsStaggerElement="True"/>
         </DataTemplate>
         <!-- The tiles and, while fewer than three, the "+" in the next cell: a
-             ring of the app bar's kind, larger (57.6, 2.4 line), centred in its
-             square; it picks a chat to pin (OnPinAdd). A press on the row's
-             blank is its own (OnPinnedPressed): the row does not tilt whole. -->
+             the app bar's "add" button without its label, 1.54 times larger
+             in every part (measured on the phone: ring 37.3 with a 2.7 line,
+             add.png over 39 -> 57.6, 4, 60), tilting as they do - pressed, the ring is
+             filled with the foreground and the plus takes the background;
+             centred in its square; it picks a chat to pin (OnPinAdd).
+             Only the ring takes the touch: the template's root has no
+             background. A press on the row's blank is its own
+             (OnPinnedPressed): the row does not tilt whole. -->
         <DataTemplate x:Key="PinnedTemplate">
             <Grid Background="Transparent" Loaded="OnPinnedLoaded" PointerPressed="OnPinnedPressed">
                 <GridView ItemsSource="{Binding Tiles}" SelectionMode="None" IsItemClickEnabled="True"
@@ -84,7 +91,7 @@
                 <Button HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnPinAdd" Visibility="Collapsed">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
-                            <Grid x:Name="Root" Background="Transparent">
+                            <Grid x:Name="Root">
                                 <VisualStateManager.VisualStateGroups>
                                     <VisualStateGroup x:Name="CommonStates">
                                         <VisualState x:Name="Normal">
@@ -96,15 +103,21 @@
                                         <VisualState x:Name="Pressed">
                                             <Storyboard>
                                                 <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneForegroundBrush}"/>
+                                                </ObjectAnimationUsingKeyFrames>
+                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Plus" Storyboard.TargetProperty="Foreground">
+                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneBackgroundBrush}"/>
+                                                </ObjectAnimationUsingKeyFrames>
                                             </Storyboard>
                                         </VisualState>
                                         <VisualState x:Name="Disabled"/>
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <Ellipse Width="57.6" Height="57.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
-                                <Viewbox Width="25.6" Height="25.6">
-                                    <SymbolIcon Symbol="Add" Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                                </Viewbox>
+                                <Ellipse x:Name="Ring" Width="57.6" Height="57.6" Fill="Transparent"
+                                         Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="4"/>
+                                <BitmapIcon x:Name="Plus" UriSource="ms-appx:///Assets/Wa/add.png" Width="60" Height="60"
+                                            IsHitTestVisible="False" Foreground="{ThemeResource PhoneForegroundBrush}"/>
                             </Grid>
                         </ControlTemplate>
                     </Button.Template>
@@ -147,7 +160,7 @@
                     </GroupStyle.HeaderContainerStyle>
                     <GroupStyle.HeaderTemplate>
                         <DataTemplate>
-                            <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="19.2,9.6,19.2,6.4">
+                            <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="19.2,3.2,19.2,6.4">
                                 <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                                            Foreground="{StaticResource WaSubtleBrush}"/>
                             </Border>

@@ -503,6 +503,9 @@ void MetroMainView::FillAppBar(int tab)
 		});
 		bar->PrimaryCommands->Append(post);
 		AppBarButton^ photo = BarButton(L"attach-camera.png", L"PhotoInstruction", true);
+		// The phone's own camera glyph: attach-camera is the attach panel's tile
+		// picture, a blob in the bar's ring, and WhatsApp has no bar icon of a camera.
+		photo->Icon = ref new SymbolIcon(Symbol::Camera);
 		photo->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 		{
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())

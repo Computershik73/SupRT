@@ -376,6 +376,8 @@
     <Image Include="Assets\Wa\attach-location.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\whatsapp-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\title-phone.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\call-message.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\call-video.png"><Filter>Assets\Wa</Filter></Image>
   </ItemGroup>
   <ItemGroup>
     <None Include="$(SupCoreOut)SupCore.dll"><Filter>Package</Filter></None>

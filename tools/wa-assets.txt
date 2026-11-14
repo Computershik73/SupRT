@@ -78,6 +78,9 @@
 # The call log and the main page's missed calls (voip plan V4)
 216:assets/dark/title-phone.png title-phone
 216:assets/notheme/mic-white.png mic-white
+# The call log's opened group: "message" and "video call" (2.18's call screen's line icons)
+218:voip/dark/icon_message.png call-message
+218:voip/dark/icon_video.png call-video
 216:assets/notheme/mic-red.png mic-red
 216:assets/notheme/mic-subtle.png mic-subtle
 216:emoji_picker_model.json emoji_picker_model

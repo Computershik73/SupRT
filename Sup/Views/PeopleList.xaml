@@ -13,7 +13,13 @@
          rows: the picture 62 -> 49.6 on PhoneChromeBrush, the name 16 -> 12.8
          from it, SemiLight ExtraLight PhoneFontSizeLarge, 12 -> 9.6 apart).
          The letter's accent tile 62 -> 49.6 (SemiLight 48 -> 38.4, white,
-         6,0,0,6 -> 4.8,0,0,4.8; 12 -> 9.6 under). The progress bar until
+         6,0,0,6 -> 4.8,0,0,4.8; 12 -> 9.6 under). Both 49.6 are 54.4 here,
+         the people's pictures' size: in one list with them the letters and
+         the book's rows stood narrower than the column (2.16 had them on
+         different tabs). The people's rows 9.6 apart too, as the letter is
+         from its first row (2.16's 19.2 made two gaps in one list). The letter's
+         baseline 8.8 over the tile's bottom - the room of a "p" or "у" tail;
+         by its line box it hung 14 up, in the tile's middle. The progress bar until
          sup.db's people come; under the list their count (NumOfFavsPlural)
          and, when the book could not be read, why (ErrorReadingContacts).
          The book's rows are filled in ContainerContentChanging: the name in
@@ -21,7 +27,7 @@
     <UserControl.Resources>
         <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
         <DataTemplate x:Key="PersonTemplate">
-            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,19.2"
+            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"
                                CommonNavigationTransitionInfo.IsStaggerElement="True"/>
         </DataTemplate>
         <DataTemplate x:Key="BookTemplate">
@@ -30,11 +36,11 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Grid Width="49.6" Height="49.6" Background="{StaticResource WaChromeBrush}">
+                <Grid Width="54.4" Height="54.4" Background="{StaticResource WaChromeBrush}">
                     <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
                     <Image Stretch="UniformToFill"/>
                 </Grid>
-                <TextBlock Grid.Column="1" Margin="12.8,0,0,0" VerticalAlignment="Center"
+                <TextBlock Grid.Column="1" Margin="14.4,0,0,0" VerticalAlignment="Center"
                            FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontWeight="ExtraLight"
                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
@@ -63,12 +69,12 @@
                             <GroupStyle.HeaderTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,9.6">
-                                        <Border Width="49.6" Height="49.6" Background="{ThemeResource PhoneAccentBrush}">
+                                        <Border Width="54.4" Height="54.4" Background="{ThemeResource PhoneAccentBrush}">
                                             <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
-                                                       FontSize="38.4" Foreground="White" Margin="4.8,0,0,4.8"
+                                                       FontSize="38.4" Foreground="White" Margin="4.8,0,0,8.8" TextLineBounds="TrimToBaseline"
                                                        HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
                                         </Border>
-                                        <TextBlock Text="{Binding Title}" Margin="12.8,0,0,0" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding Title}" Margin="14.4,0,0,0" VerticalAlignment="Center"
                                                    FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
                                                    FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                                                    Foreground="{StaticResource WaSubtleBrush}"/>
