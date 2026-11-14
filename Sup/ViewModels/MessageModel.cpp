@@ -189,6 +189,56 @@ void MessageModel::LoadOlder()
 	}, [self]() { self->SetLoading(false); });
 }
 
+void MessageModel::RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done)
+{
+	if (MessageItem^ item = Find(msgId))
+	{
+		done(item);
+		return;
+	}
+	if (_jid.empty() || msgId <= 0 || _window.rows().empty() || _loading)
+	{
+		done(nullptr);
+		return;
+	}
+	SetLoading(true);
+	const std::string jid = _jid;
+	const int64_t ts = _window.rows().front().ts;
+	const int64_t id = _window.rows().front().id;
+	MessageModel *self = this;
+	_reader.run(_job, [self, jid, msgId, ts, id, done](sqlite3 *db) -> std::function<void()>
+	{
+		MessagesResult r;
+		bool within = false;
+		std::string error;
+		if (!readMessagesDownTo(db, jid, msgId, ts, id, kRevealMost, &r, &within, &error))
+		{
+			OutputDebugStringA(("MessageModel: " + error + "\n").c_str());
+			return [self, done]()
+			{
+				self->SetLoading(false);
+				done(nullptr);
+			};
+		}
+		return [self, r, within, msgId, done]()
+		{
+			self->SetLoading(false);
+			std::vector<WindowOp> ops;
+			if (!within || !self->_window.applyOlder(r, &ops))
+			{
+				done(nullptr);
+				return;
+			}
+			self->ApplyOps(ops);
+			done(self->Find(msgId));
+		};
+	}, [self, done]()
+	{
+		self->SetLoading(false);
+		done(nullptr);
+	});
+}
+
 MessageItem^ MessageModel::Find(int64_t id) const
 {
 	const int at = _window.indexOf(id);

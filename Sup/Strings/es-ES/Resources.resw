@@ -6165,4 +6165,13 @@ Obtenla gratis en {0}</value>
   <data name="SupConfirmClearChat" xml:space="preserve">
     <value>¿Vaciar el chat con «{0}»?</value>
   </data>
+  <data name="SupSearchOlder" xml:space="preserve">
+    <value>anterior</value>
+  </data>
+  <data name="SupSearchNewer" xml:space="preserve">
+    <value>siguiente</value>
+  </data>
+  <data name="SupSearchNone" xml:space="preserve">
+    <value>sin resultados</value>
+  </data>
 </root>

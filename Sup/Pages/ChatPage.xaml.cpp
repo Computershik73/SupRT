@@ -13,6 +13,7 @@
 #include "Views\ChatListPanel.xaml.h"
 #include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
+#include "Data\queries.h"
 #include "Data\utf.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Services\Forwarding.h"
@@ -44,6 +45,7 @@ namespace
 {
 	const int64_t kTypingTicks = 250000000;  // 25 s without news: no longer typing
 	const int64_t kFadeTicks = 2000000;      // 200 ms out, 200 ms in
+	const int64_t kSearchDelayTicks = 3000000;  // the chat's search: 300 ms after the last key
 
 	String^ Str(const std::string &utf8)
 	{
@@ -141,7 +143,8 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowP
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _readOnly(false), _keyboard(0), _activity(false), _groupOnline(0), _revealPages(0), _modelSubscription(0), _presenceSubscription(0),
+	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _activity(false), _groupOnline(0),
+	  _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
 {
 	InitializeComponent();
@@ -158,6 +161,16 @@ ChatPage::ChatPage()
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
 			self->Detach();
+		}
+	});
+	_searchDelay = ref new DispatcherTimer();
+	_searchDelay->Interval = Ticks(kSearchDelayTicks);
+	_searchDelay->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->_searchDelay->Stop();
+			self->Search();
 		}
 	});
 	_typingTimer = ref new DispatcherTimer();
@@ -253,6 +266,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 		_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
 	}
 	_jid = jid;
+	SetSearching(false);
 	auto draft = _drafts.find(std::wstring(_jid->Data()));
 	Input->SetText(draft != _drafts.end() ? ref new String(draft->second.c_str()) : ref new String(L""));
 	Input->SetReply(nullptr, nullptr);
@@ -263,7 +277,6 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_presence = nullptr;
 	_activity = false;
 	_groupOnline = 0;
-	_revealPages = 0;
 	_avatarUri = nullptr;
 	ChatAvatar->Source = nullptr;
 	_typingTimer->Stop();
@@ -338,7 +351,12 @@ void ChatPage::Attach()
 		{
 			return;
 		}
-		if (self->_selecting)
+		if (self->_searching)
+		{
+			args->Handled = true;  // Back ends the chat's search first
+			self->SetSearching(false);
+		}
+		else if (self->_selecting)
 		{
 			args->Handled = true;  // Back leaves the selection first (2.16's OnBackKeyPress)
 			self->SetSelecting(false);
@@ -690,6 +708,41 @@ void ChatPage::ShowBar()
 	bar->PrimaryCommands->Clear();
 	bar->SecondaryCommands->Clear();
 	WeakReference weak(this);
+	if (_searching)
+	{
+		// Through what the chat's search found, newest first: older is further on.
+		auto older = ref new AppBarButton();
+		auto up = ref new SymbolIcon(Symbol::Up);
+		older->Icon = up;
+		older->Label = loc.GetLower(L"SupSearchOlder");
+		older->IsEnabled = _foundAt + 1 < static_cast<int>(_found.size());
+		older->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->StepFound(1);
+			}
+		});
+		auto newer = ref new AppBarButton();
+		auto down = ref new SymbolIcon(Symbol::Up);
+		auto turn = ref new RotateTransform();
+		turn->Angle = 180;
+		down->RenderTransform = turn;
+		down->RenderTransformOrigin = Point(0.5, 0.5);
+		newer->Icon = down;
+		newer->Label = loc.GetLower(L"SupSearchNewer");
+		newer->IsEnabled = _foundAt > 0;
+		newer->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatPage^ self = weak.Resolve<ChatPage>())
+			{
+				self->StepFound(-1);
+			}
+		});
+		bar->PrimaryCommands->Append(older);
+		bar->PrimaryCommands->Append(newer);
+		return;
+	}
 	if (_selecting)
 	{
 		// InitSelectModeAppBar: forward, copy, delete.
@@ -775,9 +828,19 @@ void ChatPage::ShowBar()
 			self->SetEmoji(true);
 		}
 	});
+	// The chat's own search (spec M §6.3), fourth.
+	AppBarButton^ search = BarButton(L"search.png", loc.GetLower(L"Search"));
+	search->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->SetSearching(true);
+		}
+	});
 	bar->PrimaryCommands->Append(_send);
 	bar->PrimaryCommands->Append(_attach);
 	bar->PrimaryCommands->Append(_emoji);
+	bar->PrimaryCommands->Append(search);
 	UpdateSend();
 	// The call and the video call stand in the title (spec M §6.3), a person's
 	// chat only - told by the jid, which is known before the header.
@@ -893,7 +956,7 @@ void ChatPage::ShowAvatar()
 namespace
 {
 	int64_t s_wanted = 0;  // ShowMessage's message, until it is shown; UI thread only
-	const int kRevealPages = 30;
+	const int kSearchMost = 200;
 }
 
 void ChatPage::ShowMessage(String^ jid, int64_t msgId)
@@ -904,27 +967,131 @@ void ChatPage::ShowMessage(String^ jid, int64_t msgId)
 
 void ChatPage::RevealWanted()
 {
-	if (s_wanted == 0)
-	{
-		return;
-	}
 	ViewModels::MessageModel &model = AppHost::Current().Messages();
-	if (MessageItem^ item = model.Find(s_wanted))
+	if (s_wanted == 0 || model.IsLoading() || model.Items()->Size == 0)
 	{
-		s_wanted = 0;
-		Messages->Reveal(item);
+		return;  // the next change comes when the latest are in
+	}
+	const int64_t wanted = s_wanted;
+	s_wanted = 0;
+	WeakReference weak(this);
+	model.RevealOlder(wanted, [weak](MessageItem^ item)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && item != nullptr)
+		{
+			self->Messages->Reveal(item);
+		}
+	});
+}
+
+// The chat's own search (spec M §6.3): a field in the title's place; the bar
+// goes older / newer through what it finds, each found message brought into
+// the list (RevealOlder) and lit. Back, or another chat, ends it.
+void ChatPage::SetSearching(bool on)
+{
+	if (on == _searching)
+	{
 		return;
 	}
-	if (model.IsLoading())
+	_searching = on;
+	SearchBar->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	_found.clear();
+	_foundAt = 0;
+	sup::data::cancelJob(_searchJob);
+	if (on)
 	{
-		return;  // the next change comes when this page is in
+		SetAttach(false);
+		SearchBox->Text = L"";
+		SearchCount->Text = L"";
+		SearchBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
-	if (++_revealPages > kRevealPages)
+	else
 	{
-		s_wanted = 0;  // not found so far back: give up
+		_searchDelay->Stop();
+	}
+	ShowBar();
+}
+
+void ChatPage::OnSearchChanged(Object^ sender, TextChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	_searchDelay->Stop();
+	_searchDelay->Start();
+}
+
+void ChatPage::Search()
+{
+	AppHost &host = AppHost::Current();
+	sup::data::cancelJob(_searchJob);
+	_searchJob = sup::data::newJobToken();
+	_found.clear();
+	_foundAt = 0;
+	const std::string words = Utf8(SearchBox->Text);
+	if (words.find_first_not_of(" \t\r\n") == std::string::npos)
+	{
+		SearchCount->Text = L"";
+		ShowBar();
 		return;
 	}
-	model.LoadOlder();
+	const std::string jid = Utf8(_jid);
+	WeakReference weak(this);
+	host.Reader().run(_searchJob, [weak, words, jid](sqlite3 *db) -> std::function<void()>
+	{
+		std::vector<sup::data::FoundMessage> found;
+		std::string error;
+		if (!sup::data::searchMessages(db, words, jid, kSearchMost, &found, &error))
+		{
+			OutputDebugStringA(("ChatPage: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, found]()
+		{
+			ChatPage^ self = weak.Resolve<ChatPage>();
+			if (self == nullptr || !self->_searching)
+			{
+				return;
+			}
+			for (size_t i = 0; i < found.size(); ++i)
+			{
+				self->_found.push_back(found[i].msgId);  // newest first
+			}
+			self->ShowFound();
+			self->ShowBar();
+		};
+	}, []() {});
+}
+
+void ChatPage::StepFound(int by)
+{
+	const int next = _foundAt + by;
+	if (next < 0 || next >= static_cast<int>(_found.size()))
+	{
+		return;
+	}
+	_foundAt = next;
+	ShowFound();
+	ShowBar();
+}
+
+void ChatPage::ShowFound()
+{
+	if (_found.empty())
+	{
+		SearchCount->Text = AppHost::Current().Localizer().Get(L"SupSearchNone");
+		return;
+	}
+	SearchCount->Text = (_foundAt + 1).ToString() + L"/" + static_cast<int>(_found.size()).ToString();
+	WeakReference weak(this);
+	AppHost::Current().Messages().RevealOlder(_found[_foundAt], [weak](MessageItem^ item)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && item != nullptr)
+		{
+			self->Messages->Reveal(item);
+		}
+	});
 }
 
 // 2.16's TopBanner tap and the menu's "info": the person's or the group's page.

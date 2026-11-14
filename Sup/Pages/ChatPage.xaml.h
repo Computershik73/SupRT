@@ -38,6 +38,10 @@
 // of the page before the keyboard was ever seen. Send: SendText with the
 // reply's message, the box emptied, the list to its newest. The box's text
 // is kept per chat in memory while the app lives (no drafts in sup.db).
+// The chat's own search (the bar's fourth button, modern Metro §6.3): a field
+// in the title's place, the bar older / newer through what it found; Back ends
+// it. A found message, a quote's tap and ShowMessage bring the message into
+// the list in one read (MessageModel::RevealOlder) and light it.
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
 //
@@ -58,12 +62,14 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include "Pages\ChatPage.g.h"
 #include "Views\AttachPanel.xaml.h"
 #include "Views\ChatInputPanel.xaml.h"
 #include "Views\EmojiPanel.xaml.h"
 #include "Views\MessageListView.xaml.h"
+#include "Data\reader.h"
 #include "wire\protocol.h"
 
 namespace Sup
@@ -78,8 +84,8 @@ namespace Sup
 
 		internal:
 			// A chat with one of its messages in sight and lit (the info page's
-			// media tab: an audio there opens here; the user plays it). Older
-			// pages load until it is in, 30 at most.
+			// media tab: an audio there opens here; the user plays it), read
+			// into the window in one go (MessageModel::RevealOlder).
 			static void ShowMessage(Platform::String^ jid, int64_t msgId);
 			// The chat jid over the main page, its title flying in from rowName,
 			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
@@ -110,7 +116,12 @@ namespace Sup
 			void SetAttach(bool on);  // off closes the emoji keyboard too
 			void SetEmoji(bool on);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
-			void RevealWanted();  // the message ShowMessage asked for, once it is in the window
+			void RevealWanted();  // the message ShowMessage asked for, once the latest are in
+			void SetSearching(bool on);
+			void OnSearchChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
+			void Search();
+			void StepFound(int by);  // +1 older, -1 newer
+			void ShowFound();
 			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -137,7 +148,11 @@ namespace Sup
 			Windows::UI::Xaml::Controls::AppBarButton^ _copySelected;
 			Windows::UI::Xaml::Controls::AppBarButton^ _deleteSelected;
 			int _groupOnline;                // a group's members online, as Presence last said
-			int _revealPages;                // older pages loaded looking for s_wanted
+			bool _searching;                 // the chat's search is open
+			std::vector<int64_t> _found;     // what it found, newest first
+			int _foundAt;                    // the one shown
+			sup::data::JobToken _searchJob;
+			Windows::UI::Xaml::DispatcherTimer^ _searchDelay;
 			Platform::String^ _avatarUri;    // the header's picture as asked for
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording

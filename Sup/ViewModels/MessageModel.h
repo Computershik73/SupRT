@@ -61,6 +61,12 @@ namespace Sup
 			void SetForeground(bool on);
 			// The list's far end was reached: an older page, or the phone asked.
 			void LoadOlder();
+			// A message brought into the window (a quote's tap, the chat's search,
+			// ShowMessage): at once when it is there, else everything from it down
+			// to the window in one read (Data/queries readMessagesDownTo), at most
+			// kRevealMost; done(nullptr) when it is not of this chat or farther.
+			static const int kRevealMost = 1500;
+			void RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done);
 
 			// MessageItem^, newest first.
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }

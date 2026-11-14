@@ -6129,4 +6129,13 @@ Get it for free at {0}</value>
   <data name="SupConfirmClearChat" xml:space="preserve">
     <value>Clear the chat with “{0}”?</value>
   </data>
+  <data name="SupSearchOlder" xml:space="preserve">
+    <value>older</value>
+  </data>
+  <data name="SupSearchNewer" xml:space="preserve">
+    <value>newer</value>
+  </data>
+  <data name="SupSearchNone" xml:space="preserve">
+    <value>nothing found</value>
+  </data>
 </root>

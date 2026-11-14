@@ -6169,4 +6169,13 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupConfirmClearChat" xml:space="preserve">
     <value>“{0}” ile sohbet temizlensin mi?</value>
   </data>
+  <data name="SupSearchOlder" xml:space="preserve">
+    <value>daha eski</value>
+  </data>
+  <data name="SupSearchNewer" xml:space="preserve">
+    <value>daha yeni</value>
+  </data>
+  <data name="SupSearchNone" xml:space="preserve">
+    <value>sonuç yok</value>
+  </data>
 </root>

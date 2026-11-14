@@ -102,15 +102,18 @@ void MessageListView::Attach()
 		}
 	});
 	List->AddHandler(UIElement::HoldingEvent, _holding, true);
-	// A quote's tap: to the quoted message, when the window has it.
+	// A quote's tap: to the quoted message, read into the window if need be
+	// (spec M §6.3), lit a moment.
 	Sup::Controls::MessageBubble::QuoteTapped = [weak](int64_t id)
 	{
-		MessageListView^ self = weak.Resolve<MessageListView>();
-		MessageItem^ item = AppHost::Current().Messages().Find(id);
-		if (self != nullptr && item != nullptr)
+		AppHost::Current().Messages().RevealOlder(id, [weak](MessageItem^ item)
 		{
-			self->List->ScrollIntoView(item);
-		}
+			MessageListView^ self = weak.Resolve<MessageListView>();
+			if (self != nullptr && item != nullptr)
+			{
+				self->Reveal(item);
+			}
+		});
 	};
 	AppHost::Current().Messages().Arrived = [weak](MessageItem^ item)
 	{
