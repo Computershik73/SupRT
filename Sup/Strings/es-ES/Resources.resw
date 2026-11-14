@@ -6138,4 +6138,7 @@ Obtenla gratis en {0}</value>
   <data name="SupStatusesEmpty" xml:space="preserve">
     <value>Tus contactos no han publicado estados en las últimas 24 horas.</value>
   </data>
+  <data name="SupArchiveEmpty" xml:space="preserve">
+    <value>No hay chats archivados. Mantén pulsado un chat y elige «archivar».</value>
+  </data>
 </root>

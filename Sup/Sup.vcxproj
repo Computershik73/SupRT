@@ -313,6 +313,9 @@
     <ClInclude Include="Pages\NewGroupPage.xaml.h">
       <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Pages\ArchivedChatsPage.xaml.h">
+      <DependentUpon>Pages\ArchivedChatsPage.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Pages\SearchPage.xaml.h">
       <DependentUpon>Pages\SearchPage.xaml</DependentUpon>
     </ClInclude>
@@ -355,6 +358,7 @@
     <ClInclude Include="Data\calllog.h" />
     <ClInclude Include="Data\typing.h" />
     <ClInclude Include="Data\tileid.h" />
+    <ClInclude Include="ViewModels\TabHeader.h" />
     <ClInclude Include="ViewModels\CallLogItem.h" />
     <ClInclude Include="ViewModels\CallLogModel.h" />
     <ClInclude Include="Views\StatusGrid.xaml.h">
@@ -447,6 +451,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\NewGroupPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ArchivedChatsPage.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SearchPage.xaml">
@@ -979,6 +986,9 @@
     </ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp">
       <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ArchivedChatsPage.xaml.cpp">
+      <DependentUpon>Pages\ArchivedChatsPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp">
       <DependentUpon>Pages\SearchPage.xaml</DependentUpon>

@@ -6138,4 +6138,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupStatusesEmpty" xml:space="preserve">
     <value>За последние 24 часа ваши контакты не публиковали статусов.</value>
   </data>
+  <data name="SupArchiveEmpty" xml:space="preserve">
+    <value>Архив пуст. Удерживайте чат и выберите «в архив», чтобы убрать его сюда.</value>
+  </data>
 </root>

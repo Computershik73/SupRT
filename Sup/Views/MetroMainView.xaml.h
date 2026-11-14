@@ -1,17 +1,21 @@
 //
 // MetroMainView.xaml.h
-// The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage - the
-// system pivot with "SUP", the unread chats' and the missed calls'
-// badges over chats, calls (voip plan V4), favorites and all. Showing the
-// calls tab marks the call log seen, as 2.16's LastSeenMissedCallTimeUtc. 2.18's own row of tabs over a headless pivot is gone:
-// 2.16 used the pivot as the system draws it. The headers are WhatsApp's
+// The Metro main page (spec UI §5.2, modern Metro §6.1): the system pivot
+// with "SUP" and chats, calls (voip plan V4), statuses (Views/StatusGrid)
+// and people (Views/PeopleList: 2.16's favorites and all in one). The
+// unread chats and the missed calls are counted in their tabs' headers
+// (ViewModels/TabHeader, remade when a count moves). Showing the calls tab
+// marks the call log seen, as 2.16's LastSeenMissedCallTimeUtc; leaving the
+// statuses marks them seen. 2.18's own row of tabs over a headless pivot is
+// gone: the pivot as the system draws it. The headers are WhatsApp's
 // strings in lower case (Localizer::GetLower), set from code and again
 // after a language switch.
 //
-// Each tab has its commands, as ContactsPage's app bars (MainMenu, FavsMenu,
-// AllMenu of contactspage.xaml): WhatsApp's PNGs as BitmapIcon, the labels in
-// lower case; what has no feature yet is disabled - settings and "new chat"
-// (the recipient picker's contacts, then the chat) work. They go
+// Each tab has its commands (modern Metro §6.1): chats - search, new chat,
+// new group, and in the menu profile and archived chats (Pages/
+// ArchivedChatsPage); calls - search, new call, "delete call history";
+// statuses - a text status, a photo; people - search; on every tab settings
+// and about. WhatsApp's PNGs as BitmapIcon, the labels in lower case. They go
 // into the page's one CommandBar (ShowAppBar), never a bar of their own: on
 // WP8.1 a Page.BottomAppBar replaced while the page comes on screen hides the
 // app bar for good (MainPage.xaml.h). Made anew on a tab change and after a
@@ -50,6 +54,7 @@
 #include "Views\ChatListPanel.xaml.h"
 #include "Views\PeopleList.xaml.h"
 #include "Views\StatusGrid.xaml.h"
+#include "ViewModels\TabHeader.h"
 #include "Views\MetroMainView.g.h"
 
 namespace Sup

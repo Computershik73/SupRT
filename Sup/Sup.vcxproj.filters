@@ -197,6 +197,7 @@
     <ClInclude Include="Services\BookFooter.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\StickerCache.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\NewGroupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ArchivedChatsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\LocationPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\ChatMediaPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -215,6 +216,7 @@
     <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="ViewModels\TabHeader.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Views\StatusGrid.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -250,6 +252,7 @@
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ArchivedChatsPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\SearchPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\LocationPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\ChatMediaPage.xaml"><Filter>Pages</Filter></Page>
@@ -514,6 +517,7 @@
     <ClCompile Include="Services\BookFooter.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\StickerCache.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\NewGroupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ArchivedChatsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\LocationPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\ChatMediaPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

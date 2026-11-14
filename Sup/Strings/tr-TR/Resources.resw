@@ -6142,4 +6142,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupStatusesEmpty" xml:space="preserve">
     <value>Kişileriniz son 24 saatte durum paylaşmadı.</value>
   </data>
+  <data name="SupArchiveEmpty" xml:space="preserve">
+    <value>Arşivlenmiş sohbet yok. Bir sohbete basılı tutup "arşivle"yi seçin.</value>
+  </data>
 </root>

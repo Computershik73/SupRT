@@ -6102,4 +6102,7 @@ Get it for free at {0}</value>
   <data name="SupStatusesEmpty" xml:space="preserve">
     <value>No status updates from your contacts in the last 24 hours.</value>
   </data>
+  <data name="SupArchiveEmpty" xml:space="preserve">
+    <value>No archived chats. Hold a chat and choose "archive" to put it here.</value>
+  </data>
 </root>

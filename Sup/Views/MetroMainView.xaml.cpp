@@ -10,6 +10,7 @@
 #include "Pages\NewGroupPage.xaml.h"
 #include "Pages\ProfilePage.xaml.h"
 #include "Pages\AboutPage.xaml.h"
+#include "Pages\ArchivedChatsPage.xaml.h"
 #include "App.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -59,6 +60,21 @@ namespace
 		item->IsEnabled = enabled;
 		return item;
 	}
+
+	// 2.16's ChatSearchPage: chats by name, messages by their words - on every tab that searches.
+	AppBarButton^ SearchButton()
+	{
+		AppBarButton^ search = BarButton(L"search.png", L"Search", true);
+		search->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::SearchPage::typeid);
+			}
+		});
+		return search;
+	}
 }
 
 MetroMainView::MetroMainView()
@@ -100,10 +116,18 @@ MetroMainView::MetroMainView()
 			self->Detach();
 		}
 	});
-	Tabs->SelectionChanged += ref new SelectionChangedEventHandler([weak](Object^, SelectionChangedEventArgs^)
+	Tabs->SelectionChanged += ref new SelectionChangedEventHandler([weak](Object^, SelectionChangedEventArgs^ e)
 	{
 		if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 		{
+			// Statuses left: what they showed is seen (their stripes go).
+			for (unsigned i = 0; i < e->RemovedItems->Size; ++i)
+			{
+				if (e->RemovedItems->GetAt(i) == self->StatusItem)
+				{
+					self->Statuses->MarkSeen();
+				}
+			}
 			if (self->Tabs->SelectedIndex == kPeople)
 			{
 				self->_people->EnsureLoaded();
@@ -280,18 +304,28 @@ void MetroMainView::Detach()
 
 void MetroMainView::ShowHeaders()
 {
-	// ContactsPage.Init: ChatsHeader, FavoritesHeader, AllHeader.
-	Localizer &loc = AppHost::Current().Localizer();
-	ChatsItem->Header = loc.GetLower(L"ChatsHeader");
-	CallsItem->Header = loc.GetLower(L"CallsHeader");
-	StatusItem->Header = loc.GetLower(L"StatusV3Title");
-	PeopleItem->Header = loc.GetLower(L"SupPeopleHeader");
+	// The headers with their counts (modern Metro §6.1: what 2.16's title
+	// counted) - chats not read, calls missed since the log was looked at.
+	AppHost &host = AppHost::Current();
+	Localizer &loc = host.Localizer();
+	ChatsItem->Header = ref new ViewModels::TabHeader(loc.GetLower(L"ChatsHeader"), host.Chats().UnreadChats());
+	CallsItem->Header = ref new ViewModels::TabHeader(loc.GetLower(L"CallsHeader"), host.CallLog().MissedUnseen());
+	StatusItem->Header = ref new ViewModels::TabHeader(loc.GetLower(L"StatusV3Title"), 0);
+	PeopleItem->Header = ref new ViewModels::TabHeader(loc.GetLower(L"SupPeopleHeader"), 0);
 }
 
 void MetroMainView::ShowUnread()
 {
-	Title->UnreadChats = AppHost::Current().Chats().UnreadChats();
-	Title->MissedCalls = AppHost::Current().CallLog().MissedUnseen();
+	// A header is remade only when its count moved: a new object relays the pivot's header out.
+	AppHost &host = AppHost::Current();
+	auto chats = dynamic_cast<ViewModels::TabHeader^>(ChatsItem->Header);
+	auto calls = dynamic_cast<ViewModels::TabHeader^>(CallsItem->Header);
+	const int unread = host.Chats().UnreadChats(), missed = host.CallLog().MissedUnseen();
+	if (chats == nullptr || calls == nullptr || chats->Count != (unread > 0 ? unread.ToString() : L"")
+		|| calls->Count != (missed > 0 ? missed.ToString() : L""))
+	{
+		ShowHeaders();
+	}
 }
 
 void MetroMainView::ShowStatus()
@@ -386,6 +420,7 @@ void MetroMainView::FillAppBar(int tab)
 				}
 			});
 		});
+		bar->PrimaryCommands->InsertAt(0, SearchButton());
 		bar->PrimaryCommands->Append(call);
 		AppBarButton^ clear = BarMenuItem(L"CallLogMenuDeleteCallHistory", true);
 		clear->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
@@ -422,21 +457,11 @@ void MetroMainView::FillAppBar(int tab)
 	}
 	else if (tab == kPeople)
 	{
-		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
+		bar->PrimaryCommands->Append(SearchButton());
 	}
 	else
 	{
-		// 2.16's ChatSearchPage: chats by name, messages by their words.
-		AppBarButton^ search = BarButton(L"search.png", L"Search", true);
-		search->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
-		{
-			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-			if (frame != nullptr)
-			{
-				frame->Navigate(Sup::Pages::SearchPage::typeid);
-			}
-		});
-		bar->PrimaryCommands->Append(search);
+		bar->PrimaryCommands->Append(SearchButton());
 		// NewConvoButton_Click: a contact in the picker, then the chat with them.
 		AppBarButton^ add = BarButton(L"add.png", L"NewConvo", true);
 		add->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
@@ -468,8 +493,16 @@ void MetroMainView::FillAppBar(int tab)
 			}
 		});
 		bar->SecondaryCommands->Append(profile);
-		bar->SecondaryCommands->Append(BarMenuItem(L"BroadcastLists", false));
-		bar->SecondaryCommands->Append(BarMenuItem(L"ArchivedChats", false));
+		AppBarButton^ archive = BarMenuItem(L"ArchivedChats", true);
+		archive->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
+		{
+			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::ArchivedChatsPage::typeid);
+			}
+		});
+		bar->SecondaryCommands->Append(archive);
 	}
 	AppBarButton^ settings = BarMenuItem(L"SettingsTitle", true);
 	WeakReference weak(this);

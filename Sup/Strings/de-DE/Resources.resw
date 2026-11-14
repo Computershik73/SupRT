@@ -6138,4 +6138,7 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupStatusesEmpty" xml:space="preserve">
     <value>Keine Statusmeldungen deiner Kontakte in den letzten 24 Stunden.</value>
   </data>
+  <data name="SupArchiveEmpty" xml:space="preserve">
+    <value>Keine archivierten Chats. Halte einen Chat gedrückt und wähle „Archivieren“.</value>
+  </data>
 </root>

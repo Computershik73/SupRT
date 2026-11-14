@@ -5,17 +5,14 @@
     xmlns:c="using:Sup.Controls"
     xmlns:v="using:Sup.Views">
 
-    <!-- The Metro main page (spec UI §5.2): WhatsApp 2.16's ContactsPage
-         (pages/contactspage.xaml, ContactsPage.Init), numbers x 0.8. The
-         system pivot as it is: "SUP" with its badges and the connection's
-         line as the title
-         (MainPageTitlePanel), WhatsApp's headers (54 -> 43.2, lower case),
-         chats / calls / favorites / all - calls second, as
-         UpdateForVoipCapability put it (voip plan V4). The chats and calls
-         items have no margin (their rows set their own), favorites and all
-         24 -> 19.2 in. The contact tabs' contents are their own views
-         (FavoritesHost, AllHost). -->
-    <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+    <!-- The Metro main page (spec UI §5.2, modern Metro §6.1): the system
+         pivot as it is, "SUP" and the connection's line as the title
+         (MainPageTitlePanel), the headers in lower case at 30 with their
+         counts (WaTabHeaderTemplate): chats / calls / statuses / people. The
+         chats, calls and statuses items have no margin (their rows and
+         tiles set their own), people 24 -> 19.2 in; its content is its own
+         view (PeopleHost). -->
+    <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaTabHeaderTemplate}">
         <Pivot.Title>
             <c:MainPageTitlePanel x:Name="Title"/>
         </Pivot.Title>
