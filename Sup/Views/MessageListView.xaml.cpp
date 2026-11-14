@@ -110,6 +110,15 @@ void MessageListView::Attach()
 			self->List->ScrollIntoView(item);
 		}
 	};
+	// A bubble swiped right: the page's reply.
+	Sup::Controls::MessageBubble::Swiped = [weak](MessageItem^ item)
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		if (self != nullptr && self->Swiped)
+		{
+			self->Swiped(item);
+		}
+	};
 	OnViewChanged();  // the mode for where the list stands now (probe S1: not only after a scroll)
 	ShowLoading();
 }
@@ -135,6 +144,7 @@ void MessageListView::Detach()
 	List->RemoveHandler(UIElement::HoldingEvent, _holding);
 	_holding = nullptr;
 	Sup::Controls::MessageBubble::QuoteTapped = nullptr;
+	Sup::Controls::MessageBubble::Swiped = nullptr;
 }
 
 void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)

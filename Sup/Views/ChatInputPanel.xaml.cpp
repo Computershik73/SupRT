@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Views\ChatInputPanel.xaml.h"
+#include "Controls\Motion.h"
 #include "Data\preview.h"
 #include "Services\AppHost.h"
 
@@ -11,6 +12,8 @@
 #include <limits>
 
 using namespace Sup::Views;
+using namespace Sup::Controls;
+using Windows::UI::Xaml::Media::Animation::Storyboard;
 using namespace Sup::ViewModels;
 
 using namespace Platform;
@@ -89,7 +92,7 @@ namespace
 
 ChatInputPanel::ChatInputPanel()
 	: _attach(false), _pressX(0), _pressY(0), _pressed(false), _cancelled(false), _recording(false), _locked(false),
-	  _lockingPress(false), _hinting(false), _ticks(0)
+	  _lockingPress(false), _hinting(false), _ticks(0), _replyRun(0)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -105,14 +108,66 @@ ChatInputPanel::ChatInputPanel()
 
 void ChatInputPanel::SetReply(MessageItem^ item, String^ author)
 {
+	const bool was = _reply != nullptr;
 	_reply = item;
-	ReplyPanel->Visibility = item != nullptr ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	if (item == nullptr)
+	if (item != nullptr)
 	{
-		return;
+		ReplyAuthor->Text = author;
+		ReplyText->Text = item->Text;
 	}
-	ReplyAuthor->Text = author;
-	ReplyText->Text = item->Text;
+	if ((item != nullptr) == was)
+	{
+		return;  // another message answered: the line stays
+	}
+	// Probe D4: the height at once (one layout pass), the eye's move after it
+	// on transforms - the list jumps by the line and is put back, the line's
+	// body sits under the input line, outside its row's clip. The end values
+	// are the local ones: the board holds the start from its first frame
+	// (spec M §8.3); its end only stops it.
+	const double line = ReplyRow->Height;
+	if (_replyBoard != nullptr)
+	{
+		_replyBoard->Stop();
+		_replyBoard = nullptr;
+	}
+	ReplyClip->Rect = Windows::Foundation::Rect(0, 0, static_cast<float>(ActualWidth), static_cast<float>(line));
+	auto board = ref new Storyboard();
+	if (item != nullptr)
+	{
+		ReplyRow->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Motion::AddSlide(board, ReplyPanel, L"(UIElement.RenderTransform).(TranslateTransform.Y)", line, 0, 0, 0.25);
+		if (MovesWith != nullptr)
+		{
+			Motion::AddSlide(board, MovesWith, L"(UIElement.RenderTransform).(TranslateTransform.Y)", line, 0, 0, 0.25);
+		}
+	}
+	else
+	{
+		Motion::AddSlideAway(board, ReplyPanel, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, line, 0, 0.25);
+		if (MovesWith != nullptr)
+		{
+			Motion::AddSlideAway(board, MovesWith, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, line, 0, 0.25);
+		}
+	}
+	const bool shown = item != nullptr;
+	const unsigned run = ++_replyRun;
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, run, shown](Object^, Object^)
+	{
+		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
+		if (self == nullptr || self->_replyRun != run || self->_replyBoard == nullptr)
+		{
+			return;
+		}
+		self->_replyBoard->Stop();  // back to the local 0
+		self->_replyBoard = nullptr;
+		if (!shown)
+		{
+			self->ReplyRow->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+	});
+	_replyBoard = board;
+	board->Begin();
 }
 
 void ChatInputPanel::ShowAttach(double height)

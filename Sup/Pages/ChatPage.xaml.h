@@ -23,7 +23,8 @@
 // (someone else's in a group), info (ours; U5: off). "Select messages" in the
 // app bar's menu turns the list's check boxes on, and the bar into forward
 // (1 to 10, as 2.16) / copy / delete for the selection, as 2.16's select-mode
-// bar; Back leaves it. "Reply" puts the quote over the input box.
+// bar; Back leaves it. "Reply" - or a bubble swiped right (modern Metro §6.3)
+// - puts the quote over the input box.
 //
 // The input (2.16's ChatPage.InputMode): the box with the phone's keyboard,
 // or the attach panel in the keyboard's place (the app bar's attach button,

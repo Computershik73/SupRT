@@ -15,7 +15,8 @@
 //   came in the same millisecond, on any element) - which is right on a
 //   phone is not known yet; one of the two is.
 // - A quote's tap scrolls to the quoted message (MessageBubble::QuoteTapped,
-//   set while the list is loaded).
+//   set while the list is loaded); a bubble swiped right is a reply
+//   (MessageBubble::Swiped, likewise).
 // - Selecting (ChatPage's "select messages"): the list's own Multiple mode,
 //   the phone's check boxes; holds are not heard meanwhile.
 // UI thread only; heard from Loaded to Unloaded.
@@ -42,6 +43,8 @@ namespace Sup
 		internal:
 			// A bubble held: its item and the element to show a menu at.
 			std::function<void(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ bubble)> Held;
+			// A bubble swiped right: its item, to answer.
+			std::function<void(ViewModels::MessageItem^ item)> Swiped;
 			// The newest message to the bottom (after sending).
 			void ScrollToBottom();
 			// The item in sight, its bubble lit 1.5 s (a message found elsewhere:

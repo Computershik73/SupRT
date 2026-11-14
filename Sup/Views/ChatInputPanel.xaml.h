@@ -1,7 +1,8 @@
 //
 // ChatInputPanel.xaml.h
 // What sits under a chat's messages (spec UI §5.5): WhatsApp 2.16's
-// ChatInputPanel - the input box, the reply being written above it (2.18),
+// ChatInputPanel - the input box, the reply being written above it (2.18;
+// modern Metro: its line grows out from under the box and goes back, 250 ms),
 // and the room under it where the attach panel replaces the keyboard
 // (ChatPage.InputMode.Attachment; ChatPage decides the mode, as there). The
 // text is the page's: it keeps a draft per chat, in memory.
@@ -55,8 +56,12 @@ namespace Sup
 			void CancelRecording();
 
 			// The message the next text answers and who wrote it ("You", a name);
-			// nullptr: none.
+			// nullptr: none. Its line grows over the input and goes again in
+			// 250 ms (modern Metro §6.3), moving MovesWith with its edge.
 			void SetReply(ViewModels::MessageItem^ item, Platform::String^ author);
+			// What goes up and down with the reply line's edge (the message list;
+			// its RenderTransform a TranslateTransform).
+			Windows::UI::Xaml::UIElement^ MovesWith;
 			ViewModels::MessageItem^ Reply() const { return _reply; }
 
 			// The attach panel's room, height DIP; 0: closed.
@@ -92,6 +97,8 @@ namespace Sup
 			int _ticks;
 
 			ViewModels::MessageItem^ _reply;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _replyBoard;  // the line coming or going
+			unsigned _replyRun;  // which board is the last begun
 			bool _attach;
 		};
 	}

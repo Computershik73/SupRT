@@ -32,23 +32,42 @@
         </Grid.RowDefinitions>
         <ContentControl Grid.RowSpan="2" Style="{StaticResource WaLayer1UpStyle}"
                         Background="{ThemeResource WaChromeBrush}" IsTabStop="False" IsHitTestVisible="False"/>
-        <Grid x:Name="ReplyPanel" Margin="19.2,3.2,19.2,0" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="3.2"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Rectangle Fill="{ThemeResource PhoneForegroundBrush}"/>
-            <StackPanel Grid.Column="1" Margin="4.8,0,0,2.4">
-                <TextBlock x:Name="ReplyAuthor" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
-                           FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="ReplyText" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
-                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
-            </StackPanel>
-            <Button Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" Width="25.6" Height="25.6"
-                    Margin="9.6,0" VerticalAlignment="Center" Click="OnDismissReply">
-                <BitmapIcon UriSource="ms-appx:///Assets/Wa/dismiss.png" Foreground="{ThemeResource PhoneForegroundBrush}"/>
-            </Button>
+        <!-- The reply being written, the artifact's ".rq": 57.6 high (36 px),
+             12.8 at the sides, 9.6 above and below; the accent's line 4 (2.5 px),
+             9.6 to the texts, 14.4 each (9 px, line 1.3): the author Semibold in
+             the accent's text colour, one line of the message in the subtle
+             brush; the "x" 38.4 (24 px). It comes up from under the input line
+             inside its row's clip in 250 ms while the list goes up with the
+             line's edge (ChatInputPanel::SetReply, probe D4); its buttons take no
+             focus, so the keyboard stays. -->
+        <Grid x:Name="ReplyRow" Height="57.6" Visibility="Collapsed">
+            <Grid.Clip>
+                <RectangleGeometry x:Name="ReplyClip"/>
+            </Grid.Clip>
+            <Grid x:Name="ReplyPanel" Margin="12.8,9.6,12.8,9.6">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="ReplyShift"/>
+                </Grid.RenderTransform>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="4"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Rectangle Fill="{ThemeResource WaAccentTextBrush}"/>
+                <StackPanel Grid.Column="1" Margin="9.6,0,9.6,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="ReplyAuthor" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="14.4"
+                               LineHeight="18.72" Foreground="{ThemeResource WaAccentTextBrush}" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ReplyText" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                               LineHeight="18.72" Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" Width="38.4" Height="38.4"
+                        VerticalAlignment="Center" IsTabStop="False" Click="OnDismissReply">
+                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/dismiss.png" Width="20.8" Height="20.8"
+                                Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                </Button>
+            </Grid>
         </Grid>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>

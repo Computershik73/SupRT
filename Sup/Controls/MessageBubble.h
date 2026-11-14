@@ -27,7 +27,13 @@
 // run's last bubble only, a tap on another shows its own (by pointer events:
 // the inverted list let no Tapped through on the 8.1 emulators, Messages.xaml);
 // the day's title over a day's first message; calls and "N unread" a line
-// across the feed, not a band. Photos, videos and albums are tiles with no
+// across the feed, not a band. Swiped right (spec M §6.3, probe D3), a bubble
+// follows the finger past 5 DIP, up to 90, the reply's sign showing on the way
+// to 60; let go past 60 it is a reply (Swiped), and it slides back in 300 ms
+// whatever ended the swipe - the manipulation's end, the list's scroll taking
+// the finger (PointerCaptureLost), or the finger off the glass as the window
+// saw it (CoreWindow.PointerReleased: a fast flick's bubble stayed put without
+// it on the phone). Photos, videos and albums are tiles with no
 // padding, the footer on the picture; documents, contacts and places bands
 // on the bubble. An album's folded member is no row at all (collapsed).
 //
@@ -69,6 +75,8 @@ namespace Sup
 			// A quote was tapped: the quoted message's id. Set by the list on the
 			// UI thread while it is loaded (one chat page).
 			static std::function<void(int64_t)> QuoteTapped;
+			// A bubble swiped right past 60 (a reply). Set as QuoteTapped.
+			static std::function<void(ViewModels::MessageItem^)> Swiped;
 			// Fills it again: the list's check boxes came or went (SetBubblesSelecting).
 			void Refresh() { Show(); }
 
@@ -87,6 +95,13 @@ namespace Sup
 			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
 			void OnPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnSwipeStarted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
+			void OnSwipeDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
+			void OnSwipeCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
+			void OnSwipeLost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void SwipeBack();     // to its place, 300 ms; a reply when it was past 60
+			void SwipeReset();    // in its place at once (a recycled row)
+			static void OnFingerUp();
 			void OnReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
@@ -97,6 +112,10 @@ namespace Sup
 			Windows::UI::Xaml::Controls::Grid^ _root;
 			Windows::UI::Xaml::Controls::TextBlock^ _day;
 			Windows::Foundation::Point _pressAt;  // a tap: released near, soon
+			Windows::UI::Xaml::Media::TranslateTransform^ _shift;  // the swipe's
+			Windows::UI::Xaml::UIElement^ _sign;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _swipeBoard;  // on its way back
+			unsigned _swipeRun;   // which board is the last begun (its Completed is its own)
 			ULONGLONG _pressTick;
 			Windows::UI::Xaml::Controls::Grid^ _bubble;
 			Windows::UI::Xaml::Shapes::Polygon^ _tail;

@@ -172,6 +172,20 @@ ChatPage::ChatPage()
 			self->ShowSubtitle();
 		}
 	});
+	// The list goes up and down with the reply line's edge (ChatInputPanel::SetReply).
+	Messages->RenderTransform = ref new TranslateTransform();
+	Input->MovesWith = Messages;
+	// A bubble swiped right: an answer to it, as the menu's "reply".
+	Messages->Swiped = [weak](MessageItem^ item)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && !self->_readOnly && !self->_selecting)
+		{
+			self->Input->SetReply(item, self->AuthorOf(item));
+			self->SetAttach(false);
+			self->Input->FocusText();
+		}
+	};
 	Messages->Held = [weak](MessageItem^ item, FrameworkElement^ bubble)
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())

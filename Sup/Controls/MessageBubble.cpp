@@ -20,7 +20,10 @@
 #include "Controls\Messages\UnsupportedMessageView.h"
 #include "Services\AppHost.h"
 
+#include <algorithm>
 #include <cmath>
+
+#include "Controls\Motion.h"
 
 using namespace Sup::Controls;
 using namespace Sup::ViewModels;
@@ -35,6 +38,7 @@ using namespace Windows::UI::Xaml::Shapes;
 
 DependencyProperty^ MessageBubble::s_itemProperty = nullptr;
 std::function<void(int64_t)> MessageBubble::QuoteTapped;
+std::function<void(MessageItem^)> MessageBubble::Swiped;
 
 namespace
 {
@@ -51,6 +55,13 @@ namespace
 	// The gap between the text's last word and the footer laid over it: the
 	// artifact's 8 px x 1.6.
 	const double kFooterGap = 12.8;
+	// The swipe (spec M §6.3, probe D3): 5 before it moves, a reply past 60, no
+	// further than 90, back in 300 ms.
+	const double kSwipeSlop = 5, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3;
+	// The bubble a finger swipes, for the window's "finger up"; UI thread only.
+	Platform::WeakReference s_swiping;
+	bool s_fingerHooked = false;
+
 	// A tap that shows a bubble's time: let go within this much and this soon.
 	const double kTapSlop = 9.6;
 	const ULONGLONG kTapMs = 400;
@@ -67,7 +78,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0), _pressTick(0)
+	: _avatarGeneration(0), _pressTick(0), _swipeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -89,6 +100,13 @@ void MessageBubble::OnApplyTemplate()
 	_bubble = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Bubble"));
 	_day = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Day"));
 	_bubble->PointerPressed += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnPressed);
+	_shift = dynamic_cast<TranslateTransform^>(GetTemplateChild(L"PART_Shift"));
+	_sign = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Sign"));
+	_bubble->ManipulationStarted += ref new Windows::UI::Xaml::Input::ManipulationStartedEventHandler(this, &MessageBubble::OnSwipeStarted);
+	_bubble->ManipulationDelta += ref new Windows::UI::Xaml::Input::ManipulationDeltaEventHandler(this, &MessageBubble::OnSwipeDelta);
+	_bubble->ManipulationCompleted += ref new Windows::UI::Xaml::Input::ManipulationCompletedEventHandler(this, &MessageBubble::OnSwipeCompleted);
+	_bubble->PointerCaptureLost += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
+	_bubble->PointerCanceled += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
 	_bubble->PointerReleased += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnReleased);
 	_tail = dynamic_cast<Polygon^>(GetTemplateChild(L"PART_Tail"));
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
@@ -120,6 +138,7 @@ void MessageBubble::OnApplyTemplate()
 void MessageBubble::OnItemChanged(DependencyObject^ target, DependencyPropertyChangedEventArgs^ e)
 {
 	auto self = safe_cast<MessageBubble^>(target);
+	self->SwipeReset();  // a recycled row comes upright and in place
 	self->Listen(dynamic_cast<MessageItem^>(e->NewValue));
 	self->Show();
 }
@@ -261,6 +280,114 @@ void MessageBubble::ShowDivider(MessageItem^ item)
 	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount), nullptr);
 }
 
+void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	s_swiping = WeakReference(this);
+	if (!s_fingerHooked)
+	{
+		// Once for the app: the window's "finger up" ends whichever bubble moves.
+		s_fingerHooked = true;
+		Window::Current->CoreWindow->PointerReleased += ref new Windows::Foundation::TypedEventHandler<
+			Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^>(
+			[](Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^) { MessageBubble::OnFingerUp(); });
+	}
+	// The sign at the bubble's left edge, where the bubble uncovers it.
+	const double left = _bubble->TransformToVisual(_root)->TransformPoint(Windows::Foundation::Point(0, 0)).X - _shift->X;
+	safe_cast<FrameworkElement^>(_sign)->Margin = Thickness((std::max)(0.0, left), 0, 0, 0);
+}
+
+void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e)
+{
+	(void) sender;
+	if (_swipeBoard != nullptr)
+	{
+		_swipeBoard->Stop();  // caught on its way back: the finger has it again
+		_swipeBoard = nullptr;
+	}
+	const double moved = e->Cumulative.Translation.X;
+	const double x = moved < kSwipeSlop ? 0 : (moved > kSwipeMost ? kSwipeMost : moved);
+	_shift->X = x;
+	_sign->Opacity = x >= kSwipeReply ? 1 : x / kSwipeReply;
+}
+
+void MessageBubble::OnSwipeCompleted(Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	SwipeBack();
+}
+
+void MessageBubble::OnSwipeLost(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	SwipeBack();  // the list's scroll took the finger: this swipe may never complete
+}
+
+void MessageBubble::OnFingerUp()
+{
+	if (MessageBubble^ bubble = s_swiping.Resolve<MessageBubble>())
+	{
+		bubble->SwipeBack();
+	}
+}
+
+void MessageBubble::SwipeBack()
+{
+	if (s_swiping.Resolve<MessageBubble>() == this)
+	{
+		s_swiping = WeakReference();
+	}
+	const double x = _shift != nullptr ? _shift->X : 0;
+	if (x == 0 || _swipeBoard != nullptr)
+	{
+		return;  // in place, or already on its way
+	}
+	if (x >= kSwipeReply && _item != nullptr && Swiped)
+	{
+		Swiped(_item);
+	}
+	// The end values now, as local ones, under the board (spec M §8.3: a value
+	// written at a board's end did not show on the phone); the end only stops it.
+	const double shown = _sign->Opacity;
+	_shift->X = 0;
+	_sign->Opacity = 0;
+	auto board = ref new Animation::Storyboard();
+	Motion::AddSlide(board, _bubble, L"(UIElement.RenderTransform).(TranslateTransform.X)", x, 0, 0, kSwipeBack);
+	Motion::AddFade(board, _sign, shown, 0, 0, kSwipeBack);
+	const unsigned run = ++_swipeRun;
+	WeakReference weak(this);
+	board->Completed += ref new Windows::Foundation::EventHandler<Object^>([weak, run](Object^, Object^)
+	{
+		MessageBubble^ self = weak.Resolve<MessageBubble>();
+		if (self == nullptr || self->_swipeRun != run || self->_swipeBoard == nullptr)
+		{
+			return;  // stopped: a finger or a recycled row has it now
+		}
+		self->_swipeBoard->Stop();
+		self->_swipeBoard = nullptr;
+	});
+	_swipeBoard = board;
+	board->Begin();
+}
+
+void MessageBubble::SwipeReset()
+{
+	++_swipeRun;
+	if (_swipeBoard != nullptr)
+	{
+		_swipeBoard->Stop();
+		_swipeBoard = nullptr;
+	}
+	if (_shift != nullptr)
+	{
+		_shift->X = 0;
+		_sign->Opacity = 0;
+	}
+}
+
 void MessageBubble::OnPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
 {
 	(void) sender;
@@ -306,11 +433,16 @@ void MessageBubble::Show()
 	}
 	if (item->IsDivider())
 	{
+		_bubble->ManipulationMode = Windows::UI::Xaml::Input::ManipulationModes::System;
 		ShowDivider(item);
 		return;
 	}
 	const sup::data::BubbleLayout layout = item->Layout();
 	const MessageKind kind = item->KindOf();
+	const bool swipes = !selecting && kind != MessageKind::Revoked && kind != MessageKind::Unsupported;
+	_bubble->ManipulationMode = swipes ? Windows::UI::Xaml::Input::ManipulationModes::TranslateX
+		| Windows::UI::Xaml::Input::ManipulationModes::TranslateRailsX | Windows::UI::Xaml::Input::ManipulationModes::System
+		: Windows::UI::Xaml::Input::ManipulationModes::System;
 	const bool bare = kind == MessageKind::LargeEmoji || kind == MessageKind::Sticker;  // no bubble around it
 
 	// MessageBubbleContainer.Render: incoming in columns 1-2, ours in 2-3.

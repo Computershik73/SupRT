@@ -94,6 +94,11 @@
                                    FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                                    Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                        <!-- The reply's sign, uncovered as the bubble is swiped right (code puts
+                             it at the bubble's left edge): 24, the subtle brush. -->
+                        <SymbolIcon x:Name="PART_Sign" Grid.Row="1" Grid.ColumnSpan="5" Symbol="MailReply" Width="24" Height="24"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{ThemeResource WaSubtleBrush}"
+                                    Opacity="0" IsHitTestVisible="False"/>
                         <!-- SupRT: a group's author's picture beside the last bubble of their run. -->
                         <Grid x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
                               VerticalAlignment="Bottom" Background="{StaticResource WaChromeBrush}" Visibility="Collapsed">
@@ -101,6 +106,9 @@
                         </Grid>
                         <Grid x:Name="PART_Bubble" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left"
                               Background="Transparent">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="PART_Shift"/>
+                            </Grid.RenderTransform>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
