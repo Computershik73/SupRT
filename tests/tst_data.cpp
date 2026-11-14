@@ -27,6 +27,7 @@
 #include "Data/reloadgate.h"
 #include "Data/rows.h"
 #include "Data/setupflow.h"
+#include "Data/tileid.h"
 #include "Data/typing.h"
 #include "wire/protocol.h"
 
@@ -1169,4 +1170,13 @@ TEST(Typing, GroupKeepsTheParticipant)
     EXPECT_TRUE(book.onPresence("g@g.us", "7911@s.whatsapp.net", "composing", 5));  // someone else now
     ASSERT_TRUE(book.stateOf("g@g.us", 5, &s));
     EXPECT_EQ(s.participant, "7911@s.whatsapp.net");
+}
+
+// A chat on Start (modern Metro §6.1): SecondaryTile ids take letters,
+// digits, '.' and '_' only, fewer than 64.
+TEST(TileId, SafeAndShort)
+{
+    EXPECT_EQ(chatTileId("7900@s.whatsapp.net"), "7900_s.whatsapp.net");
+    EXPECT_EQ(chatTileId("120363-1@g.us"), "120363_1_g.us");
+    EXPECT_EQ(chatTileId(std::string(80, '7')).size(), 63u);
 }

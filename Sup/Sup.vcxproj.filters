@@ -216,6 +216,7 @@
     <ClInclude Include="Views\ChatInfoTabHeader.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Views\CallHistoryList.xaml.h"><Filter>Views</Filter></ClInclude>
@@ -534,6 +535,7 @@
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\typing.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\tileid.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\CallLogModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Views\CallHistoryList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Data\annexb.cpp"><Filter>Data</Filter></ClCompile>

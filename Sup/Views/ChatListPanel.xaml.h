@@ -8,11 +8,13 @@
 // loaded: before its first answer an empty list means nothing yet; it is made
 // in code ({0} in the string) and again after a language switch.
 //
-// Holding a row opens WhatsApp 2.16's menu of a chat
-// (ConversationToContextMenuConverter), made anew each time in the language
-// of the moment: mark as read works (MarkRead); mark as unread, archive,
-// delete, leave group have no command in Sup's protocol yet and the info
-// pages come with phase U4 - shown, disabled.
+// Holding a row or a pinned chat's tile opens the chat's menu (modern Metro
+// §6.1, ShowChatMenu - the archive page shows the same), made anew each time
+// in the language of the moment: read / unread, pin to the top (three at
+// most, as WhatsApp), archive, mute (8 hours, a week, a year: 2.16's), delete
+// (asked first), the info page, pin to Start (a SecondaryTile per chat,
+// Data/tileid). Changing the chat goes through WhatsApp (ChatAction,
+// protocol 20), so those items are off while not connected; a refusal is said.
 //
 // Intro: Metro's launch, the rows on screen (or the empty text) turn in one
 // after another as the phone's turnstile feather (Motion::AddTurnstileIn).
@@ -45,6 +47,8 @@ namespace Sup
 			// The first sync is on: an empty list is not "no chats yet" - the
 			// help to start one waits until the chats have come.
 			void SetSyncing(bool on);
+			// The chat's menu at `at` (a row, a tile, the archive page's row).
+			static void ShowChatMenu(ViewModels::ChatItem^ chat, Windows::UI::Xaml::FrameworkElement^ at);
 
 		private:
 			void ShowEmpty();

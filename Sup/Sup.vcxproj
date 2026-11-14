@@ -360,6 +360,7 @@
     </ClInclude>
     <ClInclude Include="Data\calllog.h" />
     <ClInclude Include="Data\typing.h" />
+    <ClInclude Include="Data\tileid.h" />
     <ClInclude Include="ViewModels\CallLogItem.h" />
     <ClInclude Include="ViewModels\CallLogModel.h" />
     <ClInclude Include="Views\CallHistoryList.xaml.h">
@@ -1029,6 +1030,11 @@
     </ClCompile>
     <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
       <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Data\tileid.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\typing.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

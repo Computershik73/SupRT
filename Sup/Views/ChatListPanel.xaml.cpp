@@ -6,7 +6,9 @@
 #include "Views\ChatListPanel.xaml.h"
 #include "Services\AppHost.h"
 #include "Controls\Motion.h"
+#include "Data\tileid.h"
 #include "Data\utf.h"
+#include "Services\Format.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Views\NameFlight.h"
@@ -236,43 +238,197 @@ void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::Holdi
 	{
 		return;
 	}
-	Localizer &loc = AppHost::Current().Localizer();
-	auto menu = ref new Windows::UI::Xaml::Controls::MenuFlyout();
-	auto add = [&menu, &loc](const wchar_t *key, bool enabled) -> Windows::UI::Xaml::Controls::MenuFlyoutItem^
+	ShowChatMenu(chat, row);
+	e->Handled = true;
+}
+
+namespace
+{
+	String^ Str(const std::string &utf8)
 	{
-		auto item = ref new Windows::UI::Xaml::Controls::MenuFlyoutItem();
+		const std::wstring s = sup::data::utf16(utf8);
+		return ref new String(s.c_str(), static_cast<unsigned>(s.size()));
+	}
+
+	void Tell(String^ text)
+	{
+		concurrency::create_task((ref new Windows::UI::Popups::MessageDialog(text))->ShowAsync())
+			.then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+		});
+	}
+
+	// A chat's own state through the core (ChatAction, protocol 20); a refusal is said.
+	void Act(String^ jid, int action, int64_t value)
+	{
+		AppHost::Current().Client().ChatAction(sup::data::utf8(jid->Data(), jid->Length()), action, value,
+			[](const sup::wire::Reply &reply)
+		{
+			if (!reply.ok())
+			{
+				Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
+			}
+		});
+	}
+
+	void Ignore(concurrency::task<bool> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+		}
+	}
+}
+
+void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkElement^ at)
+{
+	using sup::wire::ChatAction;
+	AppHost &host = AppHost::Current();
+	Localizer &loc = host.Localizer();
+	// What changes the chat goes through WhatsApp: not while offline (the core
+	// would refuse it, and nothing here changes then).
+	const bool online = host.Client().IsReady() && host.Client().CurrentState().conn == sup::wire::Conn::Open;
+	String^ jid = chat->Jid;
+	auto menu = ref new MenuFlyout();
+	auto add = [&menu, &loc](const wchar_t *key, bool enabled) -> MenuFlyoutItem^
+	{
+		auto item = ref new MenuFlyoutItem();
 		item->Text = loc.GetLower(ref new String(key));
 		item->IsEnabled = enabled;
 		menu->Items->Append(item);
 		return item;
 	};
-	// ConversationToContextMenuConverter 2.16, in its order.
-	auto read = add(chat->HasUnread ? L"MarkAsRead" : L"MarkAsUnread", chat->HasUnread);
+	// Read or not: a chat marked unread by hand (no unread count) also drops
+	// the mark on the other devices.
 	if (chat->HasUnread)
 	{
-		String^ jid = chat->Jid;
-		read->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+		const bool marked = chat->Unread == 0;
+		add(L"MarkAsRead", true)->Click += ref new RoutedEventHandler([jid, marked, online](Object^, RoutedEventArgs^)
 		{
 			AppHost::Current().Client().MarkRead(sup::data::utf8(jid->Data(), jid->Length()));
+			if (marked && online)
+			{
+				Act(jid, ChatAction::MarkRead, 0);
+			}
 		});
 	}
-	add(L"Archive", false);
-	add(L"Delete", false);
-	String^ jid = chat->Jid;
-	add(chat->IsGroup ? L"GroupInfo" : L"ViewContactDetails", true)->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+	else
 	{
-		auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
+		add(L"MarkAsUnread", online)->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+		{
+			Act(jid, ChatAction::MarkUnread, 0);
+		});
+	}
+	// Pinned to the top: WhatsApp's three at most.
+	const bool archived = chat->Row().archived;
+	if (!archived)
+	{
+		const bool pinned = chat->Pinned;
+		add(pinned ? L"UnpinTitle" : L"PinTitle", online)->Click += ref new RoutedEventHandler([jid, pinned](Object^, RoutedEventArgs^)
+		{
+			const unsigned kMaxPinned = 3;
+			if (!pinned && AppHost::Current().Chats().Pinned()->Size >= kMaxPinned)
+			{
+				Tell(AppHost::Current().Localizer().GetPlural(L"PinErrorPlural", kMaxPinned));
+				return;
+			}
+			Act(jid, pinned ? ChatAction::Unpin : ChatAction::Pin, 0);
+		});
+	}
+	add(archived ? L"Unarchive" : L"Archive", online)->Click += ref new RoutedEventHandler([jid, archived](Object^, RoutedEventArgs^)
+	{
+		Act(jid, archived ? ChatAction::Unarchive : ChatAction::Archive, 0);
+	});
+	// Muted: off, or a second menu at the same spot with 2.16's durations.
+	if (chat->Muted)
+	{
+		add(L"Unmute", online)->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+		{
+			Act(jid, ChatAction::Mute, 0);
+		});
+	}
+	else
+	{
+		add(L"MuteTitle", online)->Click += ref new RoutedEventHandler([jid, at](Object^, RoutedEventArgs^)
+		{
+			Localizer &l = AppHost::Current().Localizer();
+			auto durations = ref new MenuFlyout();
+			const wchar_t *const keys[] = {L"Mute8", L"Mute168", L"Mute8670"};
+			const int64_t hours[] = {8, 168, 8670};
+			for (int i = 0; i < 3; ++i)
+			{
+				auto item = ref new MenuFlyoutItem();
+				item->Text = l.GetLower(ref new String(keys[i]));
+				const int64_t until = hours[i] * 3600000;
+				item->Click += ref new RoutedEventHandler([jid, until](Object^, RoutedEventArgs^)
+				{
+					Act(jid, ChatAction::Mute, Services::Format::NowMs() + until);
+				});
+				durations->Items->Append(item);
+			}
+			durations->ShowAt(at);
+		});
+	}
+	String^ title = chat->Title;
+	add(L"DeleteChat", online)->Click += ref new RoutedEventHandler([jid, title](Object^, RoutedEventArgs^)
+	{
+		Localizer &l = AppHost::Current().Localizer();
+		auto dialog = ref new Windows::UI::Popups::MessageDialog(l.Format(L"SupConfirmDeleteChat", title));
+		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Delete"),
+			ref new Windows::UI::Popups::UICommandInvokedHandler([jid](Windows::UI::Popups::IUICommand^)
+		{
+			Act(jid, ChatAction::Delete, 0);
+			String^ tileId = Str(sup::data::chatTileId(sup::data::utf8(jid->Data(), jid->Length())));
+			if (Windows::UI::StartScreen::SecondaryTile::Exists(tileId))
+			{
+				concurrency::create_task((ref new Windows::UI::StartScreen::SecondaryTile(tileId))->RequestDeleteAsync()).then(&Ignore);
+			}
+		})));
+		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Cancel")));
+		dialog->CancelCommandIndex = 1;
+		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+		});
+	});
+	const bool group = chat->IsGroup;
+	add(group ? L"GroupInfo" : L"ViewContactDetails", true)->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^)
+	{
+		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
 		if (frame != nullptr)
 		{
 			frame->Navigate(Sup::Pages::ChatInfoPage::typeid, jid);
 		}
 	});
-	if (chat->IsGroup)
+	// On Start: a secondary tile whose launch is the chat (App::Open takes a JID).
+	String^ tileId = Str(sup::data::chatTileId(sup::data::utf8(jid->Data(), jid->Length())));
+	const bool onStart = Windows::UI::StartScreen::SecondaryTile::Exists(tileId);
+	String^ logo = chat->AvatarUri->IsEmpty() ? L"ms-appx:///Assets/Square150x150Logo.png" : chat->AvatarUri;
+	add(onStart ? L"SupUnpinFromStart" : L"SupPinToStart", true)->Click += ref new RoutedEventHandler(
+		[tileId, onStart, title, jid, logo](Object^, RoutedEventArgs^)
 	{
-		add(L"LeaveGroup", false);
-	}
-	menu->ShowAt(row);
-	e->Handled = true;
+		using namespace Windows::UI::StartScreen;
+		SecondaryTile^ tile = onStart ? ref new SecondaryTile(tileId)
+			: ref new SecondaryTile(tileId, title, jid, ref new Uri(logo), TileSize::Square150x150);
+		concurrency::create_task(onStart ? tile->RequestDeleteAsync() : tile->RequestCreateAsync()).then(&Ignore);
+	});
+	menu->ShowAt(at);
 }
 
 void ChatListPanel::OnPinnedSizeChanged(Object^ sender, SizeChangedEventArgs^ e)

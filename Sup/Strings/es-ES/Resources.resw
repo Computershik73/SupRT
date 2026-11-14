@@ -6117,4 +6117,16 @@ Obtenla gratis en {0}</value>
   <data name="SupReturnToCall" xml:space="preserve">
     <value>Toca para volver a la llamada</value>
   </data>
+  <data name="SupConfirmDeleteChat" xml:space="preserve">
+    <value>¿Eliminar el chat con «{0}»?</value>
+  </data>
+  <data name="SupPinToStart" xml:space="preserve">
+    <value>anclar a Inicio</value>
+  </data>
+  <data name="SupUnpinFromStart" xml:space="preserve">
+    <value>desanclar de Inicio</value>
+  </data>
+  <data name="SupChatActionFailed" xml:space="preserve">
+    <value>No se pudo cambiar el chat. Comprueba la conexión e inténtalo de nuevo.</value>
+  </data>
 </root>

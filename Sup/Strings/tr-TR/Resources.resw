@@ -6121,4 +6121,16 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupReturnToCall" xml:space="preserve">
     <value>Aramaya dönmek için dokunun</value>
   </data>
+  <data name="SupConfirmDeleteChat" xml:space="preserve">
+    <value>“{0}” ile sohbet silinsin mi?</value>
+  </data>
+  <data name="SupPinToStart" xml:space="preserve">
+    <value>başlangıca sabitle</value>
+  </data>
+  <data name="SupUnpinFromStart" xml:space="preserve">
+    <value>başlangıçtan kaldır</value>
+  </data>
+  <data name="SupChatActionFailed" xml:space="preserve">
+    <value>Sohbet değiştirilemedi. Bağlantıyı kontrol edip tekrar deneyin.</value>
+  </data>
 </root>
