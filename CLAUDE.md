@@ -112,6 +112,16 @@ the layers' shadow (`Themes/Layers.xaml` `WaLayer1Style`/`WaLayer2Style` over
 `tools/make-shadows.py`'s PNGs), and the theme - same as phone, dark, black, light
 (`Settings::Theme`), set in `App::App` and so taken at the next launch; `Wa*` brushes drawn on the
 page are per theme, the always-dark pages (wizard, About, call, media viewer, crop) keep fixed colours.
+M2 (plan `2026-11-14-modern-metro-m2.md`), built and waiting for the phone: the main page's tabs
+chats / calls / statuses / people with the counts in their headers (`ViewModels/TabHeader`; the
+title keeps "SUP" and the connection only), the chat list in three parts from one merge
+(`Data/chatlistmerge` `ChatPart`: rows, pinned chats as tiles over them, the archive -
+`Pages/ArchivedChatsPage`), "typing..." in the rows from every chat's Presence (`Data/typing`),
+the row's menu (`ChatListPanel::ShowChatMenu`: read/unread, pin, archive, mute, delete, pin to
+Start - `SecondaryTile`, `Data/tileid`) over protocol 20's `ChatAction` (app state through
+baileys' `chatModify`), the call log's groups opened in place (`CallLogModel::Toggle`), the
+people tab (`Views/PeopleList`: WhatsApp's people, then the address book's without WhatsApp -
+`Data/phonematch` `onWhatsApp`), the statuses as tiles (`Views/StatusGrid`; `StatusPage` is gone).
 
 ## Build
 
