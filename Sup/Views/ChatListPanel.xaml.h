@@ -110,6 +110,10 @@ namespace Sup
 			void SetSyncing(bool on);
 			// The chat's menu at `at` (a row, a tile, the archive page's row).
 			static void ShowChatMenu(ViewModels::ChatItem^ chat, Windows::UI::Xaml::FrameworkElement^ at);
+			// "mute" (2.16's durations at at) and "clear chat" (asked first), for
+			// the chat page's menu too.
+			static void ShowMuteMenu(Platform::String^ jid, Windows::UI::Xaml::FrameworkElement^ at);
+			static void ConfirmClear(Platform::String^ jid, Platform::String^ title);
 
 		private:
 			void ShowEmpty();

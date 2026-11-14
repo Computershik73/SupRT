@@ -6162,4 +6162,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupPinnedHeader" xml:space="preserve">
     <value>закреплённые</value>
   </data>
+  <data name="SupConfirmClearChat" xml:space="preserve">
+    <value>Очистить чат с «{0}»?</value>
+  </data>
 </root>

@@ -1,12 +1,12 @@
 //
 // DocumentMessageView.h
-// A document - WhatsApp 2.16's DocumentMessageViewPanel: a band the bubble's
-// content width wide and 44.8 high (56 x 0.8) on the panel's white, with the
-// type's icon (PDF, Word, PowerPoint, Excel, else a page: GetDocumentTypeIcon
-// by the file's extension), the name in one line and the round download
-// button while the file is not on the phone. Under it, at the left of the
-// footer's line, what WhatsApp's footer showed there (FooterInfoStr): the
-// type and the size, "PDF • 1.2 MB" - Sup does not know the page count.
+// A document - WhatsApp 2.16's DocumentMessageViewPanel as modern Metro's band
+// (M3, spec M §6.3): TileWidth wide and 64 high on the bubble, the type's icon
+// (PDF, Word, PowerPoint, Excel, else a page: GetDocumentTypeIcon by the
+// file's extension) on a square 64 (the accent; a shade on ours), the name in
+// one line and under it what WhatsApp's footer showed (FooterInfoStr): the
+// type and the size, "PDF • 1.2 MB" - Sup does not know the page count; the
+// round download button while the file is not on the phone.
 // WhatsApp's document thumbnails are left out: the core keeps none.
 //
 // A tap opens the file with the phone's app, or downloads it.

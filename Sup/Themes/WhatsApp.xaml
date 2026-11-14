@@ -440,16 +440,18 @@
          EmojiTextBox's -6,-12,-12,-12 against Silverlight's TextBox padding,
          and its MinHeight is one line of 2.16 (54 - 6 x 0.8, the box 43): the
          phone theme made it 57, none cut the text off. -->
+    <!-- Modern Metro: the artifact's ".fld" - padding 5 / 7 px -> 8 / 11.2,
+         its 11 px -> 17.6 (the box's own 2.4 border less). -->
     <Style x:Key="WaInputTextBoxStyle" TargetType="TextBox">
         <Setter Property="Foreground" Value="Black"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="4.8,3.2,4.8,4.8"/>
+        <Setter Property="Padding" Value="8.8,5.6,8.8,5.6"/>
         <Setter Property="MinHeight" Value="38.4"/>
         <Setter Property="MinWidth" Value="0"/>
         <Setter Property="Margin" Value="0"/>
         <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
-        <Setter Property="FontSize" Value="{ThemeResource ContentControlFontSize}"/>
+        <Setter Property="FontSize" Value="17.6"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="AcceptsReturn" Value="True"/>
         <Setter Property="IsColorFontEnabled" Value="True"/>
@@ -467,23 +469,17 @@
         </Setter>
     </Style>
 
-    <!-- EmojiTextBox in ChatInputPanel (ShowTail, no accent highlight): the box
-         (its border 3 -> 2.4 in the box's colour, code's) and its tail -
-         OuterPolygon 0,-1 16,-1 16,11 at 12 from the right x 0.8. -->
+    <!-- EmojiTextBox in ChatInputPanel (no accent highlight): the box (its
+         border 3 -> 2.4 in the box's colour, code's). Modern Metro: no tail (the
+         artifact's ".fld" is a plain rectangle). -->
     <Style TargetType="c:WaInputBox">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:WaInputBox">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
                         <Border x:Name="PART_Box" Padding="2.4">
                             <TextBox x:Name="PART_Text" Style="{StaticResource WaInputTextBoxStyle}" InputScope="Chat"/>
                         </Border>
-                        <Polygon x:Name="PART_Tail" Grid.Row="1" Points="0,-0.8 12.8,-0.8 12.8,8.8" Margin="0,0,9.6,0"
-                                 HorizontalAlignment="Right" VerticalAlignment="Top"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

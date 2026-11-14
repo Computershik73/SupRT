@@ -374,22 +374,7 @@ void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkEleme
 	{
 		add(L"MuteTitle", online)->Click += ref new RoutedEventHandler([jid, at](Object^, RoutedEventArgs^)
 		{
-			Localizer &l = AppHost::Current().Localizer();
-			auto durations = ref new MenuFlyout();
-			const wchar_t *const keys[] = {L"Mute8", L"Mute168", L"Mute8670"};
-			const int64_t hours[] = {8, 168, 8670};
-			for (int i = 0; i < 3; ++i)
-			{
-				auto item = ref new MenuFlyoutItem();
-				item->Text = l.GetLower(ref new String(keys[i]));
-				const int64_t until = hours[i] * 3600000;
-				item->Click += ref new RoutedEventHandler([jid, until](Object^, RoutedEventArgs^)
-				{
-					Act(jid, ChatAction::Mute, Services::Format::NowMs() + until);
-				});
-				durations->Items->Append(item);
-			}
-			durations->ShowAt(at);
+			ShowMuteMenu(jid, at);
 		});
 	}
 	String^ title = chat->Title;
@@ -442,6 +427,50 @@ void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkEleme
 		concurrency::create_task(onStart ? tile->RequestDeleteAsync() : tile->RequestCreateAsync()).then(&Ignore);
 	});
 	menu->ShowAt(at);
+}
+
+void ChatListPanel::ShowMuteMenu(String^ jid, FrameworkElement^ at)
+{
+	using sup::wire::ChatAction;
+	Localizer &l = AppHost::Current().Localizer();
+	auto durations = ref new MenuFlyout();
+	const wchar_t *const keys[] = {L"Mute8", L"Mute168", L"Mute8670"};
+	const int64_t hours[] = {8, 168, 8670};
+	for (int i = 0; i < 3; ++i)
+	{
+		auto item = ref new MenuFlyoutItem();
+		item->Text = l.GetLower(ref new String(keys[i]));
+		const int64_t until = hours[i] * 3600000;
+		item->Click += ref new RoutedEventHandler([jid, until](Object^, RoutedEventArgs^)
+		{
+			Act(jid, ChatAction::Mute, Services::Format::NowMs() + until);
+		});
+		durations->Items->Append(item);
+	}
+	durations->ShowAt(at);
+}
+
+void ChatListPanel::ConfirmClear(String^ jid, String^ title)
+{
+	Localizer &l = AppHost::Current().Localizer();
+	auto dialog = ref new Windows::UI::Popups::MessageDialog(l.Format(L"SupConfirmClearChat", title));
+	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"ClearChatHistory"),
+		ref new Windows::UI::Popups::UICommandInvokedHandler([jid](Windows::UI::Popups::IUICommand^)
+	{
+		Act(jid, sup::wire::ChatAction::Clear, 0);
+	})));
+	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Cancel")));
+	dialog->CancelCommandIndex = 1;
+	concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+		}
+	});
 }
 
 void ChatListPanel::OnPinnedSizeChanged(Object^ sender, SizeChangedEventArgs^ e)

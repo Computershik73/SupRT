@@ -84,8 +84,8 @@
         <!-- The message menu's target (ChatPage::OnHeld): a line the page moves. -->
         <Border x:Name="MenuAnchor" Grid.RowSpan="4" Height="0" VerticalAlignment="Top" IsHitTestVisible="False"/>
 
-        <!-- InputPanel: 4 above, -1 below x 0.8. -->
-        <v:ChatInputPanel x:Name="Input" Grid.Row="2" Margin="0,3.2,0,-0.8" VerticalAlignment="Bottom"/>
+        <!-- The input: a layer of its own (ChatInputPanel), its shadow over the list. -->
+        <v:ChatInputPanel x:Name="Input" Grid.Row="2" VerticalAlignment="Bottom" Canvas.ZIndex="1"/>
 
         <!-- The read-only band: PhoneAccentBrush, min 92 -> 73.6, white text
              24 -> 19.2, margins 24,12,24,24 x 0.8. -->

@@ -74,6 +74,8 @@ namespace Sup
 		internal:
 			// The next ChatInfoPage flies in from these (ChatPage's header): call
 			// right before navigating.
+			// The next opening shows the media tab (the chat page's "media").
+			static void OpenOnMedia();
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
 				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
 

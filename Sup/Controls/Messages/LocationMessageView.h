@@ -1,11 +1,10 @@
 //
 // LocationMessageView.h
-// A place - WhatsApp 2.16's LocationMessageViewPanel: the map area the
-// bubble's content width wide and 160/340 of it high on the panel's white,
-// then the place's name at 20.8 (26 x 0.8) in one line. WhatsApp drew a Bing
-// map there from the coordinates; Sup's rows carry the name or the address,
-// not the coordinates, so the area shows WhatsApp's own location picture
-// (location_wp.png, 59 x 0.8) instead. The name keeps the footer's width
+// A place - modern Metro's band (M3, spec M §6.3): TileWidth wide and 64 high
+// on the bubble, WhatsApp's location picture on a square 64 (the accent; a
+// shade on ours), the place's name in one line. WhatsApp drew a Bing map from
+// the coordinates; Sup's rows carry the name or the address, not the
+// coordinates, so there is no map to show. The name keeps the footer's width
 // free at its end (the footer lies on its line, as the address's
 // ReservedEndSpace did).
 //

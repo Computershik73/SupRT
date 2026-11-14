@@ -6126,4 +6126,7 @@ Get it for free at {0}</value>
   <data name="SupPinnedHeader" xml:space="preserve">
     <value>pinned</value>
   </data>
+  <data name="SupConfirmClearChat" xml:space="preserve">
+    <value>Clear the chat with “{0}”?</value>
+  </data>
 </root>

@@ -6162,4 +6162,7 @@ Obtenla gratis en {0}</value>
   <data name="SupPinnedHeader" xml:space="preserve">
     <value>fijados</value>
   </data>
+  <data name="SupConfirmClearChat" xml:space="preserve">
+    <value>¿Vaciar el chat con «{0}»?</value>
+  </data>
 </root>

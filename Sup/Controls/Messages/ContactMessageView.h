@@ -1,9 +1,9 @@
 //
 // ContactMessageView.h
-// A shared contact - WhatsApp 2.16's ContactMessageViewPanel: a band the
-// bubble's content width wide on the panel's white, the contact's picture
-// square 80 (100 x 0.8) - WhatsApp's default one: Sup keeps the vCard's name,
-// not its photo - and the name at 22.4 (28 x 0.8) in one line. Its "message"
+// A shared contact - modern Metro's band (M3, spec M §6.3): TileWidth wide and
+// 64 high on the bubble, the contact's picture square 64 - WhatsApp's default
+// one: Sup keeps the vCard's name, not its photo - and the name 17.6 in one
+// line. Its "message"
 // and "add" buttons under the band need the contact pages (U4) and are left
 // out until then.
 //

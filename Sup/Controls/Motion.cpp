@@ -106,6 +106,22 @@ void Motion::AddTurnstileIn(Storyboard^ board, FrameworkElement^ target, double 
 	Add(board, target, L"Opacity", shown);
 }
 
+void Motion::AddBoardIn(Storyboard^ board, FrameworkElement^ target, double delay)
+{
+	auto projection = ref new Windows::UI::Xaml::Media::PlaneProjection();
+	projection->CenterOfRotationY = 0;  // the top edge
+	target->Projection = projection;
+	auto a = ref new DoubleAnimationUsingKeyFrames();
+	a->KeyFrames->Append(Hold(0, -60));
+	a->KeyFrames->Append(Hold(delay, -60));
+	a->KeyFrames->Append(Ease(delay + 0.3, 0, 6));
+	Add(board, target, L"(UIElement.Projection).(PlaneProjection.RotationX)", a);
+	auto shown = ref new DoubleAnimationUsingKeyFrames();
+	shown->KeyFrames->Append(Hold(0, 0));
+	shown->KeyFrames->Append(Hold(delay, 1));
+	Add(board, target, L"Opacity", shown);
+}
+
 void Motion::BeginTurnstile(Storyboard^ board, const std::vector<UIElement^> &targets)
 {
 	std::vector<UIElement^> done(targets);

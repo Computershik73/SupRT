@@ -6166,4 +6166,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupPinnedHeader" xml:space="preserve">
     <value>sabitlenenler</value>
   </data>
+  <data name="SupConfirmClearChat" xml:space="preserve">
+    <value>“{0}” ile sohbet temizlensin mi?</value>
+  </data>
 </root>

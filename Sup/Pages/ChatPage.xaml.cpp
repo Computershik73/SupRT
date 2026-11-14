@@ -10,6 +10,7 @@
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\LocationPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
+#include "Views\ChatListPanel.xaml.h"
 #include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
 #include "Data\utf.h"
@@ -765,7 +766,7 @@ void ChatPage::ShowBar()
 	const bool calls = AppHost::Current().CallsAvailable() && !_readOnly;
 	CallButton->IsEnabled = calls;
 	VideoButton->IsEnabled = calls;
-	// Its menu: the chat's info (U4); a tile, the wallpaper - off; select messages.
+	// Its menu (spec M §6.3): info, media, mute or unmute, select messages, clear.
 	const bool group = AppHost::Current().Messages().Header().kind == sup::data::ChatKind::Group;
 	auto info = ref new AppBarButton();
 	info->Label = loc.GetLower(group ? L"GroupInfo" : L"Info");
@@ -777,14 +778,43 @@ void ChatPage::ShowBar()
 		}
 	});
 	bar->SecondaryCommands->Append(info);
-	const wchar_t *off[] = { L"CreateConversationTile", L"WallpaperSettings" };
-	for (size_t i = 0; i < sizeof off / sizeof off[0]; ++i)
+	auto media = ref new AppBarButton();
+	media->Label = loc.GetLower(L"Media");
+	media->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
-		auto item = ref new AppBarButton();
-		item->Label = loc.GetLower(ref new String(off[i]));
-		item->IsEnabled = false;
-		bar->SecondaryCommands->Append(item);
-	}
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			ChatInfoPage::OpenOnMedia();
+			self->ShowInfo();
+		}
+	});
+	bar->SecondaryCommands->Append(media);
+	// Mute and clear go through WhatsApp: not while offline (ChatListPanel's rule).
+	AppHost &host = AppHost::Current();
+	const bool online = host.Client().IsReady() && host.Client().CurrentState().conn == sup::wire::Conn::Open;
+	ChatItem^ row = host.Chats().Find(_jid);
+	const bool muted = row != nullptr && row->Muted;
+	auto mute = ref new AppBarButton();
+	mute->Label = loc.GetLower(muted ? L"Unmute" : L"MuteTitle");
+	mute->IsEnabled = online && !_readOnly;
+	mute->Click += ref new RoutedEventHandler([weak, muted](Object^, RoutedEventArgs^)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (muted)
+		{
+			AppHost::Current().Client().ChatAction(Utf8(self->_jid), sup::wire::ChatAction::Mute, 0,
+				[](const sup::wire::Reply &) {});
+		}
+		else
+		{
+			Views::ChatListPanel::ShowMuteMenu(self->_jid, self->TopBanner);
+		}
+	});
+	bar->SecondaryCommands->Append(mute);
 	auto select = ref new AppBarButton();
 	select->Label = loc.GetLower(L"SelectMessages");
 	select->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -795,6 +825,17 @@ void ChatPage::ShowBar()
 		}
 	});
 	bar->SecondaryCommands->Append(select);
+	auto clear = ref new AppBarButton();
+	clear->Label = loc.GetLower(L"ClearChatHistory");
+	clear->IsEnabled = online;
+	clear->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			Views::ChatListPanel::ConfirmClear(self->_jid, self->ChatTitle->Text);
+		}
+	});
+	bar->SecondaryCommands->Append(clear);
 }
 
 // The header's picture: the chat's 64x64 one, or WhatsApp's default for its kind.
@@ -1124,6 +1165,7 @@ void ChatPage::SetAttach(bool on)
 		_attachPanel->Measure(Size(static_cast<float>(ActualWidth), (std::numeric_limits<float>::infinity)()));
 		Input->ShowAttach((std::max)(_keyboard > 0 ? _keyboard : ActualHeight * 0.4,
 			static_cast<double>(_attachPanel->DesiredSize.Height)));
+		_attachPanel->Open();
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
 	else

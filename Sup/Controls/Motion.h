@@ -58,6 +58,14 @@ namespace Sup
 			void BeginTurnstile(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				const std::vector<Windows::UI::Xaml::UIElement^> &targets);
 
+			// One tile of a readerboard opening (modern Metro §5, "board": a set of
+			// tiles came): hinged at its top edge, tipped back (RotationX -60) and
+			// hidden until delay, then 0.3 s to face the user, slowing down
+			// (ExponentialEase 6). Gives target a PlaneProjection; BeginTurnstile
+			// takes it off at the end.
+			void AddBoardIn(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
+				Windows::UI::Xaml::FrameworkElement^ target, double delay);
+
 			// The same, speeding up as it goes (ExponentialEase 6 in): what leaves
 			// the screen, as a pivot item does on 8.1.
 			void AddSlideAway(Windows::UI::Xaml::Media::Animation::Storyboard^ board,

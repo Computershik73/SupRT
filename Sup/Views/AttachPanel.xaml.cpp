@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Views\AttachPanel.xaml.h"
+#include "Controls\Motion.h"
 #include "Services\AppHost.h"
 #include "Services\PickerContinuation.h"
 
@@ -31,6 +32,20 @@ void AttachPanel::Refresh()
 	LocationText->Text = loc.Get(L"AttachButtonLocation");
 }
 
+void AttachPanel::Open()
+{
+	// The readerboard: each tile tipped back from its top edge, 20 ms apart.
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Windows::UI::Xaml::Controls::Button^ tiles[] = { Camera, Album, Document, ContactTile, AudioTile, LocationTile };
+	std::vector<UIElement^> targets;
+	for (int i = 0; i < 6; ++i)
+	{
+		Sup::Controls::Motion::AddBoardIn(board, tiles[i], 0.02 * i);
+		targets.push_back(tiles[i]);
+	}
+	Sup::Controls::Motion::BeginTurnstile(board, targets);
+}
+
 void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) e;
@@ -45,14 +60,15 @@ void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 
 Windows::Foundation::Size AttachPanel::MeasureOverride(Windows::Foundation::Size available)
 {
-	// Three squares across: the grid's 19.2 + 9.6 and each tile's 9.6 off the width.
+	// Three across: the grid's 19.2 + 11.2 and each tile's 8 off the width
+	// (19.2 at both sides), 1.25 times as wide as high (the artifact's ".att div").
 	const double width = available.Width < 10000 ? available.Width : Window::Current->Bounds.Width;
-	const double side = floor((width - 28.8) / 3 - 9.6);
+	const double side = floor((width - 30.4) / 3 - 8);
 	Windows::UI::Xaml::Controls::Button^ tiles[] = { Camera, Album, Document, ContactTile, AudioTile, LocationTile };
 	for (int i = 0; i < 6; ++i)
 	{
 		tiles[i]->Width = side;
-		tiles[i]->Height = side;
+		tiles[i]->Height = floor(side / 1.25);
 	}
 	return Windows::UI::Xaml::Controls::UserControl::MeasureOverride(available);
 }

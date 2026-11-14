@@ -472,9 +472,24 @@ void ChatInfoPage::ShowHero()
 	});
 }
 
+namespace
+{
+	bool s_onMedia = false;  // OpenOnMedia, until the next opening; UI thread only
+}
+
+void ChatInfoPage::OpenOnMedia()
+{
+	s_onMedia = true;
+}
+
 void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
+	if (s_onMedia)
+	{
+		s_onMedia = false;
+		Tabs->SelectedItem = MediaTab;
+	}
 	String^ jid = dynamic_cast<String^>(e->Parameter);
 	_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
 	AppHost &host = AppHost::Current();

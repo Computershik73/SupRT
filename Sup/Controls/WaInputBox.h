@@ -1,12 +1,12 @@
 //
 // WaInputBox.h
 // The chat's input box - WhatsApp 2.16's EmojiTextBox as ChatInputPanel uses
-// it (ShowTail, no accent highlight): a box light grey while it has no focus
-// and white with it (EmojiTextBoxViewModel: on the dark theme without
-// AccentHighlight the border takes the box's colour, so border and box are
-// one), a tail at its bottom right in the same colour (its OuterPolygon; the
-// InnerPolygon drew the box's colour over it - one colour here), the text
-// black, wrapped, growing up to the panel's MaxHeight and scrolling then.
+// it (no accent highlight): a box white at .85 while it has no focus (modern
+// Metro, the artifact's ".fld"; 2.16's light grey) and white with it
+// (EmojiTextBoxViewModel: on the dark theme without AccentHighlight the
+// border takes the box's colour, so border and box are one), no tail (2.16's
+// OuterPolygon is gone with modern Metro), the text black, wrapped, growing
+// up to the panel's MaxHeight and scrolling then.
 //
 // The TextBox inside has a template of its own (Themes/WhatsApp.xaml): the
 // phone's paints its own white focus state and border over WhatsApp's. It
@@ -50,7 +50,6 @@ namespace Sup
 
 			Windows::UI::Xaml::Controls::TextBox^ _text;
 			Windows::UI::Xaml::Controls::Border^ _box;
-			Windows::UI::Xaml::Shapes::Polygon^ _tail;
 			Platform::String^ _pending;  // text set before the template came
 		};
 	}

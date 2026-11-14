@@ -27,7 +27,6 @@ void WaInputBox::OnApplyTemplate()
 	Control::OnApplyTemplate();
 	_text = dynamic_cast<TextBox^>(GetTemplateChild(L"PART_Text"));
 	_box = dynamic_cast<Border^>(GetTemplateChild(L"PART_Box"));
-	_tail = dynamic_cast<Shapes::Polygon^>(GetTemplateChild(L"PART_Tail"));
 	if (_text == nullptr)
 	{
 		return;
@@ -124,8 +123,7 @@ void WaInputBox::FocusText()
 
 void WaInputBox::ShowFocus(bool focused)
 {
-	// EmojiTextBoxViewModel.TextBoxBrush: Colors.LightGray / Colors.White.
-	auto brush = ref new SolidColorBrush(focused ? Colors::White : Colors::LightGray);
-	_box->Background = brush;
-	_tail->Fill = brush;
+	// EmojiTextBoxViewModel.TextBoxBrush: white with the focus; without it the
+	// artifact's white at .85 (2.16's light grey).
+	_box->Background = ref new SolidColorBrush(focused ? Colors::White : Windows::UI::ColorHelper::FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
 }
