@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(20));
+    EXPECT_EQ(kProtocolVersion, uint32_t(21));
 }
 
 // Protocol 19: the call log is deleted whole; the frame carries nothing.
@@ -285,6 +285,22 @@ TEST(Wire, ChatActionRoundTrip)
     decode(f.body, back);
     EXPECT_EQ(int(back.action), int(ChatAction::Pin));
     EXPECT_EQ(back.value, 1700000000000LL);
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
+}
+
+// Protocol 21: a message starred or not.
+TEST(Wire, StarMessageRoundTrip)
+{
+    StarMessage m;
+    m.msgId = 42;
+    m.on = false;
+    Frame f = onlyFrame(encode(7, m));
+    EXPECT_EQ(int(f.type), int(Type::StarMessage));
+    EXPECT_EQ(f.reqId, 7u);
+    StarMessage back;
+    decode(f.body, back);
+    EXPECT_EQ(back.msgId, 42);
+    EXPECT_FALSE(back.on);
     EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
 }
 

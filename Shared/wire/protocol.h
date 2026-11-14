@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 20;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction
+const uint32_t kProtocolVersion = 21;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -393,6 +393,15 @@ struct ChatAction {
     int64_t value = 0;  // Mute: until, ms since the epoch; 0 unmutes, -1 always
 };
 
+// A message starred or not, through app state as WhatsApp Web does it
+// (protocol 21). Reply when the patch went out - Failed offline, and then
+// nothing changes here; the message follows by Changed.
+struct StarMessage {
+    static const Type kType = Type::StarMessage;
+    int64_t msgId = 0;  // messages.id
+    bool on = true;
+};
+
 struct SyncState {
     static const Type kType = Type::SyncState;
     SyncStage stage;
@@ -451,6 +460,7 @@ std::string encode(uint32_t reqId, const TileState &m);
 std::string encode(uint32_t reqId, const SyncState &m);
 std::string encode(uint32_t reqId, const ClearCalls &m);
 std::string encode(uint32_t reqId, const ChatAction &m);
+std::string encode(uint32_t reqId, const StarMessage &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -497,5 +507,6 @@ void decode(const std::string &body, TileState &m);
 void decode(const std::string &body, SyncState &m);
 void decode(const std::string &body, ClearCalls &m);
 void decode(const std::string &body, ChatAction &m);
+void decode(const std::string &body, StarMessage &m);
 
 }} // namespace sup::wire

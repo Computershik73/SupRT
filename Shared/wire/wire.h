@@ -109,6 +109,9 @@ enum class Type : uint16_t {
     // A chat pinned, archived, muted, marked, deleted or cleared (protocol 20),
     // UI -> core, answered when the app state patch went out.
     ChatAction,
+    // A message starred or not (protocol 21), UI -> core, answered when the
+    // app state patch went out.
+    StarMessage,
 };
 
 struct Error : std::runtime_error {

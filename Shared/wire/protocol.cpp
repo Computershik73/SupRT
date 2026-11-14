@@ -698,6 +698,19 @@ void decode(const std::string &body, ChatAction &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const StarMessage &m)
+{
+    return Writer(StarMessage::kType, reqId).i64(m.msgId).u8(m.on ? 1 : 0).finish();
+}
+
+void decode(const std::string &body, StarMessage &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    m.on = r.u8() != 0;
+    done(r);
+}
+
 std::string encode(uint32_t reqId, const SyncState &m)
 {
     return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();

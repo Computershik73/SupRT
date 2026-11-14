@@ -267,6 +267,15 @@ void ControlClient::ChatAction(const std::string &jid, int action, int64_t value
 	Request(wire::encode(reqId, m), reqId, done);
 }
 
+void ControlClient::StarMessage(int64_t msgId, bool on, std::function<void(const wire::Reply &)> done)
+{
+	wire::StarMessage m;
+	m.msgId = msgId;
+	m.on = on;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
 void ControlClient::StartCall(const std::string &jid, bool video, std::function<void(const wire::Reply &)> done)
 {
 	wire::StartCall m;
