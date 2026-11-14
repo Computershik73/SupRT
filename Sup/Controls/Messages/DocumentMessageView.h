@@ -46,6 +46,9 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _button;
 			Windows::UI::Xaml::Controls::ProgressBar^ _progress;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;
+			Windows::UI::Xaml::Shapes::Shape^ _square;
+			Windows::UI::Xaml::Shapes::Shape^ _ring;
+			Windows::UI::Xaml::Controls::IconElement^ _ringIcon;
 			const wchar_t *_iconUri;
 		};
 	}

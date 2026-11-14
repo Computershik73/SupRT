@@ -27,7 +27,9 @@
 // run's last bubble only, a tap on another shows its own (by pointer events:
 // the inverted list let no Tapped through on the 8.1 emulators, Messages.xaml);
 // the day's title over a day's first message; calls and "N unread" a line
-// across the feed, not a band.
+// across the feed, not a band. Photos, videos and albums are tiles with no
+// padding, the footer on the picture; documents, contacts and places bands
+// on the bubble. An album's folded member is no row at all (collapsed).
 //
 // Template in Themes/Messages.xaml; registered in App::App. UI thread only.
 //
@@ -80,6 +82,7 @@ namespace Sup
 			void Show();
 			void ShowDivider(ViewModels::MessageItem^ item);
 			Windows::UI::Xaml::Controls::Control^ ViewFor(sup::data::MessageKind kind);
+			Windows::UI::Xaml::Controls::Control^ Swap(Windows::UI::Xaml::Controls::Control^ view);
 			void ShowQuote(ViewModels::MessageItem^ item);
 			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
@@ -88,7 +91,8 @@ namespace Sup
 
 			ViewModels::MessageItem^ _item;
 			Windows::Foundation::EventRegistrationToken _token;
-			Windows::UI::Xaml::Controls::Control^ _views[13];  // by sup::data::MessageKind
+			Windows::UI::Xaml::Controls::Control^ _views[14];  // by sup::data::MessageKind
+			Windows::UI::Xaml::Controls::Control^ _album;      // an album's mosaic (AlbumMessageView)
 
 			Windows::UI::Xaml::Controls::Grid^ _root;
 			Windows::UI::Xaml::Controls::TextBlock^ _day;

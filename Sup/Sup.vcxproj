@@ -279,6 +279,7 @@
     <ClInclude Include="Controls\Messages\ImageMessageView.h" />
     <ClInclude Include="Controls\Messages\AudioMessageView.h" />
     <ClInclude Include="Controls\Messages\DocumentMessageView.h" />
+    <ClInclude Include="Controls\Messages\AlbumMessageView.h" />
     <ClInclude Include="Controls\Messages\ContactMessageView.h" />
     <ClInclude Include="Controls\Messages\LocationMessageView.h" />
     <ClInclude Include="Controls\Messages\StickerMessageView.h" />
@@ -955,6 +956,7 @@
     <ClCompile Include="Controls\Messages\ImageMessageView.cpp" />
     <ClCompile Include="Controls\Messages\AudioMessageView.cpp" />
     <ClCompile Include="Controls\Messages\DocumentMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\AlbumMessageView.cpp" />
     <ClCompile Include="Controls\Messages\ContactMessageView.cpp" />
     <ClCompile Include="Controls\Messages\LocationMessageView.cpp" />
     <ClCompile Include="Controls\Messages\StickerMessageView.cpp" />

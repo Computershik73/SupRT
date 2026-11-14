@@ -26,7 +26,7 @@ void LocationMessageView::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
 	_root = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Root"));
-	_map = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Map"));
+	_square = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Square"));
 	_name = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Name"));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &LocationMessageView::OnClick);
@@ -46,13 +46,12 @@ void LocationMessageView::Fill()
 	{
 		return;
 	}
-	// LocationMessageViewModel.GetTargetThumbnailSizeImpl.
-	const double width = BubbleContentWidth();
-	_root->Width = width;
-	_map->Height = width * 160 / 340;
+	// Modern Metro's band (M3): the place's glyph on the square, its name.
+	_root->Width = TileWidth();
+	_square->Fill = SquareFill(_item);
 	_name->Text = _item->Text;
-	_name->Visibility = _item->Text->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
-	_name->Margin = Thickness(4.8, 0, _footerWidth, 4.8);
+	_name->Foreground = SideText(_item);
+	_name->Margin = Thickness(11.2, 0, 11.2 + _footerWidth, 0);
 }
 
 void LocationMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)

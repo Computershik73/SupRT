@@ -221,50 +221,95 @@
         </Setter>
     </Style>
 
-    <!-- ImageMessageViewPanel: the picture on InactiveBrush (its size is code's:
-         the content width, the height by the picture's shape); the footer's
-         shade - black 143/255 at the bottom to nothing, 72 x 0.8 high; a
-         video's duration or size (PhoneFontFamilyLight, 56 x 0.8, 0.75) at the
-         bottom left; RoundButton 96 x 0.8 with its ring 3.2 x 96/48 x 0.8 and
-         the icon over the whole circle (its OpacityMask: a white BitmapIcon
-         here); the transfer's bar at the bottom; the caption 6 x 0.8 under it. -->
+    <!-- A photo or a video as a tile with no padding (modern Metro M3, the
+         artifact's ".bub.pic"): the picture TileWidth wide (150 px -> 240,
+         narrower on a narrow page), its height by its shape (code's), on the
+         inactive grey until the preview comes; the caption and the time lie on
+         it at the bottom over a shade - transparent to black at .7 (".im span"),
+         22.4 above the text, 9.6 at the sides, 6.4 below, the text 16 (10 px).
+         A video's duration or size 25.6 Light at the top left (out of the
+         caption's way); 2.16's RoundButton 96 x 0.8 with its ring in the
+         middle; the transfer's bar at the bottom. -->
     <Style TargetType="c:ImageMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:ImageMessageView">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
-                        <Grid x:Name="PART_Picture" Background="{StaticResource WaInactiveBrush}">
-                            <Image x:Name="PART_Thumb" Stretch="UniformToFill" IsHitTestVisible="False"/>
-                            <Rectangle x:Name="PART_Shade" Height="57.6" VerticalAlignment="Bottom" IsHitTestVisible="False"
-                                       Visibility="Collapsed">
-                                <Rectangle.Fill>
-                                    <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                                        <GradientStop Color="#8F000000" Offset="0"/>
-                                        <GradientStop Color="#00000000" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Rectangle.Fill>
-                            </Rectangle>
-                            <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="44.8" Foreground="White"
-                                       Opacity="0.75" Margin="9.6,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                       IsHitTestVisible="False" Visibility="Collapsed"/>
-                            <Grid x:Name="PART_Button" Width="76.8" Height="76.8" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-                                <Ellipse Stroke="White" StrokeThickness="5.12"/>
-                                <BitmapIcon x:Name="PART_ButtonIcon" Foreground="White"/>
-                            </Grid>
-                            <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Padding="0"
-                                         VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <Grid x:Name="PART_Picture" Background="{StaticResource WaInactiveBrush}">
+                        <Image x:Name="PART_Thumb" Stretch="UniformToFill" IsHitTestVisible="False"/>
+                        <Grid x:Name="PART_Shade" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0"/>
+                                    <GradientStop Color="#B3000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <RichTextBlock x:Name="PART_Caption" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                                           Foreground="White" TextWrapping="Wrap" MaxLines="3" IsTextSelectionEnabled="False"
+                                           Margin="9.6,22.4,9.6,6.4" Visibility="Collapsed"/>
                         </Grid>
+                        <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="25.6" Foreground="White"
+                                   Margin="9.6,4.8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                   IsHitTestVisible="False" Visibility="Collapsed"/>
+                        <Grid x:Name="PART_Button" Width="76.8" Height="76.8" HorizontalAlignment="Center"
+                              VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Ellipse Stroke="White" StrokeThickness="5.12"/>
+                            <BitmapIcon x:Name="PART_ButtonIcon" Foreground="White"/>
+                        </Grid>
+                        <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Padding="0"
+                                     VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
+                    </Button>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- An album of four and more (AlbumMessageView): 2 x 2 tiles TileWidth
+         square, 3.2 between them; "+N" on the fourth in Light 38.4 white over
+         black at .6; the footer's shade along the bottom as a photo's. -->
+    <Style TargetType="c:AlbumMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:AlbumMessageView">
+                    <Grid x:Name="PART_Grid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="3.2"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="3.2"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Button x:Name="PART_Tile0" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image0" Stretch="UniformToFill"/></Grid>
                         </Button>
-                        <RichTextBlock x:Name="PART_Caption" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
-                                       FontSize="{ThemeResource TextStyleLargeFontSize}" Foreground="White"
-                                       TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,4.8,0,0"
-                                       Visibility="Collapsed"/>
+                        <Button x:Name="PART_Tile1" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image1" Stretch="UniformToFill"/></Grid>
+                        </Button>
+                        <Button x:Name="PART_Tile2" Grid.Row="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image2" Stretch="UniformToFill"/></Grid>
+                        </Button>
+                        <Button x:Name="PART_Tile3" Grid.Row="2" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}">
+                                <Image x:Name="PART_Image3" Stretch="UniformToFill"/>
+                                <Grid x:Name="PART_More" Background="#99000000" Visibility="Collapsed">
+                                    <TextBlock x:Name="PART_MoreText" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="38.4"
+                                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                        </Button>
+                        <Rectangle x:Name="PART_Shade" Grid.Row="2" Grid.ColumnSpan="3" Height="46.4" VerticalAlignment="Bottom"
+                                   IsHitTestVisible="False" Visibility="Collapsed">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0"/>
+                                    <GradientStop Color="#B3000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -316,63 +361,56 @@
         </Setter>
     </Style>
 
-    <!-- DocumentMessageViewPanel's band: 56 x 0.8 high on the panel's white, the
-         type's icon 27x32 x 0.8 at 12 x 0.8, the name at 24 x 0.8 between
-         12 x 0.8 margins, the download button (RoundButton 48 x 0.8) 12 x 0.8
-         from the right; under it the footer's info line at the footer's size. -->
+    <!-- A document, a contact, a place (modern Metro M3, spec M §6.3): a band
+         TileWidth wide and 64 high on the bubble, a square 64 at its left - on
+         the accent, or the contact's picture - with the glyph in it, then the
+         name 17.6 and a second line 14.4 at 0.7 (a document's type and size),
+         11.2 from the square; colours code's (the side). A document's download
+         ring 38.4 at the right; the transfer's bar along the bottom. -->
     <Style TargetType="c:DocumentMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:DocumentMessageView">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
-                        <Grid x:Name="PART_Band" Height="44.8" Background="{StaticResource WaPanelBrush}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <Image x:Name="PART_Icon" Width="21.6" Height="25.6" Stretch="UniformToFill" Margin="9.6,0,0,0"
-                                   VerticalAlignment="Center"/>
-                            <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
-                                       FontSize="19.2" Foreground="White" Margin="9.6,0" TextWrapping="NoWrap"
-                                       TextTrimming="WordEllipsis" VerticalAlignment="Center"/>
-                            <Grid x:Name="PART_Button" Grid.Column="2" Width="38.4" Height="38.4" Margin="0,0,9.6,0"
-                                  VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-                                <Ellipse Stroke="White" StrokeThickness="2.56"/>
-                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/download.png" Foreground="White"/>
-                            </Grid>
-                            <ProgressBar x:Name="PART_Progress" Grid.ColumnSpan="3" Foreground="White" Maximum="1" Padding="0"
-                                         VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <Grid x:Name="PART_Band" Height="64">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle x:Name="PART_Square"/>
+                        <Image x:Name="PART_Icon" Width="21.6" Height="25.6" Stretch="UniformToFill"/>
+                        <StackPanel Grid.Column="1" Margin="11.2,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                                       TextWrapping="NoWrap" TextTrimming="WordEllipsis"/>
+                            <TextBlock x:Name="PART_Info" FontSize="14.4" Opacity="0.7" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                        <Grid x:Name="PART_Button" Grid.Column="2" Width="38.4" Height="38.4" Margin="0,0,11.2,0"
+                              VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Ellipse x:Name="PART_Ring" StrokeThickness="2.56"/>
+                            <BitmapIcon x:Name="PART_RingIcon" UriSource="ms-appx:///Assets/Wa/download.png"/>
                         </Grid>
-                        </Button>
-                        <TextBlock x:Name="PART_Info" Grid.Row="1" FontSize="{StaticResource WaFontSizeSmall}"
-                                   Foreground="{StaticResource WaMetadataBrush}" Margin="0,4.8,0,0" HorizontalAlignment="Left"
-                                   TextWrapping="NoWrap"/>
+                        <ProgressBar x:Name="PART_Progress" Grid.ColumnSpan="3" Foreground="White" Maximum="1" Padding="0"
+                                     VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
                     </Grid>
+                    </Button>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- ContactMessageViewPanel's top: the picture 100 x 0.8 square, the name at
-         28 x 0.8 between 24 x 0.8 margins, on the panel's white. -->
     <Style TargetType="c:ContactMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:ContactMessageView">
-                    <Grid x:Name="PART_Band" Background="{StaticResource WaPanelBrush}" HorizontalAlignment="Left">
+                    <Grid x:Name="PART_Band" Height="64" HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="64"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Width="80" Height="80" Stretch="UniformToFill"/>
+                        <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Width="64" Height="64" Stretch="UniformToFill"/>
                         <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
-                                   FontSize="22.4" Foreground="White" Margin="19.2,0" TextWrapping="NoWrap"
+                                   FontSize="17.6" Margin="11.2,0" TextWrapping="NoWrap"
                                    TextTrimming="WordEllipsis" VerticalAlignment="Center"/>
                     </Grid>
                 </ControlTemplate>
@@ -380,24 +418,21 @@
         </Setter>
     </Style>
 
-    <!-- LocationMessageViewPanel: the map area (code's height) with WhatsApp's
-         location picture 59 x 0.8 in its middle, the name at 26 x 0.8 between
-         6 x 0.8 margins, on the panel's white. -->
     <Style TargetType="c:LocationMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:LocationMessageView">
                     <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
-                    <Grid x:Name="PART_Root" Background="{StaticResource WaPanelBrush}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <Grid x:Name="PART_Map">
-                            <Image Source="ms-appx:///Assets/Wa/location.png" Width="47.2" Height="47.2" Stretch="Uniform"/>
-                        </Grid>
-                        <TextBlock x:Name="PART_Name" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
-                                   FontSize="20.8" Foreground="White" TextWrapping="NoWrap" TextTrimming="WordEllipsis"/>
+                    <Grid x:Name="PART_Root" Height="64">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle x:Name="PART_Square"/>
+                        <Image Source="ms-appx:///Assets/Wa/location.png" Width="38.4" Height="38.4" Stretch="Uniform"/>
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Margin="11.2,0" TextWrapping="NoWrap" TextTrimming="WordEllipsis"
+                                   VerticalAlignment="Center"/>
                     </Grid>
                     </Button>
                 </ControlTemplate>

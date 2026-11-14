@@ -37,6 +37,7 @@ void ContactMessageView::Fill()
 	{
 		return;
 	}
-	_band->Width = BubbleContentWidth();
+	_band->Width = TileWidth();
 	_name->Text = _item->Text;
+	_name->Foreground = SideText(_item);
 }

@@ -43,6 +43,19 @@ void MessageModel::Start()
 		if (MessageItem^ item = Find(msgId))
 		{
 			item->SetThumb(jpeg);
+			if (item->AlbumRole() == AlbumRole::Member)
+			{
+				// Its album's holder is the first Head after it in the window.
+				std::vector<MessageItem^>::const_iterator at = std::find(_byWindow.begin(), _byWindow.end(), item);
+				for (; at != _byWindow.end(); ++at)
+				{
+					if ((*at)->AlbumRole() == AlbumRole::Head)
+					{
+						(*at)->RaiseThumb();
+						break;
+					}
+				}
+			}
 		}
 	});
 	_client.SubscribeProgress([this](int64_t msgId, int64_t done, int64_t total)
@@ -335,6 +348,7 @@ void MessageModel::ApplyLatest(const MessagesResult &r)
 		item->Fill(_window.rows()[i], grouped[i], days[i], _group);
 		_byWindow.push_back(item);
 	}
+	PlaceAlbums();
 	_divider = nullptr;
 	_dividerBelow = 0;
 	// One Reset, newest first.
@@ -499,6 +513,33 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 		else
 		{
 			item->SetPlace(grouped[i], days[i]);
+		}
+	}
+	PlaceAlbums();
+}
+
+void MessageModel::PlaceAlbums()
+{
+	// Albums of four and more as one mosaic on their newest (spec M §6.3).
+	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
+	std::vector<MessageItem^> album;
+	for (size_t i = 0; i < _byWindow.size() && i < roles.size(); ++i)
+	{
+		if (roles[i] == AlbumRole::None)
+		{
+			album.clear();
+			_byWindow[i]->SetAlbum(AlbumRole::None, std::vector<MessageItem^>());
+			continue;
+		}
+		album.push_back(_byWindow[i]);
+		if (roles[i] == AlbumRole::Head)
+		{
+			_byWindow[i]->SetAlbum(AlbumRole::Head, album);
+			album.clear();
+		}
+		else
+		{
+			_byWindow[i]->SetAlbum(AlbumRole::Member, std::vector<MessageItem^>());
 		}
 	}
 }

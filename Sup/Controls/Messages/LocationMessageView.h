@@ -41,7 +41,7 @@ namespace Sup
 			ViewModels::MessageItem^ _item;
 			double _footerWidth;
 			Windows::UI::Xaml::FrameworkElement^ _root;
-			Windows::UI::Xaml::FrameworkElement^ _map;
+			Windows::UI::Xaml::Shapes::Shape^ _square;
 			Windows::UI::Xaml::Controls::TextBlock^ _name;
 		};
 	}

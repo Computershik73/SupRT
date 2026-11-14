@@ -93,6 +93,7 @@ namespace Sup
 			void SetLoading(bool on);
 			void Notify();
 			void ArmDayTimer();
+			void PlaceAlbums();
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;

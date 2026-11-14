@@ -59,7 +59,7 @@ namespace
 }
 
 MessageItem::MessageItem()
-	: _kind(MessageKind::Text), _grouped(Grouped::None), _dayStart(false), _timeTapped(false), _group(false), _text(L""),
+	: _kind(MessageKind::Text), _grouped(Grouped::None), _dayStart(false), _timeTapped(false), _albumRole(AlbumRole::None), _group(false), _text(L""),
 	  _author(L""), _time(L""), _dayTitle(nullptr),
 	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false), _richMade(false)
 {
@@ -108,6 +108,17 @@ void MessageItem::SetPlace(Grouped grouped, bool dayStart)
 		_dayStart = dayStart;
 		MakeTexts();
 	}
+	Raise(L"");
+}
+
+void MessageItem::SetAlbum(sup::data::AlbumRole role, const std::vector<MessageItem^> &items)
+{
+	if (role == _albumRole && items == _albumItems)
+	{
+		return;
+	}
+	_albumRole = role;
+	_albumItems = items;
 	Raise(L"");
 }
 

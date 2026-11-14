@@ -51,6 +51,21 @@ double Sup::Controls::BubbleContentWidth()
 	return row * 0.75 - 2 * 9.6;
 }
 
+double Sup::Controls::TileWidth()
+{
+	const double row = s_selecting ? Window::Current->Bounds.Width - kSelectShift : Window::Current->Bounds.Width - 2 * 19.2;
+	return (std::min)(240.0, row * 0.75);
+}
+
+Windows::UI::Xaml::Media::Brush^ Sup::Controls::SquareFill(ViewModels::MessageItem^ item)
+{
+	if (item->FromMe)
+	{
+		return ref new Windows::UI::Xaml::Media::SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x40, 0, 0, 0));
+	}
+	return safe_cast<Windows::UI::Xaml::Media::Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
+}
+
 String^ Sup::Controls::MediaPath(const MessageRow &row)
 {
 	if (!MediaHere(row))

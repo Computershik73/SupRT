@@ -29,6 +29,7 @@
 #include <stdint.h>
 
 #include <string>
+#include <vector>
 
 #include "Data\bubblelayout.h"
 #include "Data\richtext.h"
@@ -94,6 +95,14 @@ namespace Sup
 			void SetPlace(sup::data::Grouped grouped, bool dayStart);
 			// A tap on a bubble inside a run shows its time, or hides it again.
 			void ToggleTime();
+			// Its part in an album of four and more (Data/bubblelayout albumRoles):
+			// a Head holds the album's items, oldest first, itself last; a Member
+			// is folded away. Raises only on a change.
+			void SetAlbum(sup::data::AlbumRole role, const std::vector<MessageItem^> &items);
+			sup::data::AlbumRole AlbumRole() const { return _albumRole; }
+			const std::vector<MessageItem^> &AlbumItems() const { return _albumItems; }
+			// A member's preview came: the holder's mosaic draws it.
+			void RaiseThumb() { Raise(L"Thumb"); }
 			// The texts again (a language switch, a new day); raises only on a change.
 			void Refresh();
 			// The preview's JPEG (ThumbData); raises "Thumb".
@@ -115,6 +124,8 @@ namespace Sup
 			sup::data::Grouped _grouped;
 			bool _dayStart;
 			bool _timeTapped;
+			sup::data::AlbumRole _albumRole;
+			std::vector<MessageItem^> _albumItems;
 			bool _group;
 			Platform::String^ _text;
 			Platform::String^ _author;

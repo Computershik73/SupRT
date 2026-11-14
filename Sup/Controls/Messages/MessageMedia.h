@@ -37,6 +37,12 @@ namespace Sup
 	namespace Controls
 	{
 		double BubbleContentWidth();
+		// A tile's (modern Metro M3: a photo, an album, a document's band): the
+		// artifact's 150 px -> 240, or less on a page too narrow for it.
+		double TileWidth();
+		// A band's square (a document, a place): the accent on someone else's
+		// bubble; on ours, already the accent, a shade of black.
+		Windows::UI::Xaml::Media::Brush^ SquareFill(ViewModels::MessageItem^ item);
 		// The list shows check boxes (MessageListView::SetSelecting): the phone's
 		// ListViewItem moves each row's content right by ListViewItemContentTranslateX
 		// (40.5, generic.xaml 8.1) without narrowing it, so a bubble drops its side

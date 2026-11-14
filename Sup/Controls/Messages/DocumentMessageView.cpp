@@ -83,6 +83,9 @@ void DocumentMessageView::OnApplyTemplate()
 	_button = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Button"));
 	_progress = dynamic_cast<ProgressBar^>(GetTemplateChild(L"PART_Progress"));
 	_info = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Info"));
+	_square = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Square"));
+	_ring = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Ring"));
+	_ringIcon = dynamic_cast<IconElement^>(GetTemplateChild(L"PART_RingIcon"));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &DocumentMessageView::OnClick);
 	_iconUri = nullptr;
@@ -102,8 +105,14 @@ void DocumentMessageView::Fill()
 		return;
 	}
 	const MessageRow &row = _item->Row();
-	_band->Width = BubbleContentWidth();
+	_band->Width = TileWidth();
 	_name->Text = _item->Text;
+	Windows::UI::Xaml::Media::Brush^ side = SideText(_item);
+	_name->Foreground = side;
+	_info->Foreground = side;
+	_ring->Stroke = side;
+	_ringIcon->Foreground = side;
+	_square->Fill = SquareFill(_item);
 	const std::wstring ext = Extension(_item->Text);
 	const wchar_t *icon = TypeIcon(ext);
 	if (icon != _iconUri)

@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\MessageBubble.h"
+#include "Controls\Messages\AlbumMessageView.h"
 #include "Controls\Messages\AudioMessageView.h"
 #include "Controls\Messages\ContactMessageView.h"
 #include "Controls\Messages\DocumentMessageView.h"
@@ -174,6 +175,11 @@ Control^ MessageBubble::ViewFor(MessageKind kind)
 		}
 		Grid::SetRow(view, 1);
 	}
+	return Swap(view);
+}
+
+Control^ MessageBubble::Swap(Control^ view)
+{
 	if (_view != view)
 	{
 		if (_view != nullptr)
@@ -287,6 +293,12 @@ void MessageBubble::Show()
 	_root->ColumnDefinitions->GetAt(0)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->ColumnDefinitions->GetAt(4)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->Margin = Thickness(0, 0, selecting ? kSelectShift : 0, 0);
+	// An album's member: its holder shows it (MessageModel::PlaceAlbums).
+	_root->Visibility = Shown(item->AlbumRole() != sup::data::AlbumRole::Member);
+	if (item->AlbumRole() == sup::data::AlbumRole::Member)
+	{
+		return;
+	}
 	_day->Visibility = Shown(item->DayTitle != nullptr);
 	if (item->DayTitle != nullptr)
 	{
@@ -347,7 +359,13 @@ void MessageBubble::Show()
 	// §2: 6 x 0.8); a document's bottom is its info line, level with the footer.
 	const double top = header ? 4.8 : layout.contentTop;  // 4.8 under the author's line (SupRT)
 	const bool audio = kind == MessageKind::Audio || kind == MessageKind::Voice;
-	_content->Margin = audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
+	const bool album = item->AlbumRole() == sup::data::AlbumRole::Head;
+	// Tiles and bands have no padding (M3): photos, videos, albums, documents,
+	// contacts, places - an author's line keeps its own above them.
+	const bool tile = album || kind == MessageKind::Image || kind == MessageKind::Video || kind == MessageKind::Document
+		|| kind == MessageKind::Contact || kind == MessageKind::Location;
+	_content->Margin = tile ? Thickness(0, header ? 4.8 : 0, 0, 0)
+		: audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
 		: kind == MessageKind::Document ? Thickness(11.2, top, 11.2, 4.8)
 		: Thickness(11.2, top, 11.2, 8);
 	ShowQuote(item);
@@ -355,14 +373,28 @@ void MessageBubble::Show()
 	// The footer as filled for a text (its room is measured so); a photo's may
 	// then go onto the picture. Only a run's last bubble has one (or a tapped one).
 	const bool timed = item->ShowsTime;
+	const bool onPicture = album || kind == MessageKind::Image || kind == MessageKind::Video;
 	_footer->Visibility = Shown(timed);
-	_footer->Show(item, false);
+	_footer->Show(item, onPicture);
 	const Windows::Foundation::Size room = timed ? Windows::Foundation::Size(static_cast<float>(_footer->Width() + kFooterGap),
 		_footer->DesiredSize.Height) : Windows::Foundation::Size(0, 0);  // Width() measured it
 
 	// FooterMargin per view model: the bubble's (its padding, 11.2 / 8), a
 	// picture's, a contact's or a place's 15 x 0.8, audio's 9, theirs voice past its picture.
 	Thickness footerMargin(0, 0, 11.2, 8);
+	if (album)
+	{
+		if (_album == nullptr)
+		{
+			_album = ref new AlbumMessageView();
+			Grid::SetRow(_album, 1);
+		}
+		safe_cast<AlbumMessageView^>(Swap(_album))->Show(item, timed);
+		_footer->Margin = Thickness(0, 0, 9.6, 6.4);
+		_reactions->Visibility = Shown(!item->Reactions->IsEmpty());
+		_reactions->Text = item->Reactions;
+		return;
+	}
 	Control^ view = ViewFor(kind);
 	switch (kind)
 	{
@@ -372,14 +404,12 @@ void MessageBubble::Show()
 	case MessageKind::Image:
 	case MessageKind::Video:
 		{
-			// SupRT: the time and the ticks in a band of their own under the
-			// picture (and its caption), never on it - 2.16 laid them on a
-			// shade over the photo, where they hid what was under them.
+			// Modern Metro: the footer on the picture, at its bottom right over
+			// the caption's shade (the artifact's ".im span"); the caption keeps
+			// the footer's room at its end.
 			auto image = safe_cast<ImageMessageView^>(view);
-			image->Show(item, Windows::Foundation::Size(0, 0));
-			footerMargin = Thickness(0, 0, 11.2, 4.8);
-			const Thickness m = _content->Margin;
-			_content->Margin = Thickness(m.Left, m.Top, m.Right, timed ? 4.8 + room.Height + 4.8 : m.Bottom);
+			image->Show(item, room);
+			footerMargin = Thickness(0, 0, 9.6, 6.4);
 		}
 		break;
 	case MessageKind::Audio:
@@ -393,15 +423,15 @@ void MessageBubble::Show()
 		break;
 	case MessageKind::Document:
 		safe_cast<DocumentMessageView^>(view)->Show(item);
-		footerMargin = Thickness(0, 0, 11.2, 4.8);
+		footerMargin = Thickness(0, 0, 11.2, 4.8);  // under the download ring's place, at the band's bottom
 		break;
 	case MessageKind::Contact:
 		safe_cast<ContactMessageView^>(view)->Show(item);
-		footerMargin = Thickness(0, 0, 12, 12);
+		footerMargin = Thickness(0, 0, 11.2, 4.8);
 		break;
 	case MessageKind::Location:
 		safe_cast<LocationMessageView^>(view)->Show(item, room.Width);
-		footerMargin = Thickness(0, 0, 12, 12);
+		footerMargin = Thickness(0, 0, 11.2, 4.8);
 		break;
 	case MessageKind::Sticker:
 		safe_cast<StickerMessageView^>(view)->Show(item);

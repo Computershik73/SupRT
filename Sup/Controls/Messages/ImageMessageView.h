@@ -1,16 +1,15 @@
 //
 // ImageMessageView.h
-// A photo or a video - WhatsApp 2.16's ImageMessageViewPanel: the picture
-// the bubble's full content width wide, its height by the picture's shape
-// (ImageMessageViewModel: wide pictures down to width / 2.4, tall ones
-// square), on the inactive grey until the preview comes; the round button in
-// its middle (download while a photo is not on the phone; a video's always:
-// download, then play - VideoMessageViewModel), a transfer's bar along its
-// bottom (determinate when the core reports progress), a video's duration (its
-// size before the download) large at the bottom left; the caption under it, as
-// a text bubble's. 2.16 laid the footer on a captionless picture, white over
-// a shade (ShouldUseFooterProtection); SupRT's bubble puts it in a band
-// under the picture instead (MessageBubble), so the shade stays hidden.
+// A photo or a video - WhatsApp 2.16's ImageMessageViewPanel as modern Metro's
+// tile (M3, the artifact's ".bub.pic"): the picture TileWidth wide with no
+// padding, its height by the picture's shape (ImageMessageViewModel: wide
+// pictures down to width / 2.4, tall ones square), on the inactive grey until
+// the preview comes; the round button in its middle (download while a photo
+// is not on the phone; a video's always: download, then play -
+// VideoMessageViewModel), a transfer's bar along its bottom (determinate when
+// the core reports progress), a video's duration (its size before the
+// download) at the top left; the caption and the bubble's footer on the
+// picture at its bottom, over a shade.
 //
 // The picture is the downloaded photo itself, decoded at the shown width,
 // else the core's preview (PictureLoader). A tap opens it with the phone's
@@ -56,7 +55,7 @@ namespace Sup
 			bool _footerOnPicture;
 			std::unique_ptr<PictureLoader> _loader;
 			Windows::UI::Xaml::FrameworkElement^ _picture;
-			Windows::UI::Xaml::UIElement^ _shade;
+			Windows::UI::Xaml::FrameworkElement^ _shade;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;
 			Windows::UI::Xaml::UIElement^ _button;
 			Windows::UI::Xaml::Controls::BitmapIcon^ _buttonIcon;

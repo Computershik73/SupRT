@@ -28,6 +28,7 @@
 #include "Controls\MessageBubble.h"
 #include "Controls\MessageFooter.h"
 #include "Controls\Messages\AudioMessageView.h"
+#include "Controls\Messages\AlbumMessageView.h"
 #include "Controls\Messages\ContactMessageView.h"
 #include "Controls\Messages\DocumentMessageView.h"
 #include "Controls\Messages\ImageMessageView.h"
