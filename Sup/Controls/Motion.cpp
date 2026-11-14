@@ -49,6 +49,29 @@ TimeSpan Motion::Seconds(double s)
 	return t;
 }
 
+void Motion::Buzz(int ms)
+{
+	try
+	{
+		auto motor = Windows::Phone::Devices::Notification::VibrationDevice::GetDefault();
+		motor->Vibrate(Seconds(ms / 1000.0));
+		Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
+			[motor](Windows::System::Threading::ThreadPoolTimer^)
+		{
+			try
+			{
+				motor->Cancel();
+			}
+			catch (Exception^)
+			{
+			}
+		}), Seconds((ms + 20) / 1000.0));
+	}
+	catch (Exception^)
+	{
+	}
+}
+
 FrameworkElement^ Motion::TemplatePart(DependencyObject^ root, String^ name)
 {
 	const int n = Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(root);

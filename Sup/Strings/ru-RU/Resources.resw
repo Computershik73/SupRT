@@ -6174,4 +6174,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupSearchNone" xml:space="preserve">
     <value>ничего не найдено</value>
   </data>
+  <data name="SupVoiceMessage" xml:space="preserve">
+    <value>Голосовое сообщение</value>
+  </data>
 </root>

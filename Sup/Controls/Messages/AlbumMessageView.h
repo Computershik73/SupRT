@@ -34,6 +34,8 @@ namespace Sup
 		internal:
 			// timed: the footer lies on it (its shade shows).
 			void Show(ViewModels::MessageItem^ item, bool timed);
+			// Its pictures hold bitmaps only while the row is near the screen (MessageBubble::SetNearby).
+			void SetNearby(bool nearby);
 
 		protected:
 			virtual void OnApplyTemplate() override;
@@ -44,6 +46,7 @@ namespace Sup
 
 			ViewModels::MessageItem^ _item;
 			bool _timed;
+			bool _nearby;
 			Windows::UI::Xaml::FrameworkElement^ _grid;
 			Windows::UI::Xaml::UIElement^ _shade;
 			Windows::UI::Xaml::UIElement^ _more;

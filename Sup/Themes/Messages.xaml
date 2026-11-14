@@ -257,9 +257,9 @@
     <!-- A photo or a video as a tile with no padding (modern Metro M3, the
          artifact's ".bub.pic"): the picture TileWidth wide (150 px -> 240,
          narrower on a narrow page), its height by its shape (code's), on the
-         inactive grey until the preview comes; the caption and the time lie on
-         it at the bottom over a shade - transparent to black at .7 (".im span"),
-         22.4 above the text, 9.6 at the sides, 6.4 below, the text 16 (10 px).
+         inactive grey until the preview comes; without a caption the time lies
+         on it at the bottom over a shade - transparent to black at .7 (".im
+         span"); with one it is a bubble's picture, the caption under it.
          A video's duration or size 25.6 Light at the top left (out of the
          caption's way); 2.16's RoundButton 96 x 0.8 with its ring in the
          middle; the transfer's bar at the bottom. -->
@@ -267,20 +267,29 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:ImageMessageView">
+                    <!-- A caption is a text of the bubble under the picture - the whole
+                         of it, the bubble's 17.6 and padding (three lines on the
+                         picture's shade cut a long one off); the shade is the
+                         footer's alone, when there is no caption. -->
                     <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <RichTextBlock x:Name="PART_Caption" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Foreground="White" TextWrapping="Wrap" IsTextSelectionEnabled="False"
+                                   Margin="11.2,6.4,11.2,1.6" HorizontalAlignment="Left" Visibility="Collapsed"/>
                     <Grid x:Name="PART_Picture" Background="{StaticResource WaInactiveBrush}">
                         <Image x:Name="PART_Thumb" Stretch="UniformToFill" IsHitTestVisible="False"/>
-                        <Grid x:Name="PART_Shade" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
-                            <Grid.Background>
+                        <Rectangle x:Name="PART_Shade" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Rectangle.Fill>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                     <GradientStop Color="#00000000" Offset="0"/>
                                     <GradientStop Color="#B3000000" Offset="1"/>
                                 </LinearGradientBrush>
-                            </Grid.Background>
-                            <RichTextBlock x:Name="PART_Caption" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
-                                           Foreground="White" TextWrapping="Wrap" MaxLines="3" IsTextSelectionEnabled="False"
-                                           Margin="9.6,22.4,9.6,6.4" Visibility="Collapsed"/>
-                        </Grid>
+                            </Rectangle.Fill>
+                        </Rectangle>
                         <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="25.6" Foreground="White"
                                    Margin="9.6,4.8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                                    IsHitTestVisible="False" Visibility="Collapsed"/>
@@ -291,6 +300,7 @@
                         </Grid>
                         <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Padding="0"
                                      VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
                     </Grid>
                     </Button>
                 </ControlTemplate>

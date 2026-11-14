@@ -20,7 +20,7 @@ namespace
 }
 
 AlbumMessageView::AlbumMessageView()
-	: _timed(false)
+	: _timed(false), _nearby(false)
 {
 	DefaultStyleKey = L"Sup.Controls.AlbumMessageView";
 }
@@ -50,6 +50,15 @@ void AlbumMessageView::Show(MessageItem^ item, bool timed)
 	Fill();
 }
 
+void AlbumMessageView::SetNearby(bool nearby)
+{
+	if (nearby != _nearby)
+	{
+		_nearby = nearby;
+		Fill();
+	}
+}
+
 void AlbumMessageView::Fill()
 {
 	if (_item == nullptr || _grid == nullptr)
@@ -66,7 +75,14 @@ void AlbumMessageView::Fill()
 		if (i < album.size())
 		{
 			_tiles[i]->Visibility = Windows::UI::Xaml::Visibility::Visible;
-			_loaders[i]->Load(album[i], cell, album[i]->KindOf() == sup::data::MessageKind::Image);
+			if (_nearby)
+			{
+				_loaders[i]->Load(album[i], cell, album[i]->KindOf() == sup::data::MessageKind::Image);
+			}
+			else
+			{
+				_loaders[i]->Clear();
+			}
 		}
 		else
 		{

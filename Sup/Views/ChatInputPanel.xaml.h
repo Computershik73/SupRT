@@ -83,6 +83,10 @@ namespace Sup
 			void ShowAttach(double height, bool slide);
 			bool AttachShown() const { return _attach; }
 			Windows::UI::Xaml::Controls::Grid^ AttachPanelHost() { return AttachHost; }
+			// The page's bottom moved by this much at once (the keyboard, the open
+			// app bar): the panel and the list go the way in sight - from where
+			// they stood (from DIP lower; negative: higher) to their place.
+			void Shift(double from);
 
 		private:
 			void OnDismissReply(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);

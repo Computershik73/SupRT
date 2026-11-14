@@ -6178,4 +6178,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupSearchNone" xml:space="preserve">
     <value>sonuç yok</value>
   </data>
+  <data name="SupVoiceMessage" xml:space="preserve">
+    <value>Sesli mesaj</value>
+  </data>
 </root>

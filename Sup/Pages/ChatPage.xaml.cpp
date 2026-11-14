@@ -147,7 +147,7 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowP
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0),
+	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0), _barClosed(0),
 	  _downShown(false), _activity(false), _groupOnline(0),
 	  _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
@@ -440,17 +440,24 @@ void ChatPage::Attach()
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
-			self->FitBottom();
+			self->FitBottom(true);
 		}
 	});
 	_barOpenedToken = bar->Opened += fit;
 	_barClosedToken = bar->Closed += fit;
+	_barSizedToken = bar->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->FitBottom(true);
+		}
+	});
 	_boundsToken = ApplicationView::GetForCurrentView()->VisibleBoundsChanged +=
 		ref new TypedEventHandler<ApplicationView^, Object^>([weak](ApplicationView^, Object^)
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
-			self->FitBottom();
+			self->FitBottom(true);
 		}
 	});
 	ShowHeader();
@@ -477,6 +484,7 @@ void ChatPage::Detach()
 	auto bar = safe_cast<CommandBar^>(BottomAppBar);
 	bar->Opened -= _barOpenedToken;
 	bar->Closed -= _barClosedToken;
+	bar->SizeChanged -= _barSizedToken;
 	ApplicationView::GetForCurrentView()->VisibleBoundsChanged -= _boundsToken;
 	OnKeyboard(false, Rect());
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
@@ -1595,7 +1603,7 @@ void ChatPage::SetEmoji(bool on, bool slide)
 		}
 		_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		_emojiShown = true;
-		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4, slide && _keyboardRoom == 0);
+		Input->ShowAttach(Views::AttachPanel::HeightFor(ActualWidth), slide && _keyboardRoom == 0);
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
 	else
@@ -1621,30 +1629,56 @@ void ChatPage::OnKeyboard(bool shown, Rect occluded)
 	// height off the bottom left the box under it by a bar), and the page ends
 	// above those already (Controls/BarRoom).
 	const Rect window = Window::Current->Bounds;
+	// A panel gives its room to the keyboard, or takes it: they change places at once.
+	const bool swap = Input->AttachShown();
 	_keyboardRoom = shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - Controls::BarRoom::Of(this)) : 0;
 	if (shown)
 	{
 		_keyboard = occluded.Height;
 		SetAttach(false);  // no slide: the keyboard has its room (_keyboardRoom)
 	}
-	FitBottom();
+	FitBottom(!swap);
 }
 
-void ChatPage::FitBottom()
+void ChatPage::FitBottom(bool slide)
 {
 	// The app bar opened by its dots takes more of the window's bottom than the
-	// room the page keeps for it closed (Controls/BarRoom): the visible bounds
-	// say how much. The input line lay under it.
+	// room the page keeps for it closed (Controls/BarRoom); the input line lay
+	// under it. How much: the visible bounds, if the phone moves them for it
+	// (the author's W10M one did not, 2026-11-14), else what the bar itself
+	// grew by since it was lowest - XAML's own height of it, the only other
+	// measure there is.
 	double bar = 0;
 	auto commands = dynamic_cast<CommandBar^>(BottomAppBar);
-	if (commands != nullptr && commands->IsOpen)
+	if (commands != nullptr)
 	{
-		const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
-		bar = (std::max)(0.0, (window.Y + window.Height) - (visible.Y + visible.Height) - Controls::BarRoom::Of(this));
+		const double height = commands->ActualHeight;
+		if (height > 0 && (_barClosed == 0 || height < _barClosed))
+		{
+			_barClosed = height;
+		}
+		if (_barClosed > 0)
+		{
+			bar = height - _barClosed;
+		}
+		if (commands->IsOpen)
+		{
+			const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
+			bar = (std::max)(bar, (window.Y + window.Height) - (visible.Y + visible.Height) - Controls::BarRoom::Of(this));
+		}
+		bar = (std::max)(0.0, bar);
 	}
 	const double room = (std::max)(_keyboardRoom, bar);
-	if (LayoutRoot->Margin.Bottom != room)
+	const double was = LayoutRoot->Margin.Bottom;
+	if (was == room)
 	{
-		LayoutRoot->Margin = Thickness(0, 0, 0, room);
+		return;
+	}
+	LayoutRoot->Margin = Thickness(0, 0, 0, room);
+	// The layout jumps; the input line and the list go there in sight, as the
+	// keyboard itself comes and goes (the same move as the reply line's).
+	if (slide)
+	{
+		Input->Shift(room - was);
 	}
 }

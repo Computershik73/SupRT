@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Controls\Messages\AudioMessageView.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Controls\MessageBubble.h"
 #include "Data\preview.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -74,6 +75,7 @@ void AudioMessageView::OnApplyTemplate()
 	_progress = dynamic_cast<ProgressBar^>(GetTemplateChild(L"PART_Progress"));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Button"))->Click +=
 		ref new RoutedEventHandler(this, &AudioMessageView::OnClick);
+	SwipeWithBubble(_button);  // a reply's swipe begun on the button is the bubble's
 	_thumbUri = nullptr;
 	_icon = nullptr;
 	Fill();
@@ -221,9 +223,9 @@ void AudioMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_item == nullptr)
+	if (_item == nullptr || MessageBubble::JustSwiped())
 	{
-		return;
+		return;  // nothing shown, or the end of a swipe
 	}
 	const MessageRow &row = _item->Row();
 	if (MediaHere(row) && !row.mediaPath.empty())

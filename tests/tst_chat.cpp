@@ -282,8 +282,18 @@ TEST(BubbleLayout, MarginsIncoming)
     EXPECT_DOUBLE_EQ(bottom.marginBottom, 0);
     EXPECT_FALSE(bottom.tail);
     EXPECT_STREQ(mediaWordKey(MsgType::Image), "MediaImage");
-    EXPECT_STREQ(mediaWordKey(MsgType::Voice), "MediaAudio");
+    EXPECT_STREQ(mediaWordKey(MsgType::Voice), "SupVoiceMessage");
     EXPECT_EQ(mediaWordKey(MsgType::Text), nullptr);
+    const char *key = nullptr;
+    std::string rest = "x";
+    EXPECT_TRUE(corePreviewWord("Voice message", &key, &rest));
+    EXPECT_STREQ(key, "SupVoiceMessage");
+    EXPECT_TRUE(rest.empty());
+    EXPECT_TRUE(corePreviewWord("Photo: at the sea", &key, &rest));
+    EXPECT_STREQ(key, "MediaImage");
+    EXPECT_EQ(rest, "at the sea");
+    EXPECT_FALSE(corePreviewWord("Photos of you", &key, &rest));
+    EXPECT_FALSE(corePreviewWord("hello", &key, &rest));
 }
 
 TEST(BubbleLayout, MarginsOutgoing)

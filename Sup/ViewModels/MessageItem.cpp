@@ -122,7 +122,16 @@ void MessageItem::SetAlbum(sup::data::AlbumRole role, const std::vector<MessageI
 String^ MessageItem::Preview()
 {
 	const char *key = _text->IsEmpty() ? mediaWordKey(_row.type) : nullptr;
-	return key != nullptr ? Sup::Services::AppHost::Current().Localizer().Get(Str(key)) : _text;
+	if (key == nullptr)
+	{
+		return _text;
+	}
+	String^ word = Sup::Services::AppHost::Current().Localizer().Get(Str(key));
+	if (_row.type == MsgType::Voice && _row.duration > 0)
+	{
+		word += L" (" + Str(formatDuration(_row.duration)) + L")";
+	}
+	return word;
 }
 
 String^ MessageItem::Day()
@@ -178,10 +187,18 @@ bool MessageItem::MakeTexts()
 	{
 		quoteAuthor = _row.quotedFromMe ? host.Localizer().Get(L"You") : Who(_row.quotedSenderName, _row.quotedSenderJid);
 	}
-	// A quoted picture or voice note has no text: its kind's word (it stood empty).
-	const char *quoteKey = _row.hasQuote && _row.quotedText.empty() && _row.quotedType >= 0
-		? mediaWordKey(static_cast<MsgType>(_row.quotedType)) : nullptr;
-	String^ quoteText = quoteKey != nullptr ? host.Localizer().Get(Str(quoteKey)) : Str(_row.quotedText);
+	// A quoted picture's or voice note's line is the core's English word: ours.
+	String^ quoteText = Str(_row.quotedText);
+	const char *quoteKey = nullptr;
+	std::string quoteRest;
+	if (_row.hasQuote && corePreviewWord(_row.quotedText, &quoteKey, &quoteRest))
+	{
+		quoteText = host.Localizer().Get(Str(quoteKey));
+		if (!quoteRest.empty())
+		{
+			quoteText += L": " + Str(quoteRest);
+		}
+	}
 	// 2.18's RevokedMessageViewPanel words, in the language of the moment.
 	String^ text = _kind == MessageKind::Revoked ? host.Localizer().Get(_row.fromMe ? L"SentDeleted" : L"ReceivedDeleted")
 		: _text;

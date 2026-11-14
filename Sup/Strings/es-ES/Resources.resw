@@ -6174,4 +6174,7 @@ Obtenla gratis en {0}</value>
   <data name="SupSearchNone" xml:space="preserve">
     <value>sin resultados</value>
   </data>
+  <data name="SupVoiceMessage" xml:space="preserve">
+    <value>Mensaje de voz</value>
+  </data>
 </root>

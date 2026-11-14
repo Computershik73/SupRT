@@ -81,7 +81,8 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0), _signLeft(0), _pressY(0), _strayed(0), _swipeArmed(false), _swipeDead(false), _swipeRun(0)
+	: _avatarGeneration(0), _signLeft(0), _pressY(0), _strayed(0), _swipeArmed(false), _swipeDead(false), _swipeBuzzed(false),
+	  _nearby(false), _swipeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -302,6 +303,7 @@ void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::Man
 	(void) sender;
 	(void) e;
 	_swipeArmed = false;
+	_swipeBuzzed = false;
 	// A button's swipe comes here whatever the bubble's own mode: none while selecting.
 	_swipeDead = _bubble->ManipulationMode == Windows::UI::Xaml::Input::ManipulationModes::System;
 	// A transform of its own for every swipe: on some bubbles the one a board had
@@ -360,6 +362,11 @@ void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::Manip
 	{
 		s_swipedTick = GetTickCount64();
 	}
+	if (x >= kSwipeReply && !_swipeBuzzed)
+	{
+		_swipeBuzzed = true;
+		Motion::Buzz(20);  // far enough: let go and it is a reply
+	}
 	// In the middle of the room the bubble left, once that is wider than the sign.
 	_signShift->X = _signLeft + (std::max)(0.0, (x - _sign->ActualWidth) / 2);
 	_sign->Opacity = x >= kSwipeReply ? 1 : x / kSwipeReply;
@@ -390,6 +397,23 @@ void MessageBubble::OnMoved(Object^ sender, Windows::UI::Xaml::Input::PointerRou
 {
 	(void) sender;
 	_strayed = (std::max)(_strayed, std::abs(static_cast<double>(e->GetCurrentPoint(nullptr)->Position.Y) - _pressY));
+}
+
+void MessageBubble::SetNearby(bool nearby)
+{
+	if (nearby == _nearby)
+	{
+		return;
+	}
+	_nearby = nearby;
+	if (auto image = dynamic_cast<ImageMessageView^>(_view))
+	{
+		image->SetNearby(nearby);
+	}
+	else if (auto mosaic = dynamic_cast<AlbumMessageView^>(_view))
+	{
+		mosaic->SetNearby(nearby);
+	}
 }
 
 bool MessageBubble::JustSwiped()
@@ -507,7 +531,11 @@ void MessageBubble::Show()
 		: Windows::UI::Xaml::Input::ManipulationModes::System;
 	const bool bare = kind == MessageKind::LargeEmoji || kind == MessageKind::Sticker;  // no bubble around it
 	const bool album = item->AlbumRole() == sup::data::AlbumRole::Head;
-	const bool onPicture = album || kind == MessageKind::Image || kind == MessageKind::Video;
+	// A photo or a video with a caption is a bubble: the picture in it, the
+	// caption under the picture as a text, the footer in its zone (three lines
+	// on the picture's shade cut a long caption off). Without one it is a tile,
+	// the footer on it.
+	const bool onPicture = album || ((kind == MessageKind::Image || kind == MessageKind::Video) && item->Text->IsEmpty());
 
 	// MessageBubbleContainer.Render: incoming in columns 1-2, ours in 2-3.
 	Grid::SetColumn(_bubble, layout.outgoing ? 2 : 1);
@@ -584,7 +612,9 @@ void MessageBubble::Show()
 			_album = ref new AlbumMessageView();
 			Grid::SetRow(_album, 1);
 		}
-		safe_cast<AlbumMessageView^>(Swap(_album))->Show(item, true);
+		auto mosaic = safe_cast<AlbumMessageView^>(Swap(_album));
+		mosaic->SetNearby(_nearby);
+		mosaic->Show(item, true);
 		_reactions->Visibility = Shown(!item->Reactions->IsEmpty());
 		_reactions->Text = item->Reactions;
 		return;
@@ -602,6 +632,7 @@ void MessageBubble::Show()
 			// the caption's shade (the artifact's ".im span"); the caption keeps
 			// the footer's room at its end.
 			auto image = safe_cast<ImageMessageView^>(view);
+			image->SetNearby(_nearby);
 			image->Show(item, room);
 		}
 		break;

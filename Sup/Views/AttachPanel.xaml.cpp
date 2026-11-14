@@ -58,6 +58,13 @@ void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 	Chosen(kind != nullptr ? _wtoi(kind->Data()) : static_cast<int>(PickerContinuation::Picture));
 }
 
+double AttachPanel::HeightFor(double width)
+{
+	// MeasureOverride's tile; the grid's 9.6 over the rows and 4.8 under, each tile's 8.
+	const double side = floor((width - 30.4) / 3 - 8);
+	return 9.6 + 2 * (side + 8) + 4.8;
+}
+
 Windows::Foundation::Size AttachPanel::MeasureOverride(Windows::Foundation::Size available)
 {
 	// Three across: the grid's 19.2 + 11.2 and each tile's 8 off the width

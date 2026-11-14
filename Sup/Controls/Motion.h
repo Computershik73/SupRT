@@ -66,6 +66,11 @@ namespace Sup
 			void AddBoardIn(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::FrameworkElement^ target, double delay);
 
+			// A buzz of the phone's motor, ms: felt in silent mode too. Stopped by
+			// hand as well: the first one on a chat page went on until the next
+			// (Lumia 930, W10M).
+			void Buzz(int ms);
+
 			// The same, speeding up as it goes (ExponentialEase 6 in): what leaves
 			// the screen, as a pivot item does on 8.1.
 			void AddSlideAway(Windows::UI::Xaml::Media::Animation::Storyboard^ board,

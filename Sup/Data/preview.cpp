@@ -119,8 +119,8 @@ const char *mediaWordKey(MsgType type)
     case MsgType::Text: return nullptr;
     case MsgType::Image: return "MediaImage";
     case MsgType::Video: return "MediaVideo";
-    case MsgType::Audio:
-    case MsgType::Voice: return "MediaAudio";
+    case MsgType::Audio: return "MediaAudio";
+    case MsgType::Voice: return "SupVoiceMessage";
     case MsgType::Document: return "AttachButtonDocument";
     case MsgType::Sticker: return "MediaSticker";
     case MsgType::Location: return "MediaLocation";
@@ -129,6 +129,29 @@ const char *mediaWordKey(MsgType type)
     case MsgType::Other: break;
     }
     return "UnsupportedMessage";
+}
+
+bool corePreviewWord(const std::string &text, const char **key, std::string *rest)
+{
+    static const char *const words[][2] = {
+        {"Photo", "MediaImage"}, {"Video", "MediaVideo"}, {"GIF", "MediaGif"}, {"Audio", "MediaAudio"},
+        {"Voice message", "SupVoiceMessage"}, {"Document", "AttachButtonDocument"}, {"Sticker", "MediaSticker"},
+        {"Location", "MediaLocation"}, {"Contact", "MediaContact"}};
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
+    {
+        const std::string label = words[i][0];
+        if (text.compare(0, label.size(), label) != 0)
+            continue;
+        if (text.size() == label.size())
+            rest->clear();
+        else if (text.compare(label.size(), 2, ": ") == 0)
+            *rest = text.substr(label.size() + 2);
+        else
+            continue;
+        *key = words[i][1];
+        return true;
+    }
+    return false;
 }
 
 std::string formatFileSize(int64_t bytes, char decimalPoint)

@@ -43,8 +43,15 @@ Preview previewOf(const ChatRow &r);
 
 // The word for a message that has no text of its own to stand for it - a reply's
 // line over the input, a quote in a bubble ("Image", "Audio"; WhatsApp has no
-// word for a voice message: its audio's); nullptr for a text.
+// word for a voice message: Sup's own); nullptr for a text.
 const char *mediaWordKey(MsgType type);
+
+// A quote's line as the core stores it (Sup's display::preview: English, for
+// MeeGo's one language) is "Photo", "Voice message", or "Photo: its caption":
+// true, the word's key and what follows the colon, when text is one of
+// those - the app says the word in its own language. A text message that
+// reads just so is taken for one too.
+bool corePreviewWord(const std::string &text, const char **key, std::string *rest);
 
 // "m:ss", "h:mm:ss" from an hour on (DateTimeUtils.FormatDuration); "" when < 0.
 std::string formatDuration(int seconds);

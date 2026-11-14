@@ -28,6 +28,10 @@ namespace Sup
 			AttachPanel();
 
 		internal:
+			// Its height on a page this wide: two rows of tiles and their margins.
+			// The emoji keyboard takes the same, so the input line stays put
+			// between the two.
+			static double HeightFor(double width);
 			std::function<void(int kind)> Chosen;  // PickerContinuation::Kind
 			void Refresh();
 			// Shown: its tiles come as a readerboard (modern Metro §5).

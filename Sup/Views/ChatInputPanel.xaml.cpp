@@ -36,31 +36,7 @@ namespace
 		return t;
 	}
 
-	// A buzz instead of 2.16's tones: the motor is felt in silent mode too.
-	// Stopped by hand as well: the first buzz on a chat page went on until the
-	// next one (Lumia 930, W10M).
-	void Buzz(int ms)
-	{
-		try
-		{
-			auto motor = Windows::Phone::Devices::Notification::VibrationDevice::GetDefault();
-			motor->Vibrate(Ms(ms));
-			Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
-				[motor](Windows::System::Threading::ThreadPoolTimer^)
-			{
-				try
-				{
-					motor->Cancel();
-				}
-				catch (Exception^)
-				{
-				}
-			}), Ms(ms + 20));
-		}
-		catch (Exception^)
-		{
-		}
-	}
+	using Sup::Controls::Motion::Buzz;  // instead of 2.16's tones: felt in silent mode too
 
 	// One property to `to`, eased out; when done the animation lets go and
 	// set() puts the end value in place (a held animation would hide any later
@@ -183,6 +159,12 @@ void ChatInputPanel::Slide(double by, bool in, const std::vector<UIElement^> &pa
 	_slideBoard = board;
 	_slideGone = gone;
 	board->Begin();
+}
+
+void ChatInputPanel::Shift(double from)
+{
+	EndSlide();
+	Slide(from, true, std::vector<UIElement^>(1, this), nullptr);
 }
 
 void ChatInputPanel::EndSlide()

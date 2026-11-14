@@ -36,7 +36,7 @@ namespace
 }
 
 ImageMessageView::ImageMessageView()
-	: _footer(0, 0), _footerOnPicture(false), _icon(nullptr)
+	: _footer(0, 0), _footerOnPicture(false), _nearby(false), _icon(nullptr)
 {
 	DefaultStyleKey = L"Sup.Controls.ImageMessageView";
 }
@@ -66,6 +66,15 @@ void ImageMessageView::Show(MessageItem^ item, Size footer)
 	Fill();
 }
 
+void ImageMessageView::SetNearby(bool nearby)
+{
+	if (nearby != _nearby)
+	{
+		_nearby = nearby;
+		Fill();
+	}
+}
+
 void ImageMessageView::Fill()
 {
 	if (_item == nullptr || _picture == nullptr)
@@ -81,14 +90,20 @@ void ImageMessageView::Fill()
 	_picture->Width = width;
 	_picture->Height = ratio >= 1.0 ? width / (ratio <= 2.4 ? ratio : 2.4) : width;
 
-	const bool shown = _loader->Load(_item, width, !video);
+	if (_nearby)
+	{
+		_loader->Load(_item, width, !video);
+	}
+	else
+	{
+		_loader->Clear();  // far from the screen: no bitmap held
+	}
 	const bool caption = !_item->Text->IsEmpty();
-	// The footer lies on the picture (MessageBubble, onPicture): a shade under
-	// it and the caption, as high as the footer when there is no caption.
+	// Without a caption the footer lies on the picture (MessageBubble,
+	// onPicture), a shade under it; with one the bubble's own zone has it.
 	_footerOnPicture = _footer.Height > 0;
-	(void) shown;
-	_shade->Visibility = Shown(caption || _footerOnPicture);
-	_shade->Height = caption ? std::numeric_limits<double>::quiet_NaN() : 22.4 + _footer.Height + 6.4;
+	_shade->Visibility = Shown(_footerOnPicture);
+	_shade->Height = 22.4 + _footer.Height + 6.4;
 
 	// The button: a photo's while it is not on the phone, a video's always
 	// (download, then play); none while it moves.
@@ -118,7 +133,10 @@ void ImageMessageView::Fill()
 	_caption->Blocks->Clear();
 	if (caption)
 	{
-		_caption->Blocks->Append(RichParagraph(_item->Rich(), _footer, _caption->FontSize));
+		// Under the picture, as wide as it, the whole of it, in the bubble's text colour.
+		_caption->MaxWidth = width - 22.4;
+		_caption->Foreground = SideText(_item);
+		_caption->Blocks->Append(RichParagraph(_item->Rich(), Size(0, 0), _caption->FontSize));
 	}
 }
 

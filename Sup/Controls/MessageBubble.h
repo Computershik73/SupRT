@@ -93,6 +93,10 @@ namespace Sup
 			static bool JustSwiped();
 			// The list scrolled: a finger not swiping yet is not going to (the list calls it).
 			static void Scrolled();
+			// Within a few screens of what is shown (the list says): only then
+			// does its picture hold a bitmap - the list makes every row of the
+			// window, and a chat of photos held them all decoded.
+			void SetNearby(bool nearby);
 			// Fills it again: the list's check boxes came or went (SetBubblesSelecting).
 			void Refresh() { Show(); }
 
@@ -135,6 +139,8 @@ namespace Sup
 			double _strayed;      // its farthest way up or down since
 			bool _swipeArmed;     // it went sideways: the bubble follows it
 			bool _swipeDead;      // it scrolls: the bubble stays
+			bool _swipeBuzzed;    // past the reply's mark once: the motor said so
+			bool _nearby;         // SetNearby
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _swipeBoard;  // on its way back
 			unsigned _swipeRun;   // which board is the last begun (its Completed is its own)
 			Windows::UI::Xaml::Controls::Grid^ _bubble;

@@ -9,6 +9,7 @@
 #include "Services\AppHost.h"
 
 #include <algorithm>
+#include <cmath>
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -27,7 +28,7 @@ namespace
 }
 
 MessageListView::MessageListView()
-	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0), _headGrew(false), _dayTop(0)
+	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0), _headGrew(false), _dayTop(0), _nearbyAt(0)
 {
 	InitializeComponent();
 	// The one message list of the app (ChatPage is kept): set for good, before any row is made.
@@ -95,6 +96,7 @@ void MessageListView::Attach()
 				if (MessageListView^ again = weak.Resolve<MessageListView>())
 				{
 					again->ShowDay();
+					again->TellNearby(true);
 					// The first, short page is drawn: the next behind it - what is
 					// stored only; the phone is asked when the user scrolls there.
 					if (!AppHost::Current().Messages().AtStart())
@@ -320,9 +322,43 @@ void MessageListView::OnViewChanged()
 	const double offset = _scroller->VerticalOffset;
 	Sup::Controls::MessageBubble::Scrolled();
 	ShowDay();
+	TellNearby(false);
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
 	LoadOlderIfNear();
+}
+
+void MessageListView::TellNearby(bool force)
+{
+	if (_scroller == nullptr)
+	{
+		return;
+	}
+	const double offset = _scroller->VerticalOffset, screen = _scroller->ViewportHeight;
+	if (!force && std::abs(offset - _nearbyAt) < screen / 2)
+	{
+		return;
+	}
+	_nearbyAt = offset;
+	// Rows stand one on another from the list's head (the screen's bottom):
+	// two screens before what is shown, three after it.
+	const double from = offset - 2 * screen, to = offset + 3 * screen;
+	double at = 0;
+	const unsigned size = List->Items->Size;
+	for (unsigned i = 0; i < size; ++i)
+	{
+		auto row = dynamic_cast<ListViewItem^>(List->ContainerFromIndex(i));
+		if (row == nullptr)
+		{
+			continue;
+		}
+		const double height = row->ActualHeight;
+		if (auto bubble = dynamic_cast<Sup::Controls::MessageBubble^>(row->ContentTemplateRoot))
+		{
+			bubble->SetNearby(at + height >= from && at <= to);
+		}
+		at += height;
+	}
 }
 
 void MessageListView::LoadOlderIfNear()

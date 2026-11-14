@@ -38,6 +38,8 @@
 // - "Down" jumps to the bottom and the list slides up into place, 300 ms:
 //   ChangeView's own animation went through rows whose heights the panel only
 //   guesses, and they shifted about all the way down (the phone, 2026-11-14).
+// - Every row is made, but only those within a few screens of what is shown
+//   hold their pictures decoded (TellNearby -> MessageBubble::SetNearby).
 // UI thread only; heard from Loaded to Unloaded.
 //
 
@@ -101,6 +103,9 @@ namespace Sup
 			void OnArrived(ViewModels::MessageItem^ item);
 			void ShowDay();
 			void LoadOlderIfNear();
+			// Tells each row whether it is within a few screens of what is shown
+			// (MessageBubble::SetNearby); unless forced, only after half a screen's scroll.
+			void TellNearby(bool force);
 			void SetFar(bool away, int newBelow);
 
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;
@@ -109,6 +114,7 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _panelToken;
 			bool _headGrew;     // a message came at the head while the list was away from it
 			int _dayTop;        // the row the day's band last stood for: where ShowDay looks from
+			double _nearbyAt;   // the offset TellNearby last worked at
 			Controls::HoldGesture^ _hold;
 			Windows::UI::Xaml::Input::HoldingEventHandler^ _holding;
 			ULONGLONG _heldAt;  // the last hold, from either recognizer

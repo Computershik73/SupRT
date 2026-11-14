@@ -40,6 +40,8 @@ namespace Sup
 			// footer: the footer's size, kept free at the end of the caption.
 			void Show(ViewModels::MessageItem^ item, Windows::Foundation::Size footer);
 			void ShowProgress();
+			// The picture holds a bitmap only while the row is near the screen (MessageBubble::SetNearby).
+			void SetNearby(bool nearby);
 			// The footer lies on the picture (no caption, a picture shown).
 			bool FooterOnPicture() const { return _footerOnPicture; }
 
@@ -53,6 +55,7 @@ namespace Sup
 			ViewModels::MessageItem^ _item;
 			Windows::Foundation::Size _footer;
 			bool _footerOnPicture;
+			bool _nearby;
 			std::unique_ptr<PictureLoader> _loader;
 			Windows::UI::Xaml::FrameworkElement^ _picture;
 			Windows::UI::Xaml::FrameworkElement^ _shade;

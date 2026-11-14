@@ -123,7 +123,10 @@ namespace Sup
 			// not where the keyboard follows it.
 			void SetAttach(bool on, bool slide = true);  // off closes the emoji keyboard too
 			void SetEmoji(bool on, bool slide = true);
-			void FitBottom();  // the page ends over the keyboard, or over the open app bar
+			// The page ends over the keyboard, or over the open app bar; slide: the
+			// input line and the list go there in sight (not where a panel and
+			// the keyboard change places).
+			void FitBottom(bool slide);
 			void OnSearchSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
 			void RevealWanted();  // the message ShowMessage asked for, once the latest are in
@@ -146,6 +149,8 @@ namespace Sup
 			bool _readOnly;
 			double _keyboard;                // the keyboard's last height; 0: not seen yet
 			double _keyboardRoom;            // the page's bottom room for it now; 0: it is down
+			double _barClosed;               // the app bar's own height closed, as XAML has it; 0: not seen
+			Windows::Foundation::EventRegistrationToken _barSizedToken;
 			bool _downShown;                 // the "down" button is up (or coming)
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _downBoard;
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _searchBoard;
