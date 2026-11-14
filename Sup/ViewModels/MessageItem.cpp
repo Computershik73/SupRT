@@ -83,7 +83,6 @@ void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool dayStart, bo
 	_group = group;
 	_text = Str(row.text);
 	_author = group && !row.fromMe ? Who(row.senderName, row.senderJid) : L"";
-	_quoteText = Str(row.quotedText);
 	_reactions = Str(row.reactions);
 	_richMade = false;
 	if (row.mediaState != MediaState::Loading && !(row.fromMe && row.status == MsgStatus::Pending))
@@ -118,6 +117,12 @@ void MessageItem::SetAlbum(sup::data::AlbumRole role, const std::vector<MessageI
 	_albumRole = role;
 	_albumItems = items;
 	Raise(L"");
+}
+
+String^ MessageItem::Preview()
+{
+	const char *key = _text->IsEmpty() ? mediaWordKey(_row.type) : nullptr;
+	return key != nullptr ? Sup::Services::AppHost::Current().Localizer().Get(Str(key)) : _text;
 }
 
 String^ MessageItem::Day()
@@ -173,10 +178,15 @@ bool MessageItem::MakeTexts()
 	{
 		quoteAuthor = _row.quotedFromMe ? host.Localizer().Get(L"You") : Who(_row.quotedSenderName, _row.quotedSenderJid);
 	}
+	// A quoted picture or voice note has no text: its kind's word (it stood empty).
+	const char *quoteKey = _row.hasQuote && _row.quotedText.empty() && _row.quotedType >= 0
+		? mediaWordKey(static_cast<MsgType>(_row.quotedType)) : nullptr;
+	String^ quoteText = quoteKey != nullptr ? host.Localizer().Get(Str(quoteKey)) : Str(_row.quotedText);
 	// 2.18's RevokedMessageViewPanel words, in the language of the moment.
 	String^ text = _kind == MessageKind::Revoked ? host.Localizer().Get(_row.fromMe ? L"SentDeleted" : L"ReceivedDeleted")
 		: _text;
-	const bool changed = dayChanged || time != _time || quoteAuthor != _quoteAuthor || text != _text;
+	const bool changed = dayChanged || time != _time || quoteAuthor != _quoteAuthor || quoteText != _quoteText || text != _text;
+	_quoteText = quoteText;
 	if (text != _text)
 	{
 		_richMade = false;

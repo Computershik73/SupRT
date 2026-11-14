@@ -112,6 +112,25 @@ Preview previewOf(const ChatRow &r)
     return make("UnsupportedMessage", std::string(), PreviewIcon::None);
 }
 
+const char *mediaWordKey(MsgType type)
+{
+    switch (type)
+    {
+    case MsgType::Text: return nullptr;
+    case MsgType::Image: return "MediaImage";
+    case MsgType::Video: return "MediaVideo";
+    case MsgType::Audio:
+    case MsgType::Voice: return "MediaAudio";
+    case MsgType::Document: return "AttachButtonDocument";
+    case MsgType::Sticker: return "MediaSticker";
+    case MsgType::Location: return "MediaLocation";
+    case MsgType::Contact: return "MediaContact";
+    case MsgType::Poll:
+    case MsgType::Other: break;
+    }
+    return "UnsupportedMessage";
+}
+
 std::string formatFileSize(int64_t bytes, char decimalPoint)
 {
     if (bytes <= 0)

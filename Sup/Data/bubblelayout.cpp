@@ -53,18 +53,13 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
     BubbleLayout l;
     l.outgoing = r.fromMe;
     l.tailBelow = r.fromMe || group;
-    if (l.tailBelow)
-    {
-        l.tail = g == Grouped::None || g == Grouped::Bottom;
-        l.marginTop = g == Grouped::Bottom || g == Grouped::Middle ? joined : apart;
-        l.marginBottom = 0;
-    }
-    else
-    {
-        l.tail = g == Grouped::None || g == Grouped::Top;
-        l.marginTop = 0;
-        l.marginBottom = g == Grouped::Top || g == Grouped::Middle ? joined : apart;
-    }
+    l.tail = l.tailBelow ? g == Grouped::None || g == Grouped::Bottom : g == Grouped::None || g == Grouped::Top;
+    // The gap is above a bubble on both sides. 2.16 put an incoming one's under
+    // it: ours followed by theirs then stood with no gap at all, theirs
+    // followed by ours with two (the phone, 2026-11-14: photos of both sides
+    // stuck together).
+    l.marginTop = g == Grouped::Bottom || g == Grouped::Middle ? joined : apart;
+    l.marginBottom = 0;
     l.avatar = group && !r.fromMe && l.tail;
     l.header = group && !r.fromMe && (g == Grouped::None || g == Grouped::Top);
     l.contentTop = l.header ? 0 : 8;

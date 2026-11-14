@@ -24,14 +24,19 @@
 //
 // Modern Metro (spec M §6.3, the artifact's chat): someone else's bubble on
 // WaIncomingBrush, ours on the accent; the footer (time, ticks, star) on every
-// bubble; the day's title over a day's first message; calls and "N unread" a
+// bubble, in a zone of its own along the bottom edge (at the end of the last
+// line it lay on texts and buttons) - on a picture alone it lies on the
+// picture; the day's title over a day's first message; calls and "N unread" a
 // line across the feed, not a band. Swiped right (spec M §6.3, probe D3), a
 // bubble follows the finger past 12 DIP, up to 90, the reply's sign - put by
 // its transform in the middle of the room the bubble leaves - showing on the
 // way to 60 - but only a finger that went sideways by then (not along a
 // scroll's arc; OnPressed / OnMoved keep its way up and down), and not once
 // the list scrolls under it (Scrolled): bubbles jumped right and back under a
-// scrolling finger. Let go past 60 it is a reply (Swiped), and it slides back in 300 ms
+// scrolling finger. The bubble's buttons (a picture, a document, a quote) take
+// its manipulation mode (MessageMedia SwipeWithBubble), so a swipe begun on
+// them is the bubble's, and the release that ends it is no tap (JustSwiped);
+// each swipe moves a transform of its own. Let go past 60 it is a reply (Swiped), and it slides back in 300 ms
 // whatever ended the swipe - the manipulation's end, the list's scroll taking
 // the finger (PointerCaptureLost), or the finger off the glass as the window
 // saw it (CoreWindow.PointerReleased: a fast flick's bubble stayed put without
@@ -79,6 +84,10 @@ namespace Sup
 			static std::function<void(int64_t)> QuoteTapped;
 			// A bubble swiped right past 60 (a reply). Set as QuoteTapped.
 			static std::function<void(ViewModels::MessageItem^)> Swiped;
+			// A bubble moved under a finger a moment ago: the release that ends a
+			// swipe begun on a picture or a quote is not a tap on it (their
+			// buttons ask).
+			static bool JustSwiped();
 			// The list scrolled: a finger not swiping yet is not going to (the list calls it).
 			static void Scrolled();
 			// Fills it again: the list's check boxes came or went (SetBubblesSelecting).

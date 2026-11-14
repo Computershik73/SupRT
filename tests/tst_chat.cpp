@@ -267,18 +267,23 @@ TEST(BubbleLayout, MarginsIncoming)
 {
     BubbleLayout top = bubbleLayout(in(), Grouped::Top, false);
     EXPECT_FALSE(top.outgoing);
-    EXPECT_DOUBLE_EQ(top.marginTop, 0);
-    EXPECT_DOUBLE_EQ(top.marginBottom, 4.8);
+    // The gap above, as ours: both sides follow each other evenly.
+    EXPECT_DOUBLE_EQ(top.marginTop, 14.4);
+    EXPECT_DOUBLE_EQ(top.marginBottom, 0);
     EXPECT_TRUE(top.tail);
     BubbleLayout middle = bubbleLayout(in(), Grouped::Middle, false);
-    EXPECT_DOUBLE_EQ(middle.marginBottom, 4.8);
+    EXPECT_DOUBLE_EQ(middle.marginTop, 4.8);
     EXPECT_FALSE(middle.tail);
     BubbleLayout none = bubbleLayout(in(), Grouped::None, false);
-    EXPECT_DOUBLE_EQ(none.marginBottom, 14.4);
+    EXPECT_DOUBLE_EQ(none.marginTop, 14.4);
     EXPECT_TRUE(none.tail);
     BubbleLayout bottom = bubbleLayout(in(), Grouped::Bottom, false);
-    EXPECT_DOUBLE_EQ(bottom.marginBottom, 14.4);
+    EXPECT_DOUBLE_EQ(bottom.marginTop, 4.8);
+    EXPECT_DOUBLE_EQ(bottom.marginBottom, 0);
     EXPECT_FALSE(bottom.tail);
+    EXPECT_STREQ(mediaWordKey(MsgType::Image), "MediaImage");
+    EXPECT_STREQ(mediaWordKey(MsgType::Voice), "MediaAudio");
+    EXPECT_EQ(mediaWordKey(MsgType::Text), nullptr);
 }
 
 TEST(BubbleLayout, MarginsOutgoing)

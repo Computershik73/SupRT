@@ -10,8 +10,10 @@
 //
 // SupRT (2026-11-11): in a group, someone else's run keeps its tail at the
 // bottom - on its last bubble, beside the author's picture (avatar) - as
-// messengers do; 2.16 put it on the first, at the top. Its margins are then
-// ours mirrored.
+// messengers do; 2.16 put it on the first, at the top.
+// SupRT (2026-11-14): the gap between bubbles is above each one on both sides
+// (BubbleMargin put an incoming one's under it: ours then theirs had no gap,
+// theirs then ours two).
 //
 // Against WhatsApp: no MergedPosition - its LongMessageSplitter cut a long
 // text into several bubbles for Silverlight's 2048 px texture limit, which

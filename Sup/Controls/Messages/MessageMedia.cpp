@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Controls\MessageBubble.h"
 #include "Data\utf.h"
 #include "Pages\ChatMediaPage.xaml.h"
 #include "Services\AppHost.h"
@@ -155,8 +156,18 @@ bool Sup::Controls::MediaMoving(MessageItem^ item)
 	return row.mediaState == MediaState::Loading || item->Progress >= 0;
 }
 
+void Sup::Controls::SwipeWithBubble(UIElement^ button)
+{
+	button->ManipulationMode = Windows::UI::Xaml::Input::ManipulationModes::TranslateX
+		| Windows::UI::Xaml::Input::ManipulationModes::TranslateRailsX | Windows::UI::Xaml::Input::ManipulationModes::System;
+}
+
 void Sup::Controls::OpenOrDownload(MessageItem^ item)
 {
+	if (MessageBubble::JustSwiped())
+	{
+		return;  // the end of a reply's swipe, not a tap
+	}
 	const MessageRow &row = item->Row();
 	String^ uri = MediaPath(row);
 	if (uri != nullptr)

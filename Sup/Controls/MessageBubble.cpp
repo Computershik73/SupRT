@@ -64,6 +64,7 @@ namespace
 	const double kSwipeSlop = 12, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3, kSwipeSlant = 0.6;
 	// The bubble a finger swipes, for the window's "finger up"; UI thread only.
 	Platform::WeakReference s_swiping;
+	ULONGLONG s_swipedTick = 0;  // when a bubble last moved under a finger
 	bool s_fingerHooked = false;
 
 }
@@ -291,7 +292,18 @@ void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::Man
 	(void) sender;
 	(void) e;
 	_swipeArmed = false;
-	_swipeDead = false;
+	// A button's swipe comes here whatever the bubble's own mode: none while selecting.
+	_swipeDead = _bubble->ManipulationMode == Windows::UI::Xaml::Input::ManipulationModes::System;
+	// A transform of its own for every swipe: on some bubbles the one a board had
+	// moved before no longer showed what was written to it - the sign went, the
+	// bubble stood (the phone, 2026-11-14; spec M §8.3 is of the same kind).
+	if (_swipeBoard != nullptr)
+	{
+		_swipeBoard->Stop();
+		_swipeBoard = nullptr;
+	}
+	_shift = ref new TranslateTransform();
+	_bubble->RenderTransform = _shift;
 	s_swiping = WeakReference(this);
 	if (!s_fingerHooked)
 	{
@@ -334,6 +346,10 @@ void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::Manip
 	}
 	const double x = moved < 0 ? 0 : (moved > kSwipeMost ? kSwipeMost : moved);
 	_shift->X = x;
+	if (x > 0)
+	{
+		s_swipedTick = GetTickCount64();
+	}
 	// In the middle of the room the bubble left, once that is wider than the sign.
 	_signShift->X = _signLeft + (std::max)(0.0, (x - _sign->ActualWidth) / 2);
 	_sign->Opacity = x >= kSwipeReply ? 1 : x / kSwipeReply;
@@ -364,6 +380,11 @@ void MessageBubble::OnMoved(Object^ sender, Windows::UI::Xaml::Input::PointerRou
 {
 	(void) sender;
 	_strayed = (std::max)(_strayed, std::abs(static_cast<double>(e->GetCurrentPoint(nullptr)->Position.Y) - _pressY));
+}
+
+bool MessageBubble::JustSwiped()
+{
+	return GetTickCount64() - s_swipedTick < 600;
 }
 
 void MessageBubble::Scrolled()
@@ -500,7 +521,7 @@ void MessageBubble::Show()
 	if (tailed)
 	{
 		_tail->Fill = fill;
-		Grid::SetRow(_tail, layout.tailBelow ? 3 : 0);
+		Grid::SetRow(_tail, layout.tailBelow ? 4 : 0);
 		_tail->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 			: Windows::UI::Xaml::HorizontalAlignment::Left;
 		// Ours turned round to the bottom right; a group's incoming mirrored down
@@ -532,20 +553,19 @@ void MessageBubble::Show()
 		|| kind == MessageKind::Contact || kind == MessageKind::Location;
 	_content->Margin = tile ? Thickness(0, header ? 4.8 : 0, 0, 0)
 		: audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
-		: kind == MessageKind::Document ? Thickness(11.2, top, 11.2, 4.8)
-		: Thickness(11.2, top, 11.2, 8);
+		: Thickness(11.2, top, 11.2, 1.6);
 	ShowQuote(item);
 
-	// The footer as filled for a text (its room is measured so); a photo's may
-	// then go onto the picture. Every bubble has one (Data/bubblelayout.h).
+	// Every bubble has a footer (Data/bubblelayout.h), in a zone of its own under
+	// the content, at the bubble's bottom edge (Messages.xaml says why); on a
+	// picture it lies on the picture's shade, and the caption keeps its room.
 	_footer->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	_footer->Show(item, onPicture);
-	const Windows::Foundation::Size room(static_cast<float>(_footer->Width() + kFooterGap),
-		_footer->DesiredSize.Height);  // Width() measured it
+	Grid::SetRow(_footer, onPicture ? 2 : 3);
+	_footer->Margin = onPicture ? Thickness(0, 0, 9.6, 6.4) : Thickness(11.2, 3.2, 9.6, 4.8);
+	const Windows::Foundation::Size room = onPicture ? Windows::Foundation::Size(static_cast<float>(_footer->Width() + kFooterGap),
+		_footer->DesiredSize.Height) : Windows::Foundation::Size(0, 0);  // Width() measured it
 
-	// FooterMargin per view model: the bubble's (its padding, 11.2 / 8), a
-	// picture's, a contact's or a place's 15 x 0.8, audio's 9, theirs voice past its picture.
-	Thickness footerMargin(0, 0, 11.2, 8);
 	if (album)
 	{
 		if (_album == nullptr)
@@ -554,7 +574,6 @@ void MessageBubble::Show()
 			Grid::SetRow(_album, 1);
 		}
 		safe_cast<AlbumMessageView^>(Swap(_album))->Show(item, true);
-		_footer->Margin = Thickness(0, 0, 9.6, 6.4);
 		_reactions->Visibility = Shown(!item->Reactions->IsEmpty());
 		_reactions->Text = item->Reactions;
 		return;
@@ -573,29 +592,22 @@ void MessageBubble::Show()
 			// the footer's room at its end.
 			auto image = safe_cast<ImageMessageView^>(view);
 			image->Show(item, room);
-			footerMargin = Thickness(0, 0, 9.6, 6.4);
 		}
 		break;
 	case MessageKind::Audio:
 	case MessageKind::Voice:
 		{
-			auto audioView = safe_cast<AudioMessageView^>(view);
-			audioView->Show(item);
-			const double right = audioView->FooterRight();
-			footerMargin = Thickness(0, 0, right, kind == MessageKind::Voice ? 4.8 : 7.2);
+			safe_cast<AudioMessageView^>(view)->Show(item);
 		}
 		break;
 	case MessageKind::Document:
 		safe_cast<DocumentMessageView^>(view)->Show(item);
-		footerMargin = Thickness(0, 0, 11.2, 4.8);  // under the download ring's place, at the band's bottom
 		break;
 	case MessageKind::Contact:
 		safe_cast<ContactMessageView^>(view)->Show(item);
-		footerMargin = Thickness(0, 0, 11.2, 4.8);
 		break;
 	case MessageKind::Location:
 		safe_cast<LocationMessageView^>(view)->Show(item, room.Width);
-		footerMargin = Thickness(0, 0, 11.2, 4.8);
 		break;
 	case MessageKind::Sticker:
 		safe_cast<StickerMessageView^>(view)->Show(item);
@@ -608,10 +620,8 @@ void MessageBubble::Show()
 		break;
 	default:
 		safe_cast<TextMessageView^>(view)->Show(item, room, header);
-		footerMargin = Thickness(0, 0, 11.2, 11.2);  // the text's line stands 3.2 up (TextMessageView::Fill)
 		break;
 	}
-	_footer->Margin = footerMargin;
 
 	const bool reactions = !item->Reactions->IsEmpty();
 	_reactions->Visibility = Shown(reactions);

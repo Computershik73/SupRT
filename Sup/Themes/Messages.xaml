@@ -134,6 +134,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 9.6,9.6" Margin="9.6,0" HorizontalAlignment="Left"
                                      RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
@@ -141,7 +142,7 @@
                                     <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
                                 </Polygon.RenderTransform>
                             </Polygon>
-                            <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="2" Fill="{ThemeResource PhoneAccentBrush}"/>
+                            <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="3" Fill="{ThemeResource PhoneAccentBrush}"/>
                             <!-- The author: SmallTextFontSize 18.667 -> 14.93,
                                  MetadataBrush, margins 12-12,4,0,4 x 0.8 (its -12
                                  made up for its RichTextBox's padding). -->
@@ -153,9 +154,14 @@
                             <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="11.2,0" VerticalAlignment="Bottom"
                                        Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
                             <Border x:Name="PART_Content" Grid.Row="2" Margin="11.2,8"/>
-                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="2" Margin="0,0,11.2,8"
+                            <!-- The time and the ticks in a zone of their own along the
+                                 bubble's bottom edge (row 3): at the end of the text's
+                                 last line they lay on the text, on a document's ring, on
+                                 a voice note. On a picture alone they stay on it (code
+                                 moves them to row 2). -->
+                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="3" Margin="11.2,3.2,9.6,4.8"
                                              HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
-                            <TextBlock x:Name="PART_Reactions" Grid.Row="4" FontFamily="{StaticResource WaTextFontFamily}"
+                            <TextBlock x:Name="PART_Reactions" Grid.Row="5" FontFamily="{StaticResource WaTextFontFamily}"
                                        FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
                                        HorizontalAlignment="Left" TextWrapping="NoWrap" Visibility="Collapsed"/>
                         </Grid>
@@ -200,7 +206,7 @@
                 <ControlTemplate TargetType="c:TextMessageView">
                     <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}"
                                    FontSize="17.6" Foreground="White"
-                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,-1.6,0,3.2"/>
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,-1.6,0,0"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

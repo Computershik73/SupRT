@@ -73,6 +73,11 @@ namespace Sup
 		// A download or an upload runs.
 		bool MediaMoving(ViewModels::MessageItem^ item);
 		void OpenOrDownload(ViewModels::MessageItem^ item);
+		// A bubble's button takes the bubble's manipulation mode: a swipe begun
+		// on a picture, a document or a quote is the bubble's too (a Button's
+		// own mode is the system's alone, and the reply's swipe did not take
+		// there). The events bubble up to the bubble, which moves.
+		void SwipeWithBubble(Windows::UI::Xaml::UIElement^ button);
 
 		class PictureLoader
 		{

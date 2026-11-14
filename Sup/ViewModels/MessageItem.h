@@ -90,6 +90,9 @@ namespace Sup
 			void Fill(const sup::data::MessageRow &row, sup::data::Grouped grouped, bool dayStart, bool group);
 			// Its place in its run or its day moved; raises only on a change.
 			void SetPlace(sup::data::Grouped grouped, bool dayStart);
+			// One line that stands for it where it is answered: its text, caption
+			// or name, else its kind's word ("Image").
+			Platform::String^ Preview();
 			// Its day's title whether it begins the day or not; nullptr: no time (the unread line).
 			Platform::String^ Day();
 			// Its part in an album of four and more (Data/bubblelayout albumRoles):

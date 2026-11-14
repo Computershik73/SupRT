@@ -41,6 +41,11 @@ struct Preview
 // or the camera before it.
 Preview previewOf(const ChatRow &r);
 
+// The word for a message that has no text of its own to stand for it - a reply's
+// line over the input, a quote in a bubble ("Image", "Audio"; WhatsApp has no
+// word for a voice message: its audio's); nullptr for a text.
+const char *mediaWordKey(MsgType type);
+
 // "m:ss", "h:mm:ss" from an hour on (DateTimeUtils.FormatDuration); "" when < 0.
 std::string formatDuration(int seconds);
 

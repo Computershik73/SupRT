@@ -126,6 +126,7 @@ struct MessageRow
     std::string album;          // a photo / video sent in an album: the album's id; "" none (M3's mosaic)
     bool quotedFromMe = false;
     std::string quotedText;
+    int quotedType = -1;        // the quoted message's MsgType when stored; -1 not known
     std::string quotedSenderJid;
     std::string quotedSenderName;  // "" -> phoneTitle(quotedSenderJid), or ours/unknown
     // SupRT: a call of the chat (the calls table) among its messages, as

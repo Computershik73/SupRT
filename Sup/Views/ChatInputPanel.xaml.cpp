@@ -116,7 +116,7 @@ void ChatInputPanel::SetReply(MessageItem^ item, String^ author)
 	if (item != nullptr)
 	{
 		ReplyAuthor->Text = author;
-		ReplyText->Text = item->Text;
+		ReplyText->Text = item->Preview();
 	}
 	if ((item != nullptr) == was)
 	{

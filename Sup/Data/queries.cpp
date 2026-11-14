@@ -129,7 +129,8 @@ const char *const kMsgColumns =
     " COALESCE(NULLIF(qc.name, ''), NULLIF(qc.notify, ''), NULLIF(qs.name, ''), NULLIF(qs.notify, ''), ''),"
     " COALESCE(qc.jid, m.quoted_sender, ''),"
     " COALESCE(ct.avatar_path, ''), ct.avatar_id IS NOT NULL,"  // 27, 28: the author's picture (SupRT)
-    " COALESCE(m.album, '')"  // 29: a photo's album (modern Metro M3: the mosaic)
+    " COALESCE(m.album, ''),"  // 29: a photo's album (modern Metro M3: the mosaic)
+    " COALESCE(q.type, -1)"  // 30: what the quoted message is, for its word when it has no text
     " FROM messages m LEFT JOIN contacts ct ON ct.id = m.sender LEFT JOIN media md ON md.msg = m.id"
     " LEFT JOIN messages q ON q.chat = m.chat AND q.wa_id = m.quoted_wa_id LEFT JOIN contacts qc ON qc.id = q.sender"
     " LEFT JOIN contacts qs ON qs.jid = m.quoted_sender ";
@@ -205,6 +206,7 @@ MessageRow msgRow(const Stmt &s, bool group)
         r.quotedText = s.text(24);
         r.quotedSenderName = s.text(25);
         r.quotedSenderJid = s.text(26);
+        r.quotedType = static_cast<int>(s.i64(30));
     }
     r.senderAvatar = s.text(27);
     r.senderAvatarKnown = s.i64(28) != 0;

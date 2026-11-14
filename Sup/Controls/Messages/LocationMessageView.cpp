@@ -28,6 +28,7 @@ void LocationMessageView::OnApplyTemplate()
 	_root = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Root"));
 	_square = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Square"));
 	_name = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Name"));
+	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &LocationMessageView::OnClick);
 	Fill();

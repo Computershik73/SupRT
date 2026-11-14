@@ -86,6 +86,7 @@ void DocumentMessageView::OnApplyTemplate()
 	_square = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Square"));
 	_ring = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Ring"));
 	_ringIcon = dynamic_cast<IconElement^>(GetTemplateChild(L"PART_RingIcon"));
+	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &DocumentMessageView::OnClick);
 	_iconUri = nullptr;

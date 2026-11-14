@@ -52,6 +52,7 @@ void ImageMessageView::OnApplyTemplate()
 	_progress = dynamic_cast<ProgressBar^>(GetTemplateChild(L"PART_Progress"));
 	_caption = dynamic_cast<RichTextBlock^>(GetTemplateChild(L"PART_Caption"));
 	_loader.reset(new PictureLoader(safe_cast<Image^>(GetTemplateChild(L"PART_Thumb"))));
+	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &ImageMessageView::OnClick);
 	_icon = nullptr;

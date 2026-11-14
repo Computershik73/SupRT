@@ -36,6 +36,7 @@ void AlbumMessageView::OnApplyTemplate()
 	{
 		_tiles[i] = safe_cast<Button^>(GetTemplateChild(L"PART_Tile" + i.ToString()));
 		_tiles[i]->Tag = i;  // which tile: OnTile
+		SwipeWithBubble(_tiles[i]);
 		_tiles[i]->Click += ref new RoutedEventHandler(this, &AlbumMessageView::OnTile);
 		_loaders[i].reset(new PictureLoader(safe_cast<Image^>(GetTemplateChild(L"PART_Image" + i.ToString()))));
 	}

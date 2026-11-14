@@ -27,6 +27,7 @@ void QuotedMessageView::OnApplyTemplate()
 	_author = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Author"));
 	_text = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Text"));
 	_bar = dynamic_cast<Windows::UI::Xaml::Shapes::Rectangle^>(GetTemplateChild(L"PART_Bar"));
+	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &QuotedMessageView::OnClick);
 	Fill();
@@ -59,7 +60,7 @@ void QuotedMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	const int64_t quoted = _item != nullptr ? _item->Row().quotedId : 0;
-	if (quoted != 0 && MessageBubble::QuoteTapped)
+	if (quoted != 0 && MessageBubble::QuoteTapped && !MessageBubble::JustSwiped())
 	{
 		MessageBubble::QuoteTapped(quoted);
 	}
