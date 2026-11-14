@@ -165,7 +165,7 @@ void App::OnActivated(IActivatedEventArgs^ e)
 	auto picked = safe_cast<FileOpenPickerContinuationEventArgs^>(e);
 	// The services first (a cold start brings them up here): the send queues
 	// in the control client until the core is open.
-	// A photo for our status (StatusPage) is no chat to come back to.
+	// A photo for our status (the statuses tab, Views/StatusGrid) is no chat to come back to.
 	String^ chat = Services::PickerContinuation::JidOf(picked);
 	Open(e, L"", chat == L"status@broadcast" ? L"" : chat);
 	Services::PickerContinuation::Continue(picked);

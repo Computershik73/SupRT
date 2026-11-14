@@ -8,7 +8,6 @@
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Pages\SearchPage.xaml.h"
 #include "Pages\NewGroupPage.xaml.h"
-#include "Pages\StatusPage.xaml.h"
 #include "Pages\ProfilePage.xaml.h"
 #include "Pages\AboutPage.xaml.h"
 #include "App.xaml.h"
@@ -27,7 +26,7 @@ using namespace Windows::UI::Xaml::Controls;
 
 namespace
 {
-	const int kChats = 0, kCalls = 1, kPeople = 2;
+	const int kChats = 0, kCalls = 1, kStatuses = 2, kPeople = 3;
 
 	void Ignore(concurrency::task<void> t)
 	{
@@ -285,6 +284,7 @@ void MetroMainView::ShowHeaders()
 	Localizer &loc = AppHost::Current().Localizer();
 	ChatsItem->Header = loc.GetLower(L"ChatsHeader");
 	CallsItem->Header = loc.GetLower(L"CallsHeader");
+	StatusItem->Header = loc.GetLower(L"StatusV3Title");
 	PeopleItem->Header = loc.GetLower(L"SupPeopleHeader");
 }
 
@@ -397,6 +397,29 @@ void MetroMainView::FillAppBar(int tab)
 		});
 		bar->SecondaryCommands->Append(clear);
 	}
+	else if (tab == kStatuses)
+	{
+		// The statuses' bar (once StatusPage's): a text status of ours, a photo.
+		AppBarButton^ post = BarButton(L"add.png", L"MyStatusV3Title", true);
+		WeakReference weak(this);
+		post->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->Statuses->PostText();
+			}
+		});
+		bar->PrimaryCommands->Append(post);
+		AppBarButton^ photo = BarButton(L"attach-camera.png", L"PhotoInstruction", true);
+		photo->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
+			{
+				self->Statuses->PostPhoto();
+			}
+		});
+		bar->PrimaryCommands->Append(photo);
+	}
 	else if (tab == kPeople)
 	{
 		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
@@ -434,17 +457,6 @@ void MetroMainView::FillAppBar(int tab)
 			}
 		});
 		bar->PrimaryCommands->Append(group);
-		// Statuses (2.18's tab, here a page from the menu).
-		AppBarButton^ status = BarMenuItem(L"StatusV3Title", true);
-		status->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
-		{
-			auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-			if (frame != nullptr)
-			{
-				frame->Navigate(Sup::Pages::StatusPage::typeid);
-			}
-		});
-		bar->SecondaryCommands->Append(status);
 		// Our own profile (Pages/ProfilePage), as Settings opens it.
 		AppBarButton^ profile = BarMenuItem(L"ProfileTitle", true);
 		profile->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)

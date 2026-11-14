@@ -49,6 +49,7 @@
 #include "Views\CallHistoryList.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Views\PeopleList.xaml.h"
+#include "Views\StatusGrid.xaml.h"
 #include "Views\MetroMainView.g.h"
 
 namespace Sup

@@ -6135,4 +6135,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupPeopleHeader" xml:space="preserve">
     <value>люди</value>
   </data>
+  <data name="SupStatusesEmpty" xml:space="preserve">
+    <value>За последние 24 часа ваши контакты не публиковали статусов.</value>
+  </data>
 </root>

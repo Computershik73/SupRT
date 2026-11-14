@@ -285,7 +285,7 @@ bool readChats(sqlite3 *db, int64_t sinceSeq, const std::vector<int64_t> &hints,
             c.id = s.i64(0);
             c.jid = s.text(1);
             if (c.jid == "status@broadcast")
-                continue;  // statuses: StatusPage's (readStatuses), never a chat row
+                continue;  // statuses: the statuses tab's (readStatuses), never a chat row
             c.kind = static_cast<ChatKind>(s.i64(2));
             c.title = s.text(3);
             if (c.title.empty())

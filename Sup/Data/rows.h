@@ -76,7 +76,7 @@ struct FoundMessage
     std::string senderName;     // a group's author ("" ours; phoneTitle when unnamed)
 };
 
-// One status (StatusPage): a message of the status@broadcast chat.
+// One status (Views/StatusGrid): a message of the status@broadcast chat.
 struct StatusRow
 {
     int64_t msgId = 0;

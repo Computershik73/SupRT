@@ -192,7 +192,6 @@
     <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
-    <ClInclude Include="Pages\StatusPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\AboutPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Services\CardSharing.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\BookFooter.h"><Filter>Services</Filter></ClInclude>
@@ -218,6 +217,7 @@
     <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Views\StatusGrid.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\CallHistoryList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Data\annexb.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\CallVideo.h"><Filter>Services</Filter></ClInclude>
@@ -248,7 +248,6 @@
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
-    <Page Include="Pages\StatusPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\SearchPage.xaml"><Filter>Pages</Filter></Page>
@@ -260,6 +259,7 @@
     <Page Include="Pages\ProfilePage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\StatusGrid.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\CallHistoryList.xaml"><Filter>Views</Filter></Page>
   </ItemGroup>
   <ItemGroup>
@@ -509,7 +509,6 @@
     <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
-    <ClCompile Include="Pages\StatusPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\AboutPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Services\CardSharing.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\BookFooter.cpp"><Filter>Services</Filter></ClCompile>
@@ -534,6 +533,7 @@
     <ClCompile Include="Data\typing.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\tileid.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\CallLogModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Views\StatusGrid.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\CallHistoryList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Data\annexb.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Services\CallVideo.cpp"><Filter>Services</Filter></ClCompile>

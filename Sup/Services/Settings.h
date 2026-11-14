@@ -42,6 +42,10 @@ namespace Sup
 			// LastSeenMissedCallTimeUtc): later missed calls are counted in the title.
 			int64_t CallsSeenMs() const;
 			void SetCallsSeenMs(int64_t ms);
+			// The newest status shown when the statuses tab was last left: newer
+			// ones carry the accent's stripe (Views/StatusGrid).
+			int64_t StatusesSeenMs() const;
+			void SetStatusesSeenMs(int64_t ms);
 			// The phone's app bar and status bar heights, DIP, as Controls/BarRoom
 			// learnt them; 0 not yet.
 			double BarHeight() const;

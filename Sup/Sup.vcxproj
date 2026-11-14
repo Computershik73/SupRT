@@ -307,9 +307,6 @@
     <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClInclude>
-    <ClInclude Include="Pages\StatusPage.xaml.h">
-      <DependentUpon>Pages\StatusPage.xaml</DependentUpon>
-    </ClInclude>
     <ClInclude Include="Pages\AboutPage.xaml.h">
       <DependentUpon>Pages\AboutPage.xaml</DependentUpon>
     </ClInclude>
@@ -360,6 +357,9 @@
     <ClInclude Include="Data\tileid.h" />
     <ClInclude Include="ViewModels\CallLogItem.h" />
     <ClInclude Include="ViewModels\CallLogModel.h" />
+    <ClInclude Include="Views\StatusGrid.xaml.h">
+      <DependentUpon>Views\StatusGrid.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Views\CallHistoryList.xaml.h">
       <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
     </ClInclude>
@@ -446,9 +446,6 @@
     <Page Include="Pages\AboutPage.xaml">
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="Pages\StatusPage.xaml">
-      <SubType>Designer</SubType>
-    </Page>
     <Page Include="Pages\NewGroupPage.xaml">
       <SubType>Designer</SubType>
     </Page>
@@ -477,6 +474,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\BackgroundSetupView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\StatusGrid.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\CallHistoryList.xaml">
@@ -974,9 +974,6 @@
     <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
       <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
     </ClCompile>
-    <ClCompile Include="Pages\StatusPage.xaml.cpp">
-      <DependentUpon>Pages\StatusPage.xaml</DependentUpon>
-    </ClCompile>
     <ClCompile Include="Pages\AboutPage.xaml.cpp">
       <DependentUpon>Pages\AboutPage.xaml</DependentUpon>
     </ClCompile>
@@ -1038,6 +1035,9 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="ViewModels\CallLogModel.cpp" />
+    <ClCompile Include="Views\StatusGrid.xaml.cpp">
+      <DependentUpon>Views\StatusGrid.xaml</DependentUpon>
+    </ClCompile>
     <ClCompile Include="Views\CallHistoryList.xaml.cpp">
       <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
     </ClCompile>

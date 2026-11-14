@@ -6139,4 +6139,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupPeopleHeader" xml:space="preserve">
     <value>kişiler</value>
   </data>
+  <data name="SupStatusesEmpty" xml:space="preserve">
+    <value>Kişileriniz son 24 saatte durum paylaşmadı.</value>
+  </data>
 </root>

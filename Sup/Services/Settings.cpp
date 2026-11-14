@@ -21,6 +21,7 @@ namespace
 	const wchar_t *const kFirstSync = L"setup.firstSync";
 	const wchar_t *const kBackground = L"daemon.background";
 	const wchar_t *const kCallsSeen = L"calls.seen";
+	const wchar_t *const kStatusesSeen = L"statuses.seen";
 	const wchar_t *const kBarHeight = L"ui.appbarheight";  // not ui.barheight: that one could hold the navigation bar too
 	const wchar_t *const kStatusHeight = L"ui.statusheight";
 	const wchar_t *const kRecentEmoji = L"emoji.recent";
@@ -130,6 +131,17 @@ int64_t Settings::CallsSeenMs() const
 void Settings::SetCallsSeenMs(int64_t ms)
 {
 	_values->Insert(ref new String(kCallsSeen), PropertyValue::CreateInt64(ms));
+}
+
+int64_t Settings::StatusesSeenMs() const
+{
+	String^ k = ref new String(kStatusesSeen);
+	return _values->HasKey(k) ? safe_cast<int64_t>(_values->Lookup(k)) : 0;
+}
+
+void Settings::SetStatusesSeenMs(int64_t ms)
+{
+	_values->Insert(ref new String(kStatusesSeen), PropertyValue::CreateInt64(ms));
 }
 
 double Settings::BarHeight() const

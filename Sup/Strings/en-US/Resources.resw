@@ -6099,4 +6099,7 @@ Get it for free at {0}</value>
   <data name="SupPeopleHeader" xml:space="preserve">
     <value>people</value>
   </data>
+  <data name="SupStatusesEmpty" xml:space="preserve">
+    <value>No status updates from your contacts in the last 24 hours.</value>
+  </data>
 </root>

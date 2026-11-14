@@ -29,6 +29,9 @@
         <PivotItem x:Name="CallsItem" Margin="0">
             <v:CallHistoryList x:Name="Calls"/>
         </PivotItem>
+        <PivotItem x:Name="StatusItem" Margin="0">
+            <v:StatusGrid x:Name="Statuses"/>
+        </PivotItem>
         <PivotItem x:Name="PeopleItem" Margin="19.2,0,0,0">
             <Grid x:Name="PeopleHost"/>
         </PivotItem>

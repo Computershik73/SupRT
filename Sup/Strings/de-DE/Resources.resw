@@ -6135,4 +6135,7 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupPeopleHeader" xml:space="preserve">
     <value>Personen</value>
   </data>
+  <data name="SupStatusesEmpty" xml:space="preserve">
+    <value>Keine Statusmeldungen deiner Kontakte in den letzten 24 Stunden.</value>
+  </data>
 </root>
