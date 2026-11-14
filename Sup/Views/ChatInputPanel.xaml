@@ -4,49 +4,53 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls">
 
-    <!-- WhatsApp 2.16's ChatInputPanel: the microphone (RecordingButton, 48 x
-         0.8, 12 x 0.8 from the left; its centre on the box's - 12 under it
-         makes up for the box's tail 8.8 and its 3.2 / 6.4 margins) - press and hold to record, slide right
-         to cancel (the microphone travels with the finger), up to lock - and
-         the recording panel where the box was while it records (slide to
-         cancel, the duration, the red microphone), exactly the box's height
-         (ChatInputPanel::ShowRecording: 2.16's 32 duration made the row grow); the
-         input box at 4 above and 8 below x 0.8 (TextInputPanel),
-         at most 190 -> 152 high, between the page's 24 -> 19.2 margins. Above it
-         the reply being written - 2.18's QuotedMessageViewPanel composing: no
-         panel colour, the bar and texts in the foreground, its dismiss "x" at
-         12 x 0.8 from the right. Under it the room the attach panel takes in
-         place of the keyboard (ChatPage.InputMode.Attachment).
+    <!-- WhatsApp 2.16's ChatInputPanel: the input box (TextInputPanel), at most
+         190 -> 152 high, and the microphone (RecordingButton) - press and hold
+         to record, slide to cancel (the microphone travels with the finger), up
+         to lock - and the recording panel where the box was while it records
+         (the red microphone, the duration, slide to cancel), exactly the box's
+         height (ChatInputPanel::ShowRecording: 2.16's 32 duration made the row
+         grow). Above it the reply being written - 2.18's QuotedMessageViewPanel
+         composing. Under it the room the attach panel takes in place of the
+         keyboard (ChatPage.InputMode.Attachment).
          Modern Metro (spec M §6.3, the artifact's ".cmp" in "metro + layers"):
-         the reply and the input line are one level-1 layer on the chrome, its
-         shadow up over the messages (WaLayer1UpStyle); 9.6 above and below the
+         the reply, the input line and the attach room are one level-1 layer on
+         the chrome, its shadow up over the messages (WaLayer1UpStyle; the
+         attach room was the page's black under it); 9.6 above and below the
          box, 12.8 at the sides, 9.6 between the box and the microphone; the
-         microphone in a ring 38.4 (24 px, 1.5 px). Against the artifact the
-         microphone stays at the left: its recording slides right to cancel
-         and up to lock (voice notes stay as they are, spec M §2). -->
+         microphone in a ring 38.4 (24 px, 1.5 px) at the right, as the
+         artifact has it (the author, 2026-11-14) - so its recording slides
+         left to cancel and up to lock. The layer has a transform of its own:
+         its edge goes with the reply line (ChatInputPanel::SetReply). -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ContentControl Grid.RowSpan="2" Style="{StaticResource WaLayer1UpStyle}"
-                        Background="{ThemeResource WaChromeBrush}" IsTabStop="False" IsHitTestVisible="False"/>
-        <!-- The reply being written, the artifact's ".rq": 57.6 high (36 px),
-             12.8 at the sides, 9.6 above and below; the accent's line 4 (2.5 px),
-             9.6 to the texts, 14.4 each (9 px, line 1.3): the author Semibold in
-             the accent's text colour, one line of the message in the subtle
-             brush; the "x" 38.4 (24 px). It comes up from under the input line
-             inside its row's clip in 250 ms while the list goes up with the
-             line's edge (ChatInputPanel::SetReply, probe D4); its buttons take no
-             focus, so the keyboard stays. -->
-        <Grid x:Name="ReplyRow" Height="57.6" Visibility="Collapsed">
+        <ContentControl x:Name="Layer" Grid.RowSpan="3" Style="{StaticResource WaLayer1UpStyle}"
+                        Background="{ThemeResource WaChromeBrush}" IsTabStop="False" IsHitTestVisible="False">
+            <ContentControl.RenderTransform>
+                <TranslateTransform/>
+            </ContentControl.RenderTransform>
+        </ContentControl>
+        <!-- The reply being written, the artifact's ".rq": at least 57.6 high
+             (36 px), 12.8 at the sides, 9.6 above and below; the accent's line 4
+             (2.5 px), 9.6 to the texts, 14.4 each (9 px, line 1.3): the author
+             Semibold in the accent's text colour, up to three lines of the
+             message in the subtle brush (one line cut a long one short, and the
+             row never grew); the "x" a cross 16 in a 38.4 touch (WhatsApp's
+             dismiss.png at 20.8 was a speck). It comes up from under the input
+             line inside its row's clip in 250 ms while the layer's edge and the
+             list go up with it (ChatInputPanel::SetReply, probe D4); its button
+             takes no focus, so the keyboard stays. -->
+        <Grid x:Name="ReplyRow" MinHeight="57.6" Visibility="Collapsed" SizeChanged="OnReplySized">
             <Grid.Clip>
                 <RectangleGeometry x:Name="ReplyClip"/>
             </Grid.Clip>
             <Grid x:Name="ReplyPanel" Margin="12.8,9.6,12.8,9.6">
                 <Grid.RenderTransform>
-                    <TranslateTransform x:Name="ReplyShift"/>
+                    <TranslateTransform/>
                 </Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4"/>
@@ -59,82 +63,88 @@
                                LineHeight="18.72" Foreground="{ThemeResource WaAccentTextBrush}" TextWrapping="NoWrap"
                                TextTrimming="CharacterEllipsis"/>
                     <TextBlock x:Name="ReplyText" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
-                               LineHeight="18.72" Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
-                               TextTrimming="CharacterEllipsis"/>
+                               LineHeight="18.72" Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="Wrap"
+                               MaxLines="3" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" Width="38.4" Height="38.4"
                         VerticalAlignment="Center" IsTabStop="False" Click="OnDismissReply">
-                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/dismiss.png" Width="20.8" Height="20.8"
-                                Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                    <Path Data="M1.2,1.2 L14.8,14.8 M1.2,14.8 L14.8,1.2" Width="16" Height="16" StrokeThickness="2.4"
+                          Stroke="{ThemeResource PhoneForegroundBrush}" HorizontalAlignment="Center"
+                          VerticalAlignment="Center"/>
                 </Button>
             </Grid>
         </Grid>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <!-- A tap's hint, uncovered as the box draws back to the right. -->
-            <TextBlock x:Name="HoldHint" Grid.Column="1" Margin="14.4,0,0,0" VerticalAlignment="Center"
-                       HorizontalAlignment="Left" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
+            <!-- A tap's hint, uncovered by the microphone as the box draws back to the left. -->
+            <TextBlock x:Name="HoldHint" Margin="0,0,14.4,0" VerticalAlignment="Center"
+                       HorizontalAlignment="Right" TextAlignment="Right"
+                       FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
                        Foreground="{StaticResource WaSubtleBrush}" Opacity="0"/>
-            <Grid x:Name="RecordPanel" Grid.Column="1" Margin="9.6,9.6,12.8,9.6" VerticalAlignment="Top"
+            <Grid x:Name="RecordPanel" Margin="12.8,9.6,9.6,9.6" VerticalAlignment="Top"
                   Visibility="Collapsed" Opacity="0">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="19.2"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SlideText" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB" FontSize="14.4"
-                           Foreground="{StaticResource WaSubtleBrush}" VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis">
+                <Image x:Name="RedMic" Source="ms-appx:///Assets/Wa/mic-red.png" Stretch="Uniform"
+                       VerticalAlignment="Center"/>
+                <TextBlock x:Name="DurationText" Grid.Column="1" FontSize="25.6" Margin="9.6,0,4.8,0"
+                           VerticalAlignment="Center"/>
+                <TextBlock x:Name="SlideText" Grid.Column="2" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
+                           FontSize="14.4" Foreground="{StaticResource WaSubtleBrush}" VerticalAlignment="Center"
+                           HorizontalAlignment="Right" TextTrimming="CharacterEllipsis">
                     <TextBlock.RenderTransform>
                         <TranslateTransform x:Name="SlideShift"/>
                     </TextBlock.RenderTransform>
                 </TextBlock>
-                <TextBlock x:Name="DurationText" Grid.Column="1" FontSize="25.6" Margin="4.8,0,9.6,0"
-                           VerticalAlignment="Center"/>
-                <Image x:Name="RedMic" Grid.Column="2" Source="ms-appx:///Assets/Wa/mic-red.png" Stretch="Uniform"
-                       VerticalAlignment="Center"/>
             </Grid>
-            <c:WaInputBox x:Name="Box" Grid.Column="1" Margin="9.6,9.6,12.8,9.6" MaxHeight="152">
+            <c:WaInputBox x:Name="Box" Margin="12.8,9.6,9.6,9.6" MaxHeight="152">
                 <c:WaInputBox.RenderTransform>
                     <TranslateTransform x:Name="BoxShift"/>
                 </c:WaInputBox.RenderTransform>
             </c:WaInputBox>
-            <!-- Up locks a recording: a Metro tile over the microphone - square,
-                 the phone's chrome, Segoe UI Symbol's lock and up arrow (the app
-                 bar's own glyphs), the arrow bobbing. It follows the finger up
-                 to the lock, the arrow fading; locked, it turns the accent and
-                 stays, the lock alone: the recording goes on by itself. As narrow as
-                 the microphone's glyph and centred on it (the microphone's 38.4 box
-                 made a fat block). -->
-            <Grid x:Name="LockHint" Width="22.4" Height="62.4" Margin="20.8,0,0,0" VerticalAlignment="Center"
-                  Background="{ThemeResource PhoneChromeBrush}" Visibility="Collapsed" IsHitTestVisible="False">
+            <!-- Up locks a recording: the way there is a ring as the microphone's
+                 own, a lock in it, over the microphone ("icons in a circle
+                 represent actions" - the narrow chrome tile it was read as
+                 nothing of Metro's), an arrow under it bobbing. It comes up out of the
+                 microphone as the recording begins and follows the finger up to
+                 the lock, the arrow fading; locked, it fills with the accent and
+                 stays, the lock alone: the recording goes on by itself. -->
+            <Grid x:Name="LockHint" Grid.Column="1" Width="38.4" Height="38.4" Margin="0,0,12.8,0"
+                  VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="LockMove" Y="-55"/>
                 </Grid.RenderTransform>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0">
-                    <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="12.8" HorizontalAlignment="Center"
-                               Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                    <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="11.2"
-                               HorizontalAlignment="Center" Margin="0,8,0,0" Foreground="{ThemeResource PhoneForegroundBrush}">
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="ChevronMove"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                </StackPanel>
+                <Ellipse x:Name="LockRing" Fill="{ThemeResource WaChromeBrush}" StrokeThickness="2.4"
+                         Stroke="{ThemeResource PhoneForegroundBrush}"/>
+                <TextBlock FontFamily="Segoe UI Symbol" Text="&#xE1F6;" FontSize="16" HorizontalAlignment="Center"
+                           VerticalAlignment="Center" Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                <TextBlock x:Name="Chevron" FontFamily="Segoe UI Symbol" Text="&#xE110;" FontSize="11.2"
+                           HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-17.6"
+                           Foreground="{ThemeResource PhoneForegroundBrush}">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="ChevronMove"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
             </Grid>
-            <!-- Last: it travels over the recording panel with the finger. -->
-            <Border x:Name="MicButton" Width="38.4" Height="38.4" Margin="12.8,0,0,0" Background="Transparent"
-                    VerticalAlignment="Center" PointerPressed="OnMicPressed" PointerMoved="OnMicMoved"
-                    PointerReleased="OnMicReleased" PointerCaptureLost="OnMicLost" PointerCanceled="OnMicLost">
+            <!-- Last: it travels over the recording panel with the finger. The
+                 glyph 26 high (its picture is 15 x 30): at 19.2 it was lost in the
+                 ring. -->
+            <Border x:Name="MicButton" Grid.Column="1" Width="38.4" Height="38.4" Margin="0,0,12.8,0"
+                    Background="Transparent" VerticalAlignment="Center" PointerPressed="OnMicPressed"
+                    PointerMoved="OnMicMoved" PointerReleased="OnMicReleased" PointerCaptureLost="OnMicLost"
+                    PointerCanceled="OnMicLost">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="MicShift"/>
                 </Border.RenderTransform>
                 <Grid>
                     <Ellipse Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
-                    <Image x:Name="MicImage" Source="ms-appx:///Assets/Wa/mic-white.png" Height="19.2" Stretch="Uniform"/>
+                    <Image x:Name="MicImage" Source="ms-appx:///Assets/Wa/mic-white.png" Height="26" Stretch="Uniform"/>
                     <BitmapIcon x:Name="SendIcon" UriSource="ms-appx:///Assets/Wa/sendmsg.png" Visibility="Collapsed"/>
                 </Grid>
             </Border>

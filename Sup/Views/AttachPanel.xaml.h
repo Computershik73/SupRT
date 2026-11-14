@@ -2,7 +2,7 @@
 // AttachPanel.xaml.h
 // The tiles in the keyboard's place (ChatPage's attach mode) - WhatsApp
 // 2.16's AttachPanel as modern Metro's (spec M §6.3): three across, each
-// 1.25 times as wide as high (MeasureOverride; AttachPanel.xaml says why),
+// square (MeasureOverride; AttachPanel.xaml says why),
 // opening as a readerboard (Open) and pressed as the phone's buttons are. A tile reports its kind (PickerContinuation::Kind, its Tag in
 // XAML - on the phone every tile opened the photo picker while the kind came
 // from comparing the click's sender with the named buttons); the page closes the

@@ -59,7 +59,7 @@ namespace
 }
 
 MessageItem::MessageItem()
-	: _kind(MessageKind::Text), _grouped(Grouped::None), _dayStart(false), _timeTapped(false), _albumRole(AlbumRole::None), _group(false), _text(L""),
+	: _kind(MessageKind::Text), _grouped(Grouped::None), _dayStart(false), _albumRole(AlbumRole::None), _group(false), _text(L""),
 	  _author(L""), _time(L""), _dayTitle(nullptr),
 	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false), _richMade(false)
 {
@@ -80,7 +80,6 @@ void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool dayStart, bo
 	_kind = messageKind(row);
 	_grouped = grouped;
 	_dayStart = dayStart;
-	_timeTapped = false;
 	_group = group;
 	_text = Str(row.text);
 	_author = group && !row.fromMe ? Who(row.senderName, row.senderJid) : L"";
@@ -102,7 +101,6 @@ void MessageItem::SetPlace(Grouped grouped, bool dayStart)
 		return;
 	}
 	_grouped = grouped;
-	_timeTapped = false;
 	if (dayStart != _dayStart)
 	{
 		_dayStart = dayStart;
@@ -122,14 +120,9 @@ void MessageItem::SetAlbum(sup::data::AlbumRole role, const std::vector<MessageI
 	Raise(L"");
 }
 
-void MessageItem::ToggleTime()
+String^ MessageItem::Day()
 {
-	if (showsTime(_grouped) || IsDivider())
-	{
-		return;  // shown anyway
-	}
-	_timeTapped = !_timeTapped;
-	Raise(L"");
+	return _row.ts > 0 ? Sup::Services::AppHost::Current().Format().DayTitle(_row.ts) : nullptr;
 }
 
 void MessageItem::Refresh()

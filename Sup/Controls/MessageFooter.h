@@ -11,7 +11,7 @@
 // the time is white and the icons are WhatsApp's solid ones (InlineSolidWhite*),
 // on the picture's shade.
 //
-// Modern Metro (M3): only a run's last bubble shows it (or one tapped), its
+// Modern Metro (M3): every bubble shows it, its
 // text 12.8 at 0.7 in the bubble's text colour, a starred message's star
 // before the time.
 //

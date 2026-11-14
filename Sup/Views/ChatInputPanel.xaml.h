@@ -10,17 +10,23 @@
 // The microphone (2.16's, reworked 2026-11-11 at the user's wish): a buzz
 // (VibrationDevice: felt in silent mode too, where 2.16's tones were not) and,
 // held 0.25 s, the recording (Services/VoiceRecorder) - the box slides away to
-// the right, the recording panel fades in. Released, the voice note goes
-// (VoiceReady with its Ogg/Opus). Slid right, the microphone and "slide to
+// the left, the recording panel fades in. Released, the voice note goes
+// (VoiceReady with its Ogg/Opus). Slid left (the microphone stands at the
+// right since 2026-11-14, as the artifact has it), the microphone and "slide to
 // cancel" travel with the finger, the text fading; past 200 it is cancelled.
-// Slid up past 60 it locks (a Metro tile with a lock over the microphone shows
-// the way, following the finger, and turns the accent when locked, staying):
-// it records on after the release and the microphone turns "send" - a new
-// tap sends, a new slide right from it cancels; there is no "cancel" to tap.
+// Slid up past 60 it locks (a ring with a lock comes up out of the microphone
+// and shows the way, following the finger, and fills with the accent when
+// locked, staying): it records on after the release and the microphone turns
+// "send" - a new tap sends, a new slide left from it cancels; there is no
+// "cancel" to tap.
 // The finger that locked is done: its release sends nothing and its moves
 // cancel nothing (both did, and a locked note went at the release). A tap that let go before the
-// recording began shakes the microphone and draws the box back from the left
+// recording began shakes the microphone and draws the box back from the right
 // for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept).
+//
+// The reply line and the attach room come and go by one slide (Slide, probe
+// D4): the layout changes at once and transforms carry the eye - one at a
+// time; a new one ends the last where it was going (EndSlide).
 //
 // UI thread only.
 //
@@ -28,6 +34,7 @@
 #pragma once
 
 #include <functional>
+#include <vector>
 
 #include "Services\VoiceRecorder.h"
 #include "Views\ChatInputPanel.g.h"
@@ -64,13 +71,20 @@ namespace Sup
 			Windows::UI::Xaml::UIElement^ MovesWith;
 			ViewModels::MessageItem^ Reply() const { return _reply; }
 
-			// The attach panel's room, height DIP; 0: closed.
-			void ShowAttach(double height);
+			// The attach panel's room, height DIP; 0: closed. slide: it comes up
+			// from under the page's bottom, the input line on it, and goes back
+			// there (not when the keyboard is in that room or about to be).
+			// Closed with a slide and opened again before it has gone, the room
+			// stays as it is (the other panel's turn).
+			void ShowAttach(double height, bool slide);
 			bool AttachShown() const { return _attach; }
 			Windows::UI::Xaml::Controls::Grid^ AttachPanelHost() { return AttachHost; }
 
 		private:
 			void OnDismissReply(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnReplySized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void Slide(double by, bool in, const std::vector<Windows::UI::Xaml::UIElement^> &parts, std::function<void()> gone);
+			void EndSlide();  // the slide under way is at its end now
 			void OnMicPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicMoved(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
@@ -97,9 +111,11 @@ namespace Sup
 			int _ticks;
 
 			ViewModels::MessageItem^ _reply;
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _replyBoard;  // the line coming or going
-			unsigned _replyRun;  // which board is the last begun
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _slideBoard;  // the line or the room coming or going
+			std::function<void()> _slideGone;  // what leaves the layout at its end
+			unsigned _slideRun;  // which board is the last begun
 			bool _attach;
+			bool _attachLeaving;  // the room is sliding out
 		};
 	}
 }

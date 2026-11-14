@@ -131,6 +131,7 @@ void ImageMessageView::ShowProgress()
 	_progress->Visibility = Shown(moving);
 	if (moving)
 	{
+		_button->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // the tap took: no "download" over the bar
 		const double p = _item->Progress;
 		_progress->IsIndeterminate = p <= 0;
 		_progress->Value = p > 0 ? p : 0;

@@ -70,6 +70,15 @@ void MessageListView::Attach()
 		if (MessageListView^ self = weak.Resolve<MessageListView>())
 		{
 			self->ShowLoading();
+			// Rows came or went without a scroll: the day, once they are laid out.
+			self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
+				ref new Windows::UI::Core::DispatchedHandler([weak]()
+			{
+				if (MessageListView^ again = weak.Resolve<MessageListView>())
+				{
+					again->ShowDay();
+				}
+			}));
 		}
 	});
 	_scroller = dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(List, L"ScrollViewer"));
@@ -255,6 +264,7 @@ void MessageListView::OnViewChanged()
 		return;
 	}
 	const double offset = _scroller->VerticalOffset;
+	ShowDay();
 	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	AppHost::Current().Messages().SetAtBottom(offset <= kAtBottom);
 	panel->ItemsUpdatingScrollMode = offset <= kAtBottom ? ItemsUpdatingScrollMode::KeepScrollOffset
@@ -300,8 +310,66 @@ void MessageListView::OnHeld(UIElement^ source)
 
 void MessageListView::ShowLoading()
 {
-	Loading->Visibility = AppHost::Current().Messages().IsLoading() ? Windows::UI::Xaml::Visibility::Visible
-		: Windows::UI::Xaml::Visibility::Collapsed;
+	// Indeterminate only while shown: made so once and then shown, the bar stood
+	// still as a grey strip over the oldest message (the phone, 2026-11-14).
+	const bool loading = AppHost::Current().Messages().IsLoading();
+	Loading->IsIndeterminate = loading;
+	Loading->Visibility = loading ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void MessageListView::ShowDay()
+{
+	auto panel = dynamic_cast<ItemsStackPanel^>(List->ItemsPanelRoot);
+	auto items = List->Items;
+	// The list is upside down: its last row in sight is the screen's topmost.
+	const int top = panel != nullptr ? panel->LastVisibleIndex : -1;
+	auto row = top >= 0 && top < static_cast<int>(items->Size) ? dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(top))
+		: nullptr;
+	// Its row's top on the screen (both flips: the row's own origin is its
+	// screen top). At or under the list's top, its own title - if it begins a
+	// day - is in sight, and nothing older is: no band.
+	const double rowTop = row != nullptr ? row->TransformToVisual(this)->TransformPoint(Point(0, 0)).Y : 0;
+	String^ day = nullptr;
+	if (row != nullptr && rowTop < 0)
+	{
+		// The unread line has no day of its own: the message's over it.
+		for (unsigned i = top; i < items->Size && day == nullptr; ++i)
+		{
+			auto item = dynamic_cast<MessageItem^>(items->GetAt(i));
+			day = item != nullptr ? item->Day() : nullptr;
+		}
+	}
+	if (day == nullptr)
+	{
+		DayBand->Opacity = 0;
+		return;
+	}
+	if (DayText->Text != day)
+	{
+		DayText->Text = day;
+	}
+	// The next day's title, under this row: within the band's height of the
+	// top, it pushes the band up.
+	const double band = DayBand->ActualHeight;
+	double push = 0;
+	double at = rowTop + row->ActualHeight;
+	for (int i = top - 1; i >= 0 && at < band; --i)
+	{
+		auto item = dynamic_cast<MessageItem^>(items->GetAt(i));
+		auto next = dynamic_cast<FrameworkElement^>(List->ContainerFromIndex(i));
+		if (item == nullptr || next == nullptr)
+		{
+			break;
+		}
+		if (item->DayTitle != nullptr && item->AlbumRole() != sup::data::AlbumRole::Member)
+		{
+			push = at - band;
+			break;
+		}
+		at += next->ActualHeight;
+	}
+	DayShift->Y = push;
+	DayBand->Opacity = 1;
 }
 
 void MessageListView::ScrollToBottom()
@@ -309,9 +377,10 @@ void MessageListView::ScrollToBottom()
 	SetFar(false, 0);
 	// Offset 0 is the bottom, "typing..." included: ScrollIntoView of the newest
 	// message stopped at the list's header, off the bottom by the header's height.
+	// Scrolled there in sight, not jumped: "down" had no way back to see.
 	if (_scroller != nullptr)
 	{
-		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, true);
+		_scroller->ChangeView(nullptr, ref new Platform::Box<double>(0.0), nullptr, false);
 	}
 	else if (List->Items->Size > 0)
 	{

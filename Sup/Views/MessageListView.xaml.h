@@ -25,6 +25,10 @@
 //   40 px); away from the bottom nothing moves and NewBelow counts them for
 //   the page's "down" button, shown farther than a screen from the bottom.
 //   "typing..." stands under the newest message (SetTyping).
+// - The day of the topmost message in sight stays over the list's top
+//   (ShowDay, on every ViewChanged): the band shows while that message's row
+//   begins above the top, and the next day's own title pushes it up and out as
+//   it comes. "Down" scrolls there (ChangeView's own animation).
 // UI thread only; heard from Loaded to Unloaded.
 //
 
@@ -82,6 +86,7 @@ namespace Sup
 			void OnHeld(Windows::UI::Xaml::UIElement^ source);
 			void ShowLoading();
 			void OnArrived(ViewModels::MessageItem^ item);
+			void ShowDay();
 			void SetFar(bool away, int newBelow);
 
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;

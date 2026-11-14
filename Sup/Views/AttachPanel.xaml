@@ -24,8 +24,9 @@
          button they were did not answer the touch at all.
          Modern Metro (spec M §6.3, the artifact's ".att"): no title, the
          panel on the page's background; three across with 8 between them
-         (5 px), 19.2 at the sides and 12.8 under them; a tile 1.25 times as
-         wide as high (MeasureOverride), the accent, a level-1 shadow each
+         (5 px), 19.2 at the sides and 12.8 under them; a tile square
+         (MeasureOverride; the artifact's 1.25 : 1 read as squashed - the
+         author, 2026-11-14), the accent, a level-1 shadow each
          (WaLayer1Style, ".hy .att div"), its word 14.4 at the bottom left 6.4
          in (9 px, 4 px), the picture in the middle; opening, the tiles come
          as a readerboard, 20 ms apart (Motion::AddBoardIn, Open). -->

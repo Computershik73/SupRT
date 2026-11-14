@@ -81,20 +81,30 @@
 
         <!-- The chat's search in the title's place, as high (19.2 at the sides,
              4.8 above, 9.6 below): the input line's box (WaInputTextBoxStyle on
-             white at .85) and what it found, "3/12", 14.4 in the subtle brush. -->
-        <Grid x:Name="SearchBar" Canvas.ZIndex="2" Background="{ThemeResource PhoneBackgroundBrush}"
-              Visibility="Collapsed">
-            <Grid Margin="19.2,4.8,19.2,9.6" VerticalAlignment="Center">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Border Background="#D9FFFFFF" Padding="2.4">
-                    <TextBox x:Name="SearchBox" Style="{StaticResource WaInputTextBoxStyle}" AcceptsReturn="False"
-                             TextWrapping="NoWrap" InputScope="Search" TextChanged="OnSearchChanged"/>
-                </Border>
-                <TextBlock x:Name="SearchCount" Grid.Column="1" FontSize="14.4" Foreground="{ThemeResource WaSubtleBrush}"
-                           Margin="12.8,0,0,0" VerticalAlignment="Center"/>
+             white at .85) and what it found, "3/12", 14.4 in the subtle brush.
+             It drops over the title from above and goes back up, 250 ms
+             (ChatPage::SetSearching), inside its row's clip: above the page is
+             the status bar's strip. -->
+        <Grid x:Name="SearchBar" Canvas.ZIndex="2" Visibility="Collapsed" SizeChanged="OnSearchSized">
+            <Grid.Clip>
+                <RectangleGeometry x:Name="SearchClip"/>
+            </Grid.Clip>
+            <Grid x:Name="SearchBody" Background="{ThemeResource PhoneBackgroundBrush}">
+                <Grid.RenderTransform>
+                    <TranslateTransform/>
+                </Grid.RenderTransform>
+                <Grid Margin="19.2,4.8,19.2,9.6" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="#D9FFFFFF" Padding="2.4">
+                        <TextBox x:Name="SearchBox" Style="{StaticResource WaInputTextBoxStyle}" AcceptsReturn="False"
+                                 TextWrapping="NoWrap" InputScope="Search" TextChanged="OnSearchChanged"/>
+                    </Border>
+                    <TextBlock x:Name="SearchCount" Grid.Column="1" FontSize="14.4" Foreground="{ThemeResource WaSubtleBrush}"
+                               Margin="12.8,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
             </Grid>
         </Grid>
 
@@ -104,9 +114,14 @@
              input line's): a ring 38.4 on the chrome, 12.8 from the right, 9.6
              over the input line; how many came meanwhile above it, Semibold
              14.4 in the accent's text colour. Shown farther than a screen from
-             the bottom (MessageListView::IsFar). -->
+             the bottom (MessageListView::IsFar): it comes up from under the
+             input line and goes back under it, 250 ms (ChatPage::ShowDown) - so
+             it lies under that layer, over the list (no ZIndex). -->
         <StackPanel x:Name="DownPanel" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Margin="0,0,12.8,9.6" Canvas.ZIndex="2" Visibility="Collapsed">
+                    Margin="0,0,12.8,9.6" Visibility="Collapsed">
+            <StackPanel.RenderTransform>
+                <TranslateTransform/>
+            </StackPanel.RenderTransform>
             <TextBlock x:Name="DownCount" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="14.4"
                        Foreground="{ThemeResource WaAccentTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,3.2"/>
             <Grid Width="38.4" Height="38.4">

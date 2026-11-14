@@ -511,12 +511,16 @@ TEST(Album, HolderTakesTheRunsStartAndTheDay)
     EXPECT_FALSE(days[4]);
 }
 
-TEST(ShowsTime, LastOfRun)
+TEST(BubbleLayout, ADayEndsARun)
 {
-    EXPECT_TRUE(showsTime(Grouped::None));
-    EXPECT_TRUE(showsTime(Grouped::Bottom));
-    EXPECT_FALSE(showsTime(Grouped::Top));
-    EXPECT_FALSE(showsTime(Grouped::Middle));
+    std::vector<MessageRow> rows(4, ours());
+    std::vector<bool> days(4, false);
+    days[0] = days[2] = true;
+    const std::vector<Grouped> g = groupPositions(rows, false, &days);
+    EXPECT_EQ(g[0], Grouped::Top);
+    EXPECT_EQ(g[1], Grouped::Bottom);  // the day's last: its tail
+    EXPECT_EQ(g[2], Grouped::Top);
+    EXPECT_EQ(g[3], Grouped::Bottom);
 }
 
 TEST(Emoji, SegmentsZwjAndFlags)

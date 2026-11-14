@@ -23,7 +23,9 @@ using namespace Windows::UI::Xaml::Input;
 
 namespace
 {
-	const double kSlideCancel = 200;  // the finger's way right that cancels (the microphone goes along now)
+	const double kSlideCancel = 200;  // the finger's way left that cancels (the microphone goes along)
+	const double kSlide = 0.25;       // s: the reply line and the attach room, in and out
+	const wchar_t kMoveY[] = L"(UIElement.RenderTransform).(TranslateTransform.Y)";
 	const double kLock = 60;          // its way up that locks
 	const int kFadeMs = 220;
 
@@ -92,9 +94,10 @@ namespace
 
 ChatInputPanel::ChatInputPanel()
 	: _attach(false), _pressX(0), _pressY(0), _pressed(false), _cancelled(false), _recording(false), _locked(false),
-	  _lockingPress(false), _hinting(false), _ticks(0), _replyRun(0)
+	  _lockingPress(false), _hinting(false), _ticks(0), _slideRun(0), _attachLeaving(false)
 {
 	InitializeComponent();
+	RenderTransform = ref new Media::TranslateTransform();  // the attach room's slide moves all of it
 	WeakReference weak(this);
 	Box->TextChanged = [weak]()
 	{
@@ -117,64 +120,133 @@ void ChatInputPanel::SetReply(MessageItem^ item, String^ author)
 	}
 	if ((item != nullptr) == was)
 	{
-		return;  // another message answered: the line stays
+		return;  // another message answered: the line stays (as high as its text now)
 	}
-	// Probe D4: the height at once (one layout pass), the eye's move after it
-	// on transforms - the list jumps by the line and is put back, the line's
-	// body sits under the input line, outside its row's clip. The end values
-	// are the local ones: the board holds the start from its first frame
-	// (spec M §8.3); its end only stops it.
-	const double line = ReplyRow->Height;
-	if (_replyBoard != nullptr)
-	{
-		_replyBoard->Stop();
-		_replyBoard = nullptr;
-	}
-	ReplyClip->Rect = Windows::Foundation::Rect(0, 0, static_cast<float>(ActualWidth), static_cast<float>(line));
-	auto board = ref new Storyboard();
+	EndSlide();
+	// The line's body, the layer's edge and the list go together: with the layer
+	// left where it was, the body went and its bare rectangle stood until the end.
+	std::vector<UIElement^> parts;
+	parts.push_back(ReplyPanel);
+	parts.push_back(Layer);
 	if (item != nullptr)
 	{
+		// As high as its text: measured now, before the layout pass.
 		ReplyRow->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		Motion::AddSlide(board, ReplyPanel, L"(UIElement.RenderTransform).(TranslateTransform.Y)", line, 0, 0, 0.25);
-		if (MovesWith != nullptr)
-		{
-			Motion::AddSlide(board, MovesWith, L"(UIElement.RenderTransform).(TranslateTransform.Y)", line, 0, 0, 0.25);
-		}
+		ReplyRow->Measure(Size(static_cast<float>(ActualWidth), std::numeric_limits<float>::infinity()));
+		Slide(ReplyRow->DesiredSize.Height, true, parts, nullptr);
+		return;
 	}
-	else
-	{
-		Motion::AddSlideAway(board, ReplyPanel, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, line, 0, 0.25);
-		if (MovesWith != nullptr)
-		{
-			Motion::AddSlideAway(board, MovesWith, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 0, line, 0, 0.25);
-		}
-	}
-	const bool shown = item != nullptr;
-	const unsigned run = ++_replyRun;
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, run, shown](Object^, Object^)
+	Slide(ReplyRow->ActualHeight, false, parts, [weak]()
 	{
-		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
-		if (self == nullptr || self->_replyRun != run || self->_replyBoard == nullptr)
-		{
-			return;
-		}
-		self->_replyBoard->Stop();  // back to the local 0
-		self->_replyBoard = nullptr;
-		if (!shown)
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 		{
 			self->ReplyRow->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		}
 	});
-	_replyBoard = board;
+}
+
+// Probe D4: the height at once (one layout pass), the eye's move after it on
+// transforms - what grew (in) starts `by` lower and comes up, the list, which
+// jumped up by it, with it; what goes (out) slides down and only then leaves
+// the layout (gone). The end values are the local ones: the board holds the
+// start from its first frame (spec M §8.3); its end only stops it.
+void ChatInputPanel::Slide(double by, bool in, const std::vector<UIElement^> &parts, std::function<void()> gone)
+{
+	auto board = ref new Storyboard();
+	std::vector<UIElement^> all(parts);
+	if (MovesWith != nullptr)
+	{
+		all.push_back(MovesWith);
+	}
+	for (size_t i = 0; i < all.size(); ++i)
+	{
+		if (in)
+		{
+			Motion::AddSlide(board, all[i], ref new String(kMoveY), by, 0, 0, kSlide);
+		}
+		else
+		{
+			Motion::AddSlideAway(board, all[i], ref new String(kMoveY), 0, by, 0, kSlide);
+		}
+	}
+	const unsigned run = ++_slideRun;
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, run](Object^, Object^)
+	{
+		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
+		if (self != nullptr && self->_slideRun == run)
+		{
+			self->EndSlide();
+		}
+	});
+	_slideBoard = board;
+	_slideGone = gone;
 	board->Begin();
 }
 
-void ChatInputPanel::ShowAttach(double height)
+void ChatInputPanel::EndSlide()
 {
-	_attach = height > 0;
-	AttachHost->Height = height;
-	AttachHost->Visibility = _attach ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	++_slideRun;
+	if (_slideBoard != nullptr)
+	{
+		_slideBoard->Stop();  // back to the local 0
+		_slideBoard = nullptr;
+	}
+	if (_slideGone)
+	{
+		std::function<void()> gone = _slideGone;
+		_slideGone = nullptr;
+		gone();
+	}
+}
+
+void ChatInputPanel::OnReplySized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	ReplyClip->Rect = Rect(0, 0, e->NewSize.Width, e->NewSize.Height);
+}
+
+void ChatInputPanel::ShowAttach(double height, bool slide)
+{
+	const bool on = height > 0;
+	const bool leaving = _attachLeaving;  // its room is still up, on its way out: another panel takes it as it is
+	EndSlide();
+	if (on)
+	{
+		AttachHost->Height = height;
+		AttachHost->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	}
+	if (on == _attach)
+	{
+		return;
+	}
+	_attach = on;
+	std::vector<UIElement^> parts(1, this);
+	if (!slide || (on && leaving))
+	{
+		if (!on)
+		{
+			AttachHost->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+	}
+	else if (on)
+	{
+		Slide(height, true, parts, nullptr);
+	}
+	else
+	{
+		_attachLeaving = true;
+		WeakReference weak(this);
+		Slide(AttachHost->Height, false, parts, [weak]()
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->_attachLeaving = false;
+				self->AttachHost->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			}
+		});
+	}
 }
 
 void ChatInputPanel::OnDismissReply(Object^ sender, RoutedEventArgs^ e)
@@ -246,7 +318,7 @@ void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 		return;
 	}
 	const Point at = e->GetCurrentPoint(this)->Position;
-	const double dx = at.X - _pressX, dy = at.Y - _pressY;
+	const double dx = _pressX - at.X, dy = at.Y - _pressY;  // dx: the way left
 	if (!_locked)
 	{
 		if (dy < -kLock && -dy > dx)
@@ -267,8 +339,8 @@ void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 	}
 	// The microphone and its words go along with the finger.
 	const double x = dx > 0 ? dx : 0;
-	MicShift->X = x;
-	SlideShift->X = x;
+	MicShift->X = -x;
+	SlideShift->X = -x;
 	SlideText->Opacity = 1.0 - x / kSlideCancel;
 }
 
@@ -282,10 +354,10 @@ void ChatInputPanel::Lock()
 	SlideText->Opacity = 1;
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	// Locked, and it shows: the tile at its place, the accent, the lock alone.
+	// Locked, and it shows: the ring at its place, filled with the accent, the lock alone.
 	LockMove->Y = -55;
 	Chevron->Opacity = 0;
-	LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+	LockRing->Fill = safe_cast<Windows::UI::Xaml::Media::Brush^>(
 		Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
 	if (_bob != nullptr)
 	{
@@ -339,7 +411,7 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 	if (_locked)
 	{
 		// The "send" let go: a tap sends; slid short of cancelling, back it goes.
-		if (!_cancelled && MicShift->X < 12)
+		if (!_cancelled && MicShift->X > -12)
 		{
 			EndRecording(true);
 		}
@@ -391,8 +463,8 @@ void ChatInputPanel::CancelRecording()
 	ShowHint(false);
 }
 
-// The box draws back to the right (its width, from the left edge) over the
-// hint, 1.5 s, and comes back the same way.
+// The box draws back to the left (its width, from the right edge, the
+// microphone's) over the hint, 1.5 s, and comes back the same way.
 void ChatInputPanel::ShowHint(bool on)
 {
 	if (on == _hinting)
@@ -427,7 +499,7 @@ void ChatInputPanel::ShowHint(bool on)
 		const double room = (std::min)(static_cast<double>(HoldHint->DesiredSize.Width) + 14.4, full * 0.7);
 		HoldHint->MaxWidth = room;
 		Box->Width = full;
-		Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Right;
+		Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
 		Animate(Box, L"Width", full - room, kFadeMs, true, [weak](double w)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
@@ -464,7 +536,7 @@ void ChatInputPanel::ShowHint(bool on)
 	});
 }
 
-// The box slides away to the right and the recording panel fades in where it
+// The box slides away to the left and the recording panel fades in where it
 // was; and back.
 void ChatInputPanel::ShowRecording(bool on)
 {
@@ -506,7 +578,7 @@ void ChatInputPanel::ShowRecording(bool on)
 		ShowHint(false);
 		RecordPanel->Height = Box->ActualHeight;  // the row keeps the box's height
 		Box->IsHitTestVisible = false;
-		Animate(BoxShift, L"X", Box->ActualWidth + 19.2, kFadeMs, false, setShift);
+		Animate(BoxShift, L"X", -(Box->ActualWidth + 19.2), kFadeMs, false, setShift);
 		Animate(Box, L"Opacity", 0, kFadeMs, false, setBox);
 		SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"SlideToCancel");
 		SlideText->Opacity = 1;
@@ -521,10 +593,26 @@ void ChatInputPanel::ShowRecording(bool on)
 				self->RecordPanel->Opacity = o;
 			}
 		});
+		// The lock's ring comes up out of the microphone.
 		LockHint->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		LockHint->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
-			Application::Current->Resources->Lookup(L"PhoneChromeBrush"));
-		LockMove->Y = -55;
+		LockRing->Fill = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+			Application::Current->Resources->Lookup(L"WaChromeBrush"));
+		LockMove->Y = 0;
+		LockHint->Opacity = 0;
+		Animate(LockMove, L"Y", -55, kFadeMs, false, [weak](double y)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->LockMove->Y = y;
+			}
+		});
+		Animate(LockHint, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		{
+			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+			{
+				self->LockHint->Opacity = o;
+			}
+		});
 		Chevron->Opacity = 1;
 		if (_bob == nullptr)
 		{

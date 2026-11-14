@@ -50,7 +50,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid Background="Transparent">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <!-- Pressed, it dims: a tap on a download answered nothing. -->
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
                         <ContentPresenter Content="{TemplateBinding Content}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
@@ -94,11 +107,17 @@
                                    FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                                    Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
-                        <!-- The reply's sign, uncovered as the bubble is swiped right (code puts
-                             it at the bubble's left edge): 24, the subtle brush. -->
-                        <SymbolIcon x:Name="PART_Sign" Grid.Row="1" Grid.ColumnSpan="5" Symbol="MailReply" Width="24" Height="24"
-                                    HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{ThemeResource WaSubtleBrush}"
-                                    Opacity="0" IsHitTestVisible="False"/>
+                        <!-- The reply's sign, uncovered as the bubble is swiped right: the
+                             probe D3's - its own size (24 cut the glyph), the text's colour
+                             (the subtle brush never came bright); code moves it from the
+                             row's corner to the bubble by its transform. -->
+                        <SymbolIcon x:Name="PART_Sign" Grid.RowSpan="2" Grid.ColumnSpan="5" Symbol="MailReply"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{ThemeResource PhoneForegroundBrush}"
+                                    Opacity="0" IsHitTestVisible="False">
+                            <SymbolIcon.RenderTransform>
+                                <TranslateTransform x:Name="PART_SignShift"/>
+                            </SymbolIcon.RenderTransform>
+                        </SymbolIcon>
                         <!-- SupRT: a group's author's picture beside the last bubble of their run. -->
                         <Grid x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
                               VerticalAlignment="Bottom" Background="{StaticResource WaChromeBrush}" Visibility="Collapsed">
@@ -181,7 +200,7 @@
                 <ControlTemplate TargetType="c:TextMessageView">
                     <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}"
                                    FontSize="17.6" Foreground="White"
-                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,3.2,0,0"/>
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,-1.6,0,3.2"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

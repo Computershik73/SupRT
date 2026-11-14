@@ -186,7 +186,25 @@ void Sup::Controls::OpenOrDownload(MessageItem^ item)
 	// Ours too: sent from the phone, the file is not on this one.
 	if (row.hasMedia && !MediaMoving(item) && !(row.fromMe && row.status == MsgStatus::Pending))
 	{
-		Sup::Services::AppHost::Current().Messages().Download(item);
+		// Offline, the core has nobody to ask and the tap answered nothing: say so
+		// (and ask nothing - a download asked for is not asked for twice).
+		Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
+		if (!host.Client().IsReady() || host.Client().CurrentState().conn != sup::wire::Conn::Open)
+		{
+			create_task((ref new Windows::UI::Popups::MessageDialog(host.Localizer().Get(L"NetworkErrorTryAgain")))->ShowAsync())
+				.then([](task<Windows::UI::Popups::IUICommand^> t)
+			{
+				try
+				{
+					t.get();
+				}
+				catch (Exception^)
+				{
+				}
+			});
+			return;
+		}
+		host.Messages().Download(item);
 	}
 }
 

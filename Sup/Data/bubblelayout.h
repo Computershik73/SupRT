@@ -21,10 +21,13 @@
 // known author never joins.
 //
 // Modern Metro M3 (the artifact's chat): its own gaps - 4.8 within a run,
-// 14.4 after one (3 and 3 + 6 px x 1.6), 8 above the content; the time only on
-// a run's last bubble (showsTime); a day's title over its first message
-// (dayStarts - part of that bubble, not a row of the list, so no index moves
-// when a day starts or stops at a neighbour); four or more photos of one album
+// 14.4 after one (3 and 3 + 6 px x 1.6), 8 above the content; a day's title
+// over its first message (dayStarts - part of that bubble's row, not a row of
+// the list, so no index moves when a day starts or stops at a neighbour), and
+// a run ends where a day does (groupPositions' breaks: the title stood between
+// two joined bubbles, the upper one without its tail); every bubble shows its
+// time and ticks (the author, 2026-11-14: on a run's last only, a sent
+// message's state could not be seen); four or more photos of one album
 // in a row as one mosaic (albumRoles: the newest holds it, the others fold
 // away; fewer stay tiles of their own, as WhatsApp).
 //
@@ -40,8 +43,10 @@ namespace sup { namespace data {
 
 enum class Grouped { None, Top, Middle, Bottom };  // MessageViewModel.GroupingPosition
 
-// One position per row; rows oldest first.
-std::vector<Grouped> groupPositions(const std::vector<MessageRow> &rows, bool group);
+// One position per row; rows oldest first. breaks (dayStarts, or none): a row
+// marked there joins nothing before it.
+std::vector<Grouped> groupPositions(const std::vector<MessageRow> &rows, bool group,
+                                    const std::vector<bool> *breaks = nullptr);
 
 struct BubbleLayout
 {
@@ -56,9 +61,6 @@ struct BubbleLayout
 };
 
 BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group);
-
-// The run's time and ticks show on its last bubble only.
-bool showsTime(Grouped g);
 
 // true for the window's first row and each whose local day differs from the
 // row before it (calls count: they are rows too).

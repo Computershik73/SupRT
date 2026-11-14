@@ -55,16 +55,14 @@ namespace
 	// The gap between the text's last word and the footer laid over it: the
 	// artifact's 8 px x 1.6.
 	const double kFooterGap = 12.8;
-	// The swipe (spec M §6.3, probe D3): 5 before it moves, a reply past 60, no
-	// further than 90, back in 300 ms.
-	const double kSwipeSlop = 5, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3;
+	// The swipe (spec M §6.3, probe D3): a reply past 60, no further than 90,
+	// back in 300 ms. 12 before it moves, taken off the way (the probe's 5 let a
+	// scroll's sideways drift throw the bubble under the finger right and back).
+	const double kSwipeSlop = 12, kSwipeReply = 60, kSwipeMost = 90, kSwipeBack = 0.3;
 	// The bubble a finger swipes, for the window's "finger up"; UI thread only.
 	Platform::WeakReference s_swiping;
 	bool s_fingerHooked = false;
 
-	// A tap that shows a bubble's time: let go within this much and this soon.
-	const double kTapSlop = 9.6;
-	const ULONGLONG kTapMs = 400;
 }
 
 void MessageBubble::Register()
@@ -78,7 +76,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0), _pressTick(0), _swipeRun(0)
+	: _avatarGeneration(0), _signLeft(0), _swipeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -99,15 +97,14 @@ void MessageBubble::OnApplyTemplate()
 	_root = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Root"));
 	_bubble = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Bubble"));
 	_day = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Day"));
-	_bubble->PointerPressed += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnPressed);
 	_shift = dynamic_cast<TranslateTransform^>(GetTemplateChild(L"PART_Shift"));
-	_sign = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Sign"));
+	_sign = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Sign"));
+	_signShift = dynamic_cast<TranslateTransform^>(GetTemplateChild(L"PART_SignShift"));
 	_bubble->ManipulationStarted += ref new Windows::UI::Xaml::Input::ManipulationStartedEventHandler(this, &MessageBubble::OnSwipeStarted);
 	_bubble->ManipulationDelta += ref new Windows::UI::Xaml::Input::ManipulationDeltaEventHandler(this, &MessageBubble::OnSwipeDelta);
 	_bubble->ManipulationCompleted += ref new Windows::UI::Xaml::Input::ManipulationCompletedEventHandler(this, &MessageBubble::OnSwipeCompleted);
 	_bubble->PointerCaptureLost += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
 	_bubble->PointerCanceled += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnSwipeLost);
-	_bubble->PointerReleased += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnReleased);
 	_tail = dynamic_cast<Polygon^>(GetTemplateChild(L"PART_Tail"));
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
 	_background = dynamic_cast<Rectangle^>(GetTemplateChild(L"PART_Background"));
@@ -293,9 +290,13 @@ void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::Man
 			Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^>(
 			[](Windows::UI::Core::CoreWindow^, Windows::UI::Core::PointerEventArgs^) { MessageBubble::OnFingerUp(); });
 	}
-	// The sign at the bubble's left edge, where the bubble uncovers it.
-	const double left = _bubble->TransformToVisual(_root)->TransformPoint(Windows::Foundation::Point(0, 0)).X - _shift->X;
-	safe_cast<FrameworkElement^>(_sign)->Margin = Thickness((std::max)(0.0, left), 0, 0, 0);
+	// The sign at the bubble's left edge, level with its middle, where the
+	// bubble uncovers it - by its transform: a margin was a layout pass as the
+	// swipe began, and the row's middle is not the bubble's (its gap, its tail).
+	const Windows::Foundation::Point at = _background->TransformToVisual(_root)->TransformPoint(Windows::Foundation::Point(0, 0));
+	_signLeft = at.X - _shift->X;
+	_signShift->X = _signLeft;
+	_signShift->Y = at.Y + (_background->ActualHeight - _sign->ActualHeight) / 2;
 }
 
 void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e)
@@ -306,9 +307,11 @@ void MessageBubble::OnSwipeDelta(Object^ sender, Windows::UI::Xaml::Input::Manip
 		_swipeBoard->Stop();  // caught on its way back: the finger has it again
 		_swipeBoard = nullptr;
 	}
-	const double moved = e->Cumulative.Translation.X;
-	const double x = moved < kSwipeSlop ? 0 : (moved > kSwipeMost ? kSwipeMost : moved);
+	const double moved = e->Cumulative.Translation.X - kSwipeSlop;
+	const double x = moved < 0 ? 0 : (moved > kSwipeMost ? kSwipeMost : moved);
 	_shift->X = x;
+	// In the middle of the room the bubble left, once that is wider than the sign.
+	_signShift->X = _signLeft + (std::max)(0.0, (x - _sign->ActualWidth) / 2);
 	_sign->Opacity = x >= kSwipeReply ? 1 : x / kSwipeReply;
 }
 
@@ -388,26 +391,6 @@ void MessageBubble::SwipeReset()
 	}
 }
 
-void MessageBubble::OnPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
-{
-	(void) sender;
-	_pressAt = e->GetCurrentPoint(this)->Position;
-	_pressTick = GetTickCount64();
-}
-
-void MessageBubble::OnReleased(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
-{
-	(void) sender;
-	const Windows::Foundation::Point at = e->GetCurrentPoint(this)->Position;
-	const bool tap = _pressTick != 0 && GetTickCount64() - _pressTick < kTapMs && std::abs(at.X - _pressAt.X) < kTapSlop
-		&& std::abs(at.Y - _pressAt.Y) < kTapSlop;
-	_pressTick = 0;
-	if (tap && _item != nullptr && !BubblesSelecting())
-	{
-		_item->ToggleTime();
-	}
-}
-
 void MessageBubble::Show()
 {
 	MessageItem^ item = _item;
@@ -444,6 +427,8 @@ void MessageBubble::Show()
 		| Windows::UI::Xaml::Input::ManipulationModes::TranslateRailsX | Windows::UI::Xaml::Input::ManipulationModes::System
 		: Windows::UI::Xaml::Input::ManipulationModes::System;
 	const bool bare = kind == MessageKind::LargeEmoji || kind == MessageKind::Sticker;  // no bubble around it
+	const bool album = item->AlbumRole() == sup::data::AlbumRole::Head;
+	const bool onPicture = album || kind == MessageKind::Image || kind == MessageKind::Video;
 
 	// MessageBubbleContainer.Render: incoming in columns 1-2, ours in 2-3.
 	Grid::SetColumn(_bubble, layout.outgoing ? 2 : 1);
@@ -461,8 +446,10 @@ void MessageBubble::Show()
 	_background->Fill = bare ? nullptr : fill;
 
 	// UpdateTail: incoming above at the left, ours below at the right, turned.
-	_tail->Visibility = Shown(layout.tail && !bare);
-	if (layout.tail && !bare)
+	// A picture's tile has none (modern Metro: a flap under a photo).
+	const bool tailed = layout.tail && !bare && !onPicture;
+	_tail->Visibility = Shown(tailed);
+	if (tailed)
 	{
 		_tail->Fill = fill;
 		Grid::SetRow(_tail, layout.tailBelow ? 3 : 0);
@@ -491,7 +478,6 @@ void MessageBubble::Show()
 	// §2: 6 x 0.8); a document's bottom is its info line, level with the footer.
 	const double top = header ? 4.8 : layout.contentTop;  // 4.8 under the author's line (SupRT)
 	const bool audio = kind == MessageKind::Audio || kind == MessageKind::Voice;
-	const bool album = item->AlbumRole() == sup::data::AlbumRole::Head;
 	// Tiles and bands have no padding (M3): photos, videos, albums, documents,
 	// contacts, places - an author's line keeps its own above them.
 	const bool tile = album || kind == MessageKind::Image || kind == MessageKind::Video || kind == MessageKind::Document
@@ -503,13 +489,11 @@ void MessageBubble::Show()
 	ShowQuote(item);
 
 	// The footer as filled for a text (its room is measured so); a photo's may
-	// then go onto the picture. Only a run's last bubble has one (or a tapped one).
-	const bool timed = item->ShowsTime;
-	const bool onPicture = album || kind == MessageKind::Image || kind == MessageKind::Video;
-	_footer->Visibility = Shown(timed);
+	// then go onto the picture. Every bubble has one (Data/bubblelayout.h).
+	_footer->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	_footer->Show(item, onPicture);
-	const Windows::Foundation::Size room = timed ? Windows::Foundation::Size(static_cast<float>(_footer->Width() + kFooterGap),
-		_footer->DesiredSize.Height) : Windows::Foundation::Size(0, 0);  // Width() measured it
+	const Windows::Foundation::Size room(static_cast<float>(_footer->Width() + kFooterGap),
+		_footer->DesiredSize.Height);  // Width() measured it
 
 	// FooterMargin per view model: the bubble's (its padding, 11.2 / 8), a
 	// picture's, a contact's or a place's 15 x 0.8, audio's 9, theirs voice past its picture.
@@ -521,7 +505,7 @@ void MessageBubble::Show()
 			_album = ref new AlbumMessageView();
 			Grid::SetRow(_album, 1);
 		}
-		safe_cast<AlbumMessageView^>(Swap(_album))->Show(item, timed);
+		safe_cast<AlbumMessageView^>(Swap(_album))->Show(item, true);
 		_footer->Margin = Thickness(0, 0, 9.6, 6.4);
 		_reactions->Visibility = Shown(!item->Reactions->IsEmpty());
 		_reactions->Text = item->Reactions;
@@ -576,6 +560,7 @@ void MessageBubble::Show()
 		break;
 	default:
 		safe_cast<TextMessageView^>(view)->Show(item, room, header);
+		footerMargin = Thickness(0, 0, 11.2, 11.2);  // the text's line stands 3.2 up (TextMessageView::Fill)
 		break;
 	}
 	_footer->Margin = footerMargin;

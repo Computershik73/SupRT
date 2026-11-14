@@ -7,6 +7,7 @@
 #include "App.xaml.h"
 #include "Controls\BarRoom.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Controls\Motion.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\LocationPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
@@ -46,6 +47,9 @@ namespace
 	const int64_t kTypingTicks = 250000000;  // 25 s without news: no longer typing
 	const int64_t kFadeTicks = 2000000;      // 200 ms out, 200 ms in
 	const int64_t kSearchDelayTicks = 3000000;  // the chat's search: 300 ms after the last key
+	const double kMove = 0.25;               // s: "down" and the search field, in and out
+	const double kDownWay = 80;              // "down" and its count, from under the input line
+	const wchar_t kMoveY[] = L"(UIElement.RenderTransform).(TranslateTransform.Y)";
 
 	String^ Str(const std::string &utf8)
 	{
@@ -143,7 +147,8 @@ void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowP
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _activity(false), _groupOnline(0),
+	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0),
+	  _downShown(false), _activity(false), _groupOnline(0),
 	  _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
 {
@@ -195,7 +200,7 @@ ChatPage::ChatPage()
 		if (self != nullptr && !self->_readOnly && !self->_selecting)
 		{
 			self->Input->SetReply(item, self->AuthorOf(item));
-			self->SetAttach(false);
+			self->SetAttach(false, false);
 			self->Input->FocusText();
 		}
 	};
@@ -270,7 +275,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	auto draft = _drafts.find(std::wstring(_jid->Data()));
 	Input->SetText(draft != _drafts.end() ? ref new String(draft->second.c_str()) : ref new String(L""));
 	Input->SetReply(nullptr, nullptr);
-	SetAttach(false);
+	SetAttach(false, false);
 	// The row's title and count at once; the header follows from sup.db.
 	ChatItem^ row = AppHost::Current().Chats().Find(_jid);
 	ChatTitle->Text = row != nullptr ? row->Title : ContactTitle(_jid);
@@ -415,6 +420,30 @@ void ChatPage::Attach()
 		{
 			args->EnsuredFocusedElementInView = true;
 			self->OnKeyboard(false, Rect());
+			// The keyboard's own Back, and nothing looked for: the search goes with it.
+			if (self->_searching && self->SearchBox->Text->IsEmpty())
+			{
+				self->SetSearching(false);
+			}
+		}
+	});
+	// The bar opened by its dots grows over the page's bottom: the page ends on it.
+	auto bar = safe_cast<CommandBar^>(BottomAppBar);
+	auto fit = ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->FitBottom();
+		}
+	});
+	_barOpenedToken = bar->Opened += fit;
+	_barClosedToken = bar->Closed += fit;
+	_boundsToken = ApplicationView::GetForCurrentView()->VisibleBoundsChanged +=
+		ref new TypedEventHandler<ApplicationView^, Object^>([weak](ApplicationView^, Object^)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->FitBottom();
 		}
 	});
 	ShowHeader();
@@ -438,6 +467,10 @@ void ChatPage::Detach()
 	auto pane = Windows::UI::ViewManagement::InputPane::GetForCurrentView();
 	pane->Showing -= _showingToken;
 	pane->Hiding -= _hidingToken;
+	auto bar = safe_cast<CommandBar^>(BottomAppBar);
+	bar->Opened -= _barOpenedToken;
+	bar->Closed -= _barClosedToken;
+	ApplicationView::GetForCurrentView()->VisibleBoundsChanged -= _boundsToken;
 	OnKeyboard(false, Rect());
 	_modelSubscription = _presenceSubscription = _languageSubscription = 0;
 	SetSelecting(false);
@@ -653,7 +686,7 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 			if (ChatPage^ self = weak.Resolve<ChatPage>())
 			{
 				self->Input->SetReply(item, self->AuthorOf(item));
-				self->SetAttach(false);
+				self->SetAttach(false, false);
 				self->Input->FocusText();
 			}
 		});
@@ -830,7 +863,7 @@ void ChatPage::ShowBar()
 		}
 		if (self->Input->AttachShown())
 		{
-			self->SetAttach(false);  // the keyboard button: the keyboard back
+			self->SetAttach(false, false);  // the keyboard button: the keyboard back
 			self->Input->FocusText();
 		}
 		else
@@ -849,7 +882,7 @@ void ChatPage::ShowBar()
 		}
 		if (self->_emojiShown)
 		{
-			self->SetEmoji(false);
+			self->SetEmoji(false, false);
 			self->Input->FocusText();  // the keyboard button: the keyboard back
 		}
 		else
@@ -1024,13 +1057,48 @@ void ChatPage::SetSearching(bool on)
 		return;
 	}
 	_searching = on;
-	SearchBar->Visibility = on ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	// The field drops over the title and goes back up; the end values are the
+	// local ones, the board holds the start (spec M §8.3).
+	if (_searchBoard != nullptr)
+	{
+		_searchBoard->Stop();
+	}
+	const double way = TopBanner->ActualHeight;
+	_searchBoard = ref new Storyboard();
+	if (on)
+	{
+		SearchBar->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Controls::Motion::AddSlide(_searchBoard, SearchBody, ref new String(kMoveY), -way, 0, 0, kMove);
+	}
+	else
+	{
+		Controls::Motion::AddSlideAway(_searchBoard, SearchBody, ref new String(kMoveY), 0, -way, 0, kMove);
+	}
+	{
+		WeakReference weakPage(this);
+		Storyboard^ board = _searchBoard;
+		board->Completed += ref new EventHandler<Object^>([weakPage, board, on](Object^, Object^)
+		{
+			ChatPage^ self = weakPage.Resolve<ChatPage>();
+			if (self == nullptr || self->_searchBoard != board)
+			{
+				return;  // another one took over
+			}
+			board->Stop();
+			self->_searchBoard = nullptr;
+			if (!on)
+			{
+				self->SearchBar->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			}
+		});
+		board->Begin();
+	}
 	_found.clear();
 	_foundAt = 0;
 	sup::data::cancelJob(_searchJob);
 	if (on)
 	{
-		SetAttach(false);
+		SetAttach(false, false);
 		SearchBox->Text = L"";
 		SearchCount->Text = L"";
 		SearchBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
@@ -1040,6 +1108,12 @@ void ChatPage::SetSearching(bool on)
 		_searchDelay->Stop();
 	}
 	ShowBar();
+}
+
+void ChatPage::OnSearchSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	SearchClip->Rect = Rect(0, 0, e->NewSize.Width, e->NewSize.Height);
 }
 
 void ChatPage::OnSearchChanged(Object^ sender, TextChangedEventArgs^ e)
@@ -1160,11 +1234,48 @@ void ChatPage::OnDown(Object^ sender, RoutedEventArgs^ e)
 
 void ChatPage::ShowDown()
 {
-	DownPanel->Visibility = Messages->IsFar() || Messages->NewBelow() > 0 ? Windows::UI::Xaml::Visibility::Visible
-		: Windows::UI::Xaml::Visibility::Collapsed;
 	const int count = Messages->NewBelow();
 	DownCount->Visibility = count > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	DownCount->Text = count.ToString();
+	const bool shown = Messages->IsFar() || count > 0;
+	if (shown == _downShown)
+	{
+		return;
+	}
+	_downShown = shown;
+	// Up from under the input line, and back under it (the end values local,
+	// the board holding the start: spec M §8.3).
+	if (_downBoard != nullptr)
+	{
+		_downBoard->Stop();
+	}
+	_downBoard = ref new Storyboard();
+	if (shown)
+	{
+		DownPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Controls::Motion::AddSlide(_downBoard, DownPanel, ref new String(kMoveY), kDownWay, 0, 0, kMove);
+	}
+	else
+	{
+		Controls::Motion::AddSlideAway(_downBoard, DownPanel, ref new String(kMoveY), 0, kDownWay, 0, kMove);
+	}
+	WeakReference weak(this);
+	Storyboard^ board = _downBoard;
+	board->Completed += ref new EventHandler<Object^>([weak, board, shown](Object^, Object^)
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self == nullptr || self->_downBoard != board)
+		{
+			return;  // another one took over
+		}
+		board->Stop();
+		self->_downBoard = nullptr;
+		if (!shown)
+		{
+			self->DownPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		}
+	});
+	board->Begin();
 }
 
 void ChatPage::OnVideoCall(Object^ sender, RoutedEventArgs^ e)
@@ -1350,11 +1461,11 @@ void ChatPage::Send()
 	Messages->ScrollToBottom();
 }
 
-void ChatPage::SetAttach(bool on)
+void ChatPage::SetAttach(bool on, bool slide)
 {
 	if (_emojiShown)
 	{
-		SetEmoji(false);
+		SetEmoji(false, on || slide);  // on: the room stays for this panel (ChatInputPanel::ShowAttach)
 		if (!on)
 		{
 			return;
@@ -1377,7 +1488,7 @@ void ChatPage::SetAttach(bool on)
 			{
 				if (ChatPage^ self = weak.Resolve<ChatPage>())
 				{
-					self->SetAttach(false);
+					self->SetAttach(false, false);
 					if (kind == PickerContinuation::Contact)
 					{
 						CardSharing::ShareContact(self->_jid);
@@ -1395,16 +1506,20 @@ void ChatPage::SetAttach(bool on)
 			Input->AttachPanelHost()->Children->Append(_attachPanel);
 		}
 		_attachPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		if (_emojiPanel != nullptr)
+		{
+			_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // it kept the room until now
+		}
 		// Never less than its two rows of tiles: 0.4 of a WVGA page cut the second.
 		_attachPanel->Measure(Size(static_cast<float>(ActualWidth), (std::numeric_limits<float>::infinity)()));
 		Input->ShowAttach((std::max)(_keyboard > 0 ? _keyboard : ActualHeight * 0.4,
-			static_cast<double>(_attachPanel->DesiredSize.Height)));
+			static_cast<double>(_attachPanel->DesiredSize.Height)), slide && _keyboardRoom == 0);
 		_attachPanel->Open();
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
 	else
 	{
-		Input->ShowAttach(0);
+		Input->ShowAttach(0, slide && _keyboardRoom == 0);
 	}
 	if (_attach != nullptr)
 	{
@@ -1416,7 +1531,7 @@ void ChatPage::SetAttach(bool on)
 
 // WhatsApp 2.16's emoji keyboard in the attach panel's room: the same height,
 // the phone's keyboard gone; its bar button shows the keyboard meanwhile.
-void ChatPage::SetEmoji(bool on)
+void ChatPage::SetEmoji(bool on, bool slide)
 {
 	if (on == _emojiShown)
 	{
@@ -1426,7 +1541,7 @@ void ChatPage::SetEmoji(bool on)
 	{
 		if (Input->AttachShown())
 		{
-			SetAttach(false);
+			SetAttach(false);  // sliding: the room stays for this panel
 		}
 		if (_emojiPanel == nullptr)
 		{
@@ -1472,14 +1587,15 @@ void ChatPage::SetEmoji(bool on)
 		}
 		_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		_emojiShown = true;
-		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4);
+		Input->ShowAttach(_keyboard > 0 ? _keyboard : ActualHeight * 0.4, slide && _keyboardRoom == 0);
 		Focus(Windows::UI::Xaml::FocusState::Programmatic);
 	}
 	else
 	{
+		// The panel stays in the room while it slides out (gone at once, it left
+		// a bare rectangle to go); the next panel to take the room hides it.
 		_emojiShown = false;
-		_emojiPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		Input->ShowAttach(0);
+		Input->ShowAttach(0, slide && _keyboardRoom == 0);
 	}
 	if (_emoji != nullptr)
 	{
@@ -1496,12 +1612,31 @@ void ChatPage::OnKeyboard(bool shown, Rect occluded)
 	// window's bottom but above the app bar and the navigation bar (taking the
 	// height off the bottom left the box under it by a bar), and the page ends
 	// above those already (Controls/BarRoom).
+	const Rect window = Window::Current->Bounds;
+	_keyboardRoom = shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - Controls::BarRoom::Of(this)) : 0;
 	if (shown)
 	{
 		_keyboard = occluded.Height;
-		SetAttach(false);
+		SetAttach(false);  // no slide: the keyboard has its room (_keyboardRoom)
 	}
-	const Rect window = Window::Current->Bounds;
-	LayoutRoot->Margin = Thickness(0, 0, 0,
-		shown ? (std::max)(0.0, window.Y + window.Height - occluded.Y - Controls::BarRoom::Of(this)) : 0);
+	FitBottom();
+}
+
+void ChatPage::FitBottom()
+{
+	// The app bar opened by its dots takes more of the window's bottom than the
+	// room the page keeps for it closed (Controls/BarRoom): the visible bounds
+	// say how much. The input line lay under it.
+	double bar = 0;
+	auto commands = dynamic_cast<CommandBar^>(BottomAppBar);
+	if (commands != nullptr && commands->IsOpen)
+	{
+		const Rect window = Window::Current->Bounds, visible = ApplicationView::GetForCurrentView()->VisibleBounds;
+		bar = (std::max)(0.0, (window.Y + window.Height) - (visible.Y + visible.Height) - Controls::BarRoom::Of(this));
+	}
+	const double room = (std::max)(_keyboardRoom, bar);
+	if (LayoutRoot->Margin.Bottom != room)
+	{
+		LayoutRoot->Margin = Thickness(0, 0, 0, room);
+	}
 }

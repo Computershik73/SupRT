@@ -61,14 +61,14 @@ void AttachPanel::OnTile(Object^ sender, RoutedEventArgs^ e)
 Windows::Foundation::Size AttachPanel::MeasureOverride(Windows::Foundation::Size available)
 {
 	// Three across: the grid's 19.2 + 11.2 and each tile's 8 off the width
-	// (19.2 at both sides), 1.25 times as wide as high (the artifact's ".att div").
+	// (19.2 at both sides), square.
 	const double width = available.Width < 10000 ? available.Width : Window::Current->Bounds.Width;
 	const double side = floor((width - 30.4) / 3 - 8);
 	Windows::UI::Xaml::Controls::Button^ tiles[] = { Camera, Album, Document, ContactTile, AudioTile, LocationTile };
 	for (int i = 0; i < 6; ++i)
 	{
 		tiles[i]->Width = side;
-		tiles[i]->Height = floor(side / 1.25);
+		tiles[i]->Height = side;
 	}
 	return Windows::UI::Xaml::Controls::UserControl::MeasureOverride(available);
 }

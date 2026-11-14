@@ -40,7 +40,9 @@ void TextMessageView::Fill()
 	{
 		return;
 	}
-	_text->Margin = Thickness(0, _underAuthor ? -1.6 : 3.2, 0, 0);
+	// The glyphs' middle on the bubble's: a line's box has more room over the
+	// letters than under them, so the text stands 3.2 up from the padding's middle.
+	_text->Margin = Thickness(0, -1.6, 0, 3.2);
 	_text->Foreground = SideText(_item);
 	_text->Blocks->Clear();
 	_text->Blocks->Append(RichParagraph(_item->Rich(), _footer, _text->FontSize));

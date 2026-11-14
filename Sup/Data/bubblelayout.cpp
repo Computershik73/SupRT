@@ -26,14 +26,14 @@ std::string runKey(const MessageRow &r, bool group)
 
 } // namespace
 
-std::vector<Grouped> groupPositions(const std::vector<MessageRow> &rows, bool group)
+std::vector<Grouped> groupPositions(const std::vector<MessageRow> &rows, bool group, const std::vector<bool> *breaks)
 {
     std::vector<Grouped> g(rows.size(), Grouped::None);
     std::string last;
     for (size_t i = 0; i < rows.size(); ++i)
     {
         const std::string key = runKey(rows[i], group);
-        if (i > 0 && !key.empty() && key == last)
+        if (i > 0 && !key.empty() && key == last && !(breaks && i < breaks->size() && (*breaks)[i]))
         {
             if (g[i - 1] == Grouped::None)
                 g[i - 1] = Grouped::Top;
@@ -69,11 +69,6 @@ BubbleLayout bubbleLayout(const MessageRow &r, Grouped g, bool group)
     l.header = group && !r.fromMe && (g == Grouped::None || g == Grouped::Top);
     l.contentTop = l.header ? 0 : 8;
     return l;
-}
-
-bool showsTime(Grouped g)
-{
-    return g == Grouped::None || g == Grouped::Bottom;
 }
 
 std::vector<bool> dayStarts(const std::vector<MessageRow> &rows, int64_t utcOffsetMs)

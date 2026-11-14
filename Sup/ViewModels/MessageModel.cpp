@@ -408,8 +408,8 @@ void MessageModel::ApplyLatest(const MessagesResult &r)
 	std::vector<WindowOp> ops;
 	_window.applyLatest(r, &ops);
 	_group = r.kind == ChatKind::Group;
-	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
 	std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group, &days);
 	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
 	foldAlbumPlaces(roles, &grouped, &days);
 	_byWindow.clear();
@@ -573,8 +573,8 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 		}
 	}
 	// Fill what is new or changed, regroup the rest (a neighbour came or went).
-	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
 	std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
+	std::vector<Grouped> grouped = groupPositions(_window.rows(), _group, &days);
 	const std::vector<AlbumRole> roles = albumRoles(_window.rows(), 4);
 	foldAlbumPlaces(roles, &grouped, &days);
 	for (size_t i = 0; i < _byWindow.size() && i < _window.rows().size(); ++i)

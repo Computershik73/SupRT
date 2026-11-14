@@ -12,7 +12,14 @@
          one object shared by every container. No container transitions: the
          theme's add/delete slide runs the wrong way under the flip. The
          footer - the list's far end, the screen's top - turns while older
-         messages load. -->
+         messages load.
+         Over its top the day being read stays, as a group's title does in the
+         phone's lists (DayBand; MessageListView::ShowDay moves it): the list's
+         own sticky group titles would stand at its head, the screen's bottom,
+         under the flip. The band is the page's colour, the title as a bubble's
+         PART_Day (Themes/Messages.xaml); hidden by Opacity, so it keeps its
+         height. -->
+    <Grid>
     <ListView x:Name="List" SelectionMode="None" RenderTransformOrigin="0.5,0.5"
               IsItemClickEnabled="False">
         <ListView.RenderTransform>
@@ -52,7 +59,17 @@
             </TextBlock>
         </ListView.Header>
         <ListView.Footer>
-            <ProgressBar x:Name="Loading" IsIndeterminate="True" Visibility="Collapsed" Margin="0,9.6"/>
+            <ProgressBar x:Name="Loading" Visibility="Collapsed" Margin="0,9.6"/>
         </ListView.Footer>
     </ListView>
+    <Border x:Name="DayBand" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}"
+            IsHitTestVisible="False" Opacity="0">
+        <Border.RenderTransform>
+            <TranslateTransform x:Name="DayShift"/>
+        </Border.RenderTransform>
+        <TextBlock x:Name="DayText" Margin="19.2,9.6,19.2,6.4" FontFamily="{StaticResource WaDisplayFontFamily}"
+                   FontSize="25.6" Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis"/>
+    </Border>
+    </Grid>
 </UserControl>

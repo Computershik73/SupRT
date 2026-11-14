@@ -471,14 +471,22 @@
 
     <!-- EmojiTextBox in ChatInputPanel (no accent highlight): the box (its
          border 3 -> 2.4 in the box's colour, code's). Modern Metro: no tail (the
-         artifact's ".fld" is a plain rectangle). -->
+         artifact's ".fld" is a plain rectangle). Under the text, while there is
+         none, WhatsApp's "Type a message" (TextInputTooltip) where the text
+         would begin, black at .6: the TextBox's own template has no
+         placeholder part, so it is the box's. -->
     <Style TargetType="c:WaInputBox">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:WaInputBox">
                     <Grid>
                         <Border x:Name="PART_Box" Padding="2.4">
-                            <TextBox x:Name="PART_Text" Style="{StaticResource WaInputTextBoxStyle}" InputScope="Chat"/>
+                            <Grid>
+                                <TextBlock x:Name="PART_Hint" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                                           Foreground="#99000000" Margin="8.8,5.6,8.8,0" VerticalAlignment="Top"
+                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                                <TextBox x:Name="PART_Text" Style="{StaticResource WaInputTextBoxStyle}" InputScope="Chat"/>
+                            </Grid>
                         </Border>
                     </Grid>
                 </ControlTemplate>

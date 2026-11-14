@@ -124,8 +124,8 @@ people tab (`Views/PeopleList`: WhatsApp's people, then the address book's witho
 `Data/phonematch` `onWhatsApp`), the statuses as tiles (`Views/StatusGrid`; `StatusPage` is gone).
 M3 (plan `2026-11-14-modern-metro-m3.md`), built and waiting for the phone: the chat from the
 artifact's CSS x1.6 - a one-line title with call and video (`WaCircleButtonStyle`), bubbles by side
-(`WaIncomingBrush`), the time on a run's last bubble and by a tap, the day's title over its first
-message and 4+ album photos as a mosaic (`Data/bubblelayout` `dayStarts`, `albumRoles`;
+(`WaIncomingBrush`), the day's title over its first
+message and pinned over the list's top while that day is read (`MessageListView::ShowDay`; a day ends a run) and 4+ album photos as a mosaic (`Data/bubblelayout` `dayStarts`, `albumRoles`;
 `Controls/Messages/AlbumMessageView`), photos as tiles and bands for documents, contacts, places,
 the input line as a layer (`WaLayer1UpStyle`), attach tiles as a board (`Motion::AddBoardIn`),
 reply by swiping a bubble (`MessageBubble::Swiped`, probe D3) with the quote line growing (D4),

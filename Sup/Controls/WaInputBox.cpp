@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Controls\WaInputBox.h"
 #include "Data\emoji.h"
+#include "Services\AppHost.h"
 
 #include <algorithm>
 
@@ -27,6 +28,7 @@ void WaInputBox::OnApplyTemplate()
 	Control::OnApplyTemplate();
 	_text = dynamic_cast<TextBox^>(GetTemplateChild(L"PART_Text"));
 	_box = dynamic_cast<Border^>(GetTemplateChild(L"PART_Box"));
+	_hint = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Hint"));
 	if (_text == nullptr)
 	{
 		return;
@@ -36,9 +38,13 @@ void WaInputBox::OnApplyTemplate()
 	_text->TextChanged += ref new TextChangedEventHandler([weak](Object^, TextChangedEventArgs^)
 	{
 		WaInputBox^ self = weak.Resolve<WaInputBox>();
-		if (self != nullptr && self->TextChanged)
+		if (self != nullptr)
 		{
-			self->TextChanged();
+			self->ShowHint();
+			if (self->TextChanged)
+			{
+				self->TextChanged();
+			}
 		}
 	});
 	_text->GotFocus += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -126,4 +132,12 @@ void WaInputBox::ShowFocus(bool focused)
 	// EmojiTextBoxViewModel.TextBoxBrush: white with the focus; without it the
 	// artifact's white at .85 (2.16's light grey).
 	_box->Background = ref new SolidColorBrush(focused ? Colors::White : Windows::UI::ColorHelper::FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+	ShowHint();
+}
+
+void WaInputBox::ShowHint()
+{
+	// Read again at every focus change: the language may have been switched since.
+	_hint->Text = Sup::Services::AppHost::Current().Localizer().Get(L"TextInputTooltip");
+	_hint->Visibility = _text->Text->IsEmpty() ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 }

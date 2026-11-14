@@ -35,12 +35,18 @@
 // the app leaves, and the file is sent when it comes back to App::OnActivated).
 // The page shrinks above the keyboard itself (InputPane.Showing,
 // EnsuredFocusedElementInView) and remembers its height for the panel - 0.4
-// of the page before the keyboard was ever seen. Send: SendText with the
+// of the page before the keyboard was ever seen. The panels come up from
+// under the page's bottom and Back sends them back there
+// (ChatInputPanel::ShowAttach); where the keyboard takes or leaves their room
+// they change places with it at once. The app bar opened by its dots lifts
+// the page as the keyboard does (FitBottom: the input line stays on the bar,
+// which lay over it). Send: SendText with the
 // reply's message, the box emptied, the list to its newest. The box's text
 // is kept per chat in memory while the app lives (no drafts in sup.db).
 // The chat's own search (the bar's fourth button, modern Metro §6.3): a field
-// in the title's place, the bar older / newer through what it found; Back ends
-// it. A found message, a quote's tap and ShowMessage bring the message into
+// in the title's place (dropping over it), the bar older / newer through what
+// it found; Back ends it, and so does the keyboard going while the field is
+// empty (its own Back took the keyboard only, and a second one was needed). A found message, a quote's tap and ShowMessage bring the message into
 // the list in one read (MessageModel::RevealOlder) and light it.
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
@@ -113,8 +119,12 @@ namespace Sup
 			void OpenChat(Platform::String^ jid);
 			void Send();
 			void UpdateSend();
-			void SetAttach(bool on);  // off closes the emoji keyboard too
-			void SetEmoji(bool on);
+			// slide: the panel comes or goes in sight (ChatInputPanel::ShowAttach);
+			// not where the keyboard follows it.
+			void SetAttach(bool on, bool slide = true);  // off closes the emoji keyboard too
+			void SetEmoji(bool on, bool slide = true);
+			void FitBottom();  // the page ends over the keyboard, or over the open app bar
+			void OnSearchSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
 			void RevealWanted();  // the message ShowMessage asked for, once the latest are in
 			void SetSearching(bool on);
@@ -135,6 +145,13 @@ namespace Sup
 			bool _selecting;
 			bool _readOnly;
 			double _keyboard;                // the keyboard's last height; 0: not seen yet
+			double _keyboardRoom;            // the page's bottom room for it now; 0: it is down
+			bool _downShown;                 // the "down" button is up (or coming)
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _downBoard;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _searchBoard;
+			Windows::Foundation::EventRegistrationToken _barOpenedToken;
+			Windows::Foundation::EventRegistrationToken _barClosedToken;
+			Windows::Foundation::EventRegistrationToken _boundsToken;
 			std::map<std::wstring, std::wstring> _drafts;  // jid -> the box's text
 			Windows::UI::Xaml::Controls::AppBarButton^ _send;
 			Windows::UI::Xaml::Controls::AppBarButton^ _attach;

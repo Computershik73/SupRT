@@ -6,7 +6,8 @@
 // (EmojiTextBoxViewModel: on the dark theme without AccentHighlight the
 // border takes the box's colour, so border and box are one), no tail (2.16's
 // OuterPolygon is gone with modern Metro), the text black, wrapped, growing
-// up to the panel's MaxHeight and scrolling then.
+// up to the panel's MaxHeight and scrolling then; while empty, "Type a
+// message" in its place (the box's own part: the TextBox's template has none).
 //
 // The TextBox inside has a template of its own (Themes/WhatsApp.xaml): the
 // phone's paints its own white focus state and border over WhatsApp's. It
@@ -47,9 +48,11 @@ namespace Sup
 
 		private:
 			void ShowFocus(bool focused);
+			void ShowHint();  // the words while there is no text
 
 			Windows::UI::Xaml::Controls::TextBox^ _text;
 			Windows::UI::Xaml::Controls::Border^ _box;
+			Windows::UI::Xaml::Controls::TextBlock^ _hint;
 			Platform::String^ _pending;  // text set before the template came
 		};
 	}
