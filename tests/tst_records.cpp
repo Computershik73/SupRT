@@ -484,6 +484,35 @@ TEST(Records, chatDeleteAndWipe)
     ASSERT_EQ(f.one("SELECT value FROM meta WHERE key = 'epoch'"), int64_t(1));
 }
 
+// ChatAction Clear (protocol 20): the messages go with all they carry, the
+// chat stays listed (WhatsApp keeps a cleared chat), read, and stamped.
+TEST(Records, clearChatKeepsTheChat)
+{
+    Fixture f;
+    store::Batch b;
+    b.messages = {msg(A, "1", 1), msg(A, "2", 2), msg(B, "3", 3), msg(B, "4", 4)};
+    b.messages[0].media = store::MediaRec{"image/jpeg", 100, 640, 480, 0};
+    b.messages[2].media = store::MediaRec{"image/jpeg", 100, 640, 480, 0};
+    b.reactions = {{A, "2", B, "x", 5}, {B, "4", A, "x", 5}};
+    store::ChatRec unread;
+    unread.jid = A;
+    unread.unread = 2;
+    b.chats = {unread};
+    f.apply(b);
+    const int64_t before = f.one(("SELECT seq FROM chats WHERE jid = '" + std::string(A) + "'").c_str());
+
+    f.tx([](store::Txn &t) { store::clearChat(t, A); });
+
+    EXPECT_EQ(f.one(("SELECT count(*) FROM messages m JOIN chats c ON c.id = m.chat WHERE c.jid = '" + std::string(A) + "'").c_str()), int64_t(0));
+    EXPECT_EQ(f.one("SELECT count(*) FROM messages"), int64_t(2));
+    EXPECT_EQ(f.one("SELECT count(*) FROM media"), int64_t(1));
+    EXPECT_EQ(f.one("SELECT count(*) FROM reactions"), int64_t(1));
+    EXPECT_EQ(f.one("SELECT count(*) FROM message_raw"), int64_t(2));
+    EXPECT_EQ(f.one("SELECT count(*) FROM chats"), int64_t(2));
+    EXPECT_EQ(f.one(("SELECT unread FROM chats WHERE jid = '" + std::string(A) + "'").c_str()), int64_t(0));
+    EXPECT_GT(f.one(("SELECT seq FROM chats WHERE jid = '" + std::string(A) + "'").c_str()), before);
+}
+
 
 namespace {
 

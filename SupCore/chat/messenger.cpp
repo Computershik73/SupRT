@@ -746,6 +746,24 @@ std::optional<Target> targetOf(db::Db &db, int64_t msgId)
     }
     return t;
 }
+
+// The chat's newest message as app state's message ranges name it
+// (archive, read marks, clear, delete); none for a chat without messages.
+std::vector<wa::utils::LastMessage> lastOf(db::Db &db, const std::string &jid)
+{
+    db::Stmt s = db.prepare("SELECT m.id FROM messages m JOIN chats c ON c.id = m.chat WHERE c.jid = ?1"
+                            " ORDER BY m.ts DESC, m.id DESC LIMIT 1");
+    s.bind(1, jid);
+    std::vector<wa::utils::LastMessage> out;
+    if (!s.step()) return out;
+    if (std::optional<Target> t = targetOf(db, s.i64(0))) {
+        wa::utils::LastMessage last;
+        last.key = t->key;
+        last.messageTimestamp = t->ts / 1000;
+        out.push_back(last);
+    }
+    return out;
+}
 } // namespace
 
 void Messenger::editMessage(int64_t msgId, const std::string &text)
@@ -1388,6 +1406,45 @@ void Messenger::setForeground(bool on)
         } catch (const std::exception &e) {
             SUP_WARN("wa") << "presence:" << e.what();
         }
+    });
+}
+
+void Messenger::chatAction(const std::string &jid, uint8_t action, int64_t value, GroupDone done)
+{
+    bulk_.post([this, jid, action, value, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        using A = wire::ChatAction;
+        wa::utils::ChatModification mod;
+        store::Batch b;
+        store::ChatRec c;
+        c.jid = jid;
+        bool clear = false;
+        switch (action) {
+        case A::Pin:
+        case A::Unpin: mod.pin = action == A::Pin; c.pinned = action == A::Pin; break;
+        case A::Archive: mod.archive = true; c.archived = true; c.pinned = false; break;  // WhatsApp unpins what it archives
+        case A::Unarchive: mod.archive = false; c.archived = false; break;
+        case A::Mute: mod.mute = value; c.mutedUntil = value; break;
+        case A::MarkUnread: mod.markRead = false; c.unread = -1; break;
+        case A::MarkRead: mod.markRead = true; c.unread = 0; break;
+        case A::Delete: mod.deleteChat = true; b.deletedChats.push_back(jid); break;
+        case A::Clear: mod.clear = true; clear = true; break;
+        default: return done("unknown action", std::string());
+        }
+        if (action != A::Pin && action != A::Unpin && action != A::Mute) mod.lastMessages = lastOf(reader(), jid);
+        try {
+            sock->chatModify(mod, jid);
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "chat action" << int(action) << "not sent:" << e.what();
+            return done(e.what(), std::string());
+        }
+        if (b.deletedChats.empty() && !clear) b.chats.push_back(c);
+        writer_.post([b, clear, jid](store::Txn &t) {
+            if (clear) store::clearChat(t, jid);
+            else store::apply(t, b);
+        });
+        done(std::string(), std::string());
     });
 }
 

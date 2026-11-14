@@ -134,6 +134,9 @@ void recordCall(Txn &t, const CallRecord &r);
 // "Delete call history": every call goes; touches their chats (the chat list
 // and an open chat show calls too).
 void clearCalls(Txn &t);
+// "Clear chat" (ChatAction, protocol 20): the chat's messages go with their
+// media, reactions, receipts and raw protos; the chat stays, read.
+void clearChat(Txn &t, const std::string &jid);
 // A favorite sticker from the phone (app state): stored, or gone.
 struct StickerRec {
     std::string key;                     // its hash (the mutation's index)

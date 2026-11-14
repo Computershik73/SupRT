@@ -540,6 +540,7 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
         break;
     case wire::Type::CreateGroup:
     case wire::Type::GroupAction:
+    case wire::Type::ChatAction:
     case wire::Type::PostStatus: {
         auto answer = [reply](const std::string &error, const std::string &value) {
             wire::Reply r;
@@ -554,6 +555,10 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
             wire::PostStatus m;
             wire::decode(f.body, m);
             messenger_->postStatus(m.text, answer);
+        } else if (f.type == wire::Type::ChatAction) {
+            wire::ChatAction m;
+            wire::decode(f.body, m);
+            messenger_->chatAction(m.jid, m.action, m.value, answer);
         } else if (f.type == wire::Type::CreateGroup) {
             wire::CreateGroup m;
             wire::decode(f.body, m);

@@ -353,12 +353,35 @@ TEST(CoreHost, commandsAreRouted)
     routed(wire::encode(++id, history), "FetchHistory");
     routed(wire::encode(++id, code), "RequestPairingCode");
     EXPECT_EQ(int(c.reply(id).code), int(wire::ErrorCode::BadRequest));
+    wire::ChatAction chat;
+    chat.jid = A;
+    routed(wire::encode(++id, chat), "ChatAction");
     routed(wire::encode(++id, wire::Logout()), "Logout");
 
     ASSERT_EQ(c.postRaw(wire::Writer(wire::Type::Cancel, ++id).finish()), SUP_OK);
     EXPECT_EQ(int(c.reply(id).code), int(wire::ErrorCode::NotImplemented));
     ASSERT_EQ(c.postRaw(wire::Writer(wire::Type(0x7777), ++id).finish()), SUP_OK);
     EXPECT_EQ(int(c.reply(id).code), int(wire::ErrorCode::NotImplemented));
+}
+
+// Protocol 20: a chat's state changes only once its app state patch went
+// out - offline the command fails and sup.db stays as it was.
+TEST(CoreHost, chatActionOfflineFails)
+{
+    Core c;
+    ASSERT_EQ(c.open(), SUP_OK);
+    ASSERT_TRUE(c.hello());
+    wire::ChatAction pin;
+    pin.jid = A;
+    pin.action = wire::ChatAction::Pin;
+    ASSERT_EQ(c.postRaw(wire::encode(7, pin)), SUP_OK);
+    const wire::Reply r = c.reply(7);
+    EXPECT_EQ(int(r.code), int(wire::ErrorCode::Failed));
+    EXPECT_EQ(r.error, std::string("not connected"));
+    db::Db db(c.dir.file("sup.db"), db::Mode::Reader);
+    db::Stmt s = db.prepare("SELECT count(*) FROM chats WHERE pinned != 0");
+    ASSERT_TRUE(s.step());
+    EXPECT_EQ(s.i64(0), int64_t(0));
 }
 
 // The chat read here: whoever shows its notification (supd's toast) takes it

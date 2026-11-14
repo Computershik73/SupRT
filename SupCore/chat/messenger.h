@@ -118,6 +118,10 @@ public:
     // contacts (WhatsApp's statusJidList); bulk lane, done as GroupDone.
     // A photo or a video status is SendMedia to status@broadcast.
     void postStatus(const std::string &text, GroupDone done);
+    // SupRT, protocol 20 (wire::ChatAction::Action): a chat's own state through
+    // app state (bulk lane), written here only once the patch went out - not
+    // queued, so offline nothing changes rather than snapping back later.
+    void chatAction(const std::string &jid, uint8_t action, int64_t value, GroupDone done);
 
 private:
     void removeAbout(Socket &sock);

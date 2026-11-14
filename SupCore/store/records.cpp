@@ -126,6 +126,16 @@ private:
     std::unordered_map<std::string, int64_t> contacts_;
 };
 
+// A chat's messages and everything hanging off them (deleted and cleared chats).
+void dropMessages(Txn &t, int64_t chat)
+{
+    t.db().prepare("DELETE FROM message_raw WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, chat).exec();
+    t.db().prepare("DELETE FROM media WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, chat).exec();
+    t.db().prepare("DELETE FROM reactions WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, chat).exec();
+    t.db().prepare("DELETE FROM receipts WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, chat).exec();
+    t.db().prepare("DELETE FROM messages WHERE chat = ?1").bind(1, chat).exec();
+}
+
 } // namespace
 
 void apply(Txn &t, const Batch &b)
@@ -305,11 +315,7 @@ void apply(Txn &t, const Batch &b)
         sel.bind(1, jid);
         if (!sel.step()) continue;
         const int64_t id = sel.i64(0);
-        t.db().prepare("DELETE FROM message_raw WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, id).exec();
-        t.db().prepare("DELETE FROM media WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, id).exec();
-        t.db().prepare("DELETE FROM reactions WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, id).exec();
-        t.db().prepare("DELETE FROM receipts WHERE msg IN (SELECT id FROM messages WHERE chat = ?1)").bind(1, id).exec();
-        t.db().prepare("DELETE FROM messages WHERE chat = ?1").bind(1, id).exec();
+        dropMessages(t, id);
         t.db().prepare("DELETE FROM chats WHERE id = ?1").bind(1, id).exec();
         t.touchChat(id);  // the reader finds it gone
     }
@@ -578,6 +584,17 @@ void clearCalls(Txn &t)
     db::Stmt chats = t.db().prepare("SELECT DISTINCT chat FROM calls");
     while (chats.step()) t.touchChat(chats.i64(0));
     t.db().exec("DELETE FROM calls");
+}
+
+void clearChat(Txn &t, const std::string &jid)
+{
+    db::Stmt sel = t.db().prepare("SELECT id FROM chats WHERE jid = ?1");
+    sel.bind(1, jid);
+    if (!sel.step()) return;
+    const int64_t id = sel.i64(0);
+    dropMessages(t, id);
+    t.db().prepare("UPDATE chats SET unread = 0, seq = ?2 WHERE id = ?1").bind(1, id).bind(2, t.seq()).exec();
+    t.touchChat(id);
 }
 
 void wipe(Txn &t)
