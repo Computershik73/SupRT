@@ -323,8 +323,23 @@ void MessageModel::QueryChanged()
 					self->_downloadAsked.erase(row.id);
 				}
 			}
+			const int64_t newest = self->_byWindow.empty() ? 0 : self->_byWindow.back()->Id();
+			const size_t before = self->_byWindow.size();
 			self->ApplyOps(ops);
 			self->MarkReadIfSeen(incoming);
+			// What now stands past the old newest came just now (modern Metro §6.3).
+			if (self->Arrived && before > 0)
+			{
+				size_t from = self->_byWindow.size();
+				while (from > 0 && self->_byWindow[from - 1]->Id() != newest)
+				{
+					--from;
+				}
+				for (size_t i = from; from > 0 && i < self->_byWindow.size(); ++i)
+				{
+					self->Arrived(self->_byWindow[i]);
+				}
+			}
 			if (self->_dirty)
 			{
 				self->QueryChanged();

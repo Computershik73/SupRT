@@ -81,6 +81,23 @@
 
         <v:MessageListView x:Name="Messages" Grid.Row="1"/>
 
+        <!-- "Down" (spec M §6.3; the artifact draws none, its numbers are the
+             input line's): a ring 38.4 on the chrome, 12.8 from the right, 9.6
+             over the input line; how many came meanwhile above it, Semibold
+             14.4 in the accent's text colour. Shown farther than a screen from
+             the bottom (MessageListView::IsFar). -->
+        <StackPanel x:Name="DownPanel" Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Margin="0,0,12.8,9.6" Canvas.ZIndex="2" Visibility="Collapsed">
+            <TextBlock x:Name="DownCount" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="14.4"
+                       Foreground="{ThemeResource WaAccentTextBrush}" HorizontalAlignment="Center" Margin="0,0,0,3.2"/>
+            <Grid Width="38.4" Height="38.4">
+                <Ellipse Fill="{ThemeResource WaChromeBrush}" IsHitTestVisible="False"/>
+                <Button Style="{StaticResource WaCircleButtonStyle}" Width="38.4" Height="38.4" Click="OnDown">
+                    <PathIcon Data="M0,2.4 L2.4,0 L8,5.6 L13.6,0 L16,2.4 L8,10.4 Z" Width="16" Height="10.4"/>
+                </Button>
+            </Grid>
+        </StackPanel>
+
         <!-- The message menu's target (ChatPage::OnHeld): a line the page moves. -->
         <Border x:Name="MenuAnchor" Grid.RowSpan="4" Height="0" VerticalAlignment="Top" IsHitTestVisible="False"/>
 

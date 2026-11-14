@@ -68,6 +68,9 @@ namespace Sup
 			const sup::data::ChatHeader &Header() const { return _header; }
 			bool IsLoading() const { return _loading; }
 			MessageItem^ Find(int64_t id) const;
+			// A message came at the newest end while the chat is open (a changes
+			// query; not the first read, not older pages): the list moves it in.
+			std::function<void(MessageItem^)> Arrived;
 			// fn runs when the header or "loading" changes; it may unsubscribe inside.
 			int Subscribe(std::function<void()> fn);
 			void Unsubscribe(int id);

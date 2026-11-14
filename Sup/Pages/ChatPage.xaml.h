@@ -12,7 +12,9 @@
 // 2.16 "tap for info": the tilt shows it is tappable). A change fades out and
 // in (200 ms each). "Typing" lapses after 25 s without news, as WhatsApp's
 // composing timeout. The call and the video call stand at its right, a
-// person's chat only.
+// person's chat only. Under the newest message "typing..." too (modern
+// Metro), and over the input a "down" button with what came, while the list
+// is a screen or more from its bottom.
 //
 // A held bubble opens WhatsApp's message menu (MessageMenu.GetMessageMenuItems
 // 2.16, with 2.18's "delete for everyone"): star (Sup has no stars yet: off),
@@ -112,6 +114,8 @@ namespace Sup
 			void ShowAvatar();  // the header's picture, from the chat's header row
 			void OnBannerTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnDown(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowDown();
 			void OnVideoCall(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnKeyboard(bool shown, Windows::Foundation::Rect occluded);
 			Platform::String^ AuthorOf(ViewModels::MessageItem^ item);

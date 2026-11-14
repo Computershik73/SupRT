@@ -19,6 +19,12 @@
 //   (MessageBubble::Swiped, likewise).
 // - Selecting (ChatPage's "select messages"): the list's own Multiple mode,
 //   the phone's check boxes; holds are not heard meanwhile.
+// - Modern Metro (spec M §6.3): a message that comes while the list is at its
+//   bottom moves in as its container first shows - ours up from the input
+//   line in 250 ms, someone else's 64 up in 350 ms (the artifact's "rise",
+//   40 px); away from the bottom nothing moves and NewBelow counts them for
+//   the page's "down" button, shown farther than a screen from the bottom.
+//   "typing..." stands under the newest message (SetTyping).
 // UI thread only; heard from Loaded to Unloaded.
 //
 
@@ -59,6 +65,13 @@ namespace Sup
 			std::vector<ViewModels::MessageItem^> Selected();
 			// The selection changed.
 			std::function<void()> SelectionChanged;
+			// Farther than a screen from the bottom, and what came meanwhile.
+			bool IsFar() const { return _far; }
+			int NewBelow() const { return _newBelow; }
+			// Either of them changed.
+			std::function<void()> DownChanged;
+			// "typing..." under the newest message; nullptr: nobody.
+			void SetTyping(Platform::String^ text);
 
 		private:
 			void Attach();
@@ -68,6 +81,8 @@ namespace Sup
 			void OnViewChanged();
 			void OnHeld(Windows::UI::Xaml::UIElement^ source);
 			void ShowLoading();
+			void OnArrived(ViewModels::MessageItem^ item);
+			void SetFar(bool away, int newBelow);
 
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;
 			Windows::Foundation::EventRegistrationToken _viewToken;
@@ -76,6 +91,9 @@ namespace Sup
 			ULONGLONG _heldAt;  // the last hold, from either recognizer
 			int _subscription;  // MessageModel's
 			bool _selecting;
+			bool _far;
+			int _newBelow;
+			std::vector<ViewModels::MessageItem^> _entering;  // to move in when their containers show
 		};
 	}
 }

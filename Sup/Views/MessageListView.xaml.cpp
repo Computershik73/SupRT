@@ -8,6 +8,8 @@
 #include "Controls\Motion.h"
 #include "Services\AppHost.h"
 
+#include <algorithm>
+
 using namespace Sup::Views;
 using namespace Sup::Services;
 using namespace Sup::ViewModels;
@@ -25,7 +27,7 @@ namespace
 }
 
 MessageListView::MessageListView()
-	: _subscription(0), _heldAt(0), _selecting(false)
+	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Messages().Items();
@@ -110,6 +112,13 @@ void MessageListView::Attach()
 			self->List->ScrollIntoView(item);
 		}
 	};
+	AppHost::Current().Messages().Arrived = [weak](MessageItem^ item)
+	{
+		if (MessageListView^ self = weak.Resolve<MessageListView>())
+		{
+			self->OnArrived(item);
+		}
+	};
 	// A bubble swiped right: the page's reply.
 	Sup::Controls::MessageBubble::Swiped = [weak](MessageItem^ item)
 	{
@@ -145,6 +154,51 @@ void MessageListView::Detach()
 	_holding = nullptr;
 	Sup::Controls::MessageBubble::QuoteTapped = nullptr;
 	Sup::Controls::MessageBubble::Swiped = nullptr;
+	AppHost::Current().Messages().Arrived = nullptr;
+	_entering.clear();
+}
+
+void MessageListView::OnArrived(MessageItem^ item)
+{
+	if (_scroller == nullptr || item->IsDivider())
+	{
+		return;
+	}
+	if (_scroller->VerticalOffset <= kAtBottom)
+	{
+		_entering.push_back(item);  // OnChanging moves it in
+	}
+	else if (!item->FromMe)
+	{
+		SetFar(_far, _newBelow + 1);
+	}
+}
+
+void MessageListView::SetFar(bool away, int newBelow)
+{
+	if (!away && _scroller != nullptr && _scroller->VerticalOffset <= kAtBottom)
+	{
+		newBelow = 0;  // at the bottom: all of it is seen
+	}
+	if (away == _far && newBelow == _newBelow)
+	{
+		return;
+	}
+	_far = away;
+	_newBelow = newBelow;
+	if (DownChanged)
+	{
+		DownChanged();
+	}
+}
+
+void MessageListView::SetTyping(String^ text)
+{
+	TypingLine->Visibility = text != nullptr ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	if (text != nullptr)
+	{
+		TypingLine->Text = text;
+	}
 }
 
 void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
@@ -158,6 +212,36 @@ void MessageListView::OnChanging(ListViewBase^ sender, ContainerContentChangingE
 		flip->ScaleY = -1;
 		container->RenderTransform = flip;
 	}
+	if (args->InRecycleQueue || _entering.empty())
+	{
+		return;
+	}
+	auto item = dynamic_cast<MessageItem^>(args->Item);
+	std::vector<MessageItem^>::iterator at = std::find(_entering.begin(), _entering.end(), item);
+	auto bubble = dynamic_cast<UIElement^>(container->ContentTemplateRoot);
+	if (at == _entering.end() || bubble == nullptr)
+	{
+		return;
+	}
+	_entering.erase(at);
+	// The content is upright on the screen (both flips): +Y is down. Ours comes
+	// up from the input line, someone else's rises 64 (the artifact's "rise",
+	// 40 px); the board's end is the local 0 (spec M §8.3).
+	auto shift = dynamic_cast<TranslateTransform^>(bubble->RenderTransform);
+	if (shift == nullptr)
+	{
+		shift = ref new TranslateTransform();
+		bubble->RenderTransform = shift;
+	}
+	shift->Y = 0;
+	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	Sup::Controls::Motion::AddSlide(board, bubble, L"(UIElement.RenderTransform).(TranslateTransform.Y)", 64, 0, 0,
+		item->FromMe ? 0.25 : 0.35);
+	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
+	{
+		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
+	});
+	board->Begin();
 }
 
 void MessageListView::OnViewChanged()
@@ -168,6 +252,7 @@ void MessageListView::OnViewChanged()
 		return;
 	}
 	const double offset = _scroller->VerticalOffset;
+	SetFar(offset > _scroller->ViewportHeight, _newBelow);
 	panel->ItemsUpdatingScrollMode = offset <= kAtBottom ? ItemsUpdatingScrollMode::KeepScrollOffset
 		: ItemsUpdatingScrollMode::KeepItemsInView;
 	// Two screens from the far end (the top): the next page.
@@ -217,6 +302,7 @@ void MessageListView::ShowLoading()
 
 void MessageListView::ScrollToBottom()
 {
+	SetFar(false, 0);
 	if (List->Items->Size > 0)
 	{
 		List->ScrollIntoView(List->Items->GetAt(0), ScrollIntoViewAlignment::Leading);

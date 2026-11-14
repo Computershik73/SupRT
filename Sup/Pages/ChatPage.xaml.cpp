@@ -186,6 +186,13 @@ ChatPage::ChatPage()
 			self->Input->FocusText();
 		}
 	};
+	Messages->DownChanged = [weak]()
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->ShowDown();
+		}
+	};
 	Messages->Held = [weak](MessageItem^ item, FrameworkElement^ bubble)
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
@@ -447,6 +454,7 @@ void ChatPage::ShowHeader()
 void ChatPage::ShowSubtitle()
 {
 	AppHost &host = AppHost::Current();
+	Messages->SetTyping(_activity ? _presence : nullptr);
 	const sup::data::ChatHeader &h = host.Messages().Header();
 	const bool group = h.kind == sup::data::ChatKind::Group;
 	// SupRT: no 2.16 "tap for info" tip - the header shows who is online, as
@@ -945,6 +953,22 @@ void ChatPage::OnCall(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	AppHost::Current().Calls().Place(Utf8(_jid));
+}
+
+void ChatPage::OnDown(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Messages->ScrollToBottom();
+}
+
+void ChatPage::ShowDown()
+{
+	DownPanel->Visibility = Messages->IsFar() || Messages->NewBelow() > 0 ? Windows::UI::Xaml::Visibility::Visible
+		: Windows::UI::Xaml::Visibility::Collapsed;
+	const int count = Messages->NewBelow();
+	DownCount->Visibility = count > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	DownCount->Text = count.ToString();
 }
 
 void ChatPage::OnVideoCall(Object^ sender, RoutedEventArgs^ e)
