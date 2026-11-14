@@ -12,6 +12,10 @@
 // Platform::Collections::Vector is enough for that: a move is two changes
 // of the same object, not a Reset (spec §7.3 had planned an own vector).
 //
+// Three such lists (modern Metro §6.1, Data/chatlistmerge ChatPart), each
+// merged from the same answer: the rows, the pinned chats' tiles and the
+// archive. A chat moving between them is a new ChatItem in the other list.
+//
 // Texts depending on the moment are made again on a language switch, on
 // Resume and when the day turns (a timer at local midnight, and every half
 // hour for WhatsApp's "within 10 hours" rule); unchanged items stay quiet.
@@ -47,13 +51,19 @@ namespace Sup
 			// The app is back from suspension: catch up and refresh the times.
 			void Resume();
 
-			// ChatItem^ in the list's order (pinned first, then the latest).
-			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }
+			// ChatItem^ by the latest: the rows (neither pinned nor archived),
+			// the pinned chats' tiles, the archive page.
+			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _parts[0].items; }
+			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Pinned() { return _parts[1].items; }
+			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Archived() { return _parts[2].items; }
+			// The chats a picker or a search offers: pinned, then the rows.
+			std::vector<Platform::Object^> Listed() const;
 			// The first answer came: an empty list now means no chats.
 			bool IsLoaded() const { return _gate.epoch() >= 0; }
-			// The row of a chat, or nullptr (not listed yet).
+			// The row of a chat in any part, or nullptr (not listed yet).
 			ChatItem^ Find(Platform::String^ jid) const;
-			// Chats with something unread (the Metro tab's badge).
+			// Chats with something unread, rows and pinned (the chats tab's counter;
+			// the archive stays quiet, as WhatsApp's).
 			int UnreadChats() const;
 			// A row shown without a known picture: ask the core for it, once per
 			// session (Sup's askAvatar - on demand, not for every chat at once).
@@ -76,15 +86,23 @@ namespace Sup
 			void RefreshTexts();
 			void ArmTimer();
 			void Notify();
-			ChatItem^ MakeItem(int64_t id);
+
+			struct Part
+			{
+				sup::data::ChatPart kind;
+				std::vector<sup::data::ChatRow> rows;  // in the order of items
+				Platform::Collections::Vector<Platform::Object^>^ items;
+			};
+			// Replace or merge one part; true when it changed.
+			static bool ApplyPart(Part &part, const sup::data::ChatsResult &r, bool replace);
+			static ChatItem^ ItemOf(const Part &part, int64_t id);
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;
 			sup::data::Reader &_reader;
 			sup::data::JobToken _job;
 			sup::data::RefreshGate _gate;
-			std::vector<sup::data::ChatRow> _rows;  // in the order of _items
-			Platform::Collections::Vector<Platform::Object^>^ _items;
+			Part _parts[3];  // Main, Pinned, Archived
 			Windows::UI::Xaml::DispatcherTimer^ _timer;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;

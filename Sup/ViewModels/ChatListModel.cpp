@@ -23,9 +23,14 @@ namespace
 }
 
 ChatListModel::ChatListModel(Sup::Services::ControlClient &client, Sup::Services::Localizer &localizer, Reader &reader)
-	: _client(client), _localizer(localizer), _reader(reader), _job(newJobToken()),
-	  _items(ref new Vector<Object^>()), _nextSubscription(0)
+	: _client(client), _localizer(localizer), _reader(reader), _job(newJobToken()), _nextSubscription(0)
 {
+	const ChatPart kinds[] = {ChatPart::Main, ChatPart::Pinned, ChatPart::Archived};
+	for (int p = 0; p < 3; ++p)
+	{
+		_parts[p].kind = kinds[p];
+		_parts[p].items = ref new Vector<Object^>();
+	}
 }
 
 void ChatListModel::Start()
@@ -60,25 +65,44 @@ void ChatListModel::Resume()
 
 ChatItem^ ChatListModel::Find(String^ jid) const
 {
-	for (unsigned i = 0; i < _items->Size; ++i)
+	for (int p = 0; p < 3; ++p)
 	{
-		ChatItem^ item = safe_cast<ChatItem^>(_items->GetAt(i));
-		if (item->Jid == jid)
+		for (unsigned i = 0; i < _parts[p].items->Size; ++i)
 		{
-			return item;
+			ChatItem^ item = safe_cast<ChatItem^>(_parts[p].items->GetAt(i));
+			if (item->Jid == jid)
+			{
+				return item;
+			}
 		}
 	}
 	return nullptr;
 }
 
+std::vector<Object^> ChatListModel::Listed() const
+{
+	std::vector<Object^> out;
+	for (int p = 1; p >= 0; --p)
+	{
+		for (unsigned i = 0; i < _parts[p].items->Size; ++i)
+		{
+			out.push_back(_parts[p].items->GetAt(i));
+		}
+	}
+	return out;
+}
+
 int ChatListModel::UnreadChats() const
 {
 	int count = 0;
-	for (size_t i = 0; i < _rows.size(); ++i)
+	for (int p = 0; p < 2; ++p)
 	{
-		if (_rows[i].unread != 0)
+		for (size_t i = 0; i < _parts[p].rows.size(); ++i)
 		{
-			++count;
+			if (_parts[p].rows[i].unread != 0)
+			{
+				++count;
+			}
 		}
 	}
 	return count;
@@ -142,18 +166,79 @@ void ChatListModel::Pump()
 	});
 }
 
-ChatItem^ ChatListModel::MakeItem(int64_t id)
+ChatItem^ ChatListModel::ItemOf(const Part &part, int64_t id)
 {
 	ChatItem^ item = ref new ChatItem();
-	for (size_t i = 0; i < _rows.size(); ++i)
+	for (size_t i = 0; i < part.rows.size(); ++i)
 	{
-		if (_rows[i].id == id)
+		if (part.rows[i].id == id)
 		{
-			item->Fill(_rows[i]);
+			item->Fill(part.rows[i]);
 			break;
 		}
 	}
 	return item;
+}
+
+bool ChatListModel::ApplyPart(Part &part, const ChatsResult &r, bool replace)
+{
+	if (replace)
+	{
+		part.rows = listedSorted(r.rows, part.kind);
+		std::vector<Object^> items;
+		items.reserve(part.rows.size());
+		for (size_t i = 0; i < part.rows.size(); ++i)
+		{
+			ChatItem^ item = ref new ChatItem();
+			item->Fill(part.rows[i]);
+			items.push_back(item);
+		}
+		// One Reset: the first load, or a new epoch whose ids mean nothing.
+		if (items.empty())
+		{
+			part.items->Clear();
+		}
+		else
+		{
+			part.items->ReplaceAll(ArrayReference<Object^>(&items[0], static_cast<unsigned>(items.size())));
+		}
+		return true;
+	}
+	const std::vector<ListOp> ops = mergeChats(&part.rows, r, part.kind);
+	for (size_t i = 0; i < ops.size(); ++i)
+	{
+		const ListOp &op = ops[i];
+		switch (op.kind)
+		{
+		case ListOp::Insert:
+			part.items->InsertAt(op.index, ItemOf(part, op.id));
+			break;
+		case ListOp::Remove:
+			part.items->RemoveAt(op.index);
+			break;
+		case ListOp::Move:
+			{
+				Object^ item = part.items->GetAt(op.index);
+				part.items->RemoveAt(op.index);
+				part.items->InsertAt(op.to, item);
+				break;
+			}
+		case ListOp::Update:
+			{
+				ChatItem^ item = safe_cast<ChatItem^>(part.items->GetAt(op.index));
+				for (size_t k = 0; k < part.rows.size(); ++k)
+				{
+					if (part.rows[k].id == op.id)
+					{
+						item->Fill(part.rows[k]);
+						break;
+					}
+				}
+				break;
+			}
+		}
+	}
+	return !ops.empty();
 }
 
 void ChatListModel::Apply(const ChatsResult &r)
@@ -161,78 +246,38 @@ void ChatListModel::Apply(const ChatsResult &r)
 	switch (_gate.finished(r))
 	{
 	case RefreshGate::Replace:
+		for (int p = 0; p < 3; ++p)
 		{
-			_rows = listedSorted(r.rows);
-			std::vector<Object^> items;
-			items.reserve(_rows.size());
-			for (size_t i = 0; i < _rows.size(); ++i)
-			{
-				ChatItem^ item = ref new ChatItem();
-				item->Fill(_rows[i]);
-				items.push_back(item);
-			}
-			// One Reset: the first load, or a new epoch whose ids mean nothing.
-			if (items.empty())
-			{
-				_items->Clear();
-			}
-			else
-			{
-				_items->ReplaceAll(ArrayReference<Object^>(&items[0], static_cast<unsigned>(items.size())));
-			}
-			Notify();
-			break;
+			ApplyPart(_parts[p], r, true);
 		}
+		Notify();
+		break;
 	case RefreshGate::Merge:
 		{
-			const std::vector<int64_t> news = newIncoming(_rows, r.rows, Services::Format::NowMs());
-			const std::vector<ListOp> ops = mergeChats(&_rows, r);
-			for (size_t i = 0; i < ops.size(); ++i)
+			// The banner's news: the rows and the tiles before the merge (the archive stays quiet).
+			std::vector<ChatRow> listed = _parts[0].rows;
+			listed.insert(listed.end(), _parts[1].rows.begin(), _parts[1].rows.end());
+			const std::vector<int64_t> news = newIncoming(listed, r.rows, Services::Format::NowMs());
+			bool changed = false;
+			for (int p = 0; p < 3; ++p)
 			{
-				const ListOp &op = ops[i];
-				switch (op.kind)
-				{
-				case ListOp::Insert:
-					_items->InsertAt(op.index, MakeItem(op.id));
-					break;
-				case ListOp::Remove:
-					_items->RemoveAt(op.index);
-					break;
-				case ListOp::Move:
-					{
-						Object^ item = _items->GetAt(op.index);
-						_items->RemoveAt(op.index);
-						_items->InsertAt(op.to, item);
-						break;
-					}
-				case ListOp::Update:
-					{
-						ChatItem^ item = safe_cast<ChatItem^>(_items->GetAt(op.index));
-						for (size_t k = 0; k < _rows.size(); ++k)
-						{
-							if (_rows[k].id == op.id)
-							{
-								item->Fill(_rows[k]);
-								break;
-							}
-						}
-						break;
-					}
-				}
+				changed = ApplyPart(_parts[p], r, false) || changed;
 			}
-			if (!ops.empty())
+			if (changed)
 			{
 				Notify();
 			}
 			for (size_t i = 0; i < news.size() && Incoming; ++i)
 			{
-				for (unsigned k = 0; k < _items->Size; ++k)
+				for (int p = 0; p < 2; ++p)
 				{
-					ChatItem^ item = safe_cast<ChatItem^>(_items->GetAt(k));
-					if (item->Id() == news[i])
+					for (unsigned k = 0; k < _parts[p].items->Size; ++k)
 					{
-						Incoming(item);
-						break;
+						ChatItem^ item = safe_cast<ChatItem^>(_parts[p].items->GetAt(k));
+						if (item->Id() == news[i])
+						{
+							Incoming(item);
+						}
 					}
 				}
 			}
@@ -246,9 +291,12 @@ void ChatListModel::Apply(const ChatsResult &r)
 
 void ChatListModel::RefreshTexts()
 {
-	for (unsigned i = 0; i < _items->Size; ++i)
+	for (int p = 0; p < 3; ++p)
 	{
-		safe_cast<ChatItem^>(_items->GetAt(i))->Refresh();
+		for (unsigned i = 0; i < _parts[p].items->Size; ++i)
+		{
+			safe_cast<ChatItem^>(_parts[p].items->GetAt(i))->Refresh();
+		}
 	}
 }
 

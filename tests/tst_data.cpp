@@ -723,7 +723,7 @@ TEST(ChatListMerge, InsertsInOrder)
     std::vector<ChatRow> rows;
     rows.push_back(chat(1, 30));
     rows.push_back(chat(2, 10));
-    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 20))));
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 20))), ChatPart::Main);
     ASSERT_EQ(ops.size(), 1u);
     EXPECT_EQ(ops[0].kind, ListOp::Insert);
     EXPECT_EQ(ops[0].index, 1);
@@ -736,7 +736,7 @@ TEST(ChatListMerge, NewMessageMovesUp)
     std::vector<ChatRow> rows;
     rows.push_back(chat(1, 30));
     rows.push_back(chat(2, 10));
-    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(2, 40))));
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(2, 40))), ChatPart::Main);
     ASSERT_EQ(ops.size(), 2u);
     EXPECT_EQ(ops[0].kind, ListOp::Move);
     EXPECT_EQ(ops[0].index, 1);
@@ -753,7 +753,7 @@ TEST(ChatListMerge, UpdateInPlace)
     rows.push_back(chat(2, 10));
     ChatRow a = chat(1, 30);
     a.unread = 3;
-    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)));
+    const std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)), ChatPart::Main);
     ASSERT_EQ(ops.size(), 1u);
     EXPECT_EQ(ops[0].kind, ListOp::Update);
     EXPECT_EQ(ops[0].index, 0);
@@ -767,35 +767,91 @@ TEST(ChatListMerge, ArchivedAndGoneRemoved)
     rows.push_back(chat(2, 10));
     ChatRow a = chat(1, 30);
     a.archived = true;
-    std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)));
+    std::vector<ListOp> ops = mergeChats(&rows, partial(std::vector<ChatRow>(1, a)), ChatPart::Main);
     ASSERT_EQ(ops.size(), 1u);
     EXPECT_EQ(ops[0].kind, ListOp::Remove);
     EXPECT_EQ(ops[0].index, 0);
-    ops = mergeChats(&rows, partial(std::vector<ChatRow>(), std::vector<int64_t>(1, 2)));
+    ops = mergeChats(&rows, partial(std::vector<ChatRow>(), std::vector<int64_t>(1, 2)), ChatPart::Main);
     ASSERT_EQ(ops.size(), 1u);
     EXPECT_EQ(ops[0].kind, ListOp::Remove);
     EXPECT_EQ(ops[0].index, 0);
     EXPECT_TRUE(rows.empty());
 }
 
-TEST(ChatListMerge, PinnedStayOnTop)
+TEST(ChatListMerge, PinnedGoToTheirPart)
 {
     std::vector<ChatRow> source;
     source.push_back(chat(1, 30));
     source.push_back(chat(9, 1, true));
     source.push_back(chat(2, 0));  // no activity: not listed
-    std::vector<ChatRow> rows = listedSorted(source);
-    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{9, 1}));
-    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 50))));
-    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(1, 60))));
-    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{9, 1, 3}));
+    std::vector<ChatRow> rows = listedSorted(source, ChatPart::Main);
+    std::vector<ChatRow> pinned = listedSorted(source, ChatPart::Pinned);
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{1}));
+    EXPECT_EQ(idsOf(pinned), (std::vector<int64_t>{9}));
+    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(3, 50))), ChatPart::Main);
+    mergeChats(&rows, partial(std::vector<ChatRow>(1, chat(1, 60))), ChatPart::Main);
+    EXPECT_EQ(idsOf(rows), (std::vector<int64_t>{1, 3}));
+}
+
+// A pinned chat archived leaves the tiles for the archive; brought back
+// (unpinned, as WhatsApp does it) it joins the main list.
+TEST(ChatListMerge, ArchivingAPinnedChatMovesItToArchive)
+{
+    std::vector<ChatRow> source(1, chat(9, 10, true));
+    std::vector<ChatRow> main = listedSorted(source, ChatPart::Main);
+    std::vector<ChatRow> pinned = listedSorted(source, ChatPart::Pinned);
+    std::vector<ChatRow> archived = listedSorted(source, ChatPart::Archived);
+    ChatRow a = chat(9, 10, true);
+    a.archived = true;
+    const ChatsResult r1 = partial(std::vector<ChatRow>(1, a));
+    EXPECT_TRUE(mergeChats(&main, r1, ChatPart::Main).empty());
+    std::vector<ListOp> ops = mergeChats(&pinned, r1, ChatPart::Pinned);
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Remove);
+    ops = mergeChats(&archived, r1, ChatPart::Archived);
+    ASSERT_FALSE(ops.empty());
+    EXPECT_EQ(ops[0].kind, ListOp::Insert);
+    const ChatsResult r2 = partial(std::vector<ChatRow>(1, chat(9, 10, false)));
+    ops = mergeChats(&archived, r2, ChatPart::Archived);
+    ASSERT_EQ(ops.size(), 1u);
+    EXPECT_EQ(ops[0].kind, ListOp::Remove);
+    ops = mergeChats(&main, r2, ChatPart::Main);
+    ASSERT_FALSE(ops.empty());
+    EXPECT_EQ(ops[0].kind, ListOp::Insert);
+    EXPECT_TRUE(pinned.empty());
+    EXPECT_TRUE(archived.empty());
+    EXPECT_EQ(idsOf(main), (std::vector<int64_t>{9}));
+}
+
+TEST(ChatListMerge, PartsTogetherHoldEveryListedChatOnce)
+{
+    std::vector<ChatRow> source;
+    source.push_back(chat(1, 30));
+    source.push_back(chat(2, 20, true));
+    source.push_back(chat(3, 0, true));  // pinned without a message: still a tile
+    source.push_back(chat(4, 0));        // nothing: nowhere
+    ChatRow a = chat(5, 10);
+    a.archived = true;
+    source.push_back(a);
+    ChatRow b = chat(6, 0);
+    b.archived = true;  // archived without a message: nowhere
+    source.push_back(b);
+    const ChatPart parts[] = {ChatPart::Main, ChatPart::Pinned, ChatPart::Archived};
+    std::vector<int64_t> all;
+    for (int p = 0; p < 3; ++p) {
+        const std::vector<int64_t> ids = idsOf(listedSorted(source, parts[p]));
+        all.insert(all.end(), ids.begin(), ids.end());
+    }
+    std::sort(all.begin(), all.end());
+    EXPECT_EQ(all, (std::vector<int64_t>{1, 2, 3, 5}));
 }
 
 TEST(ChatListMerge, OpsReplayToSameOrder)
 {
     std::mt19937 rng(1);
-    std::vector<ChatRow> rows;
-    std::vector<int64_t> ids;
+    const ChatPart parts[] = {ChatPart::Main, ChatPart::Pinned, ChatPart::Archived};
+    std::vector<ChatRow> rows[3];
+    std::vector<int64_t> ids[3];
     for (int round = 0; round < 200; ++round) {
         std::vector<ChatRow> changed;
         std::vector<int64_t> used;
@@ -816,10 +872,13 @@ TEST(ChatListMerge, OpsReplayToSameOrder)
             if (std::find(used.begin(), used.end(), id) == used.end())
                 gone.push_back(id);
         }
-        replay(&ids, mergeChats(&rows, partial(changed, gone)));
-        ASSERT_EQ(ids, idsOf(rows)) << "round " << round;
-        for (size_t i = 1; i < rows.size(); ++i)
-            ASSERT_TRUE(chatBefore(rows[i - 1], rows[i])) << "round " << round;
+        const ChatsResult r = partial(changed, gone);
+        for (int p = 0; p < 3; ++p) {
+            replay(&ids[p], mergeChats(&rows[p], r, parts[p]));
+            ASSERT_EQ(ids[p], idsOf(rows[p])) << "round " << round << " part " << p;
+            for (size_t i = 1; i < rows[p].size(); ++i)
+                ASSERT_TRUE(chatBefore(rows[p][i - 1], rows[p][i])) << "round " << round;
+        }
     }
 }
 

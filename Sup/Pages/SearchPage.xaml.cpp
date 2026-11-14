@@ -119,10 +119,10 @@ void SearchPage::Search()
 		return;
 	}
 	// The chats by name first, as the list has them now.
-	IObservableVector<Object^>^ chats = host.Chats().Items();
-	for (unsigned i = 0; i < chats->Size; ++i)
+	const std::vector<Object^> chats = host.Chats().Listed();
+	for (size_t i = 0; i < chats.size(); ++i)
 	{
-		ChatItem^ chat = dynamic_cast<ChatItem^>(chats->GetAt(i));
+		ChatItem^ chat = dynamic_cast<ChatItem^>(chats[i]);
 		if (chat != nullptr && Fold(chat->Title).find(wanted) != std::wstring::npos)
 		{
 			hits->Append(ref new SearchHit(chat->Jid, chat->Title, chat->Preview, chat->Time));

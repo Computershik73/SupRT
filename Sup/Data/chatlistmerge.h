@@ -25,12 +25,20 @@
 
 namespace sup { namespace data {
 
-// Shown in the list: not archived, with some activity (Sup's listed()).
-bool chatListed(const ChatRow &r);
-// The list's order: pinned first, then the latest activity, then the newer id.
+// The list's three parts (modern Metro В§6.1): the rows, the pinned chats'
+// tiles over them and the archive page. Each is merged on its own from the
+// same answer, so a chat pinned, archived or brought back moves between
+// them by a Remove in one and an Insert in another.
+enum class ChatPart { Main, Pinned, Archived };
+
+// Shown in that part. Main: not archived, not pinned, with some activity
+// (Sup's listed()); Pinned: pinned and not archived, even with no message
+// yet (it was pinned for a reason); Archived: archived, with some activity.
+bool chatListed(const ChatRow &r, ChatPart part);
+// The order inside a part: pinned first, then the latest activity, then the newer id.
 bool chatBefore(const ChatRow &a, const ChatRow &b);
-// A full answer as the list shows it.
-std::vector<ChatRow> listedSorted(const std::vector<ChatRow> &rows);
+// A full answer as that part shows it.
+std::vector<ChatRow> listedSorted(const std::vector<ChatRow> &rows, ChatPart part);
 
 // One change of the list. Insert, Remove, Update: at index; Move: the item at
 // index taken out and put back at `to` (an index in the list without it, as
@@ -47,7 +55,7 @@ struct ListOp
 // Merges a partial answer (!r.full) into rows, kept sorted by chatBefore.
 // Applied in order to a parallel list, the ops give the same order of ids. A
 // row that stays where it was gets only an Update.
-std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r);
+std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r, ChatPart part);
 
 // The chats of a partial answer with news for WhatsApp 2.16's in-app banner
 // (App's new-message alert -> InAppToast.ShowForMessage), checked against the

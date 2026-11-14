@@ -70,9 +70,14 @@ void upsert(std::vector<ChatRow> *rows, const ChatRow &row, std::vector<ListOp> 
 
 } // namespace
 
-bool chatListed(const ChatRow &r)
+bool chatListed(const ChatRow &r, ChatPart part)
 {
-    return !r.archived && r.lastTs > 0;
+    switch (part)
+    {
+    case ChatPart::Pinned: return r.pinned && !r.archived;
+    case ChatPart::Archived: return r.archived && r.lastTs > 0;
+    default: return !r.archived && !r.pinned && r.lastTs > 0;
+    }
 }
 
 bool chatBefore(const ChatRow &a, const ChatRow &b)
@@ -84,12 +89,12 @@ bool chatBefore(const ChatRow &a, const ChatRow &b)
     return a.id > b.id;
 }
 
-std::vector<ChatRow> listedSorted(const std::vector<ChatRow> &rows)
+std::vector<ChatRow> listedSorted(const std::vector<ChatRow> &rows, ChatPart part)
 {
     std::vector<ChatRow> out;
     for (size_t i = 0; i < rows.size(); ++i)
     {
-        if (chatListed(rows[i]))
+        if (chatListed(rows[i], part))
             out.push_back(rows[i]);
     }
     std::stable_sort(out.begin(), out.end(), chatBefore);
@@ -115,12 +120,12 @@ std::vector<int64_t> newIncoming(const std::vector<ChatRow> &listed, const std::
     return ids;
 }
 
-std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r)
+std::vector<ListOp> mergeChats(std::vector<ChatRow> *rows, const ChatsResult &r, ChatPart part)
 {
     std::vector<ListOp> ops;
     for (size_t i = 0; i < r.rows.size(); ++i)
     {
-        if (chatListed(r.rows[i]))
+        if (chatListed(r.rows[i], part))
             upsert(rows, r.rows[i], &ops);
         else
             removeId(rows, r.rows[i].id, &ops);

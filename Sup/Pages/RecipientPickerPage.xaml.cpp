@@ -143,7 +143,7 @@ void RecipientPickerPage::OnNavigatedTo(NavigationEventArgs^ e)
 	{
 		// ChatsListTabData, GroupsListTabData: the chat list as it is, groups alone.
 		std::vector<Object^> recent, groups;
-		std::vector<Object^> chats = Snapshot(host.Chats().Items());
+		std::vector<Object^> chats = host.Chats().Listed();
 		for (size_t i = 0; i < chats.size(); ++i)
 		{
 			auto chat = safe_cast<ChatItem^>(chats[i]);
