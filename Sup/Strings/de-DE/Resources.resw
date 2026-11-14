@@ -6129,4 +6129,10 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupChatActionFailed" xml:space="preserve">
     <value>Der Chat konnte nicht geändert werden. Prüfe die Verbindung und versuche es erneut.</value>
   </data>
+  <data name="SupPeopleNotOnWhatsApp" xml:space="preserve">
+    <value>nicht bei WhatsApp</value>
+  </data>
+  <data name="SupPeopleHeader" xml:space="preserve">
+    <value>Personen</value>
+  </data>
 </root>

@@ -147,8 +147,7 @@
     <ClInclude Include="Controls\WaPageTitle.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="ViewModels\ContactGroups.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\PhoneContacts.h"><Filter>ViewModels</Filter></ClInclude>
-    <ClInclude Include="Views\AllContactsList.xaml.h"><Filter>Views</Filter></ClInclude>
-    <ClInclude Include="Views\FavoriteList.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\PeopleList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\NameFlight.h"><Filter>Views</Filter></ClInclude>
@@ -234,8 +233,7 @@
     <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
-    <Page Include="Views\FavoriteList.xaml"><Filter>Views</Filter></Page>
-    <Page Include="Views\AllContactsList.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\PeopleList.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\CallScreenPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\BackgroundPage.xaml"><Filter>Pages</Filter></Page>
@@ -426,8 +424,7 @@
     <ClCompile Include="Controls\WaPageTitle.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="ViewModels\ContactGroups.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\PhoneContacts.cpp"><Filter>ViewModels</Filter></ClCompile>
-    <ClCompile Include="Views\AllContactsList.xaml.cpp"><Filter>Views</Filter></ClCompile>
-    <ClCompile Include="Views\FavoriteList.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\PeopleList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\NameFlight.cpp"><Filter>Views</Filter></ClCompile>

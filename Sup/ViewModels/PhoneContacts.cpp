@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "ViewModels\PhoneContacts.h"
+#include "Data\utf.h"
 
 #include <algorithm>
 #include <memory>
@@ -48,7 +49,13 @@ void PhoneContacts::Load(std::function<void(IVector<Object^>^ items, String^ err
 			String^ name = contact->DisplayName;
 			if (name != nullptr && !name->IsEmpty())
 			{
-				people->push_back(ref new PhoneContactItem(name, contact->Thumbnail));
+				std::vector<std::string> numbers;
+				for (unsigned k = 0; k < contact->Phones->Size; ++k)
+				{
+					String^ number = contact->Phones->GetAt(k)->Number;
+					numbers.push_back(sup::data::utf8(number->Data(), number->Length()));
+				}
+				people->push_back(ref new PhoneContactItem(name, contact->Thumbnail, numbers));
 			}
 		}
 		std::sort(people->begin(), people->end(), &ByName);

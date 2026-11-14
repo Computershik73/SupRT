@@ -6133,4 +6133,10 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupChatActionFailed" xml:space="preserve">
     <value>Sohbet değiştirilemedi. Bağlantıyı kontrol edip tekrar deneyin.</value>
   </data>
+  <data name="SupPeopleNotOnWhatsApp" xml:space="preserve">
+    <value>WhatsApp'ta değil</value>
+  </data>
+  <data name="SupPeopleHeader" xml:space="preserve">
+    <value>kişiler</value>
+  </data>
 </root>

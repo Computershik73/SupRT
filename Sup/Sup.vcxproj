@@ -231,11 +231,8 @@
     <ClInclude Include="Controls\WaPageTitle.h" />
     <ClInclude Include="ViewModels\ContactGroups.h" />
     <ClInclude Include="ViewModels\PhoneContacts.h" />
-    <ClInclude Include="Views\AllContactsList.xaml.h">
-      <DependentUpon>Views\AllContactsList.xaml</DependentUpon>
-    </ClInclude>
-    <ClInclude Include="Views\FavoriteList.xaml.h">
-      <DependentUpon>Views\FavoriteList.xaml</DependentUpon>
+    <ClInclude Include="Views\PeopleList.xaml.h">
+      <DependentUpon>Views\PeopleList.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h">
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
@@ -401,10 +398,7 @@
     <Page Include="Views\MetroMainView.xaml">
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="Views\FavoriteList.xaml">
-      <SubType>Designer</SubType>
-    </Page>
-    <Page Include="Views\AllContactsList.xaml">
+    <Page Include="Views\PeopleList.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\SettingsPage.xaml">
@@ -707,11 +701,8 @@
     <ClCompile Include="Controls\WaPageTitle.cpp" />
     <ClCompile Include="ViewModels\ContactGroups.cpp" />
     <ClCompile Include="ViewModels\PhoneContacts.cpp" />
-    <ClCompile Include="Views\AllContactsList.xaml.cpp">
-      <DependentUpon>Views\AllContactsList.xaml</DependentUpon>
-    </ClCompile>
-    <ClCompile Include="Views\FavoriteList.xaml.cpp">
-      <DependentUpon>Views\FavoriteList.xaml</DependentUpon>
+    <ClCompile Include="Views\PeopleList.xaml.cpp">
+      <DependentUpon>Views\PeopleList.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp">
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>

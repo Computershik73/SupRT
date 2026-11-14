@@ -14,7 +14,9 @@
 //
 // Plain C++11, no WinRT.
 
+#include <set>
 #include <string>
+#include <vector>
 
 namespace sup { namespace data {
 
@@ -24,5 +26,9 @@ std::string userJid(const std::string &digits);
 // A JID without its device: State.me is our device's ("7900:29@s.whatsapp.net"),
 // sup.db and the core's profiles name the user ("7900@s.whatsapp.net").
 std::string bareJid(const std::string &jid);
+
+// An address-book person is on WhatsApp (the people tab, modern Metro §6.1):
+// one of their numbers, read by the rule above, is a JID in knownJids.
+bool onWhatsApp(const std::vector<std::string> &numbers, const std::string &myJid, const std::set<std::string> &knownJids);
 
 }} // namespace sup::data

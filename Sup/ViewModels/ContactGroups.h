@@ -31,16 +31,20 @@ namespace Sup
 		{
 		public:
 			property Platform::String^ Key { Platform::String^ get() { return _key; } }
+			// Beside the letter's tile: "" for a letter; the people tab's group of
+			// the address book without WhatsApp says what it is.
+			property Platform::String^ Title { Platform::String^ get() { return _title; } }
 			property Windows::Foundation::Collections::IVector<Platform::Object^>^ Items
 			{
 				Windows::Foundation::Collections::IVector<Platform::Object^>^ get() { return _items; }
 			}
 
 		internal:
-			ContactGroup(Platform::String^ key);
+			ContactGroup(Platform::String^ key, Platform::String^ title = L"");
 
 		private:
 			Platform::String^ _key;
+			Platform::String^ _title;
 			Platform::Collections::Vector<Platform::Object^>^ _items;
 		};
 

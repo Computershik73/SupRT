@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <random>
 #include <string>
+#include <set>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -1179,4 +1180,24 @@ TEST(TileId, SafeAndShort)
     EXPECT_EQ(chatTileId("7900@s.whatsapp.net"), "7900_s.whatsapp.net");
     EXPECT_EQ(chatTileId("120363-1@g.us"), "120363_1_g.us");
     EXPECT_EQ(chatTileId(std::string(80, '7')).size(), 63u);
+}
+
+// The people tab (modern Metro §6.1): an address-book person is on WhatsApp
+// when any of their numbers is a JID sup.db knows.
+TEST(PhoneMatch, OnWhatsAppByAnyNumber)
+{
+    const std::string me = "79001234567@s.whatsapp.net";
+    std::vector<std::string> numbers;
+    numbers.push_back("8 900 111-22-33");
+    numbers.push_back("+7 900 555 00 00");
+    std::set<std::string> known;
+    known.insert("79005550000@s.whatsapp.net");
+    EXPECT_TRUE(onWhatsApp(numbers, me, known));
+    std::set<std::string> other;
+    other.insert("79009999999@s.whatsapp.net");
+    EXPECT_FALSE(onWhatsApp(numbers, me, other));
+    EXPECT_FALSE(onWhatsApp(std::vector<std::string>(), me, known));
+    known.insert("79001112233@s.whatsapp.net");  // the national one, our country's code before it
+    numbers.pop_back();
+    EXPECT_TRUE(onWhatsApp(numbers, me, known));
 }

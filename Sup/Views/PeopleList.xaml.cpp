@@ -1,15 +1,18 @@
 //
-// AllContactsList.xaml.cpp
+// PeopleList.xaml.cpp
 //
 
 #include "pch.h"
-#include "Views\AllContactsList.xaml.h"
+#include "Views\PeopleList.xaml.h"
+#include "Data\phonematch.h"
+#include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "ViewModels\ContactGroups.h"
 #include "Views\JumpGrid.h"
 #include "ViewModels\PhoneContacts.h"
 
 #include <cmath>
+#include <set>
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -34,17 +37,28 @@ namespace
 	}
 }
 
-AllContactsList::AllContactsList()
-	: _answered(false), _languageSubscription(0), _loading(false), _decodeWidth(0), _attached(false)
+DataTemplate^ PeopleTemplateSelector::SelectTemplateCore(Object^ item)
+{
+	return dynamic_cast<PhoneContactItem^>(item) != nullptr ? Book : Person;
+}
+
+DataTemplate^ PeopleTemplateSelector::SelectTemplateCore(Object^ item, DependencyObject^ container)
+{
+	(void) container;
+	return SelectTemplateCore(item);
+}
+
+PeopleList::PeopleList()
+	: _contactsSubscription(0), _languageSubscription(0), _loading(false), _decodeWidth(0), _attached(false)
 {
 	InitializeComponent();
 	JumpGrid::Fit(Letters);
 	People->ContainerContentChanging +=
-		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &AllContactsList::OnRowChanging);
+		ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &PeopleList::OnRowChanging);
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
-		AllContactsList^ self = weak.Resolve<AllContactsList>();
+		PeopleList^ self = weak.Resolve<PeopleList>();
 		if (self == nullptr || self->_attached)
 		{
 			return;
@@ -52,7 +66,7 @@ AllContactsList::AllContactsList()
 		self->_attached = true;
 		self->_resumingToken = Application::Current->Resuming += ref new EventHandler<Object^>([weak](Object^, Object^)
 		{
-			AllContactsList^ list = weak.Resolve<AllContactsList>();
+			PeopleList^ list = weak.Resolve<PeopleList>();
 			if (list == nullptr)
 			{
 				return;
@@ -60,37 +74,41 @@ AllContactsList::AllContactsList()
 			// Back from the background: the address book may have changed.
 			list->Dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([weak]()
 			{
-				AllContactsList^ again = weak.Resolve<AllContactsList>();
+				PeopleList^ again = weak.Resolve<PeopleList>();
 				if (again != nullptr && again->_gate.resumed(again->_onScreen && again->_onScreen()))
 				{
 					again->Load();
 				}
 			}));
 		});
-		self->_languageSubscription = AppHost::Current().Localizer().Subscribe([weak]()
+		// Another alphabet, another error text, sup.db's people changed: the
+		// kept book again, not read anew.
+		auto show = [weak]()
 		{
-			// Another alphabet, another error text: the kept answer again.
-			AllContactsList^ list = weak.Resolve<AllContactsList>();
-			if (list != nullptr && list->_answered)
+			if (PeopleList^ list = weak.Resolve<PeopleList>())
 			{
-				list->Show(list->_people, list->_error);
+				list->Show();
 			}
-		});
+		};
+		self->_languageSubscription = AppHost::Current().Localizer().Subscribe(show);
+		self->_contactsSubscription = AppHost::Current().Contacts().Subscribe(show);
+		self->Show();
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
-		AllContactsList^ self = weak.Resolve<AllContactsList>();
+		PeopleList^ self = weak.Resolve<PeopleList>();
 		if (self != nullptr && self->_attached)
 		{
 			Application::Current->Resuming -= self->_resumingToken;
 			AppHost::Current().Localizer().Unsubscribe(self->_languageSubscription);
-			self->_languageSubscription = 0;
+			AppHost::Current().Contacts().Unsubscribe(self->_contactsSubscription);
+			self->_languageSubscription = self->_contactsSubscription = 0;
 			self->_attached = false;
 		}
 	});
 }
 
-void AllContactsList::EnsureLoaded()
+void PeopleList::EnsureLoaded()
 {
 	if (_gate.shown())
 	{
@@ -98,7 +116,7 @@ void AllContactsList::EnsureLoaded()
 	}
 }
 
-bool AllContactsList::HandleBack()
+bool PeopleList::HandleBack()
 {
 	if (Zoom->Visibility == Windows::UI::Xaml::Visibility::Visible && !Zoom->IsZoomedInViewActive)
 	{
@@ -108,7 +126,7 @@ bool AllContactsList::HandleBack()
 	return false;
 }
 
-void AllContactsList::Load()
+void PeopleList::Load()
 {
 	if (_loading)
 	{
@@ -118,54 +136,78 @@ void AllContactsList::Load()
 	WeakReference weak(this);
 	PhoneContacts::Load([weak](IVector<Object^>^ people, String^ error)
 	{
-		if (AllContactsList^ self = weak.Resolve<AllContactsList>())
+		if (PeopleList^ self = weak.Resolve<PeopleList>())
 		{
 			self->_loading = false;
-			self->_answered = true;
-			self->_people = people;
+			self->_book = people;
 			self->_error = error;
-			self->Show(people, error);
+			self->Show();
 		}
 	});
 }
 
-void AllContactsList::Show(IVector<Object^>^ people, String^ error)
+void PeopleList::Show()
 {
-	Loading->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	const bool none = people != nullptr && people->Size == 0;
-	Error->Visibility = Shown(people == nullptr || none);
-	Zoom->Visibility = Shown(people != nullptr && !none);
-	if (none)
+	AppHost &host = AppHost::Current();
+	ContactListModel &contacts = host.Contacts();
+	const bool loaded = contacts.IsLoaded();
+	Loading->Visibility = Shown(!loaded);
+	Zoom->Visibility = Shown(loaded);
+	if (!loaded)
 	{
-		// WhatsApp showed an empty list; a blank tab read as one still loading.
-		Error->Text = AppHost::Current().Localizer().Get(L"SupMainNoPhoneContacts");
 		return;
 	}
-	if (people == nullptr)
+	Localizer &loc = host.Localizer();
+	auto people = contacts.Items();
+	auto groups = ContactGroups::Group(people, [](Object^ item)
+	{
+		return safe_cast<ContactItem^>(item)->Name;
+	});
+	// The book's people none of whose numbers is one of sup.db's people.
+	if (_book != nullptr)
+	{
+		std::set<std::string> known;
+		for (unsigned i = 0; i < people->Size; ++i)
+		{
+			String^ jid = safe_cast<ContactItem^>(people->GetAt(i))->Jid;
+			known.insert(sup::data::utf8(jid->Data(), jid->Length()));
+		}
+		const std::string me = sup::data::bareJid(host.Client().CurrentState().me);
+		auto book = ref new ContactGroup(L"\x260E", loc.GetLower(L"SupPeopleNotOnWhatsApp"));
+		for (unsigned i = 0; i < _book->Size; ++i)
+		{
+			auto person = safe_cast<PhoneContactItem^>(_book->GetAt(i));
+			if (!sup::data::onWhatsApp(person->Numbers, me, known))
+			{
+				book->Items->Append(person);
+			}
+		}
+		groups->Append(book);
+	}
+	auto source = safe_cast<CollectionViewSource^>(Resources->Lookup(L"Groups"));
+	source->Source = groups;
+	Letters->ItemsSource = source->View->CollectionGroups;
+	Count->Text = loc.GetPlural(L"NumOfFavsPlural", people->Size);
+	Error->Visibility = Shown(_book == nullptr && _error != nullptr);
+	if (_error != nullptr)
 	{
 		// ContactsPage.ExceptionReadingContacts: string.Format(ErrorReadingContacts, e.Message).
-		std::wstring text = AppHost::Current().Localizer().Get(L"ErrorReadingContacts")->Data();
+		std::wstring text = loc.Get(L"ErrorReadingContacts")->Data();
 		const size_t at = text.find(L"{0}");
 		if (at != std::wstring::npos)
 		{
-			text.replace(at, 3, error != nullptr ? error->Data() : L"");
+			text.replace(at, 3, _error->Data());
 		}
 		Error->Text = ref new String(text.c_str());
-		return;
 	}
-	auto source = safe_cast<CollectionViewSource^>(Resources->Lookup(L"Groups"));
-	source->Source = ContactGroups::Group(people, [](Object^ item)
-	{
-		return safe_cast<PhoneContactItem^>(item)->Name;
-	});
-	Letters->ItemsSource = source->View->CollectionGroups;
 }
 
-void AllContactsList::OnRowChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
+void PeopleList::OnRowChanging(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)
 {
 	(void) sender;
+	// The book's rows only: WhatsApp's people are UserItemControls bound to their item.
 	auto row = dynamic_cast<Grid^>(args->ItemContainer->ContentTemplateRoot);
-	if (row == nullptr)
+	if (row == nullptr || (!args->InRecycleQueue && dynamic_cast<PhoneContactItem^>(args->Item) == nullptr))
 	{
 		return;
 	}
@@ -185,7 +227,7 @@ void AllContactsList::OnRowChanging(ListViewBase^ sender, ContainerContentChangi
 		if (person->Thumbnail != nullptr)
 		{
 			args->RegisterUpdateCallback(
-				ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &AllContactsList::OnRowChanging));
+				ref new TypedEventHandler<ListViewBase^, ContainerContentChangingEventArgs^>(this, &PeopleList::OnRowChanging));
 		}
 		args->Handled = true;
 		return;

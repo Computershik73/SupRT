@@ -1,6 +1,7 @@
 //
 // PhoneContacts.h
-// The phone's address book for the main page's "all" tab (spec UI §5.2):
+// The phone's address book for the main page's people tab (spec UI §5.2,
+// modern Metro §6.1 - its people without WhatsApp, told by their numbers):
 // WhatsApp 2.16 read it with Microsoft.Phone.UserData.Contacts; WinRT 8.1
 // has ContactManager::RequestStoreAsync -> FindContactsAsync (the "contacts"
 // capability of the manifest). Everyone, named, by name as the language
@@ -17,6 +18,8 @@
 #pragma once
 
 #include <functional>
+#include <string>
+#include <vector>
 
 namespace Sup
 {
@@ -35,8 +38,11 @@ namespace Sup
 			}
 
 		internal:
-			PhoneContactItem(Platform::String^ name, Windows::Storage::Streams::IRandomAccessStreamReference^ thumbnail)
-				: _name(name), _thumbnail(thumbnail) {}
+			PhoneContactItem(Platform::String^ name, Windows::Storage::Streams::IRandomAccessStreamReference^ thumbnail,
+				const std::vector<std::string> &numbers)
+				: _name(name), _thumbnail(thumbnail), Numbers(numbers) {}
+
+			const std::vector<std::string> Numbers;  // as typed in the book, UTF-8
 
 		private:
 			Platform::String^ _name;

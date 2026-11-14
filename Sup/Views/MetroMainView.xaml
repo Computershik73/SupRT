@@ -29,11 +29,8 @@
         <PivotItem x:Name="CallsItem" Margin="0">
             <v:CallHistoryList x:Name="Calls"/>
         </PivotItem>
-        <PivotItem x:Name="FavoritesItem" Margin="19.2,0,0,0">
-            <Grid x:Name="FavoritesHost"/>
-        </PivotItem>
-        <PivotItem x:Name="AllItem" Margin="19.2,0,0,0">
-            <Grid x:Name="AllHost"/>
+        <PivotItem x:Name="PeopleItem" Margin="19.2,0,0,0">
+            <Grid x:Name="PeopleHost"/>
         </PivotItem>
     </Pivot>
 </UserControl>

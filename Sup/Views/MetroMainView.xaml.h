@@ -46,10 +46,9 @@
 
 #include "Data\mainstatus.h"
 
-#include "Views\AllContactsList.xaml.h"
 #include "Views\CallHistoryList.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
-#include "Views\FavoriteList.xaml.h"
+#include "Views\PeopleList.xaml.h"
 #include "Views\MetroMainView.g.h"
 
 namespace Sup
@@ -82,8 +81,7 @@ namespace Sup
 			Windows::UI::Xaml::Controls::CommandBar^ _bar;  // the page's
 			int _barTab;  // whose commands _bar holds; -1 none (or another language)
 			std::function<void()> _openSettings;
-			FavoriteList^ _favorites;
-			AllContactsList^ _all;
+			PeopleList^ _people;
 			Windows::Foundation::EventRegistrationToken _backToken;
 			int _chatsSubscription;     // ChatListModel's, while on screen
 			int _callsSubscription;     // CallLogModel's, while on screen

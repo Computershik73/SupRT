@@ -42,4 +42,15 @@ std::string bareJid(const std::string &jid)
     return colon < at && at != std::string::npos ? jid.substr(0, colon) + jid.substr(at) : jid;
 }
 
+bool onWhatsApp(const std::vector<std::string> &numbers, const std::string &myJid, const std::set<std::string> &knownJids)
+{
+    for (size_t i = 0; i < numbers.size(); ++i)
+    {
+        const std::string digits = internationalDigits(numbers[i], myJid);
+        if (!digits.empty() && knownJids.count(userJid(digits)) != 0)
+            return true;
+    }
+    return false;
+}
+
 }} // namespace sup::data

@@ -6129,4 +6129,10 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupChatActionFailed" xml:space="preserve">
     <value>Не удалось изменить чат. Проверьте подключение и попробуйте ещё раз.</value>
   </data>
+  <data name="SupPeopleNotOnWhatsApp" xml:space="preserve">
+    <value>нет в WhatsApp</value>
+  </data>
+  <data name="SupPeopleHeader" xml:space="preserve">
+    <value>люди</value>
+  </data>
 </root>

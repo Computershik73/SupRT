@@ -20,8 +20,8 @@ namespace
 	const wchar_t kGlobe[] = L"\U0001F310";
 }
 
-ContactGroup::ContactGroup(String^ key)
-	: _key(key), _items(ref new Vector<Object^>())
+ContactGroup::ContactGroup(String^ key, String^ title)
+	: _key(key), _title(title), _items(ref new Vector<Object^>())
 {
 }
 

@@ -6093,4 +6093,10 @@ Get it for free at {0}</value>
   <data name="SupChatActionFailed" xml:space="preserve">
     <value>Couldn't change the chat. Check the connection and try again.</value>
   </data>
+  <data name="SupPeopleNotOnWhatsApp" xml:space="preserve">
+    <value>not on WhatsApp</value>
+  </data>
+  <data name="SupPeopleHeader" xml:space="preserve">
+    <value>people</value>
+  </data>
 </root>

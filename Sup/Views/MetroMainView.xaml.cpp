@@ -27,7 +27,7 @@ using namespace Windows::UI::Xaml::Controls;
 
 namespace
 {
-	const int kChats = 0, kCalls = 1, kFavorites = 2, kAll = 3;
+	const int kChats = 0, kCalls = 1, kPeople = 2;
 
 	void Ignore(concurrency::task<void> t)
 	{
@@ -77,15 +77,13 @@ MetroMainView::MetroMainView()
 			self->ShowStatus();
 		}
 	});
-	_favorites = ref new FavoriteList();
-	FavoritesHost->Children->Append(_favorites);
-	_all = ref new AllContactsList();
-	AllHost->Children->Append(_all);
+	_people = ref new PeopleList();
+	PeopleHost->Children->Append(_people);
 	WeakReference page(this);
-	_all->SetOnScreen([page]()
+	_people->SetOnScreen([page]()
 	{
 		MetroMainView^ self = page.Resolve<MetroMainView>();
-		return self != nullptr && self->Tabs->SelectedIndex == kAll;
+		return self != nullptr && self->Tabs->SelectedIndex == kPeople;
 	});
 	ShowHeaders();
 	WeakReference weak(this);
@@ -107,9 +105,9 @@ MetroMainView::MetroMainView()
 	{
 		if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 		{
-			if (self->Tabs->SelectedIndex == kAll)
+			if (self->Tabs->SelectedIndex == kPeople)
 			{
-				self->_all->EnsureLoaded();
+				self->_people->EnsureLoaded();
 			}
 			if (self->Tabs->SelectedIndex == kCalls)
 			{
@@ -245,7 +243,7 @@ void MetroMainView::OnLoaded()
 				return;
 			}
 			const int tab = self->Tabs->SelectedIndex;
-			if ((tab == kFavorites && self->_favorites->HandleBack()) || (tab == kAll && self->_all->HandleBack()))
+			if (tab == kPeople && self->_people->HandleBack())
 			{
 				args->Handled = true;
 			}
@@ -287,8 +285,7 @@ void MetroMainView::ShowHeaders()
 	Localizer &loc = AppHost::Current().Localizer();
 	ChatsItem->Header = loc.GetLower(L"ChatsHeader");
 	CallsItem->Header = loc.GetLower(L"CallsHeader");
-	FavoritesItem->Header = loc.GetLower(L"FavoritesHeader");
-	AllItem->Header = loc.GetLower(L"AllHeader");
+	PeopleItem->Header = loc.GetLower(L"SupPeopleHeader");
 }
 
 void MetroMainView::ShowUnread()
@@ -372,12 +369,7 @@ void MetroMainView::FillAppBar(int tab)
 	CommandBar^ bar = _bar;
 	bar->PrimaryCommands->Clear();
 	bar->SecondaryCommands->Clear();
-	if (tab == kFavorites)
-	{
-		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
-		bar->SecondaryCommands->Append(BarMenuItem(L"RefreshFavorites", false));
-	}
-	else if (tab == kCalls)
+	if (tab == kCalls)
 	{
 		// GetCallsAppBar 2.16: a new call (the recipient picker, then the call;
 		// 2.18 has no AppBarNewCall, so its "voice call"), settings, and "delete
@@ -405,9 +397,8 @@ void MetroMainView::FillAppBar(int tab)
 		});
 		bar->SecondaryCommands->Append(clear);
 	}
-	else if (tab == kAll)
+	else if (tab == kPeople)
 	{
-		bar->PrimaryCommands->Append(BarButton(L"add.png", L"AddContact", false));
 		bar->PrimaryCommands->Append(BarButton(L"search.png", L"Search", false));
 	}
 	else
