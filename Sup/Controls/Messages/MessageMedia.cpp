@@ -34,6 +34,12 @@ void Sup::Controls::SetBubblesSelecting(bool on)
 	s_selecting = on;
 }
 
+Windows::UI::Xaml::Media::Brush^ Sup::Controls::SideText(ViewModels::MessageItem^ item)
+{
+	return safe_cast<Windows::UI::Xaml::Media::Brush^>(Windows::UI::Xaml::Application::Current->Resources->Lookup(
+		item->FromMe ? L"WaWhiteBrush" : L"WaIncomingTextBrush"));
+}
+
 bool Sup::Controls::BubblesSelecting()
 {
 	return s_selecting;

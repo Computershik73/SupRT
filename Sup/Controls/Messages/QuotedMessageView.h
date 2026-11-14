@@ -42,6 +42,7 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _root;
 			Windows::UI::Xaml::Controls::TextBlock^ _author;
 			Windows::UI::Xaml::Controls::TextBlock^ _text;
+			Windows::UI::Xaml::Shapes::Rectangle^ _bar;
 		};
 	}
 }

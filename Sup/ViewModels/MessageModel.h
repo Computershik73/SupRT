@@ -15,6 +15,10 @@
 // above the oldest unread message (WhatsApp's UnreadDividerViewPanel), made
 // at Open and gone at the next.
 //
+// Each bubble knows its place in its run and whether it begins a local day
+// (modern Metro M3: the day's title); a timer at local midnight makes the
+// texts again while a chat is open ("today" becomes "yesterday").
+//
 // Changes coalesce as ChatListModel's: while a changes query runs, Changed
 // only marks the model dirty; one more query follows. Everything in the open
 // chat is marked read (MarkRead) when it loads and when new incoming messages
@@ -88,6 +92,7 @@ namespace Sup
 			void MarkReadIfSeen(bool newIncoming);
 			void SetLoading(bool on);
 			void Notify();
+			void ArmDayTimer();
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;
@@ -109,6 +114,7 @@ namespace Sup
 			std::set<int64_t> _downloadAsked;         // tapped, the core's "loading" not seen yet
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 			int _nextSubscription;
+			Windows::UI::Xaml::DispatcherTimer^ _dayTimer;  // the next local midnight, while a chat is open
 		};
 	}
 }

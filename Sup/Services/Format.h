@@ -54,6 +54,10 @@ namespace Sup
 			// tsMs in one style of the chat list's ("12:34", "Mon", ...): an opened
 			// group of calls shows its day and its time apart.
 			Platform::String^ DateOf(sup::data::ChatTimeStyle style, int64_t tsMs);
+			// The title over a day's first message (modern Metro M3, Data/chattime
+			// dayTitleStyle), lower case: "today", "yesterday", "monday",
+			// "12 november", "12 november 2025".
+			Platform::String^ DayTitle(int64_t tsMs);
 
 		private:
 			Format(const Format &);
@@ -67,6 +71,9 @@ namespace Sup
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _weekday;
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _shortDate;
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _fullDate;
+			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayOfWeek;     // "Monday"
+			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayMonth;      // "12 November"
+			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayMonthYear;  // "12 November 2025"
 			char _decimalPoint;  // the language's, as DecimalFormatter writes 1.5
 		};
 	}

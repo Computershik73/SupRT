@@ -12,14 +12,25 @@
     <!-- UnreadDividerViewModel: on the dark theme a band of white at 38/255
          and text 153,153,153; on the light one the same in black (it lies on
          the page, not on a bubble). Only literals in a theme dictionary. -->
+    <!-- Modern Metro (spec M §6.3, the artifact's ".bub"): someone else's
+         bubble on WaIncomingBrush - the artifact's #2a2a2a, a step over the
+         chrome's #1f1f1f; on the light theme a step over its #dddddd - with
+         the theme's text colour; ours on the accent, in white. WaSystemLineBrush:
+         the two lines of a call's or the unread line (".sysl": white at .25). -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="WaDividerBrush" Color="#26FFFFFF"/>
             <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF999999"/>
+            <SolidColorBrush x:Key="WaIncomingBrush" Color="#FF2A2A2A"/>
+            <SolidColorBrush x:Key="WaIncomingTextBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="WaSystemLineBrush" Color="#40FFFFFF"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="WaDividerBrush" Color="#26000000"/>
             <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF666666"/>
+            <SolidColorBrush x:Key="WaIncomingBrush" Color="#FFE6E6E6"/>
+            <SolidColorBrush x:Key="WaIncomingTextBrush" Color="#FF000000"/>
+            <SolidColorBrush x:Key="WaSystemLineBrush" Color="#40000000"/>
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -55,8 +66,13 @@
          bubble takes columns 1-2 (the left 75 %), ours 2-3, the divider all
          five (code sets which). Rows: the incoming tail, the author, the
          content and footer, our tail; under them the reactions (Sup's, spec
-         UI §7). The tail: (0,0) (0,12) (18,12) with 12 at its sides, turned
-         180° under ours. The background spans the author and the content. -->
+         UI §7). The background spans the author and the content.
+         Modern Metro (the artifact's chat x 1.6): the day's title over the
+         first message of a local day, out of the bubble (the hold and the
+         swipe do not take it) - Segoe WP Light 25.6, lower case, the subtle
+         brush, 9.6 above and 6.4 under it (".day"); the tail a square
+         triangle 9.6 a side (".bub.g": a 3 px border, 6 px); the content 8
+         above and below, 11.2 at the sides (".bub" padding 5 / 7). -->
     <Style TargetType="c:MessageBubble">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -70,12 +86,21 @@
                             <ColumnDefinition Width="0.25*"/>
                             <ColumnDefinition Width="19.2"/>
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="PART_Day" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,9.6,0,6.4"
+                                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
+                                   Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                         <!-- SupRT: a group's author's picture beside the last bubble of their run. -->
-                        <Grid x:Name="PART_AvatarBox" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
+                        <Grid x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
                               VerticalAlignment="Bottom" Background="{StaticResource WaChromeBrush}" Visibility="Collapsed">
                             <Image x:Name="PART_Avatar" Stretch="UniformToFill"/>
                         </Grid>
-                        <Grid x:Name="PART_Bubble" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left">
+                        <Grid x:Name="PART_Bubble" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                              Background="Transparent">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
@@ -83,7 +108,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 14.4,9.6" Margin="9.6,0" HorizontalAlignment="Left"
+                            <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 9.6,9.6" Margin="9.6,0" HorizontalAlignment="Left"
                                      RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
                                 <Polygon.RenderTransform>
                                     <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
@@ -95,14 +120,13 @@
                                  made up for its RichTextBox's padding). -->
                             <TextBlock x:Name="PART_Author" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
                                        FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
-                                       Margin="9.6,3.2,9.6,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       Margin="11.2,3.2,11.2,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        HorizontalAlignment="Left" Visibility="Collapsed"/>
                             <!-- SupRT: a line under the author sets their name off from the message. -->
-                            <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="9.6,0" VerticalAlignment="Bottom"
+                            <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="11.2,0" VerticalAlignment="Bottom"
                                        Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
-                            <Border x:Name="PART_Content" Grid.Row="2" Margin="9.6"/>
-                            <!-- FooterMargin 0,0,6,6 x 0.8. -->
-                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="2" Margin="0,0,4.8,4.8"
+                            <Border x:Name="PART_Content" Grid.Row="2" Margin="11.2,8"/>
+                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="2" Margin="0,0,11.2,8"
                                              HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
                             <TextBlock x:Name="PART_Reactions" Grid.Row="4" FontFamily="{StaticResource WaTextFontFamily}"
                                        FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
@@ -114,20 +138,23 @@
         </Setter>
     </Style>
 
-    <!-- MessageFooterPanel: "edited" (Sup's), the time (SmallTextFontSize,
-         MetadataBrush) and our status icon 25x18 -> 20x14.4 with 6,0,0,3 ->
-         4.8,0,0,2.4 - WhatsApp's white PNGs as they are, the read ones blue. -->
+    <!-- MessageFooterPanel: "edited" (Sup's), the time and our status icon
+         25x18 -> 20x14.4 with 6,0,0,3 -> 4.8,0,0,2.4 - WhatsApp's white PNGs as
+         they are, the read ones blue. Modern Metro: the artifact's "time" -
+         8 px at .7, 8 px from the text -> 12.8 at 0.7 (the opacity is code's,
+         with the colour: white on ours, the theme's text on someone else's);
+         a starred message's star before it (protocol 21). -->
     <Style TargetType="c:MessageFooter">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:MessageFooter">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
-                        <TextBlock x:Name="PART_Edited" FontSize="{StaticResource WaFontSizeSmall}"
-                                   Foreground="{StaticResource WaMetadataBrush}" Margin="0,0,4.8,0"
+                        <TextBlock x:Name="PART_Star" Text="&#x2605;" FontSize="12.8" Margin="0,0,4.8,0"
                                    VerticalAlignment="Bottom" Visibility="Collapsed"/>
-                        <TextBlock x:Name="PART_Time" FontSize="{StaticResource WaFontSizeSmall}"
-                                   Foreground="{StaticResource WaMetadataBrush}" VerticalAlignment="Bottom"/>
-                        <Image x:Name="PART_Status" Width="20" Height="14.4" Margin="4.8,0,0,2.4" Stretch="UniformToFill"
+                        <TextBlock x:Name="PART_Edited" FontSize="12.8" Margin="0,0,4.8,0"
+                                   VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Time" FontSize="12.8" VerticalAlignment="Bottom"/>
+                        <Image x:Name="PART_Status" Width="20" Height="14.4" Margin="4.8,0,0,1.6" Stretch="UniformToFill"
                                VerticalAlignment="Bottom" Visibility="Collapsed"/>
                     </StackPanel>
                 </ControlTemplate>
@@ -135,17 +162,17 @@
         </Setter>
     </Style>
 
-    <!-- TextMessageViewPanel: the text white, wrapped, at the chat's text size
-         (Settings "font size", PhoneFontSizeMedium 22.667 -> 18.14 by
-         default), 4 x 0.8 below the author or the bubble's edge (-2 x 0.8
-         under an author: code's). Its runs are code's: markers, links, emoji
-         pieces in their own font, and at its end the footer's room. -->
+    <!-- TextMessageViewPanel: the text wrapped, 4 x 0.8 below the author or
+         the bubble's edge (-2 x 0.8 under an author: code's). Its runs are
+         code's: markers, links, emoji pieces in their own font, and at its end
+         the footer's room. Modern Metro: the artifact's 11 px -> 17.6; white
+         on ours, the theme's text on someone else's (code's). -->
     <Style TargetType="c:TextMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:TextMessageView">
                     <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}"
-                                   FontSize="{ThemeResource TextStyleLargeFontSize}" Foreground="White"
+                                   FontSize="17.6" Foreground="White"
                                    TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,3.2,0,0"/>
                 </ControlTemplate>
             </Setter.Value>
@@ -165,18 +192,29 @@
         </Setter>
     </Style>
 
-    <!-- UnreadDividerViewPanel: the whole width, the arrow 26.4x16 -> 21.12x12.8
-         at the left, the count centred, 24 -> 19.2. -->
+    <!-- A line across the feed, not a bubble (the artifact's ".sysl"): a call
+         among the messages, with its glyph, and "N unread". Centred between
+         two lines 35.2 x 1.6 (22 x 1 px), 8 between the parts, the text 14.4
+         in the subtle brush (9 px, mid). -->
     <Style TargetType="c:UnreadDividerView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:UnreadDividerView">
-                    <Grid>
-                        <Image x:Name="PART_Arrow" Source="ms-appx:///Assets/Wa/unread-arrow.png" Width="21.12" Height="12.8"
-                               Stretch="UniformToFill" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        <!-- A call's longer text wraps, centred. -->
-                        <TextBlock x:Name="PART_Text" FontSize="19.2" Foreground="{StaticResource WaDividerTextBrush}"
-                                   HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <Grid HorizontalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle Width="35.2" Height="1.6" Margin="0,0,8,0" Fill="{ThemeResource WaSystemLineBrush}"
+                                   VerticalAlignment="Center"/>
+                        <BitmapIcon x:Name="PART_Arrow" Grid.Column="1" Width="14.4" Height="14.4" Margin="0,0,8,0"
+                                    Foreground="{ThemeResource WaSubtleBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PART_Text" Grid.Column="2" FontSize="14.4" Foreground="{ThemeResource WaSubtleBrush}"
+                                   TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" MaxWidth="240"/>
+                        <Rectangle Grid.Column="3" Width="35.2" Height="1.6" Margin="8,0,0,0"
+                                   Fill="{ThemeResource WaSystemLineBrush}" VerticalAlignment="Center"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -422,26 +460,30 @@
         </Setter>
     </Style>
 
-    <!-- QuotedMessageViewPanel (2.18) on a bubble: the panel's white, the bar
-         4 x 0.8 white, the author 22 x 0.8 SemiBold and the text 20 x 0.8 at
-         6 x 0.8 from it, up to three lines (MaxHeight 1.5 x 68 x 0.8). -->
+    <!-- QuotedMessageViewPanel (2.18) on a bubble, the artifact's ".qt": a
+         shade of black at .22 over the bubble, the bar 2.5 px -> 4 in the
+         bubble's text colour, the author Semibold over a line of the text, both
+         9 px -> 14.4 (line height 1.3); margins -1/-3/4 px -> -1.6, -4.8, 6.4
+         (code's: the bubble puts it), inside 2/6 px -> 3.2, 9.6. Up to three
+         lines (2.18's MaxHeight). The colours are code's (the side). -->
     <Style TargetType="c:QuotedMessageView">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:QuotedMessageView">
                     <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch">
-                    <Grid x:Name="PART_Root" Background="{StaticResource WaPanelBrush}">
+                    <Grid x:Name="PART_Root" Background="#38000000">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="3.2"/>
+                            <ColumnDefinition Width="4"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Rectangle Fill="White"/>
-                        <StackPanel Grid.Column="1" Margin="4.8,0,9.6,2.4">
-                            <TextBlock x:Name="PART_Author" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
-                                       FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"
+                        <Rectangle x:Name="PART_Bar" Fill="White"/>
+                        <StackPanel Grid.Column="1" Margin="9.6,3.2,9.6,3.2">
+                            <TextBlock x:Name="PART_Author" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="14.4"
+                                       LineHeight="18.72" Foreground="White" TextWrapping="NoWrap"
                                        TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
-                                       Foreground="White" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                                       LineHeight="18.72" Foreground="White" TextWrapping="Wrap" MaxLines="3"
+                                       TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                     </Grid>
                     </Button>

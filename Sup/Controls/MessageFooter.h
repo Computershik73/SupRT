@@ -11,6 +11,10 @@
 // the time is white and the icons are WhatsApp's solid ones (InlineSolidWhite*),
 // on the picture's shade.
 //
+// Modern Metro (M3): only a run's last bubble shows it (or one tapped), its
+// text 12.8 at 0.7 in the bubble's text colour, a starred message's star
+// before the time.
+//
 // The text before it keeps room for it at the end of its last line (spec UI
 // §6.3): Width() measures the footer as filled, once its template is there.
 //
@@ -47,6 +51,7 @@ namespace Sup
 			bool _onPicture;
 			int64_t _shownId;            // the message the status icon shows
 			const wchar_t *_shownIcon;   // and which icon it has
+			Windows::UI::Xaml::Controls::TextBlock^ _star;
 			Windows::UI::Xaml::Controls::TextBlock^ _edited;
 			Windows::UI::Xaml::Controls::TextBlock^ _time;
 			Windows::UI::Xaml::Controls::Image^ _status;

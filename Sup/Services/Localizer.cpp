@@ -93,7 +93,11 @@ String^ Localizer::Format(String^ key, String^ a0, String^ a1) const
 
 String^ Localizer::GetLower(String^ key) const
 {
-	String^ value = Get(key);
+	return Lower(Get(key));
+}
+
+String^ Localizer::Lower(String^ value) const
+{
 	std::wstring tag = _language->Data();
 	if (tag.compare(0, 2, L"de") == 0)
 	{

@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "ViewModels\MessageItem.h"
+#include "Data\chattime.h"
 #include "Data\preview.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -58,7 +59,8 @@ namespace
 }
 
 MessageItem::MessageItem()
-	: _kind(MessageKind::Text), _grouped(Grouped::None), _group(false), _text(L""), _author(L""), _time(L""),
+	: _kind(MessageKind::Text), _grouped(Grouped::None), _dayStart(false), _timeTapped(false), _group(false), _text(L""),
+	  _author(L""), _time(L""), _dayTitle(nullptr),
 	  _quoteAuthor(L""), _quoteText(L""), _reactions(L""), _unreadCount(0), _progress(-1), _thumbAsked(false), _richMade(false)
 {
 }
@@ -72,11 +74,13 @@ MessageItem^ MessageItem::Divider(int unreadCount)
 	return item;
 }
 
-void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool group)
+void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool dayStart, bool group)
 {
 	_row = row;
 	_kind = messageKind(row);
 	_grouped = grouped;
+	_dayStart = dayStart;
+	_timeTapped = false;
 	_group = group;
 	_text = Str(row.text);
 	_author = group && !row.fromMe ? Who(row.senderName, row.senderJid) : L"";
@@ -91,13 +95,29 @@ void MessageItem::Fill(const MessageRow &row, Grouped grouped, bool group)
 	Raise(L"");
 }
 
-void MessageItem::SetGrouped(Grouped grouped)
+void MessageItem::SetPlace(Grouped grouped, bool dayStart)
 {
-	if (grouped == _grouped)
+	if (grouped == _grouped && dayStart == _dayStart)
 	{
 		return;
 	}
 	_grouped = grouped;
+	_timeTapped = false;
+	if (dayStart != _dayStart)
+	{
+		_dayStart = dayStart;
+		MakeTexts();
+	}
+	Raise(L"");
+}
+
+void MessageItem::ToggleTime()
+{
+	if (showsTime(_grouped) || IsDivider())
+	{
+		return;  // shown anyway
+	}
+	_timeTapped = !_timeTapped;
 	Raise(L"");
 }
 
@@ -127,19 +147,23 @@ void MessageItem::SetProgress(double progress)
 
 bool MessageItem::MakeTexts()
 {
+	String^ day = _dayStart && _row.ts > 0 ? Sup::Services::AppHost::Current().Format().DayTitle(_row.ts) : nullptr;
+	const bool dayChanged = day != _dayTitle;
+	_dayTitle = day;
 	if (_kind == MessageKind::Call)
 	{
 		String^ text = CallText(_row);
 		const bool changed = text != _text;
 		_text = text;
-		return changed;
+		return changed || dayChanged;
 	}
 	if (IsDivider())
 	{
-		return false;
+		return dayChanged;
 	}
 	Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
-	String^ time = host.Format().BubbleTime(_row.ts);
+	// The clock alone: the day is the title over the day's first message.
+	String^ time = host.Format().DateOf(ChatTimeStyle::Time, _row.ts);
 	String^ quoteAuthor = L"";
 	if (_row.hasQuote)
 	{
@@ -148,7 +172,7 @@ bool MessageItem::MakeTexts()
 	// 2.18's RevokedMessageViewPanel words, in the language of the moment.
 	String^ text = _kind == MessageKind::Revoked ? host.Localizer().Get(_row.fromMe ? L"SentDeleted" : L"ReceivedDeleted")
 		: _text;
-	const bool changed = time != _time || quoteAuthor != _quoteAuthor || text != _text;
+	const bool changed = dayChanged || time != _time || quoteAuthor != _quoteAuthor || text != _text;
 	if (text != _text)
 	{
 		_richMade = false;

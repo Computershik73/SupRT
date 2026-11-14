@@ -40,6 +40,9 @@ namespace Sup
 			Platform::String^ GetUpper(Platform::String^ key) const;
 			// Any text so (a name in a small title).
 			Platform::String^ Upper(Platform::String^ text) const { return MapCase(text, LCMAP_UPPERCASE); }
+			// And in lower case, as GetLower (German keeps its capitals): a day's
+			// title over the chat's messages.
+			Platform::String^ Lower(Platform::String^ text) const;
 			// A string with a count (keys ...Plural): the form WhatsApp's rules
 			// pick for n in the language of the moment, {0} replaced by n
 			// (Data/plurals, Plurals.GetString).

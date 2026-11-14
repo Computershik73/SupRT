@@ -46,6 +46,7 @@ MessageFooter::MessageFooter()
 void MessageFooter::OnApplyTemplate()
 {
 	Control::OnApplyTemplate();
+	_star = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Star"));
 	_edited = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Edited"));
 	_time = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Time"));
 	_status = dynamic_cast<Image^>(GetTemplateChild(L"PART_Status"));
@@ -97,12 +98,16 @@ void MessageFooter::Fill(bool animate)
 		return;  // no template yet: OnApplyTemplate fills it
 	}
 	_time->Text = _item->Time;
-	// MessageViewModel.FooterForegroundBrush.
-	Windows::UI::Xaml::Media::Brush^ text = _onPicture ? safe_cast<Windows::UI::Xaml::Media::Brush^>(
-		Application::Current->Resources->Lookup(L"WaWhiteBrush")) : safe_cast<Windows::UI::Xaml::Media::Brush^>(
-		Application::Current->Resources->Lookup(L"WaMetadataBrush"));
+	// The bubble's text colour at 0.7 (the artifact's "time"); white on a picture.
+	Windows::UI::Xaml::Media::Brush^ text = safe_cast<Windows::UI::Xaml::Media::Brush^>(
+		Application::Current->Resources->Lookup(_onPicture || _item->FromMe ? L"WaWhiteBrush" : L"WaIncomingTextBrush"));
 	_time->Foreground = text;
 	_edited->Foreground = text;
+	_star->Foreground = text;
+	_time->Opacity = 0.7;
+	_edited->Opacity = 0.7;
+	_star->Opacity = 0.7;
+	_star->Visibility = _item->Starred ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	const bool edited = _item->Edited;
 	_edited->Visibility = edited ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	if (edited)

@@ -44,6 +44,9 @@ namespace Sup
 		// columns in a selectable list".
 		void SetBubblesSelecting(bool on);
 		bool BubblesSelecting();
+		// A bubble's text colour (modern Metro M3): white on ours (the accent),
+		// the theme's on someone else's (WaIncomingTextBrush).
+		Windows::UI::Xaml::Media::Brush^ SideText(ViewModels::MessageItem^ item);
 		const double kSelectShift = 40.5;
 		// The downloaded file as an ms-appdata URI; nullptr when there is none.
 		Platform::String^ MediaPath(const sup::data::MessageRow &row);

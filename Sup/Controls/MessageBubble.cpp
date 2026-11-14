@@ -19,6 +19,8 @@
 #include "Controls\Messages\UnsupportedMessageView.h"
 #include "Services\AppHost.h"
 
+#include <cmath>
+
 using namespace Sup::Controls;
 using namespace Sup::ViewModels;
 using sup::data::MessageKind;
@@ -45,8 +47,12 @@ namespace
 		return shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	}
 
-	// The gap between the text's last word and the footer laid over it.
-	const double kFooterGap = 4.8;
+	// The gap between the text's last word and the footer laid over it: the
+	// artifact's 8 px x 1.6.
+	const double kFooterGap = 12.8;
+	// A tap that shows a bubble's time: let go within this much and this soon.
+	const double kTapSlop = 9.6;
+	const ULONGLONG kTapMs = 400;
 }
 
 void MessageBubble::Register()
@@ -60,7 +66,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0)
+	: _avatarGeneration(0), _pressTick(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
 }
@@ -80,6 +86,9 @@ void MessageBubble::OnApplyTemplate()
 	Control::OnApplyTemplate();
 	_root = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Root"));
 	_bubble = dynamic_cast<Grid^>(GetTemplateChild(L"PART_Bubble"));
+	_day = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Day"));
+	_bubble->PointerPressed += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnPressed);
+	_bubble->PointerReleased += ref new Windows::UI::Xaml::Input::PointerEventHandler(this, &MessageBubble::OnReleased);
 	_tail = dynamic_cast<Polygon^>(GetTemplateChild(L"PART_Tail"));
 	_tailTransform = dynamic_cast<CompositeTransform^>(GetTemplateChild(L"PART_TailTransform"));
 	_background = dynamic_cast<Rectangle^>(GetTemplateChild(L"PART_Background"));
@@ -101,8 +110,8 @@ void MessageBubble::OnApplyTemplate()
 	_quote = nullptr;
 	_footer = dynamic_cast<MessageFooter^>(GetTemplateChild(L"PART_Footer"));
 	_reactions = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Reactions"));
-	_incoming = Resource(L"PhoneAccentBrush");
-	_outgoing = Resource(L"WaDarkAccentBrush");
+	_incoming = Resource(L"WaIncomingBrush");
+	_outgoing = Resource(L"PhoneAccentBrush");
 	_divider = Resource(L"WaDividerBrush");
 	Show();
 }
@@ -220,26 +229,50 @@ void MessageBubble::ShowProgress()
 
 void MessageBubble::ShowDivider(MessageItem^ item)
 {
-	// UnreadDividerViewModel: the whole width, 12 above and below, its text
-	// 24,12 in from the band's edges; no tail, author or footer.
+	// The artifact's ".sysl": the whole width, centred, 4 px -> 6.4 above and
+	// below; no background, tail, author or footer.
 	Grid::SetColumn(_bubble, 0);
 	Grid::SetColumnSpan(_bubble, 5);
 	_bubble->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
-	_bubble->Margin = Thickness(0, 9.6, 0, 9.6);
-	_background->Fill = _divider;
+	_bubble->Margin = Thickness(0, 6.4, 0, 6.4);
+	_bubble->MinWidth = 0;
+	_background->Fill = nullptr;
 	_tail->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	_author->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	_authorLine->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	_avatarBox->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	_footer->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	_reactions->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-	_content->Margin = Thickness(19.2, 9.6, 19.2, 9.6);
+	_content->Margin = Thickness(19.2, 0, 19.2, 0);
 	ShowQuote(item);
 	auto view = safe_cast<UnreadDividerView^>(ViewFor(MessageKind::Divider));
 	if (item->KindOf() == MessageKind::Call)
 	{
-		view->Show(item->Text, false);  // a call among the messages: the band, no arrow
+		view->Show(item->Text, item->Row().callVideo ? L"ms-appx:///Assets/Wa/call-video.png"
+			: L"ms-appx:///Assets/Wa/title-phone.png");
 		return;
 	}
-	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount), true);
+	view->Show(Sup::Services::AppHost::Current().Localizer().GetPlural(L"UnreadDividerPlural", item->UnreadCount), nullptr);
+}
+
+void MessageBubble::OnPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	_pressAt = e->GetCurrentPoint(this)->Position;
+	_pressTick = GetTickCount64();
+}
+
+void MessageBubble::OnReleased(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	const Windows::Foundation::Point at = e->GetCurrentPoint(this)->Position;
+	const bool tap = _pressTick != 0 && GetTickCount64() - _pressTick < kTapMs && std::abs(at.X - _pressAt.X) < kTapSlop
+		&& std::abs(at.Y - _pressAt.Y) < kTapSlop;
+	_pressTick = 0;
+	if (tap && _item != nullptr && !BubblesSelecting())
+	{
+		_item->ToggleTime();
+	}
 }
 
 void MessageBubble::Show()
@@ -254,6 +287,11 @@ void MessageBubble::Show()
 	_root->ColumnDefinitions->GetAt(0)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->ColumnDefinitions->GetAt(4)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->Margin = Thickness(0, 0, selecting ? kSelectShift : 0, 0);
+	_day->Visibility = Shown(item->DayTitle != nullptr);
+	if (item->DayTitle != nullptr)
+	{
+		_day->Text = item->DayTitle;
+	}
 	if (item->IsDivider())
 	{
 		ShowDivider(item);
@@ -294,6 +332,9 @@ void MessageBubble::Show()
 	}
 
 	const bool header = layout.header && !item->Author->IsEmpty();
+	// The author in the accent's text colour: it reads on both bubble colours
+	// of both themes (the metadata's white at .6 did not on the light one).
+	_author->Foreground = Resource(L"WaAccentTextBrush");
 	_author->Visibility = Shown(header);
 	_authorLine->Visibility = Shown(header);
 	if (header)
@@ -301,26 +342,27 @@ void MessageBubble::Show()
 		_author->Text = item->Author;
 	}
 
-	// ViewPanelMargin: 12 x 0.8 around, none above under an author; audio 6 x 0.8
-	// (AudioMessageViewModel); a document's bottom is its info line, level with
-	// the footer (25.6 there for WhatsApp's footer line under it).
+	// Modern Metro: the artifact's padding 5 / 7 px -> 8 / 11.2, none above
+	// under an author; audio as it was (voice notes stay as they are, spec M
+	// §2: 6 x 0.8); a document's bottom is its info line, level with the footer.
 	const double top = header ? 4.8 : layout.contentTop;  // 4.8 under the author's line (SupRT)
 	const bool audio = kind == MessageKind::Audio || kind == MessageKind::Voice;
 	_content->Margin = audio ? Thickness(4.8, header ? 0 : 4.8, 4.8, 4.8)
-		: kind == MessageKind::Document ? Thickness(9.6, top, 9.6, 4.8)
-		: Thickness(9.6, top, 9.6, 9.6);
+		: kind == MessageKind::Document ? Thickness(11.2, top, 11.2, 4.8)
+		: Thickness(11.2, top, 11.2, 8);
 	ShowQuote(item);
 
 	// The footer as filled for a text (its room is measured so); a photo's may
-	// then go onto the picture.
-	_footer->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	// then go onto the picture. Only a run's last bubble has one (or a tapped one).
+	const bool timed = item->ShowsTime;
+	_footer->Visibility = Shown(timed);
 	_footer->Show(item, false);
-	const Windows::Foundation::Size room(static_cast<float>(_footer->Width() + kFooterGap),
-		_footer->DesiredSize.Height);  // Width() measured it
+	const Windows::Foundation::Size room = timed ? Windows::Foundation::Size(static_cast<float>(_footer->Width() + kFooterGap),
+		_footer->DesiredSize.Height) : Windows::Foundation::Size(0, 0);  // Width() measured it
 
-	// FooterMargin per view model x 0.8: the bubble's 6, a picture's, a
-	// contact's or a place's 15, audio's 9, theirs voice past its picture.
-	Thickness footerMargin(0, 0, 4.8, 4.8);
+	// FooterMargin per view model: the bubble's (its padding, 11.2 / 8), a
+	// picture's, a contact's or a place's 15 x 0.8, audio's 9, theirs voice past its picture.
+	Thickness footerMargin(0, 0, 11.2, 8);
 	Control^ view = ViewFor(kind);
 	switch (kind)
 	{
@@ -335,9 +377,9 @@ void MessageBubble::Show()
 			// shade over the photo, where they hid what was under them.
 			auto image = safe_cast<ImageMessageView^>(view);
 			image->Show(item, Windows::Foundation::Size(0, 0));
-			footerMargin = Thickness(0, 0, 9.6, 4.8);
+			footerMargin = Thickness(0, 0, 11.2, 4.8);
 			const Thickness m = _content->Margin;
-			_content->Margin = Thickness(m.Left, m.Top, m.Right, 4.8 + room.Height + 4.8);
+			_content->Margin = Thickness(m.Left, m.Top, m.Right, timed ? 4.8 + room.Height + 4.8 : m.Bottom);
 		}
 		break;
 	case MessageKind::Audio:
@@ -351,7 +393,7 @@ void MessageBubble::Show()
 		break;
 	case MessageKind::Document:
 		safe_cast<DocumentMessageView^>(view)->Show(item);
-		footerMargin = Thickness(0, 0, 9.6, 4.8);
+		footerMargin = Thickness(0, 0, 11.2, 4.8);
 		break;
 	case MessageKind::Contact:
 		safe_cast<ContactMessageView^>(view)->Show(item);

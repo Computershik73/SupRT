@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\Messages\TextMessageView.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Controls\Messages\RichParagraph.h"
 
 using namespace Sup::Controls;
@@ -40,6 +41,7 @@ void TextMessageView::Fill()
 		return;
 	}
 	_text->Margin = Thickness(0, _underAuthor ? -1.6 : 3.2, 0, 0);
+	_text->Foreground = SideText(_item);
 	_text->Blocks->Clear();
 	_text->Blocks->Append(RichParagraph(_item->Rich(), _footer, _text->FontSize));
 }

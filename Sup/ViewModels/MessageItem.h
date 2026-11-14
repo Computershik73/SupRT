@@ -9,8 +9,11 @@
 // (Refresh), as ChatItem.
 //
 // What is not in the row comes from MessageModel: the bubble's position in its
-// run (Grouped: a neighbour's arrival changes it), the preview's JPEG and the
-// transfer's progress. The JPEG stays as bytes here, not as a bitmap: a
+// run (Grouped: a neighbour's arrival changes it) and whether it begins a
+// local day (modern Metro M3: then it carries the day's title, and only a
+// run's last bubble shows the time - Data/bubblelayout), the preview's JPEG and
+// the transfer's progress. The time is the clock's alone: the day's title
+// says the day. The JPEG stays as bytes here, not as a bitmap: a
 // window holds up to 500 items, and only the bubbles on screen decode one
 // (and drop it when their container is recycled).
 //
@@ -49,6 +52,11 @@ namespace Sup
 			// A group's author of someone else's message: the name or the number.
 			property Platform::String^ Author { Platform::String^ get() { return _author; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
+			// The day's title over it ("today", "12 november"); nullptr: not a day's first.
+			property Platform::String^ DayTitle { Platform::String^ get() { return _dayTitle; } }
+			// The footer shows: the run's last bubble, or one tapped (ToggleTime).
+			property bool ShowsTime { bool get() { return sup::data::showsTime(_grouped) || _timeTapped; } }
+			property bool Starred { bool get() { return (_row.flags & sup::data::kStarred) != 0; } }
 			// sup::data::MsgStatus, ours only.
 			property int Status { int get() { return static_cast<int>(_row.status); } }
 			property bool Edited { bool get() { return (_row.flags & sup::data::kEdited) != 0; } }
@@ -80,9 +88,12 @@ namespace Sup
 			}
 
 			// A row from sup.db: keeps it and makes the texts.
-			void Fill(const sup::data::MessageRow &row, sup::data::Grouped grouped, bool group);
-			// Its place in its run moved; raises only on a change.
-			void SetGrouped(sup::data::Grouped grouped);
+			void Fill(const sup::data::MessageRow &row, sup::data::Grouped grouped, bool dayStart, bool group);
+			// Its place in its run or its day moved; raises only on a change (a
+			// time shown by a tap goes then).
+			void SetPlace(sup::data::Grouped grouped, bool dayStart);
+			// A tap on a bubble inside a run shows its time, or hides it again.
+			void ToggleTime();
 			// The texts again (a language switch, a new day); raises only on a change.
 			void Refresh();
 			// The preview's JPEG (ThumbData); raises "Thumb".
@@ -102,10 +113,13 @@ namespace Sup
 			sup::data::MessageRow _row;
 			sup::data::MessageKind _kind;
 			sup::data::Grouped _grouped;
+			bool _dayStart;
+			bool _timeTapped;
 			bool _group;
 			Platform::String^ _text;
 			Platform::String^ _author;
 			Platform::String^ _time;
+			Platform::String^ _dayTitle;
 			Platform::String^ _quoteAuthor;
 			Platform::String^ _quoteText;
 			Platform::String^ _reactions;

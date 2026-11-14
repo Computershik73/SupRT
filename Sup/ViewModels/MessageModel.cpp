@@ -80,6 +80,29 @@ void MessageModel::Open(const std::string &jid, int unread)
 	_client.SetActiveChat(jid);
 	LoadHeader();
 	LoadLatest();
+	ArmDayTimer();
+}
+
+void MessageModel::ArmDayTimer()
+{
+	if (_dayTimer == nullptr)
+	{
+		_dayTimer = ref new Windows::UI::Xaml::DispatcherTimer();
+		MessageModel *self = this;  // process lifetime (the header)
+		_dayTimer->Tick += ref new Windows::Foundation::EventHandler<Object^>([self](Object^, Object^)
+		{
+			for (size_t i = 0; i < self->_byWindow.size(); ++i)
+			{
+				self->_byWindow[i]->Refresh();
+			}
+			self->ArmDayTimer();
+		});
+	}
+	_dayTimer->Stop();
+	Windows::Foundation::TimeSpan wait;
+	wait.Duration = (untilNextLocalDay(Sup::Services::Format::NowMs(), Sup::Services::Format::UtcOffsetMs()) + 1000) * 10000;
+	_dayTimer->Interval = wait;
+	_dayTimer->Start();
 }
 
 void MessageModel::Close()
@@ -89,6 +112,10 @@ void MessageModel::Close()
 	_jid.clear();
 	_client.SetActiveChat(std::string());
 	SetLoading(false);
+	if (_dayTimer != nullptr)
+	{
+		_dayTimer->Stop();
+	}
 }
 
 void MessageModel::SetForeground(bool on)
@@ -299,12 +326,13 @@ void MessageModel::ApplyLatest(const MessagesResult &r)
 	_window.applyLatest(r, &ops);
 	_group = r.kind == ChatKind::Group;
 	const std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
+	const std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
 	_byWindow.clear();
 	_byWindow.reserve(_window.rows().size());
 	for (size_t i = 0; i < _window.rows().size(); ++i)
 	{
 		MessageItem^ item = ref new MessageItem();
-		item->Fill(_window.rows()[i], grouped[i], _group);
+		item->Fill(_window.rows()[i], grouped[i], days[i], _group);
 		_byWindow.push_back(item);
 	}
 	_divider = nullptr;
@@ -460,16 +488,17 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 	}
 	// Fill what is new or changed, regroup the rest (a neighbour came or went).
 	const std::vector<Grouped> grouped = groupPositions(_window.rows(), _group);
+	const std::vector<bool> days = dayStarts(_window.rows(), Sup::Services::Format::UtcOffsetMs());
 	for (size_t i = 0; i < _byWindow.size() && i < _window.rows().size(); ++i)
 	{
 		MessageItem^ item = _byWindow[i];
 		if (std::find(fresh.begin(), fresh.end(), item) != fresh.end())
 		{
-			item->Fill(_window.rows()[i], grouped[i], _group);
+			item->Fill(_window.rows()[i], grouped[i], days[i], _group);
 		}
 		else
 		{
-			item->SetGrouped(grouped[i]);
+			item->SetPlace(grouped[i], days[i]);
 		}
 	}
 }

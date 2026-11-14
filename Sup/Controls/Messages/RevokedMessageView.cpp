@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\Messages\RevokedMessageView.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Controls\Messages\RichParagraph.h"
 
 using namespace Sup::Controls;
@@ -44,6 +45,7 @@ void RevokedMessageView::Fill()
 	const double top = _underAuthor ? -1.6 : 3.2;
 	_text->Margin = Thickness(9.6, top, 0, 0);
 	_icon->Margin = Thickness(0, top + 3.2, 0, 0);
+	_text->Foreground = SideText(_item);
 	_text->Blocks->Clear();
 	_text->Blocks->Append(RichParagraph(_item->Rich(), _footer, _text->FontSize));
 }

@@ -69,6 +69,9 @@ void Format::Prepare()
 	// Numeric, in the language's order: WhatsApp's CompactDateFormat (d.M / M/d).
 	_shortDate = ref new DateTimeFormatter(L"month.numeric day", languages);
 	_fullDate = ref new DateTimeFormatter(L"shortdate", languages);
+	_dayOfWeek = ref new DateTimeFormatter(L"dayofweek.full", languages);
+	_dayMonth = ref new DateTimeFormatter(L"day month.full", languages);
+	_dayMonthYear = ref new DateTimeFormatter(L"day month.full year", languages);
 	auto decimal = ref new Windows::Globalization::NumberFormatting::DecimalFormatter(languages, L"ZZ");
 	decimal->FractionDigits = 1;
 	decimal->IsGrouped = false;
@@ -94,6 +97,21 @@ String^ Format::DateOf(ChatTimeStyle style, int64_t tsMs)
 	case ChatTimeStyle::ShortDate: return _shortDate->Format(when);
 	case ChatTimeStyle::FullDate: return _fullDate->Format(when);
 	default: return L"";
+	}
+}
+
+String^ Format::DayTitle(int64_t tsMs)
+{
+	Prepare();
+	DateTime when;
+	when.UniversalTime = tsMs * 10000 + kUnixEpochTicks;
+	switch (dayTitleStyle(tsMs, NowMs(), UtcOffsetMs()))
+	{
+	case DayTitleStyle::Today: return _localizer.GetLower(L"Today");
+	case DayTitleStyle::Yesterday: return _localizer.GetLower(L"Yesterday");
+	case DayTitleStyle::Weekday: return _localizer.Lower(_dayOfWeek->Format(when));
+	case DayTitleStyle::Date: return _localizer.Lower(_dayMonth->Format(when));
+	default: return _localizer.Lower(_dayMonthYear->Format(when));
 	}
 }
 

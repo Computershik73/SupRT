@@ -22,6 +22,13 @@
 // item fills it again; "Thumb" and "Progress" go to the view alone. It hears
 // its item through a weak reference to itself.
 //
+// Modern Metro (spec M §6.3, the artifact's chat): someone else's bubble on
+// WaIncomingBrush, ours on the accent; the footer (time, ticks, star) on a
+// run's last bubble only, a tap on another shows its own (by pointer events:
+// the inverted list let no Tapped through on the 8.1 emulators, Messages.xaml);
+// the day's title over a day's first message; calls and "N unread" a line
+// across the feed, not a band.
+//
 // Template in Themes/Messages.xaml; registered in App::App. UI thread only.
 //
 
@@ -76,12 +83,17 @@ namespace Sup
 			void ShowQuote(ViewModels::MessageItem^ item);
 			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
+			void OnPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
 			Windows::Foundation::EventRegistrationToken _token;
 			Windows::UI::Xaml::Controls::Control^ _views[13];  // by sup::data::MessageKind
 
 			Windows::UI::Xaml::Controls::Grid^ _root;
+			Windows::UI::Xaml::Controls::TextBlock^ _day;
+			Windows::Foundation::Point _pressAt;  // a tap: released near, soon
+			ULONGLONG _pressTick;
 			Windows::UI::Xaml::Controls::Grid^ _bubble;
 			Windows::UI::Xaml::Shapes::Polygon^ _tail;
 			Windows::UI::Xaml::Media::CompositeTransform^ _tailTransform;

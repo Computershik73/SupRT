@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\Messages\UnsupportedMessageView.h"
+#include "Controls\Messages\MessageMedia.h"
 #include "Controls\Messages\RichParagraph.h"
 #include "Services\AppHost.h"
 
@@ -46,6 +47,7 @@ void UnsupportedMessageView::Fill()
 	text.text.assign(words->Data(), words->Length());
 	sup::data::RichSpan all = { 0, text.text.size(), 0, std::wstring() };
 	text.spans.push_back(all);
+	_text->Foreground = SideText(_item);
 	_text->Blocks->Clear();
 	_text->Blocks->Append(RichParagraph(text, _footer, _text->FontSize));
 }
