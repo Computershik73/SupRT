@@ -6159,4 +6159,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupCallVideoButton" xml:space="preserve">
     <value>видеозвонок</value>
   </data>
+  <data name="SupPinnedHeader" xml:space="preserve">
+    <value>закреплённые</value>
+  </data>
 </root>

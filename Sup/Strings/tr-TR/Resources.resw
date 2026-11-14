@@ -6163,4 +6163,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupCallVideoButton" xml:space="preserve">
     <value>görüntülü arama</value>
   </data>
+  <data name="SupPinnedHeader" xml:space="preserve">
+    <value>sabitlenenler</value>
+  </data>
 </root>

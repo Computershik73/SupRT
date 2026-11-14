@@ -6123,4 +6123,7 @@ Get it for free at {0}</value>
   <data name="SupCallVideoButton" xml:space="preserve">
     <value>video call</value>
   </data>
+  <data name="SupPinnedHeader" xml:space="preserve">
+    <value>pinned</value>
+  </data>
 </root>

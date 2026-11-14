@@ -6159,4 +6159,7 @@ Obtenla gratis en {0}</value>
   <data name="SupCallVideoButton" xml:space="preserve">
     <value>videollamada</value>
   </data>
+  <data name="SupPinnedHeader" xml:space="preserve">
+    <value>fijados</value>
+  </data>
 </root>

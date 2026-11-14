@@ -6159,4 +6159,7 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupCallVideoButton" xml:space="preserve">
     <value>Videoanruf</value>
   </data>
+  <data name="SupPinnedHeader" xml:space="preserve">
+    <value>angeheftet</value>
+  </data>
 </root>

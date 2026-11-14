@@ -8,6 +8,15 @@
 // loaded: before its first answer an empty list means nothing yet; it is made
 // in code ({0} in the string) and again after a language switch.
 //
+// With pinned chats the list is grouped (ShowGroups): under "pinned" one
+// row of their tiles (PinnedRow, its GridView over the model's pinned part)
+// with a "+" in the next square while there are fewer than three - it picks
+// a chat to pin (OnPinAdd) - and under "chats" the rows; the headers are the
+// design's day label and stick to the list's top as the people tab's
+// letters do. Without pins the list is the rows alone, no header. The mode
+// changes the list's source (the scroll goes back to the top): only at the
+// first pin, the last unpin and a language switch.
+//
 // Holding a row or a pinned chat's tile opens the chat's menu (modern Metro
 // §6.1, ShowChatMenu - the archive page shows the same), made anew each time
 // in the language of the moment: read / unread, pin to the top (three at
@@ -35,6 +44,58 @@ namespace Sup
 {
 	namespace Views
 	{
+		// The tiles' row: the first group's only item (Tiles: ChatListModel's pinned part).
+		[Windows::UI::Xaml::Data::Bindable]
+		public ref class PinnedRow sealed
+		{
+		public:
+			property Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Tiles
+			{
+				Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ get() { return _tiles; }
+			}
+
+		internal:
+			PinnedRow(Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ tiles) : _tiles(tiles) {}
+
+		private:
+			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ _tiles;
+		};
+
+		// One group of the grouped list: its header's word and its items (the
+		// model's own vector for the rows, so they merge in place as ever).
+		[Windows::UI::Xaml::Data::Bindable]
+		public ref class ChatGroup sealed
+		{
+		public:
+			property Platform::String^ Title { Platform::String^ get() { return _title; } }
+			property Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items
+			{
+				Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ get() { return _items; }
+			}
+
+		internal:
+			ChatGroup(Platform::String^ title, Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ items)
+				: _title(title), _items(items) {}
+
+		private:
+			Platform::String^ _title;
+			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ _items;
+		};
+
+		// A chat's row or the tiles' row, each its template.
+		[Windows::Foundation::Metadata::WebHostHidden]
+		public ref class ChatRowTemplateSelector sealed : Windows::UI::Xaml::Controls::DataTemplateSelector
+		{
+		public:
+			property Windows::UI::Xaml::DataTemplate^ Row;
+			property Windows::UI::Xaml::DataTemplate^ Pinned;
+
+		protected:
+			virtual Windows::UI::Xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override;
+			virtual Windows::UI::Xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item,
+				Windows::UI::Xaml::DependencyObject^ container) override;
+		};
+
 		public ref class ChatListPanel sealed
 		{
 		public:
@@ -62,12 +123,23 @@ namespace Sup
 			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnRowHolding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
 			void OnPinnedSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnPinnedLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnPinnedPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnPinAdd(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			// Grouped ("pinned", "chats") while any chat is pinned, a plain list
+			// otherwise; made anew when that flips or the language changes.
+			void ShowGroups(bool again);
+			// The "+" in the cell after the last tile; hidden at three.
+			void PlacePinAdd();
 
 			int _subscription;  // ChatListModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
 			bool _introPending;  // Intro asked, the rows not turned in yet
 			bool _syncing;
 			double _introDelay;
+			bool _grouped;      // the list shows the groups
+			Windows::UI::Xaml::Controls::Grid^ _pinnedRoot;  // the tiles' row on screen, or nullptr
+			double _tileSide;   // a tile's side, DIP; 0 before the row's first layout
 		};
 	}
 }

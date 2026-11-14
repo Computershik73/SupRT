@@ -11,6 +11,7 @@
 #include "Services\Format.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
+#include "Pages\RecipientPickerPage.xaml.h"
 #include "Views\NameFlight.h"
 
 using namespace Sup::Views;
@@ -23,12 +24,23 @@ using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 
+DataTemplate^ ChatRowTemplateSelector::SelectTemplateCore(Object^ item)
+{
+	return dynamic_cast<PinnedRow^>(item) != nullptr ? Pinned : Row;
+}
+
+DataTemplate^ ChatRowTemplateSelector::SelectTemplateCore(Object^ item, DependencyObject^ container)
+{
+	(void) container;
+	return SelectTemplateCore(item);
+}
+
 ChatListPanel::ChatListPanel()
-	: _subscription(0), _languageSubscription(0), _introPending(false), _syncing(false), _introDelay(0)
+	: _subscription(0), _languageSubscription(0), _introPending(false), _syncing(false), _introDelay(0),
+	  _grouped(false), _tileSide(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().Chats().Items();
-	PinnedGrid->ItemsSource = AppHost::Current().Chats().Pinned();
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -50,6 +62,7 @@ ChatListPanel::ChatListPanel()
 			if (ChatListPanel^ panel = weak.Resolve<ChatListPanel>())
 			{
 				panel->ShowEmpty();
+				panel->ShowGroups(true);  // the headers' words
 			}
 		});
 		self->ShowEmpty();
@@ -143,7 +156,8 @@ void ChatListPanel::ShowEmpty()
 {
 	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
 	IObservableVector<Object^>^ pinned = chats.Pinned();
-	PinnedGrid->Visibility = pinned->Size > 0 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	ShowGroups(false);
+	PlacePinAdd();
 	for (unsigned i = 0; i < pinned->Size; ++i)
 	{
 		// The tiles bind their picture: one not asked for yet is asked here (the rows ask in ChatItemControl).
@@ -433,15 +447,95 @@ void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkEleme
 
 void ChatListPanel::OnPinnedSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 {
-	(void) sender;
 	// Three squares across the width: 19.2 at the sides, 9.6 between (each
 	// tile's own right margin, the grid's right padding 9.6 less).
-	auto panel = dynamic_cast<ItemsWrapGrid^>(PinnedGrid->ItemsPanelRoot);
-	if (panel == nullptr || e->NewSize.Width <= 0)
+	auto panel = dynamic_cast<ItemsWrapGrid^>(safe_cast<GridView^>(sender)->ItemsPanelRoot);
+	if (e->NewSize.Width <= 0)
 	{
 		return;
 	}
-	const double side = (e->NewSize.Width - 2 * 19.2 - 2 * 9.6) / 3;
-	panel->ItemWidth = side + 9.6;
-	panel->ItemHeight = side + 9.6;
+	_tileSide = (e->NewSize.Width - 2 * 19.2 - 2 * 9.6) / 3;
+	if (panel != nullptr)
+	{
+		panel->ItemWidth = _tileSide + 9.6;
+		panel->ItemHeight = _tileSide + 9.6;
+	}
+	PlacePinAdd();
+}
+
+void ChatListPanel::OnPinnedLoaded(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	_pinnedRoot = safe_cast<Grid^>(sender);
+	PlacePinAdd();
+}
+
+void ChatListPanel::OnPinnedPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	e->Handled = true;  // the tiles and the "+" tilt on their own; the row does not
+}
+
+void ChatListPanel::ShowGroups(bool again)
+{
+	// Grouped only with pinned chats: the tiles' row under "pinned", the rows
+	// under "chats"; the headers stick to the list's top as the people tab's
+	// letters do. A new source resets the scroll - so only when the mode flips
+	// (the first pin, the last unpin) or the words change.
+	ViewModels::ChatListModel &chats = AppHost::Current().Chats();
+	const bool grouped = chats.Pinned()->Size > 0;
+	if (grouped == _grouped && !(again && grouped))
+	{
+		return;
+	}
+	_grouped = grouped;
+	if (!grouped)
+	{
+		_pinnedRoot = nullptr;
+		List->ItemsSource = chats.Items();
+		return;
+	}
+	Localizer &loc = AppHost::Current().Localizer();
+	auto row = ref new Platform::Collections::Vector<Object^>();
+	row->Append(ref new PinnedRow(chats.Pinned()));
+	auto groups = ref new Platform::Collections::Vector<Object^>();
+	groups->Append(ref new ChatGroup(loc.GetLower(L"SupPinnedHeader"), row));
+	groups->Append(ref new ChatGroup(loc.GetLower(L"ChatsHeader"), chats.Items()));
+	auto source = safe_cast<Windows::UI::Xaml::Data::CollectionViewSource^>(Resources->Lookup(L"Groups"));
+	source->Source = groups;
+	List->ItemsSource = source->View;
+}
+
+void ChatListPanel::PlacePinAdd()
+{
+	if (_pinnedRoot == nullptr || _tileSide <= 0 || _pinnedRoot->Children->Size < 2)
+	{
+		return;  // the row not laid out yet: its SizeChanged places it
+	}
+	// In the square after the last tile; none at WhatsApp's three.
+	auto add = safe_cast<Button^>(_pinnedRoot->Children->GetAt(1));
+	const unsigned count = AppHost::Current().Chats().Pinned()->Size;
+	add->Visibility = count < 3 ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	add->MinWidth = 0;
+	add->MinHeight = 0;  // the phone's Button style: 109 wide at least
+	add->Width = _tileSide;
+	add->Height = _tileSide;
+	add->Margin = Thickness(19.2 + count * (_tileSide + 9.6), 0, 0, 0);
+}
+
+void ChatListPanel::OnPinAdd(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	// A chat from the picker's chats (or a person), pinned as the menu's "pin to top" does.
+	Sup::Pages::RecipientPickerPage::Start(L"PinTitle", true, [](String^ jid, String^)
+	{
+		const unsigned kMaxPinned = 3;
+		if (AppHost::Current().Chats().Pinned()->Size >= kMaxPinned)
+		{
+			Tell(AppHost::Current().Localizer().GetPlural(L"PinErrorPlural", kMaxPinned));
+			return;
+		}
+		Act(jid, sup::wire::ChatAction::Pin, 0);
+	});
 }
