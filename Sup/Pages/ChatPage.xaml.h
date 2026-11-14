@@ -17,7 +17,7 @@
 // is a screen or more from its bottom.
 //
 // A held bubble opens WhatsApp's message menu (MessageMenu.GetMessageMenuItems
-// 2.16, with 2.18's "delete for everyone"): star (Sup has no stars yet: off),
+// 2.16, with 2.18's "delete for everyone"): star / unstar (protocol 21, online only),
 // copy (texts; the phone's clipboard through Platform/), delete (asks; ours on
 // the server and younger than 60 h may go for everyone), forward (texts and
 // files: the recipient picker, "forward to ...?", then that chat over the main

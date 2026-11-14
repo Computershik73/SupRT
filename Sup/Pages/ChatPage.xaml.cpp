@@ -615,7 +615,36 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 	const bool real = kind != sup::data::MessageKind::Revoked && kind != sup::data::MessageKind::Unsupported;
 	WeakReference weak(this);
 	auto menu = ref new MenuFlyout();
-	menu->Items->Append(MenuItem(loc.Get(L"StarLower"), false));  // no stars in Sup yet
+	// Star / unstar (protocol 21) goes through WhatsApp: not while offline.
+	{
+		AppHost &host = AppHost::Current();
+		const bool online = host.Client().IsReady() && host.Client().CurrentState().conn == sup::wire::Conn::Open;
+		const bool starred = item->Starred;
+		MenuFlyoutItem^ star = MenuItem(loc.Get(starred ? L"UnstarLower" : L"StarLower"), real && online);
+		const int64_t id = item->Id();
+		star->Click += ref new RoutedEventHandler([id, starred](Object^, RoutedEventArgs^)
+		{
+			AppHost::Current().Client().StarMessage(id, !starred, [](const sup::wire::Reply &reply)
+			{
+				if (!reply.ok())
+				{
+					concurrency::create_task((ref new Windows::UI::Popups::MessageDialog(
+						AppHost::Current().Localizer().Get(L"SupChatActionFailed")))->ShowAsync())
+						.then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+					{
+						try
+						{
+							t.get();
+						}
+						catch (Exception^)
+						{
+						}
+					});
+				}
+			});
+		});
+		menu->Items->Append(star);
+	}
 	if (real && !_readOnly)
 	{
 		MenuFlyoutItem^ reply = MenuItem(loc.Get(L"ReplyToMessage"), true);
