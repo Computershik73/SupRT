@@ -112,6 +112,9 @@ enum class Type : uint16_t {
     // A message starred or not (protocol 21), UI -> core, answered when the
     // app state patch went out.
     StarMessage,
+    // A contact's name edited (protocol 22), UI -> core, answered when the app
+    // state patch went out.
+    EditContact,
 };
 
 struct Error : std::runtime_error {

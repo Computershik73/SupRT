@@ -276,6 +276,17 @@ void ControlClient::StarMessage(int64_t msgId, bool on, std::function<void(const
 	Request(wire::encode(reqId, m), reqId, done);
 }
 
+void ControlClient::EditContact(const std::string &jid, const std::string &firstName, const std::string &fullName,
+	std::function<void(const wire::Reply &)> done)
+{
+	wire::EditContact m;
+	m.jid = jid;
+	m.firstName = firstName;
+	m.fullName = fullName;
+	const uint32_t reqId = NextReqId();
+	Request(wire::encode(reqId, m), reqId, done);
+}
+
 void ControlClient::StartCall(const std::string &jid, bool video, std::function<void(const wire::Reply &)> done)
 {
 	wire::StartCall m;

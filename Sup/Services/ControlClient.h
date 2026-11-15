@@ -126,6 +126,9 @@ namespace Sup
 				std::function<void(const sup::wire::Reply &)> done);
 			// A message starred or not (protocol 21): done with the core's Reply.
 			void StarMessage(int64_t msgId, bool on, std::function<void(const sup::wire::Reply &)> done);
+			// A contact's name in our WhatsApp account (protocol 22).
+			void EditContact(const std::string &jid, const std::string &firstName, const std::string &fullName,
+				std::function<void(const sup::wire::Reply &)> done);
 			void GroupAction(const std::string &jid, int action, const std::string &value,
 				const std::vector<std::string> &participants, std::function<void(const sup::wire::Reply &)> done);
 			// 1:1 calls (voip spec §3.3). StartCall's done gets the core's Reply;

@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 21;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage
+const uint32_t kProtocolVersion = 22;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage; 22: EditContact
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -402,6 +402,17 @@ struct StarMessage {
     bool on = true;
 };
 
+// A contact's name as WhatsApp keeps it in our account (its "contact" app
+// state action, which WhatsApp Web's "edit contact" sends; protocol 22). The
+// phone's address book is not touched. Reply when the patch went out - Failed
+// offline; the new name follows by Changed.
+struct EditContact {
+    static const Type kType = Type::EditContact;
+    std::string jid;
+    std::string firstName;  // UTF-8
+    std::string fullName;
+};
+
 struct SyncState {
     static const Type kType = Type::SyncState;
     SyncStage stage;
@@ -461,6 +472,7 @@ std::string encode(uint32_t reqId, const SyncState &m);
 std::string encode(uint32_t reqId, const ClearCalls &m);
 std::string encode(uint32_t reqId, const ChatAction &m);
 std::string encode(uint32_t reqId, const StarMessage &m);
+std::string encode(uint32_t reqId, const EditContact &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -508,5 +520,6 @@ void decode(const std::string &body, SyncState &m);
 void decode(const std::string &body, ClearCalls &m);
 void decode(const std::string &body, ChatAction &m);
 void decode(const std::string &body, StarMessage &m);
+void decode(const std::string &body, EditContact &m);
 
 }} // namespace sup::wire

@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(21));
+    EXPECT_EQ(kProtocolVersion, uint32_t(22));
 }
 
 // Protocol 19: the call log is deleted whole; the frame carries nothing.
@@ -289,6 +289,24 @@ TEST(Wire, ChatActionRoundTrip)
 }
 
 // Protocol 21: a message starred or not.
+// Protocol 22: a contact's name edited.
+TEST(Wire, EditContactRoundTrip)
+{
+    EditContact m;
+    m.jid = "79001234567@s.whatsapp.net";
+    m.firstName = "ÐÐ²Ð°Ð½";  // Иван
+    m.fullName = "ÐÐ²Ð°Ð½ Petrov";
+    Frame f = onlyFrame(encode(9, m));
+    EXPECT_EQ(int(f.type), int(Type::EditContact));
+    EXPECT_EQ(f.reqId, 9u);
+    EditContact back;
+    decode(f.body, back);
+    EXPECT_EQ(back.jid, m.jid);
+    EXPECT_EQ(back.firstName, m.firstName);
+    EXPECT_EQ(back.fullName, m.fullName);
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
+}
+
 TEST(Wire, StarMessageRoundTrip)
 {
     StarMessage m;

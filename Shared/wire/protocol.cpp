@@ -711,6 +711,20 @@ void decode(const std::string &body, StarMessage &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const EditContact &m)
+{
+    return Writer(EditContact::kType, reqId).str(m.jid).str(m.firstName).str(m.fullName).finish();
+}
+
+void decode(const std::string &body, EditContact &m)
+{
+    Reader r(body);
+    m.jid = r.str();
+    m.firstName = r.str();
+    m.fullName = r.str();
+    done(r);
+}
+
 std::string encode(uint32_t reqId, const SyncState &m)
 {
     return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();
