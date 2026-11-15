@@ -132,6 +132,16 @@ reply by swiping a bubble (`MessageBubble::Swiped`, probe D3) with the quote lin
 arrivals moving in, a "down" button, "typing..." under the last message, the chat's search and a
 quote's tap reading down to the message at once (`readMessagesDownTo`,
 `MessageModel::RevealOlder`), stars over protocol 21's `StarMessage` (`Socket::star`, flag 16).
+M4 (plan `2026-11-15-modern-metro-m4.md`), built and waiting for the phone: the info page without
+its pivot - one `ListView`, the hero 0.704 of the width with the name in Light 40 and the picture
+left behind at half the scroll (`ViewChanging`, probe D1), message / call / video / mute as rings,
+fields "label over value" (`Controls/InfoField`, also `Services/BookFooter`'s rows), the last four
+media as a strip (`Views/MediaStrip`; all of it `Pages/MediaListPage`), calls unrolled in place
+(`Motion::Roll`), "add participant" as a group's first row, edit / share / search in the bar - a
+person's edit is their name in our WhatsApp over protocol 22's `EditContact` (baileys'
+`addOrEditContact`); the viewer full screen with the mock-up's chrome gone after 3 s, actions as
+rings on the picture, the thumbnail growing out of its bubble or cell and back (`ChatMediaPage::Morph`,
+`App::Seamless`, probe D5), closed by a drag or a pinch (`Data/viewerclose`).
 
 ## Build
 
