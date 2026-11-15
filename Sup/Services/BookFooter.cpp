@@ -3,6 +3,7 @@
 //
 
 #include "pch.h"
+#include "Controls\InfoField.h"
 #include "Services\BookFooter.h"
 #include "Data\phonematch.h"
 #include "Data\utf.h"
@@ -38,28 +39,10 @@ namespace
 		}
 	}
 
-	// 2.16's row: what it is (25.6 SemiLight) over the value in the accent colour.
+	// The info page's field (Controls/InfoField): what it is over the value.
 	void AddRow(Panel^ into, String^ title, String^ value, std::function<void()> tap)
 	{
-		auto head = ref new TextBlock();
-		head->Text = title;
-		head->FontSize = 25.6;
-		head->FontFamily = safe_cast<FontFamily^>(Application::Current->Resources->Lookup(L"WaLightTextFontFamily"));
-		auto body = ref new TextBlock();
-		body->Text = value;
-		body->FontSize = 17.6;
-		body->TextWrapping = TextWrapping::Wrap;
-		body->Foreground = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
-		auto lines = ref new StackPanel();
-		lines->Children->Append(head);
-		lines->Children->Append(body);
-		auto row = ref new Button();
-		row->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaBareButtonStyle"));
-		row->HorizontalAlignment = HorizontalAlignment::Stretch;
-		row->Margin = Thickness(0, 9.6, 0, 0);
-		row->Content = lines;
-		row->Click += ref new RoutedEventHandler([tap](Object^, RoutedEventArgs^) { tap(); });
-		into->Children->Append(row);
+		into->Children->Append(Sup::Controls::InfoField::Make(title, value, tap));
 	}
 
 	const wchar_t *PhoneKey(ContactPhoneKind kind)

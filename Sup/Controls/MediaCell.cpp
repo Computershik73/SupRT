@@ -5,7 +5,9 @@
 #include "pch.h"
 #include "Controls\MediaCell.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Services\AppHost.h"
 
+#include <algorithm>
 #include <cmath>
 
 using namespace Sup::Controls;
@@ -23,7 +25,17 @@ namespace
 }
 
 DependencyProperty^ MediaCell::s_itemProperty = nullptr;
-std::function<void(MediaItem^)> MediaCell::ThumbWanted;
+// The core's preview, once per item, whoever shows the cell (the info page's
+// strip, the media page's grid): the item's own model hears ThumbData.
+std::function<void(MediaItem^)> MediaCell::ThumbWanted = [](MediaItem^ item)
+{
+	Sup::Services::ControlClient &client = Sup::Services::AppHost::Current().Client();
+	if (!item->ThumbAsked() && client.IsReady())
+	{
+		item->MarkThumbAsked();
+		client.Thumbnail(item->Id());
+	}
+};
 
 void MediaCell::Register()
 {
@@ -148,10 +160,10 @@ void MediaCell::Show()
 	String^ uri = file ? LocalUri(item->Row().path) : nullptr;
 	if (uri != nullptr)
 	{
-		DecodePicture(uri, static_cast<int>(std::ceil(kCell * scale)), shown);
+		DecodePicture(uri, static_cast<int>(std::ceil((std::max)(kCell, ActualWidth) * scale)), shown);
 	}
 	else
 	{
-		DecodeJpeg(item->Thumb(), static_cast<int>(std::ceil(kCell * scale)), shown);
+		DecodeJpeg(item->Thumb(), static_cast<int>(std::ceil((std::max)(kCell, ActualWidth) * scale)), shown);
 	}
 }

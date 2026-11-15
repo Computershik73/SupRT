@@ -36,7 +36,7 @@
             </GridView.ItemsPanel>
             <GridView.ItemTemplate>
                 <DataTemplate>
-                    <c:MediaCell Item="{Binding}"/>
+                    <c:MediaCell Item="{Binding}" Width="78.4" Height="78.4"/>
                 </DataTemplate>
             </GridView.ItemTemplate>
             <GridView.GroupStyle>

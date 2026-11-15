@@ -96,8 +96,8 @@
         <Setter Property="FontSize" Value="{ThemeResource TextStyleExtraLargeFontSize}"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
     </Style>
-    <!-- PhoneTextExtraLargeStyle (SemiLight 42.667 -> 34.13): the titles of
-         the info pages' items (ChatInfoTabHeader, "subject", "participants"). -->
+    <!-- PhoneTextExtraLargeStyle (SemiLight 42.667 -> 34.13): 2.16-styled
+         titles (the info page now has WaField*Style). -->
     <Style x:Key="WaTextExtraLargeStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
         <Setter Property="FontSize" Value="{ThemeResource TextStyleExtraExtraLargeFontSize}"/>
@@ -323,7 +323,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:MediaCell">
-                    <Grid Width="78.4" Height="78.4" Background="{ThemeResource PhoneAccentBrush}">
+                    <Grid Background="{ThemeResource PhoneAccentBrush}">
                         <Image x:Name="PART_Photo" Source="ms-appx:///Assets/Wa/attach-picture.png" Width="36"
                                Height="36" Visibility="Collapsed"/>
                         <Image x:Name="PART_Audio" Source="ms-appx:///Assets/Wa/attach-audio.png" Width="36"
@@ -500,6 +500,25 @@
          the button's Width / Height). The content is a BitmapIcon, so it takes
          the Foreground with the ring. Only the ring takes a touch: no Background
          at the root, the ring filled Transparent. Pressed tilts, as all here. -->
+    <!-- An info page's field, "label over value" (modern Metro M4, the mock-up's
+         .fv): the label 600 8px/1.4, letter-spacing .1em, mid -> Semibold 12.8,
+         CharacterSpacing 100, WaSubtleBrush, in capitals (Controls/InfoField);
+         the value 300 15px/1.2 -> Light 24. -->
+    <Style x:Key="WaFieldLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource WaSemiboldTextFontFamily}"/>
+        <Setter Property="FontSize" Value="12.8"/>
+        <Setter Property="CharacterSpacing" Value="100"/>
+        <Setter Property="Foreground" Value="{ThemeResource WaSubtleBrush}"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style x:Key="WaFieldValueStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="0,-1.6,0,0"/>
+    </Style>
+
     <Style x:Key="WaCircleButtonStyle" TargetType="Button">
         <!-- The phone's theme style still gives every Button its minimum
              (PhoneButtonMinWidth 109 x MinHeight 57.5): the rings were ovals. -->

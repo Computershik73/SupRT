@@ -11,9 +11,12 @@
 //
 // The cell hears its item (PropertyChanged: the preview came, a download
 // finished) and decodes the preview at its own size (DecodePixelWidth in
-// raw pixels) from the item's JPEG bytes, asking the page's model for it once
-// when missing (ThumbWanted). A newer item drops the older's decode. The
-// template is implicit, in Themes/WhatsApp.xaml; Register before any XAML.
+// raw pixels) from the item's JPEG bytes, asking the core for it once when
+// missing (ThumbWanted: its own, the item's model hears the answer - the
+// info page's strip has cells before any grid set it). A newer item drops the
+// older's decode. Its size is the user's (the grid's 78.4, the strip's quarter
+// of the page). The template is implicit, in Themes/WhatsApp.xaml; Register
+// before any XAML.
 // UI thread only.
 //
 

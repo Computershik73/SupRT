@@ -4,7 +4,8 @@
 // info (design U4 §4.2, WhatsApp 2.16's ContactInfoPageData.GetActionableItems):
 // their other numbers (a tap: the phone's call UI, which asks before it
 // dials), e-mail (a new letter), addresses (the map) and web sites (the
-// browser), each under its kind in 2.16's words (NumberKind*, SendEmail,
+// browser), each a field of the info page (Controls/InfoField) under its kind
+// in 2.16's words (NumberKind*, SendEmail,
 // Map*Address, ViewWebsite).
 //
 // The person is found by number, not by ContactStore's text search: every

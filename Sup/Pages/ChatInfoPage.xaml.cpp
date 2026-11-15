@@ -5,7 +5,9 @@
 #include "pch.h"
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\ChatMediaPage.xaml.h"
+#include "Pages\MediaListPage.xaml.h"
 #include "App.xaml.h"
+#include "Controls\InfoField.h"
 #include "Controls\Messages\MessageMedia.h"
 
 #include <algorithm>
@@ -47,7 +49,6 @@ namespace
 		return shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 	}
 
-	const int kMaxMembers = 1024;  // WhatsApp's limit now (2.16 asked its settings)
 	const int kCallLogRows = 10;   // a person's last calls under their info
 	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
 	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone
@@ -548,6 +549,20 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 		}
 	});
 	_model->Open(_jid);
+	String^ chat = Str(_jid);
+	Strip->Opened = [chat](MediaItem^ item, FrameworkElement^ cell)
+	{
+		(void) cell;
+		ChatMediaPage::Show(chat, item->Id());
+	};
+	Strip->Changed = [weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowMediaLabel();
+		}
+	};
+	Strip->Open(chat);
 	if (_jid.find("@g.us") == std::string::npos)
 	{
 		BookFooter::Fill(Book, _jid);
@@ -572,6 +587,7 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _languageSubscription = 0;
 	StopMarquee();
+	Strip->Close();
 	if (_scroller != nullptr)
 	{
 		_scroller->ViewChanging -= _changingToken;
@@ -585,7 +601,6 @@ void ChatInfoPage::ShowTexts()
 	MessageText->Text = loc.Get(L"SupInfoMessage");
 	CallText->Text = loc.Get(L"SupInfoCall");
 	VideoText->Text = loc.Get(L"SupInfoVideo");
-	MembersTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
 }
 
@@ -605,43 +620,69 @@ void ChatInfoPage::Show()
 	VideoAction->Visibility = Shown(!group);
 	Grid::SetColumn(MuteAction, group ? 1 : 3);
 	ShowMute();
-	MembersHeader->Visibility = Shown(group);
-	About->Text = Str(profile.about);
-	About->Visibility = Shown(!profile.about.empty());
 
-	// 2.16's "groups in common": its rows here as a menu, a tap opens the chat.
-	WeakReference weak(this);
-	Header->Show(*_model, [weak]()
+	// The fields: a person's number and about, a group's description.
+	using Sup::Controls::InfoField;
+	Fields->Children->Clear();
+	if (!group)
 	{
-		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-		if (self == nullptr || self->_model == nullptr)
-		{
-			return;
-		}
-		auto menu = ref new MenuFlyout();
-		const std::vector<sup::data::ChatRow> &common = self->_model->CommonGroups();
+		Fields->Children->Append(InfoField::Make(loc.Get(L"SupInfoPhone"), Str(sup::data::phoneTitle(_jid)), nullptr));
+	}
+	if (!profile.about.empty())
+	{
+		Fields->Children->Append(InfoField::Make(loc.Get(L"SupInfoAbout"), Str(profile.about), nullptr));
+	}
+	ShowMediaLabel();
+
+	// 2.16's "groups in common": their names; a tap, them as a menu - one opens its chat.
+	CommonPart->Children->Clear();
+	const std::vector<sup::data::ChatRow> &common = _model->CommonGroups();
+	if (!group && !common.empty())
+	{
+		std::string names;
 		for (size_t i = 0; i < common.size(); ++i)
 		{
-			auto item = ref new MenuFlyoutItem();
-			item->Text = Str(common[i].title);
-			String^ jid = Str(common[i].jid);
-			item->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^) { App::ShowChat(jid); });
-			menu->Items->Append(item);
+			names += (i > 0 ? ", " : "") + common[i].title;
 		}
-		if (menu->Items->Size > 0)
+		WeakReference weak(this);
+		CommonPart->Children->Append(InfoField::Make(loc.Get(L"GroupsInCommon") + L" \x00B7 " +
+			static_cast<unsigned>(common.size()).ToString(), Str(names), [weak]()
 		{
-			menu->ShowAt(self->Header);
-		}
-	});
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (self == nullptr || self->_model == nullptr)
+			{
+				return;
+			}
+			auto menu = ref new MenuFlyout();
+			const std::vector<sup::data::ChatRow> &groups = self->_model->CommonGroups();
+			for (size_t i = 0; i < groups.size(); ++i)
+			{
+				auto item = ref new MenuFlyoutItem();
+				item->Text = Str(groups[i].title);
+				String^ jid = Str(groups[i].jid);
+				item->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^) { App::ShowChat(jid); });
+				menu->Items->Append(item);
+			}
+			if (menu->Items->Size > 0)
+			{
+				menu->ShowAt(self->CommonPart);
+			}
+		}));
+	}
 
+	// Encryption, always on in Sup: a tap explains it (2.16's EncryptionPanel_Tap).
+	EncryptionPart->Children->Clear();
+	EncryptionPart->Children->Append(InfoField::Make(loc.Get(L"Encryption"),
+		loc.Get(group ? L"EncryptedGroup" : L"EncryptedIndividual"), [group]() { ExplainEncryption(group); }));
+	MembersLabel->Visibility = Shown(group);
 	std::string title;
 	if (group)
 	{
 		const sup::data::GroupInfo &g = _model->Group();
 		title = !g.subject.empty() ? g.subject : sup::data::phoneTitle(_jid);
 		HeroSub->Text = loc.GetPlural(L"NumParticipantsPlural", static_cast<int64_t>(g.members.size()));
-		MembersCount->Text = loc.Format(L"NthOutOfTotal", ref new String(std::to_wstring(g.members.size()).c_str()),
-			ref new String(std::to_wstring(kMaxMembers).c_str()));
+		MembersLabel->Text = loc.Upper(loc.Get(L"GroupInfoParticipants") + L" \x00B7 " +
+			static_cast<unsigned>(g.members.size()).ToString());
 		auto items = ref new Vector<Object^>();
 		for (size_t i = 0; i < g.members.size(); ++i)
 		{
@@ -666,7 +707,8 @@ void ChatInfoPage::Show()
 	{
 		const sup::data::ContactInfo &c = _model->Contact();
 		title = !c.name.empty() ? c.name : !c.notify.empty() ? c.notify : sup::data::phoneTitle(_jid);
-		HeroSub->Text = Str(sup::data::phoneTitle(_jid));
+		// Who is online, as the chat's header said (the mock-up); the number is a field.
+		HeroSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : Str(sup::data::phoneTitle(_jid));
 		Members->ItemsSource = nullptr;
 		Created->Text = L"";
 		ReadOnlyBar->Visibility = Shown(false);
@@ -676,6 +718,68 @@ void ChatInfoPage::Show()
 	StartMarquee();
 	ShowHero();
 	ShowBar();
+}
+
+// "MEDIA - 12" over the strip; none, no field.
+void ChatInfoPage::ShowMediaLabel()
+{
+	const int count = Strip->Count();
+	MediaPart->Visibility = Shown(count > 0);
+	Localizer &loc = AppHost::Current().Localizer();
+	// shortcut: the count stops at MediaModel::kLimit (150), as the viewer does; a COUNT(*) read when it matters.
+	MediaLabel->Text = loc.Upper(loc.Get(L"Media") + L" \x00B7 " + static_cast<unsigned>(count).ToString());
+}
+
+void ChatInfoPage::OnMediaClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	MediaListPage::Show(Str(_jid), HeroName->Text);
+}
+
+// 2.16's EncryptionPanel_Tap: the details and "learn more" (WhatsApp's FAQ in the browser).
+void ChatInfoPage::ExplainEncryption(bool group)
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Get(group ? L"EncryptedGroupDetails" : L"EncryptedIndividual"));
+	Windows::UI::Popups::IUICommand^ more = ref new Windows::UI::Popups::UICommand(loc.Get(L"LearnMoreButton"));
+	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(loc.Get(L"OkLower")));
+	dialog->Commands->Append(more);
+	dialog->DefaultCommandIndex = 0;
+	dialog->CancelCommandIndex = 0;
+	try
+	{
+		concurrency::create_task(dialog->ShowAsync()).then([more](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			Windows::UI::Popups::IUICommand^ answer;
+			try
+			{
+				answer = t.get();
+			}
+			catch (Exception^)
+			{
+				return;
+			}
+			if (answer == more)
+			{
+				concurrency::create_task(Windows::System::Launcher::LaunchUriAsync(
+					ref new Uri(L"https://www.whatsapp.com/faq/general/28030015/"))).then([](concurrency::task<bool> launched)
+				{
+					try
+					{
+						launched.get();
+					}
+					catch (Exception^)
+					{
+					}
+				});
+			}
+		});
+	}
+	catch (Exception^)
+	{
+		// Another dialog is up: nothing to do.
+	}
 }
 
 void ChatInfoPage::ShowCallLog()

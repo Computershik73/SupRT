@@ -294,6 +294,7 @@
     </ClInclude>
     <ClInclude Include="Services\PickerContinuation.h" />
     <ClInclude Include="Controls\MediaCell.h" />
+    <ClInclude Include="Controls\InfoField.h" />
     <ClInclude Include="Services\MediaActions.h" />
     <ClInclude Include="Services\CallAudio.h" />
     <ClInclude Include="Services\CallService.h" />
@@ -358,8 +359,8 @@
     <ClInclude Include="Views\ProfilePhoto.xaml.h">
       <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
     </ClInclude>
-    <ClInclude Include="Views\ChatInfoTabHeader.xaml.h">
-      <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
+    <ClInclude Include="Views\MediaStrip.xaml.h">
+      <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Data\calllog.h" />
     <ClInclude Include="Data\typing.h" />
@@ -447,7 +448,7 @@
     <Page Include="Views\ProfilePhoto.xaml">
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="Views\ChatInfoTabHeader.xaml">
+    <Page Include="Views\MediaStrip.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
@@ -983,6 +984,7 @@
     </ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp" />
     <ClCompile Include="Controls\MediaCell.cpp" />
+    <ClCompile Include="Controls\InfoField.cpp" />
     <ClCompile Include="Services\MediaActions.cpp" />
     <ClCompile Include="Services\CallAudio.cpp" />
     <ClCompile Include="Services\CallService.cpp" />
@@ -1047,8 +1049,8 @@
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp">
       <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
     </ClCompile>
-    <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp">
-      <DependentUpon>Views\ChatInfoTabHeader.xaml</DependentUpon>
+    <ClCompile Include="Views\MediaStrip.xaml.cpp">
+      <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Data\tileid.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

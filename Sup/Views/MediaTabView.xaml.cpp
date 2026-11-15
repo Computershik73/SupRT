@@ -25,16 +25,6 @@ MediaTabView::MediaTabView()
 {
 	InitializeComponent();
 	Cells->Holding += ref new HoldingEventHandler(this, &MediaTabView::OnHolding);
-	// Any page's cells: the core's preview, once per item (its model hears ThumbData).
-	Sup::Controls::MediaCell::ThumbWanted = [](MediaItem^ item)
-	{
-		ControlClient &client = AppHost::Current().Client();
-		if (!item->ThumbAsked() && client.IsReady())
-		{
-			item->MarkThumbAsked();
-			client.Thumbnail(item->Id());
-		}
-	};
 }
 
 void MediaTabView::Open(String^ jid)

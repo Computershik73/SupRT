@@ -1,14 +1,17 @@
 //
 // ChatInfoPage.xaml.h
-// A person's or a group's info (design U4 §4.2, §4.3): WhatsApp 2.16's
-// ContactInfoPage and GroupInfoPage as one page - they share their frame (the
-// name in the small title, the pivot "profile" or "info" / "media", the
-// picture with its zoom, ChatInfoTabHeader, the media tab) and differ in the
-// middle: a person's number with "message" and their status; a group's
-// subject, description, "participants N of 1024", the participants (2.16's
-// menu on a tap: message them, their info), "created ...", and the
-// read-only band when we are no longer in it. The divergence from the design
-// (two pages) saves a copy of that frame.
+// A person's or a group's info (modern Metro spec §6.4, the mock-up's "info";
+// before it design U4 §4.2, §4.3): one page for both - they share the hero,
+// the row of actions and most fields. Under the picture four rings: message,
+// call, video, mute (a group: message and mute; mute filled while on, its
+// menu of how long the chat list's - protocol 20). Then fields, label over
+// value (Controls/InfoField): a person's number and about, a group's
+// description; the last four media as a strip (Views/MediaStrip; the label
+// opens Pages/MediaListPage, a square the viewer); groups in common; our
+// calls with them; the address book's rows (Services/BookFooter);
+// encryption, explained on a tap. A group's participants are the list's
+// items (2.16's menu on a tap: message them, their info), "created ..." its
+// footer, and the read-only band when we are no longer in it.
 //
 // A group we are in can be changed (protocol 16, GroupAction): the bar adds a
 // participant (the recipient picker), edits the subject, exits the group;
@@ -45,11 +48,7 @@
 //
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
-// OnNavigatedFrom. Not cached. Under a person's info: what the phone's
-// address book has on them (Services/BookFooter) and our last calls with
-// them (2.16's ContactCallLogView, a line each). A photo or a video of the
-// media tab opens in the viewer (Pages/ChatMediaPage). Left out (design
-// §4.2): invitations.
+// OnNavigatedFrom. Not cached. Left out (design U4 §4.2): invitations.
 //
 // UI thread only.
 //
@@ -61,7 +60,7 @@
 
 #include "Pages\ChatInfoPage.g.h"
 #include "ViewModels\InfoModel.h"
-#include "Views\ChatInfoTabHeader.xaml.h"
+#include "Views\MediaStrip.xaml.h"
 
 namespace Sup
 {
@@ -94,6 +93,9 @@ namespace Sup
 			void ShowMute();  // the ring filled while muted
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
+			void ShowMediaLabel();  // "MEDIA - N" over the strip
+			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			static void ExplainEncryption(bool group);
 			void ShowCallLog();   // a person's: our last calls with them, under their info
 			void ShowHero();
 			void MeasureFlight();

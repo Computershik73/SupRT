@@ -166,21 +166,26 @@
                                            Foreground="{StaticResource WaSubtleBrush}"/>
                             </StackPanel>
                         </Grid>
-                        <!-- A person: their status. A group: its description. -->
-                        <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
-                            <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
-                                       Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
-                                       Visibility="Collapsed" Margin="0,0,0,4.8"/>
-                            <v:ChatInfoTabHeader x:Name="Header"/>
-                            <StackPanel x:Name="CallLog" Margin="0,9.6,0,0"/>
-                            <StackPanel x:Name="Book" Margin="0,0,0,19.2"/>
-                            <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
-                                        Margin="0,9.6,0,9.6">
-                                <TextBlock x:Name="MembersTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
-                                <TextBlock x:Name="MembersCount" Style="{StaticResource WaTextLargeStyle}"
-                                           Foreground="{ThemeResource PhoneAccentBrush}" FontWeight="SemiBold"
-                                           Margin="9.6,0,0,0" VerticalAlignment="Bottom"/>
+                        <!-- The fields, "label over value" (Controls/InfoField; .fv: 6 over each,
+                             12 at the sides -> 9.6, 19.2), in the mock-up's order: a person's
+                             number and about, a group's description; the media; groups in common;
+                             calls; the address book's rows; encryption; a group's participants. -->
+                        <StackPanel x:Name="Details" Margin="19.2,0,19.2,19.2">
+                            <StackPanel x:Name="Fields"/>
+                            <!-- .strip: 6 under the label -> 9.6; the label opens all of it. -->
+                            <StackPanel x:Name="MediaPart" Visibility="Collapsed">
+                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left" Margin="0,9.6,0,0" Click="OnMediaClick">
+                                    <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                </Button>
+                                <v:MediaStrip x:Name="Strip" Margin="0,9.6,0,0"/>
                             </StackPanel>
+                            <StackPanel x:Name="CommonPart"/>
+                            <StackPanel x:Name="CallLog"/>
+                            <StackPanel x:Name="Book"/>
+                            <StackPanel x:Name="EncryptionPart"/>
+                            <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,19.2,0,0"
+                                       Visibility="Collapsed"/>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>

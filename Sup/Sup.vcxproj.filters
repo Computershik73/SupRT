@@ -186,6 +186,7 @@
     <ClInclude Include="Views\ChatInputPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Controls\MediaCell.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\InfoField.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\MediaActions.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\CallAudio.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\CallService.h"><Filter>Services</Filter></ClInclude>
@@ -216,7 +217,7 @@
     <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MediaTabView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
-    <ClInclude Include="Views\ChatInfoTabHeader.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\MediaStrip.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
@@ -252,7 +253,7 @@
     <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MediaTabView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
-    <Page Include="Views\ChatInfoTabHeader.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\MediaStrip.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
@@ -513,6 +514,7 @@
     <ClCompile Include="Views\ChatInputPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Controls\MediaCell.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\InfoField.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Services\MediaActions.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\CallAudio.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\CallService.cpp"><Filter>Services</Filter></ClCompile>
@@ -543,7 +545,7 @@
     <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MediaTabView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
-    <ClCompile Include="Views\ChatInfoTabHeader.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\MediaStrip.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\typing.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\tileid.cpp"><Filter>Data</Filter></ClCompile>
