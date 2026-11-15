@@ -101,7 +101,7 @@
                                 </Rectangle.Fill>
                             </Rectangle>
                         </Grid>
-                        <StackPanel Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                        <StackPanel x:Name="HeroText" Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                     IsHitTestVisible="False">
                             <!-- One line. A Canvas clips nothing (the flight moves the name
                                  out of it); a name wider than the page runs to and fro in it,
@@ -121,45 +121,36 @@
                     </Grid>
                     <!-- All under the hero: it fades in after the flight. -->
                     <StackPanel x:Name="Body">
-                        <!-- The actions: rings of 44.8 in the app bar button's proportions
-                             (WaCircleButtonStyle's rule: the bar's icons, stretched as
-                             the bar stretches them) with the bar's label under each
-                             (WaCircleLabelStyle). One gap everywhere - between the
-                             rings and from the page's edges to the first and the last -
-                             for as many as show: the columns are code's
-                             (ChatInfoPage::LayActions), gap, ring, gap ... gap. A
-                             group: message and mute. -->
-                        <Grid x:Name="Actions" Margin="0,16,0,6.4">
-                            <StackPanel x:Name="MessageAction">
-                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                        HorizontalAlignment="Center" Click="OnMessageClick">
-                                    <SymbolIcon Symbol="Message"/>
-                                </Button>
-                                <TextBlock x:Name="MessageText" Style="{StaticResource WaCircleLabelStyle}"/>
-                            </StackPanel>
-                            <StackPanel x:Name="CallAction">
-                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                        HorizontalAlignment="Center" Click="OnCallClick">
-                                    <SymbolIcon Symbol="Phone"/>
-                                </Button>
-                                <TextBlock x:Name="CallText" Style="{StaticResource WaCircleLabelStyle}"/>
-                            </StackPanel>
-                            <StackPanel x:Name="VideoAction">
-                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                        HorizontalAlignment="Center" Click="OnVideoClick">
-                                    <SymbolIcon Symbol="Video"/>
-                                </Button>
-                                <TextBlock x:Name="VideoText" Style="{StaticResource WaCircleLabelStyle}"/>
-                            </StackPanel>
-                            <!-- Muted: the ring filled, its icon in the page's colour (the
-                                 bar button's pressed look; the call screen's "on", spec §6.6). -->
-                            <StackPanel x:Name="MuteAction">
-                                <Button x:Name="MuteButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8"
-                                        Height="44.8" HorizontalAlignment="Center" Click="OnMuteClick">
-                                    <SymbolIcon x:Name="MuteIcon" Symbol="Mute"/>
-                                </Button>
-                                <TextBlock x:Name="MuteText" Style="{StaticResource WaCircleLabelStyle}"/>
-                            </StackPanel>
+                        <!-- The actions as tiles (WaTileButtonStyle: the phone's action
+                             centre's): 64 high, 9.6 apart, 19.2 from the sides, sharing
+                             the width equally - a person's four, a group's two
+                             (message and mute), the columns code's
+                             (ChatInfoPage::LayActions). Mute in the accent while on. -->
+                        <Grid x:Name="Actions" Margin="19.2,19.2,19.2,9.6">
+                            <Button x:Name="MessageAction" Style="{StaticResource WaTileButtonStyle}" Click="OnMessageClick">
+                                <Grid Height="64">
+                                    <SymbolIcon Symbol="Message" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="MessageText" Style="{StaticResource WaTileLabelStyle}"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="CallAction" Style="{StaticResource WaTileButtonStyle}" Click="OnCallClick">
+                                <Grid Height="64">
+                                    <SymbolIcon Symbol="Phone" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="CallText" Style="{StaticResource WaTileLabelStyle}"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="VideoAction" Style="{StaticResource WaTileButtonStyle}" Click="OnVideoClick">
+                                <Grid Height="64">
+                                    <SymbolIcon Symbol="Video" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="VideoText" Style="{StaticResource WaTileLabelStyle}"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="MuteAction" Style="{StaticResource WaTileButtonStyle}" Click="OnMuteClick">
+                                <Grid Height="64">
+                                    <SymbolIcon Symbol="Mute" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                    <TextBlock x:Name="MuteText" Style="{StaticResource WaTileLabelStyle}"/>
+                                </Grid>
+                            </Button>
                         </Grid>
                         <!-- The fields, "label over value" (Controls/InfoField: heads as the
                              main page's tabs), 19.2 at the sides: a person's number and
@@ -173,21 +164,15 @@
                                 </TransitionCollection>
                             </StackPanel.ChildrenTransitions>
                             <StackPanel x:Name="Fields"/>
-                            <!-- The media: its head with the count, at the right a ring that
-                                 opens all of it (Pages/MediaListPage; the head itself is
-                                 no button - it looked like the other heads and did what
-                                 none of them does); the last four as a strip, 9.6 under. -->
+                            <!-- The media: its head with the count; the last three as a strip,
+                                 9.6 under, and in the strip's fourth place a ring that
+                                 opens all of it (Views/MediaStrip, as the pinned chats'
+                                 "+" stands in the next tile's place). -->
                             <StackPanel x:Name="MediaPart" Visibility="Collapsed" Margin="0,9.6,0,0">
-                                <Grid>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
-                                        <TextBlock x:Name="MediaCount" Style="{StaticResource WaFieldCountStyle}"/>
-                                    </StackPanel>
-                                    <Button Style="{StaticResource WaCircleButtonStyle}" HorizontalAlignment="Right"
-                                            VerticalAlignment="Center" Click="OnMediaClick">
-                                        <SymbolIcon Symbol="Forward"/>
-                                    </Button>
-                                </Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                    <TextBlock x:Name="MediaCount" Style="{StaticResource WaFieldCountStyle}"/>
+                                </StackPanel>
                                 <v:MediaStrip x:Name="Strip" Margin="0,9.6,0,0"/>
                             </StackPanel>
                             <StackPanel x:Name="CommonPart"/>
@@ -247,37 +232,44 @@
                 <TextBlock x:Name="Created" Style="{StaticResource WaTextSubtleStyle}" Margin="19.2,9.6,19.2,19.2" TextWrapping="Wrap"/>
             </ListView.Footer>
         </ListView>
-        <!-- The compact bar - the chat page's header (picture, name, presence) -
-             once the hero has scrolled away. -->
-        <Grid x:Name="CompactBar" Height="60.8" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}" Opacity="0"
-              IsHitTestVisible="False">
-            <Grid Margin="19.2,4.8,19.2,4.8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <!-- The transforms: the bar comes out of the hero as it folds (ShowCompact). -->
-                <Grid Width="51.2" Height="51.2" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top"
-                      RenderTransformOrigin="0.5,0.5">
-                    <Grid.RenderTransform>
-                        <CompositeTransform x:Name="CompactAvatarMove"/>
-                    </Grid.RenderTransform>
-                    <Image x:Name="CompactAvatar" Stretch="UniformToFill"/>
-                </Grid>
-                <StackPanel x:Name="CompactText" Grid.Column="1" Margin="12,-7.2,0,0" VerticalAlignment="Top">
-                    <TextBlock x:Name="CompactName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="28.8"
-                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" RenderTransformOrigin="0,0">
-                        <TextBlock.RenderTransform>
-                            <CompositeTransform x:Name="CompactNameMove"/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="CompactSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
-                               Margin="0,-2.4,0,0" Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
-                               TextTrimming="CharacterEllipsis"/>
+        <!-- The hero's foot, kept: once the hero has scrolled up to its name the
+             strip with the name and the line under it - that part of the picture -
+             stays at the page's top and the list goes on under it. Not the hero
+             itself held by the scroll's events (it would tremble a frame behind
+             the finger): a copy of its foot that stands still, shown at the
+             offset where the two coincide (ChatInfoPage::ShowPinned gives it the
+             hero's height, picture, parallax and dimming of that moment).
+             Before: a compact bar - the chat page's header in small - flew in
+             over the page there (the user, 2026-11-15: no pop-up bar). -->
+        <Grid x:Name="Pinned" VerticalAlignment="Top" Visibility="Collapsed" Background="{StaticResource WaChromeBrush}">
+            <Grid.Clip>
+                <RectangleGeometry x:Name="PinnedClip"/>
+            </Grid.Clip>
+            <!-- As high as the hero, its foot in the strip (a negative top margin). -->
+            <Grid x:Name="PinnedBody" VerticalAlignment="Top">
+                <Image x:Name="PinnedPhoto" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image.RenderTransform>
+                        <TranslateTransform x:Name="PinnedPhotoMove"/>
+                    </Image.RenderTransform>
+                </Image>
+                <Rectangle x:Name="PinnedDim" Fill="Black" Opacity="0"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#00000000" Offset="0.4"/>
+                            <GradientStop Color="#BF000000" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <StackPanel Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                    <!-- shortcut: a name wider than the page is cut here, while the hero's runs; a marquee when it matters. -->
+                    <TextBlock x:Name="PinnedName" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="40"
+                               Foreground="White" TextWrapping="NoWrap" Margin="0,-4,0,-3.2"/>
+                    <TextBlock x:Name="PinnedSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                               Foreground="White" Opacity="0.8"/>
                 </StackPanel>
             </Grid>
         </Grid>
-        <!-- ReadOnlyGroupInfoHelpText: we are no longer in the group. -->
         <Border x:Name="ReadOnlyBar" Grid.Row="1" Background="{ThemeResource PhoneAccentBrush}" MinHeight="73.6"
                 Visibility="Collapsed">
             <TextBlock x:Name="ReadOnlyText" Margin="19.2,9.6" TextWrapping="Wrap" VerticalAlignment="Center"/>

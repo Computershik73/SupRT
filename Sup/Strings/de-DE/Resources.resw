@@ -6192,6 +6192,9 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupInfoPhone" xml:space="preserve">
     <value>Telefon</value>
   </data>
+  <data name="SupInfoOffline" xml:space="preserve">
+    <value>offline</value>
+  </data>
   <data name="SupInfoCalls" xml:space="preserve">
     <value>Anrufe</value>
   </data>

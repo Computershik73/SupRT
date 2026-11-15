@@ -16,7 +16,7 @@
          it goes. The labels are code's (the app's language). -->
     <Page.BottomAppBar>
         <CommandBar x:Name="Bar" Visibility="Collapsed" Background="Black" Foreground="White" Opacity="0.6">
-            <AppBarButton x:Name="SaveButton" Icon="SaveLocal" Click="OnSaveClick"/>
+            <AppBarButton x:Name="SaveButton" Icon="Save" Click="OnSaveClick"/>
             <AppBarButton x:Name="ForwardButton" Icon="MailForward" Click="OnForwardClick"/>
             <AppBarButton x:Name="ShareButton" Icon="ReShare" Click="OnShareClick"/>
             <CommandBar.SecondaryCommands>
@@ -46,23 +46,24 @@
         <ProgressBar x:Name="Transfer" Width="160" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Foreground="White" Visibility="Collapsed" IsHitTestVisible="False"/>
 
+        <!-- Top: the bar's twin - black at the bar's 0.6, sliding in from the
+             top edge as the bar does from the bottom (ChatMediaPage::ShowChrome),
+             not fading. Who 600 12px -> Semibold 19.2; "today 20:31 - 3 of 128"
+             9px .8 -> 14.4, 0.8. Before: a gradient from black to none that
+             faded with the caption. -->
+        <Border x:Name="TopBar" VerticalAlignment="Top" Background="#99000000" IsHitTestVisible="False">
+            <Border.RenderTransform>
+                <TranslateTransform x:Name="TopMove"/>
+            </Border.RenderTransform>
+            <StackPanel Margin="19.2,9.6,19.2,12.8">
+                <TextBlock x:Name="Who" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="19.2"
+                           Foreground="White" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="When" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                           Foreground="White" Opacity="0.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+        </Border>
+
         <Grid x:Name="Overlay">
-            <!-- Top: rgba(0,0,0,.6) -> none, padding 18/12/22 -> 28.8 / 19.2 / 35.2;
-                 who 600 12px -> Semibold 19.2; "today 20:31 - 3 of 128" 9px .8 -> 14.4, 0.8. -->
-            <Border VerticalAlignment="Top" IsHitTestVisible="False">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#99000000" Offset="0"/>
-                        <GradientStop Color="#00000000" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
-                <StackPanel Margin="19.2,28.8,19.2,35.2">
-                    <TextBlock x:Name="Who" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="19.2"
-                               Foreground="White" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="When" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
-                               Foreground="White" Opacity="0.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </Border>
             <!-- Bottom: none -> rgba(0,0,0,.7), padding 26/12/12 -> 41.6 / 19.2 / 19.2;
                  the caption 11px -> 17.6, over the bar (its height more under it:
                  code's, ChatMediaPage::OnNavigatedTo). -->

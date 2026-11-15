@@ -6192,6 +6192,9 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupInfoPhone" xml:space="preserve">
     <value>телефон</value>
   </data>
+  <data name="SupInfoOffline" xml:space="preserve">
+    <value>не в сети</value>
+  </data>
   <data name="SupInfoCalls" xml:space="preserve">
     <value>звонки</value>
   </data>

@@ -20,7 +20,8 @@ using namespace Windows::UI::Xaml::Input;
 
 namespace
 {
-	const int kSquares = 4;
+	const int kSquares = 4;   // places across the page: three pictures and "more"
+	const int kPictures = 3;
 	const double kGap = 6.4;  // .strip gap 4px
 }
 
@@ -66,7 +67,7 @@ void MediaStrip::Show()
 	auto items = _model->Items();
 	const unsigned n = items->Size;
 	Cells->Children->Clear();
-	for (unsigned i = 0; i < n && i < static_cast<unsigned>(kSquares); ++i)
+	for (unsigned i = 0; i < n && i < static_cast<unsigned>(kPictures); ++i)
 	{
 		MediaItem^ item = safe_cast<MediaItem^>(items->GetAt(n - 1 - i));  // newest first
 		auto cell = ref new Sup::Controls::MediaCell();
@@ -83,6 +84,33 @@ void MediaStrip::Show()
 			}
 		});
 		Cells->Children->Append(cell);
+	}
+	if (n > 0)
+	{
+		// "More": a ring (the app bar's "...") in the middle of the last place.
+		auto ring = ref new Button();
+		ring->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaCircleButtonStyle"));
+		ring->Width = 44.8;
+		ring->Height = 44.8;
+		ring->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+		ring->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+		auto dots = ref new SymbolIcon();
+		dots->Symbol = Symbol::More;
+		ring->Content = dots;
+		WeakReference weak(this);
+		ring->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			MediaStrip^ self = weak.Resolve<MediaStrip>();
+			if (self != nullptr && self->More)
+			{
+				self->More();
+			}
+		});
+		auto place = ref new Grid();
+		place->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
+		place->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Top;
+		place->Children->Append(ring);
+		Cells->Children->Append(place);
 	}
 	Lay();
 	if (Changed)
@@ -111,6 +139,8 @@ void MediaStrip::Lay()
 		auto cell = safe_cast<FrameworkElement^>(Cells->Children->GetAt(i));
 		cell->Width = side;
 		cell->Height = side;
-		cell->Margin = Thickness(i * (side + kGap), 0, 0, 0);
+		// The pictures from the left; the last child, "more", always in the last place.
+		const unsigned at = i + 1 == Cells->Children->Size ? kSquares - 1 : i;
+		cell->Margin = Thickness(at * (side + kGap), 0, 0, 0);
 	}
 }

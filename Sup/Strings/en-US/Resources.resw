@@ -6156,6 +6156,9 @@ Get it for free at {0}</value>
   <data name="SupInfoPhone" xml:space="preserve">
     <value>phone</value>
   </data>
+  <data name="SupInfoOffline" xml:space="preserve">
+    <value>offline</value>
+  </data>
   <data name="SupInfoCalls" xml:space="preserve">
     <value>calls</value>
   </data>

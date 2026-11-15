@@ -55,7 +55,8 @@ namespace
 
 	const int kCallLogRows = 10;   // a person's last calls under their info
 	const unsigned kCallsShown = 3;  // of them at once; the rest unrolled by the head's ring
-	const double kRing = 44.8;       // an action's ring (ChatInfoPage.xaml)
+	const double kTileGap = 9.6;     // between the actions' tiles (ChatInfoPage.xaml)
+	const double kPinnedTop = 9.6;   // over the name in the hero's kept foot
 	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
 	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone - with no picture of their own
 	const double kCompactName = 28.8;
@@ -144,7 +145,7 @@ void ChatInfoPage::Forget()
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _callsRolling(false), _barMember(false), _morphing(false), _morphed(false), _folded(false), _compact(false),
+	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _callsRolling(false), _barMember(false), _morphing(false), _morphed(false), _folded(false),
 	_flies(false), _marqueeRoom(0), _nameScale(kCompactName / kHeroName), _arrived(false), _visited(false)
 {
 	InitializeComponent();
@@ -376,6 +377,7 @@ void ChatInfoPage::FitHero()
 	{
 		Hero->Height = height;
 		ClipHero();
+		ShowPinned();  // the kept foot is this hero's
 	}
 }
 
@@ -440,7 +442,7 @@ void ChatInfoPage::OnListLoaded(Object^ sender, RoutedEventArgs^ e)
 
 // The picture stays behind at kParallax of the scroll and darkens to 0.6 as
 // the rows come over it (the mock-up: "the info slides over it as a sheet
-// over a sheet"); past the hero less the compact bar, that bar stands in.
+// over a sheet"); once only the hero's foot is left, its kept copy stands in (ShowPinned).
 void ChatInfoPage::MoveHero(double offset)
 {
 	if (_morphing)
@@ -451,56 +453,37 @@ void ChatInfoPage::MoveHero(double offset)
 	const double at = offset < 0 ? 0 : (offset > height ? height : offset);
 	HeroParallaxMove->Y = at * kParallax;
 	HeroDim->Opacity = height > 0 ? 0.6 * at / height : 0;
-	_folded = height > 0 && offset >= height - CompactBar->Height;
-	ShowCompact();
+	const double strip = PinnedHeight();
+	_folded = height > strip && offset >= height - strip;
+	ShowPinned();
 }
-// The chat page's header in small once the hero has scrolled under it: the
-// picture, the name, who is online. It comes out of the hero - the flight in
-// small: its name shrinks into place from where the hero's big one stands,
-// its picture grows up - and goes back into it as the hero unfolds.
-void ChatInfoPage::ShowCompact()
+
+// The hero's foot: the name and the line under it over their part of the picture.
+double ChatInfoPage::PinnedHeight()
+{
+	return HeroText->ActualHeight + 12.8 + kPinnedTop;
+}
+
+// The foot stays at the page's top once the hero has scrolled up to it - a
+// copy that stands still, as the hero looks at that offset: its picture
+// behind by the parallax, dimmed as far. The list goes on under it.
+void ChatInfoPage::ShowPinned()
 {
 	const bool shown = !_morphing && _folded;
-	CompactName->Text = HeroName->Text;
-	CompactSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : HeroSub->Text;
-	CompactAvatar->Source = HeroPhoto->Source;
-	if (shown == _compact)
+	if (shown)
 	{
-		return;
+		const double height = Hero->Height, strip = PinnedHeight(), away = height - strip;
+		Pinned->Height = strip;
+		PinnedClip->Rect = Rect(0, 0, static_cast<float>(Members->ActualWidth), static_cast<float>(strip));
+		PinnedBody->Height = height;
+		PinnedBody->Margin = Thickness(0, -away, 0, 0);
+		PinnedPhoto->Source = HeroPhoto->Source;
+		PinnedPhotoMove->Y = away * kParallax;
+		PinnedDim->Opacity = height > 0 ? 0.6 * away / height : 0;
+		PinnedName->Text = HeroName->Text;
+		PinnedSub->Text = HeroSub->Text;
 	}
-	_compact = shown;
-	if (_compactBoard != nullptr)
-	{
-		_compactBoard->Stop();  // back to the values at rest, which the new one starts from
-	}
-	CompactBar->IsHitTestVisible = shown;
-	CompactBar->Opacity = shown ? 1 : 0;  // where the board leaves it; the transforms rest at none
-	const Rect big = InWindow(NameRail), text = InWindow(CompactText);  // the name's place, not where it ran to
-	const int ms = shown ? 320 : 200;
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	auto add = [board, shown, ms](DependencyObject^ target, String^ property, double hero, double bar)
-	{
-		board->Children->Append(To(target, property, shown ? hero : bar, shown ? bar : hero, 0, ms));
-	};
-	add(CompactBar, L"Opacity", 0, 1);
-	add(CompactNameMove, L"ScaleX", kHeroName / kCompactName, 1);
-	add(CompactNameMove, L"ScaleY", kHeroName / kCompactName, 1);
-	add(CompactNameMove, L"TranslateX", big.X - text.X, 0);
-	add(CompactNameMove, L"TranslateY", big.Y - text.Y, 0);
-	add(CompactAvatarMove, L"ScaleX", 0.3, 1);
-	add(CompactAvatarMove, L"ScaleY", 0.3, 1);
-	_compactBoard = board;
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
-	{
-		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-		if (self != nullptr && self->_compactBoard == board)
-		{
-			board->Stop();
-			self->_compactBoard = nullptr;
-		}
-	});
-	board->Begin();
+	Pinned->Visibility = Shown(shown);
 }
 
 // The full picture once the core has it (Profile.photo: WhatsApp's own size),
@@ -634,6 +617,13 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	{
 		ChatMediaPage::Morph(cell);
 		ChatMediaPage::Show(chat, item->Id());
+	};
+	Strip->More = [weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->OnMediaClick(nullptr, nullptr);
+		}
 	};
 	Strip->Changed = [weak]()
 	{
@@ -788,7 +778,9 @@ void ChatInfoPage::Show()
 		const sup::data::ContactInfo &c = _model->Contact();
 		title = !c.name.empty() ? c.name : !c.notify.empty() ? c.notify : sup::data::phoneTitle(_jid);
 		// Who is online, as the chat's header said (the mock-up); the number is a field.
-		HeroSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : Str(sup::data::phoneTitle(_jid));
+		// shortcut: the presence the chat's header had as the page opened, not followed
+		// here; the page's own SubscribePresence when it matters.
+		HeroSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : loc.Get(L"SupInfoOffline");
 		Members->ItemsSource = nullptr;
 		Created->Text = L"";
 		ReadOnlyBar->Visibility = Shown(false);
@@ -797,13 +789,12 @@ void ChatInfoPage::Show()
 	FitName();
 	StartMarquee();
 	ShowHero();
+	ShowPinned();
 	ShowBar();
 }
 
-// One gap everywhere - between the rings and from the page's edges to the
-// first and the last - for as many actions as show (a person's four, a
-// group's two): gap, ring, gap ... gap, the gaps stars. The words under the
-// rings take no room of their own (WaCircleLabelStyle).
+// The tiles share the width equally, 9.6 apart, for as many as show (a
+// person's four, a group's two): tile, gap ... tile, the tiles stars.
 void ChatInfoPage::LayActions()
 {
 	FrameworkElement^ actions[] = { MessageAction, CallAction, VideoAction, MuteAction };
@@ -811,23 +802,22 @@ void ChatInfoPage::LayActions()
 	for (int i = 0; i < 4; ++i)
 	{
 		const bool on = actions[i]->Visibility == Windows::UI::Xaml::Visibility::Visible;
-		Grid::SetColumn(actions[i], on ? 2 * shown + 1 : 0);
+		Grid::SetColumn(actions[i], on ? 2 * shown : 0);
 		shown += on ? 1 : 0;
 	}
-	if (Actions->ColumnDefinitions->Size == 2 * shown + 1)
+	if (shown == 0 || Actions->ColumnDefinitions->Size == 2 * shown - 1)
 	{
 		return;
 	}
 	Actions->ColumnDefinitions->Clear();
-	for (unsigned i = 0; i < 2 * shown + 1; ++i)
+	for (unsigned i = 0; i < 2 * shown - 1; ++i)
 	{
 		auto column = ref new ColumnDefinition();
-		column->Width = i % 2 == 1 ? GridLengthHelper::FromPixels(kRing) : GridLengthHelper::FromValueAndType(1, GridUnitType::Star);
+		column->Width = i % 2 == 1 ? GridLengthHelper::FromPixels(kTileGap) : GridLengthHelper::FromValueAndType(1, GridUnitType::Star);
 		Actions->ColumnDefinitions->Append(column);
 	}
 }
 
-// The participants. The same people again (every Changed of sup.db reads them
 // anew): each row that differs is put in its place, the list stays where it
 // is read - a new list every time sent it back to its top, and with the
 // pictures coming one by one it would do so for every one of them.
@@ -1285,19 +1275,19 @@ void ChatInfoPage::ShowMute()
 	const bool muted = Muted();
 	MuteText->Text = AppHost::Current().Localizer().GetLower(muted ? L"Unmute" : L"MuteTitle");
 	auto resources = Application::Current->Resources;
-	MuteButton->Background = muted ? safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneForegroundBrush"))
-		: ref new Windows::UI::Xaml::Media::SolidColorBrush(Windows::UI::Colors::Transparent);  // still hit by a touch
+	// On: the tile in the accent, its icon and word white (the accent is dark in both themes).
 	if (muted)
 	{
-		MuteIcon->Foreground = safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneBackgroundBrush"));
+		MuteAction->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneAccentBrush"));
+		MuteAction->Foreground = ref new Windows::UI::Xaml::Media::SolidColorBrush(Windows::UI::Colors::White);
 	}
 	else
 	{
-		MuteIcon->ClearValue(IconElement::ForegroundProperty);
+		MuteAction->ClearValue(Control::BackgroundProperty);
+		MuteAction->ClearValue(Control::ForegroundProperty);
 	}
 }
 
-// Muted: unmute at once; else the chat list's menu of how long (protocol 20).
 void ChatInfoPage::OnMuteClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) e;

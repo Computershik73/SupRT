@@ -6196,6 +6196,9 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupInfoPhone" xml:space="preserve">
     <value>telefon</value>
   </data>
+  <data name="SupInfoOffline" xml:space="preserve">
+    <value>çevrimdışı</value>
+  </data>
   <data name="SupInfoCalls" xml:space="preserve">
     <value>aramalar</value>
   </data>

@@ -45,8 +45,11 @@
 // frame is the chat page's picture with the two standing where they stood,
 // and the flight begins only when the page's arrival is done.
 //
-// Once the hero has scrolled away a compact bar - the chat page's header in
-// small: picture, name, who is online - stands in for it.
+// Once the hero has scrolled up to its name, its foot - the name and the line
+// under it over their part of the picture - stays at the page's top and the
+// list goes on under it (ShowPinned). The actions are tiles (WaTileButtonStyle),
+// the media three squares and a ring for all of it; under a person's name who
+// is online as the chat's header said, else "offline" - the number is a field.
 //
 // The name is one line: a longer one runs to and fro across the page (a
 // marquee on the name's TranslateX, the flight's own transform - so it runs
@@ -131,7 +134,8 @@ namespace Sup
 			void MeasureFlight();
 			void Pose(bool header);
 			void PlayMorph(bool back);
-			void ShowCompact();
+			void ShowPinned();      // the hero's foot kept at the page's top
+			double PinnedHeight();
 			void MoveHero(double offset);  // the parallax and the fold, at the list's offset
 			void ClipHero();               // the picture inside the hero, but in flight
 			void OnListLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -151,12 +155,10 @@ namespace Sup
 			bool _morphed;          // came by the flight: Back flies back
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
 			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
-			bool _folded;           // the hero is scrolled away: the compact bar shows
+			bool _folded;           // the hero is scrolled up to its foot: the kept copy shows
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;  // the list's, once loaded
 			Windows::Foundation::EventRegistrationToken _changingToken;
 			double _nameScale;      // the chat header's name to the hero's
-			bool _compact;          // the compact bar is shown (or on its way)
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _compactBoard;  // its way in or out, while it runs
 			bool _flies;            // MeasureFlight found both ends
 			double _photoScale, _photoX, _photoY, _nameX, _nameY;  // the header's end of the flight (MeasureFlight)
 			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window

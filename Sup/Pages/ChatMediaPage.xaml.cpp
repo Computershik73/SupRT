@@ -249,6 +249,7 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 		Shade->Opacity = 0;
 		Flip->Opacity = 0;
 		Overlay->Opacity = 0;
+		TopMove->Y = -200;  // off the top until the chrome comes (ShowChrome)
 		Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 		{
 			if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
@@ -580,6 +581,10 @@ void ChatMediaPage::ShowChrome(bool shown)
 	Overlay->Opacity = shown ? 1 : 0;  // the end value before Begin (probes D3, D4)
 	auto board = ref new Storyboard();
 	Sup::Controls::Motion::AddFade(board, Overlay, from, shown ? 1 : 0, 0, kFade);
+	// The top bar in from its edge and out over it, as the phone's bar at the bottom.
+	const double away = -(TopBar->ActualHeight > 0 ? TopBar->ActualHeight : 100), top = TopMove->Y;
+	TopMove->Y = shown ? 0 : away;
+	Sup::Controls::Motion::AddSlide(board, TopMove, L"Y", top, shown ? 0 : away, 0, kFade);
 	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
 	{
 		safe_cast<Storyboard^>(sender)->Stop();

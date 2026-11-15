@@ -574,18 +574,61 @@
          44.8 with thin strokes and icons of four different sizes.
          Only the ring takes a touch: no Background at the root, the ring
          filled Transparent. Pressed tilts, as all here. -->
-    <!-- The word under a ring of 44.8 (the info page's actions): the bar's 9.5
-         of 38.5 -> 11.05, 4 -> 4.65 under the ring, Segoe WP, centred in the
-         bar's 70.5 -> 82, wrapping; the negative margins leave its box the
-         ring's 44.8 wide, so the rings alone space the row. -->
-    <Style x:Key="WaCircleLabelStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
-        <Setter Property="FontSize" Value="11.05"/>
+    <!-- A quick action as a tile (the info page's message / call / video /
+         mute; the phone's own action centre is the model): a flat tile on the
+         chrome, the bar's icon in its upper middle, the word small at its
+         bottom left; the accent while its state is on (the page sets
+         Background); pressed it tilts, as every tile here. Rings with words
+         under them in a row read as a toolbar drawn by hand (the user,
+         2026-11-15) - a tile is the phone's own shape for "do this now". -->
+    <Style x:Key="WaTileButtonStyle" TargetType="Button">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Background" Value="{ThemeResource WaChromeBrush}"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
-        <Setter Property="TextAlignment" Value="Center"/>
-        <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Width" Value="82"/>
-        <Setter Property="Margin" Value="-18.6,4.65,-18.6,0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="{TemplateBinding Background}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                          HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Its word: Segoe WP 12.8 at the bottom left, 6.4 in and 4.8 up, in the tile's Foreground. -->
+    <Style x:Key="WaTileLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
+        <Setter Property="FontSize" Value="12.8"/>
+        <Setter Property="Margin" Value="6.4,0,6.4,4.8"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
 
     <Style x:Key="WaCircleButtonStyle" TargetType="Button">
