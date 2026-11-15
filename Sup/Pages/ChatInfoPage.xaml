@@ -121,8 +121,8 @@
                     </Grid>
                     <!-- All under the hero: it fades in after the flight. -->
                     <StackPanel x:Name="Body">
-                        <!-- No row of actions here: message, call, video and mute are the
-                             page's bar (ChatInfoPage::ShowBar) - where the phone keeps a
+                        <!-- No row of actions here: call, video, message and search are the
+                             page's bar, mute in its menu (ChatInfoPage::ShowBar) - where the phone keeps a
                              page's actions, in the bar's own buttons. A row of rings
                              under the picture, then of tiles, both read as a second,
                              hand-made toolbar (the user, 2026-11-15). -->

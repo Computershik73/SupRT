@@ -47,8 +47,8 @@
 //
 // Once the hero has scrolled up to its name, its foot - the name and the line
 // under it over their part of the picture - stays at the page's top and the
-// list goes on under it (ShowPinned). The actions - message, call, video,
-// mute - are the bar's buttons, the rest of the bar in its menu (ShowBar); the
+// list goes on under it (ShowPinned). The actions - call, video, message,
+// search - are the bar's buttons, mute and the rest in its menu (ShowBar); the
 // rows of rings and of tiles tried under the picture before are gone. The
 // media three squares and a ring for all of it; under a person's name who
 // is online as the chat's header said, else "offline" - the number is a field.
@@ -120,7 +120,7 @@ namespace Sup
 			void Search();
 			void Share();
 			bool Muted() const;
-			void ShowMute();  // the bar's mute button: its word and icon
+			void ShowMute();  // the bar's menu's mute: its word
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
 			void ShowMediaLabel();  // "media N" over the strip

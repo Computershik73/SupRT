@@ -1015,11 +1015,11 @@ namespace
 }
 
 // The bar holds the page's actions (the user's, 2026-11-15: no row of them on
-// the page). A person: message, call, video, mute; in its menu edit (their name
-// in our WhatsApp, protocol 22 - the phone's address book is not Sup's to
-// change), share their card, search. A group: message, mute, edit its subject
-// (while we are in it), search; leave it in the menu. Mute says what a tap
-// does and shows the state by its icon (ShowMute).
+// the page, and this order). A person: call, video, message, search; in its
+// menu mute / unmute, edit (their name in our WhatsApp, protocol 22 - the
+// phone's address book is not Sup's to change), share their card. A group:
+// message, search; in the menu mute / unmute and, while we are in it, edit
+// its subject and leave it. Mute says what a tap does (ShowMute).
 void ChatInfoPage::ShowBar()
 {
 	if (_morphing || _model == nullptr)
@@ -1057,29 +1057,25 @@ void ChatInfoPage::ShowBar()
 	};
 	auto searchIcon = ref new BitmapIcon();
 	searchIcon->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
-	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoMessage"), Glyph(Symbol::Message), act(&ChatInfoPage::Message)));
 	if (!group)
 	{
 		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoCall"), Glyph(Symbol::Phone), act(&ChatInfoPage::Call)));
 		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoVideo"), Glyph(Symbol::Video), act(&ChatInfoPage::Video)));
 	}
-	_muteButton = BarButton(L"", Glyph(Symbol::Mute), act(&ChatInfoPage::ToggleMute));
-	Bar->PrimaryCommands->Append(_muteButton);
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoMessage"), Glyph(Symbol::Message), act(&ChatInfoPage::Message)));
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), searchIcon, act(&ChatInfoPage::Search)));
+	_muteButton = BarButton(L"", nullptr, act(&ChatInfoPage::ToggleMute));
+	Bar->SecondaryCommands->Append(_muteButton);
 	ShowMute();
-	if (group)
-	{
-		if (member)
-		{
-			Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Edit"), Glyph(Symbol::Edit), act(&ChatInfoPage::EditSubject)));
-			menu(loc.GetLower(L"LeaveGroup"), act(&ChatInfoPage::ConfirmLeave));
-		}
-		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), searchIcon, act(&ChatInfoPage::Search)));
-	}
-	else
+	if (!group)
 	{
 		menu(loc.GetLower(L"Edit"), act(&ChatInfoPage::EditName));
 		menu(loc.GetLower(L"ShareContact"), act(&ChatInfoPage::Share));
-		menu(loc.GetLower(L"Search"), act(&ChatInfoPage::Search));
+	}
+	else if (member)
+	{
+		menu(loc.GetLower(L"Edit"), act(&ChatInfoPage::EditSubject));
+		menu(loc.GetLower(L"LeaveGroup"), act(&ChatInfoPage::ConfirmLeave));
 	}
 }
 
@@ -1244,11 +1240,8 @@ void ChatInfoPage::ShowMute()
 	{
 		return;  // no bar yet: ShowBar comes here once it has made it
 	}
-	// What a tap does, and the state as its icon: a speaker crossed out while
-	// the chat sounds (tap to mute), a speaker while it is muted (tap to unmute).
-	const bool muted = Muted();
-	_muteButton->Label = AppHost::Current().Localizer().GetLower(muted ? L"Unmute" : L"MuteTitle");
-	_muteButton->Icon = Glyph(muted ? Symbol::Volume : Symbol::Mute);
+	// In the bar's menu: what a tap does.
+	_muteButton->Label = AppHost::Current().Localizer().GetLower(Muted() ? L"Unmute" : L"MuteTitle");
 }
 
 void ChatInfoPage::ToggleMute()
