@@ -268,6 +268,7 @@ void StatusGrid::OnTileClick(Object^ sender, ItemClickEventArgs^ e)
 	const bool here = r.mediaState == sup::data::MediaState::Done && !r.mediaPath.empty();
 	if (r.type == sup::data::MsgType::Image && here)
 	{
+		Sup::Pages::ChatMediaPage::Morph(tile);
 		Sup::Pages::ChatMediaPage::Show(L"status@broadcast", r.msgId);
 	}
 	else if (r.type == sup::data::MsgType::Video && here)

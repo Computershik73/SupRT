@@ -163,6 +163,6 @@ void ImageMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	if (_item != nullptr)
 	{
-		OpenOrDownload(_item);
+		OpenOrDownload(_item, _picture);
 	}
 }

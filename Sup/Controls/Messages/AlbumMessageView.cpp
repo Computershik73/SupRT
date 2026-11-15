@@ -107,6 +107,6 @@ void AlbumMessageView::OnTile(Object^ sender, RoutedEventArgs^ e)
 	const unsigned i = safe_cast<unsigned>(safe_cast<Button^>(sender)->Tag);
 	if (i < album.size())
 	{
-		OpenOrDownload(album[i]);
+		OpenOrDownload(album[i], safe_cast<FrameworkElement^>(sender));
 	}
 }

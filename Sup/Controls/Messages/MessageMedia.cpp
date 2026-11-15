@@ -162,7 +162,7 @@ void Sup::Controls::SwipeWithBubble(UIElement^ button)
 		| Windows::UI::Xaml::Input::ManipulationModes::TranslateRailsX | Windows::UI::Xaml::Input::ManipulationModes::System;
 }
 
-void Sup::Controls::OpenOrDownload(MessageItem^ item)
+void Sup::Controls::OpenOrDownload(MessageItem^ item, FrameworkElement^ from)
 {
 	if (MessageBubble::JustSwiped())
 	{
@@ -176,6 +176,7 @@ void Sup::Controls::OpenOrDownload(MessageItem^ item)
 		{
 			// Sup's viewer, over the chat's media (Pages/ChatMediaPage).
 			const std::wstring jid = utf16(Sup::Services::AppHost::Current().Messages().Jid());
+			Sup::Pages::ChatMediaPage::Morph(from);
 			Sup::Pages::ChatMediaPage::Show(ref new String(jid.c_str()), row.id);
 			return;
 		}

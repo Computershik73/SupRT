@@ -554,7 +554,7 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	String^ chat = Str(_jid);
 	Strip->Opened = [chat](MediaItem^ item, FrameworkElement^ cell)
 	{
-		(void) cell;
+		ChatMediaPage::Morph(cell);
 		ChatMediaPage::Show(chat, item->Id());
 	};
 	Strip->Changed = [weak]()

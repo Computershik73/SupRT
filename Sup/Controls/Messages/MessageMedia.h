@@ -72,7 +72,8 @@ namespace Sup
 		bool MediaHere(const sup::data::MessageRow &row);
 		// A download or an upload runs.
 		bool MediaMoving(ViewModels::MessageItem^ item);
-		void OpenOrDownload(ViewModels::MessageItem^ item);
+		// from: the picture a photo or a video grows out of into the viewer.
+		void OpenOrDownload(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ from = nullptr);
 		// A bubble's button takes the bubble's manipulation mode: a swipe begun
 		// on a picture, a document or a quote is the bubble's too (a Button's
 		// own mode is the system's alone, and the reply's swipe did not take

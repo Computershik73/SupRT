@@ -1,13 +1,26 @@
 //
 // ChatMediaPage.xaml.h
-// A chat's photos and videos one by one, full screen (plan U4 task 10, design
-// §4.5) - WhatsApp 2.16's ChatMediaPage: a FlipView from older to newer over
-// MediaModel's viewer list, opened at "<jid>|<msgId>"; each page zooms (a
-// ScrollViewer, up to 4x); over it, hidden and shown by a tap, "N OF M", a
-// group's name, the caption, who and when, and the menu (save, forward,
-// share, delete - Services/MediaActions). A video is its preview and a play
-// button: the phone's app plays it, Sup has no player. What is not on the
-// phone yet gets a download button and its progress.
+// A chat's photos and videos one by one, full screen (modern Metro spec §6.5,
+// the mock-up's viewer; before it plan U4 task 10): a FlipView from older to
+// newer over MediaModel's viewer list, opened at "<jid>|<msgId>"; each page
+// zooms (a ScrollViewer, up to 4x). Over it the chrome - who sent it, "today
+// 20:31 - 3 of 128", the caption, and save / forward / share / delete as rings
+// on the picture itself (Services/MediaActions; no app bar: Controls/BarRoom
+// keeps a bar's room, which would stay as a band when the chrome goes) -
+// shown and hidden by a tap and gone by itself 3 s after it last showed,
+// unless a video's play or a download is what it offers. A video is its
+// preview and a play button: the phone's app plays it, Sup has no player.
+// What is not on the phone yet gets a download button and its progress.
+//
+// Opened from a thumbnail (Morph: a bubble's picture, a mosaic's tile, the
+// info page's strip) the page comes by App::Seamless - the page it leaves
+// stays as a picture under the black - and the thumbnail grows from its place
+// to the screen over 350 ms (probe D5: a second Image over the page), the
+// black coming with it. It goes back the same way: Back, a drag up or down at
+// 100 % past 18 % of the screen or flicked (the picture follows the finger,
+// shrinking, the black thinning), or a pinch that ends under 0.9
+// (Data/viewerclose). Back to the thumbnail only if the picture shown is the
+// one it opened on; another one fades out with the black.
 //
 // The pages are FlipViewItems made here, not a template over the model's
 // list: a FlipView has no ContainerContentChanging to load and drop pictures
@@ -52,6 +65,9 @@ namespace Sup
 			ChatMediaPage();
 
 		internal:
+			// The next Show grows from this thumbnail (an Image, or one inside it):
+			// call right before Show. Nothing to grow from - the page just comes.
+			static void Morph(Windows::UI::Xaml::FrameworkElement^ from);
 			static void Show(Platform::String^ jid, int64_t msgId);
 
 		protected:
@@ -64,13 +80,28 @@ namespace Sup
 			void Load(size_t at, int level);
 			std::function<void(Windows::UI::Xaml::Media::ImageSource^)> Shower(int64_t id, int level);
 			void Listen(ViewModels::MediaItem^ item);
-			void ShowChrome();
+			void ShowInfo();               // the chrome's texts and buttons for the page shown
+			void ShowChrome(bool shown);
+			void Linger();                 // the chrome's 3 s again
 			ViewModels::MediaItem^ Current();
+			void Hook(MediaSlot &slot);    // the drag and the pinch that close
+			MediaSlot *SlotOf(Platform::Object^ image);
+			Windows::Foundation::Rect FitRect(double aspect);
+			double AspectOf(int64_t id);
+			void PlaceFlier(const Windows::Foundation::Rect &fit, double &scale, double &x, double &y);
+			void Grow();
+			void Leave();
 			void OnSelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnFlipSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void OnActionClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnMenuClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnSaveClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnForwardClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnShareClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnDeleteClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnDragDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
+			void OnDragCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
+			void OnZoomed(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
 
 			std::string _jid;
 			int64_t _currentId;
@@ -82,6 +113,14 @@ namespace Sup
 			int _modelSubscription;
 			int _thumbSubscription;
 			Windows::Foundation::EventRegistrationToken _backToken;
+			Windows::UI::Xaml::DispatcherTimer^ _timer;  // the chrome's 3 s
+			bool _chrome;    // shown (or on its way in)
+			bool _leaving;   // on the way back: once
+			bool _flying;    // the thumbnail grows
+			int64_t _fromId; // the picture the thumbnail was
+			bool _morphed;   // came from a thumbnail
+			Windows::Foundation::Rect _from;  // that thumbnail, in the window
+			double _rootTop; // the page's top in the window
 		};
 	}
 }
