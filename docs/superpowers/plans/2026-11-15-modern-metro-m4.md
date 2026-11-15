@@ -4,9 +4,9 @@
 
 **Goal:** Сведения о человеке и группе (`ChatInfoPage`) и просмотр медиа (`ChatMediaPage`) по макету артефакта («Страницы 3–4 · ChatInfoPage, ChatMediaPage»): фото во всю ширину с именем Light поверх затемнения и параллаксом, ряд круглых действий, поля «подпись над значением», полоса из четырёх последних медиа, звонки строкой, раскрывающейся на месте, участники группы с «добавить участника» первой строкой, панель «изменить, поделиться, поиск»; просмотр во весь экран с хромом, уходящим через 3 с, ростом миниатюры при открытии и закрытием жестом вниз или щипком.
 
-**Architecture:** Числа — из CSS макета (`.hero`, `.acts`, `.fv`, `.strip`, `.ab` и встроенные стили просмотра) ×1.6, записываются в комментарии XAML. Каркас `ChatInfoPage` остаётся (один `ScrollViewer`, «сворачивание» героя, компактная полоса, полёт из заголовка чата, пивот «профиль / медиа»): меняется содержимое вкладки «профиль» и сам герой. `ChatInfoTabHeader` растворяется в полях и действиях и удаляется. Просмотр сохраняет `FlipView` со своим `ScrollViewer` на странице; рост и возврат миниатюры — второй `Image` поверх фрейма с `CompositeTransform` (как полёт `ChatInfoPage::Morph`). Логики без WinRT нет, кроме текста «3 из 128» и порога закрытия — они в `Sup/Data/viewerclose` с хост-тестом.
+**Architecture:** Числа — из CSS макета (`.hero`, `.acts`, `.fv`, `.strip`, `.ab` и встроенные стили просмотра) ×1.6, записываются в комментарии XAML. Пивота нет (ответ автора, 2026-11-15: «макет как на артефакте»): страница — один `ListView` участников, в его `Header` герой, действия и поля; компактная полоса и полёт из заголовка чата остаются, «сворачивание» (`Fold`) уходит. Сетка всех медиа — новая страница `Pages/MediaListPage` (заголовок + нынешний `MediaTabView`), туда ведут «МЕДИА · N» и «медиа» меню чата. `ChatInfoTabHeader` растворяется в полях и действиях и удаляется. Просмотр сохраняет `FlipView` со своим `ScrollViewer` на странице; рост и возврат миниатюры — второй `Image` поверх фрейма с `CompositeTransform` (как полёт `ChatInfoPage::Morph`). Логики без WinRT нет, кроме текста «3 из 128» и порога закрытия — они в `Sup/Data/viewerclose` с хост-тестом.
 
-**Tech Stack:** MSVC 2013 C++/CX + XAML (WinRT 8.1); хост-тесты — googletest (`tests/build.cmd`). Ядро и протокол не меняются (mute — `ChatAction` протокола 20, звонки — `CallService::Place`).
+**Tech Stack:** MSVC 2013 C++/CX + XAML (WinRT 8.1); хост-тесты — googletest (`tests/build.cmd`). Mute — `ChatAction` протокола 20, звонки — `CallService::Place`. Новое в ядре одно: протокол 22 `EditContact` — имя контакта WhatsApp через app state (`ChatsSocket::addOrEditContact` baileys-cpp уже есть), по образцу `StarMessage` (коммиты `289d351`, `1992521`).
 
 **Spec:** [docs/superpowers/specs/2026-11-13-modern-metro-design.md](../specs/2026-11-13-modern-metro-design.md) — §3, §4, §5, §6.4, §6.5, §8 (параллакс, рост миниатюры — «нужна проба»), §11 (M4). Макет: https://claude.ai/artifact/RfJ6yeupBKe5a4Zw8WeYFP, раздел «сведения и просмотр медиа». План 4 из 8.
 
@@ -27,16 +27,17 @@
 
 ## Решения, которых нет в макете (предлагаю — нужен ответ автора)
 
-1. **Пивот «профиль / медиа» остаётся** под героем, как сейчас: макет говорит «нажатие ведёт на вкладку «медиа»», значит вкладка есть. Заголовки — `WaPivotHeaderTemplate`.
-2. **Касание по полосе**: квадрат открывает просмотр с этого снимка (растёт из квадрата), строка «МЕДИА · 128» над полосой — вкладку «медиа». Макет ведёт всю полосу на вкладку; так один лишний шаг к снимку.
+1. **Пивота нет** (ответ автора). Вкладка «медиа» становится страницей `Pages/MediaListPage`.
+2. **Касание по полосе** (принято): квадрат открывает просмотр с этого снимка (растёт из квадрата), строка «МЕДИА · N» над полосой — `MediaListPage`.
 3. **Действия группы**: «написать», «без звука» в первых двух колонках, две другие пусты (звонки в группу Sup не умеет). «Без звука» включённое — круг залит `PhoneForegroundBrush`, значок цветом фона (как «включённое залито белым» экрана звонка); касание при выключенном — меню сроков `ChatListPanel::ShowMuteMenu`, при включённом — `ChatAction::Mute` с 0. Без сети — как в чате, слова `SupChatActionFailed`.
 4. **Поля человека**, по порядку: номер (подпись — `PhoneNumber`-тип из адресной книги, иначе «телефон»), «сведения» (about), «медиа · N» + полоса, «общие группы · N» (названия через запятую; касание — нынешний переход к общим группам), строки адресной книги (`BookFooter`) — тоже полями, «шифрование» (касание — нынешнее объяснение). Поля без значения не показываются. **Группы**: «сведения» (описание), «медиа · N» + полоса, «шифрование», затем «участники · N», первая строка «добавить участника» (круг «+» 44.8 и текст Light 24; только если мы админ), участники `UserItemControl`, в конце «создана …».
 5. **Звонки с человеком** — одна строка «звонки · N» с последним звонком под ней; касание раскрывает на месте список (`ShowCallLog` нынешний), 350 мс как группа журнала звонков M2 (`CallLogModel::Toggle` — тот же рецепт высоты и сдвига).
-6. **Панель приложения у человека**: «поделиться» (`CardSharing::ShareContact`), «поиск» (чат с открытым поиском). «Изменить» — только у группы (тема): у 8.1 нет API правки контакта адресной книги для стороннего приложения. Сейчас у человека панели нет совсем.
+6. **Панель приложения у человека**: «изменить» — имя контакта WhatsApp (ответ автора; диалог как у темы группы: «имя», «фамилия», `ContentDialog`; протокол 22 `EditContact`), «поделиться» (`CardSharing::ShareContact`), «поиск» (чат с открытым поиском). Адресную книгу телефона Sup не правит.
 7. **Хром просмотра**: «···» в углу заменяется панелью приложения (`CommandBar` Minimal: сохранить, переслать, поделиться, удалить — `MediaActions`), она прячется вместе с хромом. Хром уходит через 3 с после открытия, после каждого касания и после пролистывания; во время видео и загрузки — не уходит.
 8. **Закрытие жестом**: при зуме 100 % вертикальный сдвиг пальцем ведёт снимок (`TranslateY`, масштаб `1 − |dy| / высота × 0.5`, фон чернее→прозрачнее); отпустил дальше 18 % высоты или быстрее 0.8 px/мс — закрыть, иначе вернуть за 300 мс. Щипок: `MinZoomFactor` 0.7; окончание жеста с зумом < 0.9 — закрыть. Закрытие = возврат в исходный прямоугольник, если листали обратно к тому же снимку; иначе — уменьшение к центру с затуханием 250 мс.
 9. **Рост миниатюры**: при открытии из пузыря, мозаики, ячейки вкладки «медиа», полосы и статуса источник передаёт свой прямоугольник в окне и картинку превью (`ChatMediaPage::Morph`); без него — нынешний вход страницы. Переход фрейма для этой страницы — `SuppressNavigationTransitionInfo`.
-10. **Проба параллакса** не отдельной страницей: в коде флаг `kParallax` (0.5); если на телефоне дрожит — 0, и фото просто уезжает со списком.
+10. **Параллакс** — по пробе D1 (§8.1: `ViewChanging` чуть лучше `ViewChanged`): сдвиг из `ViewChanging` по `NextView->VerticalOffset`, как `DesignProbePage::MoveD1Photo`; флаг `kParallax` (0.5), 0 — без параллакса.
+11. **Рост миниатюры** — рецепт D5 (`DesignProbePage::D5Board`: большой `Image` масштабом и сдвигом в квадрат миниатюры, `Motion::AddSlide`/`AddSlideAway`, тень `Opacity`); между страницами — под ним снимок прежней страницы (`App::Seamless`, как полёт `ChatInfoPage`).
 
 ## Global Constraints
 
@@ -105,14 +106,14 @@ TEST(ViewerClose, Pinch) {
 ### Task 2: Герой — высота макета, имя Light 40, параллакс
 
 **Files:**
-- Modify: `Sup/Pages/ChatInfoPage.xaml` (`Hero`, `HeroShade`, новое `HeroDim`, `HeroName` 40, `HeroSub` 16), `Sup/Pages/ChatInfoPage.xaml.cpp` (`OnScrollerSizeChanged` — высота героя, `OnScrolled` — параллакс, `MeasureFlight`/`FitName` — новые размеры), `Sup/Pages/ChatInfoPage.xaml.h` (комментарий)
+- Modify: `Sup/Pages/ChatInfoPage.xaml` (`Hero`, `HeroShade`, новое `HeroDim`, `HeroName` 40, `HeroSub` 16), `Sup/Pages/ChatInfoPage.xaml.cpp` (`OnScrollerSizeChanged` — высота героя, `OnScrolled` → `ViewChanging` — параллакс; `Fold` и `Scroller` уходят: прокручивает `ListView` `Members`, герой в его `Header`, `MeasureFlight`/`FitName` — новые размеры), `Sup/Pages/ChatInfoPage.xaml.h` (комментарий)
 
 **Interfaces:**
 - Consumes: нынешние `Scroller`, `HeroPhotoMove`, `Fold`, `ShowCompact`.
 - Produces: `static const double kParallax = 0.5;` в `ChatInfoPage.xaml.cpp`; `Rectangle x:Name="HeroDim"` (чёрный, `Opacity` 0).
 
 - [ ] **Step 1:** XAML по таблице («Герой», «Имя»); `Hero->Height = width × 0.704` в `OnScrollerSizeChanged`; фото декодируется по ширине страницы (`DecodePixelWidth`), как сейчас.
-- [ ] **Step 2:** В `OnScrolled`: пока герой не свёрнут, `HeroPhotoMove->TranslateY = offset × kParallax`, `HeroDim->Opacity = min(1.0, offset / Hero->Height) × 0.6`; при сворачивании — оба на месте, как сейчас; полёт (`Pose`) их сбрасывает в 0.
+- [ ] **Step 2:** В `ViewChanging` внутреннего `ScrollViewer` списка (`NextView->VerticalOffset`): пока герой виден, `HeroPhotoMove->TranslateY = offset × kParallax`, `HeroDim->Opacity = min(1.0, offset / Hero->Height) × 0.6`; при сворачивании — оба на месте, как сейчас; полёт (`Pose`) их сбрасывает в 0.
 - [ ] **Step 3:** `MeasureFlight` и `FitName` — с новыми кеглем и полями (19.2 / 12.8); бегущая строка — с новой шириной.
 - [ ] **Step 4:** Сборка ARM Debug — 0 ошибок.
 - [ ] **Step 5:** Коммит `feat(info): the hero as the mock-up's, the name in Light 40, the picture behind at half speed`.
@@ -136,17 +137,32 @@ TEST(ViewerClose, Pinch) {
 
 **Files:**
 - Create: `Sup/Themes/Fields.xaml` (стили `WaFieldLabelStyle`, `WaFieldValueStyle`; подключить в `App.xaml`), `Sup/Views/MediaStrip.xaml`, `.xaml.h`, `.xaml.cpp`
-- Modify: `Sup/Pages/ChatInfoPage.xaml` (`Details` → поля; `v:ChatInfoTabHeader` убрать), `Sup/Pages/ChatInfoPage.xaml.cpp` (`ShowTexts`), `Sup/Services/BookFooter.cpp` (строки — стилями полей), `Sup/Strings/*/Resources.resw` (`SupInfoAbout`)
+- Create: `Sup/Pages/MediaListPage.xaml`, `.xaml.h`, `.xaml.cpp` (`WaPageTitle` с именем чата + `v:MediaTabView`; `static void Show(Platform::String^ jid)`)
+- Modify: `Sup/Pages/ChatInfoPage.xaml` (пивот и `MediaTab` убрать; `Details` → поля; `v:ChatInfoTabHeader` убрать), `Sup/Pages/ChatPage.xaml.cpp` («медиа» меню → `MediaListPage::Show`; `ChatInfoPage::OpenOnMedia` удалить), `Sup/Pages/ChatInfoPage.xaml.cpp` (`ShowTexts`), `Sup/Services/BookFooter.cpp` (строки — стилями полей), `Sup/Strings/*/Resources.resw` (`SupInfoAbout`)
 - Delete: `Sup/Views/ChatInfoTabHeader.xaml`, `.xaml.h`, `.xaml.cpp` (+ проект, `.filters`) — его общие группы, шифрование и mute переезжают в поля и действия.
 
 **Interfaces:**
 - Consumes: `InfoModel` (строка контакта/группы, `about`, общие группы), `MediaModel::Open(jid, true)`, `Items()`, `RequestThumb(MediaItem^)`, `Subscribe`.
-- Produces: `ref class MediaStrip` с `void Open(Platform::String^ jid)`, `void Close()`, `int Count()`, колбэк `std::function<void(MediaItem^, FrameworkElement^)> Opened` (квадрат для роста миниатюры, Task 8); `ChatInfoPage` открывает вкладку медиа по касанию строки «МЕДИА · N» (`Tabs->SelectedItem = MediaTab`).
+- Produces: `ref class MediaStrip` с `void Open(Platform::String^ jid)`, `void Close()`, `int Count()`, колбэк `std::function<void(MediaItem^, FrameworkElement^)> Opened` (квадрат для роста миниатюры, Task 8); `ChatInfoPage` открывает `MediaListPage::Show(jid)` по касанию строки «МЕДИА · N».
 
 - [ ] **Step 1:** Стили по таблице («Поле»); поля по решению 4, пустые — `Collapsed`.
 - [ ] **Step 2:** `MediaStrip`: 4 первых элемента `MediaModel` (новейшие), квадраты по таблице («Полоса»), превью через `RequestThumb`; 1–3 — слева.
 - [ ] **Step 3:** Сборка ARM Debug — 0 ошибок.
 - [ ] **Step 4:** Коммит `feat(info): fields as label over value, the last four media as a strip`.
+
+### Task 4b: Протокол 22 `EditContact`
+
+**Files:**
+- Modify: `Shared/wire/wire.h`, `Shared/wire/protocol.h/.cpp` (`kProtocolVersion = 22`, «22: EditContact»), `Sup/Services/ControlClient.h/.cpp`, `SupCore/chat/messenger.h/.cpp`, `SupCore/host/corehost.cpp`, `tests/tst_wire.cpp`, `tests/tst_corehost.cpp`
+
+**Interfaces:**
+- Produces: `struct EditContact { std::string jid; std::string firstName; std::string fullName; };` (UTF-8); `ControlClient::EditContact(const std::string &jid, const std::string &firstName, const std::string &fullName, std::function<void(const wire::Reply &)> done)`; `Messenger::editContact(jid, firstName, fullName, GroupDone done)` — `Socket::addOrEditContact` с `ContactAction{fullName, firstName, saveOnPrimaryAddressbook = true}`, затем `ContactRec{jid, name = fullName}` в `store::Batch` (как `star`); оффлайн — `"not connected"`.
+
+- [ ] **Step 1:** Тесты: `tst_wire` — круг кодирования `EditContact` (jid, имена с кириллицей); `tst_corehost` — `EditContact` маршрутизируется (`commandsAreRouted`) и `editContactOfflineFails` (Failed, «not connected»).
+- [ ] **Step 2:** `tests/build.cmd` — FAIL (нет типа).
+- [ ] **Step 3:** Реализовать по образцу `StarMessage`.
+- [ ] **Step 4:** `tests/build.cmd` + `ctest --test-dir tests/out` — PASS; `SupCore/build.cmd ARM Debug` — собирается.
+- [ ] **Step 5:** Коммиты `feat(wire): EditContact (protocol 22)`, `feat(core): a contact's name edited through app state`.
 
 ### Task 5: Звонки строкой, участники, панель
 
@@ -159,7 +175,7 @@ TEST(ViewerClose, Pinch) {
 
 - [ ] **Step 1:** Звонки — решение 5 (строка, раскрытие 350 мс).
 - [ ] **Step 2:** Группа — решение 4 (участники, «добавить участника» первой у админа).
-- [ ] **Step 3:** Панель — решение 6: человек «поделиться», «поиск»; группа «изменить» (тема), «поиск», вторичные — выйти из группы. «Поиск» = `ChatPage::OpenOnSearch()` и навигация в чат (если чат — предыдущая страница, `GoBack`).
+- [ ] **Step 3:** Панель — решение 6: человек «изменить» (диалог → `ControlClient::EditContact` Task 4b; ошибка — `SupChatActionFailed`), «поделиться», «поиск»; группа «изменить» (тема), «поиск», вторичные — выйти из группы. «Поиск» = `ChatPage::OpenOnSearch()` и навигация в чат (если чат — предыдущая страница, `GoBack`).
 - [ ] **Step 4:** Сборка ARM Debug — 0 ошибок.
 - [ ] **Step 5:** Коммит `feat(info): calls as a row unrolling in place, add a participant as the first row, share and search in the bar`.
 
