@@ -125,6 +125,10 @@ public:
     // SupRT, protocol 21: a message starred or not, the same way - app state
     // first, the flag written only once the patch went out.
     void star(int64_t msgId, bool on, GroupDone done);
+    // A contact's name through app state (protocol 22, WhatsApp Web's "edit
+    // contact"), then kept as contacts.name here at once; bulk lane.
+    void editContact(const std::string &jid, const std::string &firstName, const std::string &fullName,
+                     GroupDone done);
 
 private:
     void removeAbout(Socket &sock);

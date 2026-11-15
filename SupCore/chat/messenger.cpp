@@ -1472,4 +1472,30 @@ void Messenger::star(int64_t msgId, bool on, GroupDone done)
     });
 }
 
+void Messenger::editContact(const std::string &jid, const std::string &firstName, const std::string &fullName,
+                            GroupDone done)
+{
+    bulk_.post([this, jid, firstName, fullName, done] {
+        std::shared_ptr<Socket> sock = socket_();
+        if (!sock || !online_) return done("not connected", std::string());
+        proto::SyncActionValue_ContactAction action;
+        action.set_fullname(fullName);
+        action.set_firstname(firstName);
+        action.set_saveonprimaryaddressbook(true);
+        try {
+            sock->addOrEditContact(jid, action);
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "contact not edited:" << e.what();
+            return done(e.what(), std::string());
+        }
+        store::Batch b;
+        store::ContactRec c;
+        c.jid = jid;
+        c.name = fullName;
+        b.contacts.push_back(c);
+        writer_.post([b](store::Txn &tx) { store::apply(tx, b); });
+        done(std::string(), std::string());
+    });
+}
+
 } // namespace sup::chat

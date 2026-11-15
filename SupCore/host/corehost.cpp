@@ -542,6 +542,7 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
     case wire::Type::GroupAction:
     case wire::Type::ChatAction:
     case wire::Type::StarMessage:
+    case wire::Type::EditContact:
     case wire::Type::PostStatus: {
         auto answer = [reply](const std::string &error, const std::string &value) {
             wire::Reply r;
@@ -556,6 +557,10 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
             wire::PostStatus m;
             wire::decode(f.body, m);
             messenger_->postStatus(m.text, answer);
+        } else if (f.type == wire::Type::EditContact) {
+            wire::EditContact m;
+            wire::decode(f.body, m);
+            messenger_->editContact(m.jid, m.firstName, m.fullName, answer);
         } else if (f.type == wire::Type::StarMessage) {
             wire::StarMessage m;
             wire::decode(f.body, m);
