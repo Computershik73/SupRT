@@ -200,7 +200,11 @@ void MediaModel::Query()
 		};
 	}, [self]()
 	{
+		// sup.db could not be read (the app just came back, the core has it):
+		// again in a second - before, a strip opened then stayed empty until
+		// the next Changed.
 		self->_querying = false;
+		self->_throttle->Start();
 	});
 }
 

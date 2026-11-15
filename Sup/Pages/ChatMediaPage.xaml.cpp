@@ -86,13 +86,24 @@ namespace
 			static_cast<float>(e->ActualHeight)));
 	}
 
-	// The first Image in a thumbnail's tree (a bubble's picture, a mosaic's tile,
-	// a grid cell's template), for its source.
+	// The first Image that shows a picture in a thumbnail's tree (a bubble's
+	// picture, a mosaic's tile, a grid cell's template), for its source. Not
+	// just the first: a MediaCell's is its "no preview yet" icon, collapsed
+	// under the photo - and that white icon was what grew to the screen.
 	Image^ ImageIn(DependencyObject^ e)
 	{
 		if (auto image = dynamic_cast<Image^>(e))
 		{
-			return image;
+			// Nor a picture from the package: the icon is all a cell without a preview shows.
+			auto bitmap = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(image->Source);
+			const bool package = bitmap != nullptr && bitmap->UriSource != nullptr && bitmap->UriSource->SchemeName == L"ms-appx";
+			return image->Source != nullptr && !package && image->Visibility == Windows::UI::Xaml::Visibility::Visible
+				? image : nullptr;
+		}
+		auto element = dynamic_cast<UIElement^>(e);
+		if (element != nullptr && element->Visibility != Windows::UI::Xaml::Visibility::Visible)
+		{
+			return nullptr;  // a video's veil while it is no video, and the like
 		}
 		const int n = VisualTreeHelper::GetChildrenCount(e);
 		for (int i = 0; i < n; ++i)
@@ -131,6 +142,31 @@ ChatMediaPage::ChatMediaPage()
 		{
 			self->_timer->Stop();
 			self->ShowChrome(false);
+		}
+	});
+	// The bar's menu is open: the chrome stays under it.
+	Bar->Opened += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
+		{
+			self->_timer->Stop();
+		}
+	});
+	Bar->Closed += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
+		{
+			self->Linger();
+		}
+	});
+	// The page that just comes (no thumbnail to grow from) shows its bar once
+	// it is there: after the frame's Navigated, where Controls/BarRoom looks.
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
+		if (self != nullptr && !self->_morphed)
+		{
+			self->Bar->Visibility = Shown(self->_chrome && !self->_leaving);
 		}
 	});
 }
@@ -182,6 +218,15 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 		_currentId = _wtoi64(p.c_str() + bar + 1);
 	}
 	SetStatusBar(false);
+	AppHost &app = AppHost::Current();
+	SaveButton->Label = app.Localizer().GetLower(L"Save");
+	ForwardButton->Label = app.Localizer().GetLower(L"Forward");
+	ShareButton->Label = app.Localizer().GetLower(L"ShareTitle");
+	DeleteButton->Label = app.Localizer().GetLower(L"Delete");
+	// The caption over the bar: the bar's height as the phone told it (57.6
+	// until it has - 72 x 0.8, every 8.1 phone's).
+	const double barHeight = app.Settings().BarHeight() > 0 ? app.Settings().BarHeight() : 57.6;
+	Caption->Margin = Thickness(19.2, 41.6, 19.2, 19.2 + barHeight);
 	WeakReference weak(this);
 	if (g_from.armed)
 	{
@@ -524,6 +569,7 @@ void ChatMediaPage::ShowInfo()
 // Shown or hidden over 250 ms; shown, it goes again after 3 s (Linger).
 void ChatMediaPage::ShowChrome(bool shown)
 {
+	Bar->Visibility = Shown(shown && !_leaving);  // the phone's own way in and out
 	if (_chrome == shown && Overlay->Opacity == (shown ? 1 : 0))
 	{
 		return;

@@ -64,6 +64,10 @@ namespace Sup
 			// meanwhile); Remove takes a panel out (gone already: nothing).
 			CallGroupPanel^ Open(CallLogItem^ group);
 			void Remove(CallGroupPanel^ panel);
+			// One call as the opened group's row shows it; a person's info shows
+			// their calls with the same rows.
+			static CallDetailItem^ Detail(const sup::data::CallRow &c, Sup::Services::Localizer &localizer,
+				Sup::Services::Format &format);
 			CallGroupPanel^ OpenPanel() const { return _panel; }
 			bool IsOpen(CallLogItem^ group) const { return _open != 0 && group->LatestId == _open; }
 			// fn runs after every change of the list or the count; it may unsubscribe from inside.

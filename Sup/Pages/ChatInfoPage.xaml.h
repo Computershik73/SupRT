@@ -52,9 +52,21 @@
 // marquee on the name's TranslateX, the flight's own transform - so it runs
 // only while no flight does, and stops before one).
 //
+// After the phone (2026-11-15): the hero takes the picture's own shape
+// (FitHero); the actions are rings in the app bar button's proportions with
+// its label, one gap apart and from the edges for as many as show
+// (LayActions); the heads are the main page's tabs' (Controls/InfoField), the
+// media's with a ring that opens all of it instead of being a button itself;
+// our calls are the calls tab's rows, three and the rest unrolled; a
+// participant's row has their picture and its corner texts in the top right;
+// "add participant" is the wizard's FlowButton; the bar's room is taken once
+// the bar shows (Controls/BarRoom::Refit) - the list's end lay under it.
+//
 // The parameter is the JID. Its own InfoModel (two info pages may be on the
 // stack: a group, then one of its members), opened in OnNavigatedTo, closed in
-// OnNavigatedFrom. Not cached. Left out (design U4 §4.2): invitations.
+// OnNavigatedFrom. Kept by the frame only while a page opened from it shows
+// (OnNavigatingFrom, Forget), so OnNavigatedTo may come to the same page
+// again. Left out (design U4 §4.2): invitations.
 //
 // UI thread only.
 //
@@ -83,8 +95,12 @@ namespace Sup
 			// right before navigating.
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
 				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
+			// Before navigating to an info page anew: the one the frame may still
+			// keep (see OnNavigatingFrom) goes, or the frame hands it out again.
+			static void Forget();
 
 		protected:
+			virtual void OnNavigatingFrom(Windows::UI::Xaml::Navigation::NavigatingCancelEventArgs^ e) override;
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
@@ -99,7 +115,10 @@ namespace Sup
 			void ShowMute();  // the ring filled while muted
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
-			void ShowMediaLabel();  // "MEDIA - N" over the strip
+			void ShowMediaLabel();  // "media N" over the strip
+			void LayActions();      // the rings one gap apart, and from the edges
+			void FitHero();         // the hero in the picture's shape
+			void SetMembers(Windows::Foundation::Collections::IVector<Platform::Object^>^ items);
 			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			static void ExplainEncryption(bool group);
 			void ShowCallLog();
@@ -149,6 +168,8 @@ namespace Sup
 			int _chatsSubscription;  // the chat's row: its mute
 			bool _callsRolling;      // the calls unroll or roll up
 			bool _barMember;         // the bar was made for a group we are in
+			bool _arrived;           // the flight in was played (Loaded comes again to a kept page)
+			bool _visited;           // OnNavigatedTo ran before
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

@@ -69,11 +69,13 @@
                 <StackPanel x:Name="CallButtons" Grid.Column="1" Orientation="Horizontal" Margin="12.8,0,0,0"
                             VerticalAlignment="Center" Visibility="Collapsed">
                     <Button x:Name="CallButton" Style="{StaticResource WaCircleButtonStyle}" Click="OnCall">
-                        <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="30" Height="30"/>
+                        <!-- The app bar's own pictures, stretched over the ring as the bar
+                             stretches them (WaCircleButtonStyle's rule). -->
+                        <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png"/>
                     </Button>
                     <Button x:Name="VideoButton" Style="{StaticResource WaCircleButtonStyle}" Margin="14.4,0,0,0"
                             Click="OnVideoCall">
-                        <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-video.png" Width="17.6" Height="17.6"/>
+                        <SymbolIcon Symbol="Video"/>
                     </Button>
                 </StackPanel>
             </Grid>

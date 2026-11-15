@@ -61,8 +61,10 @@
             </ListView.ItemContainerStyle>
             <ListView.Header>
                 <StackPanel>
-                    <!-- .hero: 176 high on a 250 wide phone - x0.704 of the width
-                         (OnListSizeChanged); the shade from 40 % down to .75 black;
+                    <!-- .hero: the picture's own shape across the page - a square one
+                         a square, a wide one as wide (ChatInfoPage::FitHero; with no
+                         picture the mock-up's 176 on 250, x0.704 of the width); the
+                         shade from 40 % down to .75 black;
                          the name 300 25px -> Light 40, 12 / 8 from the corner -> 19.2 / 12.8;
                          the line under it 10px .8 -> 16, 0.8. -->
                     <Grid x:Name="Hero" Height="281.6">
@@ -119,116 +121,130 @@
                     </Grid>
                     <!-- All under the hero: it fades in after the flight. -->
                     <StackPanel x:Name="Body">
-                        <!-- .acts: padding 10/16/4 -> 16 / 25.6 / 6.4, four equal places;
-                             a ring 28 (1.5) -> 44.8 (2.4), its icon 13 -> 20.8 (phone.png
-                             has its own margin: 35.2); the word 8px mid, 3 under -> 12.8
-                             WaSubtleBrush, 4.8. A group: message and mute only, at the left. -->
-                        <Grid x:Name="Actions" Margin="25.6,16,25.6,6.4">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel HorizontalAlignment="Center">
+                        <!-- The actions: rings of 44.8 in the app bar button's proportions
+                             (WaCircleButtonStyle's rule: the bar's icons, stretched as
+                             the bar stretches them) with the bar's label under each
+                             (WaCircleLabelStyle). One gap everywhere - between the
+                             rings and from the page's edges to the first and the last -
+                             for as many as show: the columns are code's
+                             (ChatInfoPage::LayActions), gap, ring, gap ... gap. A
+                             group: message and mute. -->
+                        <Grid x:Name="Actions" Margin="0,16,0,6.4">
+                            <StackPanel x:Name="MessageAction">
                                 <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
                                         HorizontalAlignment="Center" Click="OnMessageClick">
-                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-message.png" Width="20.8" Height="20.8"/>
+                                    <SymbolIcon Symbol="Message"/>
                                 </Button>
-                                <TextBlock x:Name="MessageText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
-                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                                <TextBlock x:Name="MessageText" Style="{StaticResource WaCircleLabelStyle}"/>
                             </StackPanel>
-                            <StackPanel x:Name="CallAction" Grid.Column="1" HorizontalAlignment="Center">
+                            <StackPanel x:Name="CallAction">
                                 <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
                                         HorizontalAlignment="Center" Click="OnCallClick">
-                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="35.2" Height="35.2"/>
+                                    <SymbolIcon Symbol="Phone"/>
                                 </Button>
-                                <TextBlock x:Name="CallText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
-                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                                <TextBlock x:Name="CallText" Style="{StaticResource WaCircleLabelStyle}"/>
                             </StackPanel>
-                            <StackPanel x:Name="VideoAction" Grid.Column="2" HorizontalAlignment="Center">
+                            <StackPanel x:Name="VideoAction">
                                 <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
                                         HorizontalAlignment="Center" Click="OnVideoClick">
-                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-video.png" Width="20.8" Height="20.8"/>
+                                    <SymbolIcon Symbol="Video"/>
                                 </Button>
-                                <TextBlock x:Name="VideoText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
-                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                                <TextBlock x:Name="VideoText" Style="{StaticResource WaCircleLabelStyle}"/>
                             </StackPanel>
-                            <!-- Muted: the ring filled, its icon in the page's colour (the call
-                                 screen's "on", spec §6.6). -->
-                            <StackPanel x:Name="MuteAction" Grid.Column="3" HorizontalAlignment="Center">
+                            <!-- Muted: the ring filled, its icon in the page's colour (the
+                                 bar button's pressed look; the call screen's "on", spec §6.6). -->
+                            <StackPanel x:Name="MuteAction">
                                 <Button x:Name="MuteButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8"
                                         Height="44.8" HorizontalAlignment="Center" Click="OnMuteClick">
-                                    <BitmapIcon x:Name="MuteIcon" UriSource="ms-appx:///Assets/Wa/inline-mute.png"
-                                                Width="20.8" Height="20.8"/>
+                                    <SymbolIcon x:Name="MuteIcon" Symbol="Mute"/>
                                 </Button>
-                                <TextBlock x:Name="MuteText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
-                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                                <TextBlock x:Name="MuteText" Style="{StaticResource WaCircleLabelStyle}"/>
                             </StackPanel>
                         </Grid>
-                        <!-- The fields, "label over value" (Controls/InfoField; .fv: 6 over each,
-                             12 at the sides -> 9.6, 19.2), in the mock-up's order: a person's
-                             number and about, a group's description; the media; groups in common;
-                             calls; the address book's rows; encryption; a group's participants. -->
-                        <StackPanel x:Name="Details" Margin="19.2,0,19.2,19.2">
+                        <!-- The fields, "label over value" (Controls/InfoField: heads as the
+                             main page's tabs), 19.2 at the sides: a person's number and
+                             about, a group's description; the media; groups in common;
+                             calls; the address book's rows; encryption; a group's
+                             participants. -->
+                        <StackPanel x:Name="Details" Margin="19.2,0,19.2,9.6">
                             <StackPanel.ChildrenTransitions>
                                 <TransitionCollection>
                                     <RepositionThemeTransition/>
                                 </TransitionCollection>
                             </StackPanel.ChildrenTransitions>
                             <StackPanel x:Name="Fields"/>
-                            <!-- .strip: 6 under the label -> 9.6; the label opens all of it. -->
-                            <StackPanel x:Name="MediaPart" Visibility="Collapsed">
-                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left" Margin="0,9.6,0,0" Click="OnMediaClick">
-                                    <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
-                                </Button>
+                            <!-- The media: its head with the count, at the right a ring that
+                                 opens all of it (Pages/MediaListPage; the head itself is
+                                 no button - it looked like the other heads and did what
+                                 none of them does); the last four as a strip, 9.6 under. -->
+                            <StackPanel x:Name="MediaPart" Visibility="Collapsed" Margin="0,9.6,0,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                        <TextBlock x:Name="MediaCount" Style="{StaticResource WaFieldCountStyle}"/>
+                                    </StackPanel>
+                                    <Button Style="{StaticResource WaCircleButtonStyle}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnMediaClick">
+                                        <SymbolIcon Symbol="Forward"/>
+                                    </Button>
+                                </Grid>
                                 <v:MediaStrip x:Name="Strip" Margin="0,9.6,0,0"/>
                             </StackPanel>
                             <StackPanel x:Name="CommonPart"/>
-                            <!-- Our calls with a person: a field with the last one; a tap
-                                 unrolls the rest in place (Motion::Roll, 350 ms), the fields
-                                 under it moving down (the Details' RepositionThemeTransition). -->
-                            <StackPanel x:Name="CallLog" Visibility="Collapsed">
-                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left" Margin="0,9.6,0,0" Click="OnCallsClick">
-                                    <StackPanel>
+                            <!-- Our calls with a person, as the calls tab's opened group
+                                 shows them (WaCallDetailTemplate): the last three; with
+                                 more, a ring at the head's right unrolls the rest in
+                                 place (Motion::Roll, 350 ms), the fields under moving
+                                 down (the Details' RepositionThemeTransition), its
+                                 chevron turned over while they show. -->
+                            <StackPanel x:Name="CallLog" Visibility="Collapsed" Margin="0,9.6,0,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="CallsLabel" Style="{StaticResource WaFieldLabelStyle}"/>
-                                        <TextBlock x:Name="CallsLast" Style="{StaticResource WaFieldValueStyle}"/>
                                     </StackPanel>
-                                </Button>
-                                <StackPanel x:Name="CallRows" Visibility="Collapsed"/>
+                                    <Button x:Name="CallsMore" Style="{StaticResource WaCircleButtonStyle}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Visibility="Collapsed" Click="OnCallsClick">
+                                        <PathIcon Data="M0,2.4 L2.4,0 L8,5.6 L13.6,0 L16,2.4 L8,10.4 Z" Width="16" Height="10.4"
+                                                  RenderTransformOrigin="0.5,0.5">
+                                            <PathIcon.RenderTransform>
+                                                <ScaleTransform x:Name="CallsMoreTurn"/>
+                                            </PathIcon.RenderTransform>
+                                        </PathIcon>
+                                    </Button>
+                                </Grid>
+                                <ItemsControl x:Name="CallTop" ItemTemplate="{StaticResource WaCallDetailTemplate}"/>
+                                <ItemsControl x:Name="CallRows" ItemTemplate="{StaticResource WaCallDetailTemplate}"
+                                              Visibility="Collapsed"/>
                             </StackPanel>
                             <StackPanel x:Name="Book"/>
                             <StackPanel x:Name="EncryptionPart"/>
-                            <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,19.2,0,0"
-                                       Visibility="Collapsed"/>
-                            <!-- A group we are in: "add participant" as its first row (the
-                                 mock-up), a ring 44.8 with a plus and the words in Light 24. -->
-                            <Button x:Name="AddMember" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Left" Margin="0,12.8,0,0" Visibility="Collapsed"
-                                    Click="OnAddMemberClick">
-                                <StackPanel Orientation="Horizontal">
-                                    <Grid Width="44.8" Height="44.8">
-                                        <Ellipse Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
-                                        <PathIcon Data="M8,0 L10.4,0 L10.4,8 L18.4,8 L18.4,10.4 L10.4,10.4 L10.4,18.4 L8,18.4 L8,10.4 L0,10.4 L0,8 L8,8 Z"
-                                                  Width="18.4" Height="18.4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Grid>
-                                    <TextBlock x:Name="AddMemberText" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="24"
-                                               Margin="12.8,0,0,0" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <StackPanel x:Name="MembersHead" Orientation="Horizontal" Margin="0,9.6,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                <TextBlock x:Name="MembersCount" Style="{StaticResource WaFieldCountStyle}"/>
+                            </StackPanel>
+                            <!-- A group we are in: "add participant" as its first row - the
+                                 wizard's FlowButton (the app bar's ring and its "add"), the
+                                 ring where the people's pictures stand and the word beside
+                                 it; out to the page's edges, the button keeps its own 19. -->
+                            <c:FlowButton x:Name="AddMember" IconSide="LeftWithText" Margin="-19.2,4.8,-19.2,0" Height="54.4"
+                                          FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                          Visibility="Collapsed" Click="OnAddMemberClick">
+                                <c:FlowButton.Icon>
+                                    <SymbolIcon Symbol="Add"/>
+                                </c:FlowButton.Icon>
+                            </c:FlowButton>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ListView.Header>
+            <!-- The rows as far apart as the main page's people (Views/PeopleList): 9.6. -->
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2"/>
+                    <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,9.6"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
             <ListView.Footer>
-                <TextBlock x:Name="Created" Opacity="0.6" Margin="19.2,0,19.2,19.2" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Created" Style="{StaticResource WaFieldValueStyle}" Margin="19.2,9.6,19.2,19.2"/>
             </ListView.Footer>
         </ListView>
         <!-- The compact bar - the chat page's header (picture, name, presence) -

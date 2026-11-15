@@ -5,10 +5,13 @@
 // square picture of 68 -> 54.4 on PhoneChromeBrush, 18 -> 14.4 to its right,
 // the name SemiLight PhoneFontSizeLarge. WhatsApp's second line is the
 // person's status; Sup's contacts have none, so the name stands alone, in the
-// middle. A participant's corner texts (UserItemControl.InitComponents 2.16):
-// at the top right "group admin" in accent PhoneTextNormalStyle, 6 -> 4.8 off
-// the name row's bottom; at the bottom right "~push name", subtle. The
-// picture is WhatsApp's default (no contact pictures in the list yet).
+// middle of the row's height. A participant's corner texts (2.16's "group
+// admin" in the accent, "~push name" subtle) stand one under the other in the
+// row's top right corner, the name keeping the middle: on one line with the
+// name and under it they moved the name off the middle row by row. The
+// picture is the item's (ContactItem::AvatarUri, decoded at the square's
+// size) over WhatsApp's default; a row whose picture the core was never asked
+// for asks as it shows (the chat list's RequestAvatar, once per person).
 //
 //   <c:UserItemControl Item="{Binding}"/>   (Item: ViewModels::ContactItem)
 //
@@ -55,6 +58,8 @@ namespace Sup
 			Windows::UI::Xaml::Controls::TextBlock^ _name;
 			Windows::UI::Xaml::Controls::TextBlock^ _upperRight;
 			Windows::UI::Xaml::Controls::TextBlock^ _lowerRight;
+			Windows::UI::Xaml::Controls::Image^ _picture;
+			Platform::String^ _shownUri;  // the picture shown
 
 			static Windows::UI::Xaml::DependencyProperty^ s_itemProperty;
 		};

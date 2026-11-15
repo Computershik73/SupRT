@@ -13,8 +13,10 @@
 // finished) and decodes the preview at its own size (DecodePixelWidth in
 // raw pixels) from the item's JPEG bytes, asking the core for it once when
 // missing (ThumbWanted: its own, the item's model hears the answer - the
-// info page's strip has cells before any grid set it). A newer item drops the
-// older's decode. Its size is the user's (the grid's 78.4, the strip's quarter
+// info page's strip has cells before any grid set it); while the core is not
+// there to be asked (the app just came back from the background) the cell
+// asks again every second - asked once only, it stayed a blank tile. A newer
+// item drops the older's decode. Its size is the user's (the grid's 78.4, the strip's quarter
 // of the page). The template is implicit, in Themes/WhatsApp.xaml; Register
 // before any XAML.
 // UI thread only.
@@ -59,7 +61,9 @@ namespace Sup
 				Windows::UI::Xaml::DependencyPropertyChangedEventArgs^ e);
 			void Listen(ViewModels::MediaItem^ item);
 			void Show();
+			void AskLater();  // the preview again in a second, until the core takes the request
 
+			Windows::UI::Xaml::DispatcherTimer^ _retry;
 			Windows::UI::Xaml::Controls::Image^ _picture;
 			Windows::UI::Xaml::UIElement^ _video;
 			Windows::UI::Xaml::UIElement^ _audio;

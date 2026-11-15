@@ -109,6 +109,16 @@ Sup::Services::UiTheme App::LaunchTheme()
 
 App::App()
 {
+	// What was not handled, into the debugger's output before the generated
+	// handler breaks (or the phone closes the app): a crash report without
+	// this had the breakpoint and nothing of the error.
+	UnhandledException += ref new UnhandledExceptionEventHandler([](Object^, UnhandledExceptionEventArgs^ e)
+	{
+		wchar_t code[16];
+		swprintf_s(code, L"%08X", static_cast<unsigned>(e->Exception.Value));
+		OutputDebugStringW((std::wstring(L"Sup unhandled: 0x") + code + L" " + e->Message->Data() + L"\n").c_str());
+	});
+
 	// The theme before any XAML: Application::RequestedTheme throws once the
 	// constructor is over, and a live switch would mean building every page
 	// anew - so a new choice shows from the next launch (Settings). AppHost

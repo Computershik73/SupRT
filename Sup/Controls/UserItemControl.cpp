@@ -4,6 +4,10 @@
 
 #include "pch.h"
 #include "Controls\UserItemControl.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+
+#include <cmath>
 
 using namespace Sup::Controls;
 using namespace Sup::ViewModels;
@@ -45,6 +49,8 @@ void UserItemControl::OnApplyTemplate()
 	_name = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Name"));
 	_upperRight = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_UpperRight"));
 	_lowerRight = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_LowerRight"));
+	_picture = dynamic_cast<Image^>(GetTemplateChild(L"PART_Picture"));
+	_shownUri = nullptr;
 	Show();
 }
 
@@ -74,4 +80,29 @@ void UserItemControl::Show()
 		_lowerRight->Text = lower;
 		_lowerRight->Visibility = lower->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible;
 	}
+	if (_picture == nullptr)
+	{
+		return;
+	}
+	if (item != nullptr && !item->AvatarKnown)
+	{
+		Sup::Services::AppHost::Current().Chats().RequestAvatar(sup::data::utf8(item->Jid->Data(), item->Jid->Length()));
+	}
+	String^ uri = item != nullptr ? item->AvatarUri : L"";
+	if (_shownUri != nullptr && uri == _shownUri)
+	{
+		return;
+	}
+	_shownUri = uri;
+	if (uri->IsEmpty())
+	{
+		_picture->Source = nullptr;  // the default under it
+		return;
+	}
+	// 54.4 DIP in the screen's pixels, as the chat rows decode theirs.
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	auto bitmap = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+	bitmap->DecodePixelWidth = static_cast<int>(std::ceil(54.4 * scale));
+	bitmap->UriSource = ref new Windows::Foundation::Uri(uri);
+	_picture->Source = bitmap;
 }

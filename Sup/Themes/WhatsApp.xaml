@@ -273,8 +273,10 @@
 
     <!-- Controls/UserItemControl.h: WhatsApp 2.16's person row (ItemControlBase),
          numbers x 0.8: the picture 54.4 on PhoneChromeBrush, 14.4 to its
-         right; the name SemiLight PhoneFontSizeLarge, in the middle (no status
-         line: Sup's contacts have none). -->
+         right, the person's own over WhatsApp's default; the name SemiLight
+         PhoneFontSizeLarge, in the middle (no status line: Sup's contacts have
+         none); a participant's "group admin" and "~push name" in the top right
+         corner (Controls/UserItemControl.h). -->
     <Style TargetType="c:UserItemControl">
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
@@ -284,28 +286,26 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Top"
                               Background="{StaticResource WaChromeBrush}">
                             <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
+                            <Image x:Name="PART_Picture" Stretch="UniformToFill"/>
                         </Grid>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
-                                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PART_UpperRight" Grid.Column="1" Margin="9.6,0,0,4.8"
-                                           VerticalAlignment="Bottom" Visibility="Collapsed"
-                                           FontSize="{ThemeResource TextStyleMediumFontSize}"
-                                           Foreground="{ThemeResource PhoneAccentBrush}"/>
-                            </Grid>
+                        <!-- The name in the middle of the row's height, whatever the corner
+                             says; the corner's lines 14.4, at most 45 % of a 384 wide row. -->
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" VerticalAlignment="Center"
+                                   FontFamily="{StaticResource WaLightTextFontFamily}"
+                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Top" Margin="9.6,0,0,0" MaxWidth="144">
+                            <TextBlock x:Name="PART_UpperRight" HorizontalAlignment="Right" Visibility="Collapsed"
+                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                                       Foreground="{ThemeResource WaAccentTextBrush}"
+                                       TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                             <TextBlock x:Name="PART_LowerRight" HorizontalAlignment="Right" Visibility="Collapsed"
-                                       FontFamily="{StaticResource WaTextFontFamily}"
-                                       FontSize="{ThemeResource TextStyleMediumFontSize}"
+                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
                                        Foreground="{StaticResource WaSubtleBrush}"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
@@ -494,29 +494,97 @@
         </Setter>
     </Style>
 
-    <!-- Modern Metro: an action in a circle ("icons in a circle represent
-         actions") - the chat's call and video in its title, the "down" button.
-         The artifact's 22 px ring at 1.5 px x 1.6: 35.2 and 2.4 (the size is
-         the button's Width / Height). The content is a BitmapIcon, so it takes
-         the Foreground with the ring. Only the ring takes a touch: no Background
-         at the root, the ring filled Transparent. Pressed tilts, as all here. -->
-    <!-- An info page's field, "label over value" (modern Metro M4, the mock-up's
-         .fv): the label 600 8px/1.4, letter-spacing .1em, mid -> Semibold 12.8,
-         CharacterSpacing 100, WaSubtleBrush, in capitals (Controls/InfoField);
-         the value 300 15px/1.2 -> Light 24. -->
+    <!-- One call (ViewModels::CallDetailItem) of the calls tab's opened group
+         and of a person's info: its arrow and the word of its kind (missed in
+         the accent's text colour), voice or video and how long under it; its
+         day and time at the right; a line under each. -->
+    <DataTemplate x:Key="WaCallDetailTemplate">
+        <Border BorderBrush="{ThemeResource WaDividerBrush}" BorderThickness="0,0,0,1.6" Padding="0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="25.6"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Path Data="M2,14 L14,2 M5,2 L14,2 L14,11" Width="16" Height="16" Stroke="{Binding KindBrush}"
+                      StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      Visibility="{Binding OutVisibility}"/>
+                <Path Data="M14,2 L2,14 M2,5 L2,14 L11,14" Width="16" Height="16" Stroke="{Binding KindBrush}"
+                      StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
+                      Visibility="{Binding InVisibility}"/>
+                <StackPanel Grid.Column="1" Margin="9.6,0,9.6,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Kind}" Foreground="{Binding KindBrush}"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"/>
+                    <TextBlock Text="{Binding Detail}" Foreground="{StaticResource WaSubtleBrush}"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Day}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                    <TextBlock Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DataTemplate>
+
+    <!-- An info page's field, "label over value" (Controls/InfoField.h): the
+         label a head as the main page's tabs (WaTabHeaderTemplate above, the
+         same numbers): Light 32, a count after it Semibold 14.4 in the accent's
+         text colour, 3.2 from it and 4.8 down; the value the second line of a
+         row, Segoe WP 18.14 (TextStyleLargeFontSize), subtle. Before: the
+         mock-up's small capitals (Semibold 12.8, spaced) over Light 24. -->
     <Style x:Key="WaFieldLabelStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource WaSemiboldTextFontFamily}"/>
-        <Setter Property="FontSize" Value="12.8"/>
-        <Setter Property="CharacterSpacing" Value="100"/>
-        <Setter Property="Foreground" Value="{ThemeResource WaSubtleBrush}"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="32"/>
+        <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
         <Setter Property="TextWrapping" Value="NoWrap"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
+    <Style x:Key="WaFieldCountStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"/>
+        <Setter Property="FontSize" Value="14.4"/>
+        <Setter Property="Foreground" Value="{ThemeResource WaAccentTextBrush}"/>
+        <Setter Property="Margin" Value="3.2,4.8,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
     <Style x:Key="WaFieldValueStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
-        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
+        <Setter Property="FontSize" Value="{ThemeResource TextStyleLargeFontSize}"/>
+        <Setter Property="Foreground" Value="{ThemeResource WaSubtleBrush}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Margin" Value="0,-1.6,0,0"/>
+    </Style>
+
+    <!-- Modern Metro: an action in a circle ("icons in a circle represent
+         actions") - the chat's call and video in its title, the "down" button,
+         the info page's actions.
+         THE RULE (the user's, 2026-11-15, for every round button of any kind
+         or size): its proportions are the app bar button's, AppBarButton of SDK
+         8.1 (Windows Phone Kits\8.1\Include\abi\Xaml\Design\generic.xaml) -
+         a ring 38.5 with a stroke of 2.5, the icon an IconElement stretched
+         over the whole ring as the bar stretches it (a SymbolIcon, or a
+         BitmapIcon of a bar picture, with no size of its own; a bare glyph -
+         a PathIcon, a small PNG - gets its size in the ring's 38.5). So the
+         template is that ring drawn at 38.5 inside a Viewbox: the button's
+         Width / Height scale the ring, its stroke and its icon together, and
+         no usage can get them wrong. A label under it (the info page's) keeps
+         the bar's too: 9.5 of 38.5 in Segoe WP, 4 under the ring. Before: a
+         stroke of 2.4 at any size and an icon sized by each usage - rings of
+         44.8 with thin strokes and icons of four different sizes.
+         Only the ring takes a touch: no Background at the root, the ring
+         filled Transparent. Pressed tilts, as all here. -->
+    <!-- The word under a ring of 44.8 (the info page's actions): the bar's 9.5
+         of 38.5 -> 11.05, 4 -> 4.65 under the ring, Segoe WP, centred in the
+         bar's 70.5 -> 82, wrapping; the negative margins leave its box the
+         ring's 44.8 wide, so the rings alone space the row. -->
+    <Style x:Key="WaCircleLabelStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
+        <Setter Property="FontSize" Value="11.05"/>
+        <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Width" Value="82"/>
+        <Setter Property="Margin" Value="-18.6,4.65,-18.6,0"/>
     </Style>
 
     <Style x:Key="WaCircleButtonStyle" TargetType="Button">
@@ -553,9 +621,14 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Ellipse Stroke="{TemplateBinding Foreground}" StrokeThickness="2.4" Fill="{TemplateBinding Background}"/>
-                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        <Viewbox>
+                            <Grid Width="38.5" Height="38.5">
+                                <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5" Stroke="{TemplateBinding Foreground}"
+                                         StrokeThickness="2.5" Fill="{TemplateBinding Background}"/>
+                                <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsHitTestVisible="False"/>
+                            </Grid>
+                        </Viewbox>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

@@ -12,14 +12,30 @@ using namespace Platform;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 
-FrameworkElement^ InfoField::Make(String^ label, String^ value, std::function<void()> tap)
+FrameworkElement^ InfoField::Head(String^ title, String^ count)
+{
+	auto resources = Application::Current->Resources;
+	auto row = ref new StackPanel();
+	row->Orientation = Orientation::Horizontal;
+	auto head = ref new TextBlock();
+	head->Style = safe_cast<Windows::UI::Xaml::Style^>(resources->Lookup(L"WaFieldLabelStyle"));
+	head->Text = Sup::Services::AppHost::Current().Localizer().Lower(title);
+	row->Children->Append(head);
+	if (count != nullptr && !count->IsEmpty())
+	{
+		auto number = ref new TextBlock();
+		number->Style = safe_cast<Windows::UI::Xaml::Style^>(resources->Lookup(L"WaFieldCountStyle"));
+		number->Text = count;
+		row->Children->Append(number);
+	}
+	return row;
+}
+
+FrameworkElement^ InfoField::Make(String^ label, String^ value, std::function<void()> tap, String^ count)
 {
 	auto resources = Application::Current->Resources;
 	auto lines = ref new StackPanel();
-	auto head = ref new TextBlock();
-	head->Style = safe_cast<Windows::UI::Xaml::Style^>(resources->Lookup(L"WaFieldLabelStyle"));
-	head->Text = Sup::Services::AppHost::Current().Localizer().Upper(label);
-	lines->Children->Append(head);
+	lines->Children->Append(Head(label, count));
 	if (value != nullptr && !value->IsEmpty())
 	{
 		auto body = ref new TextBlock();

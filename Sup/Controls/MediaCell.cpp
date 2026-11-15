@@ -103,6 +103,32 @@ void MediaCell::Listen(MediaItem^ item)
 	});
 }
 
+void MediaCell::AskLater()
+{
+	if (_retry == nullptr)
+	{
+		_retry = ref new DispatcherTimer();
+		Windows::Foundation::TimeSpan second;
+		second.Duration = 10000000;
+		_retry->Interval = second;
+		WeakReference weak(this);
+		_retry->Tick += ref new Windows::Foundation::EventHandler<Object^>([weak](Object^ sender, Object^)
+		{
+			MediaCell^ self = weak.Resolve<MediaCell>();
+			MediaItem^ item = self != nullptr ? dynamic_cast<MediaItem^>(self->Item) : nullptr;
+			if (item != nullptr && !item->ThumbAsked() && item->Thumb().empty() && ThumbWanted)
+			{
+				ThumbWanted(item);
+			}
+			if (item == nullptr || item->ThumbAsked() || !item->Thumb().empty())
+			{
+				safe_cast<DispatcherTimer^>(sender)->Stop();
+			}
+		});
+	}
+	_retry->Start();
+}
+
 void MediaCell::Show()
 {
 	MediaItem^ item = dynamic_cast<MediaItem^>(Item);
@@ -144,6 +170,10 @@ void MediaCell::Show()
 		if (ThumbWanted)
 		{
 			ThumbWanted(item);
+		}
+		if (!item->ThumbAsked())
+		{
+			AskLater();
 		}
 		return;
 	}

@@ -168,6 +168,8 @@ struct MemberRow
     std::string notify;         // the push name (2.16 showed "~name" for people not in the book)
     int role = 0;               // 0 member, 1 admin, 2 creator
     bool me = false;
+    std::string avatarPath;     // their 64x64 picture file ("" none or not yet)
+    bool avatarKnown = false;   // asked already (a picture, or none)
 };
 
 struct ContactInfo

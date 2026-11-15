@@ -8,6 +8,23 @@
     <!-- A chat's photos and videos one by one (Pages/ChatMediaPage.xaml.h): the
          modern Metro mock-up's viewer, full screen, the chrome over the picture
          hidden and shown by a tap and gone by itself after 3 s. -->
+    <!-- The actions are the phone's own bar, as on every page - translucent over
+         the picture as the phone's Photos has it: save, forward, share; delete
+         in its menu. Collapsed as the page comes and shown with the chrome
+         (ChatMediaPage::ShowChrome): Controls/BarRoom keeps no room for a bar
+         that comes later, so the picture lies under it and no band stays when
+         it goes. The labels are code's (the app's language). -->
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar" Visibility="Collapsed" Background="Black" Foreground="White" Opacity="0.6">
+            <AppBarButton x:Name="SaveButton" Icon="SaveLocal" Click="OnSaveClick"/>
+            <AppBarButton x:Name="ForwardButton" Icon="MailForward" Click="OnForwardClick"/>
+            <AppBarButton x:Name="ShareButton" Icon="ReShare" Click="OnShareClick"/>
+            <CommandBar.SecondaryCommands>
+                <AppBarButton x:Name="DeleteButton" Click="OnDeleteClick"/>
+            </CommandBar.SecondaryCommands>
+        </CommandBar>
+    </Page.BottomAppBar>
+
     <Grid x:Name="Root" Tapped="OnTapped">
         <!-- The page it came from, as a picture (App::Seamless), under the black:
              the thumbnail grows out of it and goes back into it. -->
@@ -18,12 +35,13 @@
                   SizeChanged="OnFlipSizeChanged"/>
 
         <!-- Download / play of the page shown, and its transfer. -->
-        <Button x:Name="Action" Style="{StaticResource WaBareButtonStyle}" Width="80" Height="80"
-                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Click="OnActionClick">
-            <Grid>
-                <Ellipse Fill="#80000000" Stroke="White" StrokeThickness="2.4"/>
-                <BitmapIcon x:Name="ActionIcon" Foreground="White" Width="38.4" Height="38.4"/>
-            </Grid>
+        <!-- A ring of 80 in the bar button's proportions (WaCircleButtonStyle's
+             rule), its disc half black over the picture; play.png and
+             download.png are bar pictures, stretched over it. -->
+        <Button x:Name="Action" Style="{StaticResource WaCircleButtonStyle}" Width="80" Height="80" Foreground="White"
+                Background="#80000000" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
+                Click="OnActionClick">
+            <BitmapIcon x:Name="ActionIcon"/>
         </Button>
         <ProgressBar x:Name="Transfer" Width="160" HorizontalAlignment="Center" VerticalAlignment="Center"
                      Foreground="White" Visibility="Collapsed" IsHitTestVisible="False"/>
@@ -46,10 +64,8 @@
                 </StackPanel>
             </Border>
             <!-- Bottom: none -> rgba(0,0,0,.7), padding 26/12/12 -> 41.6 / 19.2 / 19.2;
-                 the caption 11px -> 17.6. Under it the actions as rings on the
-                 picture itself (the mock-up's "actions live on the media"): save,
-                 forward, share, delete - no app bar, whose room would stay as a band
-                 when the chrome goes (Controls/BarRoom). -->
+                 the caption 11px -> 17.6, over the bar (its height more under it:
+                 code's, ChatMediaPage::OnNavigatedTo). -->
             <Border VerticalAlignment="Bottom">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -57,29 +73,9 @@
                         <GradientStop Color="#B3000000" Offset="1"/>
                     </LinearGradientBrush>
                 </Border.Background>
-                <StackPanel Margin="19.2,41.6,19.2,19.2">
-                    <TextBlock x:Name="Caption" FontSize="17.6" Foreground="White" MaxHeight="160"
-                               FontFamily="{StaticResource WaTextFontFamily}"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,19.2,0,0">
-                        <Button x:Name="SaveButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                Foreground="White" Click="OnSaveClick">
-                            <SymbolIcon Symbol="SaveLocal"/>
-                        </Button>
-                        <Button x:Name="ForwardButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                Margin="25.6,0,0,0" Foreground="White" Click="OnForwardClick">
-                            <SymbolIcon Symbol="MailForward"/>
-                        </Button>
-                        <Button x:Name="ShareButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                Margin="25.6,0,0,0" Foreground="White" Click="OnShareClick">
-                            <SymbolIcon Symbol="ReShare"/>
-                        </Button>
-                        <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
-                                Margin="25.6,0,0,0" Foreground="White" Click="OnDeleteClick">
-                            <SymbolIcon Symbol="Delete"/>
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
+                <TextBlock x:Name="Caption" Margin="19.2,41.6,19.2,19.2" FontSize="17.6" Foreground="White" MaxHeight="160"
+                           FontFamily="{StaticResource WaTextFontFamily}"
+                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
             </Border>
         </Grid>
 

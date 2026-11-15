@@ -35,8 +35,12 @@
 // visible bounds whenever they change and kept in the settings; until they
 // are known, the visible bounds of the moment. The navigation bar's is
 // followed live: the page on screen gets its room as it comes and goes. A bar
-// shown or hidden on a page that stays (ChatInfoPage's) lies over the page:
-// the page does not move.
+// shown or hidden on a page that stays lies over the page, which does not
+// move - until the page says so (Refit): ChatInfoPage shows its bar once its
+// flight is over and then takes the bar's room at its bottom (before, the
+// last rows of its list lay under the bar), and gives it back before the
+// flight home. A page that wants its bar over its content (the viewer's
+// translucent one) shows it after it has arrived and never says.
 //
 // UI thread only.
 //
@@ -58,6 +62,8 @@ namespace Sup
 				std::function<bool(Windows::UI::Xaml::Controls::Page^)> ownTop);
 			// The bottom room this page keeps for the bars under it (0: none).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
+			// The page on screen showed or hid its bar: its room follows.
+			static void Refit(Windows::UI::Xaml::Controls::Page^ page);
 		};
 	}
 }

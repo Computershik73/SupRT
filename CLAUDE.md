@@ -142,6 +142,13 @@ person's edit is their name in our WhatsApp over protocol 22's `EditContact` (ba
 `addOrEditContact`); the viewer full screen with the mock-up's chrome gone after 3 s, actions as
 rings on the picture, the thumbnail growing out of its bubble or cell and back (`ChatMediaPage::Morph`,
 `App::Seamless`, probe D5), closed by a drag or a pinch (`Data/viewerclose`).
+After the phone (2026-11-15, modern Metro spec §6.4-6.5; built, waits for the phone): the hero in
+the picture's own shape (`ChatInfoPage::FitHero`), the actions spaced by one gap for any number
+(`LayActions`), heads as the main page's tabs (`Controls/InfoField`), calls as the calls tab's rows
+(`WaCallDetailTemplate`), participants with their pictures (`readGroupInfo`'s `avatarPath`) kept
+in place (`SetMembers`), the page kept by the frame while a page opened from it shows
+(`ChatInfoPage::Forget`), a bar's room taken when it comes late (`BarRoom::Refit`); the viewer's
+actions on the phone's translucent bar.
 
 ## Build
 
@@ -294,6 +301,13 @@ tests/build.cmd
 - **baileys-cpp changes go upstream** (`IarChep/BaileysCPP`, `master`), never as local patches.
 - **Divergence from Sup is justified in a comment.** Ported files keep Sup's names so a diff with
   MeeGo stays readable.
+- **A round button always has the app bar button's proportions** - any kind, any size (the
+  user's rule, 2026-11-15, for good): `AppBarButton` of SDK 8.1 - a ring of 38.5 with a stroke of
+  2.5, the icon an `IconElement` stretched over the whole ring (a `SymbolIcon`, or a `BitmapIcon`
+  of a bar picture, with no size of its own), a label of 9.5 under it, 4 away. Use
+  `WaCircleButtonStyle` (`Themes/WhatsApp.xaml`: that ring inside a `Viewbox`, so Width / Height
+  scale ring, stroke and icon together) or `FlowButton`; never an `Ellipse` with a stroke and an
+  icon sized by hand.
 - **Every header opens with a comment saying why it is shaped this way** (platform bug,
   invariant, what broke before). When behaviour changes, that comment changes with it.
 - Code comments in English; docs in Russian.

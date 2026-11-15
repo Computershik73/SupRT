@@ -132,6 +132,15 @@ void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> ownTop)
 	});
 }
 
+void BarRoom::Refit(Page^ page)
+{
+	if (page != nullptr && page == g_page.Resolve<Page>())
+	{
+		g_pageBar = ShowsBar(page);
+		Fit();
+	}
+}
+
 double BarRoom::Of(Page^ page)
 {
 	return page != nullptr ? page->Margin.Bottom : 0;

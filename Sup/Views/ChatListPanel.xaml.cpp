@@ -411,6 +411,7 @@ void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkEleme
 		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
 		if (frame != nullptr)
 		{
+			Sup::Pages::ChatInfoPage::Forget();
 			frame->Navigate(Sup::Pages::ChatInfoPage::typeid, jid);
 		}
 	});

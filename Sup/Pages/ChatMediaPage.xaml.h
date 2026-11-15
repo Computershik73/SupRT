@@ -4,9 +4,12 @@
 // the mock-up's viewer; before it plan U4 task 10): a FlipView from older to
 // newer over MediaModel's viewer list, opened at "<jid>|<msgId>"; each page
 // zooms (a ScrollViewer, up to 4x). Over it the chrome - who sent it, "today
-// 20:31 - 3 of 128", the caption, and save / forward / share / delete as rings
-// on the picture itself (Services/MediaActions; no app bar: Controls/BarRoom
-// keeps a bar's room, which would stay as a band when the chrome goes) -
+// 20:31 - 3 of 128", the caption, and the phone's own bar, translucent over
+// the picture as Photos' is: save / forward / share and, in its menu, delete
+// (Services/MediaActions). The bar is shown only after the page has arrived,
+// so Controls/BarRoom keeps no room for it and no band stays when the chrome
+// goes (before, for fear of that band, the actions were rings drawn on the
+// picture - not the bar every other page has). The chrome is
 // shown and hidden by a tap and gone by itself 3 s after it last showed,
 // unless a video's play or a download is what it offers. A video is its
 // preview and a play button: the phone's app plays it, Sup has no player.

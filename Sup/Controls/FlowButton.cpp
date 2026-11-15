@@ -17,6 +17,7 @@ DependencyProperty^ FlowButton::s_iconSideProperty = nullptr;
 namespace
 {
 	const double kEdge = 19;  // from the text, and from the circle, to its edge of the screen
+	const double kPicture = 54.4;  // a list row's picture (UserItemControl): LeftWithText stands in such a list
 }
 
 void FlowButton::Register()
@@ -77,8 +78,12 @@ void FlowButton::ApplySide()
 		return;
 	}
 	const bool right = IconSide == FlowIconSide::Right;
-	_text->HorizontalAlignment = right ? Windows::UI::Xaml::HorizontalAlignment::Left : Windows::UI::Xaml::HorizontalAlignment::Right;
-	_text->Margin = right ? Thickness(kEdge, 0, 0, 0) : Thickness(0, 0, kEdge, 0);
+	const bool beside = IconSide == FlowIconSide::LeftWithText;
+	_text->HorizontalAlignment = right || beside ? Windows::UI::Xaml::HorizontalAlignment::Left
+		: Windows::UI::Xaml::HorizontalAlignment::Right;
+	_text->Margin = right ? Thickness(kEdge, 0, 0, 0) : beside ? Thickness(kEdge + kPicture + 14.4, 0, 0, 0)
+		: Thickness(0, 0, kEdge, 0);
 	_icon->HorizontalAlignment = right ? Windows::UI::Xaml::HorizontalAlignment::Right : Windows::UI::Xaml::HorizontalAlignment::Left;
-	_icon->Margin = right ? Thickness(0, 0, kEdge, 0) : Thickness(kEdge, 0, 0, 0);
+	_icon->Margin = right ? Thickness(0, 0, kEdge, 0)
+		: Thickness(kEdge + (beside ? (kPicture - _icon->Width) / 2 : 0), 0, 0, 0);
 }

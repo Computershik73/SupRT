@@ -1207,6 +1207,7 @@ void ChatPage::ShowInfo()
 		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence);
 		auto frame = Frame;
 		String^ jid = _jid;
+		ChatInfoPage::Forget();
 		App::Seamless([frame, jid]() { frame->Navigate(ChatInfoPage::typeid, jid); });
 	}
 }

@@ -12,7 +12,10 @@
 //
 // A Button subclass, not a Button style with attached properties: a
 // TemplateBinding in WinRT cannot read an attached property. IconSide moves
-// the parts from code (no visual state for it).
+// the parts from code (no visual state for it): the text at one edge and the
+// icon at the other, or - LeftWithText, a row of a list ("add participant") -
+// the ring in the middle of where the rows' pictures stand (54.4 wide) and
+// the text where their names start, 14.4 after it.
 //
 // Registered explicitly (App::App) before any XAML loads.
 //
@@ -27,6 +30,7 @@ namespace Sup
 		{
 			Left,
 			Right,
+			LeftWithText,
 		};
 
 		[Windows::Foundation::Metadata::WebHostHidden]

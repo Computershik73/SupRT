@@ -107,39 +107,7 @@
             <Border Background="{StaticResource WaChromeBrush}" Margin="19.2,-6.4,19.2,17.6" Padding="12.8,3.2,12.8,9.6"
                     PointerPressed="OnPanelPressed">
                 <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Calls}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="{ThemeResource WaDividerBrush}" BorderThickness="0,0,0,1.6" Padding="0,8">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="25.6"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Path Data="M2,14 L14,2 M5,2 L14,2 L14,11" Width="16" Height="16" Stroke="{Binding KindBrush}"
-                                              StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                              Visibility="{Binding OutVisibility}"/>
-                                        <Path Data="M14,2 L2,14 M2,5 L2,14 L11,14" Width="16" Height="16" Stroke="{Binding KindBrush}"
-                                              StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                              Visibility="{Binding InVisibility}"/>
-                                        <StackPanel Grid.Column="1" Margin="9.6,0,9.6,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Kind}" Foreground="{Binding KindBrush}"
-                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"/>
-                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource WaSubtleBrush}"
-                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Day}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
-                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
-                                            <TextBlock Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}" HorizontalAlignment="Right"
-                                                       FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Calls}" ItemTemplate="{StaticResource WaCallDetailTemplate}"/>
                     <!-- The buttons' band is the app bar's height, 57.7: 9.6, the
                          button's 38.5, the panel's 9.6. The phone's Button keeps
                          9.5 of touch room above and under its border

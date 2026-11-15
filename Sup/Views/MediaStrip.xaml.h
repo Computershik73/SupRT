@@ -4,7 +4,7 @@
 // newest photos and videos of a chat as squares across the page, newest at
 // the left, each a Controls/MediaCell; with fewer, as many at the left. All of
 // the media is a page of its own (Pages/MediaListPage) - the page opens it
-// from the field over the strip; a square opens the viewer at its picture
+// from the ring by the strip's head; a square opens the viewer at its picture
 // (Opened, with the cell the picture grows from).
 //
 // Its own MediaModel in the viewer's order (oldest first, as ChatMediaPage

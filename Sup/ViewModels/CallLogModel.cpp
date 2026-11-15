@@ -180,6 +180,25 @@ void CallLogModel::Fill()
 	Notify();
 }
 
+// Its arrow (Data/calllog) and the word of its kind; voice or video and,
+// answered, how long in words; its day and time apart.
+CallDetailItem^ CallLogModel::Detail(const CallRow &c, Sup::Services::Localizer &localizer, Sup::Services::Format &format)
+{
+	const int64_t today = (Sup::Services::Format::NowMs() + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
+	String^ detail = localizer.Get(c.video ? L"SupCallKindVideo" : L"SupCallKindVoice");
+	if (c.result == CallResult::Answered && c.duration > 0)
+	{
+		detail += L" \x00B7 " + (c.duration >= 60
+			? localizer.Format(L"SupDurationMinSec", (c.duration / 60).ToString(), (c.duration % 60).ToString())
+			: localizer.Format(L"SupDurationSec", c.duration.ToString()));
+	}
+	const int64_t ago = today - (c.ts + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
+	String^ day = ago == 0 ? localizer.GetLower(L"Today") : ago == 1 ? localizer.GetLower(L"Yesterday") : format.ChatTime(c.ts);
+	const bool missed = callArrow(c) == CallArrow::Missed;
+	return ref new CallDetailItem(callArrow(c) == CallArrow::Out, localizer.GetLower(Str(callLogKindKey(c))), detail, day,
+		format.DateOf(ChatTimeStyle::Time, c.ts), Resource(missed ? L"WaAccentTextBrush" : L"PhoneForegroundBrush"));
+}
+
 CallGroupPanel^ CallLogModel::Open(CallLogItem^ group)
 {
 	unsigned index = 0;
@@ -188,25 +207,10 @@ CallGroupPanel^ CallLogModel::Open(CallLogItem^ group)
 
 CallGroupPanel^ CallLogModel::OpenAt(unsigned index, CallLogItem^ group)
 {
-	// Each call: its arrow (Data/calllog) and the word of its kind; voice or
-	// video and, answered, how long in words; its day and time apart.
 	auto calls = ref new Vector<Object^>();
-	const int64_t today = (Sup::Services::Format::NowMs() + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
 	for (size_t k = group->First; k < group->First + group->Calls && k < _rows.size(); ++k)
 	{
-		const CallRow &c = _rows[k];
-		String^ detail = _localizer.Get(c.video ? L"SupCallKindVideo" : L"SupCallKindVoice");
-		if (c.result == CallResult::Answered && c.duration > 0)
-		{
-			detail += L" \x00B7 " + (c.duration >= 60
-				? _localizer.Format(L"SupDurationMinSec", (c.duration / 60).ToString(), (c.duration % 60).ToString())
-				: _localizer.Format(L"SupDurationSec", c.duration.ToString()));
-		}
-		const int64_t ago = today - (c.ts + Sup::Services::Format::UtcOffsetMs()) / kDayMs;
-		String^ day = ago == 0 ? _localizer.GetLower(L"Today") : ago == 1 ? _localizer.GetLower(L"Yesterday") : _format.ChatTime(c.ts);
-		const bool missed = callArrow(c) == CallArrow::Missed;
-		calls->Append(ref new CallDetailItem(callArrow(c) == CallArrow::Out, _localizer.GetLower(Str(callLogKindKey(c))), detail, day,
-			_format.DateOf(ChatTimeStyle::Time, c.ts), Resource(missed ? L"WaAccentTextBrush" : L"PhoneForegroundBrush")));
+		calls->Append(Detail(_rows[k], _localizer, _format));
 	}
 	auto panel = ref new CallGroupPanel(group->Jid, calls);
 	_items->InsertAt(index + 1, panel);
