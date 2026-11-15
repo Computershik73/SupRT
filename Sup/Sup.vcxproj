@@ -218,6 +218,7 @@
     <ClInclude Include="Data\phonematch.h" />
     <ClInclude Include="Data\vcard.h" />
     <ClInclude Include="Data\tilemath.h" />
+    <ClInclude Include="Data\viewerclose.h" />
     <ClInclude Include="Data\mediagroup.h" />
     <ClInclude Include="Data\richtext.h" />
     <ClInclude Include="Services\Format.h" />
@@ -919,6 +920,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\tilemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\viewerclose.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

@@ -134,6 +134,7 @@
     <ClInclude Include="Data\phonematch.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\vcard.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\tilemath.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\viewerclose.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\mediagroup.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\richtext.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
@@ -480,6 +481,7 @@
     <ClCompile Include="Data\phonematch.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\vcard.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\tilemath.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\viewerclose.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\mediagroup.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\richtext.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>

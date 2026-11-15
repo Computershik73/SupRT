@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include "Data/bubblelayout.h"
+#include "Data/viewerclose.h"
 #include "Data/annexb.h"
 #include "Data/calllog.h"
 #include "Data/callview.h"
@@ -1343,4 +1344,28 @@ TEST(AnnexB, IdrGetsTheSequenceHeader)
     const uint8_t withSps[] = {0, 0, 1, 0x67, 1, 0, 0, 1, 0x65, 5};  // has its own SPS: nothing added
     ASSERT_TRUE(toSendableAccessUnit(withSps, sizeof withSps, seq, out, &isIdr));
     EXPECT_EQ(out.size(), sizeof withSps);
+}
+
+// The media viewer's close by a drag down or up (plan M4 decision 8).
+TEST(ViewerClose, Threshold)
+{
+    EXPECT_FALSE(sup::data::viewerShouldClose(100, 800, 0.1));
+    EXPECT_TRUE(sup::data::viewerShouldClose(150, 800, 0.1));
+    EXPECT_TRUE(sup::data::viewerShouldClose(-150, 800, -0.1));
+    EXPECT_TRUE(sup::data::viewerShouldClose(30, 800, 1.0));
+    EXPECT_FALSE(sup::data::viewerShouldClose(30, 800, -1.0));  // a flick against the drag
+    EXPECT_FALSE(sup::data::viewerShouldClose(500, 0, 0));
+}
+
+TEST(ViewerClose, Scale)
+{
+    EXPECT_DOUBLE_EQ(1.0, sup::data::viewerDragScale(0, 800));
+    EXPECT_DOUBLE_EQ(0.75, sup::data::viewerDragScale(-400, 800));
+    EXPECT_DOUBLE_EQ(0.5, sup::data::viewerDragScale(4000, 800));
+}
+
+TEST(ViewerClose, Pinch)
+{
+    EXPECT_TRUE(sup::data::viewerPinchCloses(0.85));
+    EXPECT_FALSE(sup::data::viewerPinchCloses(1.0));
 }
