@@ -1,12 +1,12 @@
 //
 // InfoField.h
 // A field of an info page, "label over value" (modern Metro M4; spec §6.4
-// after the People card). The label is a head as the main page's tabs are
-// (WaTabHeaderTemplate: Segoe WP Light 32 in lower case, a count after it
+// after the People card). The label is a head as the chat list's "pinned" and
+// "chats" are (Segoe WP Light 25.6 in lower case, subtle; a count after it
 // Semibold 14.4 in the accent's text colour) - the mock-up's small capitals,
-// Semibold 12.8 spaced, read as captions of another app beside the pivot's
-// headers. Under it the value, the second line of a row: Segoe WP 18.14,
-// subtle (WaFieldValueStyle). Made in code: the fields come and go with the
+// Semibold 12.8 spaced, read as captions of another app, and the main page's
+// tabs (Light 32) stood too loud over every field. Under it the value, Light
+// 24 in the page's colour (WaFieldValueStyle). Made in code: the fields come and go with the
 // model (a person's about, their groups in common) and Services/BookFooter
 // adds the address book's own - one maker keeps them alike. With a tap the
 // whole field is a bare button (tilt only, spec rule 4). Head alone is a

@@ -134,6 +134,14 @@ void Sup::Controls::DecodePicture(String^ uri, int pixelWidth, std::function<voi
 
 void Sup::Controls::DecodeJpeg(const std::string &jpeg, int pixelWidth, std::function<void(ImageSource^)> done)
 {
+	if (jpeg.empty())
+	{
+		// The core had no preview (ThumbData comes empty then): the decoder
+		// would answer WINCODEC_ERR_COMPONENTNOTFOUND, caught - and stopping a
+		// debugger that breaks on what is thrown.
+		done(nullptr);
+		return;
+	}
 	auto stream = ref new InMemoryRandomAccessStream();
 	auto writer = ref new DataWriter(stream);
 	writer->WriteBytes(ArrayReference<unsigned char>(reinterpret_cast<unsigned char *>(const_cast<char *>(jpeg.data())),

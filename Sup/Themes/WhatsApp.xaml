@@ -529,15 +529,17 @@
     </DataTemplate>
 
     <!-- An info page's field, "label over value" (Controls/InfoField.h): the
-         label a head as the main page's tabs (WaTabHeaderTemplate above, the
-         same numbers): Light 32, a count after it Semibold 14.4 in the accent's
-         text colour, 3.2 from it and 4.8 down; the value the second line of a
-         row, Segoe WP 18.14 (TextStyleLargeFontSize), subtle. Before: the
-         mock-up's small capitals (Semibold 12.8, spaced) over Light 24. -->
+         label a head as the chat list's "pinned" and "chats" are
+         (Views/ChatListPanel.xaml's group head, the same numbers): Light 25.6 in
+         lower case, subtle; a count after it Semibold 14.4 in the accent's text
+         colour, 3.2 from it and 3.2 down; the value Light 24 in the page's
+         colour, as a row's name under such a head. Before: the mock-up's small
+         capitals (Semibold 12.8, spaced), then the main page's tabs (Light 32)
+         - the user's choice of this one, 2026-11-15. -->
     <Style x:Key="WaFieldLabelStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
-        <Setter Property="FontSize" Value="32"/>
-        <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
+        <Setter Property="FontSize" Value="25.6"/>
+        <Setter Property="Foreground" Value="{ThemeResource WaSubtleBrush}"/>
         <Setter Property="TextWrapping" Value="NoWrap"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
     </Style>
@@ -545,13 +547,12 @@
         <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"/>
         <Setter Property="FontSize" Value="14.4"/>
         <Setter Property="Foreground" Value="{ThemeResource WaAccentTextBrush}"/>
-        <Setter Property="Margin" Value="3.2,4.8,0,0"/>
+        <Setter Property="Margin" Value="3.2,3.2,0,0"/>
         <Setter Property="VerticalAlignment" Value="Top"/>
     </Style>
     <Style x:Key="WaFieldValueStyle" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource WaTextFontFamily}"/>
-        <Setter Property="FontSize" Value="{ThemeResource TextStyleLargeFontSize}"/>
-        <Setter Property="Foreground" Value="{ThemeResource WaSubtleBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
+        <Setter Property="FontSize" Value="24"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 
