@@ -47,8 +47,10 @@
 //
 // Once the hero has scrolled up to its name, its foot - the name and the line
 // under it over their part of the picture - stays at the page's top and the
-// list goes on under it (ShowPinned). The actions are tiles (WaTileButtonStyle),
-// the media three squares and a ring for all of it; under a person's name who
+// list goes on under it (ShowPinned). The actions - message, call, video,
+// mute - are the bar's buttons, the rest of the bar in its menu (ShowBar); the
+// rows of rings and of tiles tried under the picture before are gone. The
+// media three squares and a ring for all of it; under a person's name who
 // is online as the chat's header said, else "offline" - the number is a field.
 //
 // The name is one line: a longer one runs to and fro across the page (a
@@ -110,16 +112,18 @@ namespace Sup
 		private:
 			void Show();
 			void ShowTexts();
-			void OnMessageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnCallClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnVideoClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnMuteClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			// The bar's actions (ShowBar).
+			void Message();
+			void Call();
+			void Video();
+			void ToggleMute();
+			void Search();
+			void Share();
 			bool Muted() const;
-			void ShowMute();  // the ring filled while muted
+			void ShowMute();  // the bar's mute button: its word and icon
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
 			void ShowMediaLabel();  // "media N" over the strip
-			void LayActions();      // the rings one gap apart, and from the edges
 			void FitHero();         // the hero in the picture's shape
 			void SetMembers(Windows::Foundation::Collections::IVector<Platform::Object^>^ items);
 			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -170,6 +174,7 @@ namespace Sup
 			int _chatsSubscription;  // the chat's row: its mute
 			bool _callsRolling;      // the calls unroll or roll up
 			bool _barMember;         // the bar was made for a group we are in
+			Windows::UI::Xaml::Controls::AppBarButton^ _muteButton;  // in the bar, once made
 			bool _arrived;           // the flight in was played (Loaded comes again to a kept page)
 			bool _visited;           // OnNavigatedTo ran before
 			Windows::Foundation::EventRegistrationToken _backToken;

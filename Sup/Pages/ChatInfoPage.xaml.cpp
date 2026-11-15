@@ -55,7 +55,6 @@ namespace
 
 	const int kCallLogRows = 10;   // a person's last calls under their info
 	const unsigned kCallsShown = 3;  // of them at once; the rest unrolled by the head's ring
-	const double kTileGap = 9.6;     // between the actions' tiles (ChatInfoPage.xaml)
 	const double kPinnedTop = 9.6;   // over the name in the hero's kept foot
 	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
 	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone - with no picture of their own
@@ -664,15 +663,13 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 void ChatInfoPage::ShowTexts()
 {
 	Localizer &loc = AppHost::Current().Localizer();
-	MessageText->Text = loc.Get(L"SupInfoMessage");
-	CallText->Text = loc.Get(L"SupInfoCall");
-	VideoText->Text = loc.Get(L"SupInfoVideo");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
 	AddMember->Content = loc.GetLower(L"GroupAddParticipantAppBarButton");
 	MediaLabel->Text = loc.Lower(loc.Get(L"Media"));
 	CallsLabel->Text = loc.Lower(loc.Get(L"SupInfoCalls"));
 	MembersLabel->Text = loc.Lower(loc.Get(L"GroupInfoParticipants"));
 	Bar->PrimaryCommands->Clear();  // ShowBar makes it again, in this language
+	_muteButton = nullptr;
 }
 
 void ChatInfoPage::Show()
@@ -687,9 +684,6 @@ void ChatInfoPage::Show()
 	const bool group = _model->IsGroup();
 	Loading->Visibility = Shown(!_model->Loaded());
 	// A group has no calls: its two, spaced as the four are.
-	CallAction->Visibility = Shown(!group);
-	VideoAction->Visibility = Shown(!group);
-	LayActions();
 	ShowMute();
 
 	// The fields: a person's number and about, a group's description.
@@ -793,31 +787,7 @@ void ChatInfoPage::Show()
 	ShowBar();
 }
 
-// The tiles share the width equally, 9.6 apart, for as many as show (a
-// person's four, a group's two): tile, gap ... tile, the tiles stars.
-void ChatInfoPage::LayActions()
-{
-	FrameworkElement^ actions[] = { MessageAction, CallAction, VideoAction, MuteAction };
-	unsigned shown = 0;
-	for (int i = 0; i < 4; ++i)
-	{
-		const bool on = actions[i]->Visibility == Windows::UI::Xaml::Visibility::Visible;
-		Grid::SetColumn(actions[i], on ? 2 * shown : 0);
-		shown += on ? 1 : 0;
-	}
-	if (shown == 0 || Actions->ColumnDefinitions->Size == 2 * shown - 1)
-	{
-		return;
-	}
-	Actions->ColumnDefinitions->Clear();
-	for (unsigned i = 0; i < 2 * shown - 1; ++i)
-	{
-		auto column = ref new ColumnDefinition();
-		column->Width = i % 2 == 1 ? GridLengthHelper::FromPixels(kTileGap) : GridLengthHelper::FromValueAndType(1, GridUnitType::Star);
-		Actions->ColumnDefinitions->Append(column);
-	}
-}
-
+// The participants. The same people again (every Changed of sup.db reads them
 // anew): each row that differs is put in its place, the list stays where it
 // is read - a new list every time sent it back to its top, and with the
 // pictures coming one by one it would do so for every one of them.
@@ -1044,10 +1014,12 @@ namespace
 	}
 }
 
-// The mock-up's bar (.ab): edit, share, search. A person: edit is their name
-// in our WhatsApp (protocol 22 - the phone's address book is not Sup's to
-// change), share their card. A group we are in: edit its subject, and leave it
-// in the bar's menu; one we left: search only.
+// The bar holds the page's actions (the user's, 2026-11-15: no row of them on
+// the page). A person: message, call, video, mute; in its menu edit (their name
+// in our WhatsApp, protocol 22 - the phone's address book is not Sup's to
+// change), share their card, search. A group: message, mute, edit its subject
+// (while we are in it), search; leave it in the menu. Mute says what a tap
+// does and shows the state by its icon (ShowMute).
 void ChatInfoPage::ShowBar()
 {
 	if (_morphing || _model == nullptr)
@@ -1068,56 +1040,58 @@ void ChatInfoPage::ShowBar()
 	Bar->SecondaryCommands->Clear();
 	Localizer &loc = AppHost::Current().Localizer();
 	WeakReference weak(this);
-	if (!group || member)
+	// One action: its handler, on the page if it is still there.
+	auto act = [weak](void (ChatInfoPage::*what)()) -> std::function<void()>
 	{
-		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Edit"), Glyph(Symbol::Edit), [weak, group]()
+		return [weak, what]()
 		{
 			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
 			{
-				if (group)
-				{
-					self->EditSubject();
-				}
-				else
-				{
-					self->EditName();
-				}
+				(self->*what)();
 			}
-		}));
-	}
+		};
+	};
+	auto menu = [this](String^ label, std::function<void()> click)
+	{
+		Bar->SecondaryCommands->Append(BarButton(label, nullptr, click));
+	};
+	auto searchIcon = ref new BitmapIcon();
+	searchIcon->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoMessage"), Glyph(Symbol::Message), act(&ChatInfoPage::Message)));
 	if (!group)
 	{
-		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"ShareContact"), Glyph(Symbol::ReShare), [weak]()
-		{
-			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
-			{
-				CardSharing::ShareContact(Str(self->_jid));
-			}
-		}));
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoCall"), Glyph(Symbol::Phone), act(&ChatInfoPage::Call)));
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoVideo"), Glyph(Symbol::Video), act(&ChatInfoPage::Video)));
 	}
-	auto search = ref new BitmapIcon();
-	search->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
-	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), search, [weak]()
+	_muteButton = BarButton(L"", Glyph(Symbol::Mute), act(&ChatInfoPage::ToggleMute));
+	Bar->PrimaryCommands->Append(_muteButton);
+	ShowMute();
+	if (group)
 	{
-		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		if (member)
 		{
-			ChatPage::OpenOnSearch();
-			App::ShowChat(Str(self->_jid));
+			Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Edit"), Glyph(Symbol::Edit), act(&ChatInfoPage::EditSubject)));
+			menu(loc.GetLower(L"LeaveGroup"), act(&ChatInfoPage::ConfirmLeave));
 		}
-	}));
-	if (member)
-	{
-		auto leave = ref new AppBarButton();
-		leave->Label = loc.GetLower(L"LeaveGroup");
-		leave->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-		{
-			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
-			{
-				self->ConfirmLeave();
-			}
-		});
-		Bar->SecondaryCommands->Append(leave);
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), searchIcon, act(&ChatInfoPage::Search)));
 	}
+	else
+	{
+		menu(loc.GetLower(L"Edit"), act(&ChatInfoPage::EditName));
+		menu(loc.GetLower(L"ShareContact"), act(&ChatInfoPage::Share));
+		menu(loc.GetLower(L"Search"), act(&ChatInfoPage::Search));
+	}
+}
+
+void ChatInfoPage::Search()
+{
+	ChatPage::OpenOnSearch();
+	App::ShowChat(Str(_jid));
+}
+
+void ChatInfoPage::Share()
+{
+	CardSharing::ShareContact(Str(_jid));
 }
 
 // The group's first row: the recipient picker, then GroupAction Add.
@@ -1242,24 +1216,18 @@ void ChatInfoPage::ConfirmLeave()
 	}, concurrency::task_continuation_context::use_current());
 }
 
-void ChatInfoPage::OnMessageClick(Object^ sender, RoutedEventArgs^ e)
+void ChatInfoPage::Message()
 {
-	(void) sender;
-	(void) e;
 	App::ShowChat(Str(_jid));
 }
 
-void ChatInfoPage::OnCallClick(Object^ sender, RoutedEventArgs^ e)
+void ChatInfoPage::Call()
 {
-	(void) sender;
-	(void) e;
 	AppHost::Current().Calls().Place(_jid);
 }
 
-void ChatInfoPage::OnVideoClick(Object^ sender, RoutedEventArgs^ e)
+void ChatInfoPage::Video()
 {
-	(void) sender;
-	(void) e;
 	AppHost::Current().Calls().Place(_jid, true);
 }
 
@@ -1272,28 +1240,22 @@ bool ChatInfoPage::Muted() const
 
 void ChatInfoPage::ShowMute()
 {
+	if (_muteButton == nullptr)
+	{
+		return;  // no bar yet: ShowBar comes here once it has made it
+	}
+	// What a tap does, and the state as its icon: a speaker crossed out while
+	// the chat sounds (tap to mute), a speaker while it is muted (tap to unmute).
 	const bool muted = Muted();
-	MuteText->Text = AppHost::Current().Localizer().GetLower(muted ? L"Unmute" : L"MuteTitle");
-	auto resources = Application::Current->Resources;
-	// On: the tile in the accent, its icon and word white (the accent is dark in both themes).
-	if (muted)
-	{
-		MuteAction->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneAccentBrush"));
-		MuteAction->Foreground = ref new Windows::UI::Xaml::Media::SolidColorBrush(Windows::UI::Colors::White);
-	}
-	else
-	{
-		MuteAction->ClearValue(Control::BackgroundProperty);
-		MuteAction->ClearValue(Control::ForegroundProperty);
-	}
+	_muteButton->Label = AppHost::Current().Localizer().GetLower(muted ? L"Unmute" : L"MuteTitle");
+	_muteButton->Icon = Glyph(muted ? Symbol::Volume : Symbol::Mute);
 }
 
-void ChatInfoPage::OnMuteClick(Object^ sender, RoutedEventArgs^ e)
+void ChatInfoPage::ToggleMute()
 {
-	(void) e;
 	if (!Muted())
 	{
-		Views::ChatListPanel::ShowMuteMenu(Str(_jid), safe_cast<FrameworkElement^>(sender));
+		Views::ChatListPanel::ShowMuteMenu(Str(_jid), Members);  // over the page: a bar's button anchors no menu
 		return;
 	}
 	AppHost::Current().Client().ChatAction(_jid, sup::wire::ChatAction::Mute, 0, [](const sup::wire::Reply &reply)
