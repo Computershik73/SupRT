@@ -8,6 +8,7 @@
 #include "Pages\MediaListPage.xaml.h"
 #include "App.xaml.h"
 #include "Controls\InfoField.h"
+#include "Controls\Motion.h"
 #include "Controls\Messages\MessageMedia.h"
 
 #include <algorithm>
@@ -20,6 +21,7 @@
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\BookFooter.h"
+#include "Services\CardSharing.h"
 #include "Services\MediaActions.h"
 #include "ViewModels\ContactItem.h"
 #include "Views\ChatListPanel.xaml.h"
@@ -119,7 +121,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
+	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _callsRolling(false), _barMember(false), _morphing(false), _morphed(false), _folded(false), _compact(false),
 	_flies(false), _marqueeRoom(0), _nameScale(kCompactName / kHeroName)
 {
 	InitializeComponent();
@@ -602,6 +604,8 @@ void ChatInfoPage::ShowTexts()
 	CallText->Text = loc.Get(L"SupInfoCall");
 	VideoText->Text = loc.Get(L"SupInfoVideo");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
+	AddMemberText->Text = loc.GetLower(L"GroupAddParticipantAppBarButton");
+	Bar->PrimaryCommands->Clear();  // ShowBar makes it again, in this language
 }
 
 void ChatInfoPage::Show()
@@ -804,26 +808,72 @@ void ChatInfoPage::ShowCallLog()
 				return;
 			}
 			AppHost &host = AppHost::Current();
-			self->CallLog->Children->Clear();
+			Localizer &loc = host.Localizer();
+			auto accent = safe_cast<Windows::UI::Xaml::Media::Brush^>(Application::Current->Resources->Lookup(L"WaAccentTextBrush"));
+			self->CallRows->Children->Clear();
+			self->CallLog->Visibility = Shown(!calls.rows.empty());
+			if (calls.rows.empty())
+			{
+				return;
+			}
+			// The newest as the field's value, the rest unrolled under it on a tap.
+			self->CallsLabel->Text = loc.Upper(loc.Get(L"SupInfoCalls"));
 			for (size_t i = 0; i < calls.rows.size(); ++i)
 			{
 				const sup::data::CallRow &c = calls.rows[i];
-				auto row = ref new TextBlock();
-				row->Text = host.Localizer().Get(Str(sup::data::callLogKindKey(c))) + L", " + host.Format().CallTime(c.ts);
-				row->FontSize = 17.6;
-				row->Opacity = 0.6;
-				if (c.result == sup::data::CallResult::Missed)
+				String^ text = loc.Get(Str(sup::data::callLogKindKey(c))) + L", " + host.Format().CallTime(c.ts);
+				const bool missed = c.result == sup::data::CallResult::Missed;
+				if (i == 0)
 				{
-					row->Foreground = safe_cast<Windows::UI::Xaml::Media::Brush^>(
-						Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
-					row->Opacity = 1;
+					self->CallsLast->Text = text;
+					if (missed)
+					{
+						self->CallsLast->Foreground = accent;
+					}
+					continue;
 				}
-				self->CallLog->Children->Append(row);
+				auto row = ref new TextBlock();
+				row->Text = text;
+				row->FontSize = 17.6;
+				row->Margin = Thickness(0, 4.8, 0, 0);
+				row->Foreground = missed ? accent : safe_cast<Windows::UI::Xaml::Media::Brush^>(
+					Application::Current->Resources->Lookup(L"WaSubtleBrush"));
+				self->CallRows->Children->Append(row);
 			}
 		};
 	}, []() {});
 }
 
+// The rest of the calls unrolled in place, or rolled up (spec §6.4, the call
+// log's group in M2).
+void ChatInfoPage::OnCallsClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (CallRows->Children->Size == 0 || _callsRolling)
+	{
+		return;
+	}
+	_callsRolling = true;
+	const bool open = CallRows->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
+	WeakReference weak(this);
+	if (open)
+	{
+		CallRows->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		CallRows->UpdateLayout();  // its height, which the clip unrolls
+	}
+	Sup::Controls::Motion::Roll(CallRows, open, [weak, open]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->_callsRolling = false;
+			if (!open)
+			{
+				self->CallRows->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			}
+		}
+	});
+}
 bool ChatInfoPage::WeAreAdmin() const
 {
 	const std::vector<sup::data::MemberRow> &members = _model->Group().members;
@@ -872,117 +922,231 @@ void ChatInfoPage::Act(int action, const std::string &value, const std::string &
 	});
 }
 
-// 2.16's GroupInfoPage bar for a group we are in: add; the subject, exit.
+namespace
+{
+	AppBarButton^ BarButton(String^ label, IconElement^ icon, std::function<void()> click)
+	{
+		auto button = ref new AppBarButton();
+		button->Label = label;
+		button->Icon = icon;
+		button->Click += ref new RoutedEventHandler([click](Object^, RoutedEventArgs^) { click(); });
+		return button;
+	}
+
+	SymbolIcon^ Glyph(Symbol symbol)
+	{
+		auto icon = ref new SymbolIcon();
+		icon->Symbol = symbol;
+		return icon;
+	}
+
+	// A TextBox for a dialog, under its header.
+	TextBox^ DialogBox(String^ header, String^ text)
+	{
+		auto box = ref new TextBox();
+		box->Header = header;
+		box->Text = text;
+		box->MaxLength = 100;
+		return box;
+	}
+}
+
+// The mock-up's bar (.ab): edit, share, search. A person: edit is their name
+// in our WhatsApp (protocol 22 - the phone's address book is not Sup's to
+// change), share their card. A group we are in: edit its subject, and leave it
+// in the bar's menu; one we left: search only.
 void ChatInfoPage::ShowBar()
 {
-	const bool group = _model != nullptr && _model->IsGroup();
-	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
-	if (_morphing)
+	if (_morphing || _model == nullptr)
 	{
 		return;  // no bar in flight; this comes again when it is over
 	}
-	Bar->Visibility = Shown(member);
-	if (!member || Bar->PrimaryCommands->Size > 0)
+	const bool group = _model->IsGroup();
+	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
+	AddMember->Visibility = Shown(member);
+	Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	if (Bar->PrimaryCommands->Size > 0 && _barMember == member)
 	{
 		return;
 	}
+	_barMember = member;
+	Bar->PrimaryCommands->Clear();
+	Bar->SecondaryCommands->Clear();
 	Localizer &loc = AppHost::Current().Localizer();
 	WeakReference weak(this);
-	auto add = ref new AppBarButton();
-	auto icon = ref new BitmapIcon();
-	icon->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/add.png");
-	add->Icon = icon;
-	add->Label = loc.GetLower(L"GroupAddParticipantAppBarButton");
-	add->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	if (!group || member)
 	{
-		RecipientPickerPage::Start(L"GroupAddParticipant", false, [weak](String^ jid, String^ title)
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Edit"), Glyph(Symbol::Edit), [weak, group]()
 		{
-			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-			auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-			if (frame != nullptr && frame->CanGoBack)
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
 			{
-				frame->GoBack();  // the picker goes; the info page shows the new member by Changed
+				if (group)
+				{
+					self->EditSubject();
+				}
+				else
+				{
+					self->EditName();
+				}
 			}
-			if (self != nullptr)
+		}));
+	}
+	if (!group)
+	{
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"ShareContact"), Glyph(Symbol::ReShare), [weak]()
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
 			{
-				self->Act(sup::wire::GroupAction::Add, std::string(), sup::data::utf8(jid->Data(), jid->Length()),
-					L"GroupAddParticipantFailGeneric", title);
+				CardSharing::ShareContact(Str(self->_jid));
+			}
+		}));
+	}
+	auto search = ref new BitmapIcon();
+	search->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), search, [weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			ChatPage::OpenOnSearch();
+			App::ShowChat(Str(self->_jid));
+		}
+	}));
+	if (member)
+	{
+		auto leave = ref new AppBarButton();
+		leave->Label = loc.GetLower(L"LeaveGroup");
+		leave->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				self->ConfirmLeave();
 			}
 		});
-	});
-	Bar->PrimaryCommands->Append(add);
-
-	auto subject = ref new AppBarButton();
-	subject->Label = loc.GetLower(L"GroupInfoSubjectFull");
-	subject->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-	{
-		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-		if (self == nullptr)
-		{
-			return;
-		}
-		Localizer &loc = AppHost::Current().Localizer();
-		auto box = ref new TextBox();
-		box->Text = self->HeroName->Text;
-		box->MaxLength = 100;
-		auto dialog = ref new ContentDialog();
-		dialog->Title = loc.Get(L"GroupInfoSubjectFull");
-		dialog->Content = box;
-		dialog->PrimaryButtonText = loc.Get(L"Done");
-		dialog->SecondaryButtonText = loc.Get(L"Cancel");
-		concurrency::create_task(dialog->ShowAsync()).then([weak, box](concurrency::task<ContentDialogResult> t)
-		{
-			try
-			{
-				ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-				if (t.get() == ContentDialogResult::Primary && self != nullptr && !box->Text->IsEmpty())
-				{
-					self->Act(sup::wire::GroupAction::Subject, sup::data::utf8(box->Text->Data(), box->Text->Length()),
-						std::string(), nullptr, nullptr);
-				}
-			}
-			catch (Exception^)
-			{
-			}
-		}, concurrency::task_continuation_context::use_current());
-	});
-	Bar->SecondaryCommands->Append(subject);
-
-	auto leave = ref new AppBarButton();
-	leave->Label = loc.GetLower(L"LeaveGroup");
-	leave->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-	{
-		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-		if (self == nullptr)
-		{
-			return;
-		}
-		Localizer &loc = AppHost::Current().Localizer();
-		auto dialog = ref new ContentDialog();
-		auto body = ref new TextBlock();
-		body->Text = loc.Format(L"ConfirmLeaveGroup", self->HeroName->Text);
-		body->TextWrapping = TextWrapping::Wrap;
-		dialog->Content = body;
-		dialog->PrimaryButtonText = loc.GetLower(L"LeaveGroup");
-		dialog->SecondaryButtonText = loc.Get(L"Cancel");
-		concurrency::create_task(dialog->ShowAsync()).then([weak](concurrency::task<ContentDialogResult> t)
-		{
-			try
-			{
-				ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-				if (t.get() == ContentDialogResult::Primary && self != nullptr)
-				{
-					self->Act(sup::wire::GroupAction::Leave, std::string(), std::string(), nullptr, nullptr);
-				}
-			}
-			catch (Exception^)
-			{
-			}
-		}, concurrency::task_continuation_context::use_current());
-	});
-	Bar->SecondaryCommands->Append(leave);
+		Bar->SecondaryCommands->Append(leave);
+	}
 }
 
+// The group's first row: the recipient picker, then GroupAction Add.
+void ChatInfoPage::OnAddMemberClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	WeakReference weak(this);
+	RecipientPickerPage::Start(L"GroupAddParticipant", false, [weak](String^ jid, String^ title)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
+		if (frame != nullptr && frame->CanGoBack)
+		{
+			frame->GoBack();  // the picker goes; the info page shows the new member by Changed
+		}
+		if (self != nullptr)
+		{
+			self->Act(sup::wire::GroupAction::Add, std::string(), sup::data::utf8(jid->Data(), jid->Length()),
+				L"GroupAddParticipantFailGeneric", title);
+		}
+	});
+}
+
+void ChatInfoPage::EditSubject()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto box = DialogBox(nullptr, HeroName->Text);
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"GroupInfoSubjectFull");
+	dialog->Content = box;
+	dialog->PrimaryButtonText = loc.Get(L"Done");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak, box](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() == ContentDialogResult::Primary && self != nullptr && !box->Text->IsEmpty())
+			{
+				self->Act(sup::wire::GroupAction::Subject, sup::data::utf8(box->Text->Data(), box->Text->Length()),
+					std::string(), nullptr, nullptr);
+			}
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+// A person's name in our WhatsApp: first and last, as WhatsApp Web asks them.
+void ChatInfoPage::EditName()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	// The name now, split at its first space.
+	std::wstring name = HeroName->Text->Data();
+	const size_t space = name.find(L' ');
+	auto first = DialogBox(loc.Get(L"SupInfoFirstName"), ref new String(name.substr(0, space).c_str()));
+	auto last = DialogBox(loc.Get(L"SupInfoLastName"),
+		space != std::wstring::npos ? ref new String(name.substr(space + 1).c_str()) : L"");
+	last->Margin = Thickness(0, 9.6, 0, 0);
+	auto boxes = ref new StackPanel();
+	boxes->Children->Append(first);
+	boxes->Children->Append(last);
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"Edit");
+	dialog->Content = boxes;
+	dialog->PrimaryButtonText = loc.Get(L"Done");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak, first, last](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() != ContentDialogResult::Primary || self == nullptr || first->Text->IsEmpty())
+			{
+				return;
+			}
+			const std::string firstName = sup::data::utf8(first->Text->Data(), first->Text->Length());
+			const std::string lastName = sup::data::utf8(last->Text->Data(), last->Text->Length());
+			AppHost::Current().Client().EditContact(self->_jid, firstName,
+				lastName.empty() ? firstName : firstName + " " + lastName, [](const sup::wire::Reply &reply)
+			{
+				if (!reply.ok())
+				{
+					Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
+				}
+			});
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void ChatInfoPage::ConfirmLeave()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new ContentDialog();
+	auto body = ref new TextBlock();
+	body->Text = loc.Format(L"ConfirmLeaveGroup", HeroName->Text);
+	body->TextWrapping = TextWrapping::Wrap;
+	dialog->Content = body;
+	dialog->PrimaryButtonText = loc.GetLower(L"LeaveGroup");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() == ContentDialogResult::Primary && self != nullptr)
+			{
+				self->Act(sup::wire::GroupAction::Leave, std::string(), std::string(), nullptr, nullptr);
+			}
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
 
 void ChatInfoPage::OnMessageClick(Object^ sender, RoutedEventArgs^ e)
 {

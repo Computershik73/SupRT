@@ -45,6 +45,11 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
+	bool s_openSearch = false;  // OpenOnSearch, until the next opening; UI thread only
+}
+
+namespace
+{
 	const int64_t kTypingTicks = 250000000;  // 25 s without news: no longer typing
 	const int64_t kFadeTicks = 2000000;      // 200 ms out, 200 ms in
 	const int64_t kSearchDelayTicks = 3000000;  // the chat's search: 300 ms after the last key
@@ -269,8 +274,14 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	// Loaded); shown again after a Back that took it away (NameFlight::Return).
 	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
 	ChatAvatarBox->Opacity = ChatTitle->Opacity;  // the picture goes with the name
+	const bool search = s_openSearch;
+	s_openSearch = false;
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
 	{
+		if (search)
+		{
+			SetSearching(true);
+		}
 		return;  // back from a page on top of it: the chat is still open
 	}
 	// The box's text stays with the chat it was written in.
@@ -279,7 +290,7 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 		_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
 	}
 	_jid = jid;
-	SetSearching(false);
+	SetSearching(search);
 	auto draft = _drafts.find(std::wstring(_jid->Data()));
 	Input->SetText(draft != _drafts.end() ? ref new String(draft->second.c_str()) : ref new String(L""));
 	Input->SetReply(nullptr, nullptr);
@@ -1003,6 +1014,11 @@ namespace
 {
 	int64_t s_wanted = 0;  // ShowMessage's message, until it is shown; UI thread only
 	const int kSearchMost = 200;
+}
+
+void ChatPage::OpenOnSearch()
+{
+	s_openSearch = true;
 }
 
 void ChatPage::ShowMessage(String^ jid, int64_t msgId)

@@ -190,3 +190,31 @@ void Motion::AddSlideAway(Storyboard^ board, DependencyObject^ target, String^ p
 	a->KeyFrames->Append(Ease(delay + duration, toX, 6, EasingMode::EaseIn));
 	Add(board, target, property, a);
 }
+
+void Motion::Roll(FrameworkElement^ element, bool open, std::function<void()> done)
+{
+	auto scale = ref new Windows::UI::Xaml::Media::ScaleTransform();
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, 0, static_cast<float>(element->ActualWidth), static_cast<float>(element->ActualHeight));
+	clip->Transform = scale;
+	element->Clip = clip;
+	// The end value set before Begin, only Stop at the end: a value written
+	// when a board ends does not show on the phone (probes D3, D4).
+	scale->ScaleY = open ? 1 : 0;
+	auto board = ref new Storyboard();
+	if (open)
+	{
+		AddSlide(board, scale, L"ScaleY", 0, 1, 0, 0.35);
+	}
+	else
+	{
+		AddSlideAway(board, scale, L"ScaleY", 1, 0, 0, 0.25);
+	}
+	board->Completed += ref new EventHandler<Object^>([element, done](Object^ sender, Object^)
+	{
+		safe_cast<Storyboard^>(sender)->Stop();
+		done();
+		element->Clip = nullptr;
+	});
+	board->Begin();
+}

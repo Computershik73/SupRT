@@ -76,6 +76,14 @@ namespace Sup
 			void AddSlideAway(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
+			// A part unrolled in place from its top (modern Metro §6.2, the call
+			// log's group; the info page's calls): a clip scaled 0 -> 1 over 350 ms,
+			// ExponentialEase 6 out - or rolled up 1 -> 0 over 250 ms, in. The
+			// height is never animated (UI thread, it stutters on a 520): the
+			// element is laid out at its size first. done runs at the end, before
+			// the clip goes (a part rolled up is taken out there, or it shows whole
+			// for a frame); the clip exists only while it moves.
+			void Roll(Windows::UI::Xaml::FrameworkElement^ element, bool open, std::function<void()> done);
 		}
 	}
 }

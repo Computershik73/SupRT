@@ -92,6 +92,8 @@ namespace Sup
 			// media tab: an audio there opens here; the user plays it), read
 			// into the window in one go (MessageModel::RevealOlder).
 			static void ShowMessage(Platform::String^ jid, int64_t msgId);
+			// The next opening of a chat shows its search (the info page's "search").
+			static void OpenOnSearch();
 			// The chat jid over the main page, its title flying in from rowName,
 			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
 			// the fade.

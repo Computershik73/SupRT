@@ -171,6 +171,11 @@
                              number and about, a group's description; the media; groups in common;
                              calls; the address book's rows; encryption; a group's participants. -->
                         <StackPanel x:Name="Details" Margin="19.2,0,19.2,19.2">
+                            <StackPanel.ChildrenTransitions>
+                                <TransitionCollection>
+                                    <RepositionThemeTransition/>
+                                </TransitionCollection>
+                            </StackPanel.ChildrenTransitions>
                             <StackPanel x:Name="Fields"/>
                             <!-- .strip: 6 under the label -> 9.6; the label opens all of it. -->
                             <StackPanel x:Name="MediaPart" Visibility="Collapsed">
@@ -181,11 +186,38 @@
                                 <v:MediaStrip x:Name="Strip" Margin="0,9.6,0,0"/>
                             </StackPanel>
                             <StackPanel x:Name="CommonPart"/>
-                            <StackPanel x:Name="CallLog"/>
+                            <!-- Our calls with a person: a field with the last one; a tap
+                                 unrolls the rest in place (Motion::Roll, 350 ms), the fields
+                                 under it moving down (the Details' RepositionThemeTransition). -->
+                            <StackPanel x:Name="CallLog" Visibility="Collapsed">
+                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left" Margin="0,9.6,0,0" Click="OnCallsClick">
+                                    <StackPanel>
+                                        <TextBlock x:Name="CallsLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                        <TextBlock x:Name="CallsLast" Style="{StaticResource WaFieldValueStyle}"/>
+                                    </StackPanel>
+                                </Button>
+                                <StackPanel x:Name="CallRows" Visibility="Collapsed"/>
+                            </StackPanel>
                             <StackPanel x:Name="Book"/>
                             <StackPanel x:Name="EncryptionPart"/>
                             <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,19.2,0,0"
                                        Visibility="Collapsed"/>
+                            <!-- A group we are in: "add participant" as its first row (the
+                                 mock-up), a ring 44.8 with a plus and the words in Light 24. -->
+                            <Button x:Name="AddMember" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left" Margin="0,12.8,0,0" Visibility="Collapsed"
+                                    Click="OnAddMemberClick">
+                                <StackPanel Orientation="Horizontal">
+                                    <Grid Width="44.8" Height="44.8">
+                                        <Ellipse Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
+                                        <PathIcon Data="M8,0 L10.4,0 L10.4,8 L18.4,8 L18.4,10.4 L10.4,10.4 L10.4,18.4 L8,18.4 L8,10.4 L0,10.4 L0,8 L8,8 Z"
+                                                  Width="18.4" Height="18.4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <TextBlock x:Name="AddMemberText" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="24"
+                                               Margin="12.8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </StackPanel>
                 </StackPanel>

@@ -113,36 +113,16 @@ FrameworkElement^ CallHistoryList::PanelElement(Object^ panel)
 
 void CallHistoryList::Roll(FrameworkElement^ element, bool open, std::function<void()> done)
 {
-	auto scale = ref new Windows::UI::Xaml::Media::ScaleTransform();
-	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
-	clip->Rect = Windows::Foundation::Rect(0, 0, static_cast<float>(element->ActualWidth), static_cast<float>(element->ActualHeight));
-	clip->Transform = scale;
-	element->Clip = clip;
-	// The end value set before Begin, only Stop at the end: a value written
-	// when a board ends does not show on the phone (probes D3, D4).
-	scale->ScaleY = open ? 1 : 0;
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	if (open)
-	{
-		Sup::Controls::Motion::AddSlide(board, scale, L"ScaleY", 0, 1, 0, 0.35);
-	}
-	else
-	{
-		Sup::Controls::Motion::AddSlideAway(board, scale, L"ScaleY", 1, 0, 0, 0.25);
-	}
 	++_rolling;
 	WeakReference weak(this);
-	board->Completed += ref new Windows::Foundation::EventHandler<Object^>([weak, element, done](Object^ sender, Object^)
+	Sup::Controls::Motion::Roll(element, open, [weak, done]()
 	{
-		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
 		if (CallHistoryList^ self = weak.Resolve<CallHistoryList>())
 		{
 			--self->_rolling;
 		}
-		done();                 // rolled up: out before the clip goes, or it shows whole for a frame
-		element->Clip = nullptr;
+		done();
 	});
-	board->Begin();
 }
 
 void CallHistoryList::OnPanelPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)

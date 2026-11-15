@@ -13,10 +13,16 @@
 // items (2.16's menu on a tap: message them, their info), "created ..." its
 // footer, and the read-only band when we are no longer in it.
 //
-// A group we are in can be changed (protocol 16, GroupAction): the bar adds a
-// participant (the recipient picker), edits the subject, exits the group;
+// The bar is the mock-up's: edit, share, search. A person: edit is their name
+// in our WhatsApp (protocol 22, EditContact - the phone's address book is not
+// Sup's to change), share their card (Services/CardSharing). A group we are in
+// can be changed (protocol 16, GroupAction): "add participant" is its first
+// row (the recipient picker), edit its subject, leave it from the bar's menu;
 // an admin's participant menu also makes or dismisses admins and removes. A
-// failure says 2.16's words for it; success shows by the rows' Changed.
+// failure says 2.16's words for it; success shows by the rows' Changed. Search
+// opens the chat with its search (ChatPage::OpenOnSearch). Our calls with a
+// person: the newest as a field, the rest unrolled in place on a tap
+// (Motion::Roll).
 //
 // The modern Metro mock-up's (M4): the picture across the page at its shape
 // (0.704 of the width) - the full one the core fetched, decoded at that width
@@ -96,7 +102,12 @@ namespace Sup
 			void ShowMediaLabel();  // "MEDIA - N" over the strip
 			void OnMediaClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			static void ExplainEncryption(bool group);
-			void ShowCallLog();   // a person's: our last calls with them, under their info
+			void ShowCallLog();
+			void OnCallsClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnAddMemberClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void EditSubject();
+			void EditName();     // a person's, in our WhatsApp (protocol 22)
+			void ConfirmLeave();   // a person's: our last calls with them, under their info
 			void ShowHero();
 			void MeasureFlight();
 			void Pose(bool header);
@@ -136,6 +147,8 @@ namespace Sup
 			int _subscription;
 			int _languageSubscription;
 			int _chatsSubscription;  // the chat's row: its mute
+			bool _callsRolling;      // the calls unroll or roll up
+			bool _barMember;         // the bar was made for a group we are in
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}
