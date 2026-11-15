@@ -11,6 +11,7 @@
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\LocationPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
+#include "Pages\MediaListPage.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
@@ -915,8 +916,7 @@ void ChatPage::ShowBar()
 	{
 		if (ChatPage^ self = weak.Resolve<ChatPage>())
 		{
-			ChatInfoPage::OpenOnMedia();
-			self->ShowInfo();
+			MediaListPage::Show(self->_jid, self->ChatTitle->Text);
 		}
 	});
 	bar->SecondaryCommands->Append(media);

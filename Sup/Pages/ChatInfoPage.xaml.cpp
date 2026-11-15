@@ -48,6 +48,12 @@ namespace
 
 	const int kMaxMembers = 1024;  // WhatsApp's limit now (2.16 asked its settings)
 	const int kCallLogRows = 10;   // a person's last calls under their info
+	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
+	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone
+	const double kCompactName = 28.8;
+	// The picture stays behind at this share of the scroll (spec §6.4, probe D1:
+	// from ViewChanging); 0 - none, should it tremble on an 8.1 phone.
+	const double kParallax = 0.5;
 }
 
 namespace
@@ -60,6 +66,7 @@ namespace
 		Rect picture, title;
 		Size page;                   // the chat page's, which its picture (the backdrop) shows
 		Platform::String^ name;      // the title's text: the hero's name is laid out before the model's
+		double nameSize;             // the title's font size, which the hero's name shrinks to
 		Windows::UI::Xaml::Media::ImageSource^ image;
 		Platform::String^ subtitle;  // who is online, as the chat's header said
 	};
@@ -102,6 +109,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 	g_morph.image = image;
 	auto text = dynamic_cast<TextBlock^>(title);
 	g_morph.name = text != nullptr ? text->Text : nullptr;
+	g_morph.nameSize = text != nullptr ? text->FontSize : kCompactName;
 	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
 	auto page = frame != nullptr ? dynamic_cast<FrameworkElement^>(frame->Content) : nullptr;
 	g_morph.page = page != nullptr ? Size(static_cast<float>(page->ActualWidth), static_cast<float>(page->ActualHeight))
@@ -110,7 +118,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 
 ChatInfoPage::ChatInfoPage()
 	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
-	_flies(false), _marqueeRoom(0)
+	_flies(false), _marqueeRoom(0), _nameScale(kCompactName / kHeroName)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -121,11 +129,12 @@ ChatInfoPage::ChatInfoPage()
 		_morphed = true;
 		_from = g_morph.picture;
 		_fromTitle = g_morph.title;
+		_nameScale = g_morph.nameSize / kHeroName;
 		Transitions = nullptr;
 		HeroPhoto->Source = g_morph.image;
 		_presence = g_morph.subtitle;
 		g_morph.subtitle = nullptr;
-		Tabs->Opacity = 0;
+		Body->Opacity = 0;
 		HeroShade->Opacity = 0;
 		HeroSub->Opacity = 0;
 		HeroBack->Background = nullptr;
@@ -187,7 +196,7 @@ ChatInfoPage::ChatInfoPage()
 }
 
 // The header's picture flies to the hero's middle, growing into it on the
-// way, its name to the hero's name (28.8 to 70.4) - patched out of the chat's
+// way, its name to the hero's name (the title's size to 40) - patched out of the chat's
 // picture, which fades under them; the rest fades in.
 // The place leads and the size follows (the eases differ), so it reads as a
 // flight, not as growing out of the corner the header's picture stands in.
@@ -218,7 +227,7 @@ void ChatInfoPage::Pose(bool header)
 	HeroPhotoMove->ScaleY = HeroPhotoMove->ScaleX;
 	HeroPhotoMove->TranslateX = header ? _photoX : 0;
 	HeroPhotoMove->TranslateY = header ? _photoY : 0;
-	HeroNameMove->ScaleX = header ? 28.8 / 70.4 : 1;
+	HeroNameMove->ScaleX = header ? _nameScale : 1;
 	HeroNameMove->ScaleY = HeroNameMove->ScaleX;
 	HeroNameMove->TranslateX = header ? _nameX : 0;
 	HeroNameMove->TranslateY = header ? _nameY : 0;
@@ -237,6 +246,10 @@ void ChatInfoPage::PlayMorph(bool back)
 		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
 		Under->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
 			: Windows::UI::Xaml::Visibility::Collapsed;
+		// The picture flies out of the hero: unclipped, the parallax let go.
+		HeroBack->Clip = nullptr;
+		HeroParallaxMove->Y = 0;
+		HeroDim->Opacity = 0;
 		MeasureFlight();  // the page may have scrolled a little since
 	}
 	const int fly = back ? 350 : 450;
@@ -254,15 +267,15 @@ void ChatInfoPage::PlayMorph(bool back)
 		add(HeroPhotoMove, L"ScaleY", _photoScale, 1, 0, fly, size);
 		add(HeroPhotoMove, L"TranslateX", _photoX, 0, 0, fly, place);
 		add(HeroPhotoMove, L"TranslateY", _photoY, 0, 0, fly, place);
-		add(HeroNameMove, L"ScaleX", 28.8 / 70.4, 1, 0, fly, size);
-		add(HeroNameMove, L"ScaleY", 28.8 / 70.4, 1, 0, fly, size);
+		add(HeroNameMove, L"ScaleX", _nameScale, 1, 0, fly, size);
+		add(HeroNameMove, L"ScaleY", _nameScale, 1, 0, fly, size);
 		add(HeroNameMove, L"TranslateX", _nameX, 0, 0, fly, place);
 		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
 	}
 	add(UnderCover, L"Opacity", 0, 1, back ? 0 : 60, back ? 220 : 320, 5);
 	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
 	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250, 5);
-	add(Tabs, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
+	add(Body, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak, board, back](Object^, Object^)
 	{
@@ -283,8 +296,8 @@ void ChatInfoPage::PlayMorph(bool back)
 		if (self != nullptr)
 		{
 			self->_morphing = false;
-			self->Tabs->Opacity = 1;
-			self->Tabs->Height = (std::max)(0.0, self->Scroller->ActualHeight - self->CompactBar->Height);
+			self->Body->Opacity = 1;
+			self->ClipHero();
 			if (self->_heldItems != nullptr)
 			{
 				self->Members->ItemsSource = self->_heldItems;  // held while the hero flew
@@ -304,21 +317,25 @@ void ChatInfoPage::PlayMorph(bool back)
 	board->Begin();
 }
 
-void ChatInfoPage::OnScrollerSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
+void ChatInfoPage::OnListSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
-	// The hero square across the page; the pivot fills the page under the
-	// compact bar once the hero is folded - the page scrolls by just the hero
-	// less that bar.
-	Hero->Height = e->NewSize.Width;
+	// The mock-up's shape at any width; the picture decoded for it (ShowHero).
+	Hero->Height = e->NewSize.Width * kHeroShape;
+	ClipHero();
 	StartMarquee();  // the page's width is known now
-	// Not in flight (but for the first time): laying the pivot out again then
-	// cost the flight its frames.
-	if (!_morphing || _isnan(Tabs->Height))
-	{
-		Tabs->Height = (std::max)(0.0, e->NewSize.Height - CompactBar->Height);
-	}
 	ShowHero();
+}
+
+void ChatInfoPage::ClipHero()
+{
+	if (_morphing)
+	{
+		return;  // the flight takes the picture out of the hero and back
+	}
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, 0, static_cast<float>(Members->ActualWidth), static_cast<float>(Hero->Height));
+	HeroBack->Clip = clip;
 }
 
 namespace
@@ -342,48 +359,49 @@ namespace
 	}
 }
 
+// The list's own scroller, once it has one: ViewChanging gives the view the
+// scroll is heading to, a frame ahead of ViewChanged (probe D1 - the picture
+// followed a little better).
 void ChatInfoPage::OnListLoaded(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	Fold();
-}
-
-void ChatInfoPage::OnTabChanged(Object^ sender, SelectionChangedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	Fold();
-}
-
-void ChatInfoPage::OnScrolled(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
-{
-	(void) sender;
-	(void) e;
-	Fold();
-}
-
-// Who scrolls: the page until the hero is folded away, then the tabs' lists.
-// A list is switched off meanwhile, so a drag over it moves the page; folded,
-// it scrolls itself, and hands a drag down from its top back to the page (the
-// platform's scroll chaining) - the hero comes back only from there.
-// shortcut: the hand-over waits for the next drag - a manipulation stays with
-// the scroller it began in; one continuous drag needs the lists driven by hand.
-void ChatInfoPage::Fold()
-{
-	_folded = Scroller->ScrollableHeight > 0 && Scroller->VerticalOffset >= Scroller->ScrollableHeight - 1;
-	// Looked up each time: a tab's list has no scroller until it is first shown.
-	DependencyObject^ lists[] = { Members, MediaView };
-	for (int i = 0; i < 2; ++i)
+	if (_scroller != nullptr)
 	{
-		if (ScrollViewer^ list = ScrollerIn(lists[i]))
-		{
-			list->VerticalScrollMode = _folded ? ScrollMode::Auto : ScrollMode::Disabled;
-		}
+		return;
 	}
+	_scroller = ScrollerIn(Members);
+	if (_scroller == nullptr)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_changingToken = _scroller->ViewChanging += ref new EventHandler<ScrollViewerViewChangingEventArgs^>(
+		[weak](Object^, ScrollViewerViewChangingEventArgs^ args)
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->MoveHero(args->NextView->VerticalOffset);
+		}
+	});
+}
+
+// The picture stays behind at kParallax of the scroll and darkens to 0.6 as
+// the rows come over it (the mock-up: "the info slides over it as a sheet
+// over a sheet"); past the hero less the compact bar, that bar stands in.
+void ChatInfoPage::MoveHero(double offset)
+{
+	if (_morphing)
+	{
+		return;
+	}
+	const double height = Hero->Height;
+	const double at = offset < 0 ? 0 : (offset > height ? height : offset);
+	HeroParallaxMove->Y = at * kParallax;
+	HeroDim->Opacity = height > 0 ? 0.6 * at / height : 0;
+	_folded = height > 0 && offset >= height - CompactBar->Height;
 	ShowCompact();
 }
-
 // The chat page's header in small once the hero has scrolled under it: the
 // picture, the name, who is online. It comes out of the hero - the flight in
 // small: its name shrinks into place from where the hero's big one stands,
@@ -413,8 +431,8 @@ void ChatInfoPage::ShowCompact()
 		board->Children->Append(To(target, property, shown ? hero : bar, shown ? bar : hero, 0, ms));
 	};
 	add(CompactBar, L"Opacity", 0, 1);
-	add(CompactNameMove, L"ScaleX", 70.4 / 28.8, 1);
-	add(CompactNameMove, L"ScaleY", 70.4 / 28.8, 1);
+	add(CompactNameMove, L"ScaleX", kHeroName / kCompactName, 1);
+	add(CompactNameMove, L"ScaleY", kHeroName / kCompactName, 1);
 	add(CompactNameMove, L"TranslateX", big.X - text.X, 0);
 	add(CompactNameMove, L"TranslateY", big.Y - text.Y, 0);
 	add(CompactAvatarMove, L"ScaleX", 0.3, 1);
@@ -472,24 +490,9 @@ void ChatInfoPage::ShowHero()
 	});
 }
 
-namespace
-{
-	bool s_onMedia = false;  // OpenOnMedia, until the next opening; UI thread only
-}
-
-void ChatInfoPage::OpenOnMedia()
-{
-	s_onMedia = true;
-}
-
 void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
-	if (s_onMedia)
-	{
-		s_onMedia = false;
-		Tabs->SelectedItem = MediaTab;
-	}
 	String^ jid = dynamic_cast<String^>(e->Parameter);
 	_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
 	AppHost &host = AppHost::Current();
@@ -536,17 +539,7 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 			}
 		}
 	});
-	String^ chat = Str(_jid);
-	MediaView->Opened = [chat](MediaItem^ item)
-	{
-		ChatMediaPage::Show(chat, item->Id());
-	};
-	MediaView->AudioOpened = [chat](MediaItem^ item)
-	{
-		ChatPage::ShowMessage(chat, item->Id());
-	};
 	_model->Open(_jid);
-	MediaView->Open(Str(_jid));
 	if (_jid.find("@g.us") == std::string::npos)
 	{
 		BookFooter::Fill(Book, _jid);
@@ -569,15 +562,16 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _languageSubscription = 0;
 	StopMarquee();
-	MediaView->Close();
+	if (_scroller != nullptr)
+	{
+		_scroller->ViewChanging -= _changingToken;
+		_scroller = nullptr;
+	}
 }
 
 void ChatInfoPage::ShowTexts()
 {
 	Localizer &loc = AppHost::Current().Localizer();
-	const bool group = _model != nullptr && _model->IsGroup();
-	ProfileTab->Header = loc.GetLower(group ? L"Info" : L"ProfileTitle");
-	MediaTab->Header = loc.GetLower(L"Media");
 	MessageText->Text = loc.GetLower(L"SendMessage");
 	MembersTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");

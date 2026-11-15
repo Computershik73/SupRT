@@ -45,120 +45,114 @@
             </Canvas>
             <Rectangle x:Name="UnderCover" Fill="{ThemeResource PhoneBackgroundBrush}" Opacity="0"/>
         </Grid>
-        <!-- One scroller for the page: the hero, then the pivot, as tall as the
-             page less the compact bar. Scrolling folds the hero away first; the
-             tabs' own lists scroll only once it is folded (ChatInfoPage.xaml.h). -->
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled"
-                      ZoomMode="Disabled" SizeChanged="OnScrollerSizeChanged" ViewChanged="OnScrolled">
-            <StackPanel>
-                <!-- The call screen's top (SupRT, 2026-11-11): the picture square across
-                     the page, shades top and bottom, the name 70.4 Light and under it
-                     the number or the group's count. It scrolls away;
-                     then the compact bar stands in for it. -->
-                <Grid x:Name="Hero" Height="400">
-                    <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
-                        <Image x:Name="HeroPhoto" Stretch="UniformToFill" HorizontalAlignment="Center"
-                               VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                            <Image.RenderTransform>
-                                <CompositeTransform x:Name="HeroPhotoMove"/>
-                            </Image.RenderTransform>
-                        </Image>
+        <!-- One list for the page (modern Metro M4, the mock-up's "info"): its
+             header is the hero, the actions and the fields; its items a
+             group's participants. The hero's picture stays behind at half the
+             scroll and darkens (probe D1); once the hero is gone the compact
+             bar stands in for it. -->
+        <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnMemberClick"
+                  Loaded="OnListLoaded" SizeChanged="OnListSizeChanged">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.Header>
+                <StackPanel>
+                    <!-- .hero: 176 high on a 250 wide phone - x0.704 of the width
+                         (OnListSizeChanged); the shade from 40 % down to .75 black;
+                         the name 300 25px -> Light 40, 12 / 8 from the corner -> 19.2 / 12.8;
+                         the line under it 10px .8 -> 16, 0.8. -->
+                    <Grid x:Name="Hero" Height="281.6">
+                        <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
+                            <!-- The parallax moves this holder; the flight moves the picture. -->
+                            <Grid x:Name="HeroParallax">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform x:Name="HeroParallaxMove"/>
+                                </Grid.RenderTransform>
+                                <Image x:Name="HeroPhoto" Stretch="UniformToFill" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Image.RenderTransform>
+                                        <CompositeTransform x:Name="HeroPhotoMove"/>
+                                    </Image.RenderTransform>
+                                </Image>
+                            </Grid>
+                            <Rectangle x:Name="HeroDim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
+                        </Grid>
+                        <Grid x:Name="HeroShade" IsHitTestVisible="False">
+                            <Rectangle Height="96" VerticalAlignment="Top">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#99000000" Offset="0.0"/>
+                                        <GradientStop Color="#00000000" Offset="1.0"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Rectangle>
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#00000000" Offset="0.4"/>
+                                        <GradientStop Color="#BF000000" Offset="1.0"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </Grid>
+                        <StackPanel Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                    IsHitTestVisible="False">
+                            <!-- One line. A Canvas clips nothing (the flight moves the name
+                                 out of it); a name wider than the page runs to and fro in it,
+                                 clipped then (ChatInfoPage::StartMarquee). Its height: FitName. -->
+                            <Canvas x:Name="NameRail" Margin="0,-4,0,-3.2">
+                                <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="40"
+                                           Foreground="White" TextWrapping="NoWrap" RenderTransformOrigin="0,0">
+                                    <TextBlock.RenderTransform>
+                                        <CompositeTransform x:Name="HeroNameMove"/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                            </Canvas>
+                            <TextBlock x:Name="HeroSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                                       Foreground="White" Opacity="0.8"/>
+                        </StackPanel>
+                        <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
                     </Grid>
-                    <Grid x:Name="HeroShade" IsHitTestVisible="False">
-                        <Rectangle Height="96" VerticalAlignment="Top">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                    <GradientStop Color="#99000000" Offset="0.0"/>
-                                    <GradientStop Color="#00000000" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                        <Rectangle Height="160" VerticalAlignment="Bottom">
-                            <Rectangle.Fill>
-                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                    <GradientStop Color="#00000000" Offset="0.0"/>
-                                    <GradientStop Color="#33000000" Offset="0.4"/>
-                                    <GradientStop Color="#66000000" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-                    </Grid>
-                    <StackPanel Margin="19.2,0,19.2,19.2" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                                IsHitTestVisible="False">
-                        <!-- One line. A Canvas clips nothing (the flight moves the name
-                             out of it); a name wider than the page runs to and fro in it,
-                             clipped then (ChatInfoPage::StartMarquee). Its height: FitName. -->
-                        <Canvas x:Name="NameRail" Margin="0,-6.4,0,-4.8">
-                            <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaLightTextFontFamily}" FontSize="70.4"
-                                       FontWeight="Light" TextWrapping="NoWrap" RenderTransformOrigin="0,0">
-                                <TextBlock.RenderTransform>
-                                    <CompositeTransform x:Name="HeroNameMove"/>
-                                </TextBlock.RenderTransform>
-                            </TextBlock>
-                        </Canvas>
-                        <TextBlock x:Name="HeroSub" FontSize="20.27"/>
-                    </StackPanel>
-                    <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
-                </Grid>
-                <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}" SelectionChanged="OnTabChanged">
-            <PivotItem x:Name="ProfileTab" Margin="0">
-                <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnMemberClick"
-                          Loaded="OnListLoaded">
-                    <ListView.Header>
-                        <StackPanel>
-                            <!-- A person: "send message"; their status. A group: its description. -->
-                            <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
-                                <Grid x:Name="PersonPart" Visibility="Collapsed" Margin="0,0,0,4.8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Left" Click="OnMessageClick">
-                                        <TextBlock x:Name="MessageText" FontSize="28.8" Foreground="{ThemeResource PhoneAccentBrush}"/>
-                                    </Button>
-                                    <Button Grid.Column="1" Style="{StaticResource WaBareButtonStyle}" Width="33.6" Height="33.6"
-                                            Margin="9.6,0,0,0" Click="OnMessageClick">
-                                        <Grid>
-                                            <Ellipse Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4"/>
-                                            <BitmapIcon UriSource="ms-appx:///Assets/Wa/icon-contact.png" Margin="4.8"/>
-                                        </Grid>
-                                    </Button>
-                                </Grid>
-                                <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
-                                           Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
-                                           Visibility="Collapsed" Margin="0,0,0,4.8"/>
-                                <v:ChatInfoTabHeader x:Name="Header"/>
-                                <!-- A person: what the phone's address book has on them (Services/BookFooter). -->
-                                <!-- A person: our last calls with them (2.16's ContactCallLogView). -->
-                                <StackPanel x:Name="CallLog" Margin="0,9.6,0,0"/>
-                                <StackPanel x:Name="Book" Margin="0,0,0,19.2"/>
-                                <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
-                                            Margin="0,9.6,0,9.6">
-                                    <TextBlock x:Name="MembersTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
-                                    <TextBlock x:Name="MembersCount" Style="{StaticResource WaTextLargeStyle}"
-                                               Foreground="{ThemeResource PhoneAccentBrush}" FontWeight="SemiBold"
-                                               Margin="9.6,0,0,0" VerticalAlignment="Bottom"/>
-                                </StackPanel>
+                    <!-- All under the hero: it fades in after the flight. -->
+                    <StackPanel x:Name="Body">
+                        <!-- A person: "send message"; their status. A group: its description. -->
+                        <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
+                            <Grid x:Name="PersonPart" Visibility="Collapsed" Margin="0,0,0,4.8">
+                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Left" Click="OnMessageClick">
+                                    <TextBlock x:Name="MessageText" FontSize="28.8" Foreground="{ThemeResource PhoneAccentBrush}"/>
+                                </Button>
+                            </Grid>
+                            <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
+                                       Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
+                                       Visibility="Collapsed" Margin="0,0,0,4.8"/>
+                            <v:ChatInfoTabHeader x:Name="Header"/>
+                            <StackPanel x:Name="CallLog" Margin="0,9.6,0,0"/>
+                            <StackPanel x:Name="Book" Margin="0,0,0,19.2"/>
+                            <StackPanel x:Name="MembersHeader" Orientation="Horizontal" Visibility="Collapsed"
+                                        Margin="0,9.6,0,9.6">
+                                <TextBlock x:Name="MembersTitle" Style="{StaticResource WaTextExtraLargeStyle}"/>
+                                <TextBlock x:Name="MembersCount" Style="{StaticResource WaTextLargeStyle}"
+                                           Foreground="{ThemeResource PhoneAccentBrush}" FontWeight="SemiBold"
+                                           Margin="9.6,0,0,0" VerticalAlignment="Bottom"/>
                             </StackPanel>
                         </StackPanel>
-                    </ListView.Header>
-                    <ListView.ItemTemplate>
-                        <DataTemplate>
-                            <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2"/>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                    <ListView.Footer>
-                        <TextBlock x:Name="Created" Opacity="0.6" Margin="19.2,0,19.2,19.2" TextWrapping="Wrap"/>
-                    </ListView.Footer>
-                </ListView>
-            </PivotItem>
-            <PivotItem x:Name="MediaTab" Margin="19.2,0,0,0">
-                <v:MediaTabView x:Name="MediaView" Loaded="OnListLoaded"/>
-            </PivotItem>
-                </Pivot>
-            </StackPanel>
-        </ScrollViewer>
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <TextBlock x:Name="Created" Opacity="0.6" Margin="19.2,0,19.2,19.2" TextWrapping="Wrap"/>
+            </ListView.Footer>
+        </ListView>
         <!-- The compact bar - the chat page's header (picture, name, presence) -
              once the hero has scrolled away. -->
         <Grid x:Name="CompactBar" Height="60.8" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}" Opacity="0"

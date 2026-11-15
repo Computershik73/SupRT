@@ -15,9 +15,15 @@
 // an admin's participant menu also makes or dismisses admins and removes. A
 // failure says 2.16's words for it; success shows by the rows' Changed.
 //
-// Its top is the call screen's (2026-11-11): the picture square across the
-// page - the full one the core fetched, decoded at that width - with the name
-// and the number or the group's count on it. Opened from the chat's header
+// The modern Metro mock-up's (M4): the picture across the page at its shape
+// (0.704 of the width) - the full one the core fetched, decoded at that width
+// - with the name in Light 40 and the number or the group's count over a shade
+// from 40 % of its height down. No pivot any more: one ListView is the page,
+// its header the hero and all under it, its items a group's participants;
+// all of a chat's media is Pages/MediaListPage. Scrolling leaves the picture
+// behind at half the scroll and darkens it (probe D1: from ViewChanging), the
+// holder HeroParallax moving it so the flight keeps its own transform; the
+// picture is clipped to the hero but in flight. Opened from the chat's header
 // (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
 // header's picture and name leave the chat page (its picture, App::Seamless,
 // has them patched over with the page's black) and fly to their places in the
@@ -30,11 +36,8 @@
 // frame is the chat page's picture with the two standing where they stood,
 // and the flight begins only when the page's arrival is done.
 //
-// Under the hero the pivot, "profile" (or "info") / "media". The page has one
-// scroller of its own over both: scrolling folds the hero away first, and
-// only then do the tabs' lists scroll (Fold); a compact bar - the chat page's
-// header in small: picture, name, who is online - stands in for the folded
-// hero. It unfolds only by a drag down from a list's top.
+// Once the hero has scrolled away a compact bar - the chat page's header in
+// small: picture, name, who is online - stands in for it.
 //
 // The name is one line: a longer one runs to and fro across the page (a
 // marquee on the name's TranslateX, the flight's own transform - so it runs
@@ -59,7 +62,6 @@
 #include "Pages\ChatInfoPage.g.h"
 #include "ViewModels\InfoModel.h"
 #include "Views\ChatInfoTabHeader.xaml.h"
-#include "Views\MediaTabView.xaml.h"
 
 namespace Sup
 {
@@ -74,8 +76,6 @@ namespace Sup
 		internal:
 			// The next ChatInfoPage flies in from these (ChatPage's header): call
 			// right before navigating.
-			// The next opening shows the media tab (the chat page's "media").
-			static void OpenOnMedia();
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
 				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
 
@@ -95,11 +95,10 @@ namespace Sup
 			void Pose(bool header);
 			void PlayMorph(bool back);
 			void ShowCompact();
-			void Fold();
+			void MoveHero(double offset);  // the parallax and the fold, at the list's offset
+			void ClipHero();               // the picture inside the hero, but in flight
 			void OnListLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnTabChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
-			void OnScrolled(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
-			void OnScrollerSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnListSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void FitName();       // the rail as high as the name's one line
 			void StartMarquee();  // when the name is wider than the page; again with a new name or width
 			void StopMarquee();   // the name back at its place, unclipped
@@ -115,7 +114,10 @@ namespace Sup
 			bool _morphed;          // came by the flight: Back flies back
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
 			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
-			bool _folded;           // the hero is scrolled away: the tabs' lists scroll
+			bool _folded;           // the hero is scrolled away: the compact bar shows
+			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;  // the list's, once loaded
+			Windows::Foundation::EventRegistrationToken _changingToken;
+			double _nameScale;      // the chat header's name to the hero's
 			bool _compact;          // the compact bar is shown (or on its way)
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _compactBoard;  // its way in or out, while it runs
 			bool _flies;            // MeasureFlight found both ends
