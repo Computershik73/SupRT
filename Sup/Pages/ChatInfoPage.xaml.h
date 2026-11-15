@@ -87,6 +87,11 @@ namespace Sup
 			void Show();
 			void ShowTexts();
 			void OnMessageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnCallClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnVideoClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnMuteClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			bool Muted() const;
+			void ShowMute();  // the ring filled while muted
 			void OnMemberClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void ShowBar();
 			void ShowCallLog();   // a person's: our last calls with them, under their info
@@ -128,6 +133,7 @@ namespace Sup
 			double _marqueeRoom;
 			int _subscription;
 			int _languageSubscription;
+			int _chatsSubscription;  // the chat's row: its mute
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

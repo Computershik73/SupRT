@@ -119,14 +119,55 @@
                     </Grid>
                     <!-- All under the hero: it fades in after the flight. -->
                     <StackPanel x:Name="Body">
-                        <!-- A person: "send message"; their status. A group: its description. -->
-                        <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
-                            <Grid x:Name="PersonPart" Visibility="Collapsed" Margin="0,0,0,4.8">
-                                <Button Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Left" Click="OnMessageClick">
-                                    <TextBlock x:Name="MessageText" FontSize="28.8" Foreground="{ThemeResource PhoneAccentBrush}"/>
+                        <!-- .acts: padding 10/16/4 -> 16 / 25.6 / 6.4, four equal places;
+                             a ring 28 (1.5) -> 44.8 (2.4), its icon 13 -> 20.8 (phone.png
+                             has its own margin: 35.2); the word 8px mid, 3 under -> 12.8
+                             WaSubtleBrush, 4.8. A group: message and mute only, at the left. -->
+                        <Grid x:Name="Actions" Margin="25.6,16,25.6,6.4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel HorizontalAlignment="Center">
+                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
+                                        HorizontalAlignment="Center" Click="OnMessageClick">
+                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-message.png" Width="20.8" Height="20.8"/>
                                 </Button>
-                            </Grid>
+                                <TextBlock x:Name="MessageText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
+                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="CallAction" Grid.Column="1" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
+                                        HorizontalAlignment="Center" Click="OnCallClick">
+                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png" Width="35.2" Height="35.2"/>
+                                </Button>
+                                <TextBlock x:Name="CallText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
+                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="VideoAction" Grid.Column="2" HorizontalAlignment="Center">
+                                <Button Style="{StaticResource WaCircleButtonStyle}" Width="44.8" Height="44.8"
+                                        HorizontalAlignment="Center" Click="OnVideoClick">
+                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-video.png" Width="20.8" Height="20.8"/>
+                                </Button>
+                                <TextBlock x:Name="VideoText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
+                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                            </StackPanel>
+                            <!-- Muted: the ring filled, its icon in the page's colour (the call
+                                 screen's "on", spec §6.6). -->
+                            <StackPanel x:Name="MuteAction" Grid.Column="3" HorizontalAlignment="Center">
+                                <Button x:Name="MuteButton" Style="{StaticResource WaCircleButtonStyle}" Width="44.8"
+                                        Height="44.8" HorizontalAlignment="Center" Click="OnMuteClick">
+                                    <BitmapIcon x:Name="MuteIcon" UriSource="ms-appx:///Assets/Wa/inline-mute.png"
+                                                Width="20.8" Height="20.8"/>
+                                </Button>
+                                <TextBlock x:Name="MuteText" FontSize="12.8" Margin="0,4.8,0,0" HorizontalAlignment="Center"
+                                           Foreground="{StaticResource WaSubtleBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                        <!-- A person: their status. A group: its description. -->
+                        <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,0">
                             <TextBlock x:Name="About" FontFamily="{StaticResource WaTextFontFamily}"
                                        Foreground="{StaticResource WaSubtleBrush}" TextWrapping="Wrap"
                                        Visibility="Collapsed" Margin="0,0,0,4.8"/>

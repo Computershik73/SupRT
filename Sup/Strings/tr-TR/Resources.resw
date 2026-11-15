@@ -6181,4 +6181,34 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupVoiceMessage" xml:space="preserve">
     <value>Sesli mesaj</value>
   </data>
+  <data name="SupInfoMessage" xml:space="preserve">
+    <value>mesaj</value>
+  </data>
+  <data name="SupInfoCall" xml:space="preserve">
+    <value>arama</value>
+  </data>
+  <data name="SupInfoVideo" xml:space="preserve">
+    <value>video</value>
+  </data>
+  <data name="SupInfoAbout" xml:space="preserve">
+    <value>hakkında</value>
+  </data>
+  <data name="SupInfoPhone" xml:space="preserve">
+    <value>telefon</value>
+  </data>
+  <data name="SupInfoCalls" xml:space="preserve">
+    <value>aramalar</value>
+  </data>
+  <data name="SupInfoCreated" xml:space="preserve">
+    <value>oluşturuldu</value>
+  </data>
+  <data name="SupInfoFirstName" xml:space="preserve">
+    <value>Ad</value>
+  </data>
+  <data name="SupInfoLastName" xml:space="preserve">
+    <value>Soyad</value>
+  </data>
+  <data name="SupViewerOf" xml:space="preserve">
+    <value>{0}/{1}</value>
+  </data>
 </root>

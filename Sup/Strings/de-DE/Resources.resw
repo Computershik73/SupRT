@@ -6177,4 +6177,34 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupVoiceMessage" xml:space="preserve">
     <value>Sprachnachricht</value>
   </data>
+  <data name="SupInfoMessage" xml:space="preserve">
+    <value>Nachricht</value>
+  </data>
+  <data name="SupInfoCall" xml:space="preserve">
+    <value>Anruf</value>
+  </data>
+  <data name="SupInfoVideo" xml:space="preserve">
+    <value>Video</value>
+  </data>
+  <data name="SupInfoAbout" xml:space="preserve">
+    <value>Info</value>
+  </data>
+  <data name="SupInfoPhone" xml:space="preserve">
+    <value>Telefon</value>
+  </data>
+  <data name="SupInfoCalls" xml:space="preserve">
+    <value>Anrufe</value>
+  </data>
+  <data name="SupInfoCreated" xml:space="preserve">
+    <value>erstellt</value>
+  </data>
+  <data name="SupInfoFirstName" xml:space="preserve">
+    <value>Vorname</value>
+  </data>
+  <data name="SupInfoLastName" xml:space="preserve">
+    <value>Nachname</value>
+  </data>
+  <data name="SupViewerOf" xml:space="preserve">
+    <value>{0} von {1}</value>
+  </data>
 </root>

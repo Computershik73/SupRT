@@ -6141,4 +6141,34 @@ Get it for free at {0}</value>
   <data name="SupVoiceMessage" xml:space="preserve">
     <value>Voice message</value>
   </data>
+  <data name="SupInfoMessage" xml:space="preserve">
+    <value>message</value>
+  </data>
+  <data name="SupInfoCall" xml:space="preserve">
+    <value>call</value>
+  </data>
+  <data name="SupInfoVideo" xml:space="preserve">
+    <value>video</value>
+  </data>
+  <data name="SupInfoAbout" xml:space="preserve">
+    <value>about</value>
+  </data>
+  <data name="SupInfoPhone" xml:space="preserve">
+    <value>phone</value>
+  </data>
+  <data name="SupInfoCalls" xml:space="preserve">
+    <value>calls</value>
+  </data>
+  <data name="SupInfoCreated" xml:space="preserve">
+    <value>created</value>
+  </data>
+  <data name="SupInfoFirstName" xml:space="preserve">
+    <value>First name</value>
+  </data>
+  <data name="SupInfoLastName" xml:space="preserve">
+    <value>Last name</value>
+  </data>
+  <data name="SupViewerOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
 </root>

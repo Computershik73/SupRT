@@ -508,6 +508,8 @@
         <Setter Property="Width" Value="35.2"/>
         <Setter Property="Height" Value="35.2"/>
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+        <!-- The disc under the ring: none, or a filled ring for a state that is on. -->
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -532,7 +534,7 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <Ellipse Stroke="{TemplateBinding Foreground}" StrokeThickness="2.4" Fill="Transparent"/>
+                        <Ellipse Stroke="{TemplateBinding Foreground}" StrokeThickness="2.4" Fill="{TemplateBinding Background}"/>
                         <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
                     </Grid>

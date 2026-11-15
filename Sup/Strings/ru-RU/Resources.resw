@@ -6177,4 +6177,34 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupVoiceMessage" xml:space="preserve">
     <value>Голосовое сообщение</value>
   </data>
+  <data name="SupInfoMessage" xml:space="preserve">
+    <value>написать</value>
+  </data>
+  <data name="SupInfoCall" xml:space="preserve">
+    <value>звонок</value>
+  </data>
+  <data name="SupInfoVideo" xml:space="preserve">
+    <value>видео</value>
+  </data>
+  <data name="SupInfoAbout" xml:space="preserve">
+    <value>сведения</value>
+  </data>
+  <data name="SupInfoPhone" xml:space="preserve">
+    <value>телефон</value>
+  </data>
+  <data name="SupInfoCalls" xml:space="preserve">
+    <value>звонки</value>
+  </data>
+  <data name="SupInfoCreated" xml:space="preserve">
+    <value>создана</value>
+  </data>
+  <data name="SupInfoFirstName" xml:space="preserve">
+    <value>Имя</value>
+  </data>
+  <data name="SupInfoLastName" xml:space="preserve">
+    <value>Фамилия</value>
+  </data>
+  <data name="SupViewerOf" xml:space="preserve">
+    <value>{0} из {1}</value>
+  </data>
 </root>

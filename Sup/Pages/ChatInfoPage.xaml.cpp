@@ -20,6 +20,7 @@
 #include "Services\BookFooter.h"
 #include "Services\MediaActions.h"
 #include "ViewModels\ContactItem.h"
+#include "Views\ChatListPanel.xaml.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -117,7 +118,7 @@ void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Win
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
+	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _morphing(false), _morphed(false), _folded(false), _compact(false),
 	_flies(false), _marqueeRoom(0), _nameScale(kCompactName / kHeroName)
 {
 	InitializeComponent();
@@ -505,6 +506,13 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 			self->Show();
 		}
 	});
+	_chatsSubscription = host.Chats().Subscribe([weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowMute();
+		}
+	});
 	_languageSubscription = host.Localizer().Subscribe([weak]()
 	{
 		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
@@ -559,6 +567,8 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 		_model->Close();
 	}
 	host.Localizer().Unsubscribe(_languageSubscription);
+	host.Chats().Unsubscribe(_chatsSubscription);
+	_chatsSubscription = 0;
 	HardwareButtons::BackPressed -= _backToken;
 	_subscription = _languageSubscription = 0;
 	StopMarquee();
@@ -572,7 +582,9 @@ void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
 void ChatInfoPage::ShowTexts()
 {
 	Localizer &loc = AppHost::Current().Localizer();
-	MessageText->Text = loc.GetLower(L"SendMessage");
+	MessageText->Text = loc.Get(L"SupInfoMessage");
+	CallText->Text = loc.Get(L"SupInfoCall");
+	VideoText->Text = loc.Get(L"SupInfoVideo");
 	MembersTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
 }
@@ -588,7 +600,11 @@ void ChatInfoPage::Show()
 	const sup::wire::Profile &profile = _model->Profile();
 	const bool group = _model->IsGroup();
 	Loading->Visibility = Shown(!_model->Loaded());
-	PersonPart->Visibility = Shown(!group);
+	// A group has no calls: its two at the left.
+	CallAction->Visibility = Shown(!group);
+	VideoAction->Visibility = Shown(!group);
+	Grid::SetColumn(MuteAction, group ? 1 : 3);
+	ShowMute();
 	MembersHeader->Visibility = Shown(group);
 	About->Text = Str(profile.about);
 	About->Visibility = Shown(!profile.about.empty());
@@ -869,6 +885,62 @@ void ChatInfoPage::OnMessageClick(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	App::ShowChat(Str(_jid));
+}
+
+void ChatInfoPage::OnCallClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().Place(_jid);
+}
+
+void ChatInfoPage::OnVideoClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	AppHost::Current().Calls().Place(_jid, true);
+}
+
+// The chat's mute as the chat list knows it (its row, ChatListModel).
+bool ChatInfoPage::Muted() const
+{
+	ChatItem^ row = AppHost::Current().Chats().Find(Str(_jid));
+	return row != nullptr && row->Muted;
+}
+
+void ChatInfoPage::ShowMute()
+{
+	const bool muted = Muted();
+	MuteText->Text = AppHost::Current().Localizer().GetLower(muted ? L"Unmute" : L"MuteTitle");
+	auto resources = Application::Current->Resources;
+	MuteButton->Background = muted ? safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneForegroundBrush"))
+		: ref new Windows::UI::Xaml::Media::SolidColorBrush(Windows::UI::Colors::Transparent);  // still hit by a touch
+	if (muted)
+	{
+		MuteIcon->Foreground = safe_cast<Windows::UI::Xaml::Media::Brush^>(resources->Lookup(L"PhoneBackgroundBrush"));
+	}
+	else
+	{
+		MuteIcon->ClearValue(IconElement::ForegroundProperty);
+	}
+}
+
+// Muted: unmute at once; else the chat list's menu of how long (protocol 20).
+void ChatInfoPage::OnMuteClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	if (!Muted())
+	{
+		Views::ChatListPanel::ShowMuteMenu(Str(_jid), safe_cast<FrameworkElement^>(sender));
+		return;
+	}
+	AppHost::Current().Client().ChatAction(_jid, sup::wire::ChatAction::Mute, 0, [](const sup::wire::Reply &reply)
+	{
+		if (!reply.ok())
+		{
+			Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
+		}
+	});
 }
 
 // 2.16's GroupParticipantViewModel menu, the parts Sup can do: message them,
