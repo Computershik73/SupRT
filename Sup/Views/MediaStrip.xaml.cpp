@@ -89,11 +89,10 @@ void MediaStrip::Show()
 	{
 		// "More": the pinned chats' "+" ring (WaTileRingButtonStyle, the user's,
 		// 2026-11-17) in the middle of the last place, three dots in it - each
-		// as thick as the plus's line, the row as wide as the plus.
+		// as thick as the plus's line, the row as wide as the plus - the whole
+		// of it scaled to a ring of 44.8, the size this ring had before.
 		auto ring = ref new Button();
 		ring->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaTileRingButtonStyle"));
-		ring->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
-		ring->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
 		const double kDot = 5.6, kStep = 11.2;  // 3 dots over 28: add.png's plus at 60 is 27.8 wide, its line 4.4
 		auto shape = ref new Windows::UI::Xaml::Media::GeometryGroup();
 		for (int i = 0; i < 3; ++i)
@@ -118,10 +117,16 @@ void MediaStrip::Show()
 				self->More();
 			}
 		});
+		auto shrink = ref new Viewbox();
+		shrink->Width = 44.8;
+		shrink->Height = 44.8;
+		shrink->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+		shrink->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+		shrink->Child = ring;
 		auto place = ref new Grid();
 		place->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
 		place->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Top;
-		place->Children->Append(ring);
+		place->Children->Append(shrink);
 		Cells->Children->Append(place);
 	}
 	Lay();
