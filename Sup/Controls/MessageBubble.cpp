@@ -535,6 +535,8 @@ void MessageBubble::Show()
 	}
 	if (item->IsDivider())
 	{
+		// A line across the feed ("N unread", a call) is no message: it does not tilt.
+		_bubbleTap->IsHitTestVisible = false;
 		_bubble->ManipulationMode = Windows::UI::Xaml::Input::ManipulationModes::System;
 		ShowDivider(item);
 		return;

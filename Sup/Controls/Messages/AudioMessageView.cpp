@@ -165,6 +165,10 @@ void AudioMessageView::Fill()
 	_button->Margin = Thickness(right ? 8 : 12.8, 0, 0, 0);
 	// An audio file: the new button in the old one's place (bubble parts design §4).
 	_button->Visibility = Shown(!IsFile());
+	if (!IsFile())
+	{
+		_mediaButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // a voice note in a view an audio file had
+	}
 	_mediaButton->Margin = _button->Margin;
 	_mediaButton->Foreground = SideText(_item);
 	if (icon != nullptr && icon != _icon)
