@@ -493,9 +493,17 @@ struct CallVideo::Camera
 	MediaCapture^ capture;
 	MediaEncodingProfile^ profile;
 	ComPtr<CaptureSink> sink;
+	bool ready;         // initialised and its streams set: the preview may start
+	bool previewing;    // StartPreviewAsync was called and no stop since
+	bool starting;      // StartRecordToCustomSinkAsync has not answered yet
 	bool recording;
 	bool restarting;
 	bool stopped;
+	// StopCamera while a recording was starting or restarting: what closes the
+	// device, run once that start is over. Closing it under a start in flight
+	// left the start's answer with no capture - a null read and the app gone
+	// (switching video on and off quickly, the user's Lumia, 2026-11-18).
+	std::function<void()> afterStart;
 
 	std::mutex lock;
 	ULONGLONG lastRestart;
@@ -506,7 +514,8 @@ struct CallVideo::Camera
 	unsigned long long bytes, reportedBytes;
 	ULONGLONG lastReport;
 
-	Camera() : front(false), recording(false), restarting(false), stopped(false), lastRestart(0),
+	Camera() : front(false), ready(false), previewing(false), starting(false), recording(false), restarting(false),
+		stopped(false), lastRestart(0),
 		keyWanted(false), described(false), sent(0), idrs(0), refused(0), bytes(0), reportedBytes(0),
 		lastReport(0) {}
 };
@@ -561,6 +570,12 @@ namespace
 		if (cam->stopped || cam->capture == nullptr)
 		{
 			cam->restarting = false;
+			std::function<void()> next = cam->afterStart;
+			cam->afterStart = nullptr;
+			if (next)
+			{
+				next();  // StopCamera came during a restart: the device closes now
+			}
 			return;
 		}
 		const std::string callId = cam->callId;
@@ -648,28 +663,40 @@ namespace
 			return;
 		}
 		cam->sink = sink;
+		cam->starting = true;
 		Then(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)), [cam](HRESULT started)
 		{
 			Note(SUCCEEDED(started) ? "recording" : "the recording did not start", started);
-			if (SUCCEEDED(started) && cam->stopped)
-			{
-				// Stopped while it started: StopCamera found nothing to stop.
-				Then(cam->capture->StopRecordAsync(), [cam](HRESULT hr)
-				{
-					Note("recording stopped", hr);
-					cam->capture = nullptr;
-					cam->sink = nullptr;
-				});
-			}
-			else
-			{
-				cam->recording = SUCCEEDED(started);
-			}
+			cam->starting = false;
 			{
 				std::lock_guard<std::mutex> hold(cam->lock);
 				cam->keyWanted = false;
 			}
 			cam->restarting = false;
+			if (!cam->stopped)
+			{
+				cam->recording = SUCCEEDED(started);
+				return;
+			}
+			// Stopped while it started: StopCamera left the closing to here.
+			std::function<void()> next = cam->afterStart;
+			cam->afterStart = nullptr;
+			if (FAILED(started) || cam->capture == nullptr)
+			{
+				if (next)
+				{
+					next();
+				}
+				return;
+			}
+			Then(cam->capture->StopRecordAsync(), [next](HRESULT hr)
+			{
+				Note("recording stopped", hr);
+				if (next)
+				{
+					next();
+				}
+			});
 		});
 	}
 }
@@ -876,6 +903,7 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 			cam->capture = nullptr;  // stopped while it opened: the device goes with it
 			return;
 		}
+		cam->ready = true;
 		self->ShowPreview();
 		Record(cam, link);
 	}, concurrency::task_continuation_context::use_current());
@@ -883,20 +911,34 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 
 void CallVideo::ShowPreview()
 {
-	if (!_camera || _camera->capture == nullptr || _preview == nullptr)
+	// Once per camera, and only once it is set up: the page attaching its
+	// element while the camera still opened started a preview on a capture
+	// not yet initialised, and the camera's own start then started a second
+	// one - MF_E_INVALIDREQUEST, thrown at the call (a video call placed at
+	// once, the user's Lumia, 2026-11-18).
+	if (!_camera || !_camera->ready || _camera->previewing || _camera->capture == nullptr || _preview == nullptr)
 	{
 		return;
 	}
 	_preview->Source = _camera->capture;
 	_preview->FlowDirection = _camera->front ? Windows::UI::Xaml::FlowDirection::RightToLeft
 		: Windows::UI::Xaml::FlowDirection::LeftToRight;  // a selfie is shown mirrored
-	Then(_camera->capture->StartPreviewAsync(), [](HRESULT hr)
+	_camera->previewing = true;
+	try
 	{
-		if (FAILED(hr))
+		Then(_camera->capture->StartPreviewAsync(), [](HRESULT hr)
 		{
-			Note("the preview did not start", hr);
-		}
-	});
+			if (FAILED(hr))
+			{
+				Note("the preview did not start", hr);
+			}
+		});
+	}
+	catch (Exception^ e)
+	{
+		_camera->previewing = false;
+		Note("the preview did not start", e->HResult);
+	}
 }
 
 void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ element)
@@ -908,9 +950,10 @@ void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ eleme
 	if (_preview != nullptr)
 	{
 		Windows::UI::Xaml::Controls::CaptureElement^ old = _preview;
-		if (_camera && _camera->capture != nullptr && old->Source == _camera->capture)
+		if (_camera && _camera->capture != nullptr && _camera->previewing && old->Source == _camera->capture)
 		{
 			// The preview stops before its element lets go of it (StopCamera says why).
+			_camera->previewing = false;
 			Then(_camera->capture->StopPreviewAsync(), [old](HRESULT hr)
 			{
 				(void) hr;
@@ -951,7 +994,7 @@ void CallVideo::StopCamera()
 	_cameraClosed = concurrency::create_task(closed);
 	std::function<void()> stopPreview = [cam, capture, preview, closed]()
 	{
-		Then(capture->StopPreviewAsync(), [cam, preview, closed](HRESULT hr)
+		std::function<void(HRESULT)> release = [cam, preview, closed](HRESULT hr)
 		{
 			(void) hr;
 			if (preview != nullptr && preview->Source == cam->capture)
@@ -961,7 +1004,21 @@ void CallVideo::StopCamera()
 			cam->capture = nullptr;  // the last reference: the device is closed
 			cam->sink = nullptr;
 			closed.set();
-		});
+		};
+		if (!cam->previewing)
+		{
+			release(S_OK);  // no preview to stop (still opening, or never shown): a stop would throw
+			return;
+		}
+		cam->previewing = false;
+		try
+		{
+			Then(capture->StopPreviewAsync(), release);
+		}
+		catch (Exception^ e)
+		{
+			release(e->HResult);
+		}
 	};
 	if (cam->recording)
 	{
@@ -970,6 +1027,10 @@ void CallVideo::StopCamera()
 			Note("recording stopped", hr);
 			stopPreview();
 		});
+	}
+	else if (cam->starting || cam->restarting)
+	{
+		cam->afterStart = stopPreview;  // Record's end stops what it started, then this
 	}
 	else
 	{

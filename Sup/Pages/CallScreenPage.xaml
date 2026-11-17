@@ -182,7 +182,7 @@
                         <TextBlock x:Name="NumberBlock" FontSize="17.6" Foreground="#9EFFFFFF" Margin="0,4.8,0,0"/>
                     </StackPanel>
                     <!-- What the call does: "dialing...", then its time. -->
-                    <TextBlock x:Name="StateBlock" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12.8,0,0"
+                    <TextBlock x:Name="StateBlock" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,0"
                                FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32" TextWrapping="Wrap"/>
                     <Grid Grid.Column="1" Width="92.8" Height="92.8" Margin="16,0,0,0" VerticalAlignment="Center">
                         <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
