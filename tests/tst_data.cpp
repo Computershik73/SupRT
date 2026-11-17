@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <cmath>
 #include <random>
 #include <string>
 #include <set>
@@ -13,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include "Data/callpalette.h"
 #include "Data/chatlistmerge.h"
 #include "Data/chattime.h"
 #include "Data/languages.h"
@@ -1200,4 +1202,136 @@ TEST(PhoneMatch, OnWhatsAppByAnyNumber)
     known.insert("79001112233@s.whatsapp.net");  // the national one, our country's code before it
     numbers.pop_back();
     EXPECT_TRUE(onWhatsApp(numbers, me, known));
+}
+
+// ---- the call screen's palette from the peer's picture (M5 spec §3.1)
+
+namespace {
+
+std::vector<uint8_t> picture(int n, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255)
+{
+    std::vector<uint8_t> px;
+    for (int i = 0; i < n; ++i)
+    {
+        px.push_back(b); px.push_back(g); px.push_back(r); px.push_back(a);
+    }
+    return px;
+}
+
+// 16 x 16 of one colour.
+std::vector<uint8_t> fill(uint8_t r, uint8_t g, uint8_t b) { return picture(256, r, g, b); }
+
+void put(std::vector<uint8_t> &px, int from, int count, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255)
+{
+    for (int i = from; i < from + count; ++i)
+    {
+        px[i * 4] = b; px[i * 4 + 1] = g; px[i * 4 + 2] = r; px[i * 4 + 3] = a;
+    }
+}
+
+struct Hsl { double h, s, l; };
+
+Hsl hsl(uint32_t rgb)
+{
+    const double r = ((rgb >> 16) & 0xFF) / 255.0, g = ((rgb >> 8) & 0xFF) / 255.0, b = (rgb & 0xFF) / 255.0;
+    const double mx = std::max(r, std::max(g, b)), mn = std::min(r, std::min(g, b)), d = mx - mn;
+    Hsl o;
+    o.l = (mx + mn) / 2;
+    o.s = d == 0 ? 0 : d / (1 - std::fabs(2 * o.l - 1));
+    if (d == 0) o.h = 0;
+    else if (mx == r) o.h = 60 * std::fmod((g - b) / d + 6, 6.0);
+    else if (mx == g) o.h = 60 * ((b - r) / d + 2);
+    else o.h = 60 * ((r - g) / d + 4);
+    return o;
+}
+
+double hueGap(double a, double b)
+{
+    const double d = std::fabs(a - b);
+    return std::min(d, 360 - d);
+}
+
+bool palette(const std::vector<uint8_t> &px, uint32_t out[4])
+{
+    return callPalette(&px[0], 16, int(px.size() / 4 / 16), out);
+}
+
+}  // namespace
+
+TEST(CallPalette, GreyHasNone)
+{
+    uint32_t out[4];
+    EXPECT_FALSE(palette(fill(128, 128, 128), out));
+    EXPECT_FALSE(palette(fill(0, 0, 0), out));
+    EXPECT_FALSE(palette(fill(255, 255, 255), out));
+}
+
+TEST(CallPalette, SmallPatchHasNone)
+{
+    std::vector<uint8_t> px = fill(128, 128, 128);
+    put(px, 0, 16, 220, 30, 30);  // 6 %
+    uint32_t out[4];
+    EXPECT_FALSE(palette(px, out));
+}
+
+TEST(CallPalette, TransparentIgnored)
+{
+    std::vector<uint8_t> px = fill(128, 128, 128);
+    put(px, 0, 200, 220, 30, 30, 0);
+    uint32_t out[4];
+    EXPECT_FALSE(palette(px, out));
+}
+
+TEST(CallPalette, HueKept)
+{
+    uint32_t out[4];
+    ASSERT_TRUE(palette(fill(220, 30, 30), out));
+    EXPECT_LE(hueGap(hsl(out[2]).h, 0), 10);
+    ASSERT_TRUE(palette(fill(30, 80, 220), out));
+    EXPECT_LE(hueGap(hsl(out[2]).h, 223), 10);
+    ASSERT_TRUE(palette(fill(40, 180, 90), out));
+    EXPECT_LE(hueGap(hsl(out[2]).h, 142), 10);
+}
+
+TEST(CallPalette, CleanTones)
+{
+    const double band[4] = { 0.16, 0.22, 0.30, 0.48 };
+    const uint8_t colours[3][3] = { { 220, 30, 30 }, { 30, 80, 220 }, { 40, 180, 90 } };
+    for (int c = 0; c < 3; ++c)
+    {
+        uint32_t out[4];
+        ASSERT_TRUE(palette(fill(colours[c][0], colours[c][1], colours[c][2]), out));
+        for (int i = 0; i < 4; ++i)
+        {
+            EXPECT_GE(hsl(out[i]).s, 0.8) << c << " " << i;
+            EXPECT_NEAR(hsl(out[i]).l, band[i], 0.02) << c << " " << i;
+            if (i > 0) EXPECT_GT(hsl(out[i]).l, hsl(out[i - 1]).l);
+        }
+    }
+}
+
+TEST(CallPalette, BrownNotBrown)
+{
+    uint32_t out[4];
+    ASSERT_TRUE(palette(fill(107, 68, 35), out));
+    for (int i = 0; i < 2; ++i)
+    {
+        const double h = hsl(out[i]).h;
+        EXPECT_FALSE(h >= 20 && h < 60) << i << " " << h;
+    }
+    for (int i = 2; i < 4; ++i)
+    {
+        EXPECT_GE(hsl(out[i]).h, 20) << i;
+        EXPECT_LE(hsl(out[i]).h, 40) << i;
+        EXPECT_GE(hsl(out[i]).s, 0.8) << i;
+    }
+}
+
+TEST(CallPalette, MajorityWins)
+{
+    std::vector<uint8_t> px = fill(30, 80, 220);
+    put(px, 0, 102, 220, 30, 30);  // 40 % red, 60 % blue
+    uint32_t out[4];
+    ASSERT_TRUE(palette(px, out));
+    EXPECT_LE(hueGap(hsl(out[2]).h, 223), 10);
 }

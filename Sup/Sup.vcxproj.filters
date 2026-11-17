@@ -103,6 +103,7 @@
     <ClInclude Include="Services\Settings.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Data\noisemath.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\callpalette.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\resample.h"><Filter>Data</Filter></ClInclude>
@@ -465,6 +466,7 @@
     <ClCompile Include="Data\qr.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared\qr</Filter></ClCompile>
     <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\callpalette.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\rows.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\preview.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\chattime.cpp"><Filter>Data</Filter></ClCompile>
