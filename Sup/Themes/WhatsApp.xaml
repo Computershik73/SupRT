@@ -622,6 +622,66 @@
         </Setter>
     </Style>
 
+    <!-- A media message's own button (bubble parts design §4): download, cancel,
+         retry, play - over a photo, a video, an album's tile, at the right of
+         a document's or an audio file's band. The app bar button's proportions
+         as WaCircleButtonStyle (a ring 38.5 with a stroke of 2.5 and the icon
+         stretched over it, in a Viewbox, so Width / Height scale all of it);
+         ring and icon in Foreground (white over a picture, the bubble's text
+         colour on a band). It tilts; pressed, the ring is filled white and the
+         icon is black - white, not the accent (the user's words), on every side
+         and theme. Unlike WaCircleButtonStyle the whole square takes the touch:
+         it lies on a picture that is a button of its own, and a press beside
+         the ring went to the picture. -->
+    <Style x:Key="WaMediaButtonStyle" TargetType="Button">
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Width" Value="38.5"/>
+        <Setter Property="Height" Value="38.5"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        <DoubleAnimation Storyboard.TargetName="Disc" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Icon" Storyboard.TargetProperty="Foreground">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Black"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Viewbox>
+                            <Grid Width="38.5" Height="38.5">
+                                <Ellipse x:Name="Disc" UseLayoutRounding="False" Width="38.5" Height="38.5" Fill="White" Opacity="0"/>
+                                <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5" Stroke="{TemplateBinding Foreground}"
+                                         StrokeThickness="2.5"/>
+                                <ContentPresenter x:Name="Icon" Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsHitTestVisible="False"/>
+                            </Grid>
+                        </Viewbox>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- The big ring standing in a tile's place: the pinned chats' "+" and the
          info page's media "more". The app bar's "add" button without its
          label, 1.54 times larger in every part (measured on the phone: ring

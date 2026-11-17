@@ -73,6 +73,41 @@
         </Setter>
     </Style>
 
+    <!-- A part of a bubble that tilts when pressed - the bubble itself, the
+         author's picture (bubble parts design §3): WaBareButtonStyle's Button
+         (the inverted list passes pointer events only), the phone's tilt
+         instead of the dim. A part inside it that is a Button of its own (a
+         photo, a quote, a media button) takes the press, so this one stays. -->
+    <Style x:Key="WaTiltButtonStyle" TargetType="Button" BasedOn="{StaticResource WaBareButtonStyle}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- MessageBubbleContainer + MessageBubble: columns 24 (none in a
          selectable list: the phone's ListViewItem draws the check box and
          moves the content itself) / 0.25* / 0.5* / 0.25* / 24 - an incoming
