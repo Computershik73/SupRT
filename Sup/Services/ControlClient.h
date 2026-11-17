@@ -90,6 +90,8 @@ namespace Sup
 			void SetActiveChat(const std::string &jid);
 			void FetchHistory(const std::string &jid);
 			void DownloadMedia(int64_t msgId);
+			// Protocol 23: stops it; media.state becomes Cancelled (Changed follows).
+			void CancelDownload(int64_t msgId);
 			// Its preview, never stored: the answer comes to SubscribeThumb.
 			void Thumbnail(int64_t msgId);
 

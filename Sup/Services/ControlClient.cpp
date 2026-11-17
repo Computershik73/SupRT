@@ -175,6 +175,13 @@ void ControlClient::DownloadMedia(int64_t msgId)
 	Send(m);
 }
 
+void ControlClient::CancelDownload(int64_t msgId)
+{
+	wire::CancelDownload m;
+	m.msgId = msgId;
+	Send(m);
+}
+
 void ControlClient::FetchProfile(const std::string &jid)
 {
 	wire::FetchProfile m;

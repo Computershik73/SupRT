@@ -101,8 +101,10 @@ namespace Sup
 			void SetAlbum(sup::data::AlbumRole role, const std::vector<MessageItem^> &items);
 			sup::data::AlbumRole AlbumRole() const { return _albumRole; }
 			const std::vector<MessageItem^> &AlbumItems() const { return _albumItems; }
-			// A member's preview came: the holder's mosaic draws it.
-			void RaiseThumb() { Raise(L"Thumb"); }
+			// A member's preview, progress or state changed: the holder's mosaic
+			// redraws that tile ("Thumb" or "Progress"; the bubble parts design
+			// gives every tile its own button and bar).
+			void RaiseMember(Platform::String^ property) { Raise(property); }
 			// The texts again (a language switch, a new day); raises only on a change.
 			void Refresh();
 			// The preview's JPEG (ThumbData); raises "Thumb".

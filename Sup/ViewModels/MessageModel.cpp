@@ -43,18 +43,9 @@ void MessageModel::Start()
 		if (MessageItem^ item = Find(msgId))
 		{
 			item->SetThumb(jpeg);
-			if (item->AlbumRole() == AlbumRole::Member)
+			if (MessageItem^ holder = HolderOf(item))
 			{
-				// Its album's holder is the first Head after it in the window.
-				std::vector<MessageItem^>::const_iterator at = std::find(_byWindow.begin(), _byWindow.end(), item);
-				for (; at != _byWindow.end(); ++at)
-				{
-					if ((*at)->AlbumRole() == AlbumRole::Head)
-					{
-						(*at)->RaiseThumb();
-						break;
-					}
-				}
+				holder->RaiseMember(L"Thumb");
 			}
 		}
 	});
@@ -64,6 +55,10 @@ void MessageModel::Start()
 		{
 			// done < 0: an upload waiting for the connection - still under way.
 			item->SetProgress(done > 0 && total > 0 ? static_cast<double>(done) / total : 0.0);
+			if (MessageItem^ holder = HolderOf(item))
+			{
+				holder->RaiseMember(L"Progress");
+			}
 		}
 	});
 	_localizer.Subscribe([this]()
@@ -287,6 +282,42 @@ void MessageModel::Download(MessageItem^ item)
 	_downloadAsked.insert(item->Id());
 	item->SetProgress(0);
 	_client.DownloadMedia(item->Id());
+	if (MessageItem^ holder = HolderOf(item))
+	{
+		holder->RaiseMember(L"Progress");
+	}
+}
+
+void MessageModel::CancelDownload(MessageItem^ item)
+{
+	if (item == nullptr)
+	{
+		return;
+	}
+	_downloadAsked.erase(item->Id());  // a later tap asks again
+	item->SetProgress(-1);
+	_client.CancelDownload(item->Id());
+	if (MessageItem^ holder = HolderOf(item))
+	{
+		holder->RaiseMember(L"Progress");
+	}
+}
+
+MessageItem^ MessageModel::HolderOf(MessageItem^ member) const
+{
+	if (member == nullptr || member->AlbumRole() != AlbumRole::Member)
+	{
+		return nullptr;
+	}
+	std::vector<MessageItem^>::const_iterator at = std::find(_byWindow.begin(), _byWindow.end(), member);
+	for (; at != _byWindow.end(); ++at)
+	{
+		if ((*at)->AlbumRole() == AlbumRole::Head)
+		{
+			return *at;
+		}
+	}
+	return nullptr;
 }
 
 // The list makes every row it is given (no virtualizing panel,
@@ -598,6 +629,14 @@ void MessageModel::ApplyOps(const std::vector<WindowOp> &ops)
 		}
 	}
 	PlaceAlbums(roles);
+	// A member's media state changed (done, failed, cancelled): its tile's button.
+	for (size_t i = 0; i < fresh.size(); ++i)
+	{
+		if (MessageItem^ holder = HolderOf(fresh[i]))
+		{
+			holder->RaiseMember(L"Progress");
+		}
+	}
 }
 
 void MessageModel::PlaceAlbums(const std::vector<AlbumRole> &roles)

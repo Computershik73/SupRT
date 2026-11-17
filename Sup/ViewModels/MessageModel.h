@@ -92,6 +92,8 @@ namespace Sup
 			void RequestThumb(MessageItem^ item);
 			// Shows "loading" at once; the core's media.state follows.
 			void Download(MessageItem^ item);
+			// Stops its download (protocol 23); the core's Cancelled follows.
+			void CancelDownload(MessageItem^ item);
 
 		private:
 			static const int kFirstRows;  // the first read, and an older page (MessageModel.cpp says why)
@@ -111,6 +113,8 @@ namespace Sup
 			void Notify();
 			void ArmDayTimer();
 			void PlaceAlbums(const std::vector<sup::data::AlbumRole> &roles);
+			// An album member's holder: the first Head after it in the window; null if none.
+			MessageItem^ HolderOf(MessageItem^ member) const;
 
 			Services::ControlClient &_client;
 			Services::Localizer &_localizer;
