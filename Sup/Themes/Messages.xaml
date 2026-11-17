@@ -79,6 +79,9 @@
          instead of the dim. A part inside it that is a Button of its own (a
          photo, a quote, a media button) takes the press, so this one stays. -->
     <Style x:Key="WaTiltButtonStyle" TargetType="Button" BasedOn="{StaticResource WaBareButtonStyle}">
+        <!-- Never focused: a tap on a bubble must not take the focus off the
+             input line (the keyboard went down). -->
+        <Setter Property="IsTabStop" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -153,52 +156,67 @@
                                 <TranslateTransform x:Name="PART_SignShift"/>
                             </SymbolIcon.RenderTransform>
                         </SymbolIcon>
-                        <!-- SupRT: a group's author's picture beside the last bubble of their run. -->
-                        <Grid x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
-                              VerticalAlignment="Bottom" Background="{StaticResource WaChromeBrush}" Visibility="Collapsed">
-                            <Image x:Name="PART_Avatar" Stretch="UniformToFill"/>
-                        </Grid>
+                        <!-- SupRT: a group's author's picture beside the last bubble of their run;
+                             a part of its own (bubble parts design §3): it tilts alone and
+                             opens the author's info (MessageBubble::OnAvatarClick). -->
+                        <Button x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom" Style="{StaticResource WaTiltButtonStyle}" Visibility="Collapsed">
+                            <Grid Background="{StaticResource WaChromeBrush}">
+                                <Image x:Name="PART_Avatar" Stretch="UniformToFill"/>
+                            </Grid>
+                        </Button>
                         <Grid x:Name="PART_Bubble" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left"
                               Background="Transparent">
                             <Grid.RenderTransform>
                                 <TranslateTransform x:Name="PART_Shift"/>
                             </Grid.RenderTransform>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 9.6,9.6" Margin="9.6,0" HorizontalAlignment="Left"
-                                     RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
-                                <Polygon.RenderTransform>
-                                    <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
-                                </Polygon.RenderTransform>
-                            </Polygon>
-                            <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="3" Fill="{ThemeResource PhoneAccentBrush}"/>
-                            <!-- The author: SmallTextFontSize 18.667 -> 14.93,
-                                 MetadataBrush, margins 12-12,4,0,4 x 0.8 (its -12
-                                 made up for its RichTextBox's padding). -->
-                            <TextBlock x:Name="PART_Author" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
-                                       FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
-                                       Margin="11.2,3.2,11.2,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                       HorizontalAlignment="Left" Visibility="Collapsed"/>
-                            <!-- SupRT: a line under the author sets their name off from the message. -->
-                            <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="11.2,0" VerticalAlignment="Bottom"
-                                       Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
-                            <Border x:Name="PART_Content" Grid.Row="2" Margin="11.2,8"/>
-                            <!-- The time and the ticks in a zone of their own along the
-                                 bubble's bottom edge (row 3): at the end of the text's
-                                 last line they lay on the text, on a document's ring, on
-                                 a voice note. On a picture alone they stay on it (code
-                                 moves them to row 2). -->
-                            <c:MessageFooter x:Name="PART_Footer" Grid.Row="3" Margin="11.2,3.2,9.6,4.8"
-                                             HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
-                            <TextBlock x:Name="PART_Reactions" Grid.Row="5" FontFamily="{StaticResource WaTextFontFamily}"
-                                       FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
-                                       HorizontalAlignment="Left" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                            <!-- The bubble's own press (bubble parts design §3): it tilts, the
+                                 whole of it - text, caption, free room. Its parts that are
+                                 Buttons of their own (a picture, a band, a quote, a media
+                                 button) take their presses, so it stays still for them. In
+                                 select mode it takes no touch at all (MessageBubble::Show):
+                                 the row's check box does. -->
+                            <Button x:Name="PART_BubbleTap" Style="{StaticResource WaTiltButtonStyle}"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 9.6,9.6" Margin="9.6,0" HorizontalAlignment="Left"
+                                             RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
+                                        <Polygon.RenderTransform>
+                                            <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
+                                        </Polygon.RenderTransform>
+                                    </Polygon>
+                                    <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="3" Fill="{ThemeResource PhoneAccentBrush}"/>
+                                    <!-- The author: SmallTextFontSize 18.667 -> 14.93,
+                                         MetadataBrush, margins 12-12,4,0,4 x 0.8 (its -12
+                                         made up for its RichTextBox's padding). -->
+                                    <TextBlock x:Name="PART_Author" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                               FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
+                                               Margin="11.2,3.2,11.2,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                    <!-- SupRT: a line under the author sets their name off from the message. -->
+                                    <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="11.2,0" VerticalAlignment="Bottom"
+                                               Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
+                                    <Border x:Name="PART_Content" Grid.Row="2" Margin="11.2,8"/>
+                                    <!-- The time and the ticks in a zone of their own along the
+                                         bubble's bottom edge (row 3): at the end of the text's
+                                         last line they lay on the text, on a document's ring, on
+                                         a voice note. On a picture alone they stay on it (code
+                                         moves them to row 2). -->
+                                    <c:MessageFooter x:Name="PART_Footer" Grid.Row="3" Margin="11.2,3.2,9.6,4.8"
+                                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
+                                    <TextBlock x:Name="PART_Reactions" Grid.Row="5" FontFamily="{StaticResource WaTextFontFamily}"
+                                               FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
+                                               HorizontalAlignment="Left" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
                         </Grid>
                     </Grid>
                 </ControlTemplate>

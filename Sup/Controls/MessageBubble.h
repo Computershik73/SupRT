@@ -112,6 +112,7 @@ namespace Sup
 			Windows::UI::Xaml::Controls::Control^ ViewFor(sup::data::MessageKind kind);
 			Windows::UI::Xaml::Controls::Control^ Swap(Windows::UI::Xaml::Controls::Control^ view);
 			void ShowQuote(ViewModels::MessageItem^ item);
+			void OnAvatarClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ShowAvatar(ViewModels::MessageItem^ item, bool shown);
 			void ShowProgress();
 			void OnPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
@@ -149,7 +150,8 @@ namespace Sup
 			Windows::UI::Xaml::Shapes::Rectangle^ _background;
 			Windows::UI::Xaml::Controls::TextBlock^ _author;
 			Windows::UI::Xaml::UIElement^ _authorLine;
-			Windows::UI::Xaml::FrameworkElement^ _avatarBox;
+			Windows::UI::Xaml::FrameworkElement^ _avatarBox;  // a Button: the author's info
+			Windows::UI::Xaml::UIElement^ _bubbleTap;          // the bubble's own press (its tilt)
 			Windows::UI::Xaml::Controls::Image^ _avatar;
 			std::string _avatarPath;  // the author's picture shown (or "" the default)
 			unsigned _avatarGeneration;

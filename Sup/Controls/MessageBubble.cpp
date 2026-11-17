@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\MessageBubble.h"
+#include "Pages\ChatInfoPage.xaml.h"
 #include "Controls\Messages\AlbumMessageView.h"
 #include "Controls\Messages\AudioMessageView.h"
 #include "Controls\Messages\ContactMessageView.h"
@@ -19,6 +20,7 @@
 #include "Controls\Messages\UnreadDividerView.h"
 #include "Controls\Messages\UnsupportedMessageView.h"
 #include "Services\AppHost.h"
+#include "Data\utf.h"
 
 #include <algorithm>
 #include <cmath>
@@ -123,6 +125,12 @@ void MessageBubble::OnApplyTemplate()
 	_author = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Author"));
 	_authorLine = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_AuthorLine"));
 	_avatarBox = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_AvatarBox"));
+	if (auto avatarTap = dynamic_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(_avatarBox))
+	{
+		avatarTap->Click += ref new RoutedEventHandler(this, &MessageBubble::OnAvatarClick);
+	}
+	_bubbleTap = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_BubbleTap"));
+	SwipeWithBubble(_bubbleTap);  // a swipe begun on the bubble's own press is the bubble's
 	_avatar = dynamic_cast<Image^>(GetTemplateChild(L"PART_Avatar"));
 	_avatarPath = "-";  // nothing shown yet
 	_content = dynamic_cast<Border^>(GetTemplateChild(L"PART_Content"));
@@ -503,6 +511,10 @@ void MessageBubble::Show()
 	}
 	// Check boxes shown: no side columns, the row's shift kept free (MessageMedia.h).
 	const bool selecting = BubblesSelecting();
+	// Select mode: the parts take no touch (the bubble's press holds them all),
+	// the row's check box does.
+	_bubbleTap->IsHitTestVisible = !selecting;
+	_avatarBox->IsHitTestVisible = !selecting;
 	_root->ColumnDefinitions->GetAt(0)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->ColumnDefinitions->GetAt(4)->Width = GridLength(selecting ? 0 : 19.2);
 	_root->Margin = Thickness(0, 0, selecting ? kSelectShift : 0, 0);
@@ -673,6 +685,26 @@ void MessageBubble::Show()
 		_reactions->HorizontalAlignment = layout.outgoing ? Windows::UI::Xaml::HorizontalAlignment::Right
 			: Windows::UI::Xaml::HorizontalAlignment::Left;
 	}
+}
+
+// The author's picture is a part of its own (bubble parts design §3): their
+// info, as a group's participant row opens it.
+void MessageBubble::OnAvatarClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_item == nullptr || JustSwiped() || _item->Row().senderJid.empty())
+	{
+		return;
+	}
+	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
+	if (frame == nullptr)
+	{
+		return;
+	}
+	Sup::Pages::ChatInfoPage::ComingWith(nullptr);
+	Sup::Pages::ChatInfoPage::Forget();
+	frame->Navigate(Sup::Pages::ChatInfoPage::typeid, ref new Platform::String(sup::data::utf16(_item->Row().senderJid).c_str()));
 }
 
 // SupRT: the author's picture beside a group's incoming run - theirs from
