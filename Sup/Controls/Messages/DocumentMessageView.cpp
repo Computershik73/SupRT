@@ -80,12 +80,13 @@ void DocumentMessageView::OnApplyTemplate()
 	_band = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Band"));
 	_icon = dynamic_cast<Image^>(GetTemplateChild(L"PART_Icon"));
 	_name = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Name"));
-	_button = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Button"));
+	_button = dynamic_cast<Button^>(GetTemplateChild(L"PART_Button"));
+	SwipeWithBubble(_button);
+	_button->Click += ref new RoutedEventHandler(this, &DocumentMessageView::OnButton);
+	_tap = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Tap"));
 	_progress = dynamic_cast<ProgressBar^>(GetTemplateChild(L"PART_Progress"));
 	_info = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Info"));
 	_square = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Square"));
-	_ring = dynamic_cast<Windows::UI::Xaml::Shapes::Shape^>(GetTemplateChild(L"PART_Ring"));
-	_ringIcon = dynamic_cast<IconElement^>(GetTemplateChild(L"PART_RingIcon"));
 	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &DocumentMessageView::OnClick);
@@ -111,8 +112,7 @@ void DocumentMessageView::Fill()
 	Windows::UI::Xaml::Media::Brush^ side = SideText(_item);
 	_name->Foreground = side;
 	_info->Foreground = side;
-	_ring->Stroke = side;
-	_ringIcon->Foreground = side;
+	_button->Foreground = side;  // its ring and icon; pressed, white (WaMediaButtonStyle)
 	_square->Fill = SquareFill(_item);
 	const std::wstring ext = Extension(_item->Text);
 	const wchar_t *icon = TypeIcon(ext);
@@ -121,8 +121,6 @@ void DocumentMessageView::Fill()
 		_icon->Source = ref new BitmapImage(ref new Uri(ref new String(icon)));
 		_iconUri = icon;
 	}
-	// ShouldShowActionButton: not here and not moving.
-	_button->Visibility = Shown(!MediaHere(row) && !MediaMoving(_item) && !(row.fromMe && row.status == MsgStatus::Pending));
 
 	// FooterInfoStr: pages, TYPE and size joined by bullets, without what is unknown.
 	String^ size = Sup::Services::AppHost::Current().Format().FileSize(row.size);
@@ -136,6 +134,12 @@ void DocumentMessageView::Fill()
 	ShowProgress();
 }
 
+void DocumentMessageView::ShowButton()
+{
+	const bool shown = ShowMediaButton(_button, _item) != sup::data::MediaButton::None;
+	Grid::SetColumnSpan(_tap, shown ? 2 : 3);  // no button: the band takes its room
+}
+
 void DocumentMessageView::ShowProgress()
 {
 	if (_item == nullptr || _progress == nullptr)
@@ -143,6 +147,7 @@ void DocumentMessageView::ShowProgress()
 		return;
 	}
 	const bool moving = MediaMoving(_item);
+	ShowButton();  // "cancel" while it moves
 	_progress->Visibility = Shown(moving);
 	if (moving)
 	{
@@ -160,4 +165,11 @@ void DocumentMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 	{
 		OpenOrDownload(_item);
 	}
+}
+
+void DocumentMessageView::OnButton(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ActMediaButton(_item, nullptr);
 }

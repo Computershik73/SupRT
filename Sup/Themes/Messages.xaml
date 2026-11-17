@@ -459,6 +459,11 @@
                                 <SymbolIcon x:Name="PART_Pause" Symbol="Pause" Foreground="White" Visibility="Collapsed"/>
                             </Grid>
                         </Button>
+                        <!-- An audio file's round button (bubble parts design §4: download,
+                             cancel, retry, then play / pause here); a voice note keeps
+                             PART_Button above as it was (the design leaves voice notes be). -->
+                        <Button x:Name="PART_MediaButton" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                VerticalAlignment="Center" Visibility="Collapsed"/>
                         <Grid x:Name="PART_Bar" MinHeight="25.6" Margin="14.4,16,9.6,0" VerticalAlignment="Top"
                               IsHitTestVisible="False">
                             <Rectangle Fill="White" Opacity="0.4" Height="3.2" Margin="0,4.8,0,0" VerticalAlignment="Top"/>
@@ -487,29 +492,38 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:DocumentMessageView">
-                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <!-- Two parts (bubble parts design §3): the band - the square, the
+                         name and the line under it - is a Button that dims alone and
+                         opens the file (or downloads it); the round button at its right
+                         (WaMediaButtonStyle) is one of its own. With no button (the file
+                         is here) the band takes its column too (code: its ColumnSpan). -->
                     <Grid x:Name="PART_Band" Height="64">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="64"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Rectangle x:Name="PART_Square"/>
-                        <Image x:Name="PART_Icon" Width="21.6" Height="25.6" Stretch="UniformToFill"/>
-                        <StackPanel Grid.Column="1" Margin="11.2,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
-                                       TextWrapping="NoWrap" TextTrimming="WordEllipsis"/>
-                            <TextBlock x:Name="PART_Info" FontSize="14.4" Opacity="0.7" TextWrapping="NoWrap"/>
-                        </StackPanel>
-                        <Grid x:Name="PART_Button" Grid.Column="2" Width="38.4" Height="38.4" Margin="0,0,11.2,0"
-                              VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-                            <Ellipse x:Name="PART_Ring" StrokeThickness="2.56"/>
-                            <BitmapIcon x:Name="PART_RingIcon" UriSource="ms-appx:///Assets/Wa/download.png"/>
-                        </Grid>
+                        <Button x:Name="PART_Tap" Grid.ColumnSpan="2" Style="{StaticResource WaBareButtonStyle}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="64"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle x:Name="PART_Square"/>
+                                <Image x:Name="PART_Icon" Width="21.6" Height="25.6" Stretch="UniformToFill"/>
+                                <StackPanel Grid.Column="1" Margin="11.2,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                                               TextWrapping="NoWrap" TextTrimming="WordEllipsis"/>
+                                    <TextBlock x:Name="PART_Info" FontSize="14.4" Opacity="0.7" TextWrapping="NoWrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="PART_Button" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                Margin="0,0,11.2,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <ProgressBar x:Name="PART_Progress" Grid.ColumnSpan="3" Foreground="White" Maximum="1" Padding="0"
                                      VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
                     </Grid>
-                    </Button>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

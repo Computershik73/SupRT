@@ -76,6 +76,9 @@ void AudioMessageView::OnApplyTemplate()
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Button"))->Click +=
 		ref new RoutedEventHandler(this, &AudioMessageView::OnClick);
 	SwipeWithBubble(_button);  // a reply's swipe begun on the button is the bubble's
+	_mediaButton = dynamic_cast<Button^>(GetTemplateChild(L"PART_MediaButton"));
+	SwipeWithBubble(_mediaButton);
+	_mediaButton->Click += ref new RoutedEventHandler(this, &AudioMessageView::OnMediaButton);
 	_thumbUri = nullptr;
 	_icon = nullptr;
 	Fill();
@@ -160,6 +163,10 @@ void AudioMessageView::Fill()
 	_button->Opacity = icon != nullptr ? 1.0 : 0.0;  // keeps its room, as WhatsApp's
 	_button->IsHitTestVisible = icon != nullptr;
 	_button->Margin = Thickness(right ? 8 : 12.8, 0, 0, 0);
+	// An audio file: the new button in the old one's place (bubble parts design §4).
+	_button->Visibility = Shown(!IsFile());
+	_mediaButton->Margin = _button->Margin;
+	_mediaButton->Foreground = SideText(_item);
 	if (icon != nullptr && icon != _icon)
 	{
 		_buttonIcon->UriSource = ref new Uri(ref new String(icon));
@@ -196,6 +203,26 @@ void AudioMessageView::ShowPlayback()
 	const bool playing = current && player.Playing();
 	_pause->Visibility = Shown(playing);
 	_buttonIcon->Visibility = Shown(!playing);
+	if (IsFile())
+	{
+		const sup::data::MediaButton which = ShowMediaButton(_mediaButton, _item);
+		if (which == sup::data::MediaButton::None)
+		{
+			// Keeps its room, as the old one did (ours, being sent).
+			_mediaButton->Visibility = Windows::UI::Xaml::Visibility::Visible;
+			_mediaButton->Opacity = 0;
+			_mediaButton->IsHitTestVisible = false;
+		}
+		else
+		{
+			_mediaButton->Opacity = 1;
+			_mediaButton->IsHitTestVisible = true;
+			if (which == sup::data::MediaButton::Play && playing)
+			{
+				safe_cast<SymbolIcon^>(_mediaButton->Content)->Symbol = Symbol::Pause;
+			}
+		}
+	}
 	_barFill->Width = current ? _bar->ActualWidth * player.Fraction() : 0;
 	if (_item->KindOf() == MessageKind::Voice)
 	{
@@ -210,6 +237,10 @@ void AudioMessageView::ShowProgress()
 		return;
 	}
 	const bool moving = MediaMoving(_item);
+	if (IsFile())
+	{
+		ShowPlayback();  // the button: "cancel" while it moves
+	}
 	_progress->Visibility = Shown(moving);
 	if (moving)
 	{
@@ -234,4 +265,23 @@ void AudioMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 		return;
 	}
 	OpenOrDownload(_item);
+}
+
+bool AudioMessageView::IsFile() const
+{
+	return _item != nullptr && _item->KindOf() == MessageKind::Audio;
+}
+
+void AudioMessageView::OnMediaButton(Object^ sender, RoutedEventArgs^ e)
+{
+	if (_item == nullptr || MessageBubble::JustSwiped())
+	{
+		return;
+	}
+	if (sup::data::mediaButton(_item->Row(), MediaMoving(_item)) == sup::data::MediaButton::Play)
+	{
+		OnClick(sender, e);  // here: play or pause in place, as the voice note's button
+		return;
+	}
+	ActMediaButton(_item, nullptr);
 }

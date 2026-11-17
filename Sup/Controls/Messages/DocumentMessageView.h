@@ -38,17 +38,18 @@ namespace Sup
 		private:
 			void Fill();
 			void OnClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnButton(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowButton();  // the button and the band's width with or without it
 
 			ViewModels::MessageItem^ _item;
 			Windows::UI::Xaml::FrameworkElement^ _band;
 			Windows::UI::Xaml::Controls::Image^ _icon;
 			Windows::UI::Xaml::Controls::TextBlock^ _name;
-			Windows::UI::Xaml::FrameworkElement^ _button;
+			Windows::UI::Xaml::Controls::Button^ _button;  // download / cancel / retry (ShowMediaButton)
+			Windows::UI::Xaml::FrameworkElement^ _tap;     // the band: opens the file
 			Windows::UI::Xaml::Controls::ProgressBar^ _progress;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;
 			Windows::UI::Xaml::Shapes::Shape^ _square;
-			Windows::UI::Xaml::Shapes::Shape^ _ring;
-			Windows::UI::Xaml::Controls::IconElement^ _ringIcon;
 			const wchar_t *_iconUri;
 		};
 	}

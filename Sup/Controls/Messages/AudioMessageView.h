@@ -46,6 +46,8 @@ namespace Sup
 			void Fill();
 			void ShowPlayback();
 			void OnClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnMediaButton(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			bool IsFile() const;  // an audio file, not a voice note: the new button
 
 			ViewModels::MessageItem^ _item;
 			Windows::UI::Xaml::Controls::Grid^ _root;
@@ -55,6 +57,7 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _button;
 			Windows::UI::Xaml::Controls::BitmapIcon^ _buttonIcon;
 			Windows::UI::Xaml::UIElement^ _pause;
+			Windows::UI::Xaml::Controls::Button^ _mediaButton;  // an audio file's (WaMediaButtonStyle)
 			Windows::UI::Xaml::FrameworkElement^ _barFill;
 			int _voiceSubscription;
 			Windows::UI::Xaml::FrameworkElement^ _bar;
