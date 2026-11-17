@@ -36,6 +36,9 @@ namespace Sup
 			void Show(ViewModels::MessageItem^ item, bool timed);
 			// Its pictures hold bitmaps only while the row is near the screen (MessageBubble::SetNearby).
 			void SetNearby(bool nearby);
+			// A member's transfer moved (MessageModel raises "Progress" on the holder):
+			// the tiles' buttons and bars.
+			void ShowProgress();
 
 		protected:
 			virtual void OnApplyTemplate() override;
@@ -43,6 +46,7 @@ namespace Sup
 		private:
 			void Fill();
 			void OnTile(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnButton(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
 			bool _timed;
@@ -53,6 +57,8 @@ namespace Sup
 			Windows::UI::Xaml::Controls::TextBlock^ _moreText;
 			Windows::UI::Xaml::Controls::Button^ _tiles[4];
 			std::shared_ptr<PictureLoader> _loaders[4];
+			Windows::UI::Xaml::Controls::Button^ _buttons[4];
+			Windows::UI::Xaml::Controls::ProgressBar^ _bars[4];
 		};
 	}
 }

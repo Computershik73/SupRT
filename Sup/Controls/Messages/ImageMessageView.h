@@ -51,6 +51,7 @@ namespace Sup
 		private:
 			void Fill();
 			void OnClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnButton(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
 			Windows::Foundation::Size _footer;
@@ -60,11 +61,9 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _picture;
 			Windows::UI::Xaml::FrameworkElement^ _shade;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;
-			Windows::UI::Xaml::UIElement^ _button;
-			Windows::UI::Xaml::Controls::BitmapIcon^ _buttonIcon;
+			Windows::UI::Xaml::Controls::Button^ _button;  // download / cancel / retry / play (ShowMediaButton)
 			Windows::UI::Xaml::Controls::ProgressBar^ _progress;
 			Windows::UI::Xaml::Controls::RichTextBlock^ _caption;
-			const wchar_t *_icon;  // the button's, as set
 		};
 	}
 }

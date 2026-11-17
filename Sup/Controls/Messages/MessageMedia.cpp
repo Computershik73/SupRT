@@ -165,6 +165,52 @@ bool Sup::Controls::MediaMoving(MessageItem^ item)
 	return row.mediaState == MediaState::Loading || item->Progress >= 0;
 }
 
+MediaButton Sup::Controls::ShowMediaButton(Button^ button, MessageItem^ item)
+{
+	const MediaButton which = item != nullptr ? mediaButton(item->Row(), MediaMoving(item)) : MediaButton::None;
+	button->Visibility = which != MediaButton::None ? Windows::UI::Xaml::Visibility::Visible
+		: Windows::UI::Xaml::Visibility::Collapsed;
+	if (which == MediaButton::None)
+	{
+		return which;
+	}
+	const Symbol symbol = which == MediaButton::Cancel ? Symbol::Cancel
+		: which == MediaButton::Retry ? Symbol::Refresh
+		: which == MediaButton::Play ? Symbol::Play : Symbol::Download;
+	auto icon = dynamic_cast<SymbolIcon^>(button->Content);
+	if (icon == nullptr)
+	{
+		icon = ref new SymbolIcon();
+		button->Content = icon;
+	}
+	if (icon->Symbol != symbol)
+	{
+		icon->Symbol = symbol;
+	}
+	return which;
+}
+
+void Sup::Controls::ActMediaButton(MessageItem^ item, FrameworkElement^ from)
+{
+	if (item == nullptr || MessageBubble::JustSwiped())
+	{
+		return;
+	}
+	switch (mediaButton(item->Row(), MediaMoving(item)))
+	{
+	case MediaButton::Cancel:
+		Sup::Services::AppHost::Current().Messages().CancelDownload(item);
+		break;
+	case MediaButton::Download:
+	case MediaButton::Retry:
+	case MediaButton::Play:
+		OpenOrDownload(item, from);  // not here: downloads; here: opens
+		break;
+	default:
+		break;
+	}
+}
+
 void Sup::Controls::SwipeWithBubble(UIElement^ button)
 {
 	button->ManipulationMode = Windows::UI::Xaml::Input::ManipulationModes::TranslateX

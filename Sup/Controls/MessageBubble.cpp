@@ -271,6 +271,10 @@ void MessageBubble::ShowProgress()
 	{
 		document->ShowProgress();
 	}
+	else if (auto mosaic = dynamic_cast<AlbumMessageView^>(_view))
+	{
+		mosaic->ShowProgress();
+	}
 }
 
 void MessageBubble::ShowDivider(MessageItem^ item)

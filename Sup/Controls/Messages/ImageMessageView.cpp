@@ -36,7 +36,7 @@ namespace
 }
 
 ImageMessageView::ImageMessageView()
-	: _footer(0, 0), _footerOnPicture(false), _nearby(false), _icon(nullptr)
+	: _footer(0, 0), _footerOnPicture(false), _nearby(false)
 {
 	DefaultStyleKey = L"Sup.Controls.ImageMessageView";
 }
@@ -47,15 +47,15 @@ void ImageMessageView::OnApplyTemplate()
 	_picture = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Picture"));
 	_shade = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Shade"));
 	_info = dynamic_cast<TextBlock^>(GetTemplateChild(L"PART_Info"));
-	_button = dynamic_cast<UIElement^>(GetTemplateChild(L"PART_Button"));
-	_buttonIcon = dynamic_cast<BitmapIcon^>(GetTemplateChild(L"PART_ButtonIcon"));
+	_button = dynamic_cast<Button^>(GetTemplateChild(L"PART_Button"));
+	SwipeWithBubble(_button);
+	_button->Click += ref new RoutedEventHandler(this, &ImageMessageView::OnButton);
 	_progress = dynamic_cast<ProgressBar^>(GetTemplateChild(L"PART_Progress"));
 	_caption = dynamic_cast<RichTextBlock^>(GetTemplateChild(L"PART_Caption"));
 	_loader.reset(new PictureLoader(safe_cast<Image^>(GetTemplateChild(L"PART_Thumb"))));
 	SwipeWithBubble(safe_cast<UIElement^>(GetTemplateChild(L"PART_Tap")));
 	safe_cast<Windows::UI::Xaml::Controls::Primitives::ButtonBase^>(GetTemplateChild(L"PART_Tap"))->Click +=
 		ref new RoutedEventHandler(this, &ImageMessageView::OnClick);
-	_icon = nullptr;
 	Fill();
 }
 
@@ -105,19 +105,11 @@ void ImageMessageView::Fill()
 	_shade->Visibility = Shown(_footerOnPicture);
 	_shade->Height = 22.4 + _footer.Height + 6.4;
 
-	// The button: a photo's while it is not on the phone, a video's always
-	// (download, then play); none while it moves.
+	// The button (Data/mediabutton): download, cancel while it moves, retry,
+	// a video's play.
 	const bool here = MediaHere(row);
 	const bool moving = MediaMoving(_item);
-	const wchar_t *icon = moving || (row.fromMe && row.status == MsgStatus::Pending) ? nullptr
-		: !here ? L"ms-appx:///Assets/Wa/download.png"
-		: video ? L"ms-appx:///Assets/Wa/play.png" : nullptr;
-	_button->Visibility = Shown(icon != nullptr);
-	if (icon != nullptr && icon != _icon)
-	{
-		_buttonIcon->UriSource = ref new Uri(ref new String(icon));
-		_icon = icon;
-	}
+	ShowMediaButton(_button, _item);
 
 	// FileMessageViewModelBase.MediaInfoStr: a video's size, then its duration.
 	const bool info = video && !moving;
@@ -148,9 +140,9 @@ void ImageMessageView::ShowProgress()
 	}
 	const bool moving = MediaMoving(_item);
 	_progress->Visibility = Shown(moving);
+	ShowMediaButton(_button, _item);  // "cancel" over the bar while it moves
 	if (moving)
 	{
-		_button->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // the tap took: no "download" over the bar
 		const double p = _item->Progress;
 		_progress->IsIndeterminate = p <= 0;
 		_progress->Value = p > 0 ? p : 0;
@@ -165,4 +157,11 @@ void ImageMessageView::OnClick(Object^ sender, RoutedEventArgs^ e)
 	{
 		OpenOrDownload(_item, _picture);
 	}
+}
+
+void ImageMessageView::OnButton(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	ActMediaButton(_item, _picture);
 }

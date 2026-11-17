@@ -30,6 +30,7 @@
 
 #include <memory>
 
+#include "Data\mediabutton.h"
 #include "ViewModels\MessageItem.h"
 
 namespace Sup
@@ -74,6 +75,14 @@ namespace Sup
 		bool MediaMoving(ViewModels::MessageItem^ item);
 		// from: the picture a photo or a video grows out of into the viewer.
 		void OpenOrDownload(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ from = nullptr);
+		// A media message's round button (bubble parts design §4, Data/mediabutton):
+		// shown or not and its icon (WaMediaButtonStyle in the template); returns
+		// which it shows. A press acts by what it shows now (ActMediaButton):
+		// download / retry asks the core (OpenOrDownload's offline word
+		// included), cancel stops it (MessageModel::CancelDownload), play opens
+		// the file (the viewer, from: the picture it grows out of).
+		sup::data::MediaButton ShowMediaButton(Windows::UI::Xaml::Controls::Button^ button, ViewModels::MessageItem^ item);
+		void ActMediaButton(ViewModels::MessageItem^ item, Windows::UI::Xaml::FrameworkElement^ from);
 		// A bubble's button takes the bubble's manipulation mode: a swipe begun
 		// on a picture, a document or a quote is the bubble's too (a Button's
 		// own mode is the system's alone, and the reply's swipe did not take

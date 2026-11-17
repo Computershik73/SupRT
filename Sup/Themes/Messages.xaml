@@ -320,11 +320,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:ImageMessageView">
-                    <!-- A caption is a text of the bubble under the picture - the whole
-                         of it, the bubble's 17.6 and padding (three lines on the
-                         picture's shade cut a long one off); the shade is the
-                         footer's alone, when there is no caption. -->
-                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <!-- Three parts (bubble parts design §3): the picture is a Button of
+                         its own that dims alone (WaBareButtonStyle: the viewer, or the
+                         download); the round button lies over it as a Button of its own
+                         (WaMediaButtonStyle, 76.8 as 2.16's ring was); the caption under it
+                         is the bubble's text - the bubble's press, which tilts the whole.
+                         A caption is the whole of it, the bubble's 17.6 and padding (three
+                         lines on the picture's shade cut a long one off); the shade is
+                         the footer's alone, when there is no caption. -->
                     <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -333,6 +336,7 @@
                     <RichTextBlock x:Name="PART_Caption" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
                                    FontSize="17.6" Foreground="White" TextWrapping="Wrap" IsTextSelectionEnabled="False"
                                    Margin="11.2,6.4,11.2,1.6" HorizontalAlignment="Left" Visibility="Collapsed"/>
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
                     <Grid x:Name="PART_Picture" Background="{StaticResource WaInactiveBrush}">
                         <Image x:Name="PART_Thumb" Stretch="UniformToFill" IsHitTestVisible="False"/>
                         <Rectangle x:Name="PART_Shade" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
@@ -346,16 +350,13 @@
                         <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="25.6" Foreground="White"
                                    Margin="9.6,4.8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                                    IsHitTestVisible="False" Visibility="Collapsed"/>
-                        <Grid x:Name="PART_Button" Width="76.8" Height="76.8" HorizontalAlignment="Center"
-                              VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed">
-                            <Ellipse Stroke="White" StrokeThickness="5.12"/>
-                            <BitmapIcon x:Name="PART_ButtonIcon" Foreground="White"/>
-                        </Grid>
                         <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Padding="0"
                                      VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
                     </Grid>
-                    </Grid>
                     </Button>
+                    <Button x:Name="PART_Button" Style="{StaticResource WaMediaButtonStyle}" Width="76.8" Height="76.8"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -380,23 +381,42 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <Button x:Name="PART_Tile0" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image0" Stretch="UniformToFill"/></Grid>
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image0" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress0" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
                         </Button>
                         <Button x:Name="PART_Tile1" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image1" Stretch="UniformToFill"/></Grid>
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image1" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress1" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
                         </Button>
                         <Button x:Name="PART_Tile2" Grid.Row="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image2" Stretch="UniformToFill"/></Grid>
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image2" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress2" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
                         </Button>
                         <Button x:Name="PART_Tile3" Grid.Row="2" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                             <Grid Background="{StaticResource WaInactiveBrush}">
                                 <Image x:Name="PART_Image3" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress3" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
                                 <Grid x:Name="PART_More" Background="#99000000" Visibility="Collapsed">
                                     <TextBlock x:Name="PART_MoreText" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="38.4"
                                                Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Grid>
                         </Button>
+                        <!-- Each tile's own round button (bubble parts design §4), over the
+                             tile and not in it - the tile dims alone, the button tilts alone;
+                             none on the "+N" tile (code). -->
+                        <Button x:Name="PART_Button0" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button1" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button2" Grid.Row="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button3" Grid.Row="2" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                         <Rectangle x:Name="PART_Shade" Grid.Row="2" Grid.ColumnSpan="3" Height="46.4" VerticalAlignment="Bottom"
                                    IsHitTestVisible="False" Visibility="Collapsed">
                             <Rectangle.Fill>
