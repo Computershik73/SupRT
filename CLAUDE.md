@@ -168,6 +168,16 @@ too, their bar the platform's `Slider` that seeks (`WaSeekSliderStyle`, `VoicePl
 tilts (the phone's `ListViewItem` template copied without it, `Views/MessageListView.xaml`). A
 download can be cancelled (protocol 23 `CancelDownload`, `MediaState::Cancelled = 4`, kept:
 `Messenger::thumbnail` fetches `None` only).
+The call screen, M5 (2026-11-18, design `2026-11-17-m5-call-screen-design.md`, plan of 11-17; built,
+waits for the phone): `CallScreenPage` on the wizard's Perlin noise over the whole page, under the
+status bar - its palette by `Data/callview`'s `tint` (emerald while the call is made or rings, the
+peer's picture's while it runs - `Data/callpalette`, one clean hue, never muddy - red for a call
+declined or broken; `NoiseBackground` takes any four colours and stops drawing under the peer's
+video, `SetCovered`), the name with the picture as a square to its right, modern Metro tiles
+(`CallTileStyle`: speaker / microphone / video, end across; incoming; the peer asking for video).
+A video call has one row of four icon-only tiles, the peer's video whole with the controls gone
+after 3 s, and our camera's window dragged anywhere and always pulled to its nearest side, into a
+corner near two (`Data/selfwindow`).
 
 ## Build
 
