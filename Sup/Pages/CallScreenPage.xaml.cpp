@@ -268,6 +268,9 @@ CallScreenPage::CallScreenPage()
 				- Window::Current->Bounds.Y));
 		}
 		self->Content->Margin = Thickness(kMargin, top, kMargin, kMargin);
+		// The page is always dark: the status bar's words white over the noise,
+		// in the light theme too (its own colour again when the page goes).
+		Windows::UI::ViewManagement::StatusBar::GetForCurrentView()->ForegroundColor = Windows::UI::Colors::White;
 		self->Arrive();
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
@@ -294,6 +297,7 @@ CallScreenPage::CallScreenPage()
 		{
 			self->_attached = false;
 			HardwareButtons::BackPressed -= self->_backToken;
+			Windows::UI::ViewManagement::StatusBar::GetForCurrentView()->ForegroundColor = nullptr;
 		}
 	});
 }
