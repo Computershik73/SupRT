@@ -37,14 +37,9 @@
             <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"
                                CommonNavigationTransitionInfo.IsStaggerElement="True"/>
         </DataTemplate>
-        <!-- The tiles and, while fewer than three, the "+" in the next cell: a
-             the app bar's "add" button without its label, 1.54 times larger
-             in every part (measured on the phone: ring 37.3 with a 2.7 line,
-             add.png over 39 -> 57.6, 4, 60), tilting as they do - pressed, the ring is
-             filled with the foreground and the plus takes the background;
-             centred in its square; it picks a chat to pin (OnPinAdd).
-             Only the ring takes the touch: the template's root has no
-             background. A press on the row's blank is its own
+        <!-- The tiles and, while fewer than three, the "+" in the next cell
+             (WaTileRingButtonStyle), centred in its square; it picks a chat to
+             pin (OnPinAdd). A press on the row's blank is its own
              (OnPinnedPressed): the row does not tilt whole. -->
         <DataTemplate x:Key="PinnedTemplate">
             <Grid Background="Transparent" Loaded="OnPinnedLoaded" PointerPressed="OnPinnedPressed">
@@ -72,7 +67,7 @@
                                             </LinearGradientBrush>
                                         </Rectangle.Fill>
                                     </Rectangle>
-                                    <TextBlock Text="{Binding Title}" Foreground="White" Margin="8,0,8,8"
+                                    <TextBlock x:Name="TileName" Text="{Binding Title}" Foreground="White" Margin="8,0,8,8"
                                                VerticalAlignment="Bottom" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                                FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
                                     <!-- Its ink 8.5 from the top and the right, as the name's
@@ -88,39 +83,9 @@
                         </DataTemplate>
                     </GridView.ItemTemplate>
                 </GridView>
-                <Button HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnPinAdd" Visibility="Collapsed">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Grid x:Name="Root">
-                                <VisualStateManager.VisualStateGroups>
-                                    <VisualStateGroup x:Name="CommonStates">
-                                        <VisualState x:Name="Normal">
-                                            <Storyboard>
-                                                <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
-                                            </Storyboard>
-                                        </VisualState>
-                                        <VisualState x:Name="PointerOver"/>
-                                        <VisualState x:Name="Pressed">
-                                            <Storyboard>
-                                                <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneForegroundBrush}"/>
-                                                </ObjectAnimationUsingKeyFrames>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Plus" Storyboard.TargetProperty="Foreground">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneBackgroundBrush}"/>
-                                                </ObjectAnimationUsingKeyFrames>
-                                            </Storyboard>
-                                        </VisualState>
-                                        <VisualState x:Name="Disabled"/>
-                                    </VisualStateGroup>
-                                </VisualStateManager.VisualStateGroups>
-                                <Ellipse x:Name="Ring" Width="57.6" Height="57.6" Fill="Transparent"
-                                         Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="4"/>
-                                <BitmapIcon x:Name="Plus" UriSource="ms-appx:///Assets/Wa/add.png" Width="60" Height="60"
-                                            IsHitTestVisible="False" Foreground="{ThemeResource PhoneForegroundBrush}"/>
-                            </Grid>
-                        </ControlTemplate>
-                    </Button.Template>
+                <Button HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnPinAdd" Visibility="Collapsed"
+                        Style="{StaticResource WaTileRingButtonStyle}">
+                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/add.png" Width="60" Height="60"/>
                 </Button>
             </Grid>
         </DataTemplate>
@@ -133,10 +98,9 @@
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
                        HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </StackPanel>
-        <!-- A tap opens the chat; the row's name is the continuum's exit
-             element (ChatItemControl's template), flying into the chat's title. -->
+        <!-- A tap opens the chat; the row's or the tile's name flies into the
+             chat's title (ChatListPanel::NameIn, ChatPage::Open). -->
         <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0" IsItemClickEnabled="True"
-                  ContinuumNavigationTransitionInfo.ExitElementContainer="True"
                   ItemClick="OnRowClick" ItemTemplateSelector="{StaticResource RowTemplates}">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">

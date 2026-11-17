@@ -152,8 +152,8 @@ actions on the phone's translucent bar.
 Motion by the spec (2026-11-17, modern Metro spec §5.1; built, waits for the phone): the system's
 transitions where the spec names them - the chat and the info page by `ContinuumNavigationTransitionInfo`
 (the row's name, the chat's title, the hero's name; the hand-made `NameFlight`, `App::FadeTo` and the
-info page's flight are gone), settings by the turnstile, crop by the slide, the call log's group
-and a person's calls as added items (`AddDeleteThemeTransition`; `Motion::Roll` is gone); the
+info page's flight are gone), settings by the turnstile, crop by the slide, a person's calls as
+added items (`AddDeleteThemeTransition`; the call log's group keeps `Motion::Roll`, the user's); the
 banner's swivel at the toolkit's numbers; opacity a switch, not a fade (the chat's subtitle, the
 footer's status, the main title's line); the phone's "turn off animations" followed
 (`Motion::Enabled`, `Motion::Begin`). 8.1 cannot hand the frame a transition of one's own

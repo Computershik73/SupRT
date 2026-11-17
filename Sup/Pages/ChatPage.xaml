@@ -42,8 +42,9 @@
         <MediaElement x:Name="VoiceElement" Width="0" Height="0"/>
 
         <!-- The title, the artifact's ".ch" x 1.6: 19.2 at the sides, 4.8 above,
-             9.6 below; the picture 35.2, 12.8 to the name; the name Semibold
-             20.8, under it the state 14.4 in the accent's text colour ("online",
+             9.6 below; the picture 35.2, 12.8 to the name; the name 20.8 in the
+             chat rows' Light (not the mock-up's Semibold: the name it flies from
+             is Light, and the title stood heavier - the user's, 2026-11-17), under it the state 14.4 in the accent's text colour ("online",
              "typing..."; nothing when not known - 2.16's "tap for info" is gone:
              the tilt says it is tappable); at the right the call and the video
              call in circles 35.2, 14.4 apart (WaCircleButtonStyle). A level-1
@@ -67,7 +68,7 @@
                         <Image x:Name="ChatAvatar" Stretch="UniformToFill"/>
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="12.8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaSemiboldTextFontFamily}"
+                        <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaDisplayFontFamily}"
                                    FontSize="20.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                    ContinuumNavigationTransitionInfo.IsEntranceElement="True"
                                    ContinuumNavigationTransitionInfo.IsExitElement="True"/>

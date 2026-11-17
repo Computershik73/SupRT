@@ -181,13 +181,45 @@ void ChatListPanel::ShowEmpty()
 
 void ChatListPanel::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 {
-	(void) sender;
 	auto chat = dynamic_cast<ViewModels::ChatItem^>(e->ClickedItem);
 	if (chat == nullptr)
 	{
 		return;
 	}
-	Sup::Pages::ChatPage::Open(chat->Jid);
+	// sender: the list for a row, the pinned tiles' GridView for a tile.
+	Sup::Pages::ChatPage::Open(chat->Jid, NameIn(dynamic_cast<ListViewBase^>(sender), chat));
+}
+
+namespace
+{
+	// A row's name (ChatItemControl) or a pinned tile's (TileName) under at.
+	UIElement^ NameBelow(DependencyObject^ at)
+	{
+		if (auto row = dynamic_cast<Sup::Controls::ChatItemControl^>(at))
+		{
+			return row->TitleBlock();
+		}
+		auto text = dynamic_cast<TextBlock^>(at);
+		if (text != nullptr && text->Name == L"TileName")
+		{
+			return text;
+		}
+		const int n = Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(at);
+		for (int i = 0; i < n; ++i)
+		{
+			if (UIElement^ found = NameBelow(Windows::UI::Xaml::Media::VisualTreeHelper::GetChild(at, i)))
+			{
+				return found;
+			}
+		}
+		return nullptr;
+	}
+}
+
+UIElement^ ChatListPanel::NameIn(ListViewBase^ list, Object^ item)
+{
+	auto container = list != nullptr ? dynamic_cast<DependencyObject^>(list->ContainerFromItem(item)) : nullptr;
+	return container != nullptr ? NameBelow(container) : nullptr;
 }
 
 void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e)

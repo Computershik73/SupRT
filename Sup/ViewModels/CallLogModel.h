@@ -16,8 +16,8 @@
 // long seen.
 //
 // One group can be open (modern Metro §6.2): its panel (CallGroupPanel) is
-// inserted after its row, not a Reset - the list's own transitions move its
-// neighbours (CallHistoryList). A change of the log
+// inserted after its row, not a Reset - the list moves its neighbours
+// itself, the view unrolls the panel (CallHistoryList). A change of the log
 // remakes the list and opens again the group with the same newest call, if
 // it is still there.
 //
@@ -60,8 +60,8 @@ namespace Sup
 			// The log was looked at: nothing missed is new any more.
 			void MarkSeen();
 			// The group in place: Open inserts its panel and makes it the open
-			// one - the panel open before stays until Remove; Remove takes a
-			// panel out (gone already, or null: nothing).
+			// one - the panel open before stays until Remove (the view rolls it up
+			// meanwhile); Remove takes a panel out (gone already: nothing).
 			CallGroupPanel^ Open(CallLogItem^ group);
 			void Remove(CallGroupPanel^ panel);
 			// One call as the opened group's row shows it; a person's info shows

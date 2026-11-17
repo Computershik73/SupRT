@@ -87,15 +87,27 @@ void MediaStrip::Show()
 	}
 	if (n > 0)
 	{
-		// "More": a ring (the app bar's "...") in the middle of the last place.
+		// "More": the pinned chats' "+" ring (WaTileRingButtonStyle, the user's,
+		// 2026-11-17) in the middle of the last place, three dots in it - each
+		// as thick as the plus's line, the row as wide as the plus.
 		auto ring = ref new Button();
-		ring->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaCircleButtonStyle"));
-		ring->Width = 44.8;
-		ring->Height = 44.8;
+		ring->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaTileRingButtonStyle"));
 		ring->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
 		ring->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
-		auto dots = ref new SymbolIcon();
-		dots->Symbol = Symbol::More;
+		const double kDot = 5.6, kStep = 11.2;  // 3 dots over 28: add.png's plus at 60 is 27.8 wide, its line 4.4
+		auto shape = ref new Windows::UI::Xaml::Media::GeometryGroup();
+		for (int i = 0; i < 3; ++i)
+		{
+			auto dot = ref new Windows::UI::Xaml::Media::EllipseGeometry();
+			dot->Center = Point(static_cast<float>(kDot / 2 + i * kStep), static_cast<float>(kDot / 2));
+			dot->RadiusX = kDot / 2;
+			dot->RadiusY = kDot / 2;
+			shape->Children->Append(dot);
+		}
+		auto dots = ref new PathIcon();
+		dots->Data = shape;
+		dots->Width = kDot + 2 * kStep;
+		dots->Height = kDot;
 		ring->Content = dots;
 		WeakReference weak(this);
 		ring->Click += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)

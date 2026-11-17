@@ -114,6 +114,10 @@ namespace Sup
 			// the chat page's menu too.
 			static void ShowMuteMenu(Platform::String^ jid, Windows::UI::Xaml::FrameworkElement^ at);
 			static void ConfirmClear(Platform::String^ jid, Platform::String^ title);
+			// The name in item's row or tile of list that flies into the chat's
+			// title (ChatPage::Open); null when it is not realized.
+			static Windows::UI::Xaml::UIElement^ NameIn(Windows::UI::Xaml::Controls::ListViewBase^ list,
+				Platform::Object^ item);
 
 		private:
 			void ShowEmpty();

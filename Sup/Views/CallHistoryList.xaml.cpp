@@ -7,6 +7,7 @@
 #include "Data\utf.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Controls\Motion.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -27,7 +28,7 @@ DataTemplate^ CallRowTemplateSelector::SelectTemplateCore(Object^ item, Dependen
 }
 
 CallHistoryList::CallHistoryList()
-	: _subscription(0)
+	: _subscription(0), _rolling(0)
 {
 	InitializeComponent();
 	List->ItemsSource = AppHost::Current().CallLog().Items();
@@ -71,19 +72,57 @@ void CallHistoryList::OnItemClick(Object^ sender, ItemClickEventArgs^ e)
 {
 	(void) sender;
 	auto group = dynamic_cast<ViewModels::CallLogItem^>(e->ClickedItem);
-	if (group == nullptr)
+	if (group == nullptr || _rolling > 0)
 	{
 		return;
 	}
-	// The panel open now goes, another group's comes under its row: inserted
-	// and removed items, which the list's own AddDeleteThemeTransition shows.
 	ViewModels::CallLogModel &log = AppHost::Current().CallLog();
+	// The panel open now rolls up and only then goes out (the rows follow it
+	// up); another group's opens at the same time, unrolling under its row.
 	ViewModels::CallGroupPanel^ old = log.OpenPanel();
-	if (!log.IsOpen(group))
+	const bool again = log.IsOpen(group);
+	if (!again)
 	{
-		log.Open(group);
+		ViewModels::CallGroupPanel^ panel = log.Open(group);
+		List->UpdateLayout();  // the panel's container, to measure it
+		if (FrameworkElement^ element = PanelElement(panel))
+		{
+			Roll(element, true, []() {});
+		}
 	}
-	log.Remove(old);
+	if (old != nullptr)
+	{
+		FrameworkElement^ element = PanelElement(old);
+		if (element == nullptr)
+		{
+			log.Remove(old);  // not on screen: nothing to see go
+		}
+		else
+		{
+			Roll(element, false, [old]() { AppHost::Current().CallLog().Remove(old); });
+		}
+	}
+}
+
+FrameworkElement^ CallHistoryList::PanelElement(Object^ panel)
+{
+	auto container = panel != nullptr ? dynamic_cast<ListViewItem^>(List->ContainerFromItem(panel)) : nullptr;
+	auto element = container != nullptr ? dynamic_cast<FrameworkElement^>(container->ContentTemplateRoot) : nullptr;
+	return element != nullptr && element->ActualHeight > 0 ? element : nullptr;
+}
+
+void CallHistoryList::Roll(FrameworkElement^ element, bool open, std::function<void()> done)
+{
+	++_rolling;
+	WeakReference weak(this);
+	Sup::Controls::Motion::Roll(element, open, [weak, done]()
+	{
+		if (CallHistoryList^ self = weak.Resolve<CallHistoryList>())
+		{
+			--self->_rolling;
+		}
+		done();
+	});
 }
 
 void CallHistoryList::OnPanelPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
@@ -97,7 +136,7 @@ void CallHistoryList::OnWrite(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	if (String^ jid = dynamic_cast<String^>(safe_cast<FrameworkElement^>(sender)->Tag))
 	{
-		Sup::Pages::ChatPage::Open(jid);
+		Sup::Pages::ChatPage::Open(jid, nullptr);
 	}
 }
 

@@ -119,13 +119,23 @@ namespace
 	}
 }
 
-void ChatPage::Open(String^ jid)
+void ChatPage::Open(String^ jid, UIElement^ flying)
 {
 	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-	if (frame != nullptr)
+	if (frame == nullptr)
 	{
-		frame->Navigate(ChatPage::typeid, jid);  // the page's continuum: the row's name flies into the title
+		return;
 	}
+	if (flying == nullptr)
+	{
+		frame->Navigate(ChatPage::typeid, jid);  // the page's continuum, nothing flying
+		return;
+	}
+	// The element named for this one navigation (Frame's infoOverride, 8.1's
+	// IFrame2), and kept by the back stack for the way home.
+	auto continuum = ref new Windows::UI::Xaml::Media::Animation::ContinuumNavigationTransitionInfo();
+	continuum->ExitElement = flying;
+	frame->Navigate(ChatPage::typeid, jid, continuum);
 }
 
 ChatPage::ChatPage()

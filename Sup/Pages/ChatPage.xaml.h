@@ -50,10 +50,12 @@
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
 //
-// The page comes by the platform's continuum (modern Metro §5): from the chat
-// list the tapped row's name (its list the exit container, the name the exit
-// element) flies into the title (the entrance element), and Back flies it
-// home. A hand-made flight of the name with its picture (NameFlight) stood
+// The page comes by the platform's continuum (modern Metro §5): the tapped
+// row's or pinned tile's name flies into the title (the entrance element),
+// and Back flies it home. The name is handed to the frame for that one
+// navigation (Open, ContinuumNavigationTransitionInfo::ExitElement): marked
+// in the template with the list as exit container, a tile's tap flew the
+// first row's name - the tiles are a GridView inside the list's first item. A hand-made flight of the name with its picture (NameFlight) stood
 // here before; the spec takes the system's, so the page needs no fade, no
 // quiet navigation and no measuring of rows. From anywhere else the same
 // transition plays with no element flying.
@@ -94,8 +96,9 @@ namespace Sup
 			static void ShowMessage(Platform::String^ jid, int64_t msgId);
 			// The next opening of a chat shows its search (the info page's "search").
 			static void OpenOnSearch();
-			// The chat jid, from wherever the caller is (a list, a tile).
-			static void Open(Platform::String^ jid);
+			// The chat jid, from wherever the caller is; flying: the name that
+			// flies into the title (a row's, a tile's), or null.
+			static void Open(Platform::String^ jid, Windows::UI::Xaml::UIElement^ flying);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;

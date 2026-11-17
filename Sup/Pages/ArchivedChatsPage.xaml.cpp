@@ -68,10 +68,9 @@ void ArchivedChatsPage::ShowEmpty()
 
 void ArchivedChatsPage::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 {
-	(void) sender;
 	if (auto chat = dynamic_cast<ViewModels::ChatItem^>(e->ClickedItem))
 	{
-		ChatPage::Open(chat->Jid);
+		ChatPage::Open(chat->Jid, Sup::Views::ChatListPanel::NameIn(dynamic_cast<ListViewBase^>(sender), chat));
 	}
 }
 
