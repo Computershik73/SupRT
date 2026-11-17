@@ -31,7 +31,7 @@ enum MsgFlag { kHidden = 1, kEdited = 2, kRevoked = 4, kGif = 8, kStarred = 16 }
 enum class CallResult { Missed = 0, Answered = 1, Rejected = 2, Cancelled = 3, Unavailable = 4, Failed = 5 };
 
 // media.state: the core's download (or our upload's file) of a media message.
-enum class MediaState { None = 0, Loading = 1, Done = 2, Failed = 3 };
+enum class MediaState { None = 0, Loading = 1, Done = 2, Failed = 3, Cancelled = 4 };  // 4: CancelDownload, kept (never fetched by itself again)
 
 struct ChatRow
 {

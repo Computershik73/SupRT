@@ -220,6 +220,7 @@
     <ClInclude Include="Data\tilemath.h" />
     <ClInclude Include="Data\viewerclose.h" />
     <ClInclude Include="Data\mediagroup.h" />
+    <ClInclude Include="Data\mediabutton.h" />
     <ClInclude Include="Data\richtext.h" />
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
@@ -940,6 +941,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\mediagroup.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mediabutton.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

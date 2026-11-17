@@ -25,7 +25,9 @@ enum class MsgType : int {
 enum class MsgStatus : int { Error = 0, Pending = 1, ServerAck = 2, Delivered = 3, Read = 4, Played = 5 };
 
 // media.state.
-enum class MediaState : int { None = 0, Loading = 1, Done = 2, Failed = 3 };
+// SupRT: Cancelled (protocol 23) is a download the person stopped - not
+// fetched again for a preview (Messenger::thumbnail takes None only).
+enum class MediaState : int { None = 0, Loading = 1, Done = 2, Failed = 3, Cancelled = 4 };
 
 // calls.result: how a 1:1 call ended (SupRT's call log, voip spec §3.5).
 enum class CallResult : int {

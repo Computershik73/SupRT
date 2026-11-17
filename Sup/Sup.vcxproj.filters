@@ -136,6 +136,7 @@
     <ClInclude Include="Data\tilemath.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\viewerclose.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\mediagroup.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\mediabutton.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\richtext.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
@@ -484,6 +485,7 @@
     <ClCompile Include="Data\tilemath.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\viewerclose.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\mediagroup.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\mediabutton.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\richtext.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\MessageModel.cpp"><Filter>ViewModels</Filter></ClCompile>

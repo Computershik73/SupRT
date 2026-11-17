@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Controls\Messages\MessageMedia.h"
+#include "Data\mediabutton.h"
 #include "Controls\MessageBubble.h"
 #include "Data\utf.h"
 #include "Pages\ChatMediaPage.xaml.h"
@@ -155,7 +156,7 @@ void Sup::Controls::DecodeJpeg(const std::string &jpeg, int pixelWidth, std::fun
 
 bool Sup::Controls::MediaHere(const MessageRow &row)
 {
-	return !row.mediaPath.empty() && (row.mediaState == MediaState::Done || row.fromMe);
+	return sup::data::mediaHere(row);
 }
 
 bool Sup::Controls::MediaMoving(MessageItem^ item)

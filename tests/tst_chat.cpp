@@ -20,6 +20,7 @@
 #include "Data/tones.h"
 #include "Data/chattime.h"
 #include "Data/emoji.h"
+#include "Data/mediabutton.h"
 #include "Data/mediagroup.h"
 #include "Data/messagewindow.h"
 #include "Data/preview.h"
@@ -1368,4 +1369,44 @@ TEST(ViewerClose, Pinch)
 {
     EXPECT_TRUE(sup::data::viewerPinchCloses(0.85));
     EXPECT_FALSE(sup::data::viewerPinchCloses(1.0));
+}
+
+// ---- the media button (bubble parts design §4) -----------------------------------
+
+namespace
+{
+    MessageRow mediaRow(MsgType type, MediaState state, const std::string &path, bool fromMe = false)
+    {
+        MessageRow r = row(1, 100, fromMe);
+        r.type = type;
+        r.hasMedia = true;
+        r.mediaState = state;
+        r.mediaPath = path;
+        return r;
+    }
+}
+
+TEST(MediaButton, States)
+{
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::None, ""), false)), int(MediaButton::Download));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::Cancelled, ""), false)), int(MediaButton::Download));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::Failed, ""), false)), int(MediaButton::Retry));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::Loading, ""), true)), int(MediaButton::Cancel));
+    MessageRow sending = mediaRow(MsgType::Image, MediaState::None, "C:/a.jpg", true);
+    sending.status = MsgStatus::Pending;
+    EXPECT_EQ(int(mediaButton(sending, true)), int(MediaButton::None));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Video, MediaState::Done, "C:/v.mp4"), false)), int(MediaButton::Play));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::Done, "C:/a.jpg"), false)), int(MediaButton::None));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Document, MediaState::Done, "C:/r.pdf"), false)), int(MediaButton::None));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Audio, MediaState::Done, "C:/s.mp3"), false)), int(MediaButton::Play));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Voice, MediaState::None, ""), false)), int(MediaButton::None));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Sticker, MediaState::None, ""), false)), int(MediaButton::None));
+}
+
+TEST(MediaButton, Here)
+{
+    EXPECT_FALSE(mediaHere(mediaRow(MsgType::Image, MediaState::Done, "")));
+    EXPECT_TRUE(mediaHere(mediaRow(MsgType::Image, MediaState::Done, "C:/a.jpg")));
+    EXPECT_TRUE(mediaHere(mediaRow(MsgType::Image, MediaState::None, "C:/a.jpg", true)));
+    EXPECT_FALSE(mediaHere(mediaRow(MsgType::Image, MediaState::Cancelled, "C:/a.jpg")));
 }
