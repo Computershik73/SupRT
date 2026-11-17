@@ -15,7 +15,7 @@ namespace sup
 
         MediaButton mediaButton(const MessageRow &row, bool moving)
         {
-            if (row.type == MsgType::Voice || row.type == MsgType::Sticker)
+            if (row.type == MsgType::Sticker)
             {
                 return MediaButton::None;
             }
@@ -29,7 +29,8 @@ namespace sup
             }
             if (mediaHere(row))
             {
-                return row.type == MsgType::Video || row.type == MsgType::Audio ? MediaButton::Play : MediaButton::None;
+                return row.type == MsgType::Video || row.type == MsgType::Audio || row.type == MsgType::Voice
+                    ? MediaButton::Play : MediaButton::None;
             }
             return row.mediaState == MediaState::Failed ? MediaButton::Retry : MediaButton::Download;
         }

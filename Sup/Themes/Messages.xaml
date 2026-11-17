@@ -437,6 +437,53 @@
          sticking out of its inner side by half; RoundButton's default 48 x 0.8;
          PlaybackSlider's track (white at 0.4, 4 x 0.8 high, 6 x 0.8 down) at
          18,20,12 x 0.8; the duration (SmallTextFontSize) at 18,30 x 0.8. -->
+    <!-- A voice note's or an audio file's bar (the user, 2026-11-17): the
+         platform's Slider - its thumb, its drag, a tap that moves it, Value -
+         in a template drawn as 2.16's playback bar: a line 3.2 white at 0.4,
+         the part played white, and a thumb 12.8 on it; 25.6 high for the
+         finger. The phone's own template is 48 high (17.5 + track + 30.5)
+         and would push the duration down. The part names are the phone's
+         (generic.xaml 8.1): Slider finds its pieces by them. 0..1, fine
+         steps. -->
+    <Style x:Key="WaSeekSliderStyle" TargetType="Slider">
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Maximum" Value="1"/>
+        <Setter Property="StepFrequency" Value="0.001"/>
+        <Setter Property="SmallChange" Value="0.01"/>
+        <Setter Property="LargeChange" Value="0.1"/>
+        <Setter Property="IsThumbToolTipEnabled" Value="False"/>
+        <Setter Property="ManipulationMode" Value="None"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Height="25.6" Background="Transparent">
+                        <Grid x:Name="HorizontalTemplate">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="{TemplateBinding Foreground}" Opacity="0.4"
+                                       Height="3.2" Margin="0,4.8,0,0" VerticalAlignment="Top"/>
+                            <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}" Height="3.2"
+                                       Margin="0,4.8,0,0" VerticalAlignment="Top"/>
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="12.8" Height="12.8" Margin="-6.4,0,-6.4,0"
+                                   VerticalAlignment="Top" Background="{TemplateBinding Foreground}"
+                                   DataContext="{TemplateBinding Value}">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Ellipse Fill="{TemplateBinding Background}"/>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style TargetType="c:AudioMessageView">
         <Setter Property="Template">
             <Setter.Value>
@@ -451,25 +498,14 @@
                         <Image x:Name="PART_Thumb" Width="64" Height="64" Stretch="UniformToFill"/>
                         <Image x:Name="PART_Mic" Width="14.4" Margin="-7.2,0,-7.2,0" VerticalAlignment="Bottom"
                                Stretch="Uniform" Visibility="Collapsed"/>
-                        <Button x:Name="PART_Button" Style="{StaticResource WaBareButtonStyle}" Width="38.4" Height="38.4"
-                                VerticalAlignment="Center">
-                            <Grid>
-                                <Ellipse Stroke="White" StrokeThickness="2.56"/>
-                                <BitmapIcon x:Name="PART_ButtonIcon" Foreground="White"/>
-                                <SymbolIcon x:Name="PART_Pause" Symbol="Pause" Foreground="White" Visibility="Collapsed"/>
-                            </Grid>
-                        </Button>
-                        <!-- An audio file's round button (bubble parts design §4: download,
-                             cancel, retry, then play / pause here); a voice note keeps
-                             PART_Button above as it was (the design leaves voice notes be). -->
-                        <Button x:Name="PART_MediaButton" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
-                                VerticalAlignment="Center" Visibility="Collapsed"/>
-                        <Grid x:Name="PART_Bar" MinHeight="25.6" Margin="14.4,16,9.6,0" VerticalAlignment="Top"
-                              IsHitTestVisible="False">
-                            <Rectangle Fill="White" Opacity="0.4" Height="3.2" Margin="0,4.8,0,0" VerticalAlignment="Top"/>
-                            <Rectangle x:Name="PART_BarFill" Fill="White" Height="3.2" Width="0" Margin="0,4.8,0,0"
-                                       HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                        </Grid>
+                        <!-- The round button (bubble parts design §4, the user's 2026-11-17 for
+                             voice notes too): download, cancel, retry, play / pause here. -->
+                        <Button x:Name="PART_Button" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                VerticalAlignment="Center"/>
+                        <!-- The bar is the platform's Slider (the user's: the progress bar a
+                             finger moves), drawn as 2.16's bar was - WaSeekSliderStyle. -->
+                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,16,9.6,0"
+                                VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Duration" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
                                    Margin="14.4,24,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Info" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"

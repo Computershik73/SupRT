@@ -9,9 +9,14 @@
 //   duration;
 // - an audio file: WhatsApp's audio picture on the panel's white at 51/255,
 //   the button, the size until downloaded, then the bar.
-// The round button downloads, then plays here (Services/VoicePlayer, which
-// makes Opus playable): the button pauses while it plays, the bar fills and
-// the duration counts the position, as 2.16's PlaybackSlider did. The picture is the chat's for
+// Its parts (bubble parts design, voice notes too since the user's word of
+// 2026-11-17): the round button (WaMediaButtonStyle: download, cancel, retry,
+// then play / pause here - Services/VoicePlayer makes Opus playable) and the
+// bar, the platform's Slider (WaSeekSliderStyle): it follows the position and
+// a finger moves it (VoicePlayer::Seek; a note not playing keeps the place for
+// its play). The duration counts the position, as 2.16's PlaybackSlider did.
+// The rest - the picture, the free room - is the bubble's (its tilt); a swipe
+// begun on the bar is the bar's, not a reply (MessageBubble::OnPressed). The picture is the chat's for
 // someone else's voice message in a one-to-one chat, else the default one
 // (Sup knows no pictures of group members yet).
 //
@@ -46,26 +51,22 @@ namespace Sup
 			void Fill();
 			void ShowPlayback();
 			void OnClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnMediaButton(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			bool IsFile() const;  // an audio file, not a voice note: the new button
+			void OnSeek(Platform::Object^ sender, Windows::UI::Xaml::Controls::Primitives::RangeBaseValueChangedEventArgs^ e);
 
 			ViewModels::MessageItem^ _item;
 			Windows::UI::Xaml::Controls::Grid^ _root;
 			Windows::UI::Xaml::Shapes::Rectangle^ _thumbBack;
 			Windows::UI::Xaml::Controls::Image^ _thumb;
 			Windows::UI::Xaml::Controls::Image^ _mic;
-			Windows::UI::Xaml::FrameworkElement^ _button;
-			Windows::UI::Xaml::Controls::BitmapIcon^ _buttonIcon;
-			Windows::UI::Xaml::UIElement^ _pause;
-			Windows::UI::Xaml::Controls::Button^ _mediaButton;  // an audio file's (WaMediaButtonStyle)
-			Windows::UI::Xaml::FrameworkElement^ _barFill;
+			Windows::UI::Xaml::Controls::Button^ _button;  // WaMediaButtonStyle (ShowMediaButton)
 			int _voiceSubscription;
-			Windows::UI::Xaml::FrameworkElement^ _bar;
+			Windows::UI::Xaml::Controls::Slider^ _bar;
+			bool _placing;    // the code moves the bar: no seek
+			bool _dragging;   // a finger is on the bar: the player does not move it
 			Windows::UI::Xaml::Controls::TextBlock^ _duration;
 			Windows::UI::Xaml::Controls::TextBlock^ _info;
 			Windows::UI::Xaml::Controls::ProgressBar^ _progress;
 			Platform::String^ _thumbUri;  // as set
-			const wchar_t *_icon;
 		};
 	}
 }

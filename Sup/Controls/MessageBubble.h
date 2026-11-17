@@ -137,6 +137,7 @@ namespace Sup
 			Windows::UI::Xaml::Media::TranslateTransform^ _signShift;
 			double _signLeft;     // the bubble's left edge in the row, as the swipe began
 			double _pressY;       // where the finger came down, in the window
+			bool _pressOnSlider;  // it came down on a Slider (a voice note's bar): no swipe
 			double _strayed;      // its farthest way up or down since
 			bool _swipeArmed;     // it went sideways: the bubble follows it
 			bool _swipeDead;      // it scrolls: the bubble stays

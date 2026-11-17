@@ -83,7 +83,7 @@ void MessageBubble::Register()
 }
 
 MessageBubble::MessageBubble()
-	: _avatarGeneration(0), _signLeft(0), _pressY(0), _strayed(0), _swipeArmed(false), _swipeDead(false), _swipeBuzzed(false),
+	: _avatarGeneration(0), _signLeft(0), _pressY(0), _pressOnSlider(false), _strayed(0), _swipeArmed(false), _swipeDead(false), _swipeBuzzed(false),
 	  _nearby(false), _swipeRun(0)
 {
 	DefaultStyleKey = L"Sup.Controls.MessageBubble";
@@ -317,7 +317,7 @@ void MessageBubble::OnSwipeStarted(Object^ sender, Windows::UI::Xaml::Input::Man
 	_swipeArmed = false;
 	_swipeBuzzed = false;
 	// A button's swipe comes here whatever the bubble's own mode: none while selecting.
-	_swipeDead = _bubble->ManipulationMode == Windows::UI::Xaml::Input::ManipulationModes::System;
+	_swipeDead = _bubble->ManipulationMode == Windows::UI::Xaml::Input::ManipulationModes::System || _pressOnSlider;
 	// A transform of its own for every swipe: on some bubbles the one a board had
 	// moved before no longer showed what was written to it - the sign went, the
 	// bubble stood (the phone, 2026-11-14; spec M §8.3 is of the same kind).
@@ -403,6 +403,17 @@ void MessageBubble::OnPressed(Object^ sender, Windows::UI::Xaml::Input::PointerR
 	(void) sender;
 	_pressY = e->GetCurrentPoint(nullptr)->Position.Y;  // the window's: the row is flipped
 	_strayed = 0;
+	// On a voice note's bar the finger seeks: a sideways move is the bar's.
+	_pressOnSlider = false;
+	for (DependencyObject^ at = dynamic_cast<DependencyObject^>(e->OriginalSource); at != nullptr && at != _bubble;
+		at = Windows::UI::Xaml::Media::VisualTreeHelper::GetParent(at))
+	{
+		if (dynamic_cast<Windows::UI::Xaml::Controls::Slider^>(at) != nullptr)
+		{
+			_pressOnSlider = true;
+			break;
+		}
+	}
 }
 
 void MessageBubble::OnMoved(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)

@@ -163,8 +163,8 @@ Bubble parts (2026-11-17, design `2026-11-17-bubble-parts-design.md`, plan of th
 waits for the phone): a media message's parts are apart - the bubble tilts by itself
 (`PART_BubbleTap`, `WaTiltButtonStyle`), a picture or a document's band dims alone, the round
 button is a Button of its own (`WaMediaButtonStyle`: the app bar's ring, pressed white; download /
-cancel / retry / play by `Data/mediabutton`), every album tile has one, an audio file too (voice notes
-as they were); the author's picture tilts alone and opens their info; the row itself no longer
+cancel / retry / play by `Data/mediabutton`), every album tile has one, a voice note and an audio file
+too, their bar the platform's `Slider` that seeks (`WaSeekSliderStyle`, `VoicePlayer::Seek`); the author's picture tilts alone and opens their info; the row itself no longer
 tilts (the phone's `ListViewItem` template copied without it, `Views/MessageListView.xaml`). A
 download can be cancelled (protocol 23 `CancelDownload`, `MediaState::Cancelled = 4`, kept:
 `Messenger::thumbnail` fetches `None` only).

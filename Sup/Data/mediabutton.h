@@ -8,9 +8,9 @@
 //
 // A download under way shows "cancel" (protocol 23, CancelDownload); one
 // cancelled shows "download" again, one that failed "retry". Ours while it
-// is sent shows nothing: there is no command to stop or redo a send. Voice
-// notes and stickers keep their own views (the design leaves them as they
-// are): none here.
+// is sent shows nothing: there is no command to stop or redo a send. A voice
+// note has the same button as an audio file (the user, 2026-11-17: its parts
+// too); a sticker none.
 //
 
 #pragma once

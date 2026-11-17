@@ -1399,7 +1399,10 @@ TEST(MediaButton, States)
     EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Image, MediaState::Done, "C:/a.jpg"), false)), int(MediaButton::None));
     EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Document, MediaState::Done, "C:/r.pdf"), false)), int(MediaButton::None));
     EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Audio, MediaState::Done, "C:/s.mp3"), false)), int(MediaButton::Play));
-    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Voice, MediaState::None, ""), false)), int(MediaButton::None));
+    // Voice notes too (their bubble's parts, 2026-11-17): download, then play.
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Voice, MediaState::None, ""), false)), int(MediaButton::Download));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Voice, MediaState::Done, "C:/v.opus"), false)), int(MediaButton::Play));
+    EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Voice, MediaState::Loading, ""), true)), int(MediaButton::Cancel));
     EXPECT_EQ(int(mediaButton(mediaRow(MsgType::Sticker, MediaState::None, ""), false)), int(MediaButton::None));
 }
 

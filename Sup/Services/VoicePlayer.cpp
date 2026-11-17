@@ -49,7 +49,7 @@ namespace
 }
 
 VoicePlayer::VoicePlayer()
-	: _msgId(0), _playing(false), _generation(0), _nextId(1)
+	: _msgId(0), _playing(false), _seekMsg(0), _seekFraction(0), _generation(0), _nextId(1)
 {
 }
 
@@ -94,6 +94,18 @@ void VoicePlayer::SetElement(MediaElement^ element)
 	_openedToken = element->MediaOpened += ref new RoutedEventHandler([this](Object^ sender, RoutedEventArgs^)
 	{
 		auto opened = dynamic_cast<MediaElement^>(sender);
+		if (opened != nullptr && _msgId != 0 && _msgId == _seekMsg)
+		{
+			// The place the bar was moved to before it played (Seek).
+			Duration natural = opened->NaturalDuration;
+			if (DurationHelper::GetHasTimeSpan(natural))
+			{
+				TimeSpan at;
+				at.Duration = static_cast<int64_t>(natural.TimeSpan.Duration * _seekFraction);
+				opened->Position = at;
+			}
+			_seekMsg = 0;
+		}
 		if (opened != nullptr && _msgId != 0 && _playing)
 		{
 			opened->Play();
@@ -228,6 +240,25 @@ void VoicePlayer::Stop()
 	{
 		Notify();
 	}
+}
+
+void VoicePlayer::Seek(int64_t msgId, double fraction)
+{
+	fraction = fraction < 0 ? 0 : fraction > 1 ? 1 : fraction;
+	MediaElement^ element = _element.Resolve<MediaElement>();
+	Duration natural = element != nullptr ? element->NaturalDuration : Duration();
+	if (element != nullptr && msgId == _msgId && DurationHelper::GetHasTimeSpan(natural) && natural.TimeSpan.Duration > 0)
+	{
+		TimeSpan at;
+		at.Duration = static_cast<int64_t>(natural.TimeSpan.Duration * fraction);
+		element->Position = at;
+	}
+	else
+	{
+		_seekMsg = msgId;  // opened later (or still opening): MediaOpened puts it there
+		_seekFraction = fraction;
+	}
+	Notify();
 }
 
 double VoicePlayer::Fraction() const
