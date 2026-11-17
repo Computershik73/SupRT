@@ -49,18 +49,68 @@ namespace
 	// an earlier quiet navigation still waits for its page. 8.1 has no
 	// SuppressNavigationTransitionInfo, and an info of one's own cannot hand
 	// the frame empty storyboards (no CreateStoryboards in its overrides).
+	//
+	// The two pages' own Transitions are taken off for the step as well, and
+	// put back with the frame's: a page's NavigationThemeTransition is its own
+	// (ChatPage's and ChatInfoPage's continuum), and a quiet step from such a
+	// page to the viewer died with E_FAIL (the phone, 2026-11-17 - the first
+	// quiet step from a page with transitions of its own; ChatInfoPage took its
+	// own off by hand before). Each page's are kept once, until the last step's
+	// timer: a step back within the half second must not keep its null.
+	std::vector<std::pair<WeakReference, TransitionCollection^>> *g_suspended = nullptr;
+
+	void Suspend(UIElement^ page)
+	{
+		if (page == nullptr)
+		{
+			return;
+		}
+		if (g_suspended == nullptr)
+		{
+			g_suspended = new std::vector<std::pair<WeakReference, TransitionCollection^>>();  // never freed: lives as the app
+		}
+		for (auto &kept : *g_suspended)
+		{
+			if (Object::ReferenceEquals(kept.first.Resolve<UIElement>(), page))
+			{
+				return;  // already off: its own are kept
+			}
+		}
+		g_suspended->push_back(std::make_pair(WeakReference(page), page->Transitions));
+		page->Transitions = nullptr;
+	}
+
+	void Resume()
+	{
+		if (g_suspended == nullptr)
+		{
+			return;
+		}
+		for (auto &kept : *g_suspended)
+		{
+			if (UIElement^ page = kept.first.Resolve<UIElement>())
+			{
+				page->Transitions = kept.second;
+			}
+		}
+		g_suspended->clear();
+	}
+
 	void Quietly(Frame^ frame, TransitionCollection^ back, const std::function<void()> &navigate)
 	{
 		Object^ before = frame->Content;
 		const int run = ++g_quiet;
 		frame->ContentTransitions = nullptr;
+		Suspend(dynamic_cast<UIElement^>(before));
 		navigate();
 		auto page = dynamic_cast<FrameworkElement^>(frame->Content);
 		if (page == nullptr || Object::ReferenceEquals(page, before))
 		{
 			frame->ContentTransitions = back;  // nowhere new: no Loaded to wait for
+			Resume();
 			return;
 		}
+		Suspend(page);  // read when it is laid out, after Navigate returns: in time
 		auto token = std::make_shared<EventRegistrationToken>();
 		*token = page->Loaded += ref new RoutedEventHandler([frame, back, token, run](Object^ sender, RoutedEventArgs^)
 		{
@@ -73,6 +123,7 @@ namespace
 				if (run == g_quiet)  // not while a later quiet step is still coming in
 				{
 					frame->ContentTransitions = back;
+					Resume();
 				}
 			});
 			timer->Start();
