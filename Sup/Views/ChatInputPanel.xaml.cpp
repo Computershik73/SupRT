@@ -38,33 +38,38 @@ namespace
 
 	using Sup::Controls::Motion::Buzz;  // instead of 2.16's tones: felt in silent mode too
 
-	// One property to `to`, eased out; when done the animation lets go and
-	// set() puts the end value in place (a held animation would hide any later
-	// local value). dependent: Width, which only the UI thread animates.
-	void Animate(DependencyObject^ target, String^ property, double to, int ms, bool dependent,
-		std::function<void(double)> set)
+	// One property from `from` to `to`, ExponentialEase 6 out (modern Metro §5).
+	// set() puts the end value in place before the board begins, and the board
+	// holds `from` over it from its first frame; at its end it is only stopped:
+	// a value written at a board's end does not show on the phone (spec M §8.3).
+	// after: what may only happen once it is over (a panel leaving the layout).
+	// dependent: Width, which only the UI thread animates.
+	void Animate(DependencyObject^ target, String^ property, double from, double to, int ms, bool dependent,
+		std::function<void(double)> set, std::function<void()> after = nullptr)
 	{
 		auto a = ref new Media::Animation::DoubleAnimation();
+		a->From = from;
 		a->To = to;
 		a->Duration = Duration(Ms(ms));
 		a->EnableDependentAnimation = dependent;
 		auto ease = ref new Media::Animation::ExponentialEase();
 		ease->EasingMode = Media::Animation::EasingMode::EaseOut;
-		ease->Exponent = 4;
+		ease->Exponent = 6;
 		a->EasingFunction = ease;
 		auto board = ref new Media::Animation::Storyboard();
 		Media::Animation::Storyboard::SetTarget(a, target);
 		Media::Animation::Storyboard::SetTargetProperty(a, property);
 		board->Children->Append(a);
-		board->Completed += ref new EventHandler<Object^>([board, set, to](Object^, Object^)
+		board->Completed += ref new EventHandler<Object^>([board, after](Object^, Object^)
 		{
 			board->Stop();
-			if (set)
+			if (after)
 			{
-				set(to);
+				after();
 			}
 		});
-		board->Begin();
+		set(to);
+		Sup::Controls::Motion::Begin(board);
 	}
 }
 
@@ -482,14 +487,14 @@ void ChatInputPanel::ShowHint(bool on)
 		HoldHint->MaxWidth = room;
 		Box->Width = full;
 		Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
-		Animate(Box, L"Width", full - room, kFadeMs, true, [weak](double w)
+		Animate(Box, L"Width", full, full - room, kFadeMs, true, [weak](double w)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 			{
 				self->Box->Width = w;
 			}
 		});
-		Animate(HoldHint, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		Animate(HoldHint, L"Opacity", HoldHint->Opacity, 1, kFadeMs, false, [weak](double o)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 			{
@@ -501,7 +506,13 @@ void ChatInputPanel::ShowHint(bool on)
 	}
 	_hintTimer->Stop();
 	const double whole = Box->ActualWidth + HoldHint->MaxWidth;
-	Animate(Box, L"Width", whole, kFadeMs, true, [weak](double)
+	Animate(Box, L"Width", Box->ActualWidth, whole, kFadeMs, true, [weak](double w)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->Box->Width = w;
+		}
+	}, [weak]()
 	{
 		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 		{
@@ -509,7 +520,7 @@ void ChatInputPanel::ShowHint(bool on)
 			self->Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
 		}
 	});
-	Animate(HoldHint, L"Opacity", 0, kFadeMs, false, [weak](double o)
+	Animate(HoldHint, L"Opacity", HoldHint->Opacity, 0, kFadeMs, false, [weak](double o)
 	{
 		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 		{
@@ -564,15 +575,15 @@ void ChatInputPanel::ShowRecording(bool on)
 		ShowHint(false);
 		RecordPanel->Height = Box->ActualHeight;  // the row keeps the box's height
 		Box->IsHitTestVisible = false;
-		Animate(BoxShift, L"X", -(Box->ActualWidth + 19.2), kFadeMs, false, setShift);
-		Animate(Box, L"Opacity", 0, kFadeMs, false, setBox);
+		Animate(BoxShift, L"X", BoxShift->X, -(Box->ActualWidth + 19.2), kFadeMs, false, setShift);
+		Animate(Box, L"Opacity", Box->Opacity, 0, kFadeMs, false, setBox);
 		SlideText->Text = Sup::Services::AppHost::Current().Localizer().GetUpper(L"SlideToCancel");
 		SlideText->Opacity = 1;
 		SlideShift->X = 0;
 		DurationText->Text = L"0:00";
 		RedMic->Opacity = 1;
 		RecordPanel->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		Animate(RecordPanel, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		Animate(RecordPanel, L"Opacity", RecordPanel->Opacity, 1, kFadeMs, false, [weak](double o)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 			{
@@ -585,14 +596,14 @@ void ChatInputPanel::ShowRecording(bool on)
 			Application::Current->Resources->Lookup(L"WaChromeBrush"));
 		LockMove->Y = 0;
 		LockHint->Opacity = 0;
-		Animate(LockMove, L"Y", -55, kFadeMs, false, [weak](double y)
+		Animate(LockMove, L"Y", 0, -55, kFadeMs, false, [weak](double y)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 			{
 				self->LockMove->Y = y;
 			}
 		});
-		Animate(LockHint, L"Opacity", 1, kFadeMs, false, [weak](double o)
+		Animate(LockHint, L"Opacity", 0, 1, kFadeMs, false, [weak](double o)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 			{
@@ -633,14 +644,19 @@ void ChatInputPanel::ShowRecording(bool on)
 		_bob->Stop();
 	}
 	Box->IsHitTestVisible = true;
-	Animate(BoxShift, L"X", 0, kFadeMs, false, setShift);
-	Animate(Box, L"Opacity", 1, kFadeMs, false, setBox);
-	Animate(RecordPanel, L"Opacity", 0, kFadeMs, false, [weak](double o)
+	Animate(BoxShift, L"X", BoxShift->X, 0, kFadeMs, false, setShift);
+	Animate(Box, L"Opacity", Box->Opacity, 1, kFadeMs, false, setBox);
+	Animate(RecordPanel, L"Opacity", RecordPanel->Opacity, 0, kFadeMs, false, [weak](double o)
+	{
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		{
+			self->RecordPanel->Opacity = o;
+		}
+	}, [weak]()
 	{
 		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
 		if (self != nullptr && !self->_recording)
 		{
-			self->RecordPanel->Opacity = o;
 			self->RecordPanel->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		}
 	});

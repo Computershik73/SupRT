@@ -58,7 +58,6 @@ namespace
 	const double kPinnedTop = 9.6;   // over the name in the hero's kept foot
 	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
 	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone - with no picture of their own
-	const double kCompactName = 28.8;
 	// The picture stays behind at this share of the scroll (spec §6.4, probe D1:
 	// from ViewChanging); 0 - none, should it tremble on an 8.1 phone.
 	const double kParallax = 0.5;
@@ -66,19 +65,8 @@ namespace
 
 namespace
 {
-	// ChatPage's header, where the picture and the name fly from (Morph);
-	// UI thread only.
-	struct MorphFrom
-	{
-		bool armed;
-		Rect picture, title;
-		Size page;                   // the chat page's, which its picture (the backdrop) shows
-		Platform::String^ name;      // the title's text: the hero's name is laid out before the model's
-		double nameSize;             // the title's font size, which the hero's name shrinks to
-		Windows::UI::Xaml::Media::ImageSource^ image;
-		Platform::String^ subtitle;  // who is online, as the chat's header said
-	};
-	MorphFrom g_morph = { false };
+	// Who is online, as the chat's header said, for the next info page (ComingWith).
+	Platform::String^ g_presence;
 
 	// The page the frame keeps while a page opened from it shows (OnNavigatingFrom).
 	WeakReference g_kept;
@@ -90,48 +78,11 @@ namespace
 		return bitmap != nullptr && bitmap->UriSource != nullptr && bitmap->UriSource->SchemeName == L"ms-appx";
 	}
 
-	Rect InWindow(FrameworkElement^ e)
-	{
-		return e->TransformToVisual(nullptr)->TransformBounds(Rect(0, 0, static_cast<float>(e->ActualWidth),
-			static_cast<float>(e->ActualHeight)));
-	}
-
-	Windows::UI::Xaml::Media::Animation::DoubleAnimation^ To(DependencyObject^ target, String^ property, double from,
-		double to, int delayMs, int ms, double exponent = 5)
-	{
-		auto a = ref new Windows::UI::Xaml::Media::Animation::DoubleAnimation();
-		a->From = from;
-		a->To = to;
-		TimeSpan d, b;
-		d.Duration = ms * 10000LL;
-		b.Duration = delayMs * 10000LL;
-		a->Duration = Duration(d);
-		a->BeginTime = b;
-		auto ease = ref new Windows::UI::Xaml::Media::Animation::ExponentialEase();
-		ease->EasingMode = Windows::UI::Xaml::Media::Animation::EasingMode::EaseOut;
-		ease->Exponent = exponent;
-		a->EasingFunction = ease;
-		Windows::UI::Xaml::Media::Animation::Storyboard::SetTarget(a, target);
-		Windows::UI::Xaml::Media::Animation::Storyboard::SetTargetProperty(a, property);
-		return a;
-	}
 }
 
-void ChatInfoPage::Morph(FrameworkElement^ picture, FrameworkElement^ title, Windows::UI::Xaml::Media::ImageSource^ image,
-	String^ subtitle)
+void ChatInfoPage::ComingWith(String^ presence)
 {
-	g_morph.armed = true;
-	g_morph.subtitle = subtitle;
-	g_morph.picture = InWindow(picture);
-	g_morph.title = InWindow(title);
-	g_morph.image = image;
-	auto text = dynamic_cast<TextBlock^>(title);
-	g_morph.name = text != nullptr ? text->Text : nullptr;
-	g_morph.nameSize = text != nullptr ? text->FontSize : kCompactName;
-	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-	auto page = frame != nullptr ? dynamic_cast<FrameworkElement^>(frame->Content) : nullptr;
-	g_morph.page = page != nullptr ? Size(static_cast<float>(page->ActualWidth), static_cast<float>(page->ActualHeight))
-		: Size(0, 0);
+	g_presence = presence;
 }
 
 void ChatInfoPage::Forget()
@@ -144,208 +95,15 @@ void ChatInfoPage::Forget()
 }
 
 ChatInfoPage::ChatInfoPage()
-	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _callsRolling(false), _barMember(false), _morphing(false), _morphed(false), _folded(false),
-	_flies(false), _marqueeRoom(0), _nameScale(kCompactName / kHeroName), _arrived(false), _visited(false)
+	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _barMember(false), _folded(false),
+	_marqueeRoom(0), _visited(false)
 {
 	InitializeComponent();
 	// Kept by the frame while a page opened from it shows, dropped on the way
 	// back and before another info page (OnNavigatingFrom, Forget).
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
-	if (g_morph.armed)
-	{
-		// The page comes by the header's flight, not by the frame's slide.
-		_morphing = true;
-		_morphed = true;
-		_from = g_morph.picture;
-		_fromTitle = g_morph.title;
-		_nameScale = g_morph.nameSize / kHeroName;
-		Transitions = nullptr;
-		HeroPhoto->Source = g_morph.image;
-		_presence = g_morph.subtitle;
-		g_morph.subtitle = nullptr;
-		Body->Opacity = 0;
-		HeroShade->Opacity = 0;
-		HeroSub->Opacity = 0;
-		HeroBack->Background = nullptr;
-		// The first frame is the chat page again: its picture, at its size (this
-		// page is taller by the chat's bar's room), and - once laid out, at Loaded -
-		// the hero's picture and name standing where the header's stood. The
-		// name and a line under it are there for that layout; the model's come later.
-		g_morph.armed = false;
-		g_morph.image = nullptr;
-		HeroName->Text = g_morph.name;
-		FitName();
-		HeroSub->Text = L" ";
-		Hero->Opacity = 0;  // until it stands at the header's places (Loaded)
-		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
-		if (under != nullptr && g_morph.page.Width > 0)
-		{
-			Backdrop->Source = under;
-			Backdrop->Width = g_morph.page.Width;
-			Under->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		}
-		WeakReference weak(this);
-		Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-		{
-			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-			if (self != nullptr && !self->_arrived)  // once: a kept page is loaded again as it comes back
-			{
-				self->_arrived = true;
-				self->UpdateLayout();
-				// The patches, in the picture's own coordinates: a page's picture is
-				// its content's, which starts under the status bar as Root does -
-				// not at the window's top, where _from is measured from (placed by
-				// the window they stood a status bar too low, off the two).
-				const Rect root = InWindow(self->Root);
-				const Rect spots[] = { self->_from, self->_fromTitle };
-				Windows::UI::Xaml::Shapes::Rectangle^ patch[] = { self->PatchPicture, self->PatchTitle };
-				for (int i = 0; i < 2; ++i)
-				{
-					// 2 wider all round: on whole pixels an edge of the picture stayed out.
-					Canvas::SetLeft(patch[i], spots[i].X - root.X - 2);
-					Canvas::SetTop(patch[i], spots[i].Y - root.Y - 2);
-					patch[i]->Width = spots[i].Width + 4;
-					patch[i]->Height = spots[i].Height + 4;
-				}
-				self->MeasureFlight();
-				self->Pose(true);
-				self->Hero->Opacity = 1;
-				// The flight itself once the page's arrival is off the UI thread:
-				// begun with it, its first frames - the fastest - were lost.
-				self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
-					ref new Windows::UI::Core::DispatchedHandler([weak]()
-				{
-					if (ChatInfoPage^ page = weak.Resolve<ChatInfoPage>())
-					{
-						page->PlayMorph(false);
-					}
-				}));
-			}
-		});
-	}
-}
-
-// The header's picture flies to the hero's middle, growing into it on the
-// way, its name to the hero's name (the title's size to 40) - patched out of the chat's
-// picture, which fades under them; the rest fades in.
-// The place leads and the size follows (the eases differ), so it reads as a
-// flight, not as growing out of the corner the header's picture stands in.
-// back: the same the other way, then the frame goes back with no turnstile.
-// The header's end of the flight as the transforms' values: the whole hero
-// shrunk to the header's width around its middle, which stands on the
-// header's square's middle; the name at the title's place. Measured with the
-// transforms at rest.
-void ChatInfoPage::MeasureFlight()
-{
-	const Rect photo = InWindow(Hero), name = InWindow(HeroName);
-	_flies = photo.Width > 0 && _from.Width > 0;
-	if (_flies)
-	{
-		_photoScale = _from.Width / photo.Width;
-		_photoX = _from.X + _from.Width / 2 - photo.X - photo.Width / 2;
-		_photoY = _from.Y + _from.Height / 2 - photo.Y - photo.Height / 2;
-		_nameX = _fromTitle.X - name.X;
-		_nameY = _fromTitle.Y - name.Y;
-	}
-}
-
-// The picture and the name stand at the header's end, or at rest in the hero.
-void ChatInfoPage::Pose(bool header)
-{
-	header = header && _flies;
-	HeroPhotoMove->ScaleX = header ? _photoScale : 1;
-	HeroPhotoMove->ScaleY = HeroPhotoMove->ScaleX;
-	HeroPhotoMove->TranslateX = header ? _photoX : 0;
-	HeroPhotoMove->TranslateY = header ? _photoY : 0;
-	HeroNameMove->ScaleX = header ? _nameScale : 1;
-	HeroNameMove->ScaleY = HeroNameMove->ScaleX;
-	HeroNameMove->TranslateX = header ? _nameX : 0;
-	HeroNameMove->TranslateY = header ? _nameY : 0;
-}
-
-void ChatInfoPage::PlayMorph(bool back)
-{
-	StopMarquee();  // the flight moves the name by the same transform
-	_morphing = true;
-	if (back)
-	{
-		// No bar in flight: the chat's comes back with its page (bars resize no
-		// page now - Controls/BarRoom - so nothing waits for it).
-		Bar->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		Sup::Controls::BarRoom::Refit(this);  // the page whole again, as the chat's picture under it is
-		HeroBack->Background = nullptr;
-		Members->ItemsSource = nullptr;  // the participants go at once; the rest fades
-		Under->Visibility = Backdrop->Source != nullptr ? Windows::UI::Xaml::Visibility::Visible
-			: Windows::UI::Xaml::Visibility::Collapsed;
-		// The picture flies out of the hero: unclipped, the parallax let go.
-		HeroBack->Clip = nullptr;
-		HeroParallaxMove->Y = 0;
-		HeroDim->Opacity = 0;
-		MeasureFlight();  // the page may have scrolled a little since
-	}
-	const int fly = back ? 350 : 450;
-	const double place = back ? 2.5 : 5, size = back ? 5 : 2.5;  // the eases' exponents
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	// a: the header's end, b: the hero's; the animation runs from one to the other.
-	auto add = [board, back](DependencyObject^ target, String^ property, double header, double hero, int delay, int ms,
-		double exponent)
-	{
-		board->Children->Append(To(target, property, back ? hero : header, back ? header : hero, delay, ms, exponent));
-	};
-	if (_flies)
-	{
-		add(HeroPhotoMove, L"ScaleX", _photoScale, 1, 0, fly, size);
-		add(HeroPhotoMove, L"ScaleY", _photoScale, 1, 0, fly, size);
-		add(HeroPhotoMove, L"TranslateX", _photoX, 0, 0, fly, place);
-		add(HeroPhotoMove, L"TranslateY", _photoY, 0, 0, fly, place);
-		add(HeroNameMove, L"ScaleX", _nameScale, 1, 0, fly, size);
-		add(HeroNameMove, L"ScaleY", _nameScale, 1, 0, fly, size);
-		add(HeroNameMove, L"TranslateX", _nameX, 0, 0, fly, place);
-		add(HeroNameMove, L"TranslateY", _nameY, 0, 0, fly, place);
-	}
-	add(UnderCover, L"Opacity", 0, 1, back ? 0 : 60, back ? 220 : 320, 5);
-	add(HeroShade, L"Opacity", 0, 1, back ? 0 : 200, back ? 150 : 250, 5);
-	add(HeroSub, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 250, 5);
-	add(Body, L"Opacity", 0, 1, back ? 0 : 250, back ? 150 : 300, 5);
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, board, back](Object^, Object^)
-	{
-		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
-		if (back)
-		{
-			if (self != nullptr)
-			{
-				App::GoBackQuietly();  // the chat page as the picture showed it: no step to the eye
-			}
-			return;
-		}
-		if (self != nullptr)
-		{
-			self->Pose(false);
-		}
-		board->Stop();
-		if (self != nullptr)
-		{
-			self->_morphing = false;
-			self->Body->Opacity = 1;
-			self->ClipHero();
-			if (self->_heldItems != nullptr)
-			{
-				self->Members->ItemsSource = self->_heldItems;  // held while the hero flew
-				self->_heldItems = nullptr;
-			}
-			self->HeroShade->Opacity = 1;
-			self->HeroSub->Opacity = 1;
-			self->Under->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-			self->UnderCover->Opacity = 1;  // where the way back starts, while it waits for the bar
-			self->ShowBar();  // the page's own, if it has one, once the flight is over
-			self->HeroBack->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(
-				Application::Current->Resources->Lookup(L"WaChromeBrush"));
-			self->ShowHero();  // the full picture, if it came meanwhile
-			self->StartMarquee();
-		}
-	});
-	board->Begin();
+	_presence = g_presence;
+	g_presence = nullptr;
 }
 
 void ChatInfoPage::OnListSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
@@ -361,8 +119,7 @@ void ChatInfoPage::OnListSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 // in the mock-up's 0.704 band was cut to a strip of itself): a square one a
 // square across the page, a wide one as wide - never higher than the page is
 // wide, nor lower than half of that; WhatsApp's default keeps the mock-up's
-// band. The header's picture the page flies in with has the full one's shape,
-// so the hero does not change when that comes.
+// band.
 void ChatInfoPage::FitHero()
 {
 	double shape = kHeroShape;
@@ -382,10 +139,6 @@ void ChatInfoPage::FitHero()
 
 void ChatInfoPage::ClipHero()
 {
-	if (_morphing)
-	{
-		return;  // the flight takes the picture out of the hero and back
-	}
 	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
 	clip->Rect = Rect(0, 0, static_cast<float>(Members->ActualWidth), static_cast<float>(Hero->Height));
 	HeroBack->Clip = clip;
@@ -444,10 +197,6 @@ void ChatInfoPage::OnListLoaded(Object^ sender, RoutedEventArgs^ e)
 // over a sheet"); once only the hero's foot is left, its kept copy stands in (ShowPinned).
 void ChatInfoPage::MoveHero(double offset)
 {
-	if (_morphing)
-	{
-		return;
-	}
 	const double height = Hero->Height;
 	const double at = offset < 0 ? 0 : (offset > height ? height : offset);
 	HeroParallaxMove->Y = at * kParallax;
@@ -468,7 +217,7 @@ double ChatInfoPage::PinnedHeight()
 // behind by the parallax, dimmed as far. The list goes on under it.
 void ChatInfoPage::ShowPinned()
 {
-	const bool shown = !_morphing && _folded;
+	const bool shown = _folded;
 	if (shown)
 	{
 		const double height = Hero->Height, strip = PinnedHeight(), away = height - strip;
@@ -489,7 +238,7 @@ void ChatInfoPage::ShowPinned()
 // decoded at the hero's width; the 64x64 one meanwhile; else the default.
 void ChatInfoPage::ShowHero()
 {
-	if (_model == nullptr || _morphing || Hero->ActualWidth <= 0)
+	if (_model == nullptr || Hero->ActualWidth <= 0)
 	{
 		return;
 	}
@@ -552,9 +301,8 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	Page::OnNavigatedTo(e);
 	if (_visited && e->NavigationMode == NavigationMode::New)
 	{
-		// A kept page handed out for another chat after all: no flight to redo.
-		_morphed = false;
-		g_morph.armed = false;
+		_presence = g_presence;  // a kept page handed out for another chat after all
+		g_presence = nullptr;
 	}
 	_visited = true;
 	String^ jid = dynamic_cast<String^>(e->Parameter);
@@ -594,20 +342,7 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 		if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
-			if (self->_morphed && !self->_morphing && !self->_folded)
-			{
-				self->PlayMorph(true);  // flies back into the chat's header
-			}
-			else if (self->_morphed && !self->_morphing)
-			{
-				// Folded: no hero to fly, and the compact bar is the chat's header already; a fade, no door.
-				auto frame = self->Frame;
-				App::FadeTo([frame]() { frame->GoBack(); });
-			}
-			else if (!self->_morphing)
-			{
-				self->Frame->GoBack();
-			}
+			self->Frame->GoBack();  // the continuum back: the name into the chat's title
 		}
 	});
 	_model->Open(_jid);
@@ -756,14 +491,7 @@ void ChatInfoPage::Show()
 			items->Append(ref new ContactItem(Str(m.jid), name, m.role > 0 ? loc.Get(L"GroupAdmin") : L"", lower,
 				Sup::Controls::LocalUri(m.avatarPath), m.avatarKnown));
 		}
-		if (_morphing)
-		{
-			_heldItems = items;  // after the flight (PlayMorph)
-		}
-		else
-		{
-			SetMembers(items);
-		}
+		SetMembers(items);
 		Created->Text = profile.since > 0 ? loc.Format(L"TimeCreated", host.Format().LastSeen(profile.since)) : L"";
 		ReadOnlyBar->Visibility = Shown(g.chatId != 0 && !g.member);
 	}
@@ -899,44 +627,45 @@ void ChatInfoPage::ShowCallLog()
 				(i < kCallsShown ? top : rest)->Append(CallLogModel::Detail(calls.rows[i], host.Localizer(), host.Format()));
 			}
 			self->CallTop->ItemsSource = top;
-			self->CallRows->ItemsSource = rest;
+			self->_restCalls = rest;
+			self->CallRows->ItemsSource = ref new Vector<Object^>();  // filled by the head's ring
+			self->CallsMoreTurn->ScaleY = 1;
 			self->CallLog->Visibility = Shown(top->Size > 0);
 			self->CallsMore->Visibility = Shown(rest->Size > 0);
 		};
 	}, []() {});
 }
 
-// The rest of the calls unrolled in place, or rolled up (spec §6.4, the call
-// log's group in M2).
+// The rest of the calls in place, or gone again (spec §6.4, the call log's
+// group in M2): added and removed rows, which CallRows' AddDeleteThemeTransition
+// shows and the Details' RepositionThemeTransition moves the fields under for.
 void ChatInfoPage::OnCallsClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (CallRows->Items->Size == 0 || _callsRolling)
+	auto shown = dynamic_cast<Vector<Object^>^>(CallRows->ItemsSource);
+	if (shown == nullptr || _restCalls == nullptr || _restCalls->Size == 0)
 	{
 		return;
 	}
-	_callsRolling = true;
-	const bool open = CallRows->Visibility == Windows::UI::Xaml::Visibility::Collapsed;
+	const bool open = shown->Size == 0;
 	CallsMoreTurn->ScaleY = open ? -1 : 1;  // the chevron up while they show
-	WeakReference weak(this);
 	if (open)
 	{
-		CallRows->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		CallRows->UpdateLayout();  // its height, which the clip unrolls
-	}
-	Sup::Controls::Motion::Roll(CallRows, open, [weak, open]()
-	{
-		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		for (unsigned i = 0; i < _restCalls->Size; ++i)
 		{
-			self->_callsRolling = false;
-			if (!open)
-			{
-				self->CallRows->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-			}
+			shown->Append(_restCalls->GetAt(i));
 		}
-	});
+	}
+	else
+	{
+		while (shown->Size > 0)
+		{
+			shown->RemoveAtEnd();  // one by one: a Clear is a reset, which the transition does not show
+		}
+	}
 }
+
 bool ChatInfoPage::WeAreAdmin() const
 {
 	const std::vector<sup::data::MemberRow> &members = _model->Group().members;
@@ -1022,9 +751,9 @@ namespace
 // its subject and leave it. Mute says what a tap does (ShowMute).
 void ChatInfoPage::ShowBar()
 {
-	if (_morphing || _model == nullptr)
+	if (_model == nullptr)
 	{
-		return;  // no bar in flight; this comes again when it is over
+		return;
 	}
 	const bool group = _model->IsGroup();
 	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
@@ -1333,10 +1062,6 @@ void ChatInfoPage::FitName()
 // page shows; the rail clips it to the page's width meanwhile.
 void ChatInfoPage::StartMarquee()
 {
-	if (_morphing)
-	{
-		return;
-	}
 	const double room = Hero->ActualWidth - 2 * 19.2;
 	if (room <= 0 || (_marquee != nullptr && room == _marqueeRoom && String::CompareOrdinal(HeroName->Text, _marqueeText) == 0))
 	{

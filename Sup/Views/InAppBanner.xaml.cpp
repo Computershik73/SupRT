@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Views\InAppBanner.xaml.h"
+#include "Controls\Motion.h"
 #include "Data\preview.h"
 #include "Data\utf.h"
 #include "Pages\CallScreenPage.xaml.h"
@@ -276,7 +277,7 @@ void InAppBanner::Play(Board which, std::function<void()> done)
 	}
 	_playing = which;
 	_done = done;
-	board->Begin();
+	Sup::Controls::Motion::Begin(board);
 }
 
 void InAppBanner::TimedOut()

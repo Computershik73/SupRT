@@ -7,7 +7,7 @@
 //
 // After it, Sup's own: what the connection is doing while it is not simply
 // there - the wizard's ring and a line in lower case ("connecting...",
-// "waiting for network...", "syncing chats..."), faded in and out (0.2 s).
+// "waiting for network...", "syncing chats..."), shown and gone at once.
 // Nothing when connected: the title alone means all is well, as every phone
 // app has it. WhatsApp said nothing here and the page looked the same online
 // and off.
@@ -21,8 +21,8 @@
 // of 2026-11-14: "SUP" was one line too many): nothing at all when connected.
 // Its coming and going then changes the title's height, so the page is
 // asked around the change (Reflow) to move the pivot's headers smoothly
-// instead of letting them jump: shown, the line is laid out first and fades
-// in; going, it fades out first and is taken out of the layout after.
+// instead of letting them jump. The line itself does not fade: opacity is a
+// switch in Metro (modern Metro §5).
 //
 // The template is in Themes/WhatsApp.xaml (implicit style). UI thread only.
 //
@@ -59,7 +59,7 @@ namespace Sup
 			virtual void OnApplyTemplate() override;
 
 		private:
-			void ShowStatus(bool animate);
+			void ShowStatus();
 			void ShowName();
 			void Change(std::function<void()> change);
 
@@ -67,11 +67,9 @@ namespace Sup
 			Windows::UI::Xaml::FrameworkElement^ _name;
 			Platform::String^ _status;
 			bool _statusShown;
-			unsigned _fadeRun;  // which fade is the last begun (see ShowStatus)
 			Windows::UI::Xaml::FrameworkElement^ _statusPanel;
 			Windows::UI::Xaml::Controls::ProgressRing^ _ring;
 			Windows::UI::Xaml::Controls::TextBlock^ _statusText;
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _fade;
 		};
 	}
 }

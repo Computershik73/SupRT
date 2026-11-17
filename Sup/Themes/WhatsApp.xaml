@@ -384,6 +384,7 @@
                                 <TextBlock x:Name="PART_Title" FontFamily="{StaticResource WaDisplayFontFamily}"
                                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}" Margin="0,-4.8,0,0"
                                            Pivot.SlideInAnimationGroup="GroupOne"
+                                           ContinuumNavigationTransitionInfo.IsExitElement="True"
                                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
                                 <TextBlock x:Name="PART_Time" Grid.Column="1" Style="{StaticResource WaTextNormalStyle}"
                                            FontSize="{StaticResource WaFontSizeSmall}" Margin="14.4,0,0,3.2"

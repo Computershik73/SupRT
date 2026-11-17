@@ -136,8 +136,8 @@ M4 (plan `2026-11-15-modern-metro-m4.md`), built and waiting for the phone: the 
 its pivot - one `ListView`, the hero 0.704 of the width with the name in Light 40 and the picture
 left behind at half the scroll (`ViewChanging`, probe D1), message / call / video / mute as rings,
 fields "label over value" (`Controls/InfoField`, also `Services/BookFooter`'s rows), the last four
-media as a strip (`Views/MediaStrip`; all of it `Pages/MediaListPage`), calls unrolled in place
-(`Motion::Roll`), "add participant" as a group's first row, edit / share / search in the bar - a
+media as a strip (`Views/MediaStrip`; all of it `Pages/MediaListPage`), calls added in place,
+"add participant" as a group's first row, edit / share / search in the bar - a
 person's edit is their name in our WhatsApp over protocol 22's `EditContact` (baileys'
 `addOrEditContact`); the viewer full screen with the mock-up's chrome gone after 3 s, actions as
 rings on the picture, the thumbnail growing out of its bubble or cell and back (`ChatMediaPage::Morph`,
@@ -149,6 +149,16 @@ the picture's own shape (`ChatInfoPage::FitHero`), the actions spaced by one gap
 in place (`SetMembers`), the page kept by the frame while a page opened from it shows
 (`ChatInfoPage::Forget`), a bar's room taken when it comes late (`BarRoom::Refit`); the viewer's
 actions on the phone's translucent bar.
+Motion by the spec (2026-11-17, modern Metro spec §5.1; built, waits for the phone): the system's
+transitions where the spec names them - the chat and the info page by `ContinuumNavigationTransitionInfo`
+(the row's name, the chat's title, the hero's name; the hand-made `NameFlight`, `App::FadeTo` and the
+info page's flight are gone), settings by the turnstile, crop by the slide, the call log's group
+and a person's calls as added items (`AddDeleteThemeTransition`; `Motion::Roll` is gone); the
+banner's swivel at the toolkit's numbers; opacity a switch, not a fade (the chat's subtitle, the
+footer's status, the main title's line); the phone's "turn off animations" followed
+(`Motion::Enabled`, `Motion::Begin`). 8.1 cannot hand the frame a transition of one's own
+(`INavigationTransitionInfoOverrides` has no `CreateStoryboards` there), so `App::Seamless` and the
+quiet navigation stay for the viewer, the call screen and About.
 
 ## Build
 

@@ -13,7 +13,6 @@
 #include "Pages\MainPage.xaml.h"
 #include "Pages\MediaListPage.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
-#include "Views\NameFlight.h"
 #include "Data\bubblelayout.h"
 #include "Data\queries.h"
 #include "Data\utf.h"
@@ -51,7 +50,6 @@ namespace
 namespace
 {
 	const int64_t kTypingTicks = 250000000;  // 25 s without news: no longer typing
-	const int64_t kFadeTicks = 2000000;      // 200 ms out, 200 ms in
 	const int64_t kSearchDelayTicks = 3000000;  // the chat's search: 300 ms after the last key
 	const double kMove = 0.25;               // s: "down" and the search field, in and out
 	const double kDownWay = 80;              // "down" and its count, from under the input line
@@ -121,34 +119,12 @@ namespace
 	}
 }
 
-void ChatPage::OpenFrom(String^ jid, TextBlock^ rowName, Point spot, Image^ rowPicture)
+void ChatPage::Open(String^ jid)
 {
 	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-	if (frame == nullptr)
+	if (frame != nullptr)
 	{
-		return;
-	}
-	if (!Sup::App::FadeTo([frame, jid, rowName, rowPicture]()
-		{
-			if (rowName != nullptr)
-			{
-				rowName->Opacity = 1;  // hidden under its flying twin; its page is faded out by now
-			}
-			if (rowPicture != nullptr)
-			{
-				Sup::Views::NameFlight::BoxOf(rowPicture)->Opacity = 1;  // as the name
-			}
-			if (!frame->Navigate(ChatPage::typeid, jid))
-			{
-				Sup::Views::NameFlight::Cancel();
-			}
-		}))
-	{
-		return;  // a fade is already on its way (a second tap)
-	}
-	if (rowName != nullptr && rowName->ActualWidth > 0)
-	{
-		Sup::Views::NameFlight::Leave(rowName, spot, jid, rowPicture);
+		frame->Navigate(ChatPage::typeid, jid);  // the page's continuum: the row's name flies into the title
 	}
 }
 
@@ -270,10 +246,6 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	{
 		jid = L"";
 	}
-	// Hidden while its twin flies in from the chat's row (shown by Arrive, at
-	// Loaded); shown again after a Back that took it away (NameFlight::Return).
-	ChatTitle->Opacity = Sup::Views::NameFlight::Flying() ? 0 : 1;
-	ChatAvatarBox->Opacity = ChatTitle->Opacity;  // the picture goes with the name
 	const bool search = s_openSearch;
 	s_openSearch = false;
 	if (e->NavigationMode == NavigationMode::Back && jid == _jid)
@@ -392,23 +364,8 @@ void ChatPage::Attach()
 		}
 		else if (self->Frame != nullptr && self->Frame->CanGoBack)
 		{
-			// Out as it came in: a fade, not the frame's turnstile - and to the
-			// main page, the title back into the chat's row (ChatListPanel lands it).
 			args->Handled = true;
-			auto frame = self->Frame;
-			auto stack = frame->BackStack;
-			const bool toMain = stack->Size > 0
-				&& stack->GetAt(stack->Size - 1)->SourcePageType.Name == MainPage::typeid->FullName;
-			if (Sup::App::FadeTo([frame]()
-				{
-					if (frame->CanGoBack)
-					{
-						frame->GoBack();
-					}
-				}) && toMain)
-			{
-				Sup::Views::NameFlight::Return(self->ChatTitle, self->_jid, self->ChatAvatar);
-			}
+			self->Frame->GoBack();  // the continuum back: the title into its row
 		}
 	});
 	// Each screen sets the status bar when it comes (spec §7.5): shown.
@@ -448,7 +405,6 @@ void ChatPage::Attach()
 	});
 	ShowHeader();
 	ShowBar();
-	Sup::Views::NameFlight::Arrive(ChatTitle, ChatAvatarBox);
 }
 
 void ChatPage::Detach()
@@ -532,53 +488,11 @@ void ChatPage::SetSubtitle(String^ text, bool activity)
 	// Modern Metro: the state is always the accent's text colour (the
 	// artifact's ".acc"), typing as anything else.
 	(void) activity;
-	if (text == ChatSubtitle->Text && _fade == nullptr)
-	{
-		return;
-	}
-	if (_fade != nullptr)
-	{
-		_fade->Stop();
-		_fade = nullptr;
-	}
-	if (ChatSubtitle->Text->IsEmpty() || text->IsEmpty())
-	{
-		// Nothing to fade from, or to: the line comes or goes at once (the
-		// name then stands alone, in the middle of the title).
-		ChatSubtitle->Text = text;
-		ChatSubtitle->Opacity = 1;
-		ChatSubtitle->Visibility = text->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed
-			: Windows::UI::Xaml::Visibility::Visible;
-		return;
-	}
-	// ChatItemViewModel's subtitle change: out 200 ms, the new text, in 200 ms.
-	auto out = ref new DoubleAnimation();
-	out->To = 0.0;
-	out->Duration = Duration(Ticks(kFadeTicks));
-	Storyboard::SetTarget(out, ChatSubtitle);
-	Storyboard::SetTargetProperty(out, L"Opacity");
-	_fade = ref new Storyboard();
-	_fade->Children->Append(out);
-	WeakReference weak(this);
-	_fade->Completed += ref new EventHandler<Object^>([weak, text](Object^, Object^)
-	{
-		ChatPage^ self = weak.Resolve<ChatPage>();
-		if (self == nullptr)
-		{
-			return;
-		}
-		self->ChatSubtitle->Text = text;
-		auto in = ref new DoubleAnimation();
-		in->To = 1.0;
-		in->Duration = Duration(Ticks(kFadeTicks));
-		Storyboard::SetTarget(in, self->ChatSubtitle);
-		Storyboard::SetTargetProperty(in, L"Opacity");
-		auto board = ref new Storyboard();
-		board->Children->Append(in);
-		self->_fade = nullptr;
-		board->Begin();
-	});
-	_fade->Begin();
+	// A switch, not 2.16's fade out and in (modern Metro §5: opacity switches;
+	// "typing..." takes the line's place with no blink).
+	ChatSubtitle->Text = text;
+	ChatSubtitle->Visibility = text->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed
+		: Windows::UI::Xaml::Visibility::Visible;
 }
 
 void ChatPage::OnPresence(const sup::wire::Presence &p)
@@ -1202,13 +1116,9 @@ void ChatPage::ShowInfo()
 {
 	if (Frame != nullptr && !_selecting)
 	{
-		// The page flies out of this header: no frame turnstile, this page kept as
-		// a picture under it (App::Seamless).
-		ChatInfoPage::Morph(ChatAvatar, ChatTitle, ChatAvatar->Source, _presence);
-		auto frame = Frame;
-		String^ jid = _jid;
+		ChatInfoPage::ComingWith(_presence);
 		ChatInfoPage::Forget();
-		App::Seamless([frame, jid]() { frame->Navigate(ChatInfoPage::typeid, jid); });
+		Frame->Navigate(ChatInfoPage::typeid, _jid);  // the continuum: the title into the hero's name
 	}
 }
 

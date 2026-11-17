@@ -151,7 +151,6 @@
     <ClInclude Include="Views\PeopleList.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
-    <ClInclude Include="Views\NameFlight.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
     <ClInclude Include="Pages\CallScreenPage.xaml.h"><Filter>Pages</Filter></ClInclude>
@@ -438,7 +437,6 @@
     <ClCompile Include="Views\PeopleList.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
-    <ClCompile Include="Views\NameFlight.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Pages\CallScreenPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

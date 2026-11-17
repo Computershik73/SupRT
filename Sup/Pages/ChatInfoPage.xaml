@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls"
     xmlns:v="using:Sup.Views"
-    Background="Transparent">
+    Background="{ThemeResource PhoneBackgroundBrush}">
 
     <!-- A person's or a group's info (design U4 §4.2, §4.3; 2.16's
          ContactInfoPage / GroupInfoPage) - Pages/ChatInfoPage.xaml.h. -->
@@ -12,7 +12,7 @@
         <TransitionCollection>
             <NavigationThemeTransition>
                 <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                    <SlideNavigationTransitionInfo/>
+                    <ContinuumNavigationTransitionInfo/>
                 </NavigationThemeTransition.DefaultNavigationTransitionInfo>
             </NavigationThemeTransition>
         </TransitionCollection>
@@ -27,24 +27,6 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <!-- The page's own black, under the chat page's picture (App::Seamless):
-             the picture fades over it while the hero flies out of its header. -->
-        <Rectangle Grid.RowSpan="2" Fill="{ThemeResource PhoneBackgroundBrush}"/>
-        <!-- That picture, at the chat page's width and its own shape, and over it
-             the page's black on the header's picture and title: those two are
-             the hero's now, flying, and must not stay behind in the picture. -->
-        <!-- It goes under UnderCover, the page's black coming over it, not by its
-             own opacity: opacity is each element's own, and the two showed
-             through their half-faded patches (and cached as one bitmap, it
-             did not come back for the way home). -->
-        <Grid x:Name="Under" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed">
-            <Image x:Name="Backdrop" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-            <Canvas>
-                <Rectangle x:Name="PatchPicture" Fill="{ThemeResource PhoneBackgroundBrush}"/>
-                <Rectangle x:Name="PatchTitle" Fill="{ThemeResource PhoneBackgroundBrush}"/>
-            </Canvas>
-            <Rectangle x:Name="UnderCover" Fill="{ThemeResource PhoneBackgroundBrush}" Opacity="0"/>
-        </Grid>
         <!-- One list for the page (modern Metro M4, the mock-up's "info"): its
              header is the hero, the actions and the fields; its items a
              group's participants. The hero's picture stays behind at half the
@@ -69,7 +51,7 @@
                          the line under it 10px .8 -> 16, 0.8. -->
                     <Grid x:Name="Hero" Height="281.6">
                         <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
-                            <!-- The parallax moves this holder; the flight moves the picture. -->
+                            <!-- The parallax moves this holder. -->
                             <Grid x:Name="HeroParallax">
                                 <Grid.RenderTransform>
                                     <TranslateTransform x:Name="HeroParallaxMove"/>
@@ -103,12 +85,13 @@
                         </Grid>
                         <StackPanel x:Name="HeroText" Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                     IsHitTestVisible="False">
-                            <!-- One line. A Canvas clips nothing (the flight moves the name
-                                 out of it); a name wider than the page runs to and fro in it,
-                                 clipped then (ChatInfoPage::StartMarquee). Its height: FitName. -->
+                            <!-- One line, the continuum's entrance element. A name wider than
+                                 the page runs to and fro in its Canvas, clipped then
+                                 (ChatInfoPage::StartMarquee). Its height: FitName. -->
                             <Canvas x:Name="NameRail" Margin="0,-4,0,-3.2">
                                 <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="40"
-                                           Foreground="White" TextWrapping="NoWrap" RenderTransformOrigin="0,0">
+                                           Foreground="White" TextWrapping="NoWrap" RenderTransformOrigin="0,0"
+                                           ContinuumNavigationTransitionInfo.IsEntranceElement="True">
                                     <TextBlock.RenderTransform>
                                         <CompositeTransform x:Name="HeroNameMove"/>
                                     </TextBlock.RenderTransform>
@@ -119,7 +102,6 @@
                         </StackPanel>
                         <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
                     </Grid>
-                    <!-- All under the hero: it fades in after the flight. -->
                     <StackPanel x:Name="Body">
                         <!-- No row of actions here: call, video, message and search are the
                              page's bar, mute in its menu (ChatInfoPage::ShowBar) - where the phone keeps a
@@ -152,9 +134,9 @@
                             <StackPanel x:Name="CommonPart"/>
                             <!-- Our calls with a person, as the calls tab's opened group
                                  shows them (WaCallDetailTemplate): the last three; with
-                                 more, a ring at the head's right unrolls the rest in
-                                 place (Motion::Roll, 350 ms), the fields under moving
-                                 down (the Details' RepositionThemeTransition), its
+                                 more, a ring at the head's right adds the rest in place
+                                 (the system's AddDeleteThemeTransition), the fields under
+                                 moving down (the Details' RepositionThemeTransition), its
                                  chevron turned over while they show. -->
                             <StackPanel x:Name="CallLog" Visibility="Collapsed" Margin="0,9.6,0,0">
                                 <Grid>
@@ -172,8 +154,13 @@
                                     </Button>
                                 </Grid>
                                 <ItemsControl x:Name="CallTop" ItemTemplate="{StaticResource WaCallDetailTemplate}"/>
-                                <ItemsControl x:Name="CallRows" ItemTemplate="{StaticResource WaCallDetailTemplate}"
-                                              Visibility="Collapsed"/>
+                                <ItemsControl x:Name="CallRows" ItemTemplate="{StaticResource WaCallDetailTemplate}">
+                                    <ItemsControl.ItemContainerTransitions>
+                                        <TransitionCollection>
+                                            <AddDeleteThemeTransition/>
+                                        </TransitionCollection>
+                                    </ItemsControl.ItemContainerTransitions>
+                                </ItemsControl>
                             </StackPanel>
                             <StackPanel x:Name="Book"/>
                             <StackPanel x:Name="EncryptionPart"/>

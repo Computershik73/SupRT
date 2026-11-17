@@ -9,11 +9,20 @@
     <!-- A chat: WhatsApp 2.16's ChatPage (pages/chatpage.xaml) redrawn as the
          modern Metro artifact's chat (spec M §6.3). Rows: the title, the
          messages, the input, the read-only band. The title comes in from
-         the tapped chat row and goes back into it - WhatsApp's
-         ChatTitleContinuumIn storyboard, here Views/NameFlight: the row's
-         name itself flies up into the title while the pages fade into each
-         other.
+         the tapped chat row and goes back into it by the platform's
+         continuum (spec M §5): the title is its entrance element, and the
+         exit element on the way to the info page.
          The wallpaper (WallpaperPanel) comes with the chat settings, later. -->
+
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <ContinuumNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
 
     <!-- The page's one app bar; code fills its commands (ShowBar). -->
     <Page.BottomAppBar>
@@ -40,8 +49,7 @@
              call in circles 35.2, 14.4 apart (WaCircleButtonStyle). A level-1
              layer (spec M §4, ".hy .ch"): its shadow falls on the messages,
              which go under it - drawn over the list by ZIndex. The picture and
-             the name open the info; the buttons do not reach them.
-             NameFlight knows these numbers (kTitleIn*). -->
+             the name open the info; the buttons do not reach them. -->
         <ContentControl x:Name="TopBanner" Style="{StaticResource WaLayer1Style}" Canvas.ZIndex="1"
                         Background="{ThemeResource PhoneBackgroundBrush}">
             <Grid Margin="19.2,4.8,19.2,9.6">
@@ -60,7 +68,9 @@
                     </Grid>
                     <StackPanel Grid.Column="1" Margin="12.8,0,0,0" VerticalAlignment="Center">
                         <TextBlock x:Name="ChatTitle" FontFamily="{StaticResource WaSemiboldTextFontFamily}"
-                                   FontSize="20.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                   FontSize="20.8" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   ContinuumNavigationTransitionInfo.IsEntranceElement="True"
+                                   ContinuumNavigationTransitionInfo.IsExitElement="True"/>
                         <TextBlock x:Name="ChatSubtitle" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
                                    Foreground="{ThemeResource WaAccentTextBrush}" TextWrapping="NoWrap"
                                    TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>

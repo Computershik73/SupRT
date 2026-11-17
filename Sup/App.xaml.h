@@ -33,15 +33,13 @@ namespace Sup
 		// NavUtils.NavigateToChat, clearStackTo ContactsPage): after a forward
 		// or a new chat, Back leads to the main page.
 		static void ShowChat(Platform::String^ jid);
-		// navigate() between two pages that hand over by themselves: the page
-		// on screen fades out (0.1 s), navigate runs with no transition of the
-		// frame's, the page it brought fades in. False, and nothing done, while
-		// one such fade is already on its way.
-		static bool FadeTo(std::function<void()> navigate);
 		// navigate() with no transition of the frame's (no turnstile "door"),
 		// the page on screen kept first as a picture (RenderTargetBitmap) that
 		// the new page shows under itself and animates out of - one screen
-		// to the eye (the info page's flight, the call screen falling in).
+		// to the eye (the viewer growing out of its thumbnail, the call screen
+		// falling in): 8.1 has no ConnectedAnimation, and a NavigationTransitionInfo
+		// of one's own cannot give the frame storyboards (8.1's
+		// INavigationTransitionInfoOverrides has no CreateStoryboards).
 		static void Seamless(std::function<void()> navigate);
 		// That picture, once (nullptr when there was none or it failed).
 		static Windows::UI::Xaml::Media::ImageSource^ TakeBackdrop();

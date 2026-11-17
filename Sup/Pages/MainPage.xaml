@@ -9,10 +9,8 @@
          fills. No transition of its own: the frame's turnstile brings it back
          from settings and the pickers; at launch it comes by its own feather
          (MetroMainView::Intro), from the wizard as the wizard's next step
-         (IntroFromSetup), and a chat opens and closes over it by a fade with
-         the chat's name flying into the title (App::FadeTo, ChatPage::OpenFrom)
-         - a staggered turnstile at every return from a chat was a long way
-         round. -->
+         (IntroFromSetup), and a chat opens and closes over it by the chat
+         page's continuum (the row's name into the chat's title). -->
     <Page.BottomAppBar>
         <CommandBar/>
     </Page.BottomAppBar>

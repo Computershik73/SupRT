@@ -239,7 +239,6 @@
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClInclude>
     <ClInclude Include="Views\JumpGrid.h" />
-    <ClInclude Include="Views\NameFlight.h" />
     <ClInclude Include="Views\MetroMainView.xaml.h">
       <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClInclude>
@@ -727,7 +726,6 @@
       <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Views\JumpGrid.cpp" />
-    <ClCompile Include="Views\NameFlight.cpp" />
     <ClCompile Include="Views\MetroMainView.xaml.cpp">
       <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
     </ClCompile>

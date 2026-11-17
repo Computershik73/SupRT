@@ -25,7 +25,8 @@
         <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
         <TextBlock x:Name="Empty" Grid.Row="1" Visibility="Collapsed" Margin="19.2,0,19.2,0" TextWrapping="Wrap"
                    Style="{StaticResource WaTextLargeStyle}" Foreground="{StaticResource WaSubtleBrush}"/>
-        <ListView x:Name="List" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnRowClick">
+        <ListView x:Name="List" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnRowClick"
+                  ContinuumNavigationTransitionInfo.ExitElementContainer="True">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="Margin" Value="0"/>

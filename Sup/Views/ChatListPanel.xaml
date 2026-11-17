@@ -133,9 +133,10 @@
             <TextBlock x:Name="EmptyText" Style="{StaticResource WaTextLargeStyle}" TextWrapping="Wrap"
                        HorizontalAlignment="Left" VerticalAlignment="Top"/>
         </StackPanel>
-        <!-- A tap opens the chat; the row's name is where the chat's title
-             flies in from (ChatPage::OpenFrom). -->
+        <!-- A tap opens the chat; the row's name is the continuum's exit
+             element (ChatItemControl's template), flying into the chat's title. -->
         <ListView x:Name="List" SelectionMode="None" Margin="0,9.6,0,0" IsItemClickEnabled="True"
+                  ContinuumNavigationTransitionInfo.ExitElementContainer="True"
                   ItemClick="OnRowClick" ItemTemplateSelector="{StaticResource RowTemplates}">
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">

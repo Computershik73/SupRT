@@ -14,10 +14,19 @@ using namespace Windows::UI::Xaml::Media::Animation;
 
 namespace
 {
+	Windows::UI::ViewManagement::UISettings^ g_ui;  // UI thread only
+
+	// A key time: 0 while the phone's animations are off, so every board made
+	// here lands on its end at once and still says Completed.
+	TimeSpan At(double s)
+	{
+		return Motion::Seconds(Motion::Enabled() ? s : 0);
+	}
+
 	DiscreteDoubleKeyFrame^ Hold(double at, double value)
 	{
 		auto frame = ref new DiscreteDoubleKeyFrame();
-		frame->KeyTime = KeyTimeHelper::FromTimeSpan(Motion::Seconds(at));
+		frame->KeyTime = KeyTimeHelper::FromTimeSpan(At(at));
 		frame->Value = value;
 		return frame;
 	}
@@ -28,7 +37,7 @@ namespace
 		ease->EasingMode = mode;
 		ease->Exponent = exponent;
 		auto frame = ref new EasingDoubleKeyFrame();
-		frame->KeyTime = KeyTimeHelper::FromTimeSpan(Motion::Seconds(at));
+		frame->KeyTime = KeyTimeHelper::FromTimeSpan(At(at));
 		frame->Value = value;
 		frame->EasingFunction = ease;
 		return frame;
@@ -47,6 +56,28 @@ TimeSpan Motion::Seconds(double s)
 	TimeSpan t;
 	t.Duration = static_cast<long long>(s * 10000000);
 	return t;
+}
+
+bool Motion::Enabled()
+{
+	try
+	{
+		if (g_ui == nullptr)
+		{
+			g_ui = ref new Windows::UI::ViewManagement::UISettings();
+		}
+		return g_ui->AnimationsEnabled;  // read each time: the setting may change while Sup runs
+	}
+	catch (Exception^)
+	{
+		return true;
+	}
+}
+
+void Motion::Begin(Storyboard^ board)
+{
+	board->SpeedRatio = Enabled() ? 1.0 : 1000.0;
+	board->Begin();
 }
 
 void Motion::Buzz(int ms)
@@ -165,7 +196,7 @@ void Motion::AddFade(Storyboard^ board, DependencyObject^ target, double from, d
 	a->KeyFrames->Append(Hold(0, from));
 	a->KeyFrames->Append(Hold(delay, from));
 	auto line = ref new LinearDoubleKeyFrame();
-	line->KeyTime = KeyTimeHelper::FromTimeSpan(Seconds(delay + duration));
+	line->KeyTime = KeyTimeHelper::FromTimeSpan(At(delay + duration));
 	line->Value = to;
 	a->KeyFrames->Append(line);
 	Add(board, target, L"Opacity", a);
@@ -189,32 +220,4 @@ void Motion::AddSlideAway(Storyboard^ board, DependencyObject^ target, String^ p
 	a->KeyFrames->Append(Hold(delay, fromX));
 	a->KeyFrames->Append(Ease(delay + duration, toX, 6, EasingMode::EaseIn));
 	Add(board, target, property, a);
-}
-
-void Motion::Roll(FrameworkElement^ element, bool open, std::function<void()> done)
-{
-	auto scale = ref new Windows::UI::Xaml::Media::ScaleTransform();
-	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
-	clip->Rect = Rect(0, 0, static_cast<float>(element->ActualWidth), static_cast<float>(element->ActualHeight));
-	clip->Transform = scale;
-	element->Clip = clip;
-	// The end value set before Begin, only Stop at the end: a value written
-	// when a board ends does not show on the phone (probes D3, D4).
-	scale->ScaleY = open ? 1 : 0;
-	auto board = ref new Storyboard();
-	if (open)
-	{
-		AddSlide(board, scale, L"ScaleY", 0, 1, 0, 0.35);
-	}
-	else
-	{
-		AddSlideAway(board, scale, L"ScaleY", 1, 0, 0, 0.25);
-	}
-	board->Completed += ref new EventHandler<Object^>([element, done](Object^ sender, Object^)
-	{
-		safe_cast<Storyboard^>(sender)->Stop();
-		done();
-		element->Clip = nullptr;
-	});
-	board->Begin();
 }

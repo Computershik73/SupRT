@@ -21,10 +21,9 @@
          kind the type and length 14.4 mid, at the right the day and the time
          14.4 mid on two lines; then the two buttons, 9.6 apart, in a band of
          the app bar's height: the phone's own Button (its border, press,
-         font), its content a line icon and the label, centred. The panel is unrolled by the view
-         (CallHistoryList::Unroll, a clip over 350 ms); the neighbours move by
-         the list's RepositionThemeTransition alone - no add/delete transition,
-         which faded the panel in on its own. -->
+         font), its content a line icon and the label, centred. The panel comes and
+         goes as an added and a removed item: the list's default
+         AddDeleteThemeTransition (modern Metro §6.2). -->
     <UserControl.Resources>
         <!-- Every size set: the phone's Button style, still under an explicit
              one, keeps MinWidth 109, which pushed the button out of its column. -->
@@ -39,17 +38,25 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <!-- The touch target: a square of the ring and 19.2 on each side. -->
+                        <!-- The touch target: a square of the ring and 19.2 on each side.
+                             The ring is WaCircleButtonStyle's - the app bar button's 38.5
+                             with a stroke of 2.5 and the bar's picture stretched over it,
+                             in a Viewbox at 33.6 - and a press tilts it (modern Metro §5:
+                             the tilt is the only answer to a press; it filled with the
+                             accent before). WaCircleButtonStyle itself takes a touch on
+                             its ring only, too small a target for a row's call. -->
                         <Grid x:Name="Root" Width="72" Height="72" Background="Transparent">
                             <VisualStateManager.VisualStateGroups>
                                 <VisualStateGroup x:Name="CommonStates">
-                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
                                     <VisualState x:Name="PointerOver"/>
                                     <VisualState x:Name="Pressed">
                                         <Storyboard>
-                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ring" Storyboard.TargetProperty="Fill">
-                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource PhoneAccentBrush}"/>
-                                            </ObjectAnimationUsingKeyFrames>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
                                         </Storyboard>
                                     </VisualState>
                                     <VisualState x:Name="Disabled">
@@ -59,8 +66,14 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Ellipse x:Name="Ring" Width="33.6" Height="33.6" Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.4" Fill="Transparent"/>
-                            <Image Source="ms-appx:///Assets/Wa/phone.png" Width="33.6" Height="33.6" Stretch="Uniform"/>
+                            <Viewbox Width="33.6" Height="33.6">
+                                <Grid Width="38.5" Height="38.5">
+                                    <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5"
+                                             Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.5"/>
+                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png"
+                                                Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                                </Grid>
+                            </Viewbox>
                         </Grid>
                     </ControlTemplate>
                 </Setter.Value>
@@ -150,11 +163,6 @@
         <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
                   ItemContainerStyle="{StaticResource RowStyle}"
                   ItemTemplateSelector="{StaticResource RowTemplates}">
-            <ListView.ItemContainerTransitions>
-                <TransitionCollection>
-                    <RepositionThemeTransition/>
-                </TransitionCollection>
-            </ListView.ItemContainerTransitions>
         </ListView>
     </Grid>
 </UserControl>

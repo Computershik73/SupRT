@@ -21,8 +21,8 @@
 // an admin's participant menu also makes or dismisses admins and removes. A
 // failure says 2.16's words for it; success shows by the rows' Changed. Search
 // opens the chat with its search (ChatPage::OpenOnSearch). Our calls with a
-// person: the newest as a field, the rest unrolled in place on a tap
-// (Motion::Roll).
+// person: the newest as a field, the rest added in place on a tap (the
+// system's AddDeleteThemeTransition).
 //
 // The modern Metro mock-up's (M4): the picture across the page at its shape
 // (0.704 of the width) - the full one the core fetched, decoded at that width
@@ -31,19 +31,11 @@
 // its header the hero and all under it, its items a group's participants;
 // all of a chat's media is Pages/MediaListPage. Scrolling leaves the picture
 // behind at half the scroll and darkens it (probe D1: from ViewChanging), the
-// holder HeroParallax moving it so the flight keeps its own transform; the
-// picture is clipped to the hero but in flight. Opened from the chat's header
-// (Morph armed by ChatPage) it comes by a flight, not the frame's slide: the
-// header's picture and name leave the chat page (its picture, App::Seamless,
-// has them patched over with the page's black) and fly to their places in the
-// hero, growing on the
-// way, the rest fades in; Back flies the same way home. No bar in flight:
-// the chat's goes as the page comes, ours (a group's) shows once the flight
-// is over and goes before the flight back. Bars resize no page (Controls/
-// BarRoom); before that a look-alike of the chat's bar stood in through the
-// flight, and the bar still showed up on this page in flight. The page's first
-// frame is the chat page's picture with the two standing where they stood,
-// and the flight begins only when the page's arrival is done.
+// holder HeroParallax moving it; the picture is clipped to the hero. The page
+// comes by the platform's continuum (modern Metro §5): the chat's title is the
+// exit element, the hero's name the entrance one, and Back flies it home. A
+// hand-made flight of the header's picture and name over a picture of the chat
+// page (App::Seamless) stood here before; the spec takes the system's.
 //
 // Once the hero has scrolled up to its name, its foot - the name and the line
 // under it over their part of the picture - stays at the page's top and the
@@ -54,8 +46,7 @@
 // is online as the chat's header said, else "offline" - the number is a field.
 //
 // The name is one line: a longer one runs to and fro across the page (a
-// marquee on the name's TranslateX, the flight's own transform - so it runs
-// only while no flight does, and stops before one).
+// marquee on the name's TranslateX).
 //
 // After the phone (2026-11-15): the hero takes the picture's own shape
 // (FitHero); the actions are rings in the app bar button's proportions with
@@ -96,10 +87,9 @@ namespace Sup
 			ChatInfoPage();
 
 		internal:
-			// The next ChatInfoPage flies in from these (ChatPage's header): call
-			// right before navigating.
-			static void Morph(Windows::UI::Xaml::FrameworkElement^ picture, Windows::UI::Xaml::FrameworkElement^ title,
-				Windows::UI::Xaml::Media::ImageSource^ image, Platform::String^ subtitle);
+			// The next ChatInfoPage's line under the name: who is online, as the
+			// chat's header says. Call right before navigating.
+			static void ComingWith(Platform::String^ presence);
 			// Before navigating to an info page anew: the one the frame may still
 			// keep (see OnNavigatingFrom) goes, or the frame hands it out again.
 			static void Forget();
@@ -135,13 +125,10 @@ namespace Sup
 			void EditName();     // a person's, in our WhatsApp (protocol 22)
 			void ConfirmLeave();   // a person's: our last calls with them, under their info
 			void ShowHero();
-			void MeasureFlight();
-			void Pose(bool header);
-			void PlayMorph(bool back);
 			void ShowPinned();      // the hero's foot kept at the page's top
 			double PinnedHeight();
 			void MoveHero(double offset);  // the parallax and the fold, at the list's offset
-			void ClipHero();               // the picture inside the hero, but in flight
+			void ClipHero();               // the picture inside the hero
 			void OnListLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnListSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void FitName();       // the rail as high as the name's one line
@@ -155,27 +142,19 @@ namespace Sup
 			std::unique_ptr<ViewModels::InfoModel> _model;
 			std::string _jid;
 			std::string _heroPath;  // the picture shown in the hero
-			bool _morphing;         // flying: the hero keeps the header's picture
-			bool _morphed;          // came by the flight: Back flies back
 			Platform::String^ _presence;  // the chat header's online line, for the compact bar
-			Windows::Foundation::Collections::IVector<Platform::Object^>^ _heldItems;  // participants, after the flight
 			bool _folded;           // the hero is scrolled up to its foot: the kept copy shows
 			Windows::UI::Xaml::Controls::ScrollViewer^ _scroller;  // the list's, once loaded
 			Windows::Foundation::EventRegistrationToken _changingToken;
-			double _nameScale;      // the chat header's name to the hero's
-			bool _flies;            // MeasureFlight found both ends
-			double _photoScale, _photoX, _photoY, _nameX, _nameY;  // the header's end of the flight (MeasureFlight)
-			Windows::Foundation::Rect _from, _fromTitle;  // the chat header's picture and title, in the window
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _marquee;  // while the name runs
 			Platform::String^ _marqueeText;  // the name and the room it runs for
 			double _marqueeRoom;
 			int _subscription;
 			int _languageSubscription;
 			int _chatsSubscription;  // the chat's row: its mute
-			bool _callsRolling;      // the calls unroll or roll up
+			Windows::Foundation::Collections::IVector<Platform::Object^>^ _restCalls;  // past the three shown
 			bool _barMember;         // the bar was made for a group we are in
 			Windows::UI::Xaml::Controls::AppBarButton^ _muteButton;  // in the bar, once made
-			bool _arrived;           // the flight in was played (Loaded comes again to a kept page)
 			bool _visited;           // OnNavigatedTo ran before
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};

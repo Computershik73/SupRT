@@ -60,10 +60,6 @@ namespace Sup
 
 		internal:
 			static void Register();
-			// The name's text block: where the chat's title flies from when the
-			// row is tapped (ChatPage::OpenFrom). Null before the template.
-			Windows::UI::Xaml::Controls::TextBlock^ TitleBlock() { return _title; }
-			Windows::UI::Xaml::Controls::Image^ PictureImage() { return _pictureImage; }  // flies with the name
 
 		protected:
 			virtual void OnApplyTemplate() override;

@@ -22,19 +22,6 @@ namespace
 {
 	// sup::data::MsgStatus.
 	const int kError = 0, kPending = 1, kServerAck = 2, kDelivered = 3;
-	const int64_t kFadeTicks = 3000000;  // 300 ms
-
-	DoubleAnimation^ Fade(UIElement^ target, double to)
-	{
-		auto a = ref new DoubleAnimation();
-		a->To = to;
-		TimeSpan t;
-		t.Duration = kFadeTicks;
-		a->Duration = Duration(t);
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, L"Opacity");
-		return a;
-	}
 }
 
 MessageFooter::MessageFooter()
@@ -52,20 +39,18 @@ void MessageFooter::OnApplyTemplate()
 	_status = dynamic_cast<Image^>(GetTemplateChild(L"PART_Status"));
 	_shownId = 0;
 	_shownIcon = nullptr;
-	Fill(false);
+	Fill();
 }
 
 void MessageFooter::Show(MessageItem^ item, bool onPicture)
 {
 	_item = item;
-	bool animate = item != nullptr && item->Id() == _shownId;
 	if (onPicture != _onPicture)
 	{
 		_onPicture = onPicture;
-		_shownIcon = nullptr;  // the other set of icons, at once
-		animate = false;
+		_shownIcon = nullptr;  // the other set of icons
 	}
-	Fill(animate);
+	Fill();
 }
 
 double MessageFooter::Width()
@@ -91,7 +76,7 @@ const wchar_t *MessageFooter::StatusIcon() const
 	}
 }
 
-void MessageFooter::Fill(bool animate)
+void MessageFooter::Fill()
 {
 	if (_item == nullptr || _time == nullptr)
 	{
@@ -116,12 +101,6 @@ void MessageFooter::Fill(bool animate)
 	}
 	if (!_item->FromMe)
 	{
-		if (_fade != nullptr)
-		{
-			_fade->Stop();
-			_fade = nullptr;
-		}
-		_status->Opacity = 1;
 		_status->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		_shownId = _item->Id();
 		_shownIcon = nullptr;
@@ -135,33 +114,7 @@ void MessageFooter::Fill(bool animate)
 	}
 	_shownId = _item->Id();
 	_shownIcon = icon;
-	auto source = ref new BitmapImage(ref new Uri(ref new String(icon)));
-	if (_fade != nullptr)
-	{
-		_fade->Stop();
-		_fade = nullptr;
-	}
-	if (!animate)
-	{
-		_status->Opacity = 1;
-		_status->Source = source;
-		return;
-	}
-	// PerformAnimatedStatusUpdate: out 300 ms, the new icon, in 300 ms.
-	_fade = ref new Storyboard();
-	_fade->Children->Append(Fade(_status, 0.0));
-	WeakReference weak(this);
-	_fade->Completed += ref new EventHandler<Object^>([weak, source](Object^, Object^)
-	{
-		MessageFooter^ self = weak.Resolve<MessageFooter>();
-		if (self == nullptr)
-		{
-			return;
-		}
-		self->_status->Source = source;
-		self->_fade = ref new Storyboard();
-		self->_fade->Children->Append(Fade(self->_status, 1.0));
-		self->_fade->Begin();
-	});
-	_fade->Begin();
+	// A switch, not 2.16's fade out and in (PerformAnimatedStatusUpdate):
+	// modern Metro §5 - opacity switches, nothing dissolves.
+	_status->Source = ref new BitmapImage(ref new Uri(ref new String(icon)));
 }

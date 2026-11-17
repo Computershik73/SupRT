@@ -71,7 +71,7 @@ void ArchivedChatsPage::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 	(void) sender;
 	if (auto chat = dynamic_cast<ViewModels::ChatItem^>(e->ClickedItem))
 	{
-		ChatPage::OpenFrom(chat->Jid, nullptr, Point(0, 0), nullptr);  // the chat list's fade, no name to fly
+		ChatPage::Open(chat->Jid);
 	}
 }
 

@@ -3,9 +3,9 @@
 // A bubble's footer - WhatsApp 2.16's MessageFooterPanel: "edited" (Sup's,
 // spec UI §7), the time (FormatCompact, TimeDisplay.Always) and our status
 // icon - the clock, a check, two, the blue checks once read, the error. A
-// status that changes while the bubble is shown fades out and in (300 ms
-// each, PerformAnimatedStatusUpdate); a bubble filled for another message
-// shows it at once.
+// status that changes while the bubble is shown switches at once (modern
+// Metro §5: opacity is a switch - not 2.16's fade out and in of 300 ms each,
+// PerformAnimatedStatusUpdate).
 //
 // Over a picture (a photo or video without a caption: ShouldUseFooterProtection)
 // the time is white and the icons are WhatsApp's solid ones (InlineSolidWhite*),
@@ -44,7 +44,7 @@ namespace Sup
 			virtual void OnApplyTemplate() override;
 
 		private:
-			void Fill(bool animate);
+			void Fill();
 			const wchar_t *StatusIcon() const;
 
 			ViewModels::MessageItem^ _item;
@@ -55,7 +55,6 @@ namespace Sup
 			Windows::UI::Xaml::Controls::TextBlock^ _edited;
 			Windows::UI::Xaml::Controls::TextBlock^ _time;
 			Windows::UI::Xaml::Controls::Image^ _status;
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _fade;
 		};
 	}
 }

@@ -6,7 +6,10 @@
 // launch: the frame's own turnstile does not show for the first page - it
 // runs under the splash screen). Each adds animations to a storyboard the
 // caller begins; all on RenderTransform, Projection or Opacity, so they run
-// off the UI thread.
+// off the UI thread. The phone's "turn off animations" (UISettings.
+// AnimationsEnabled, modern Metro §5) is followed: the system's transitions
+// follow it themselves, the boards made here land on their end at once
+// (their key times are 0), and a board made elsewhere goes through Begin.
 //
 // UI thread only.
 //
@@ -20,6 +23,12 @@ namespace Sup
 		namespace Motion
 		{
 			Windows::Foundation::TimeSpan Seconds(double s);
+
+			// The phone's animations are on (Settings > ease of access).
+			bool Enabled();
+			// Begins a board not made by the Add* below (a XAML one, a hand-made
+			// one): at once, to its end, while animations are off.
+			void Begin(Windows::UI::Xaml::Media::Animation::Storyboard^ board);
 
 			// A part of a control's template by name (the system pivot's "Header",
 			// a list's "ScrollViewer": generic.xaml of SDK 8.1); null before the
@@ -76,14 +85,6 @@ namespace Sup
 			void AddSlideAway(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
-			// A part unrolled in place from its top (modern Metro §6.2, the call
-			// log's group; the info page's calls): a clip scaled 0 -> 1 over 350 ms,
-			// ExponentialEase 6 out - or rolled up 1 -> 0 over 250 ms, in. The
-			// height is never animated (UI thread, it stutters on a 520): the
-			// element is laid out at its size first. done runs at the end, before
-			// the clip goes (a part rolled up is taken out there, or it shows whole
-			// for a frame); the clip exists only while it moves.
-			void Roll(Windows::UI::Xaml::FrameworkElement^ element, bool open, std::function<void()> done);
 		}
 	}
 }

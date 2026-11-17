@@ -8,13 +8,13 @@
     <!-- Settings (spec §8.3): the least that changes what the wizard chose -
          the language, the background - and logging out; under them the
          core's self-test. The title is WhatsApp's PageTitlePanel
-         (Controls/WaPageTitle); the page comes in sliding up, as 2.16's
-         settingspage.xaml (SlideTransition SlideUpFadeIn). -->
+         (Controls/WaPageTitle). Another area of the app: the turnstile
+         (modern Metro §5), not 2.16's slide up. -->
     <Page.Transitions>
         <TransitionCollection>
             <NavigationThemeTransition>
                 <NavigationThemeTransition.DefaultNavigationTransitionInfo>
-                    <SlideNavigationTransitionInfo/>
+                    <CommonNavigationTransitionInfo/>
                 </NavigationThemeTransition.DefaultNavigationTransitionInfo>
             </NavigationThemeTransition>
         </TransitionCollection>

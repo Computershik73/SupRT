@@ -37,7 +37,6 @@ namespace
 	bool g_splashGone = false;
 	std::vector<std::function<void()>> *g_splashWaiters = nullptr;
 
-	bool g_fading = false;  // App::FadeTo is between its two pages
 	int g_quiet = 0;        // Quietly's last run: an older one's timer puts nothing back
 
 	// navigate() with no transition of the frame's (its NavigationThemeTransition,
@@ -47,7 +46,9 @@ namespace
 	// and on Windows 10 Mobile later than Loaded: put back right there, the
 	// turnstile turned the page in after all. back: what to
 	// put back - the App's, not the frame's of the moment, which is null while
-	// an earlier quiet navigation still waits for its page.
+	// an earlier quiet navigation still waits for its page. 8.1 has no
+	// SuppressNavigationTransitionInfo, and an info of one's own cannot hand
+	// the frame empty storyboards (no CreateStoryboards in its overrides).
 	void Quietly(Frame^ frame, TransitionCollection^ back, const std::function<void()> &navigate)
 	{
 		Object^ before = frame->Content;
@@ -482,39 +483,4 @@ void App::GoBackQuietly()
 		return;
 	}
 	Quietly(frame, safe_cast<App^>(Application::Current)->_transitions, [frame]() { frame->GoBack(); });
-}
-
-bool App::FadeTo(std::function<void()> navigate)
-{
-	const double kOut = 0.1, kIn = 0.15;
-	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-	auto old = frame != nullptr ? dynamic_cast<UIElement^>(frame->Content) : nullptr;
-	if (old == nullptr || g_fading)
-	{
-		return false;
-	}
-	g_fading = true;
-	TransitionCollection^ back = safe_cast<App^>(Application::Current)->_transitions;
-	auto leave = ref new Storyboard();
-	Controls::Motion::AddFade(leave, old, 1, 0, 0, kOut);
-	leave->Completed += ref new EventHandler<Object^>([frame, old, back, navigate, kIn](Object^ sender, Object^)
-	{
-		g_fading = false;
-		Quietly(frame, back, navigate);
-		safe_cast<Storyboard^>(sender)->Stop();  // the old page's own opacity back: it may be a cached one
-		auto page = dynamic_cast<UIElement^>(frame->Content);
-		if (page == nullptr || Object::ReferenceEquals(page, old))
-		{
-			return;
-		}
-		auto enter = ref new Storyboard();
-		Controls::Motion::AddFade(enter, page, 0, 1, 0, kIn);
-		enter->Completed += ref new EventHandler<Object^>([](Object^ board, Object^)
-		{
-			safe_cast<Storyboard^>(board)->Stop();
-		});
-		enter->Begin();
-	});
-	leave->Begin();
-	return true;
 }

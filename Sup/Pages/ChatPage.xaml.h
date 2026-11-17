@@ -50,13 +50,13 @@
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
 //
-// From the chat list the page comes by OpenFrom: the row's name becomes the
-// page's title (Views/NameFlight.h) while the main page fades out, the frame
-// navigates with no transition of its own (App::FadeTo) and this page fades
-// in around it, its own title hidden until the name has landed. Back leaves
-// by the same fade, and to the main page the title flies back into its row. Any
-// other way in (a toast, the picker, the call log) is the frame's own
-// turnstile.
+// The page comes by the platform's continuum (modern Metro §5): from the chat
+// list the tapped row's name (its list the exit container, the name the exit
+// element) flies into the title (the entrance element), and Back flies it
+// home. A hand-made flight of the name with its picture (NameFlight) stood
+// here before; the spec takes the system's, so the page needs no fade, no
+// quiet navigation and no measuring of rows. From anywhere else the same
+// transition plays with no element flying.
 //
 // The status bar is shown and see-through (WhatsApp's SystemTray.Opacity 0),
 // set on Loaded as every screen does (spec §7.5). Back and the core are heard
@@ -94,11 +94,8 @@ namespace Sup
 			static void ShowMessage(Platform::String^ jid, int64_t msgId);
 			// The next opening of a chat shows its search (the info page's "search").
 			static void OpenOnSearch();
-			// The chat jid over the main page, its title flying in from rowName,
-			// the tapped row's name, at spot (NameFlight::RestSpot); null: only
-			// the fade.
-			static void OpenFrom(Platform::String^ jid, Windows::UI::Xaml::Controls::TextBlock^ rowName,
-				Windows::Foundation::Point spot, Windows::UI::Xaml::Controls::Image^ rowPicture);
+			// The chat jid, from wherever the caller is (a list, a tile).
+			static void Open(Platform::String^ jid);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
@@ -174,7 +171,6 @@ namespace Sup
 			Platform::String^ _presence;     // what presence says now; nullptr none
 			bool _activity;                  // typing or recording
 			Windows::UI::Xaml::DispatcherTimer^ _typingTimer;
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _fade;
 			int _modelSubscription;
 			int _presenceSubscription;
 			int _languageSubscription;

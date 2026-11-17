@@ -12,7 +12,6 @@
 #include "Pages\ChatInfoPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\RecipientPickerPage.xaml.h"
-#include "Views\NameFlight.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -66,7 +65,6 @@ ChatListPanel::ChatListPanel()
 		});
 		self->ShowEmpty();
 		self->TryIntro();
-		self->LandName();
 	});
 	Unloaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -189,53 +187,7 @@ void ChatListPanel::OnRowClick(Object^ sender, ItemClickEventArgs^ e)
 	{
 		return;
 	}
-	TextBlock^ name = nullptr;
-	Image^ picture = nullptr;
-	Point spot(0, 0);
-	NameOf(chat->Jid, &name, &spot, &picture);
-	Sup::Pages::ChatPage::OpenFrom(chat->Jid, name, spot, picture);
-}
-
-bool ChatListPanel::NameOf(String^ jid, TextBlock^ *name, Point *spot, Image^ *picture)
-{
-	auto chat = AppHost::Current().Chats().Find(jid);
-	auto container = chat != nullptr ? dynamic_cast<ListViewItem^>(List->ContainerFromItem(chat)) : nullptr;
-	auto row = container != nullptr ? dynamic_cast<Sup::Controls::ChatItemControl^>(container->ContentTemplateRoot) : nullptr;
-	if (row == nullptr || row->TitleBlock() == nullptr || row->TitleBlock()->ActualWidth <= 0)
-	{
-		return false;
-	}
-	*name = row->TitleBlock();
-	*picture = row->PictureImage();
-	*spot = NameFlight::RestSpot(*name, container);
-	return true;
-}
-
-// Back from a chat that was opened from its row: its title, waiting where it
-// stood (NameFlight::Return), flies into the row's name - measured now, the
-// page back in the tree: the row may have moved while the chat was open. No
-// such row on screen (scrolled away, another tab): the name just goes.
-void ChatListPanel::LandName()
-{
-	String^ jid = NameFlight::Returning();
-	if (jid == nullptr)
-	{
-		return;
-	}
-	UpdateLayout();  // the rows where they will stand
-	auto frame = dynamic_cast<FrameworkElement^>(Window::Current->Content);
-	TextBlock^ name = nullptr;
-	Image^ picture = nullptr;
-	Point spot(0, 0);
-	if (frame != nullptr && NameOf(jid, &name, &spot, &picture) && spot.X >= 0 && spot.X < frame->ActualWidth
-		&& spot.Y >= 0 && spot.Y < frame->ActualHeight)
-	{
-		NameFlight::Land(name, spot, picture);
-	}
-	else
-	{
-		NameFlight::Cancel();
-	}
+	Sup::Pages::ChatPage::Open(chat->Jid);
 }
 
 void ChatListPanel::OnRowHolding(Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e)
