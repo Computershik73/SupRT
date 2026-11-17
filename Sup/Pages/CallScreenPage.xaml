@@ -12,8 +12,11 @@
          under it: Perlin noise over the whole page, its palette by the call
          (emerald while it is made or rings, the peer's picture's while it
          runs, red for a call declined or broken - Data/callview's tint,
-         Data/callpalette), the state line, the name with the peer's picture as
-         a square to its right, centred on it, and modern Metro tiles at the
+         Data/callpalette), the name with the peer's picture as a square to its
+         right, centred on it, under the name the number and what the call does
+         ("dialing...", then its time; at the top in spaced small capitals they
+         were too high and too small - the user, 2026-11-18), and modern Metro
+         tiles at the
          bottom: speaker / microphone / video, the one on filled white, "end"
          across under them; incoming: answer / decline / reply with a message;
          the peer asking for video: turn on / not now.
@@ -34,9 +37,11 @@
          The ring and the end tone are MediaElements in the tree, where WinRT
          plays them. -->
     <Page.Resources>
-        <!-- A modern Metro tile: the layer's soft shadow (layer1.png, 3.2 down,
-             not WaLayer1Style's 1 - the artifact's 0 2 4 x1.6), a flat face, the
-             content padded 6.4; it tilts when pressed, as every Metro tile. -->
+        <!-- A modern Metro tile: flat - a see-through face and a soft shadow
+             only around it (tile.png, tools/make-shadows.py ring(): the
+             artifact's 0 2 4 x1.6). The layers' shadow, full under the tile,
+             showed through the face as a false bevel (the user's phone,
+             2026-11-18). The content padded 6.4; it tilts when pressed. -->
         <Style x:Key="CallTileStyle" TargetType="Button">
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Padding" Value="6.4"/>
@@ -77,8 +82,8 @@
                                     </VisualState>
                                 </VisualStateGroup>
                             </VisualStateManager.VisualStateGroups>
-                            <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
-                                   Margin="-4.583,-1.383,-4.583,-7.783" IsHitTestVisible="False"/>
+                            <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                                   Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
                             <Border x:Name="Face" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                                 <ContentPresenter Foreground="{TemplateBinding Foreground}"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -154,14 +159,11 @@
             <Grid x:Name="Content" Margin="19.2,0,19.2,19.2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <TextBlock x:Name="StateBlock" FontWeight="SemiBold" FontSize="14.4" CharacterSpacing="120"
-                           Foreground="#D9FFFFFF" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,9.6,0,0"/>
-                <Grid x:Name="HeadPanel" Grid.Row="1" Margin="0,6.4,0,0">
+                <Grid x:Name="HeadPanel" Margin="0,16,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -171,19 +173,25 @@
                                    TextWrapping="Wrap" MaxHeight="192" TextTrimming="WordEllipsis" LineHeight="60"
                                    LineStackingStrategy="BlockLineHeight"/>
                         <TextBlock x:Name="NumberBlock" FontSize="17.6" Foreground="#9EFFFFFF" Margin="0,4.8,0,0"/>
+                        <!-- What the call does: "dialing...", then its time. -->
+                        <TextBlock x:Name="StateBlock" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
+                                   TextWrapping="Wrap" Margin="0,3.2,0,0"/>
                     </StackPanel>
                     <Grid Grid.Column="1" Width="92.8" Height="92.8" Margin="16,0,0,0" VerticalAlignment="Center">
-                        <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
-                               Margin="-4.583,-1.383,-4.583,-7.783" IsHitTestVisible="False"/>
+                        <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                               Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
                         <Image x:Name="AvatarImage" Stretch="UniformToFill" Source="ms-appx:///Assets/Wa/default-contact-icon.png"/>
                     </Grid>
                 </Grid>
-                <TextBlock x:Name="VideoName" Grid.Row="1" Margin="0,4.8,0,0" Visibility="Collapsed"
-                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="38.4"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                <TextBlock x:Name="CameraOffNote" Grid.Row="3" FontSize="19.2" Margin="0,0,0,6.4" Visibility="Collapsed"
+                <StackPanel x:Name="VideoHead" Margin="0,16,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="VideoName" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="38.4"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="VideoState" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="CameraOffNote" Grid.Row="2" FontSize="19.2" Margin="0,0,0,6.4" Visibility="Collapsed"
                            TextWrapping="Wrap"/>
-                <Grid x:Name="Controls" Grid.Row="4">
+                <Grid x:Name="Controls" Grid.Row="3">
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="ControlsMove"/>
                     </Grid.RenderTransform>
@@ -328,8 +336,8 @@
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="SelfMove"/>
                 </Grid.RenderTransform>
-                <Image Source="ms-appx:///Assets/Shadow/layer1.png" Stretch="Fill" NineGrid="9.167"
-                       Margin="-4.583,-1.383,-4.583,-7.783" IsHitTestVisible="False"/>
+                <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                       Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
                 <CaptureElement x:Name="Preview" Stretch="UniformToFill" IsHitTestVisible="False"/>
             </Grid>
         </Grid>

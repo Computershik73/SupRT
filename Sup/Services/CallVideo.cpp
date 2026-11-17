@@ -812,7 +812,53 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		sprintf_s(line, "CallVideo: record stream %ux%u at %u/%u fps", best->Width, best->Height,
 			best->FrameRate->Numerator, best->FrameRate->Denominator);
 		CallAudio::Note(line);
-		return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoRecord, best));
+		const double aspect = static_cast<double>(best->Width) / best->Height;
+		return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoRecord, best))
+			.then([controller, aspect]() -> concurrency::task<void>
+		{
+			// The preview stream too: left to its default, the back camera's
+			// came in another shape with bars at the sides and, at times, a green
+			// edge - a 1080-line frame padded to 1088 (the user's Lumia,
+			// 2026-11-18). The record's shape, whole macroblocks (height a
+			// multiple of 16), the size nearest what the small window shows.
+			auto all = controller->GetAvailableMediaStreamProperties(MediaStreamType::VideoPreview);
+			VideoEncodingProperties^ pick = nullptr;
+			long long pickCost = 0;
+			for (unsigned i = 0; i < all->Size; ++i)
+			{
+				VideoEncodingProperties^ p = dynamic_cast<VideoEncodingProperties^>(all->GetAt(i));
+				if (p == nullptr || p->Width < p->Height || p->Height % 16 != 0 ||
+					std::abs(static_cast<double>(p->Width) / p->Height - aspect) > 0.02)
+				{
+					continue;
+				}
+				const long long cost = std::abs(static_cast<long long>(p->Width) * p->Height - 640LL * 480);
+				if (pick == nullptr || cost < pickCost)
+				{
+					pick = p;
+					pickCost = cost;
+				}
+			}
+			if (pick == nullptr)
+			{
+				return concurrency::task_from_result();
+			}
+			char line[96];
+			sprintf_s(line, "CallVideo: preview stream %ux%u", pick->Width, pick->Height);
+			CallAudio::Note(line);
+			return concurrency::create_task(controller->SetMediaStreamPropertiesAsync(MediaStreamType::VideoPreview, pick))
+				.then([](concurrency::task<void> t)
+			{
+				try
+				{
+					t.get();
+				}
+				catch (Exception^ e)
+				{
+					Note("the preview's size was refused", e->HResult);  // the default stays: not worth the call
+				}
+			});
+		});
 	}).then([cam, link, self](concurrency::task<void> t)
 	{
 		try

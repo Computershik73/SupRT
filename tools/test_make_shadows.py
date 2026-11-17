@@ -90,5 +90,46 @@ class ShadowTest(unittest.TestCase):
                 self.assertEqual(a, self.rows[y][x])
 
 
+class RingTest(unittest.TestCase):
+    """The call screen's tile shadow: outside the tile only (M5)."""
+
+    def setUp(self):
+        self.m = load()
+        self.w, self.h, self.rows, self.insets, self.grid = self.m.ring(7.68, 0.30, 8)
+
+    def test_nothing_inside(self):
+        l, t, r, b = self.insets
+        for y in range(t, self.h - b):
+            for x in range(l, self.w - r):
+                self.assertEqual(self.rows[y][x], 0)
+
+    def test_shadow_below_more_than_above(self):
+        l, t, r, b = self.insets
+        cx = self.w // 2
+        self.assertGreater(self.rows[self.h - b + 2][cx], self.rows[t - 2][cx])
+        self.assertGreater(self.rows[self.h - b][cx], 0)
+
+    def test_stretched_parts_constant(self):
+        # NineGrid repeats its middle band: each side strip's rows are equal
+        # there, and so are the top and bottom strips' columns.
+        gl, gt, gr, gb = self.grid
+        mid = self.rows[gt:self.h - gb]
+        for row in mid:
+            self.assertEqual(row[:gl], mid[0][:gl])
+            self.assertEqual(row[self.w - gr:], mid[0][self.w - gr:])
+        cols = [[self.rows[y][x] for y in range(self.h)] for x in range(gl, self.w - gr)]
+        for col in cols:
+            self.assertEqual(col[:gt], cols[0][:gt])
+            self.assertEqual(col[self.h - gb:], cols[0][self.h - gb:])
+
+    def test_png_size(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.png")
+            self.m.write_png(path, self.w, self.rows, self.h)
+            with open(path, "rb") as f:
+                data = f.read()
+        self.assertEqual(struct.unpack(">II", data[16:24]), (self.w, self.h))
+
+
 if __name__ == "__main__":
     unittest.main()

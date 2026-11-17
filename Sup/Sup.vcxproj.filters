@@ -303,6 +303,7 @@
     <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets\Probe</Filter></Image>
     <Image Include="Assets\Shadow\layer1.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
     <Image Include="Assets\Shadow\layer2.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
+    <Image Include="Assets\Shadow\tile.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
     <Image Include="Assets\Wa\add.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\message.scale-240.png"><Filter>Assets\Wa</Filter></Image>
     <Image Include="Assets\Wa\mute-call.scale-240.png"><Filter>Assets\Wa</Filter></Image>

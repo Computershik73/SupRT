@@ -377,7 +377,7 @@ void CallScreenPage::Update()
 		EndMini->IsEnabled = true;
 	}
 	Localizer &loc = AppHost::Current().Localizer();
-	StateBlock->Text = loc.Upper(v.labelKey.empty() ? Utf16(v.duration) : loc.Get(Utf16(v.labelKey)));
+	StateBlock->Text = v.labelKey.empty() ? Utf16(v.duration) : loc.GetLower(Utf16(v.labelKey));
 	const bool idKnown = !s->callId.empty();
 	AnswerTile->IsEnabled = idKnown;
 	IgnoreTile->IsEnabled = idKnown;
@@ -465,7 +465,7 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data:
 	const Visibility over = showRemote ? Visibility::Visible : Visibility::Collapsed;
 	const Visibility notOver = showRemote ? Visibility::Collapsed : Visibility::Visible;
 	HeadPanel->Visibility = notOver;
-	VideoName->Visibility = over;
+	VideoHead->Visibility = over;
 	VideoName->Text = NameBlock->Text;
 	ScrimTop->Visibility = over;
 	ScrimBottom->Visibility = over;
@@ -482,8 +482,9 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data:
 	}
 	if (asked)
 	{
-		StateBlock->Text = loc.Upper(loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text));
+		StateBlock->Text = loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text);
 	}
+	VideoState->Text = StateBlock->Text;
 	const bool noteShown = v.peerCameraOff && !asked;
 	CameraOffNote->Visibility = noteShown ? Visibility::Visible : Visibility::Collapsed;
 	if (noteShown)
@@ -634,8 +635,7 @@ void CallScreenPage::ShowControls(bool show)
 		const int ms = Sup::Controls::Motion::Enabled() ? 300 : 0;
 		Ease(board, ControlsMove, L"Y", from, down, ms, EasingMode::EaseOut, 6);
 		Fade(board, Controls, show ? 1 : 0, ms);
-		Fade(board, StateBlock, show ? 1 : 0, ms);
-		Fade(board, VideoName, show ? 1 : 0, ms);
+		Fade(board, VideoHead, show ? 1 : 0, ms);
 		Fade(board, ScrimTop, show ? 1 : 0, ms);
 		Fade(board, ScrimBottom, show ? 1 : 0, ms);
 		board->Begin();
@@ -782,8 +782,8 @@ void CallScreenPage::Ring(bool on)
 }
 
 // No new page to the eye (App::Seamless): the page the call came over lies
-// receded and dimmed under the noise (seen again as the call goes); the state
-// line, the name and the tiles come in as a readerboard (modern Metro §5).
+// receded and dimmed under the noise (seen again as the call goes); the name
+// and the tiles come in as a readerboard (modern Metro §5).
 // Each time the page comes (it is not cached: back from the chat too).
 void CallScreenPage::Arrive()
 {
@@ -795,10 +795,13 @@ void CallScreenPage::Arrive()
 	Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
 	if (under != nullptr)
 	{
+		// At its own size where that page stood: it began under the status bar,
+		// this page above it - stretched over this page (Fill) it came back
+		// taller and shifted up as the call went (the user's phone, 2026-11-18).
 		Backdrop->Source = under;
-		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
+		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Uniform;
 		Backdrop->Width = Root->ActualWidth;
-		Backdrop->Height = Root->ActualHeight;
+		Backdrop->Margin = Thickness(0, App::BackdropTop() - Root->TransformToVisual(nullptr)->TransformPoint(Point(0, 0)).Y, 0, 0);
 		BackdropMove->ScaleX = kRecede;
 		BackdropMove->ScaleY = kRecede;
 		Dim->Opacity = kDim;
@@ -809,9 +812,9 @@ void CallScreenPage::Arrive()
 		return;
 	}
 	auto board = ref new Storyboard();
-	FrameworkElement^ parts[] = { StateBlock, HeadPanel, Controls };
+	FrameworkElement^ parts[] = { HeadPanel, Controls };
 	std::vector<UIElement^> targets;
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 2; ++i)
 	{
 		Sup::Controls::Motion::AddBoardIn(board, parts[i], 0.05 * i);
 		targets.push_back(parts[i]);

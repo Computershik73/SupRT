@@ -47,15 +47,48 @@ def shadow(sigma_px, opacity):
     return size, rows
 
 
-def write_png(path, size, rows):
-    """Black RGBA with the given alpha, filter 0 on every line."""
+def ring(sigma_px, opacity, down_px):
+    """The call screen's tile shadow (M5): a rectangle's shadow moved down_px,
+    drawn only outside the rectangle. A translucent tile over shadow() showed
+    its inside through as a false bevel (the user's phone, 2026-11-18).
+
+    Returns (width, height, rows, insets, grid): the rectangle stands insets
+    (left, top, right, bottom) px in from the image's edges; NineGrid takes grid
+    = 2e px on every side, so every band it stretches holds a profile that does
+    not change along it - the shadow's top and bottom edges, moved down, lie
+    inside the corner cells, which reach e px past the shadow's edges into the
+    rectangle (down_px < e) on every side."""
+    e = math.ceil(3 * sigma_px)
+    inner = 4 * e + 2
+    left = right = e
+    top, bottom = e - down_px, e + down_px
+    w, h = left + inner + right, top + inner + bottom
+    rows = []
+    for y in range(h):
+        cy = y + 0.5
+        vy = edge(min(cy - (top + down_px), (top + down_px + inner) - cy), sigma_px)
+        row = []
+        for x in range(w):
+            cx = x + 0.5
+            if left <= x < left + inner and top <= y < top + inner:
+                row.append(0)  # the tile itself: nothing under it
+                continue
+            vx = edge(min(cx - left, left + inner - cx), sigma_px)
+            row.append(round(255 * opacity * vx * vy))
+        rows.append(row)
+    return w, h, rows, (left, top, right, bottom), (2 * e, 2 * e, 2 * e, 2 * e)
+
+
+def write_png(path, size, rows, height=None):
+    """Black RGBA with the given alpha, filter 0 on every line; size is the
+    width, and the height unless given."""
     raw = b"".join(b"\0" + b"".join(bytes((0, 0, 0, a)) for a in row) for row in rows)
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
     png = (b"\x89PNG\r\n\x1a\n"
-           + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size if height is None else height, 8, 6, 0, 0, 0))
            + chunk(b"IDAT", zlib.compress(raw, 9))
            + chunk(b"IEND", b""))
     with open(path, "wb") as f:
@@ -71,6 +104,13 @@ def main():
         path = os.path.join(out, "layer%d.scale-240.png" % level)
         write_png(path, size, rows)
         print("%s: %dx%d, NineGrid %.3f DIP" % (os.path.normpath(path), size, size, math.ceil(6 * sigma_px) / SCALE))
+    # The call screen's tiles (M5): the artifact's 0 2 4 rgba(0,0,0,.3) x1.6 -
+    # sigma 3.2 DIP, 3.2 down - outside the tile only.
+    w, h, rows, insets, grid = ring(3.2 * SCALE, 0.30, round(3.2 * SCALE))
+    path = os.path.join(out, "tile.scale-240.png")
+    write_png(path, w, rows, h)
+    print("%s: %dx%d, Margin -%s, NineGrid %s DIP" % (os.path.normpath(path), w, h,
+          ",-".join("%.3f" % (v / SCALE) for v in insets), ",".join("%.3f" % (v / SCALE) for v in grid)))
 
 
 if __name__ == "__main__":
