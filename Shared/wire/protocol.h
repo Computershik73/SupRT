@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 22;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage; 22: EditContact
+const uint32_t kProtocolVersion = 23;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage; 22: EditContact; 23: CancelDownload
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -413,6 +413,15 @@ struct EditContact {
     std::string fullName;
 };
 
+// A download stopped by the person (protocol 23, the bubble's "cancel"): the
+// core gives it up and the message's media.state becomes Cancelled, which
+// nothing fetches again by itself (a download asked for later still runs).
+// Reply at once; the state follows by Changed. A download already done stays.
+struct CancelDownload {
+    static const Type kType = Type::CancelDownload;
+    int64_t msgId = 0;  // messages.id
+};
+
 struct SyncState {
     static const Type kType = Type::SyncState;
     SyncStage stage;
@@ -473,6 +482,7 @@ std::string encode(uint32_t reqId, const ClearCalls &m);
 std::string encode(uint32_t reqId, const ChatAction &m);
 std::string encode(uint32_t reqId, const StarMessage &m);
 std::string encode(uint32_t reqId, const EditContact &m);
+std::string encode(uint32_t reqId, const CancelDownload &m);
 
 // Each throws wire::Error on a truncated body or trailing bytes.
 void decode(const std::string &body, Hello &m);
@@ -521,5 +531,6 @@ void decode(const std::string &body, ClearCalls &m);
 void decode(const std::string &body, ChatAction &m);
 void decode(const std::string &body, StarMessage &m);
 void decode(const std::string &body, EditContact &m);
+void decode(const std::string &body, CancelDownload &m);
 
 }} // namespace sup::wire

@@ -93,6 +93,7 @@ public:
     void watchPresence(const std::string &jid);  // the chat on screen ("" = none); again after a reconnect
     void fetchHistory(const std::string &jid);  // the 50 messages before the oldest stored one
     void downloadMedia(int64_t msgId);          // media lane -> ~/MyDocs/Sup; state + progress follow
+    void cancelDownload(int64_t msgId);         // SupRT (protocol 23): stops it; media.state Cancelled
     void thumbnail(int64_t msgId);              // thumbs lane -> hooks.thumb (embedded preview; none: downloads photos)
     void fetchAvatar(const std::string &jid);   // bulk lane -> ~/.sup/avatars (64x64), once per session
     // SupRT: the live tile's picture of a chat (tile/tiles.h), 192x192 from the

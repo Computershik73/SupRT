@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(22));
+    EXPECT_EQ(kProtocolVersion, uint32_t(23));
 }
 
 // Protocol 19: the call log is deleted whole; the frame carries nothing.
@@ -319,6 +319,19 @@ TEST(Wire, StarMessageRoundTrip)
     decode(f.body, back);
     EXPECT_EQ(back.msgId, 42);
     EXPECT_FALSE(back.on);
+    EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
+}
+
+TEST(Wire, CancelDownloadRoundTrip)
+{
+    CancelDownload m;
+    m.msgId = 42;
+    Frame f = onlyFrame(encode(7, m));
+    EXPECT_EQ(int(f.type), int(Type::CancelDownload));
+    EXPECT_EQ(f.reqId, 7u);
+    CancelDownload back;
+    decode(f.body, back);
+    EXPECT_EQ(back.msgId, 42);
     EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 1), back), Error);
 }
 

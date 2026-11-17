@@ -444,6 +444,13 @@ void CoreHost::onCommand(const wire::Frame &f, ReplyFn reply)
         reply(wire::Reply());
         break;
     }
+    case wire::Type::CancelDownload: {
+        wire::CancelDownload m;
+        wire::decode(f.body, m);
+        messenger_->cancelDownload(m.msgId);
+        reply(wire::Reply());
+        break;
+    }
     case wire::Type::Thumbnail: {
         wire::Thumbnail m;
         wire::decode(f.body, m);

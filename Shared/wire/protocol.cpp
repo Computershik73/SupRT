@@ -725,6 +725,18 @@ void decode(const std::string &body, EditContact &m)
     done(r);
 }
 
+std::string encode(uint32_t reqId, const CancelDownload &m)
+{
+    return Writer(CancelDownload::kType, reqId).i64(m.msgId).finish();
+}
+
+void decode(const std::string &body, CancelDownload &m)
+{
+    Reader r(body);
+    m.msgId = r.i64();
+    done(r);
+}
+
 std::string encode(uint32_t reqId, const SyncState &m)
 {
     return Writer(SyncState::kType, reqId).u8(static_cast<uint8_t>(m.stage)).u8(m.percent).u8(m.done ? 1 : 0).finish();

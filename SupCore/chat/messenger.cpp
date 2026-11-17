@@ -942,6 +942,11 @@ void Messenger::downloadMedia(int64_t msgId)
     });
 }
 
+void Messenger::cancelDownload(int64_t msgId)
+{
+    (void)msgId;  // filled in by the next step (task 3)
+}
+
 void Messenger::thumbnail(int64_t msgId)
 {
     thumbs_.post([this, msgId] {

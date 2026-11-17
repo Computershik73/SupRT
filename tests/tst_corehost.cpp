@@ -361,6 +361,7 @@ TEST(CoreHost, commandsAreRouted)
     wire::EditContact contact;
     contact.jid = A;
     routed(wire::encode(++id, contact), "EditContact");
+    routed(wire::encode(++id, wire::CancelDownload()), "CancelDownload");
     routed(wire::encode(++id, wire::Logout()), "Logout");
 
     ASSERT_EQ(c.postRaw(wire::Writer(wire::Type::Cancel, ++id).finish()), SUP_OK);

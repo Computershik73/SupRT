@@ -115,6 +115,8 @@ enum class Type : uint16_t {
     // A contact's name edited (protocol 22), UI -> core, answered when the app
     // state patch went out.
     EditContact,
+    // A download stopped (protocol 23), UI -> core, answered at once.
+    CancelDownload,
 };
 
 struct Error : std::runtime_error {
