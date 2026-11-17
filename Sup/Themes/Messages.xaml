@@ -439,10 +439,11 @@
          18,20,12 x 0.8; the duration (SmallTextFontSize) at 18,30 x 0.8. -->
     <!-- A voice note's or an audio file's bar (the user, 2026-11-17): the
          platform's Slider - its thumb, its drag, a tap that moves it, Value -
-         in the phone's own measures (generic.xaml / themeresources 8.1): the
-         track SliderTrackThemeHeight 9, the thumb a rectangle 9.5 x 19 with a
-         0.8 border, centred on the track. Only the phone's room around it
-         (17.5 above, 30.5 under) is left out: it pushed the duration away. The
+         drawn finer than the phone's own (its track 9, thumb 9.5 x 19 were too
+         heavy in a bubble - the user): the track 3.2 as 2.16's line, the thumb
+         the phone's rectangle made slender, 4.8 x 14.4, centred on the track.
+         The phone's room around it (17.5 above, 30.5 under) is left out: it
+         pushed the duration away. The
          colours are the bubble's text (code: Foreground) - the track at 0.4,
          the part played and the thumb whole; the phone's accent fill would
          vanish on our accent bubble. The part names are the phone's: Slider
@@ -460,7 +461,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid x:Name="SliderContainer" Height="19" Background="Transparent">
+                    <Grid x:Name="SliderContainer" Height="14.4" Background="Transparent">
                         <Grid x:Name="HorizontalTemplate">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -468,12 +469,12 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="{TemplateBinding Foreground}" Opacity="0.4"
-                                       Height="{ThemeResource SliderTrackThemeHeight}" VerticalAlignment="Center"/>
+                                       Height="3.2" VerticalAlignment="Center"/>
                             <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}"
-                                       Height="{ThemeResource SliderTrackThemeHeight}" VerticalAlignment="Center"/>
-                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="9.5" Height="19"
+                                       Height="3.2" VerticalAlignment="Center"/>
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="4.8" Height="14.4"
                                    Background="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding Foreground}"
-                                   BorderThickness="0.8" DataContext="{TemplateBinding Value}">
+                                   BorderThickness="0" DataContext="{TemplateBinding Value}">
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
                                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
@@ -508,13 +509,13 @@
                                 VerticalAlignment="Center"/>
                         <!-- The bar is the platform's Slider (the user's: the progress bar a
                              finger moves, WaSeekSliderStyle), its track's middle at the
-                             button's (32 of the row's 64: 32 - 19 / 2 = 22.5); the duration
-                             under its thumb, 4.8 away (22.5 + 19 + 4.8 = 46.3). 2.16's 16 and
+                             button's (32 of the row's 64: 32 - 14.4 / 2 = 24.8); the duration
+                             under its thumb, 4.8 away (24.8 + 14.4 + 4.8 = 44). 2.16's 16 and
                              24 had the duration under a 3.2 line - the thumb lay on it. -->
-                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,22.5,9.6,0"
+                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,24.8,9.6,0"
                                 VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Duration" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
-                                   Margin="14.4,46.3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                   Margin="14.4,44,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Info" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
                                    Margin="14.4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Margin="14.4,0,9.6,0"
