@@ -1049,6 +1049,80 @@ TEST(CallView, EndedAfterResume)
     EXPECT_FALSE(v.ringback);
 }
 
+TEST(CallView, TintRinging)
+{
+    EXPECT_EQ(callView(callIn(sup::wire::CallPhase::Calling, false), 0).tint, CallTint::Sup);
+    EXPECT_EQ(callView(callIn(sup::wire::CallPhase::Ringing, false), 0).tint, CallTint::Sup);
+    EXPECT_EQ(callView(callIn(sup::wire::CallPhase::Ringing, true), 0).tint, CallTint::Sup);
+    EXPECT_EQ(callView(callIn(sup::wire::CallPhase::Connecting, true), 0).tint, CallTint::Sup);
+}
+
+TEST(CallView, TintActive)
+{
+    EXPECT_EQ(callView(callIn(sup::wire::CallPhase::Active, false), 0).tint, CallTint::Photo);
+}
+
+TEST(CallView, TintEnded)
+{
+    const char *bad[] = { "rejected", "timeout", "busy", "relay_timeout", "media_failed", "server:500", "send_failed" };
+    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i)
+    {
+        sup::wire::CallState s = callIn(sup::wire::CallPhase::Ended, i % 2 == 0);
+        s.reason = bad[i];
+        EXPECT_EQ(callView(s, 0).tint, CallTint::Error) << bad[i];
+    }
+    const char *fine[] = { "hangup", "" };
+    for (size_t i = 0; i < 2; ++i)
+    {
+        sup::wire::CallState s = callIn(sup::wire::CallPhase::Ended, false);
+        s.reason = fine[i];
+        EXPECT_EQ(callView(s, 0).tint, CallTint::Keep) << fine[i];
+    }
+}
+
+TEST(CallView, VideoCall)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Active, false);
+    EXPECT_FALSE(callView(s, 0).videoCall);
+    s.video = true;
+    EXPECT_TRUE(callView(s, 0).videoCall);
+    s.video = false;
+    s.sendingVideo = true;
+    EXPECT_TRUE(callView(s, 0).videoCall);
+    s.sendingVideo = false;
+    s.peerVideo = true;
+    EXPECT_TRUE(callView(s, 0).videoCall);
+}
+
+TEST(CallView, VideoCallKeepsRowWhenPeerStops)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Active, false);
+    s.video = true;
+    s.sendingVideo = true;
+    const CallView v = callView(s, 0);
+    EXPECT_TRUE(v.videoCall);
+    EXPECT_TRUE(v.peerCameraOff);
+    s.peerVideo = true;
+    EXPECT_FALSE(callView(s, 0).peerCameraOff);
+}
+
+TEST(CallView, PeerCameraOffOnlyActive)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Ringing, false);
+    s.video = true;
+    EXPECT_TRUE(callView(s, 0).videoCall);
+    EXPECT_FALSE(callView(s, 0).peerCameraOff);
+}
+
+TEST(CallView, IncomingVideoLabel)
+{
+    sup::wire::CallState s = callIn(sup::wire::CallPhase::Ringing, true);
+    s.video = true;
+    EXPECT_EQ(callView(s, 0).labelKey, "SupCallLabelIncomingVideo");
+    s.video = false;
+    EXPECT_EQ(callView(s, 0).labelKey, "CallScreenLabelIncomingCall");
+}
+
 // ---- call audio (voip plan V2): resampling and the ringback
 
 namespace {

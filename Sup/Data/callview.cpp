@@ -2,6 +2,8 @@
 
 #include "Data/preview.h"
 
+#include <string.h>
+
 namespace sup { namespace data {
 
 namespace {
@@ -17,6 +19,20 @@ const char *endLabel(const sup::wire::CallState &s)
     return "CallScreenLabelEnded";
 }
 
+bool startsWith(const std::string &s, const char *prefix)
+{
+    return s.compare(0, strlen(prefix), prefix) == 0;
+}
+
+// A call declined, unanswered or broken: the red background (M5 spec §3).
+// The core's own "failed" set (callbook's unanswered) plus a decline and no
+// answer for either side; an ordinary hang-up keeps the background.
+bool badEnd(const std::string &reason)
+{
+    return reason == "rejected" || reason == "timeout" || reason == "busy" || reason == "send_failed" ||
+        startsWith(reason, "relay_") || startsWith(reason, "media_") || startsWith(reason, "server:");
+}
+
 } // namespace
 
 CallView callView(const sup::wire::CallState &s, int64_t nowMs)
@@ -26,6 +42,9 @@ CallView callView(const sup::wire::CallState &s, int64_t nowMs)
     v.ringtone = false;
     v.ringback = false;
     v.audio = false;
+    v.tint = CallTint::Sup;
+    v.videoCall = false;
+    v.peerCameraOff = false;
     switch (s.phase)
     {
     case sup::wire::CallPhase::Calling:
@@ -35,7 +54,7 @@ CallView callView(const sup::wire::CallState &s, int64_t nowMs)
         if (s.incoming)
         {
             v.screen = CallScreen::Incoming;
-            v.labelKey = "CallScreenLabelIncomingCall";
+            v.labelKey = s.video ? "SupCallLabelIncomingVideo" : "CallScreenLabelIncomingCall";
             v.ringtone = true;
         }
         else
@@ -57,6 +76,12 @@ CallView callView(const sup::wire::CallState &s, int64_t nowMs)
         v.labelKey = endLabel(s);
         break;
     }
+    if (s.phase == sup::wire::CallPhase::Active)
+        v.tint = CallTint::Photo;
+    else if (s.phase == sup::wire::CallPhase::Ended)
+        v.tint = badEnd(s.reason) ? CallTint::Error : CallTint::Keep;
+    v.videoCall = s.video || s.sendingVideo || s.peerVideo;
+    v.peerCameraOff = v.videoCall && s.phase == sup::wire::CallPhase::Active && !s.peerVideo;
     return v;
 }
 

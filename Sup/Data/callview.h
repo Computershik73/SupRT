@@ -20,6 +20,11 @@ namespace sup { namespace data {
 
 enum class CallScreen { Incoming, InCall, Ended };
 
+// The living background's palette (M5 spec §3): Sup's emerald while the call
+// is being made or rings, the peer's picture's while it runs, red for a call
+// declined, unanswered or broken; an ordinary end keeps what was there.
+enum class CallTint { Sup, Photo, Error, Keep };
+
 struct CallView
 {
     CallScreen screen;
@@ -28,6 +33,9 @@ struct CallView
     bool ringtone;         // incoming and ringing: incoming.wav + vibration
     bool ringback;         // outgoing and ringing at the peer: the ringback tone
     bool audio;            // Connecting or Active: CallAudio runs
+    CallTint tint;
+    bool videoCall;        // either side sends or the call began as video: the video row of tiles
+    bool peerCameraOff;    // a video call running while the peer sends no picture
 };
 
 CallView callView(const sup::wire::CallState &s, int64_t nowMs);
