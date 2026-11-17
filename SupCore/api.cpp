@@ -19,7 +19,9 @@
 #include "chat/sticker.h"
 #include "chat/voicenote.h"
 #include "host/corehost.h"
+#include "paths.h"
 #include "sup_core.h"
+#include "utils/http.h"
 
 struct sup_core {
     std::unique_ptr<sup::host::CoreHost> host;
@@ -174,6 +176,24 @@ SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar
 SUP_API int SUP_CALL sup_image_png_to_webp(const wchar_t *png_path, const wchar_t *webp_path)
 {
     return convertFile(png_path, webp_path, sup::sticker::toWebp);
+}
+
+SUP_API int SUP_CALL sup_http_get(const char *url, const char *user_agent, const wchar_t *ca_file,
+                                  const wchar_t *out_path)
+{
+    if (!url || !ca_file || !out_path) return SUP_E_ARG;
+    try {
+        wa::utils::HttpOptions opts;
+        if (user_agent) opts.headers["User-Agent"] = user_agent;
+        opts.tlsCaFile = sup::paths::utf8(std::filesystem::path(ca_file));
+        opts.timeoutSecs = 20;
+        opts.keepAlive = true;  // a map asks one host for many tiles
+        const wa::utils::HttpResult r = wa::utils::httpRequest("GET", url, std::string(), opts);
+        if (r.status != 200) return SUP_E_IO;
+        return writeAll(out_path, sup::voice::Bytes(r.body.begin(), r.body.end())) ? SUP_OK : SUP_E_IO;
+    } catch (...) {
+        return SUP_E_INTERNAL;
+    }
 }
 
 }  // extern "C"

@@ -119,6 +119,16 @@ SUP_API int SUP_CALL sup_image_webp_to_png(const wchar_t *webp_path, const wchar
    send as a sticker. The same rules and codes. */
 SUP_API int SUP_CALL sup_image_png_to_webp(const wchar_t *png_path, const wchar_t *webp_path);
 
+/* An HTTP(S) GET into a file, by the core's own client (baileys' sockets and
+   mbedTLS with ca_file): on the phone the system's HTTP stack refused the
+   app's requests ("access denied", 0x80072EFD) while these sockets go
+   through - the location map's tiles come this way. Synchronous (up to 20 s
+   of silence), any thread but the UI's, with or without a core open. url and
+   user_agent are UTF-8. SUP_OK: status 200 and the body written; SUP_E_ARG;
+   SUP_E_IO: no answer, another status, or the file not written. */
+SUP_API int SUP_CALL sup_http_get(const char *url, const char *user_agent, const wchar_t *ca_file,
+                                  const wchar_t *out_path);
+
 #ifdef __cplusplus
 }
 #endif
