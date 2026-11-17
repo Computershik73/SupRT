@@ -29,6 +29,7 @@
 #include "Data/qr.h"
 #include "Data/reloadgate.h"
 #include "Data/rows.h"
+#include "Data/selfwindow.h"
 #include "Data/setupflow.h"
 #include "Data/tileid.h"
 #include "Data/typing.h"
@@ -1334,4 +1335,60 @@ TEST(CallPalette, MajorityWins)
     uint32_t out[4];
     ASSERT_TRUE(palette(px, out));
     EXPECT_LE(hueGap(hsl(out[2]).h, 223), 10);
+}
+
+// ---- our own camera's window over a video call (M5 spec §5)
+
+namespace {
+
+const SelfRoom kRoom = { 19.2, 40, 291.2, 500 };
+const double kMagnet = 70.4;
+
+bool stuck(const SelfStick &s, int x, int y) { return s.x == x && s.y == y; }
+
+}  // namespace
+
+TEST(SelfWindow, MiddleGoesToNearestSide)
+{
+    const SelfStick mid = selfStick(150, 300, kRoom, kMagnet);
+    EXPECT_TRUE((mid.x == -1) != (mid.y == -1));
+    EXPECT_TRUE(stuck(selfStick(30, 300, kRoom, kMagnet), 0, -1));
+    EXPECT_TRUE(stuck(selfStick(280, 200, kRoom, kMagnet), 1, -1));
+    EXPECT_TRUE(stuck(selfStick(150, 495, kRoom, kMagnet), -1, 1));
+}
+
+TEST(SelfWindow, NearTwoSidesIsCorner)
+{
+    EXPECT_TRUE(stuck(selfStick(280, 480, kRoom, kMagnet), 1, 1));
+    EXPECT_TRUE(stuck(selfStick(25, 50, kRoom, kMagnet), 0, 0));
+}
+
+TEST(SelfWindow, PlaceKeepsFreeAxis)
+{
+    const SelfStick left = { 0, -1 };
+    double x = 0, y = 0;
+    selfPlace(left, 60, 300, kRoom, &x, &y);
+    EXPECT_DOUBLE_EQ(x, 19.2);
+    EXPECT_DOUBLE_EQ(y, 300);
+}
+
+TEST(SelfWindow, FollowsControls)
+{
+    const SelfRoom shown = selfRoom(400, 666, 89.6, 150.4, 19.2, 40, 560, 12.8);
+    const SelfRoom hidden = selfRoom(400, 666, 89.6, 150.4, 19.2, 40, -1, 12.8);
+    EXPECT_NEAR(shown.bottom, 396.8, 1e-9);
+    EXPECT_NEAR(hidden.bottom, 496.4, 1e-9);
+    EXPECT_NEAR(shown.left, 19.2, 1e-9);
+    EXPECT_NEAR(shown.right, 291.2, 1e-9);
+    EXPECT_NEAR(shown.top, 40, 1e-9);
+    const SelfStick corner = selfStart();
+    EXPECT_TRUE(stuck(corner, 1, 1));
+    double x = 0, y = 0;
+    selfPlace(corner, 0, 0, shown, &x, &y);
+    EXPECT_NEAR(y, 396.8, 1e-9);
+    selfPlace(corner, 0, 0, hidden, &x, &y);
+    EXPECT_NEAR(y, 496.4, 1e-9);
+    const SelfStick free = { 1, -1 };
+    selfPlace(free, 0, 450, shown, &x, &y);
+    EXPECT_NEAR(y, 396.8, 1e-9);
 }

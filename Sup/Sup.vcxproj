@@ -185,6 +185,7 @@
     <ClInclude Include="Services\Settings.h" />
     <ClInclude Include="Controls\Loc.h" />
     <ClInclude Include="Data\noisemath.h" />
+    <ClInclude Include="Data\selfwindow.h" />
     <ClInclude Include="Data\callpalette.h" />
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
@@ -842,6 +843,11 @@
       <CompileAs>CompileAsC</CompileAs>
     </ClCompile>
     <ClCompile Include="Data\noisemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\selfwindow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
