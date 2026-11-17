@@ -6214,4 +6214,13 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupViewerOf" xml:space="preserve">
     <value>{0}/{1}</value>
   </data>
+  <data name="SupCallLabelIncomingVideo" xml:space="preserve">
+    <value>GELEN GÖRÜNTÜLÜ ARAMA</value>
+  </data>
+  <data name="SupCallUpgradeAccept" xml:space="preserve">
+    <value>aç</value>
+  </data>
+  <data name="SupCallUpgradeDecline" xml:space="preserve">
+    <value>şimdi değil</value>
+  </data>
 </root>

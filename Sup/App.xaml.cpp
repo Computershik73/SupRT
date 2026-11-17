@@ -292,7 +292,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	Controls::BarRoom::Watch(rootFrame, [](Page^ page)
 	{
 		return dynamic_cast<Pages::SetupPage^>(page) != nullptr || dynamic_cast<Pages::MainPage^>(page) != nullptr
-			|| dynamic_cast<Pages::ChatMediaPage^>(page) != nullptr;
+			|| dynamic_cast<Pages::ChatMediaPage^>(page) != nullptr
+			|| dynamic_cast<Pages::CallScreenPage^>(page) != nullptr;  // the noise under the status bar (M5)
 	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch(rootFrame);

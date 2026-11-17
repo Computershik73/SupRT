@@ -7,9 +7,12 @@
 #include "Pages\CallScreenPage.xaml.h"
 
 #include <cmath>
+#include <string.h>
 
 #include "Controls\Messages\MessageMedia.h"
-#include "Data\callview.h"
+#include "Controls\Motion.h"
+#include "Data\callpalette.h"
+#include "Data\noisemath.h"
 #include "Data\queries.h"
 #include "Data\rows.h"
 #include "Data\utf.h"
@@ -20,6 +23,7 @@
 using namespace Sup::Pages;
 using namespace Sup::Services;
 
+using namespace concurrency;
 using namespace Platform;
 using namespace Platform::Collections;
 using namespace Windows::Foundation;
@@ -29,10 +33,20 @@ using namespace Windows::Phone::UI::Input;
 using namespace Windows::UI::Xaml;
 using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media;
+using namespace Windows::UI::Xaml::Media::Animation;
 using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
+	// The M5 spec's numbers (the artifact's x1.6).
+	const double kMargin = 19.2;
+	const double kGap = 6.4;
+	const double kTileRatio = 1.76;      // a voice tile's width to its height
+	const double kSelfW = 89.6, kSelfH = 150.4;
+	const double kSelfMagnet = 70.4;
+	const double kSelfGap = 12.8;        // over the controls
+	const int kPaletteSide = 48;         // the picture's pixels the palette is read from
+
 	String^ Utf16(const std::string &s)
 	{
 		const std::wstring w = sup::data::utf16(s);
@@ -51,45 +65,94 @@ namespace
 		return t;
 	}
 
-	// The picture's pixels: the top row's width on this screen.
-	int PhotoPixels()
+	TimeSpan MsSpan(int ms)
 	{
-		return static_cast<int>(std::ceil(480 * DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel));
+		TimeSpan t;
+		t.Duration = ms * 10000LL;
+		return t;
 	}
+
+	// The square's pixels on this screen.
+	int AvatarPixels()
+	{
+		return static_cast<int>(std::ceil(92.8 * DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel));
+	}
+
+	SolidColorBrush^ Argb(uint8_t a, uint8_t r, uint8_t g, uint8_t b)
+	{
+		return ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(a, r, g, b));
+	}
+
+	// One move, from where it is: the end value is written before the board
+	// begins (on the phone a write at a board's end does not show).
+	void Ease(Storyboard^ board, DependencyObject^ target, String^ path, double from, double to, int ms,
+		EasingMode mode, double exponent)
+	{
+		auto a = ref new DoubleAnimation();
+		a->From = from;
+		a->To = to;
+		a->Duration = DurationHelper::FromTimeSpan(MsSpan(ms));
+		auto e = ref new ExponentialEase();
+		e->EasingMode = mode;
+		e->Exponent = exponent;
+		a->EasingFunction = e;
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, path);
+		board->Children->Append(a);
+	}
+
+	void Fade(Storyboard^ board, UIElement^ e, double to, int ms)
+	{
+		const double from = e->Opacity;
+		e->Opacity = to;
+		Ease(board, e, L"Opacity", from, to, ms, EasingMode::EaseOut, 6);
+	}
+
+	const double kRecede = 0.9, kDim = 0.7;  // the page under the call
+
+	struct Palette
+	{
+		bool ok;
+		uint32_t rgb[4];
+	};
 }
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
-	  _videoMode(false), _arrived(false), _leaving(false), _barsShown(true),
+	  _overVideo(false), _videoMode(false), _arrived(false), _leaving(false), _barsShown(true), _dragging(false),
+	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false), _selfStick(sup::data::selfStart()),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
+	memset(_photoPalette, 0, sizeof(_photoPalette));
+	_row = VoiceTiles;
 
 	Localizer &loc = AppHost::Current().Localizer();
-	TitleBlock->Text = loc.Get(L"SupCallHeader");  // WhatsAppCallHeader with the app's own name
-	AnswerText->Text = loc.Get(L"CallScreenButtonAnswer");
-	IgnoreText->Text = loc.Get(L"CallScreenButtonIgnore");
-	TextReplyText->Text = loc.Get(L"CallScreenButtonTextReply");
-	SpeakerText->Text = loc.Get(L"CallScreenButtonSpeaker");
-	MuteText->Text = loc.Get(L"CallScreenButtonMute");
-	EndCallText->Text = loc.Get(L"CallScreenButtonEndCall");
-	SwitchCameraText->Text = loc.Get(L"CallScreenSwitchCamera");
-	BarSpeakerText->Text = loc.GetLower(L"CallScreenButtonSpeaker");
-	BarSwitchText->Text = loc.GetLower(L"CallScreenSwitchCamera");
-	BarMuteText->Text = loc.GetLower(L"CallScreenButtonMute");
-	BarEndText->Text = loc.GetLower(L"CallScreenButtonEndCall");
-	UpgradeConfirmText->Text = loc.Get(L"CallScreenButtonAnswer");
-	UpgradeDenyText->Text = loc.Get(L"CallScreenButtonIgnore");
+	SpeakerText->Text = loc.GetLower(L"CallScreenButtonSpeaker");
+	MuteText->Text = loc.GetLower(L"CallScreenButtonMute");
+	VideoText->Text = loc.GetLower(L"MediaVideo");
+	EndText->Text = loc.GetLower(L"CallScreenButtonEndCall");
+	AnswerText->Text = loc.GetLower(L"CallScreenButtonAnswer");
+	IgnoreText->Text = loc.GetLower(L"CallScreenButtonIgnore");
+	TextReplyText->Text = loc.GetLower(L"CallScreenButtonTextReply");
+	UpgradeConfirmText->Text = loc.GetLower(L"SupCallUpgradeAccept");
+	UpgradeDenyText->Text = loc.GetLower(L"SupCallUpgradeDecline");
+	// The video row shows no words: they are the tiles' names for the screen reader.
+	Automation::AutomationProperties::SetName(CameraMini, loc.Get(L"CallScreenSwitchCamera"));
+	Automation::AutomationProperties::SetName(MuteMini, loc.Get(L"CallScreenButtonMute"));
+	Automation::AutomationProperties::SetName(VideoMini, loc.Get(L"MediaVideo"));
+	Automation::AutomationProperties::SetName(EndMini, loc.Get(L"CallScreenButtonEndCall"));
 
 	WeakReference weak(this);
 	_barsTimer = ref new DispatcherTimer();
-	_barsTimer->Interval = Seconds(4);
+	_barsTimer->Interval = Seconds(3);
 	_barsTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
 	{
-		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self != nullptr && !self->_dragging)
 		{
-			self->ShowBars(false);
+			self->ShowControls(false);
 		}
 	});
 	_tick = ref new DispatcherTimer();
@@ -118,13 +181,76 @@ CallScreenPage::CallScreenPage()
 		}
 	});
 
+	// A voice tile is its width / 1.76 high, on any screen (the user's screenshot).
+	VoiceTiles->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^ e)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			const double w = (e->NewSize.Width - 2 * kGap) / 3;
+			if (w > 0)
+			{
+				self->VoiceTileRow->Height = GridLength(w / kTileRatio);
+			}
+		}
+	});
 	RemoteHost->SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
 			self->Update();  // the peer's picture is sized to the page
+			self->PlaceSelf(false);
 		}
 	});
+	// The room of our camera's window changes with the controls and the note over them.
+	SizeChangedEventHandler^ roomChanged = ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->PlaceSelf(true);
+		}
+	});
+	Controls->SizeChanged += roomChanged;
+	CameraOffNote->SizeChanged += roomChanged;
+
+	SelfHost->Tapped += ref new Input::TappedEventHandler([](Object^, Input::TappedRoutedEventArgs^ e)
+	{
+		e->Handled = true;  // not a tap on the video
+	});
+	SelfHost->ManipulationStarted += ref new Input::ManipulationStartedEventHandler([weak](Object^, Input::ManipulationStartedRoutedEventArgs^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			if (self->_selfBoard != nullptr)
+			{
+				self->_selfBoard->Stop();
+				self->_selfBoard = nullptr;
+			}
+			self->_dragging = true;
+			self->KeepBars();
+		}
+	});
+	SelfHost->ManipulationDelta += ref new Input::ManipulationDeltaEventHandler([weak](Object^, Input::ManipulationDeltaRoutedEventArgs^ e)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			const sup::data::SelfRoom r = self->SelfRoomNow();
+			const double x = self->SelfMove->X + e->Delta.Translation.X;
+			const double y = self->SelfMove->Y + e->Delta.Translation.Y;
+			self->SelfMove->X = (std::max)(r.left, (std::min)(r.right, x));
+			self->SelfMove->Y = (std::max)(r.top, (std::min)(r.bottom, y));
+		}
+	});
+	SelfHost->ManipulationCompleted += ref new Input::ManipulationCompletedEventHandler([weak](Object^, Input::ManipulationCompletedRoutedEventArgs^)
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->_dragging = false;
+			self->_selfStick = sup::data::selfStick(self->SelfMove->X, self->SelfMove->Y, self->SelfRoomNow(), kSelfMagnet);
+			self->PlaceSelf(true);
+			self->KeepBars();
+		}
+	});
+
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
@@ -133,6 +259,15 @@ CallScreenPage::CallScreenPage()
 			return;
 		}
 		self->_attached = true;
+		// The page keeps its own top (App's BarRoom ownTop): the noise goes
+		// under the status bar, the words below it.
+		double top = AppHost::Current().Settings().StatusBarHeight();
+		if (top <= 0)
+		{
+			top = (std::max)(0.0, static_cast<double>(Windows::UI::ViewManagement::ApplicationView::GetForCurrentView()->VisibleBounds.Y
+				- Window::Current->Bounds.Y));
+		}
+		self->Content->Margin = Thickness(kMargin, top, kMargin, kMargin);
 		self->Arrive();
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
@@ -183,14 +318,16 @@ void CallScreenPage::OnNavigatedTo(NavigationEventArgs^ e)
 		{
 			return;
 		}
-		Sup::Controls::DecodePicture(Sup::Controls::LocalUri(p.photo), PhotoPixels(), [weak](ImageSource^ image)
+		String^ uri = Sup::Controls::LocalUri(p.photo);
+		Sup::Controls::DecodePicture(uri, AvatarPixels(), [weak](ImageSource^ image)
 		{
 			CallScreenPage^ page = weak.Resolve<CallScreenPage>();
 			if (page != nullptr && image != nullptr)
 			{
-				page->Photo->Source = image;
+				page->AvatarImage->Source = image;
 			}
 		});
+		self->LoadPalette(uri);
 	});
 	Update();
 }
@@ -230,22 +367,23 @@ void CallScreenPage::Update()
 		// A new call while this page still showed the last one's end.
 		_ended = false;
 		_leaveTimer->Stop();
-		EndCallButton->IsEnabled = true;
+		_row->Opacity = 1;
+		_row->IsHitTestVisible = true;
+		EndTile->IsEnabled = true;
+		EndMini->IsEnabled = true;
 	}
-	IncomingButtons->Visibility = v.screen == sup::data::CallScreen::Incoming ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	InCallButtons->Visibility = v.screen == sup::data::CallScreen::InCall ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
-	StateBlock->Text = v.labelKey.empty() ? Utf16(v.duration)
-		: AppHost::Current().Localizer().Get(Utf16(v.labelKey));
+	Localizer &loc = AppHost::Current().Localizer();
+	StateBlock->Text = loc.Upper(v.labelKey.empty() ? Utf16(v.duration) : loc.Get(Utf16(v.labelKey)));
 	const bool idKnown = !s->callId.empty();
-	AnswerButton->IsEnabled = idKnown;
-	IgnoreButton->IsEnabled = idKnown;
-	TextReplyButton->IsEnabled = idKnown;
-	MuteButton->IsEnabled = idKnown;
+	AnswerTile->IsEnabled = idKnown;
+	IgnoreTile->IsEnabled = idKnown;
+	TextReplyTile->IsEnabled = idKnown;
+	MuteTile->IsEnabled = idKnown;
+	MuteMini->IsEnabled = idKnown;
 	_muted = s->muted;
-	SetToggle(MuteFace, _muted);
 	_speaker = AppHost::Current().Calls().Speaker();
-	SetToggle(SpeakerFace, _speaker);
-	UpdateVideo(*s);
+	ApplyTint(v.tint);
+	UpdateVideo(*s, v);
 	Ring(v.ringtone);
 	if (s->phase == sup::wire::CallPhase::Active)
 	{
@@ -265,12 +403,16 @@ void CallScreenPage::Update()
 		{
 			_picker->Hide();
 		}
+		// The tiles stay, quiet, for the two seconds before going back.
+		_row->Opacity = 0.5;
+		_row->IsHitTestVisible = false;
+		ShowControls(true);
 		EndTone->Play();
 		_leaveTimer->Start();
 	}
 }
 
-void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
+void CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data::CallView &v)
 {
 	using Windows::UI::Xaml::Visibility;
 	CallService &calls = AppHost::Current().Calls();
@@ -278,7 +420,7 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	const bool live = s.phase != sup::wire::CallPhase::Ended;
 	const bool active = s.phase == sup::wire::CallPhase::Active;
 
-	// The peer's picture, upright, over the photo.
+	// The peer's picture, upright, over the noise.
 	Windows::Media::Core::MediaStreamSource^ source = calls.Video().RemoteSource();
 	if (source != _remoteSource)
 	{
@@ -294,7 +436,6 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	}
 	const bool showRemote = live && source != nullptr && s.peerVideo;
 	RemoteVideo->Visibility = showRemote ? Visibility::Visible : Visibility::Collapsed;
-	StagePhoto->Source = Photo->Source;  // the stage's picture while the peer sends none
 	// 2.18's VideoOrientationToDegrees: n is turned n quarter turns
 	// counterclockwise. The pictures' own value first, else the call's.
 	int turns = calls.Video().RemoteTurns();
@@ -311,165 +452,154 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s)
 	Canvas::SetLeft(RemoteVideo, (w - vw) / 2);
 	Canvas::SetTop(RemoteVideo, (h - vh) / 2);
 
-	// Ours: the preview, the camera button in the speaker's place, camera on / off.
-	Preview->Visibility = live && s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
-	SpeakerButton->Visibility = s.sendingVideo ? Visibility::Collapsed : Visibility::Visible;
-	SwitchCameraButton->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
-	VideoButton->IsEnabled = !s.callId.empty() && (active || s.phase == sup::wire::CallPhase::Connecting);
-	String^ videoKey = s.sendingVideo ? L"CallScreenButtonVideoOff" : s.video ? L"CallScreenButtonVideoOn" : L"MediaVideo";
-	VideoText->Text = loc.Get(videoKey);
-	BarVideoText->Text = loc.GetLower(videoKey);
-	VideoSlash->Visibility = s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
+	// Over the video: no noise drawn, no square, the name in one line over a scrim.
+	if (showRemote != _overVideo)
+	{
+		_overVideo = showRemote;
+		Noise->SetCovered(showRemote);
+	}
+	const Visibility over = showRemote ? Visibility::Visible : Visibility::Collapsed;
+	const Visibility notOver = showRemote ? Visibility::Collapsed : Visibility::Visible;
+	HeadPanel->Visibility = notOver;
+	VideoName->Visibility = over;
+	VideoName->Text = NameBlock->Text;
+	ScrimTop->Visibility = over;
+	ScrimBottom->Visibility = over;
+	TapLayer->Visibility = over;
+	SelfHost->Visibility = live && s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
 
-	// The peer asks to make it video: its buttons over the in-call ones, its
-	// words in the state line.
+	// The row of tiles: incoming, the peer's request, the video call's, the voice call's.
 	const bool asked = active && s.upgradeRequested;
-	UpgradeButtons->Visibility = asked ? Visibility::Visible : Visibility::Collapsed;
+	if (v.screen != sup::data::CallScreen::Ended)
+	{
+		ShowRow(v.screen == sup::data::CallScreen::Incoming ? static_cast<UIElement^>(IncomingTiles)
+			: asked ? static_cast<UIElement^>(UpgradeTiles)
+			: v.videoCall ? static_cast<UIElement^>(VideoTiles) : static_cast<UIElement^>(VoiceTiles));
+	}
 	if (asked)
 	{
-		InCallButtons->Visibility = Visibility::Collapsed;
-		StateBlock->Text = loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text);
+		StateBlock->Text = loc.Upper(loc.Format(L"CallPeerRequestedUpgrade", NameBlock->Text));
+	}
+	const bool noteShown = v.peerCameraOff && !asked;
+	CameraOffNote->Visibility = noteShown ? Visibility::Visible : Visibility::Collapsed;
+	if (noteShown)
+	{
+		CameraOffNote->Text = loc.Format(L"CallScreenPeerVideoPaused", NameBlock->Text);
 	}
 
-	// The video mode's bars: the same call, the same buttons in small.
-	Brush^ accent = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"));
-	Brush^ clear = ref new SolidColorBrush(Windows::UI::Colors::Transparent);
-	BarName->Text = NameBlock->Text;
-	BarState->Text = StateBlock->Text;
-	BarSpeaker->Visibility = SpeakerButton->Visibility;
-	BarSwitchCamera->Visibility = SwitchCameraButton->Visibility;
-	BarSpeakerRing->Fill = _speaker ? accent : clear;
-	BarMuteRing->Fill = _muted ? accent : clear;
-	BarMute->IsEnabled = MuteButton->IsEnabled;
-	BarVideo->IsEnabled = VideoButton->IsEnabled;
-	BarVideoSlash->Visibility = VideoSlash->Visibility;
-	BarEnd->IsEnabled = EndCallButton->IsEnabled;
+	const bool videoReady = !s.callId.empty() && (active || s.phase == sup::wire::CallPhase::Connecting);
+	VideoTile->IsEnabled = videoReady;
+	VideoMini->IsEnabled = videoReady;
+	CameraMini->IsEnabled = s.sendingVideo;
+	SetTile(SpeakerTile, _speaker);
+	SetTile(MuteTile, _muted);
+	SetTile(VideoTile, s.sendingVideo);
+	SetTile(CameraMini, false);
+	SetTile(MuteMini, _muted);
+	SetTile(VideoMini, s.sendingVideo);
 
-	SetVideoMode(live && (s.sendingVideo || s.peerVideo));
+	SetVideoMode(showRemote);
 }
 
-namespace
+void CallScreenPage::ShowRow(UIElement^ row)
 {
-	// One part of a move: target.path to `to` in ms, eased as the phone's own.
-	void Animate(Windows::UI::Xaml::Media::Animation::Storyboard^ board, DependencyObject^ target, String^ path,
-		double to, int ms)
-	{
-		using namespace Windows::UI::Xaml::Media::Animation;
-		auto a = ref new DoubleAnimation();
-		a->To = to;
-		TimeSpan t;
-		t.Duration = static_cast<int64_t>(ms) * 10000;
-		a->Duration = DurationHelper::FromTimeSpan(t);
-		auto ease = ref new ExponentialEase();
-		ease->EasingMode = EasingMode::EaseInOut;
-		ease->Exponent = 6;
-		a->EasingFunction = ease;
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, path);
-		board->Children->Append(a);
-	}
-}
-
-namespace
-{
-	using namespace Windows::UI::Xaml::Media::Animation;
-
-	TimeSpan MsSpan(int ms)
-	{
-		TimeSpan t;
-		t.Duration = ms * 10000LL;
-		return t;
-	}
-
-	EasingFunctionBase^ Quad(EasingMode mode)
-	{
-		auto e = ref new QuadraticEase();
-		e->EasingMode = mode;
-		return e;
-	}
-
-	// A part falling onto the seam from `from` and bouncing off it twice,
-	// small (16 then 5, away from the seam: sign of from).
-	void Fall(Storyboard^ board, DependencyObject^ target, double from)
-	{
-		const double away = from < 0 ? -1 : 1;
-		const struct { int ms; double y; EasingMode mode; } keys[] = {
-			{ 0, from, EasingMode::EaseIn }, { 420, 0, EasingMode::EaseIn }, { 530, 16 * away, EasingMode::EaseOut },
-			{ 640, 0, EasingMode::EaseIn }, { 720, 5 * away, EasingMode::EaseOut }, { 800, 0, EasingMode::EaseIn }
-		};
-		auto a = ref new DoubleAnimationUsingKeyFrames();
-		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
-		{
-			auto key = ref new EasingDoubleKeyFrame();
-			key->KeyTime = KeyTimeHelper::FromTimeSpan(MsSpan(keys[i].ms));
-			key->Value = keys[i].y;
-			key->EasingFunction = Quad(keys[i].mode);
-			a->KeyFrames->Append(key);
-		}
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, L"Y");
-		board->Children->Append(a);
-	}
-
-	void Ease(Storyboard^ board, DependencyObject^ target, String^ path, double to, int ms, EasingMode mode)
-	{
-		auto a = ref new DoubleAnimation();
-		a->To = to;
-		a->Duration = DurationHelper::FromTimeSpan(MsSpan(ms));
-		auto e = ref new ExponentialEase();
-		e->EasingMode = mode;
-		e->Exponent = 4;
-		a->EasingFunction = e;
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, path);
-		board->Children->Append(a);
-	}
-
-	const double kRecede = 0.9, kDim = 0.7;  // the page under the call
-}
-
-// No new page to the eye (App::Seamless): the page the call came over, as a
-// picture, recedes and dims; the picture part falls from above and the
-// buttons rise from below onto it, bouncing off each other twice, small.
-// Each time the page comes (it is not cached: back from the chat too).
-void CallScreenPage::Arrive()
-{
-	if (_arrived)
+	if (row == _row)
 	{
 		return;
 	}
-	_arrived = true;
-	double h = Root->ActualHeight;
-	if (h <= 0)
+	using Windows::UI::Xaml::Visibility;
+	UIElement^ rows[] = { VoiceTiles, VideoTiles, IncomingTiles, UpgradeTiles };
+	for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i)
 	{
-		h = Window::Current->Bounds.Height;
+		rows[i]->Visibility = rows[i] == row ? Visibility::Visible : Visibility::Collapsed;
 	}
-	Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
-	auto board = ref new Storyboard();
-	if (under != nullptr)
+	_row = row;
+	if (_arrived && Sup::Controls::Motion::Enabled())
 	{
-		Backdrop->Source = under;
-		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
-		Backdrop->Width = Root->ActualWidth;
-		Backdrop->Height = Root->ActualHeight;
-		Ease(board, BackdropMove, L"ScaleX", kRecede, 450, EasingMode::EaseOut);
-		Ease(board, BackdropMove, L"ScaleY", kRecede, 450, EasingMode::EaseOut);
-		Ease(board, Dim, L"Opacity", kDim, 450, EasingMode::EaseOut);
+		// A new set of tiles came: a readerboard (modern Metro §5).
+		auto board = ref new Storyboard();
+		Sup::Controls::Motion::AddBoardIn(board, safe_cast<FrameworkElement^>(row), 0);
+		std::vector<UIElement^> targets(1, row);
+		Sup::Controls::Motion::BeginTurnstile(board, targets);
 	}
-	Fall(board, TopMove, -h);
-	Fall(board, BottomMove, h);
+}
+
+void CallScreenPage::SetTile(Button^ tile, bool on)
+{
+	// On: filled white. Off: see-through white on the noise, darker over a
+	// picture so it reads on any.
+	tile->Background = on ? Argb(0xFF, 0xFF, 0xFF, 0xFF) : _overVideo ? Argb(0x61, 0, 0, 0) : Argb(0x24, 0xFF, 0xFF, 0xFF);
+	tile->Foreground = on ? Argb(0xFF, 0, 0, 0) : Argb(0xFF, 0xFF, 0xFF, 0xFF);
+}
+
+void CallScreenPage::ApplyTint(sup::data::CallTint tint)
+{
+	if (tint == sup::data::CallTint::Keep)
+	{
+		return;  // an ordinary end: what is there stays
+	}
+	_tint = tint;
+	const uint32_t *palette = tint == sup::data::CallTint::Error ? sup::data::kErrorPalette
+		: tint == sup::data::CallTint::Photo && _hasPhotoPalette ? _photoPalette : sup::data::kSupPalette;
+	Noise->SetPalette(palette, _tinted);
+	_tinted = true;
+}
+
+void CallScreenPage::LoadPalette(String^ uri)
+{
+	if (uri == nullptr)
+	{
+		return;
+	}
+	using namespace Windows::Graphics::Imaging;
+	using namespace Windows::Storage;
+	const std::string jid = _peer;
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+	create_task(StorageFile::GetFileFromApplicationUriAsync(ref new Uri(uri)))
+		.then([](StorageFile^ file)
 	{
-		board->Stop();
-		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		return file->OpenReadAsync();
+	}).then([](Streams::IRandomAccessStreamWithContentType^ stream)
+	{
+		return BitmapDecoder::CreateAsync(stream);
+	}).then([](BitmapDecoder^ decoder)
+	{
+		auto transform = ref new BitmapTransform();
+		transform->ScaledWidth = kPaletteSide;
+		transform->ScaledHeight = kPaletteSide;
+		transform->InterpolationMode = BitmapInterpolationMode::Fant;
+		return decoder->GetPixelDataAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Straight, transform,
+			ExifOrientationMode::IgnoreExifOrientation, ColorManagementMode::DoNotColorManage);
+	}).then([](PixelDataProvider^ pixels)
+	{
+		Array<uint8_t>^ data = pixels->DetachPixelData();
+		Palette p;
+		p.ok = data->Length >= static_cast<unsigned>(kPaletteSide * kPaletteSide * 4)
+			&& sup::data::callPalette(data->Data, kPaletteSide, kPaletteSide, p.rgb);
+		return p;
+	}, task_continuation_context::use_arbitrary()).then([weak, jid](task<Palette> t)
+	{
+		Palette p;
+		try
 		{
-			self->BackdropMove->ScaleX = kRecede;
-			self->BackdropMove->ScaleY = kRecede;
-			self->Dim->Opacity = self->Backdrop->Source != nullptr ? kDim : 0;
+			p = t.get();  // done already: a continuation, nothing waits
 		}
-	});
-	board->Begin();
+		catch (Exception^)
+		{
+			return;  // no picture to read: the palette stays emerald
+		}
+		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
+		if (self == nullptr || !p.ok || self->_peer != jid || self->_ended)
+		{
+			return;
+		}
+		memcpy(self->_photoPalette, p.rgb, sizeof(self->_photoPalette));
+		self->_hasPhotoPalette = true;
+		if (self->_tint == sup::data::CallTint::Photo)
+		{
+			self->ApplyTint(sup::data::CallTint::Photo);
+		}
+	}, task_continuation_context::use_current());
 }
 
 void CallScreenPage::SetVideoMode(bool on)
@@ -479,67 +609,45 @@ void CallScreenPage::SetVideoMode(bool on)
 		return;
 	}
 	_videoMode = on;
-	using Windows::UI::Xaml::Visibility;
-	double h = Root->ActualHeight;
-	if (h <= 0)
-	{
-		h = Window::Current->Bounds.Height;
-	}
-	const double seam = 444;  // the picture part's height: the buttons are under it
-	Stage->Visibility = Visibility::Visible;
-	Top->IsHitTestVisible = !on;
-	Bottom->IsHitTestVisible = !on;
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	Animate(board, TopMove, L"Y", on ? -(seam + 32) : 0, 500);
-	Animate(board, BottomMove, L"Y", on ? h - seam + 32 : 0, 500);
-	// The stage comes forward from afar: full size, at 0.8 and faded out.
-	Animate(board, StageScale, L"ScaleX", on ? 1 : 0.8, 500);
-	Animate(board, StageScale, L"ScaleY", on ? 1 : 0.8, 500);
-	Animate(board, Stage, L"Opacity", on ? 1 : 0, 500);
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, on](Object^, Object^)
-	{
-		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
-		if (self != nullptr && !on && !self->_videoMode)
-		{
-			self->Stage->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		}
-	});
-	board->Begin();
-	if (on)
-	{
-		ShowBars(true);
-	}
-	else
-	{
-		_barsTimer->Stop();
-	}
+	ShowControls(true);  // in video: shown, and they go after 3 s; out of it: always shown
 }
 
-void CallScreenPage::ShowBars(bool show)
+void CallScreenPage::ShowControls(bool show)
 {
-	_barsShown = show;
-	BottomBar->IsHitTestVisible = show;
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	// Hidden is out of sight and faded out: moved by its own height alone the
-	// top bar lay under the see-through status bar and showed there (Lumia 930).
-	Animate(board, TopBarMove, L"Y", show ? 0 : -TopBar->ActualHeight - 64, 300);
-	Animate(board, BottomBarMove, L"Y", show ? 0 : BottomBar->ActualHeight + 64, 300);
-	Animate(board, TopBar, L"Opacity", show ? 1 : 0, 300);
-	Animate(board, BottomBar, L"Opacity", show ? 1 : 0, 300);
-	board->Begin();
+	if (!_videoMode)
+	{
+		show = true;
+	}
 	_barsTimer->Stop();
+	if (show != _barsShown)
+	{
+		_barsShown = show;
+		Controls->IsHitTestVisible = show;
+		const double down = show ? 0 : Controls->ActualHeight + kMargin;
+		const double from = ControlsMove->Y;
+		ControlsMove->Y = down;
+		auto board = ref new Storyboard();
+		const int ms = Sup::Controls::Motion::Enabled() ? 300 : 0;
+		Ease(board, ControlsMove, L"Y", from, down, ms, EasingMode::EaseOut, 6);
+		Fade(board, Controls, show ? 1 : 0, ms);
+		Fade(board, StateBlock, show ? 1 : 0, ms);
+		Fade(board, VideoName, show ? 1 : 0, ms);
+		Fade(board, ScrimTop, show ? 1 : 0, ms);
+		Fade(board, ScrimBottom, show ? 1 : 0, ms);
+		board->Begin();
+	}
 	if (show && _videoMode)
 	{
 		_barsTimer->Start();
 	}
+	PlaceSelf(true);
 }
 
 void CallScreenPage::KeepBars()
 {
 	if (_videoMode)
 	{
-		ShowBars(true);  // a tap on a bar's button: they stay another 4 s
+		ShowControls(true);  // a tap on a tile or the window: they stay another 3 s
 	}
 }
 
@@ -547,12 +655,61 @@ void CallScreenPage::OnStageTapped(Object^ sender, Windows::UI::Xaml::Input::Tap
 {
 	(void) sender;
 	(void) e;
-	ShowBars(!_barsShown);
+	ShowControls(!_barsShown);
+}
+
+sup::data::SelfRoom CallScreenPage::SelfRoomNow()
+{
+	// The controls sit at the content's foot (its last row): their top, and
+	// the note's over them, from the layout - not from their moving transform.
+	double controlsTop = -1;
+	if (_barsShown)
+	{
+		controlsTop = Call->ActualHeight - Content->Margin.Bottom - Controls->ActualHeight;
+		if (CameraOffNote->Visibility == Windows::UI::Xaml::Visibility::Visible)
+		{
+			controlsTop -= CameraOffNote->ActualHeight + CameraOffNote->Margin.Bottom;
+		}
+	}
+	return sup::data::selfRoom(Call->ActualWidth, Call->ActualHeight, kSelfW, kSelfH, kMargin,
+		Content->Margin.Top + kMargin, controlsTop, kSelfGap);
+}
+
+void CallScreenPage::PlaceSelf(bool glide)
+{
+	if (_dragging || Call->ActualWidth <= 0)
+	{
+		return;
+	}
+	double x = 0, y = 0;
+	sup::data::selfPlace(_selfStick, SelfMove->X, SelfMove->Y, SelfRoomNow(), &x, &y);
+	if (x == SelfMove->X && y == SelfMove->Y)
+	{
+		return;
+	}
+	if (_selfBoard != nullptr)
+	{
+		_selfBoard->Stop();
+		_selfBoard = nullptr;
+	}
+	const double fromX = SelfMove->X, fromY = SelfMove->Y;
+	SelfMove->X = x;
+	SelfMove->Y = y;
+	if (!glide || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
+	{
+		return;
+	}
+	_selfBoard = ref new Storyboard();
+	Ease(_selfBoard, SelfMove, L"X", fromX, x, 280, EasingMode::EaseOut, 6);
+	Ease(_selfBoard, SelfMove, L"Y", fromY, y, 280, EasingMode::EaseOut, 6);
+	_selfBoard->Begin();
 }
 
 void CallScreenPage::LoadPeer(const std::string &jid)
 {
 	_peer = jid;
+	_hasPhotoPalette = false;
+	_selfStick = sup::data::selfStart();  // the window starts in its corner for every call
 	NameBlock->Text = Utf16(sup::data::phoneTitle(jid));
 	NumberBlock->Text = Utf16(sup::data::phoneTitle(jid));
 	AppHost &host = AppHost::Current();
@@ -580,17 +737,20 @@ void CallScreenPage::LoadPeer(const std::string &jid)
 			if (!h.title.empty())
 			{
 				self->NameBlock->Text = Utf16(h.title);
+				self->VideoName->Text = self->NameBlock->Text;
 			}
-			if (!h.avatarPath.empty() && self->Photo->Source != nullptr)
+			if (!h.avatarPath.empty())
 			{
-				Sup::Controls::DecodePicture(Sup::Controls::LocalUri(h.avatarPath), PhotoPixels(), [weak](ImageSource^ image)
+				String^ uri = Sup::Controls::LocalUri(h.avatarPath);
+				Sup::Controls::DecodePicture(uri, AvatarPixels(), [weak](ImageSource^ image)
 				{
 					CallScreenPage^ page = weak.Resolve<CallScreenPage>();
 					if (page != nullptr && image != nullptr)
 					{
-						page->Photo->Source = image;  // the small one until the Profile's arrives
+						page->AvatarImage->Source = image;  // the small one until the Profile's arrives
 					}
 				});
+				self->LoadPalette(uri);
 			}
 		};
 	}, std::function<void()>());
@@ -617,12 +777,42 @@ void CallScreenPage::Ring(bool on)
 	}
 }
 
-void CallScreenPage::SetToggle(Grid^ face, bool on)
+// No new page to the eye (App::Seamless): the page the call came over lies
+// receded and dimmed under the noise (seen again as the call goes); the state
+// line, the name and the tiles come in as a readerboard (modern Metro §5).
+// Each time the page comes (it is not cached: back from the chat too).
+void CallScreenPage::Arrive()
 {
-	// Off: the dark theme's chrome, fixed - the page is always dark, and a
-	// lookup gives the app's theme (light chrome in the light one).
-	face->Background = on ? safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneAccentBrush"))
-		: ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0xFF, 0x1F, 0x1F, 0x1F));
+	if (_arrived)
+	{
+		return;
+	}
+	_arrived = true;
+	Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
+	if (under != nullptr)
+	{
+		Backdrop->Source = under;
+		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
+		Backdrop->Width = Root->ActualWidth;
+		Backdrop->Height = Root->ActualHeight;
+		BackdropMove->ScaleX = kRecede;
+		BackdropMove->ScaleY = kRecede;
+		Dim->Opacity = kDim;
+	}
+	Noise->ShowAll();
+	if (!Sup::Controls::Motion::Enabled())
+	{
+		return;
+	}
+	auto board = ref new Storyboard();
+	FrameworkElement^ parts[] = { StateBlock, HeadPanel, Controls };
+	std::vector<UIElement^> targets;
+	for (int i = 0; i < 3; ++i)
+	{
+		Sup::Controls::Motion::AddBoardIn(board, parts[i], 0.05 * i);
+		targets.push_back(parts[i]);
+	}
+	Sup::Controls::Motion::BeginTurnstile(board, targets);
 }
 
 void CallScreenPage::Leave()
@@ -643,8 +833,8 @@ void CallScreenPage::Leave()
 		}
 		return;
 	}
-	// The two parts slide apart out of the screen and the page under comes
-	// back up and light, then the frame goes back to it - to the eye no step.
+	// The call slides down out of the screen and the page under comes back up
+	// and light, then the frame goes back to it - to the eye no step.
 	if (!_leaving)
 	{
 		_leaving = true;
@@ -653,19 +843,11 @@ void CallScreenPage::Leave()
 		{
 			h = Window::Current->Bounds.Height;
 		}
-		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-		if (!_videoMode)
-		{
-			Ease(board, TopMove, L"Y", -h, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
-			Ease(board, BottomMove, L"Y", h, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
-		}
-		else
-		{
-			Ease(board, Stage, L"Opacity", 0, 300, Windows::UI::Xaml::Media::Animation::EasingMode::EaseIn);
-		}
-		Ease(board, BackdropMove, L"ScaleX", 1, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
-		Ease(board, BackdropMove, L"ScaleY", 1, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
-		Ease(board, Dim, L"Opacity", 0, 400, Windows::UI::Xaml::Media::Animation::EasingMode::EaseInOut);
+		auto board = ref new Storyboard();
+		Ease(board, CallMove, L"Y", 0, h, 400, EasingMode::EaseIn, 4);
+		Ease(board, BackdropMove, L"ScaleX", BackdropMove->ScaleX, 1, 400, EasingMode::EaseInOut, 4);
+		Ease(board, BackdropMove, L"ScaleY", BackdropMove->ScaleY, 1, 400, EasingMode::EaseInOut, 4);
+		Ease(board, Dim, L"Opacity", Dim->Opacity, 0, 400, EasingMode::EaseInOut, 4);
 		WeakReference weak(this);
 		board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 		{
@@ -698,8 +880,8 @@ void CallScreenPage::OnAnswer(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	AnswerButton->IsEnabled = false;
-	IgnoreButton->IsEnabled = false;
+	AnswerTile->IsEnabled = false;
+	IgnoreTile->IsEnabled = false;
 	AppHost::Current().Calls().Answer();
 }
 
@@ -707,8 +889,8 @@ void CallScreenPage::OnIgnore(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	AnswerButton->IsEnabled = false;
-	IgnoreButton->IsEnabled = false;
+	AnswerTile->IsEnabled = false;
+	IgnoreTile->IsEnabled = false;
 	AppHost::Current().Calls().Decline();
 }
 
@@ -763,8 +945,7 @@ void CallScreenPage::OnSpeaker(Object^ sender, RoutedEventArgs^ e)
 	if (AppHost::Current().Calls().SetSpeaker(!_speaker))
 	{
 		_speaker = !_speaker;
-		SetToggle(SpeakerFace, _speaker);
-		BarSpeakerRing->Fill = _speaker ? SpeakerFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+		SetTile(SpeakerTile, _speaker);
 	}
 	KeepBars();
 }
@@ -774,8 +955,8 @@ void CallScreenPage::OnMute(Object^ sender, RoutedEventArgs^ e)
 	(void) sender;
 	(void) e;
 	_muted = !_muted;
-	SetToggle(MuteFace, _muted);
-	BarMuteRing->Fill = _muted ? MuteFace->Background : ref new SolidColorBrush(Windows::UI::Colors::Transparent);
+	SetTile(MuteTile, _muted);
+	SetTile(MuteMini, _muted);
 	AppHost::Current().Calls().SetMuted(_muted);
 	KeepBars();
 }
@@ -818,6 +999,7 @@ void CallScreenPage::OnEndCall(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	EndCallButton->IsEnabled = false;
+	EndTile->IsEnabled = false;
+	EndMini->IsEnabled = false;
 	AppHost::Current().Calls().Hangup();
 }

@@ -6210,4 +6210,13 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupViewerOf" xml:space="preserve">
     <value>{0} из {1}</value>
   </data>
+  <data name="SupCallLabelIncomingVideo" xml:space="preserve">
+    <value>ВХОДЯЩИЙ ВИДЕОЗВОНОК</value>
+  </data>
+  <data name="SupCallUpgradeAccept" xml:space="preserve">
+    <value>включить</value>
+  </data>
+  <data name="SupCallUpgradeDecline" xml:space="preserve">
+    <value>не сейчас</value>
+  </data>
 </root>

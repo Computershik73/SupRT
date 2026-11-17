@@ -6174,4 +6174,13 @@ Get it for free at {0}</value>
   <data name="SupViewerOf" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>
+  <data name="SupCallLabelIncomingVideo" xml:space="preserve">
+    <value>INCOMING VIDEO CALL</value>
+  </data>
+  <data name="SupCallUpgradeAccept" xml:space="preserve">
+    <value>turn on</value>
+  </data>
+  <data name="SupCallUpgradeDecline" xml:space="preserve">
+    <value>not now</value>
+  </data>
 </root>
