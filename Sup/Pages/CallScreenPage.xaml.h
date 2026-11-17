@@ -76,7 +76,9 @@ namespace Sup
 			void KeepBars();
 			void ApplyTint(sup::data::CallTint tint);
 			void LoadPalette(Platform::String^ uri);
-			void PlaceSelf(bool glide);
+			// To where _selfStick holds it; a free axis aims at aim (where a throw
+			// would carry it). ms: the glide (0: at once).
+			void PlaceSelf(int ms, double aimX, double aimY);
 			sup::data::SelfRoom SelfRoomNow();
 			void LoadPeer(const std::string &jid);
 			void Ring(bool on);

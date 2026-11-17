@@ -46,6 +46,8 @@ namespace
 	const double kSelfMagnet = 70.4;
 	const double kSelfGap = 12.8;        // over the controls
 	const int kPaletteSide = 48;         // the picture's pixels the palette is read from
+	const double kSelfThrowMs = 120;     // how far a throw carries the window: its speed for this long
+	const int kSelfFollowMs = 300;       // the window following the controls in and out
 
 	String^ Utf16(const std::string &s)
 	{
@@ -95,6 +97,22 @@ namespace
 		auto e = ref new ExponentialEase();
 		e->EasingMode = mode;
 		e->Exponent = exponent;
+		a->EasingFunction = e;
+		Storyboard::SetTarget(a, target);
+		Storyboard::SetTargetProperty(a, path);
+		board->Children->Append(a);
+	}
+
+	// The window settling: a cubic ease out, gentler at its start than the
+	// exponential one (6) it had, which felt like a snap.
+	void Settle(Storyboard^ board, DependencyObject^ target, String^ path, double from, double to, int ms)
+	{
+		auto a = ref new DoubleAnimation();
+		a->From = from;
+		a->To = to;
+		a->Duration = DurationHelper::FromTimeSpan(MsSpan(ms));
+		auto e = ref new CubicEase();
+		e->EasingMode = EasingMode::EaseOut;
 		a->EasingFunction = e;
 		Storyboard::SetTarget(a, target);
 		Storyboard::SetTargetProperty(a, path);
@@ -198,7 +216,7 @@ CallScreenPage::CallScreenPage()
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
 			self->Update();  // the peer's picture is sized to the page
-			self->PlaceSelf(false);
+			self->PlaceSelf(0, self->SelfMove->X, self->SelfMove->Y);
 		}
 	});
 	// The room of our camera's window changes with the controls and the note over them.
@@ -206,7 +224,7 @@ CallScreenPage::CallScreenPage()
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			self->PlaceSelf(true);
+			self->PlaceSelf(kSelfFollowMs, self->SelfMove->X, self->SelfMove->Y);
 		}
 	});
 	Controls->SizeChanged += roomChanged;
@@ -240,13 +258,19 @@ CallScreenPage::CallScreenPage()
 			self->SelfMove->Y = (std::max)(r.top, (std::min)(r.bottom, y));
 		}
 	});
-	SelfHost->ManipulationCompleted += ref new Input::ManipulationCompletedEventHandler([weak](Object^, Input::ManipulationCompletedRoutedEventArgs^)
+	SelfHost->ManipulationCompleted += ref new Input::ManipulationCompletedEventHandler([weak](Object^, Input::ManipulationCompletedRoutedEventArgs^ e)
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
+			// Let go, the window goes on the way the finger threw it and settles
+			// at the side nearest where that would carry it - the throw decides,
+			// not only the place it was let go at (a snap from there felt sharp:
+			// the user, 2026-11-18).
 			self->_dragging = false;
-			self->_selfStick = sup::data::selfStick(self->SelfMove->X, self->SelfMove->Y, self->SelfRoomNow(), kSelfMagnet);
-			self->PlaceSelf(true);
+			const double aimX = self->SelfMove->X + e->Velocities.Linear.X * kSelfThrowMs;
+			const double aimY = self->SelfMove->Y + e->Velocities.Linear.Y * kSelfThrowMs;
+			self->_selfStick = sup::data::selfStick(aimX, aimY, self->SelfRoomNow(), kSelfMagnet);
+			self->PlaceSelf(-1, aimX, aimY);
 			self->KeepBars();
 		}
 	});
@@ -644,7 +668,7 @@ void CallScreenPage::ShowControls(bool show)
 	{
 		_barsTimer->Start();
 	}
-	PlaceSelf(true);
+	PlaceSelf(kSelfFollowMs, SelfMove->X, SelfMove->Y);
 }
 
 void CallScreenPage::KeepBars()
@@ -679,14 +703,14 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 		Content->Margin.Top + kMargin, controlsTop, kSelfGap);
 }
 
-void CallScreenPage::PlaceSelf(bool glide)
+void CallScreenPage::PlaceSelf(int ms, double aimX, double aimY)
 {
 	if (_dragging || Call->ActualWidth <= 0)
 	{
 		return;
 	}
 	double x = 0, y = 0;
-	sup::data::selfPlace(_selfStick, SelfMove->X, SelfMove->Y, SelfRoomNow(), &x, &y);
+	sup::data::selfPlace(_selfStick, aimX, aimY, SelfRoomNow(), &x, &y);
 	if (x == SelfMove->X && y == SelfMove->Y)
 	{
 		return;
@@ -699,13 +723,19 @@ void CallScreenPage::PlaceSelf(bool glide)
 	const double fromX = SelfMove->X, fromY = SelfMove->Y;
 	SelfMove->X = x;
 	SelfMove->Y = y;
-	if (!glide || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
+	if (ms == 0 || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
 	{
 		return;
 	}
+	if (ms < 0)
+	{
+		// A drop: longer the farther it goes, so it eases in, never jumps.
+		const double way = std::sqrt((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY));
+		ms = static_cast<int>((std::min)(600.0, 320 + way * 1.2));
+	}
 	_selfBoard = ref new Storyboard();
-	Ease(_selfBoard, SelfMove, L"X", fromX, x, 280, EasingMode::EaseOut, 6);
-	Ease(_selfBoard, SelfMove, L"Y", fromY, y, 280, EasingMode::EaseOut, 6);
+	Settle(_selfBoard, SelfMove, L"X", fromX, x, ms);
+	Settle(_selfBoard, SelfMove, L"Y", fromY, y, ms);
 	_selfBoard->Begin();
 }
 

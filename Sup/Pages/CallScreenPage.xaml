@@ -163,20 +163,27 @@
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
+                <!-- The name and the number centred on the square, always (the
+                     user, 2026-11-18); what the call does on a line of its own
+                     under both, so its text never moves them. -->
                 <Grid x:Name="HeadPanel" Margin="0,16,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="NameBlock" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="57.6"
                                    TextWrapping="Wrap" MaxHeight="192" TextTrimming="WordEllipsis" LineHeight="60"
                                    LineStackingStrategy="BlockLineHeight"/>
                         <TextBlock x:Name="NumberBlock" FontSize="17.6" Foreground="#9EFFFFFF" Margin="0,4.8,0,0"/>
-                        <!-- What the call does: "dialing...", then its time. -->
-                        <TextBlock x:Name="StateBlock" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
-                                   TextWrapping="Wrap" Margin="0,3.2,0,0"/>
                     </StackPanel>
+                    <!-- What the call does: "dialing...", then its time. -->
+                    <TextBlock x:Name="StateBlock" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,12.8,0,0"
+                               FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32" TextWrapping="Wrap"/>
                     <Grid Grid.Column="1" Width="92.8" Height="92.8" Margin="16,0,0,0" VerticalAlignment="Center">
                         <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
                                Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
