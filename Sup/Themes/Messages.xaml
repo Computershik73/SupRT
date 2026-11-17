@@ -439,12 +439,15 @@
          18,20,12 x 0.8; the duration (SmallTextFontSize) at 18,30 x 0.8. -->
     <!-- A voice note's or an audio file's bar (the user, 2026-11-17): the
          platform's Slider - its thumb, its drag, a tap that moves it, Value -
-         in a template drawn as 2.16's playback bar: a line 3.2 white at 0.4,
-         the part played white, and a thumb 12.8 on it; 25.6 high for the
-         finger. The phone's own template is 48 high (17.5 + track + 30.5)
-         and would push the duration down. The part names are the phone's
-         (generic.xaml 8.1): Slider finds its pieces by them. 0..1, fine
-         steps. -->
+         in the phone's own measures (generic.xaml / themeresources 8.1): the
+         track SliderTrackThemeHeight 9, the thumb a rectangle 9.5 x 19 with a
+         0.8 border, centred on the track. Only the phone's room around it
+         (17.5 above, 30.5 under) is left out: it pushed the duration away. The
+         colours are the bubble's text (code: Foreground) - the track at 0.4,
+         the part played and the thumb whole; the phone's accent fill would
+         vanish on our accent bubble. The part names are the phone's: Slider
+         finds its pieces by them. 0..1, fine steps. A first version drew a
+         round thumb on a 3.2 line - not the platform's (the user). -->
     <Style x:Key="WaSeekSliderStyle" TargetType="Slider">
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="1"/>
@@ -457,7 +460,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid x:Name="SliderContainer" Height="25.6" Background="Transparent">
+                    <Grid x:Name="SliderContainer" Height="19" Background="Transparent">
                         <Grid x:Name="HorizontalTemplate">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
@@ -465,15 +468,16 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="{TemplateBinding Foreground}" Opacity="0.4"
-                                       Height="3.2" Margin="0,4.8,0,0" VerticalAlignment="Top"/>
-                            <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}" Height="3.2"
-                                       Margin="0,4.8,0,0" VerticalAlignment="Top"/>
-                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="12.8" Height="12.8" Margin="-6.4,0,-6.4,0"
-                                   VerticalAlignment="Top" Background="{TemplateBinding Foreground}"
-                                   DataContext="{TemplateBinding Value}">
+                                       Height="{ThemeResource SliderTrackThemeHeight}" VerticalAlignment="Center"/>
+                            <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}"
+                                       Height="{ThemeResource SliderTrackThemeHeight}" VerticalAlignment="Center"/>
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="9.5" Height="19"
+                                   Background="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding Foreground}"
+                                   BorderThickness="0.8" DataContext="{TemplateBinding Value}">
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Ellipse Fill="{TemplateBinding Background}"/>
+                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"/>
                                     </ControlTemplate>
                                 </Thumb.Template>
                             </Thumb>
@@ -503,11 +507,14 @@
                         <Button x:Name="PART_Button" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
                                 VerticalAlignment="Center"/>
                         <!-- The bar is the platform's Slider (the user's: the progress bar a
-                             finger moves), drawn as 2.16's bar was - WaSeekSliderStyle. -->
-                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,16,9.6,0"
+                             finger moves, WaSeekSliderStyle), its track's middle at the
+                             button's (32 of the row's 64: 32 - 19 / 2 = 22.5); the duration
+                             under its thumb, 4.8 away (22.5 + 19 + 4.8 = 46.3). 2.16's 16 and
+                             24 had the duration under a 3.2 line - the thumb lay on it. -->
+                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,22.5,9.6,0"
                                 VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Duration" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
-                                   Margin="14.4,24,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                   Margin="14.4,46.3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                         <TextBlock x:Name="PART_Info" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
                                    Margin="14.4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Margin="14.4,0,9.6,0"
