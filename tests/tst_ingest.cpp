@@ -9,6 +9,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <future>
 #include <optional>
 #include <thread>
 
@@ -607,4 +608,122 @@ TEST(Ingest, expiredPhotoNotFetchedForPreview)
     SUP_TRY_EXPECT(commits.load() > before, 2000);  // valid: fetched (fails here: no socket)
     thumbs.stop();
     media.stop();
+}
+
+
+// ---- CancelDownload (protocol 23, bubble parts design §5) ------------------------
+
+namespace {
+
+// One photo (messages.id 1) with no embedded preview, media.state `state`.
+std::string onePhoto(TempDir &dir, int state, const std::string &path)
+{
+    paths::init(paths::fsPath(dir.path()));
+    const std::string db_ = dir.file("sup.db");
+    db::Db db(db_, db::Mode::Writer);
+    store::migrate(db);
+    db.exec("INSERT INTO chats (id, jid) VALUES (1, '79001234567@s.whatsapp.net')");
+    wa::WAMessage m = text("79001234567@s.whatsapp.net", "P1", "");
+    m.info.mutable_message()->mutable_imagemessage()->set_directpath("/v/x");
+    db.exec("INSERT INTO messages (id, chat, wa_id, ts, type) VALUES (1, 1, 'P1', 0, 1)");
+    db.prepare("INSERT INTO message_raw (msg, proto) VALUES (1, ?1)").bindBlob(1, m.toProto().SerializeAsString()).exec();
+    db.prepare("INSERT INTO media (msg, state, path) VALUES (1, ?1, NULLIF(?2, ''))").bind(1, int64_t(state)).bind(2, path).exec();
+    return db_;
+}
+
+int64_t mediaState(const std::string &path)
+{
+    db::Db db(path, db::Mode::Reader);
+    db::Stmt s = db.prepare("SELECT state FROM media WHERE msg = 1");
+    return s.step() ? s.i64(0) : -1;
+}
+
+}  // namespace
+
+// Cancelled while it waits for the media lane: it never runs, and the state
+// is Cancelled - not Failed, though there is no socket here to fail on.
+TEST(Ingest, cancelledDownloadStaysCancelled)
+{
+    TempDir dir;
+    const std::string path = onePhoto(dir, int(db::MediaState::None), "");
+    store::Writer writer(path, [](store::Committed) {});
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    std::promise<void> gate;
+    std::shared_future<void> open = gate.get_future().share();
+    media.post([open] { open.wait(); });  // the lane busy with an earlier download
+    m.downloadMedia(1);
+    m.cancelDownload(1);
+    gate.set_value();
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    media.stop();
+    thumbs.stop();
+    bulk.stop();
+    writer.stop();
+    EXPECT_EQ(mediaState(path), int64_t(db::MediaState::Cancelled));
+}
+
+// A cancel that comes after the download finished leaves the file and Done.
+TEST(Ingest, cancelAfterDoneKeepsTheFile)
+{
+    TempDir dir;
+    const std::string path = onePhoto(dir, int(db::MediaState::Done), "/x/a.jpg");
+    store::Writer writer(path, [](store::Committed) {});
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    m.cancelDownload(1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    media.stop();
+    thumbs.stop();
+    bulk.stop();
+    writer.stop();
+    EXPECT_EQ(mediaState(path), int64_t(db::MediaState::Done));
+    db::Db db(path, db::Mode::Reader);
+    db::Stmt s = db.prepare("SELECT path FROM media WHERE msg = 1");
+    ASSERT_TRUE(s.step());
+    EXPECT_EQ(std::string(s.text(0)), "/x/a.jpg");
+}
+
+// Asked again after a cancel, the download runs (here it fails: no socket),
+// instead of being taken for the old cancel.
+TEST(Ingest, downloadAfterCancelRuns)
+{
+    TempDir dir;
+    const std::string path = onePhoto(dir, int(db::MediaState::None), "");
+    store::Writer writer(path, [](store::Committed) {});
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    m.cancelDownload(1);
+    m.downloadMedia(1);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    media.stop();
+    thumbs.stop();
+    bulk.stop();
+    writer.stop();
+    EXPECT_EQ(mediaState(path), int64_t(db::MediaState::Failed));
+}
+
+// A cancelled photo with no preview is not fetched again for its preview.
+TEST(Ingest, cancelledPhotoNotRefetchedForPreview)
+{
+    TempDir dir;
+    const std::string path = onePhoto(dir, int(db::MediaState::Cancelled), "");
+    std::atomic<int> commits(0);
+    store::Writer writer(path, [&](store::Committed) { ++commits; });
+    ops::Lane interactive("t-i"), bulk("t-b"), media("t-m"), thumbs("t-t"), avatars("t-a");
+    chat::Messenger m(path, writer, chat::Messenger::Lanes{interactive, bulk, media, thumbs, avatars},
+                      [] { return std::shared_ptr<chat::Messenger::Socket>(); });
+    bulk.stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    const int before = commits;
+    m.thumbnail(1);
+    thumbs.stop();
+    media.stop();
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    EXPECT_EQ(commits.load(), before);
+    writer.stop();
+    EXPECT_EQ(mediaState(path), int64_t(db::MediaState::Cancelled));
 }

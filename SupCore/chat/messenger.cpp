@@ -848,6 +848,10 @@ void Messenger::deleteMessage(int64_t msgId, bool forEveryone)
 
 void Messenger::downloadMedia(int64_t msgId)
 {
+    {
+        std::lock_guard<std::mutex> lk(dlMtx_);
+        cancelled_.erase(msgId);  // asked for again: an earlier cancel is over
+    }
     // Feedback at once: the bubble shows "downloading" even while the lane is
     // busy with an earlier download.
     writer_.post([msgId](store::Txn &t) { store::setMediaState(t, msgId, int(db::MediaState::Loading), ""); });
@@ -856,6 +860,7 @@ void Messenger::downloadMedia(int64_t msgId)
         // (two taps would write the same .part).
         {
             std::lock_guard<std::mutex> lk(dlMtx_);
+            if (cancelled_.count(msgId)) return;  // cancelled while it waited: CancelDownload set the state
             if (!inFlight_.insert(msgId).second) return;
         }
         struct Done {
@@ -914,6 +919,10 @@ void Messenger::downloadMedia(int64_t msgId)
             wa::utils::MediaDownloadOptions opts;
             opts.onReceived = [&](uint64_t received) {
                 if (stopping_) throw std::runtime_error("daemon stopping");  // don't hold up the exit
+                {
+                    std::lock_guard<std::mutex> lk(dlMtx_);
+                    if (cancelled_.count(msgId)) throw std::runtime_error("cancelled");
+                }
                 const auto now = std::chrono::steady_clock::now();
                 if (hooks_.progress && now - last >= std::chrono::milliseconds(250)) {
                     last = now;
@@ -936,15 +945,32 @@ void Messenger::downloadMedia(int64_t msgId)
         } catch (const std::exception &e) {
             if (f) std::fclose(f);
             removeFile(tmp);
+            bool cancelled;
+            {
+                std::lock_guard<std::mutex> lk(dlMtx_);
+                cancelled = cancelled_.count(msgId) != 0;
+            }
+            if (cancelled) {
+                SUP_LOG("wa") << "download" << msgId << "cancelled";
+                return;  // CancelDownload set Cancelled: not Failed over it
+            }
             SUP_WARN("wa") << "download" << msgId << "failed:" << e.what();
             writer_.post([msgId](store::Txn &t) { store::setMediaState(t, msgId, int(db::MediaState::Failed), ""); });
         }
     });
 }
 
+// SupRT (protocol 23): the download gives up at its next chunk - or never
+// starts, if it still waits for the lane - and the message is Cancelled, which
+// thumbnail() does not fetch again by itself. Only a download under way
+// changes state (store::cancelMedia): one done meanwhile keeps its file.
 void Messenger::cancelDownload(int64_t msgId)
 {
-    (void)msgId;  // filled in by the next step (task 3)
+    {
+        std::lock_guard<std::mutex> lk(dlMtx_);
+        cancelled_.insert(msgId);
+    }
+    writer_.post([msgId](store::Txn &t) { store::cancelMedia(t, msgId); });
 }
 
 void Messenger::thumbnail(int64_t msgId)

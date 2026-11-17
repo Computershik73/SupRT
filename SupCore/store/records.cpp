@@ -488,6 +488,20 @@ void resetLoading(Txn &t)
         .exec();
 }
 
+void cancelMedia(Txn &t, int64_t msgId)
+{
+    t.db().prepare("UPDATE media SET state = ?2 WHERE msg = ?1 AND state = ?3")
+        .bind(1, msgId)
+        .bind(2, int64_t(db::MediaState::Cancelled))
+        .bind(3, int64_t(db::MediaState::Loading))
+        .exec();
+    if (t.db().changes() == 0) return;
+    t.db().prepare("UPDATE messages SET seq = ?2 WHERE id = ?1").bind(1, msgId).bind(2, t.seq()).exec();
+    db::Stmt s = t.db().prepare("SELECT chat FROM messages WHERE id = ?1");
+    s.bind(1, msgId);
+    if (s.step()) t.touchChat(s.i64(0));
+}
+
 void setAvatar(Txn &t, const std::string &jid, const std::string &avatarId, const std::string &path)
 {
     Ctx c(t);

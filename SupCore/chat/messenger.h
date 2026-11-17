@@ -167,6 +167,7 @@ private:
     std::mutex dlMtx_;                   // the media lane's workers share these two:
     std::set<int64_t> downloaded_;       // done this session (the DB may lag behind)
     std::set<int64_t> inFlight_;         // being downloaded now
+    std::set<int64_t> cancelled_;        // SupRT: stopped by CancelDownload, until asked for again
     std::set<std::string> mediaSending_; // uploads in progress or done this session (wa ids)
     std::set<std::string> avatarAsked_;  // avatars lane only: this session
     std::set<std::string> largeAsked_;   // avatars lane only: the tile's pictures asked this session

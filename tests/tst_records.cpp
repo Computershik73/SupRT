@@ -468,6 +468,27 @@ TEST(Records, staleDownloadsReset)
     ASSERT_EQ(f.one("SELECT count(*) FROM media"), int64_t(1));
 }
 
+// CancelDownload (protocol 23): only a download under way becomes Cancelled,
+// visibly (seq); one done keeps its state; a daemon start leaves Cancelled be.
+TEST(Records, cancelMediaOnlyWhileLoading)
+{
+    Fixture f;
+    store::Batch b;
+    b.messages = {msg(A, "P", 1)};
+    b.messages[0].type = int(db::MsgType::Image);
+    f.apply(b);
+    const int64_t id = f.one("SELECT id FROM messages");
+    f.tx([id](store::Txn &t) { store::setMediaState(t, id, int(db::MediaState::Loading), ""); });
+    f.tx([id](store::Txn &t) { store::cancelMedia(t, id); });
+    ASSERT_EQ(f.one("SELECT state FROM media"), int64_t(db::MediaState::Cancelled));
+    ASSERT_EQ(f.one("SELECT seq FROM messages"), f.seq);
+    f.tx([](store::Txn &t) { store::resetLoading(t); });
+    ASSERT_EQ(f.one("SELECT state FROM media"), int64_t(db::MediaState::Cancelled));
+    f.tx([id](store::Txn &t) { store::setMediaState(t, id, int(db::MediaState::Done), "/x/a.jpg"); });
+    f.tx([id](store::Txn &t) { store::cancelMedia(t, id); });
+    ASSERT_EQ(f.one("SELECT state FROM media"), int64_t(db::MediaState::Done));
+}
+
 TEST(Records, avatarsAndGroups)
 {
     Fixture f;

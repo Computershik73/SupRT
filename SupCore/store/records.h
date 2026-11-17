@@ -160,6 +160,9 @@ void setMediaState(Txn &t, int64_t msgId, int state, const std::string &path);
 // upgraded) go back to "none" — the bubble would otherwise spin forever and
 // ignore taps.
 void resetLoading(Txn &t);
+// SupRT (protocol 23): a download stopped by the person - Loading becomes
+// Cancelled; any other state (done meanwhile, failed) stays as it is.
+void cancelMedia(Txn &t, int64_t msgId);
 // Avatars: path "" with id "none" = the jid has no picture (asked, not found).
 void setAvatar(Txn &t, const std::string &jid, const std::string &avatarId, const std::string &path);
 // Group subject + participants (jid, role: 0 member, 1 admin, 2 superadmin).
