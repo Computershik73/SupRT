@@ -10,6 +10,7 @@
 
 #include "Controls\Motion.h"
 #include "Data\languages.h"
+#include "Data\noisemath.h"
 #include "Data\phoneformat.h"
 #include "Data\qr.h"
 #include "Data\utf.h"
@@ -216,7 +217,7 @@ void SetupPage::AfterCheck(bool up, bool retry)
 	{
 		if (up)
 		{
-			Noise->SetPalette(false, true);
+			Noise->SetPalette(sup::data::kSupPalette, true);
 			GoTo(_resumeStep);
 		}
 		return;
@@ -228,7 +229,7 @@ void SetupPage::AfterCheck(bool up, bool retry)
 		_resumeStep = _step;
 		_step = kOffline;
 	}
-	Noise->SetPalette(!up, false);
+	Noise->SetPalette(up ? sup::data::kSupPalette : sup::data::kErrorPalette, false);
 	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
 		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	Noise->Reveal(center, nullptr);
@@ -440,13 +441,13 @@ void SetupPage::OnNetwork(bool up)
 	if (!up && Step() != kOffline && Step() != int(sup::data::SetupStep::BackgroundInstall))
 	{
 		_resumeStep = Step();
-		Noise->SetPalette(true, true);
+		Noise->SetPalette(sup::data::kErrorPalette, true);
 		_busy = false;
 		GoTo(kOffline);
 	}
 	else if (up && Step() == kOffline)
 	{
-		Noise->SetPalette(false, true);
+		Noise->SetPalette(sup::data::kSupPalette, true);
 		_busy = false;
 		GoTo(_resumeStep);
 	}

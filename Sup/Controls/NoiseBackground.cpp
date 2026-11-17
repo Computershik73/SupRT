@@ -7,6 +7,7 @@
 #include "Controls\NoiseRenderer.h"
 
 #include <windows.ui.xaml.media.dxinterop.h>
+#include <string.h>
 #include <wrl\client.h>
 
 #include "Data\noisemath.h"
@@ -38,8 +39,9 @@ namespace
 }
 
 NoiseBackground::NoiseBackground()
-	: _fill(false), _error(false), _inTree(false), _shown(Shown::Hidden)
+	: _fill(false), _covered(false), _inTree(false), _shown(Shown::Hidden)
 {
+	memcpy(_palette, sup::data::kSupPalette, sizeof(_palette));
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
@@ -113,7 +115,7 @@ void NoiseBackground::OnLoaded()
 		}
 	});
 	OnLayout();
-	if (!_fill)
+	if (!_fill && !_covered)
 	{
 		_renderer->Start();
 	}
@@ -141,7 +143,7 @@ void NoiseBackground::OnSuspending(SuspendingEventArgs^ e)
 
 void NoiseBackground::OnResuming()
 {
-	if (_inTree && !_fill)
+	if (_inTree && !_fill && !_covered)
 	{
 		_renderer->Start();
 	}
@@ -156,16 +158,37 @@ void NoiseBackground::OnFailed()
 
 void NoiseBackground::ApplyFill()
 {
-	Background = ref new SolidColorBrush(Rgb(_error ? sup::data::kErrorPalette[1] : sup::data::kSupPalette[1]));
+	Background = ref new SolidColorBrush(Rgb(_palette[1]));
 }
 
-void NoiseBackground::SetPalette(bool error, bool animate)
+void NoiseBackground::SetPalette(const uint32_t rgb[4], bool animate)
 {
-	_error = error;
-	_renderer->SetPalette(error, animate);
+	memcpy(_palette, rgb, sizeof(_palette));
+	_renderer->SetPalette(rgb, animate);
 	if (_fill)
 	{
 		ApplyFill();
+	}
+}
+
+void NoiseBackground::SetCovered(bool covered)
+{
+	if (covered == _covered)
+	{
+		return;
+	}
+	_covered = covered;
+	if (!_inTree || _fill)
+	{
+		return;
+	}
+	if (covered)
+	{
+		_renderer->Stop(false, nullptr);
+	}
+	else
+	{
+		_renderer->Start();
 	}
 }
 

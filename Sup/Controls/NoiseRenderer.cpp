@@ -5,6 +5,8 @@
 #include "pch.h"
 #include "Controls\NoiseRenderer.h"
 
+#include <string.h>
+
 #include <thread>
 
 #include <d3d11_2.h>
@@ -47,7 +49,8 @@ NoiseRenderer::NoiseRenderer(CoreDispatcher^ dispatcher, std::function<void(IDXG
 {
 	_params.width = _params.height = 0;
 	_params.scaleX = _params.scaleY = 1;
-	_params.fromPalette = _params.toPalette = sup::data::kSupPalette;
+	memcpy(_params.fromPalette, sup::data::kSupPalette, sizeof(_params.fromPalette));
+	memcpy(_params.toPalette, sup::data::kSupPalette, sizeof(_params.toPalette));
 	_params.paletteAt = -1;
 	_params.centerX = _params.centerY = 0;
 	_params.revealAt = -1;
@@ -134,16 +137,15 @@ void NoiseRenderer::SetSize(float width, float height, float scaleX, float scale
 	_params.scaleY = scaleY > 0 ? scaleY : 1;
 }
 
-void NoiseRenderer::SetPalette(bool error, bool animate)
+void NoiseRenderer::SetPalette(const uint32_t rgb[4], bool animate)
 {
-	const uint32_t *palette = error ? sup::data::kErrorPalette : sup::data::kSupPalette;
 	SrwGuard guard(_lock);
-	if (palette == _params.toPalette)
+	if (memcmp(rgb, _params.toPalette, sizeof(_params.toPalette)) == 0)
 	{
 		return;
 	}
-	_params.fromPalette = _params.toPalette;
-	_params.toPalette = palette;
+	memcpy(_params.fromPalette, _params.toPalette, sizeof(_params.fromPalette));
+	memcpy(_params.toPalette, rgb, sizeof(_params.toPalette));
 	_params.paletteAt = animate ? Now() : -1;
 }
 

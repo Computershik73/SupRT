@@ -13,7 +13,9 @@
 // shared between two runs, so a thread still finishing its last frame never
 // races the next one, and the UI thread never joins a thread (spec §7.2). The
 // parameters it draws by - size, palette, circle - sit under a lock the thread
-// holds only to copy them at the start of a frame.
+// holds only to copy them at the start of a frame. The palettes are copies, not
+// pointers: the call screen hands colours made from a picture (M5), which no
+// static array holds.
 //
 // Lifetime: the renderer lives in a shared_ptr held by the panel and by each
 // running thread; the panel's callbacks are posted to the UI thread and hold
@@ -57,7 +59,7 @@ namespace Sup
 
 			// Any thread. Sizes in DIPs, scales from SwapChainPanel::CompositionScale.
 			void SetSize(float width, float height, float scaleX, float scaleY);
-			void SetPalette(bool error, bool animate);
+			void SetPalette(const uint32_t rgb[4], bool animate);  // darkest first
 			void Reveal(float centerX, float centerY);  // the circle grows from here, now
 			void Conceal(float centerX, float centerY);  // and closes onto here
 			void ShowAll();
@@ -70,8 +72,8 @@ namespace Sup
 			struct Params
 			{
 				float width, height, scaleX, scaleY;  // DIPs and composition scale
-				const uint32_t *fromPalette;
-				const uint32_t *toPalette;
+				uint32_t fromPalette[4];
+				uint32_t toPalette[4];
 				double paletteAt;   // seconds; < 0: no cross-fade
 				float centerX, centerY;
 				double revealAt;    // seconds; < 0: no reveal running
