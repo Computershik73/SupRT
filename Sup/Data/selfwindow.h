@@ -32,4 +32,21 @@ void selfPlace(const SelfStick &s, double x, double y, const SelfRoom &r, double
 // The first place: the bottom right corner.
 SelfStick selfStart();
 
+// How the window gets to its place: it goes on at the speed it was let go
+// with (px per ms) and slows to a stop there, never past it - no bounce (the
+// user, 2026-11-23: the eased drop from a standstill felt like a jump; like
+// Telegram's). A critically damped spring per axis with one stiffness, made
+// stiffer for a hard throw so neither axis passes its place; a speed into a
+// side it already holds is dropped. speed 0: it eases out of rest.
+struct SelfGlide { double fromX, fromY, toX, toY, vx, vy, omega; };
+
+// omega: the spring's stiffness per ms for a throw of no speed.
+SelfGlide selfGlide(double fromX, double fromY, double toX, double toY, double vx, double vy, double omega);
+
+// Where the window is t ms after it was let go.
+void selfGlideAt(const SelfGlide &g, double t, double *x, double *y);
+
+// When it is within half a pixel of its place on both axes, in ms.
+double selfGlideEnd(const SelfGlide &g);
+
 }} // namespace sup::data

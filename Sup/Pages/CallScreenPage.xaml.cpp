@@ -47,7 +47,8 @@ namespace
 	const double kSelfGap = 12.8;        // over the controls
 	const int kPaletteSide = 48;         // the picture's pixels the palette is read from
 	const double kSelfThrowMs = 120;     // how far a throw carries the window: its speed for this long
-	const int kSelfFollowMs = 300;       // the window following the controls in and out
+	const double kSelfStiffness = 0.014; // its spring per ms: from rest it settles in about half a second
+	const double kSelfFrameMs = 1000.0 / 60;
 
 	String^ Utf16(const std::string &s)
 	{
@@ -103,20 +104,41 @@ namespace
 		board->Children->Append(a);
 	}
 
-	// The window settling: a cubic ease out, gentler at its start than the
-	// exponential one (6) it had, which felt like a snap.
-	void Settle(Storyboard^ board, DependencyObject^ target, String^ path, double from, double to, int ms)
+	// The window's way (Data/selfwindow selfGlide) as key frames, one a frame:
+	// no easing function goes on at a thrown speed and stops without a bounce.
+	void Glide(Storyboard^ board, DependencyObject^ target, const sup::data::SelfGlide &g)
 	{
-		auto a = ref new DoubleAnimation();
-		a->From = from;
-		a->To = to;
-		a->Duration = DurationHelper::FromTimeSpan(MsSpan(ms));
-		auto e = ref new CubicEase();
-		e->EasingMode = EasingMode::EaseOut;
-		a->EasingFunction = e;
-		Storyboard::SetTarget(a, target);
-		Storyboard::SetTargetProperty(a, path);
-		board->Children->Append(a);
+		auto ax = ref new DoubleAnimationUsingKeyFrames();
+		auto ay = ref new DoubleAnimationUsingKeyFrames();
+		const double end = sup::data::selfGlideEnd(g);
+		for (double t = kSelfFrameMs;; t += kSelfFrameMs)
+		{
+			const bool last = t >= end;
+			double x = g.toX, y = g.toY;
+			if (!last)
+			{
+				sup::data::selfGlideAt(g, t, &x, &y);
+			}
+			const KeyTime at = KeyTimeHelper::FromTimeSpan(MsSpan(static_cast<int>(t)));
+			auto kx = ref new LinearDoubleKeyFrame();
+			kx->KeyTime = at;
+			kx->Value = x;
+			ax->KeyFrames->Append(kx);
+			auto ky = ref new LinearDoubleKeyFrame();
+			ky->KeyTime = at;
+			ky->Value = y;
+			ay->KeyFrames->Append(ky);
+			if (last)
+			{
+				break;
+			}
+		}
+		Storyboard::SetTarget(ax, target);
+		Storyboard::SetTargetProperty(ax, L"X");
+		Storyboard::SetTarget(ay, target);
+		Storyboard::SetTargetProperty(ay, L"Y");
+		board->Children->Append(ax);
+		board->Children->Append(ay);
 	}
 
 	void Fade(Storyboard^ board, UIElement^ e, double to, int ms)
@@ -138,7 +160,7 @@ namespace
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
 	  _overVideo(false), _videoMode(false), _arrived(false), _leaving(false), _barsShown(true), _dragging(false),
-	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false), _selfStick(sup::data::selfStart()),
+	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false), _selfStick(sup::data::selfStart()), _selfGlideStart(0),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -216,19 +238,23 @@ CallScreenPage::CallScreenPage()
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
 			self->Update();  // the peer's picture is sized to the page
-			self->PlaceSelf(0, self->SelfMove->X, self->SelfMove->Y);
+			self->PlaceSelf(false, self->SelfMove->X, self->SelfMove->Y);
 		}
 	});
-	// The room of our camera's window changes with the controls and the note over them.
+	// The room of our camera's window changes with the controls and the note
+	// over them, and with the head over it (the name and the square, or the
+	// video's line).
 	SizeChangedEventHandler^ roomChanged = ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			self->PlaceSelf(kSelfFollowMs, self->SelfMove->X, self->SelfMove->Y);
+			self->PlaceSelf(true, self->SelfMove->X, self->SelfMove->Y);
 		}
 	});
 	Controls->SizeChanged += roomChanged;
 	CameraOffNote->SizeChanged += roomChanged;
+	HeadPanel->SizeChanged += roomChanged;
+	VideoHead->SizeChanged += roomChanged;
 
 	SelfHost->Tapped += ref new Input::TappedEventHandler([](Object^, Input::TappedRoutedEventArgs^ e)
 	{
@@ -238,11 +264,7 @@ CallScreenPage::CallScreenPage()
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			if (self->_selfBoard != nullptr)
-			{
-				self->_selfBoard->Stop();
-				self->_selfBoard = nullptr;
-			}
+			self->StopSelf();
 			self->_dragging = true;
 			self->KeepBars();
 		}
@@ -262,15 +284,16 @@ CallScreenPage::CallScreenPage()
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			// Let go, the window goes on the way the finger threw it and settles
-			// at the side nearest where that would carry it - the throw decides,
-			// not only the place it was let go at (a snap from there felt sharp:
-			// the user, 2026-11-18).
+			// Let go, the window goes on the way the finger threw it, at its
+			// speed, and stops at the side nearest where that would carry it -
+			// the throw decides, not only the place it was let go at (a snap
+			// from there felt sharp: the user, 2026-11-18).
 			self->_dragging = false;
-			const double aimX = self->SelfMove->X + e->Velocities.Linear.X * kSelfThrowMs;
-			const double aimY = self->SelfMove->Y + e->Velocities.Linear.Y * kSelfThrowMs;
+			const double vx = e->Velocities.Linear.X, vy = e->Velocities.Linear.Y;
+			const double aimX = self->SelfMove->X + vx * kSelfThrowMs;
+			const double aimY = self->SelfMove->Y + vy * kSelfThrowMs;
 			self->_selfStick = sup::data::selfStick(aimX, aimY, self->SelfRoomNow(), kSelfMagnet);
-			self->PlaceSelf(-1, aimX, aimY);
+			self->PlaceSelf(true, aimX, aimY, vx, vy);
 			self->KeepBars();
 		}
 	});
@@ -668,7 +691,7 @@ void CallScreenPage::ShowControls(bool show)
 	{
 		_barsTimer->Start();
 	}
-	PlaceSelf(kSelfFollowMs, SelfMove->X, SelfMove->Y);
+	PlaceSelf(true, SelfMove->X, SelfMove->Y);
 }
 
 void CallScreenPage::KeepBars()
@@ -688,6 +711,16 @@ void CallScreenPage::OnStageTapped(Object^ sender, Windows::UI::Xaml::Input::Tap
 
 sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 {
+	// Never over the head (the user, 2026-11-23): below the name, the square
+	// and the call's time while they show, below the video's line while the
+	// bars do; with the bars gone over the peer's video, the whole page.
+	double top = Content->Margin.Top + kMargin;
+	FrameworkElement^ head = HeadPanel->Visibility == Windows::UI::Xaml::Visibility::Visible ? static_cast<FrameworkElement^>(HeadPanel)
+		: _barsShown ? static_cast<FrameworkElement^>(VideoHead) : nullptr;
+	if (head != nullptr && head->ActualHeight > 0)
+	{
+		top = head->TransformToVisual(Call)->TransformPoint(Point(0, 0)).Y + head->ActualHeight + kSelfGap;
+	}
 	// The controls sit at the content's foot (its last row): their top, and
 	// the note's over them, from the layout - not from their moving transform.
 	double controlsTop = -1;
@@ -700,10 +733,10 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 		}
 	}
 	return sup::data::selfRoom(Call->ActualWidth, Call->ActualHeight, kSelfW, kSelfH, kMargin,
-		Content->Margin.Top + kMargin, controlsTop, kSelfGap);
+		top, controlsTop, kSelfGap);
 }
 
-void CallScreenPage::PlaceSelf(int ms, double aimX, double aimY)
+void CallScreenPage::PlaceSelf(bool animate, double aimX, double aimY, double vx, double vy)
 {
 	if (_dragging || Call->ActualWidth <= 0)
 	{
@@ -715,28 +748,35 @@ void CallScreenPage::PlaceSelf(int ms, double aimX, double aimY)
 	{
 		return;
 	}
-	if (_selfBoard != nullptr)
-	{
-		_selfBoard->Stop();
-		_selfBoard = nullptr;
-	}
+	StopSelf();
 	const double fromX = SelfMove->X, fromY = SelfMove->Y;
 	SelfMove->X = x;
 	SelfMove->Y = y;
-	if (ms == 0 || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
+	if (!animate || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
 	{
 		return;
 	}
-	if (ms < 0)
-	{
-		// A drop: longer the farther it goes, so it eases in, never jumps.
-		const double way = std::sqrt((x - fromX) * (x - fromX) + (y - fromY) * (y - fromY));
-		ms = static_cast<int>((std::min)(600.0, 320 + way * 1.2));
-	}
+	_selfGlide = sup::data::selfGlide(fromX, fromY, x, y, vx, vy, kSelfStiffness);
+	_selfGlideStart = GetTickCount64();
 	_selfBoard = ref new Storyboard();
-	Settle(_selfBoard, SelfMove, L"X", fromX, x, ms);
-	Settle(_selfBoard, SelfMove, L"Y", fromY, y, ms);
+	Glide(_selfBoard, SelfMove, _selfGlide);
 	_selfBoard->Begin();
+}
+
+void CallScreenPage::StopSelf()
+{
+	if (_selfBoard == nullptr)
+	{
+		return;
+	}
+	// Stopped, the window would jump to the glide's end (its base value): it
+	// stays where the glide has carried it, from the glide's own clock.
+	_selfBoard->Stop();
+	_selfBoard = nullptr;
+	double x = 0, y = 0;
+	sup::data::selfGlideAt(_selfGlide, static_cast<double>(GetTickCount64() - _selfGlideStart), &x, &y);
+	SelfMove->X = x;
+	SelfMove->Y = y;
 }
 
 void CallScreenPage::LoadPeer(const std::string &jid)

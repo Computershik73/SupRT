@@ -29,8 +29,10 @@
          quarter of the width): camera / microphone / video / end - so the
          controls do not jump as the peer turns the camera on and off. Our own
          camera is a window the user drags anywhere; let go, it is pulled to the
-         nearest side, into a corner near two (Data/selfwindow), and never
-         covers the tiles while they show.
+         nearest side, into a corner near two (Data/selfwindow), going on at
+         the throw's speed and stopping without a bounce; it never covers the
+         tiles nor the head (the name, the square, the time; the video's line)
+         while they show.
 
          The page's own top: the status bar lies over the noise (App's
          BarRoom::Watch ownTop); CallScreenPage sets the content's top margin.

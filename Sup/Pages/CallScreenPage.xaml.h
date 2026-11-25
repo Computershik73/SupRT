@@ -27,7 +27,9 @@
 // controls hide after 3 s without a tap (ShowControls). Our camera's window
 // is dragged by its manipulation events and placed by Data/selfwindow:
 // _selfStick says which sides hold it; every change of the room (controls in
-// or out, the note above them, a new size) moves it by that.
+// or out, the note above them, the head over it, a new size) moves it by
+// that. Let go, it glides on at the throw's speed and stops without a bounce
+// (selfGlide as key frames, one a frame: no easing function starts at a speed).
 //
 // The name and the small picture come from sup.db (readChatHeader on the
 // Reader's thread), the full picture from the core's Profile, as the contact
@@ -78,7 +80,9 @@ namespace Sup
 			void LoadPalette(Platform::String^ uri);
 			// To where _selfStick holds it; a free axis aims at aim (where a throw
 			// would carry it). ms: the glide (0: at once).
-			void PlaceSelf(int ms, double aimX, double aimY);
+			// animate: it glides there (at vx, vy px per ms: a throw); else it is put there.
+			void PlaceSelf(bool animate, double aimX, double aimY, double vx = 0, double vy = 0);
+			void StopSelf();  // a glide stopped where it has got to
 			sup::data::SelfRoom SelfRoomNow();
 			void LoadPeer(const std::string &jid);
 			void Ring(bool on);
@@ -110,6 +114,8 @@ namespace Sup
 			Windows::UI::Xaml::UIElement^ _row;  // the row of tiles shown
 			Windows::UI::Xaml::DispatcherTimer^ _barsTimer;  // the controls go after 3 s without a tap
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _selfBoard;
+			sup::data::SelfGlide _selfGlide;  // _selfBoard's way, begun at _selfGlideStart (GetTickCount64)
+			ULONGLONG _selfGlideStart;
 			Windows::Media::Core::MediaStreamSource^ _remoteSource;  // the one set on RemoteVideo
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active

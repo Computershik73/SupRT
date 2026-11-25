@@ -1372,6 +1372,51 @@ TEST(SelfWindow, PlaceKeepsFreeAxis)
     EXPECT_DOUBLE_EQ(y, 300);
 }
 
+TEST(SelfWindow, GlideKeepsTheThrowAndNeverPasses)
+{
+    // A hard throw right: it starts at the finger's speed and stops at its place.
+    const SelfGlide g = selfGlide(100, 300, 291.2, 300, 3, 0, 0.014);
+    EXPECT_GT(g.omega, 0.014);  // stiffer than the throw's carry
+    double x = 0, y = 0, last = 100;
+    selfGlideAt(g, 1, &x, &y);
+    EXPECT_NEAR(x - 100, 3, 0.1);
+    const double end = selfGlideEnd(g);
+    for (double t = 0; t <= end + 200; t += 4)
+    {
+        selfGlideAt(g, t, &x, &y);
+        EXPECT_LE(x, 291.2 + 1e-9);
+        EXPECT_GE(x, last - 1e-9);  // on, never back
+        EXPECT_DOUBLE_EQ(y, 300);
+        last = x;
+    }
+    EXPECT_LT(end, 1000);
+}
+
+TEST(SelfWindow, GlideDropsASpeedIntoAHeldSide)
+{
+    // Already at the right side, thrown further right and down: x stays.
+    const SelfGlide g = selfGlide(291.2, 200, 291.2, 396.8, 2, 1, 0.014);
+    EXPECT_EQ(g.vx, 0);
+    double x = 0, y = 0;
+    for (double t = 0; t < 1000; t += 8)
+    {
+        selfGlideAt(g, t, &x, &y);
+        EXPECT_DOUBLE_EQ(x, 291.2);
+        EXPECT_LE(y, 396.8 + 1e-9);
+    }
+}
+
+TEST(SelfWindow, GlideFromRestEases)
+{
+    const SelfGlide g = selfGlide(19.2, 396.8, 19.2, 496.4, 0, 0, 0.014);
+    double x = 0, y0 = 0, y1 = 0;
+    selfGlideAt(g, 0, &x, &y0);
+    selfGlideAt(g, 16, &x, &y1);
+    EXPECT_DOUBLE_EQ(y0, 396.8);
+    EXPECT_LT(y1 - y0, 3);  // out of rest, no jump
+    EXPECT_GT(selfGlideEnd(g), 300);
+}
+
 TEST(SelfWindow, FollowsControls)
 {
     const SelfRoom shown = selfRoom(400, 666, 89.6, 150.4, 19.2, 40, 560, 12.8);
