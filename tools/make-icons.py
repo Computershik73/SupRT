@@ -54,7 +54,7 @@ ASSETS = {
     "Square71x71Logo": (71, 71, "s", 45.5),
     "SmallLogo": (44, 44, "s", 31),
     "StoreLogo": (50, 50, "s", 40),
-    "BadgeLogo": (24, 24, "s", 24),
+    "BadgeLogo": (24, 24, "s", 28),   # the system badges fill their square more: 38 px against 48 on the phone (2026-11-23)
     "SplashScreen": (480, 800, "sup", 200),
 }
 
