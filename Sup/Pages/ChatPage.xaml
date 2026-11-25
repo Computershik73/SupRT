@@ -161,5 +161,9 @@
             <TextBlock x:Name="ReadOnlyText" Foreground="White" FontSize="19.2" TextWrapping="Wrap"
                        VerticalAlignment="Center" Margin="19.2,9.6,19.2,19.2"/>
         </Grid>
+
+        <!-- The day picker (Views/DayPicker): over everything, the title and the
+             input line too, as the phone's jump list; the app bar hides meanwhile. -->
+        <v:DayPicker x:Name="Days" Grid.RowSpan="4" Canvas.ZIndex="2"/>
     </Grid>
 </Page>

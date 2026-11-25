@@ -82,6 +82,9 @@ namespace Sup
 			// A quote was tapped: the quoted message's id. Set by the list on the
 			// UI thread while it is loaded (one chat page).
 			static std::function<void(int64_t)> QuoteTapped;
+			// The day's title over this bubble was tapped: the message's time (ms),
+			// for the chat's day picker. Set as QuoteTapped.
+			static std::function<void(int64_t)> DayTapped;
 			// A bubble got its template, in its row: the list sets the row upright
 			// (set once, by the app's one message list).
 			static std::function<void(MessageBubble^)> Made;

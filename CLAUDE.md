@@ -177,7 +177,12 @@ video, `SetCovered`), the name with the picture as a square to its right, modern
 (`CallTileStyle`: speaker / microphone / video, end across; incoming; the peer asking for video).
 A video call has one row of four icon-only tiles, the peer's video whole with the controls gone
 after 3 s, and our camera's window dragged anywhere and always pulled to its nearest side, into a
-corner near two (`Data/selfwindow`).
+corner near two (`Data/selfwindow`); let go, it goes on at the throw's speed and stops without a
+bounce (`selfGlide`, 2026-11-23), never over the name, the square and the time (or the video's line).
+The chat's day picker (2026-11-23, modern Metro spec §6.3; built, waits for the phone): a day's
+title tapped shows the chat's months as the phone's jump list, a month opens into its days in place
+(`Views/DayPicker`, `Data/daypicker`, `readMessageDays`); a day picked is read in as a quote is and
+put at the top (`MessageListView::RevealAtTop`). The lock screen's badge as large as the system's.
 
 ## Build
 

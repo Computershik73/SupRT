@@ -30,6 +30,7 @@
 #include "Data/reloadgate.h"
 #include "Data/rows.h"
 #include "Data/selfwindow.h"
+#include "Data/daypicker.h"
 #include "Data/setupflow.h"
 #include "Data/tileid.h"
 #include "Data/typing.h"
@@ -1415,6 +1416,72 @@ TEST(SelfWindow, GlideFromRestEases)
     EXPECT_DOUBLE_EQ(y0, 396.8);
     EXPECT_LT(y1 - y0, 3);  // out of rest, no jump
     EXPECT_GT(selfGlideEnd(g), 300);
+}
+
+// ---- the chat's day picker (2026-11-23)
+
+namespace {
+
+MessageDay pickerDay(int y, int m, int d, int count)
+{
+    // Days since 1970-01-01 of a date (Howard Hinnant's days_from_civil).
+    y -= m <= 2;
+    const int era = (y >= 0 ? y : y - 399) / 400;
+    const int yoe = y - era * 400;
+    const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    MessageDay day;
+    day.day = era * 146097 + doe - 719468;
+    day.firstId = day.day;
+    day.count = count;
+    return day;
+}
+
+}  // namespace
+
+TEST(DayPicker, MonthsHoldTheirDays)
+{
+    std::vector<MessageDay> days;
+    days.push_back(pickerDay(2025, 12, 31, 1));
+    days.push_back(pickerDay(2026, 1, 2, 1));
+    days.push_back(pickerDay(2026, 1, 30, 1));
+    days.push_back(pickerDay(2026, 11, 23, 1));
+    const std::vector<PickerMonth> months = pickerMonths(days);
+    ASSERT_EQ(months.size(), 3u);
+    EXPECT_EQ(months[0].year, 2025);
+    EXPECT_EQ(months[0].month, 12);
+    EXPECT_EQ(months[1].year, 2026);
+    EXPECT_EQ(months[1].month, 1);
+    EXPECT_EQ(months[1].first, 1u);
+    EXPECT_EQ(months[1].end, 3u);
+    EXPECT_EQ(months[2].month, 11);
+    EXPECT_EQ(pickerDate(days[2].day).day, 30);
+    EXPECT_TRUE(pickerMonths(std::vector<MessageDay>()).empty());
+}
+
+TEST(DayPicker, MonthOfADay)
+{
+    std::vector<MessageDay> days;
+    days.push_back(pickerDay(2026, 9, 5, 1));
+    days.push_back(pickerDay(2026, 11, 1, 1));
+    const std::vector<PickerMonth> months = pickerMonths(days);
+    EXPECT_EQ(pickerMonthOf(months, days, pickerDay(2026, 11, 20, 1).day), 1u);
+    EXPECT_EQ(pickerMonthOf(months, days, pickerDay(2026, 10, 20, 1).day), 0u);  // none in October: September's
+    EXPECT_EQ(pickerMonthOf(months, days, pickerDay(2020, 1, 1, 1).day), 0u);
+}
+
+TEST(DayPicker, ReachIsWhatAQuoteReaches)
+{
+    std::vector<MessageDay> days;
+    days.push_back(pickerDay(2026, 1, 1, 1000));
+    days.push_back(pickerDay(2026, 1, 2, 600));
+    days.push_back(pickerDay(2026, 1, 3, 100));
+    // 50 in the window: day 2 lies 650 away, day 1 1650.
+    const std::vector<bool> reach = pickerReach(days, 50, 1500);
+    EXPECT_FALSE(reach[0]);
+    EXPECT_TRUE(reach[1]);
+    EXPECT_TRUE(reach[2]);
+    EXPECT_TRUE(pickerReach(days, 200, 1500)[0]);
 }
 
 TEST(SelfWindow, FollowsControls)

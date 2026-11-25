@@ -1,0 +1,34 @@
+<UserControl
+    x:Class="Sup.Views.DayPicker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The chat's day picker (Views/DayPicker.xaml.h): the phone's jump list
+         over the chat. Its colours are the platform's jump list's (generic.xaml
+         of SDK 8.1: the accent for the month and the day in sight, #1F1F1F /
+         #DEDEDE for the others); its numbers are the phone's (Settings' and
+         Start's jump lists measured on a 1080p screen, / 2.4): 20.8 from the
+         sides, 10.4 between tiles, a month 54.2 high in Semibold 25.33, a day a
+         quarter of the width in Semibold 42.67, the words at the bottom left. -->
+    <UserControl.Resources>
+        <Style x:Key="DayPickerOnStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource JumpListDefaultEnabledBackground}"/>
+        </Style>
+        <Style x:Key="DayPickerOffStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource JumpListDefaultDisabledBackground}"/>
+        </Style>
+        <Style x:Key="DayPickerOnTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource JumpListDefaultEnabledForeground}"/>
+        </Style>
+        <Style x:Key="DayPickerOffTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="Root" Tapped="OnShadeTapped">
+        <Rectangle x:Name="Shade" Fill="{ThemeResource PhoneBackgroundBrush}" Opacity="0.9"/>
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" ZoomMode="Disabled">
+            <StackPanel x:Name="Rows" Margin="20.8,10.4,20.8,0" SizeChanged="OnRowsSized"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

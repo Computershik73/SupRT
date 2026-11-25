@@ -577,6 +577,39 @@ TEST(Messages, DownToTooFarOrElsewhere)
     EXPECT_TRUE(d.r.rows.empty());
 }
 
+TEST(Messages, DaysOfAChat)
+{
+    TempDir dir;
+    CoreDb core(dir.file("sup.db"));
+    const int64_t day = 86400000;
+    core.exec("INSERT INTO chats (id, jid) VALUES (1, 'a@s.whatsapp.net'), (2, 'b@s.whatsapp.net');");
+    // Day 10: two messages, the first by ts; day 11: one, and a hidden one on day 12.
+    // In UTC+3 the one at 22:00 UTC of day 11 is day 12's.
+    const std::string at[] = {
+        "(5, 1, 'A', " + std::to_string(10 * day + 7200000) + ", 0)",
+        "(4, 1, 'B', " + std::to_string(10 * day + 3600000) + ", 0)",
+        "(6, 1, 'C', " + std::to_string(11 * day + 22 * 3600000LL) + ", 0)",
+        "(7, 1, 'D', " + std::to_string(12 * day + 3600000) + ", 1)",
+        "(8, 2, 'E', " + std::to_string(13 * day) + ", 0)"};
+    for (const std::string &v : at)
+        core.exec(("INSERT INTO messages (id, chat, wa_id, ts, flags) VALUES " + v + ";").c_str());
+    Conn conn(dir.file("sup.db"));
+    std::vector<data::MessageDay> days;
+    std::string error;
+    ASSERT_TRUE(data::readMessageDays(conn.db, "a@s.whatsapp.net", 0, &days, &error)) << error;
+    ASSERT_EQ(days.size(), 2u);
+    EXPECT_EQ(days[0].day, 10);
+    EXPECT_EQ(days[0].firstId, 4);
+    EXPECT_EQ(days[0].count, 2);
+    EXPECT_EQ(days[1].day, 11);
+    EXPECT_EQ(days[1].firstId, 6);
+    ASSERT_TRUE(data::readMessageDays(conn.db, "a@s.whatsapp.net", 3 * 3600000, &days, &error)) << error;
+    ASSERT_EQ(days.size(), 2u);
+    EXPECT_EQ(days[1].day, 12);
+    ASSERT_TRUE(data::readMessageDays(conn.db, "nobody@s.whatsapp.net", 0, &days, &error)) << error;
+    EXPECT_TRUE(days.empty());
+}
+
 TEST(Messages, AlbumIsRead)
 {
     TempDir dir;

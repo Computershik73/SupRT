@@ -40,6 +40,7 @@ using namespace Windows::UI::Xaml::Shapes;
 
 DependencyProperty^ MessageBubble::s_itemProperty = nullptr;
 std::function<void(int64_t)> MessageBubble::QuoteTapped;
+std::function<void(int64_t)> MessageBubble::DayTapped;
 std::function<void(MessageItem^)> MessageBubble::Swiped;
 std::function<void(MessageBubble^)> MessageBubble::Made;
 
@@ -108,6 +109,16 @@ void MessageBubble::OnApplyTemplate()
 	_shift = dynamic_cast<TranslateTransform^>(GetTemplateChild(L"PART_Shift"));
 	_sign = dynamic_cast<FrameworkElement^>(GetTemplateChild(L"PART_Sign"));
 	_signShift = dynamic_cast<TranslateTransform^>(GetTemplateChild(L"PART_SignShift"));
+	WeakReference weakSelf(this);
+	_day->Tapped += ref new Windows::UI::Xaml::Input::TappedEventHandler([weakSelf](Object^, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+	{
+		MessageBubble^ self = weakSelf.Resolve<MessageBubble>();
+		if (self != nullptr && self->_item != nullptr && DayTapped && !JustSwiped())
+		{
+			e->Handled = true;
+			DayTapped(self->_item->Row().ts);
+		}
+	});
 	_bubble->ManipulationStarted += ref new Windows::UI::Xaml::Input::ManipulationStartedEventHandler(this, &MessageBubble::OnSwipeStarted);
 	_bubble->ManipulationDelta += ref new Windows::UI::Xaml::Input::ManipulationDeltaEventHandler(this, &MessageBubble::OnSwipeDelta);
 	_bubble->ManipulationCompleted += ref new Windows::UI::Xaml::Input::ManipulationCompletedEventHandler(this, &MessageBubble::OnSwipeCompleted);

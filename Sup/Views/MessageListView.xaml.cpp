@@ -28,7 +28,7 @@ namespace
 }
 
 MessageListView::MessageListView()
-	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0), _headGrew(false), _dayTop(0), _nearbyAt(0)
+	: _subscription(0), _heldAt(0), _selecting(false), _far(false), _newBelow(0), _headGrew(false), _dayTop(0), _dayTs(0), _nearbyAt(0)
 {
 	InitializeComponent();
 	// The one message list of the app (ChatPage is kept): set for good, before any row is made.
@@ -150,6 +150,14 @@ void MessageListView::Attach()
 	List->AddHandler(UIElement::HoldingEvent, _holding, true);
 	// A quote's tap: to the quoted message, read into the window if need be
 	// (spec M §6.3), lit a moment.
+	Sup::Controls::MessageBubble::DayTapped = [weak](int64_t ts)
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		if (self != nullptr && self->DayTapped && !self->_selecting)
+		{
+			self->DayTapped(ts);
+		}
+	};
 	Sup::Controls::MessageBubble::QuoteTapped = [weak](int64_t id)
 	{
 		AppHost::Current().Messages().RevealOlder(id, [weak](MessageItem^ item)
@@ -207,6 +215,7 @@ void MessageListView::Detach()
 	List->RemoveHandler(UIElement::HoldingEvent, _holding);
 	_holding = nullptr;
 	Sup::Controls::MessageBubble::QuoteTapped = nullptr;
+	Sup::Controls::MessageBubble::DayTapped = nullptr;
 	Sup::Controls::MessageBubble::Swiped = nullptr;
 	AppHost::Current().Messages().Arrived = nullptr;
 	_entering.clear();
@@ -423,7 +432,7 @@ void MessageListView::ShowDay()
 	{
 		if (size == 0)
 		{
-			DayBand->Opacity = 0;
+			SetBand(false);
 		}
 		return;  // not made yet (a scroll under way): the band as it is
 	}
@@ -464,11 +473,12 @@ void MessageListView::ShowDay()
 		{
 			auto item = dynamic_cast<MessageItem^>(items->GetAt(i));
 			day = item != nullptr ? item->Day() : nullptr;
+			_dayTs = day != nullptr ? item->Row().ts : 0;
 		}
 	}
 	if (day == nullptr)
 	{
-		DayBand->Opacity = 0;
+		SetBand(false);
 		return;
 	}
 	if (top < 0)
@@ -500,7 +510,52 @@ void MessageListView::ShowDay()
 		at += next->ActualHeight;
 	}
 	DayShift->Y = push;
-	DayBand->Opacity = 1;
+	SetBand(true);
+}
+
+void MessageListView::SetBand(bool shown)
+{
+	// Tapped only while it shows: hidden, the top row under it takes the finger.
+	DayBand->Opacity = shown ? 1 : 0;
+	DayBand->IsHitTestVisible = shown;
+	if (!shown)
+	{
+		_dayTs = 0;
+	}
+}
+
+void MessageListView::OnDayBandTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+{
+	(void) sender;
+	e->Handled = true;
+	if (_dayTs != 0 && DayTapped && !_selecting)
+	{
+		DayTapped(_dayTs);
+	}
+}
+
+void MessageListView::RevealAtTop(MessageItem^ item)
+{
+	List->ScrollIntoView(item, ScrollIntoViewAlignment::Default);
+	WeakReference weak(this);
+	Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, ref new Windows::UI::Core::DispatchedHandler([weak, item]()
+	{
+		MessageListView^ self = weak.Resolve<MessageListView>();
+		if (self == nullptr || self->_scroller == nullptr)
+		{
+			return;
+		}
+		auto row = dynamic_cast<FrameworkElement^>(self->List->ContainerFromItem(item));
+		if (row == nullptr)
+		{
+			return;
+		}
+		// The row's screen top (both flips: its own origin is its screen top); a
+		// larger offset moves the rows down the screen, so off by just that.
+		const double rowTop = row->TransformToVisual(self)->TransformPoint(Point(0, 0)).Y;
+		const double offset = (std::max)(0.0, (std::min)(self->_scroller->ScrollableHeight, self->_scroller->VerticalOffset - rowTop));
+		self->_scroller->ChangeView(nullptr, offset, nullptr, true);
+	}));
 }
 
 void MessageListView::ScrollToBottom()

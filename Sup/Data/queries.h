@@ -57,6 +57,12 @@ bool readMessages(sqlite3 *db, const std::string &jid, int64_t beforeTs, int64_t
 bool readMessagesDownTo(sqlite3 *db, const std::string &jid, int64_t targetId, int64_t beforeTs, int64_t beforeId,
                         int maxCount, MessagesResult *out, bool *within, std::string *error);
 
+// The local days of a chat that have shown messages, oldest first (the day
+// picker of the chat's day title): days begin at utcOffsetMs's midnights, as
+// the feed's titles do (Data/bubblelayout dayStarts). None for no such chat.
+bool readMessageDays(sqlite3 *db, const std::string &jid, int64_t utcOffsetMs, std::vector<MessageDay> *out,
+                     std::string *error);
+
 // Messages of a chat written after sinceSeq, hidden ones too (the window drops
 // them), oldest first (Sup's changed()); and its calls written since.
 bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,

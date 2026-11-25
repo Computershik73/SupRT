@@ -73,6 +73,9 @@ namespace Sup
 			// message read far back vanished from under the reader.
 			void SetAtBottom(bool on);
 			void RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done);
+			// The messages the window holds (its calls not counted): what RevealOlder
+			// need not read (the day picker's reach, Data/daypicker pickerReach).
+			int WindowMessages() const;
 
 			// MessageItem^, newest first.
 			Windows::Foundation::Collections::IObservableVector<Platform::Object^>^ Items() { return _items; }

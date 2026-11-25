@@ -498,6 +498,40 @@ bool readMessagesDownTo(sqlite3 *db, const std::string &jid, int64_t targetId, i
     }
 }
 
+bool readMessageDays(sqlite3 *db, const std::string &jid, int64_t utcOffsetMs, std::vector<MessageDay> *out,
+                     std::string *error)
+{
+    try
+    {
+        std::vector<MessageDay> days;
+        MessagesResult r;
+        if (chatOf(db, jid, &r))
+        {
+            // SQLite's min(): the bare id is the row's of that min. A tie in ts is
+            // broken by the inner order (the feed's: ts, then id).
+            Stmt s(db, "SELECT d, min(ts), id, count(*) FROM (SELECT (ts + ?2) / 86400000 AS d, ts, id FROM messages"
+                       " WHERE chat = ?1 AND (flags & 1) = 0 AND ts + ?2 >= 0 ORDER BY ts, id) GROUP BY d ORDER BY d");
+            s.bind(1, r.chatId);
+            s.bind(2, utcOffsetMs);
+            while (s.step())
+            {
+                MessageDay d;
+                d.day = s.i64(0);
+                d.firstId = s.i64(2);
+                d.count = static_cast<int>(s.i64(3));
+                days.push_back(d);
+            }
+        }
+        out->swap(days);
+        return true;
+    }
+    catch (const Failure &f)
+    {
+        *error = f.what;
+        return false;
+    }
+}
+
 bool readChangedMessages(sqlite3 *db, const std::string &jid, int64_t sinceSeq, MessagesResult *out,
                          std::string *error)
 {

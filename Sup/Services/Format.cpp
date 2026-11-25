@@ -72,6 +72,9 @@ void Format::Prepare()
 	_dayOfWeek = ref new DateTimeFormatter(L"dayofweek.full", languages);
 	_dayMonth = ref new DateTimeFormatter(L"day month.full", languages);
 	_dayMonthYear = ref new DateTimeFormatter(L"day month.full year", languages);
+	// Alone, so the name is the nominative ("ноябрь", not "ноября"); the year is
+	// put after it here, not by the formatter, which adds "г." in Russian.
+	_month = ref new DateTimeFormatter(L"month.full", languages);
 	auto decimal = ref new Windows::Globalization::NumberFormatting::DecimalFormatter(languages, L"ZZ");
 	decimal->FractionDigits = 1;
 	decimal->IsGrouped = false;
@@ -113,6 +116,16 @@ String^ Format::DayTitle(int64_t tsMs)
 	case DayTitleStyle::Date: return _localizer.Lower(_dayMonth->Format(when));
 	default: return _localizer.Lower(_dayMonthYear->Format(when));
 	}
+}
+
+String^ Format::MonthTitle(int64_t day)
+{
+	Prepare();
+	// Noon UTC of the local day is that day in any zone within 12 hours.
+	DateTime when;
+	when.UniversalTime = (day * 86400000LL + 43200000LL) * 10000 + kUnixEpochTicks;
+	const int year = sup::data::localDate(day * 86400000LL, 0).year;
+	return _localizer.Lower(_month->Format(when)) + L" " + year.ToString();
 }
 
 String^ Format::BubbleTime(int64_t tsMs)

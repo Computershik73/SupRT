@@ -104,6 +104,7 @@
     <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Data\noisemath.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\selfwindow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\daypicker.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callpalette.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
@@ -220,6 +221,7 @@
     <ClInclude Include="Views\MediaTabView.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Views\MediaStrip.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\DayPicker.xaml.h"><Filter>Views</Filter></ClInclude>
     <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
@@ -256,6 +258,7 @@
     <Page Include="Views\MediaTabView.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
     <Page Include="Views\MediaStrip.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\DayPicker.xaml"><Filter>Views</Filter></Page>
     <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
     <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
@@ -469,6 +472,7 @@
     <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared\qr</Filter></ClCompile>
     <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\selfwindow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\daypicker.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callpalette.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\rows.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\preview.cpp"><Filter>Data</Filter></ClCompile>
@@ -551,6 +555,7 @@
     <ClCompile Include="Views\MediaTabView.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Views\MediaStrip.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\DayPicker.xaml.cpp"><Filter>Views</Filter></ClCompile>
     <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\typing.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\tileid.cpp"><Filter>Data</Filter></ClCompile>

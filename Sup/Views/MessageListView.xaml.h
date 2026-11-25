@@ -38,6 +38,9 @@
 // - "Down" jumps to the bottom and the list slides up into place, 300 ms:
 //   ChangeView's own animation went through rows whose heights the panel only
 //   guesses, and they shifted about all the way down (the phone, 2026-11-14).
+// - A day's title - the band or one over a day's first message - tapped is
+//   the page's day picker (DayTapped); a day picked comes to the top with
+//   its title (RevealAtTop: ScrollIntoView has no "bottom" for a flipped list).
 // - Every row is made, but only those within a few screens of what is shown
 //   hold their pictures decoded (TellNearby -> MessageBubble::SetNearby).
 // UI thread only; heard from Loaded to Unloaded.
@@ -87,6 +90,12 @@ namespace Sup
 			std::function<void()> DownChanged;
 			// "typing..." under the newest message; nullptr: nobody.
 			void SetTyping(Platform::String^ text);
+			// A day's title was tapped - the band over the top or one over its
+			// first message: a message's time of that day (ms), for the day picker.
+			std::function<void(int64_t tsMs)> DayTapped;
+			// The item at the top of the screen, its day's title in sight (the day
+			// picker): Reveal's scroll, then the row's top set to the list's.
+			void RevealAtTop(ViewModels::MessageItem^ item);
 
 		private:
 			void Attach();
@@ -102,6 +111,8 @@ namespace Sup
 			void ShowLoading();
 			void OnArrived(ViewModels::MessageItem^ item);
 			void ShowDay();
+			void SetBand(bool shown);
+			void OnDayBandTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void LoadOlderIfNear();
 			// Tells each row whether it is within a few screens of what is shown
 			// (MessageBubble::SetNearby); unless forced, only after half a screen's scroll.
@@ -114,6 +125,7 @@ namespace Sup
 			Windows::Foundation::EventRegistrationToken _panelToken;
 			bool _headGrew;     // a message came at the head while the list was away from it
 			int _dayTop;        // the row the day's band last stood for: where ShowDay looks from
+			int64_t _dayTs;     // a message's time of the band's day; 0: no band
 			double _nearbyAt;   // the offset TellNearby last worked at
 			Controls::HoldGesture^ _hold;
 			Windows::UI::Xaml::Input::HoldingEventHandler^ _holding;

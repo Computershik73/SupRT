@@ -47,6 +47,10 @@
 // it found; Back ends it, and so does the keyboard going while the field is
 // empty (its own Back took the keyboard only, and a second one was needed). A found message, a quote's tap and ShowMessage bring the message into
 // the list in one read (MessageModel::RevealOlder) and light it.
+// A day's title tapped opens the day picker (Views/DayPicker, the user's,
+// 2026-11-23): the chat's days read on the Reader's thread, the app bar
+// hidden while it shows, Back closes it; a day picked is read in the same way
+// and its first message put at the top, under its title.
 // Opening another chat on this page (a group author's) and coming back
 // reopens the first: the page is one for all chats.
 //
@@ -75,6 +79,7 @@
 #include "Views\AttachPanel.xaml.h"
 #include "Views\ChatInputPanel.xaml.h"
 #include "Views\EmojiPanel.xaml.h"
+#include "Views\DayPicker.xaml.h"
 #include "Views\MessageListView.xaml.h"
 #include "Data\reader.h"
 #include "wire\protocol.h"
@@ -131,6 +136,7 @@ namespace Sup
 			void ShowInfo();  // Pages/ChatInfoPage for this chat
 			void RevealWanted();  // the message ShowMessage asked for, once the latest are in
 			void SetSearching(bool on);
+			void ShowDays(int64_t tsMs);  // the day picker, the day of tsMs in sight
 			void OnSearchChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void Search();
 			void StepFound(int by);  // +1 older, -1 newer
@@ -169,6 +175,8 @@ namespace Sup
 			std::vector<int64_t> _found;     // what it found, newest first
 			int _foundAt;                    // the one shown
 			sup::data::JobToken _searchJob;
+			sup::data::JobToken _daysJob;    // the day picker's read
+			bool _barHidden;                 // the app bar hidden by the day picker
 			Windows::UI::Xaml::DispatcherTimer^ _searchDelay;
 			Platform::String^ _avatarUri;    // the header's picture as asked for
 			Platform::String^ _presence;     // what presence says now; nullptr none

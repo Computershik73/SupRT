@@ -58,6 +58,9 @@ namespace Sup
 			// dayTitleStyle), lower case: "today", "yesterday", "monday",
 			// "12 november", "12 november 2025".
 			Platform::String^ DayTitle(int64_t tsMs);
+			// A month of the chat's day picker, lower case, its year after it
+			// ("november 2026"): day is a local day of it (Data/chattime localDay).
+			Platform::String^ MonthTitle(int64_t day);
 
 		private:
 			Format(const Format &);
@@ -74,6 +77,7 @@ namespace Sup
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayOfWeek;     // "Monday"
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayMonth;      // "12 November"
 			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _dayMonthYear;  // "12 November 2025"
+			Windows::Globalization::DateTimeFormatting::DateTimeFormatter^ _month;         // "November", the name alone
 			char _decimalPoint;  // the language's, as DecimalFormatter writes 1.5
 		};
 	}

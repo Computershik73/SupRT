@@ -328,7 +328,7 @@
         </ListView.Footer>
     </ListView>
     <Border x:Name="DayBand" VerticalAlignment="Top" Background="{ThemeResource PhoneBackgroundBrush}"
-            IsHitTestVisible="False" Opacity="0">
+            IsHitTestVisible="False" Opacity="0" Tapped="OnDayBandTapped">
         <Border.RenderTransform>
             <TranslateTransform x:Name="DayShift"/>
         </Border.RenderTransform>

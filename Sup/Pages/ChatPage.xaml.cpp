@@ -14,6 +14,8 @@
 #include "Pages\MediaListPage.xaml.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Data\bubblelayout.h"
+#include "Data\chattime.h"
+#include "Data\daypicker.h"
 #include "Data\queries.h"
 #include "Data\utf.h"
 #include "Pages\RecipientPickerPage.xaml.h"
@@ -139,7 +141,7 @@ void ChatPage::Open(String^ jid, UIElement^ flying)
 }
 
 ChatPage::ChatPage()
-	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _readOnly(false), _keyboard(0), _keyboardRoom(0),
+	: _jid(L""), _selecting(false), _searching(false), _foundAt(0), _barHidden(false), _readOnly(false), _keyboard(0), _keyboardRoom(0),
 	  _downShown(false), _activity(false), _groupOnline(0),
 	  _modelSubscription(0), _presenceSubscription(0),
 	  _languageSubscription(0), _emojiShown(false)
@@ -194,6 +196,34 @@ ChatPage::ChatPage()
 			self->Input->SetReply(item, self->AuthorOf(item));
 			self->SetAttach(false, false);
 			self->Input->FocusText();
+		}
+	};
+	// A day's title tapped: the day picker; a day picked: to its first message.
+	Messages->DayTapped = [weak](int64_t ts)
+	{
+		if (ChatPage^ self = weak.Resolve<ChatPage>())
+		{
+			self->ShowDays(ts);
+		}
+	};
+	Days->Picked = [weak](int64_t firstId)
+	{
+		AppHost::Current().Messages().RevealOlder(firstId, [weak](MessageItem^ item)
+		{
+			ChatPage^ self = weak.Resolve<ChatPage>();
+			if (self != nullptr && item != nullptr)
+			{
+				self->Messages->RevealAtTop(item);
+			}
+		});
+	};
+	Days->Hidden = [weak]()
+	{
+		ChatPage^ self = weak.Resolve<ChatPage>();
+		if (self != nullptr && self->_barHidden)
+		{
+			self->_barHidden = false;
+			self->BottomAppBar->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		}
 	};
 	Messages->DownChanged = [weak]()
@@ -306,6 +336,8 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
+	sup::data::cancelJob(_daysJob);
+	Days->Hide();
 	_drafts[std::wstring(_jid->Data())] = std::wstring(Input->Text()->Data());
 	// Back to another chat on this same page: OnNavigatedTo opens it.
 	if (e->NavigationMode == NavigationMode::Back && e->SourcePageType.Name != ChatPage::typeid->FullName)
@@ -357,7 +389,12 @@ void ChatPage::Attach()
 		{
 			return;
 		}
-		if (self->_searching)
+		if (self->Days->IsShown())
+		{
+			args->Handled = true;  // Back closes the day picker first
+			self->Days->Hide();
+		}
+		else if (self->_searching)
 		{
 			args->Handled = true;  // Back ends the chat's search first
 			self->SetSearching(false);
@@ -1086,6 +1123,48 @@ void ChatPage::Search()
 			}
 			self->ShowFound();
 			self->ShowBar();
+		};
+	}, []() {});
+}
+
+void ChatPage::ShowDays(int64_t tsMs)
+{
+	if (Days->IsShown() || _selecting)
+	{
+		return;
+	}
+	AppHost &host = AppHost::Current();
+	sup::data::cancelJob(_daysJob);
+	_daysJob = sup::data::newJobToken();
+	const std::string jid = Utf8(_jid);
+	const int64_t offset = Services::Format::UtcOffsetMs();
+	WeakReference weak(this);
+	host.Reader().run(_daysJob, [weak, jid, offset, tsMs](sqlite3 *db) -> std::function<void()>
+	{
+		std::vector<sup::data::MessageDay> days;
+		std::string error;
+		if (!sup::data::readMessageDays(db, jid, offset, &days, &error))
+		{
+			OutputDebugStringA(("ChatPage: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, jid, days, offset, tsMs]()
+		{
+			ChatPage^ self = weak.Resolve<ChatPage>();
+			if (self == nullptr || days.empty() || Utf8(self->_jid) != jid || self->Days->IsShown())
+			{
+				return;
+			}
+			ViewModels::MessageModel &model = AppHost::Current().Messages();
+			const std::vector<bool> reach = sup::data::pickerReach(days, model.WindowMessages(),
+				ViewModels::MessageModel::kRevealMost);
+			self->Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard down
+			if (self->BottomAppBar->Visibility == Windows::UI::Xaml::Visibility::Visible)
+			{
+				self->_barHidden = true;
+				self->BottomAppBar->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			}
+			self->Days->Show(days, reach, sup::data::localDay(tsMs, offset));
 		};
 	}, []() {});
 }

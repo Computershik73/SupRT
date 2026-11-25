@@ -146,6 +146,15 @@ struct MessagesResult
     std::vector<MessageRow> rows;  // oldest first
 };
 
+// A local day of a chat with shown messages (the chat's day picker): its
+// number (Data/chattime localDay), its first message and how many it has.
+struct MessageDay
+{
+    int64_t day = 0;
+    int64_t firstId = 0;
+    int count = 0;
+};
+
 // What a chat page shows above its messages.
 struct ChatHeader
 {

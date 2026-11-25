@@ -189,6 +189,16 @@ void MessageModel::SetAtBottom(bool on)
 	_window.holdOldest(!on);
 }
 
+int MessageModel::WindowMessages() const
+{
+	int n = 0;
+	for (size_t i = 0; i < _window.rows().size(); ++i)
+	{
+		n += _window.rows()[i].call ? 0 : 1;
+	}
+	return n;
+}
+
 void MessageModel::RevealOlder(int64_t msgId, std::function<void(MessageItem^)> done)
 {
 	if (MessageItem^ item = Find(msgId))

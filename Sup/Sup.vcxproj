@@ -186,6 +186,7 @@
     <ClInclude Include="Controls\Loc.h" />
     <ClInclude Include="Data\noisemath.h" />
     <ClInclude Include="Data\selfwindow.h" />
+    <ClInclude Include="Data\daypicker.h" />
     <ClInclude Include="Data\callpalette.h" />
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
@@ -364,6 +365,9 @@
     <ClInclude Include="Views\MediaStrip.xaml.h">
       <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="Views\DayPicker.xaml.h">
+      <DependentUpon>Views\DayPicker.xaml</DependentUpon>
+    </ClInclude>
     <ClInclude Include="Data\calllog.h" />
     <ClInclude Include="Data\typing.h" />
     <ClInclude Include="Data\tileid.h" />
@@ -451,6 +455,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Views\MediaStrip.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\DayPicker.xaml">
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Pages\RecipientPickerPage.xaml">
@@ -853,6 +860,11 @@
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
+    <ClCompile Include="Data\daypicker.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
     <ClCompile Include="Data\callpalette.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
@@ -1068,6 +1080,9 @@
     </ClCompile>
     <ClCompile Include="Views\MediaStrip.xaml.cpp">
       <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\DayPicker.xaml.cpp">
+      <DependentUpon>Views\DayPicker.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Data\tileid.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
