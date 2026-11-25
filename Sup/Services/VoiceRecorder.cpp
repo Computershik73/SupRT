@@ -20,7 +20,7 @@ struct VoiceRecorder::State
 {
 	State() : began(0), starting(false), recording(false), stopPending(false), pendingSend(false) {}
 
-	MediaCapture^ capture;
+	Platform::Agile<MediaCapture^> capture;  // not agile itself: used from the thread pool's continuations
 	StorageFile^ file;
 	ULONGLONG began;      // GetTickCount64 when the capture began
 	bool starting;
@@ -38,7 +38,7 @@ namespace
 	{
 		if (s->capture != nullptr)
 		{
-			delete s->capture;  // IClosable: the microphone goes back
+			delete s->capture.Get();  // IClosable: the microphone goes back
 			s->capture = nullptr;
 		}
 	}
@@ -115,7 +115,7 @@ void VoiceRecorder::Start(std::function<void(bool started)> started)
 	}
 	s->starting = true;
 	s->stopPending = false;
-	auto capture = ref new MediaCapture();
+	Platform::Agile<MediaCapture^> capture(ref new MediaCapture());
 	s->capture = capture;
 	auto settings = ref new MediaCaptureInitializationSettings();
 	settings->StreamingCaptureMode = StreamingCaptureMode::Audio;

@@ -490,7 +490,7 @@ struct CallVideo::Camera
 {
 	std::string callId;
 	bool front;
-	MediaCapture^ capture;
+	Platform::Agile<MediaCapture^> capture;  // not agile itself: its continuations run on the thread pool
 	MediaEncodingProfile^ profile;
 	ComPtr<CaptureSink> sink;
 	bool ready;         // initialised and its streams set: the preview may start
@@ -799,7 +799,7 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 			return concurrency::task_from_result();
 		}
 		// The record stream nearest VGA, landscape (the sensor's).
-		auto controller = cam->capture->VideoDeviceController;
+		Platform::Agile<Windows::Media::Devices::VideoDeviceController^> controller(cam->capture->VideoDeviceController);
 		auto all = controller->GetAvailableMediaStreamProperties(MediaStreamType::VideoRecord);
 		VideoEncodingProperties^ best = nullptr;
 		long long bestCost = 0;
@@ -920,7 +920,7 @@ void CallVideo::ShowPreview()
 	{
 		return;
 	}
-	_preview->Source = _camera->capture;
+	_preview->Source = _camera->capture.Get();
 	_preview->FlowDirection = _camera->front ? Windows::UI::Xaml::FlowDirection::RightToLeft
 		: Windows::UI::Xaml::FlowDirection::LeftToRight;  // a selfie is shown mirrored
 	_camera->previewing = true;
@@ -950,7 +950,7 @@ void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ eleme
 	if (_preview != nullptr)
 	{
 		Windows::UI::Xaml::Controls::CaptureElement^ old = _preview;
-		if (_camera && _camera->capture != nullptr && _camera->previewing && old->Source == _camera->capture)
+		if (_camera && _camera->capture != nullptr && _camera->previewing && old->Source == _camera->capture.Get())
 		{
 			// The preview stops before its element lets go of it (StopCamera says why).
 			_camera->previewing = false;
@@ -982,7 +982,7 @@ void CallVideo::StopCamera()
 		_mediaCamera = nullptr;
 	}
 	cam->stopped = true;
-	MediaCapture^ capture = cam->capture;
+	Platform::Agile<MediaCapture^> capture = cam->capture;
 	if (capture == nullptr)
 	{
 		return;  // still opening: its steps see stopped and drop it
@@ -997,7 +997,7 @@ void CallVideo::StopCamera()
 		std::function<void(HRESULT)> release = [cam, preview, closed](HRESULT hr)
 		{
 			(void) hr;
-			if (preview != nullptr && preview->Source == cam->capture)
+			if (preview != nullptr && preview->Source == cam->capture.Get())
 			{
 				preview->Source = nullptr;  // only now: an element let go while previewing makes the stop fail
 			}
