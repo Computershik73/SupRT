@@ -72,7 +72,9 @@ the address book's rows under a person's info (`Services/BookFooter`), `Pages/Cr
 stickers tab's "+" - the core's `sup_image_png_to_webp`), a photo or a video as our
 status (SendMedia to `status@broadcast`), the place to send picked on the phone's map
 (`Pages/LocationPage`, a pin at the centre of OpenStreetMap's tiles laid out by the page -
-`Data/tilemath`; the phone's `MapControl` was black without a Store token). Not yet: invitations and an info page for
+`Data/tilemath`; the phone's `MapControl` was black without a Store token; the tiles come by the
+core's `sup_http_get` through `Services/TileLoader` and `Data/tilequeue`, since the phone's Schannel
+offers ECDHE-RSA only with CBC and OSM's servers take neither that nor anything else it has). Not yet: invitations and an info page for
 people without WhatsApp, rich text in the viewer's caption. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4: the calls tab of the Metro main page
