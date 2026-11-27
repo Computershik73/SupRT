@@ -40,7 +40,8 @@
 //   guesses, and they shifted about all the way down (the phone, 2026-11-14).
 // - A day's title - the band or one over a day's first message - tapped is
 //   the page's day picker (DayTapped); a day picked comes to the top with
-//   its title (RevealAtTop: ScrollIntoView has no "bottom" for a flipped list).
+//   its title (RevealAtTop: ScrollIntoView has no "bottom" for a flipped list),
+//   and the band is shown again once the jump is laid out.
 // - Every row is made, but only those within a few screens of what is shown
 //   hold their pictures decoded (TellNearby -> MessageBubble::SetNearby).
 // UI thread only; heard from Loaded to Unloaded.

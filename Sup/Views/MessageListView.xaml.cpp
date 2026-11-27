@@ -555,6 +555,15 @@ void MessageListView::RevealAtTop(MessageItem^ item)
 		const double rowTop = row->TransformToVisual(self)->TransformPoint(Point(0, 0)).Y;
 		const double offset = (std::max)(0.0, (std::min)(self->_scroller->ScrollableHeight, self->_scroller->VerticalOffset - rowTop));
 		self->_scroller->ChangeView(nullptr, offset, nullptr, true);
+		// The band once the jump is laid out: from ViewChanged alone it kept the
+		// day it showed before (the phone, 2026-11-27).
+		self->Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, ref new Windows::UI::Core::DispatchedHandler([weak]()
+		{
+			if (MessageListView^ again = weak.Resolve<MessageListView>())
+			{
+				again->ShowDay();
+			}
+		}));
 	}));
 }
 

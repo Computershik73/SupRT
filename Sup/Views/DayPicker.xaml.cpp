@@ -22,6 +22,14 @@ namespace
 	const double kMonthHeight = 54.2;
 	const double kMonthFont = 25.333;
 	const double kDayFont = 42.667;
+	// The words' place in a tile is the same for any size (Start's and Settings'
+	// jump lists, 1080p / 2.4, 2026-11-27): 26 px from the left, the baseline
+	// 27 px over the bottom. Margins in proportion to the size put a day's
+	// number 40 px in.
+	const double kInset = 9.6;
+	const double kMonthBottom = 3.5;
+	const double kDayBottom = 0.5;
+	const double kRollUp = 0.3;      // s, an open month's days rolling up
 	const int kAcross = 4;
 	const double kStagger = 0.03;    // s between the months coming in
 	const double kFadeOut = 0.15;
@@ -35,7 +43,7 @@ DayPicker::DayPicker()
 	Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 }
 
-Button^ DayPicker::Tile(String^ text, bool on, double fontSize)
+Button^ DayPicker::Tile(String^ text, bool on, double fontSize, double bottom)
 {
 	auto words = ref new TextBlock();
 	words->Text = text;
@@ -44,8 +52,7 @@ Button^ DayPicker::Tile(String^ text, bool on, double fontSize)
 	words->TextWrapping = TextWrapping::NoWrap;
 	words->TextTrimming = TextTrimming::CharacterEllipsis;
 	words->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Bottom;
-	// The baseline as far from the tile's bottom as from its left edge, as the phone's.
-	words->Margin = Thickness(fontSize * 0.38, 0, fontSize * 0.38, fontSize * 0.14);
+	words->Margin = Thickness(kInset, 0, kInset, bottom);
 	words->Style = safe_cast<Windows::UI::Xaml::Style^>(Resources->Lookup(on ? L"DayPickerOnTextStyle" : L"DayPickerOffTextStyle"));
 	auto face = ref new Border();
 	face->Style = safe_cast<Windows::UI::Xaml::Style^>(Resources->Lookup(on ? L"DayPickerOnStyle" : L"DayPickerOffStyle"));
@@ -65,7 +72,7 @@ Button^ DayPicker::Tile(String^ text, bool on, double fontSize)
 Button^ DayPicker::MakeMonth(size_t m)
 {
 	const sup::data::PickerMonth &month = _months[m];
-	Button^ tile = Tile(AppHost::Current().Format().MonthTitle(_days[month.first].day), m == _sightMonth, kMonthFont);
+	Button^ tile = Tile(AppHost::Current().Format().MonthTitle(_days[month.first].day), m == _sightMonth, kMonthFont, kMonthBottom);
 	tile->Height = kMonthHeight;
 	tile->Margin = Thickness(0, 0, 0, kGap);
 	WeakReference weak(this);
@@ -104,7 +111,7 @@ FrameworkElement^ DayPicker::MakeDays(size_t m)
 		const size_t at = month.first + i;
 		const int64_t day = _days[at].day;
 		const int number = sup::data::pickerDate(day).day;
-		Button^ tile = Tile(number.ToString(), day == _inSight, kDayFont);
+		Button^ tile = Tile(number.ToString(), day == _inSight, kDayFont, kDayBottom);
 		tile->Height = _side;
 		tile->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Top;
 		Grid::SetColumn(tile, static_cast<int>(2 * (i % kAcross)));
@@ -227,49 +234,85 @@ void DayPicker::Toggle(size_t m)
 	{
 		return;
 	}
-	// The open one rolls up and only then goes out (the months follow it up);
-	// another opens at the same time, unrolling under its month.
+	// Another opens at once, unrolling under its month, while the open one
+	// rolls up with the rows under it following (RollUp).
 	const bool again = _open == static_cast<int>(m);
-	if (FrameworkElement^ old = _openDays)
-	{
-		_openDays = nullptr;
-		_open = -1;
-		WeakReference weak(this);
-		Sup::Controls::Motion::Roll(old, false, [weak, old]()
-		{
-			if (DayPicker^ self = weak.Resolve<DayPicker>())
-			{
-				unsigned int at = 0;
-				if (self->Rows->Children->IndexOf(old, &at))
-				{
-					self->Rows->Children->RemoveAt(at);
-				}
-			}
-		});
-	}
-	if (again || _side <= 0)
-	{
-		return;
-	}
+	FrameworkElement^ old = _openDays;
+	_openDays = nullptr;
+	_open = -1;
+	unsigned int oldAt = 0;
+	const bool closing = old != nullptr && Rows->Children->IndexOf(old, &oldAt);
+	const double oldHeight = closing ? old->ActualHeight : 0;
 	unsigned int at = 0;
-	if (!Rows->Children->IndexOf(_monthTiles[m], &at))
+	if (!again && _side > 0 && Rows->Children->IndexOf(_monthTiles[m], &at))
+	{
+		FrameworkElement^ days = MakeDays(m);
+		Rows->Children->InsertAt(at + 1, days);
+		_openDays = days;
+		_open = static_cast<int>(m);
+		Rows->UpdateLayout();  // laid out at its size before it rolls (Motion::Roll)
+		Sup::Controls::Motion::Roll(days, true, []() {});
+		// A month opened near the bottom: its days brought into sight, where
+		// they will stand once the one above has rolled up.
+		const double lift = closing && oldAt < at ? oldHeight : 0;
+		const double bottom = days->TransformToVisual(Rows)->TransformPoint(Point(0, 0)).Y + days->ActualHeight - lift;
+		const double monthTop = _monthTiles[m]->TransformToVisual(Rows)->TransformPoint(Point(0, 0)).Y - lift;
+		const double end = Scroller->VerticalOffset + Scroller->ViewportHeight;
+		if (bottom > end)
+		{
+			Scroller->ChangeView(nullptr, (std::min)(monthTop, bottom - Scroller->ViewportHeight), nullptr, false);
+		}
+	}
+	if (closing)
+	{
+		RollUp(old);  // after the new days are in: they follow it up too when below
+	}
+}
+
+void DayPicker::RollUp(FrameworkElement^ days)
+{
+	// Not Motion::Roll's way out (the call log's): there the rows under it stand
+	// still while its clip speeds up and then jump up at once - here it lagged
+	// and just vanished (the user, 2026-11-27). The clip rolls up as it opens,
+	// slowing down, and the rows under it ride up with its bottom edge on their
+	// RenderTransforms (the height is never animated: Motion::Roll says why).
+	unsigned int at = 0;
+	if (!Rows->Children->IndexOf(days, &at))
 	{
 		return;
 	}
-	FrameworkElement^ days = MakeDays(m);
-	Rows->Children->InsertAt(at + 1, days);
-	_openDays = days;
-	_open = static_cast<int>(m);
-	Rows->UpdateLayout();  // laid out at its size before it rolls (Motion::Roll)
-	Sup::Controls::Motion::Roll(days, true, []() {});
-	// A month opened near the bottom: its days brought into sight.
-	const double bottom = days->TransformToVisual(Rows)->TransformPoint(Point(0, 0)).Y + days->ActualHeight;
-	const double monthTop = _monthTiles[m]->TransformToVisual(Rows)->TransformPoint(Point(0, 0)).Y;
-	const double end = Scroller->VerticalOffset + Scroller->ViewportHeight;
-	if (bottom > end)
+	const double height = days->ActualHeight;
+	auto scale = ref new Windows::UI::Xaml::Media::ScaleTransform();
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, 0, static_cast<float>(days->ActualWidth), static_cast<float>(height));
+	clip->Transform = scale;
+	days->Clip = clip;
+	// The end values before Begin (a write at a board's end does not show on the
+	// phone): rolled up, and the rows at rest where they stand once it is out.
+	scale->ScaleY = 0;
+	auto board = ref new Storyboard();
+	Sup::Controls::Motion::AddSlide(board, scale, L"ScaleY", 1, 0, 0, kRollUp);
+	for (unsigned int i = at + 1; i < Rows->Children->Size; ++i)
 	{
-		Scroller->ChangeView(nullptr, (std::min)(monthTop, bottom - Scroller->ViewportHeight), nullptr, false);
+		auto shift = ref new Windows::UI::Xaml::Media::TranslateTransform();
+		Rows->Children->GetAt(i)->RenderTransform = shift;
+		Sup::Controls::Motion::AddSlide(board, shift, L"Y", 0, -height, 0, kRollUp);
 	}
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak, days](Object^ sender, Object^)
+	{
+		// Out of the rows and the shifts back to 0 in one go: the same picture.
+		if (DayPicker^ self = weak.Resolve<DayPicker>())
+		{
+			unsigned int at = 0;
+			if (self->Rows->Children->IndexOf(days, &at))
+			{
+				self->Rows->Children->RemoveAt(at);
+			}
+		}
+		safe_cast<Storyboard^>(sender)->Stop();
+	});
+	board->Begin();
 }
 
 void DayPicker::OnShadeTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)

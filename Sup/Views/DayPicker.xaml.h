@@ -12,8 +12,10 @@
 //
 // Motion: the months come in as a readerboard (Motion::AddBoardIn, from the
 // top of what shows), a month's days unroll from under it as the call log's
-// group does (Motion::Roll: the rows below move at once, the clip rolls), and
-// the picker fades out as it goes. Tiles are made in code: a month's days
+// group does (Motion::Roll: the rows below move at once, the clip rolls) and
+// roll up with the rows under them riding up along (RollUp: Roll's way out
+// lagged and vanished here), and the picker fades out as it goes. A month's
+// and a day's words stand at the same place from the tile's corner (Start's). Tiles are made in code: a month's days
 // only when it opens, and a few dozen months at most stay cheap.
 //
 // The page shows it over everything and gives it Back. UI thread only.
@@ -54,8 +56,9 @@ namespace Sup
 			void OnRowsSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			Windows::UI::Xaml::Controls::Button^ MakeMonth(size_t m);
 			Windows::UI::Xaml::FrameworkElement^ MakeDays(size_t m);
-			Windows::UI::Xaml::Controls::Button^ Tile(Platform::String^ text, bool on, double fontSize);
+			Windows::UI::Xaml::Controls::Button^ Tile(Platform::String^ text, bool on, double fontSize, double bottom);
 			void Toggle(size_t m);
+			void RollUp(Windows::UI::Xaml::FrameworkElement^ days);
 			void BoardIn(double offset);  // offset: the scroll it opens at
 
 			std::vector<sup::data::MessageDay> _days;
