@@ -21,6 +21,7 @@
 #include "Platform\Proximity.h"
 #include "Services\CallAudio.h"
 #include "Services\LiveTile.h"
+#include "sup_core.h"
 
 using Sup::Services::CallAudio;
 
@@ -301,6 +302,118 @@ namespace
 		return lines;
 	}
 
+	std::string Ms(ULONGLONG start)
+	{
+		return std::to_string(GetTickCount64() - start) + " ms";
+	}
+
+	std::string Failure(Platform::Exception^ e, ULONGLONG start)
+	{
+		char hr[16];
+		sprintf_s(hr, "0x%08X", static_cast<unsigned>(e->HResult));
+		std::string text = e->Message != nullptr ? sup::data::utf8(e->Message->Data(), e->Message->Length()) : std::string();
+		for (size_t i = 0; i < text.size(); ++i)
+		{
+			if (text[i] == '\r' || text[i] == '\n')
+			{
+				text[i] = ' ';
+			}
+		}
+		return std::string(hr) + " " + text + ", " + Ms(start);
+	}
+
+	// Cancels an asynchronous step still running after 15 s: a probe that hangs says so.
+	Windows::System::Threading::ThreadPoolTimer^ Limit(Windows::Foundation::IAsyncInfo^ op)
+	{
+		Windows::Foundation::TimeSpan limit;
+		limit.Duration = 15 * 10000000LL;
+		return Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
+			[op](Windows::System::Threading::ThreadPoolTimer^) { op->Cancel(); }), limit);
+	}
+
+	// One GET by the system's HTTP (Windows.Web.Http, as LocationPage asks for
+	// its tiles): its status and size, or its HRESULT and message.
+	std::string HttpProbe(const char *name, const wchar_t *url)
+	{
+		const ULONGLONG start = GetTickCount64();
+		try
+		{
+			auto http = ref new Windows::Web::Http::HttpClient();
+			http->DefaultRequestHeaders->UserAgent->ParseAdd(L"Sup-WindowsPhone/0.1");
+			auto op = http->GetAsync(ref new Windows::Foundation::Uri(ref new Platform::String(url)));
+			auto timer = Limit(op);
+			Windows::Web::Http::HttpResponseMessage^ r = create_task(op).get();
+			Windows::Storage::Streams::IBuffer^ body = create_task(r->Content->ReadAsBufferAsync()).get();
+			timer->Cancel();
+			return Line(name, r->IsSuccessStatusCode, "status " + std::to_string(static_cast<int>(r->StatusCode)) + ", " +
+				std::to_string(body->Length) + " bytes, " + Ms(start));
+		}
+		catch (Platform::Exception^ e)
+		{
+			return Line(name, false, Failure(e, start));
+		}
+	}
+
+	// A WinRT socket to host:443 - plain TCP, or TLS 1.2 - without the HTTP stack.
+	std::string SocketProbe(const char *name, const wchar_t *host, Windows::Networking::Sockets::SocketProtectionLevel level)
+	{
+		const ULONGLONG start = GetTickCount64();
+		try
+		{
+			auto socket = ref new Windows::Networking::Sockets::StreamSocket();
+			auto op = socket->ConnectAsync(ref new HostName(ref new Platform::String(host)), L"443", level);
+			auto timer = Limit(op);
+			create_task(op).get();
+			timer->Cancel();
+			delete socket;  // closed
+			return Line(name, true, "connected, " + Ms(start));
+		}
+		catch (Platform::Exception^ e)
+		{
+			return Line(name, false, Failure(e, start));
+		}
+	}
+
+	// The same tile by the core's own client (sup_http_get), the way that went through.
+	std::string CoreHttpProbe(const char *name, const char *url, std::wstring caFile, std::wstring out)
+	{
+		const ULONGLONG start = GetTickCount64();
+		const int r = sup_http_get(url, "Sup-WindowsPhone/0.1", caFile.c_str(), out.c_str());
+		DeleteFileW(out.c_str());
+		return Line(name, r == SUP_OK, "code " + std::to_string(r) + ", " + Ms(start));
+	}
+
+	// Which of the ways out works, side by side: the system's HTTP over TLS and
+	// without it, to OSM and elsewhere; a WinRT socket to the tile server, plain
+	// and with TLS; the core's client. All at once, 15 s at most each.
+	std::string CheckHttp()
+	{
+		using Windows::Networking::Sockets::SocketProtectionLevel;
+		const std::wstring caFile = std::wstring(Windows::ApplicationModel::Package::Current->InstalledLocation->Path->Data()) + L"\\cacert.pem";
+		const std::wstring out = std::wstring(Windows::Storage::ApplicationData::Current->TemporaryFolder->Path->Data()) + L"\\http-probe.bin";
+		std::vector<task<std::string> > probes;
+		probes.push_back(create_task([]() { return HttpProbe("http-tile", L"https://tile.openstreetmap.org/0/0/0.png"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-nominatim", L"https://nominatim.openstreetmap.org/status"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-other", L"https://www.example.com/"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-plain", L"http://example.com/"); }));
+		probes.push_back(create_task([]() { return SocketProbe("tcp-tile", L"tile.openstreetmap.org", SocketProtectionLevel::PlainSocket); }));
+		probes.push_back(create_task([]() { return SocketProbe("tls-tile", L"tile.openstreetmap.org", SocketProtectionLevel::Tls12); }));
+		probes.push_back(create_task([caFile, out]() { return CoreHttpProbe("core-tile", "https://tile.openstreetmap.org/0/0/0.png", caFile, out); }));
+		std::string lines;
+		for (size_t i = 0; i < probes.size(); ++i)
+		{
+			try
+			{
+				lines += probes[i].get();
+			}
+			catch (...)
+			{
+				lines += Line("http", false, "probe " + std::to_string(i) + " threw");
+			}
+		}
+		return lines;
+	}
+
 	std::string Guarded(const char *name, std::string (*check)())
 	{
 		try
@@ -341,6 +454,7 @@ void Sup::Services::RunAppSelfTest(std::function<void(const std::string &report)
 			Guarded("proximity", &CheckProximity) +
 			audio +
 			Guarded("telnet", &CheckTelnet) +
+			Guarded("http", &CheckHttp) +
 			CallAudio::RecentLog() +
 			LiveTile::Report();
 	}).then([done](task<std::string> checks)

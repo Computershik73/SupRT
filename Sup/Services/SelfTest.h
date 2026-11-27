@@ -19,6 +19,11 @@
 //   telnet        plain Winsock connects to :23 on 127.0.0.1 and each of the
 //                 phone's IPv4 addresses: which of them the sandbox lets
 //                 through to CMD Injector (background setup §9.2)
+//   http-*, tcp-tile, tls-tile, core-tile  which way out works (the map's
+//                 tiles stayed empty on the phone): the system's HTTP
+//                 (Windows.Web.Http) to OSM's tiles and Nominatim over TLS, to
+//                 another host over TLS and over plain HTTP; a WinRT socket to
+//                 the tile server, plain and TLS 1.2; the core's sup_http_get
 //   tile          the live tile: TileState frames seen, the last one and how
 //                 putting it on the tile went (Services/LiveTile)
 //   call-log      what CallAudio logged since the app started: the phone has
