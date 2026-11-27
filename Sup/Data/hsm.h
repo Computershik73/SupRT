@@ -17,8 +17,8 @@
 //   ancestors up to their common ancestor with the target, whichever state
 //   took the event (statig's rule; UML's would leave everything under that
 //   state - Root routing a call's phase left Live and entered it again). A
-//   transition to the state that took the event leaves and enters it again (a
-//   state timer restarts so). No nested initial transitions: the target is
+//   transition to the state that took the event, or to the current one,
+//   leaves and enters it again (a state timer restarts so). No nested initial transitions: the target is
 //   the state the machine will be in, a composite one too;
 // - run to completion: an event dispatched while one is handled (from an
 //   action, from a subscriber called by one) is queued, never nested;
@@ -221,9 +221,9 @@ private:
     {
         const std::vector<State> up = chainOf(target);
         State lca = 0;
-        if (source == target)
+        if (source == target || _state == target)
         {
-            lca = parentOf(source);  // to itself: left and entered again
+            lca = parentOf(target);  // to itself: left and entered again
         }
         else
         {

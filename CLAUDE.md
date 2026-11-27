@@ -183,6 +183,17 @@ The chat's day picker (2026-11-23, modern Metro spec §6.3; built, waits for the
 title tapped shows the chat's months as the phone's jump list, a month opens into its days in place
 (`Views/DayPicker`, `Data/daypicker`, `readMessageDays`); a day picked is read in as a quote is and
 put at the top (`MessageListView::RevealAtTop`). The lock screen's badge as large as the system's.
+State machines (2026-11-27, spec [docs/superpowers/specs/2026-11-27-state-machine-design.md](docs/superpowers/specs/2026-11-27-state-machine-design.md);
+built and host-tested, waits for the phone): one engine for the app, `Sup/Data/hsm.h` - QHsm's
+states as functions, UML's entry/exit, gen_statem's defer and state timers (`after`), statig's
+"leave only up to the common ancestor of the current state and the target"; timers on the UI
+thread by `Services/UiScheduler`. The calls are on it: `Data/callflow` (CallService's taps, a
+hang-up before the id, the screen and the speaker), `Data/cameraflow` (CallVideo's camera: a stop
+or a switch deferred while a step is in flight, IDR restarts held 2 s), `Data/screenflow`
+(CallScreenPage's ringing / video controls / ended / leaving); each is pure with ports, tested in
+`tst_hsm`, `tst_callflow`, `tst_cameraflow`, `tst_screenflow`, and logs "hsm call: / camera: /
+screen:" transitions into `call-log`. What follows from a snapshot alone stays a pure function
+(`Data/callview`), not a state. The rest of the app moves onto it later.
 
 ## Build
 

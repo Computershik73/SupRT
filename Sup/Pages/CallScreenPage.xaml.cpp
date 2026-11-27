@@ -19,6 +19,8 @@
 #include "Pages\ChatPage.xaml.h"
 #include "Pages\MainPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Services\CallAudio.h"
+#include "Services\UiScheduler.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -155,15 +157,62 @@ namespace
 		bool ok;
 		uint32_t rgb[4];
 	};
+
+	// ScreenFlow's ports: the page's, through a weak reference (the page owns the machine).
+	struct ScreenPortsImpl : sup::data::ScreenPorts
+	{
+		WeakReference page;
+		explicit ScreenPortsImpl(CallScreenPage^ p) : page(p) {}
+		virtual void ring(bool on) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->Ring(on);
+			}
+		}
+		virtual void showBars(bool show) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->ShowControls(show);
+			}
+		}
+		virtual void endLook(bool ended) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->EndLook(ended);
+			}
+		}
+		virtual void leave() override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->Leave();
+			}
+		}
+		virtual void backUnder() override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->BackUnder();
+			}
+		}
+	};
 }
 
 CallScreenPage::CallScreenPage()
-	: _callSub(0), _profileSub(0), _attached(false), _ended(false), _ringing(false), _speaker(false), _muted(false),
-	  _overVideo(false), _videoMode(false), _arrived(false), _leaving(false), _barsShown(true), _dragging(false),
+	: _callSub(0), _profileSub(0), _attached(false), _speaker(false), _muted(false),
+	  _overVideo(false), _arrived(false),
 	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false), _selfStick(sup::data::selfStart()), _selfGlideStart(0),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
+	_ports = std::make_shared<ScreenPortsImpl>(this);
+	_flow = std::make_shared<sup::data::ScreenFlow>(*_ports);
+	_flow->setScheduler(UiScheduler());
+	_flow->setTrace([](const std::string &line) { CallAudio::Note("hsm screen: " + line); });
+	_flow->start();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	memset(_photoPalette, 0, sizeof(_photoPalette));
 	_row = VoiceTiles;
@@ -185,16 +234,6 @@ CallScreenPage::CallScreenPage()
 	Automation::AutomationProperties::SetName(EndMini, loc.Get(L"CallScreenButtonEndCall"));
 
 	WeakReference weak(this);
-	_barsTimer = ref new DispatcherTimer();
-	_barsTimer->Interval = Seconds(3);
-	_barsTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
-		if (self != nullptr && !self->_dragging)
-		{
-			self->ShowControls(false);
-		}
-	});
 	_tick = ref new DispatcherTimer();
 	_tick->Interval = Seconds(1);
 	_tick->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
@@ -209,16 +248,6 @@ CallScreenPage::CallScreenPage()
 	_vibe->Tick += ref new EventHandler<Object^>([](Object^, Object^)
 	{
 		VibrationDevice::GetDefault()->Vibrate(Seconds(1));
-	});
-	_leaveTimer = ref new DispatcherTimer();
-	_leaveTimer->Interval = Seconds(2);
-	_leaveTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
-		{
-			self->_leaveTimer->Stop();
-			self->Leave();
-		}
 	});
 
 	// A voice tile is its width / 1.76 high, on any screen (the user's screenshot).
@@ -265,8 +294,7 @@ CallScreenPage::CallScreenPage()
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
 			self->StopSelf();
-			self->_dragging = true;
-			self->KeepBars();
+			self->_flow->drag(true);  // the controls stay while it is held
 		}
 	});
 	SelfHost->ManipulationDelta += ref new Input::ManipulationDeltaEventHandler([weak](Object^, Input::ManipulationDeltaRoutedEventArgs^ e)
@@ -288,13 +316,12 @@ CallScreenPage::CallScreenPage()
 			// speed, and stops at the side nearest where that would carry it -
 			// the throw decides, not only the place it was let go at (a snap
 			// from there felt sharp: the user, 2026-11-18).
-			self->_dragging = false;
+			self->_flow->drag(false);  // and another 3 s once let go
 			const double vx = e->Velocities.Linear.X, vy = e->Velocities.Linear.Y;
 			const double aimX = self->SelfMove->X + vx * kSelfThrowMs;
 			const double aimY = self->SelfMove->Y + vy * kSelfThrowMs;
 			self->_selfStick = sup::data::selfStick(aimX, aimY, self->SelfRoomNow(), kSelfMagnet);
 			self->PlaceSelf(true, aimX, aimY, vx, vy);
-			self->KeepBars();
 		}
 	});
 
@@ -323,17 +350,8 @@ CallScreenPage::CallScreenPage()
 		{
 			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
 			{
-				args->Handled = true;  // a ringing call keeps the page
-				if (page->_ended)
-				{
-					page->_leaveTimer->Stop();
-					page->Leave();
-				}
-				else if (!page->_ringing && page->Frame != nullptr && page->Frame->CanGoBack)
-				{
-					// 2.18: the call goes on, the page under comes back, a banner leads here again (InAppBanner).
-					Sup::App::GoBackQuietly();
-				}
+				args->Handled = true;  // ScreenFlow decides (a ringing call keeps the page)
+				page->_flow->back();
 			}
 		});
 	});
@@ -392,8 +410,6 @@ void CallScreenPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	host.Client().UnsubscribeProfile(_profileSub);
 	sup::data::cancelJob(_job);
 	_tick->Stop();
-	_leaveTimer->Stop();
-	_barsTimer->Stop();
 	Ring(false);
 	if (_picker != nullptr)
 	{
@@ -413,16 +429,6 @@ void CallScreenPage::Update()
 		LoadPeer(s->jid);
 	}
 	const sup::data::CallView v = sup::data::callView(*s, Format::NowMs());
-	if (v.screen != sup::data::CallScreen::Ended && _ended)
-	{
-		// A new call while this page still showed the last one's end.
-		_ended = false;
-		_leaveTimer->Stop();
-		_row->Opacity = 1;
-		_row->IsHitTestVisible = true;
-		EndTile->IsEnabled = true;
-		EndMini->IsEnabled = true;
-	}
 	Localizer &loc = AppHost::Current().Localizer();
 	StateBlock->Text = v.labelKey.empty() ? Utf16(v.duration) : loc.GetLower(Utf16(v.labelKey));
 	const bool idKnown = !s->callId.empty();
@@ -434,8 +440,7 @@ void CallScreenPage::Update()
 	_muted = s->muted;
 	_speaker = AppHost::Current().Calls().Speaker();
 	ApplyTint(v.tint);
-	UpdateVideo(*s, v);
-	Ring(v.ringtone);
+	const bool video = UpdateVideo(*s, v);
 	if (s->phase == sup::wire::CallPhase::Active)
 	{
 		if (!_tick->IsEnabled)
@@ -447,9 +452,13 @@ void CallScreenPage::Update()
 	{
 		_tick->Stop();
 	}
-	if (v.screen == sup::data::CallScreen::Ended && !_ended)
+	_flow->sync(v.screen, video);
+}
+
+void CallScreenPage::EndLook(bool ended)
+{
+	if (ended)
 	{
-		_ended = true;
 		if (_picker != nullptr)
 		{
 			_picker->Hide();
@@ -457,13 +466,26 @@ void CallScreenPage::Update()
 		// The tiles stay, quiet, for the two seconds before going back.
 		_row->Opacity = 0.5;
 		_row->IsHitTestVisible = false;
-		ShowControls(true);
 		EndTone->Play();
-		_leaveTimer->Start();
+		return;
+	}
+	// A new call while this page still showed the last one's end.
+	_row->Opacity = 1;
+	_row->IsHitTestVisible = true;
+	EndTile->IsEnabled = true;
+	EndMini->IsEnabled = true;
+}
+
+void CallScreenPage::BackUnder()
+{
+	if (Frame != nullptr && Frame->CanGoBack)
+	{
+		// 2.18: the call goes on, the page under comes back, a banner leads here again (InAppBanner).
+		Sup::App::GoBackQuietly();
 	}
 }
 
-void CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data::CallView &v)
+bool CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data::CallView &v)
 {
 	using Windows::UI::Xaml::Visibility;
 	CallService &calls = AppHost::Current().Calls();
@@ -549,8 +571,7 @@ void CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data:
 	SetTile(CameraMini, false);
 	SetTile(MuteMini, _muted);
 	SetTile(VideoMini, s.sendingVideo);
-
-	SetVideoMode(showRemote);
+	return showRemote;
 }
 
 void CallScreenPage::ShowRow(UIElement^ row)
@@ -641,7 +662,7 @@ void CallScreenPage::LoadPalette(String^ uri)
 			return;  // no picture to read: the palette stays emerald
 		}
 		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
-		if (self == nullptr || !p.ok || self->_peer != jid || self->_ended)
+		if (self == nullptr || !p.ok || self->_peer != jid || self->_flow->ended())
 		{
 			return;
 		}
@@ -654,26 +675,12 @@ void CallScreenPage::LoadPalette(String^ uri)
 	}, task_continuation_context::use_current());
 }
 
-void CallScreenPage::SetVideoMode(bool on)
-{
-	if (on == _videoMode)
-	{
-		return;
-	}
-	_videoMode = on;
-	ShowControls(true);  // in video: shown, and they go after 3 s; out of it: always shown
-}
-
 void CallScreenPage::ShowControls(bool show)
 {
-	if (!_videoMode)
+	// When they go is ScreenFlow's (Bars, NoBars); here only how.
+	const bool shown = Controls->IsHitTestVisible;
+	if (show != shown)
 	{
-		show = true;
-	}
-	_barsTimer->Stop();
-	if (show != _barsShown)
-	{
-		_barsShown = show;
 		Controls->IsHitTestVisible = show;
 		const double down = show ? 0 : Controls->ActualHeight + kMargin;
 		const double from = ControlsMove->Y;
@@ -687,26 +694,19 @@ void CallScreenPage::ShowControls(bool show)
 		Fade(board, ScrimBottom, show ? 1 : 0, ms);
 		board->Begin();
 	}
-	if (show && _videoMode)
-	{
-		_barsTimer->Start();
-	}
 	PlaceSelf(true, SelfMove->X, SelfMove->Y);
 }
 
 void CallScreenPage::KeepBars()
 {
-	if (_videoMode)
-	{
-		ShowControls(true);  // a tap on a tile or the window: they stay another 3 s
-	}
+	_flow->keep();  // a tap on a tile: in video they stay another 3 s
 }
 
 void CallScreenPage::OnStageTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	ShowControls(!_barsShown);
+	_flow->tap();
 }
 
 sup::data::SelfRoom CallScreenPage::SelfRoomNow()
@@ -715,8 +715,9 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 	// and the call's time while they show, below the video's line while the
 	// bars do; with the bars gone over the peer's video, the whole page.
 	double top = Content->Margin.Top + kMargin;
+	const bool barsShown = _flow->barsShown();
 	FrameworkElement^ head = HeadPanel->Visibility == Windows::UI::Xaml::Visibility::Visible ? static_cast<FrameworkElement^>(HeadPanel)
-		: _barsShown ? static_cast<FrameworkElement^>(VideoHead) : nullptr;
+		: barsShown ? static_cast<FrameworkElement^>(VideoHead) : nullptr;
 	if (head != nullptr && head->ActualHeight > 0)
 	{
 		top = head->TransformToVisual(Call)->TransformPoint(Point(0, 0)).Y + head->ActualHeight + kSelfGap;
@@ -724,7 +725,7 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 	// The controls sit at the content's foot (its last row): their top, and
 	// the note's over them, from the layout - not from their moving transform.
 	double controlsTop = -1;
-	if (_barsShown)
+	if (barsShown)
 	{
 		controlsTop = Call->ActualHeight - Content->Margin.Bottom - Controls->ActualHeight;
 		if (CameraOffNote->Visibility == Windows::UI::Xaml::Visibility::Visible)
@@ -738,7 +739,7 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 
 void CallScreenPage::PlaceSelf(bool animate, double aimX, double aimY, double vx, double vy)
 {
-	if (_dragging || Call->ActualWidth <= 0)
+	if (_flow->dragging() || Call->ActualWidth <= 0)
 	{
 		return;
 	}
@@ -832,11 +833,7 @@ void CallScreenPage::LoadPeer(const std::string &jid)
 
 void CallScreenPage::Ring(bool on)
 {
-	if (on == _ringing)
-	{
-		return;
-	}
-	_ringing = on;
+	// On by ScreenFlow's Ringing, once; off when it is left and as the page goes.
 	if (on)
 	{
 		Ringer->Play();
@@ -911,10 +908,9 @@ void CallScreenPage::Leave()
 		return;
 	}
 	// The call slides down out of the screen and the page under comes back up
-	// and light, then the frame goes back to it - to the eye no step.
-	if (!_leaving)
+	// and light, then the frame goes back to it - to the eye no step. Once:
+	// ScreenFlow's Leaving is entered once.
 	{
-		_leaving = true;
 		double h = Root->ActualHeight;
 		if (h <= 0)
 		{
@@ -994,7 +990,7 @@ void CallScreenPage::OnTextReply(Object^ sender, RoutedEventArgs^ e)
 	_picker->ItemsPicked += ref new TypedEventHandler<ListPickerFlyout^, ItemsPickedEventArgs^>([weak](ListPickerFlyout^ picker, ItemsPickedEventArgs^)
 	{
 		CallScreenPage^ self = weak.Resolve<CallScreenPage>();
-		if (self == nullptr || self->_ended)
+		if (self == nullptr || self->_flow->ended())
 		{
 			return;
 		}

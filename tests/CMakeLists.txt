@@ -69,7 +69,7 @@ target_include_directories(tst_apppipe PRIVATE ${SUP_ROOT}/Sup ${SUP_ROOT}/SupDa
 # like wire_cxx11. Only the library: googletest's own macros are not C++11.
 set(SUP_DATA ${SUP_ROOT}/Sup/Data)
 add_library(app_data STATIC
-  ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/messagewindow.cpp ${SUP_DATA}/bubblelayout.cpp ${SUP_DATA}/emoji.cpp ${SUP_DATA}/mediagroup.cpp ${SUP_DATA}/mediabutton.cpp ${SUP_DATA}/richtext.cpp ${SUP_DATA}/utf.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/mainstatus.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/callpalette.cpp ${SUP_DATA}/selfwindow.cpp ${SUP_DATA}/daypicker.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/phonematch.cpp ${SUP_DATA}/vcard.cpp ${SUP_DATA}/tilemath.cpp ${SUP_DATA}/plurals.cpp ${SUP_DATA}/tones.cpp ${SUP_DATA}/resample.cpp ${SUP_DATA}/callview.cpp ${SUP_DATA}/callflow.cpp ${SUP_DATA}/cameraflow.cpp ${SUP_DATA}/calllog.cpp ${SUP_DATA}/typing.cpp ${SUP_DATA}/tileid.cpp ${SUP_DATA}/annexb.cpp ${SUP_DATA}/viewerclose.cpp
+  ${SUP_DATA}/chatlistmerge.cpp ${SUP_DATA}/messagewindow.cpp ${SUP_DATA}/bubblelayout.cpp ${SUP_DATA}/emoji.cpp ${SUP_DATA}/mediagroup.cpp ${SUP_DATA}/mediabutton.cpp ${SUP_DATA}/richtext.cpp ${SUP_DATA}/utf.cpp ${SUP_DATA}/chattime.cpp ${SUP_DATA}/mainstatus.cpp ${SUP_DATA}/languages.cpp ${SUP_DATA}/noisemath.cpp ${SUP_DATA}/callpalette.cpp ${SUP_DATA}/selfwindow.cpp ${SUP_DATA}/daypicker.cpp ${SUP_DATA}/phoneformat.cpp ${SUP_DATA}/phonematch.cpp ${SUP_DATA}/vcard.cpp ${SUP_DATA}/tilemath.cpp ${SUP_DATA}/plurals.cpp ${SUP_DATA}/tones.cpp ${SUP_DATA}/resample.cpp ${SUP_DATA}/callview.cpp ${SUP_DATA}/callflow.cpp ${SUP_DATA}/cameraflow.cpp ${SUP_DATA}/screenflow.cpp ${SUP_DATA}/calllog.cpp ${SUP_DATA}/typing.cpp ${SUP_DATA}/tileid.cpp ${SUP_DATA}/annexb.cpp ${SUP_DATA}/viewerclose.cpp
   ${SUP_DATA}/preview.cpp ${SUP_DATA}/qr.cpp ${SUP_DATA}/reloadgate.cpp ${SUP_DATA}/queries.cpp ${SUP_DATA}/reader.cpp ${SUP_DATA}/rows.cpp ${SUP_DATA}/setupflow.cpp ${SUP_DATA}/cmdconsole.cpp ${SUP_DATA}/supdscript.cpp
   ${SUP_ROOT}/Shared/qr/qrcodegen.c
   ${SUP_WIRE})
@@ -89,6 +89,7 @@ app_test(tst_chat tst_chat.cpp)
 app_test(tst_hsm tst_hsm.cpp)
 app_test(tst_callflow tst_callflow.cpp)
 app_test(tst_cameraflow tst_cameraflow.cpp)
+app_test(tst_screenflow tst_screenflow.cpp)
 app_test(tst_console tst_console.cpp)
 app_test(tst_switchlink tst_switchlink.cpp)
 

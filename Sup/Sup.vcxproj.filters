@@ -108,6 +108,7 @@
     <ClInclude Include="Data\callpalette.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\screenflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\cameraflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\hsm.h"><Filter>Data</Filter></ClInclude>
@@ -487,6 +488,7 @@
     <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callview.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\screenflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\cameraflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\resample.cpp"><Filter>Data</Filter></ClCompile>

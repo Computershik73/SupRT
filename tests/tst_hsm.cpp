@@ -50,6 +50,7 @@ struct M : sup::hsm::Machine<M, Ev>
         case sup::hsm::Exit: me.log.push_back("A-"); return me.handled();
         case Up: return me.tran(&A);
         case Go: return me.tran(&B1);
+        case Ping: return me.tran(&A1);  // from the parent, to the current one
         default: return me.super(0);
         }
     }
@@ -176,10 +177,20 @@ TEST(Hsm, UnhandledIsIgnored)
 {
     M m;
     m.start();
+    m.dispatch(Ev(Go));
     m.log.clear();
-    m.dispatch(Ev(Ping));
+    m.dispatch(Ev(Ping));  // B1 has no Ping, nor has B
     EXPECT_TRUE(m.log.empty());
-    EXPECT_EQ(&M::A1, m.state());
+    EXPECT_EQ(&M::B1, m.state());
+}
+
+TEST(Hsm, ToTheCurrentStateFromAParentEntersItAgain)
+{
+    M m;
+    m.start();
+    m.log.clear();
+    m.dispatch(Ev(Ping));  // A's tran to A1, while in A1
+    EXPECT_EQ("A1- A1+", Joined(m.log));
 }
 
 TEST(Hsm, DeferredComeBackInOrderAfterAChange)
