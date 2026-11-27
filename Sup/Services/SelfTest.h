@@ -26,7 +26,9 @@
 //                 the tile server, plain and TLS 1.2; the core's sup_http_get;
 //                 the OSM tile servers whose TLS 8.1's Schannel can speak
 //                 (osmde, osmhot, carto) and the suites the phone offers
-//                 (http-suites, howsmyssl's JSON)
+//                 (http-suites, howsmyssl's JSON); core-tile2/3 the core's
+//                 client again on its kept connection, tcp-tile-v6/v4 OSM's
+//                 addresses one by one (where sup_http_get's 13 s go)
 //   tile          the live tile: TileState frames seen, the last one and how
 //                 putting it on the tile went (Services/LiveTile)
 //   call-log      what CallAudio logged since the app started: the phone has

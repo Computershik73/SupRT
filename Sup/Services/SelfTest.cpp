@@ -421,7 +421,20 @@ namespace
 		probes.push_back(create_task([]() { return HttpProbe("http-suites", L"https://www.howsmyssl.com/a/check", true); }));
 		probes.push_back(create_task([]() { return SocketProbe("tcp-tile", L"tile.openstreetmap.org", SocketProtectionLevel::PlainSocket); }));
 		probes.push_back(create_task([]() { return SocketProbe("tls-tile", L"tile.openstreetmap.org", SocketProtectionLevel::Tls12); }));
-		probes.push_back(create_task([caFile, out]() { return CoreHttpProbe("core-tile", "https://tile.openstreetmap.org/0/0/0.png", caFile, out); }));
+		// Three in a row on one thread: baileys keeps the connection, so a slow
+		// first and quick others is the setup (connect, TLS, cacert.pem), all
+		// slow is each request. On the PC: 0.4 s, then 0.07 s each.
+		probes.push_back(create_task([caFile, out]()
+		{
+			return CoreHttpProbe("core-tile", "https://tile.openstreetmap.org/0/0/0.png", caFile, out) +
+				CoreHttpProbe("core-tile2", "https://tile.openstreetmap.org/1/0/0.png", caFile, out) +
+				CoreHttpProbe("core-tile3", "https://tile.openstreetmap.org/1/1/0.png", caFile, out);
+		}));
+		// baileys tries the addresses in getaddrinfo's order (IPv6 among them)
+		// and a pending connect waits out the whole deadline without trying the
+		// next: is OSM's IPv6 reachable here?
+		probes.push_back(create_task([]() { return SocketProbe("tcp-tile-v6", L"2a04:4e42::347", SocketProtectionLevel::PlainSocket); }));
+		probes.push_back(create_task([]() { return SocketProbe("tcp-tile-v4", L"151.101.1.91", SocketProtectionLevel::PlainSocket); }));
 		std::string lines;
 		for (size_t i = 0; i < probes.size(); ++i)
 		{
