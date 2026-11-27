@@ -13,10 +13,13 @@
 // UML/SCXML statecharts and Erlang's gen_statem:
 // - entry and exit actions (signals Entry, Exit), run in the order of a
 //   transition through the least common ancestor;
-// - local transitions: into one's own descendant the source is not left, to
-//   one's own ancestor the target is not left; to oneself it is left and
-//   entered again (a state timer restarts so). No nested initial transitions:
-//   the target is the state the machine will be in, a composite one too;
+// - a transition leaves only what it must: the current state and its
+//   ancestors up to their common ancestor with the target, whichever state
+//   took the event (statig's rule; UML's would leave everything under that
+//   state - Root routing a call's phase left Live and entered it again). A
+//   transition to the state that took the event leaves and enters it again (a
+//   state timer restarts so). No nested initial transitions: the target is
+//   the state the machine will be in, a composite one too;
 // - run to completion: an event dispatched while one is handled (from an
 //   action, from a subscriber called by one) is queued, never nested;
 // - defer: the event waits and comes back, in its order, at the next change
@@ -224,7 +227,7 @@ private:
         }
         else
         {
-            for (State s = source; s != 0 && lca == 0; s = parentOf(s))
+            for (State s = _state; s != 0 && lca == 0; s = parentOf(s))
                 for (size_t i = 0; i < up.size(); ++i)
                     if (up[i] == s)
                         lca = s;

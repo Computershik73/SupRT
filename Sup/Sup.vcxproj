@@ -190,6 +190,8 @@
     <ClInclude Include="Data\callpalette.h" />
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
+    <ClInclude Include="Data\callflow.h" />
+    <ClInclude Include="Data\hsm.h" />
     <ClInclude Include="Data\resample.h" />
     <ClInclude Include="Data\tones.h" />
     <ClInclude Include="Data\plurals.h" />
@@ -901,6 +903,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\reader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\callflow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

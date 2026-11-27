@@ -17,8 +17,7 @@ using namespace Windows::System::Display;
 namespace wire = sup::wire;
 
 CallService::CallService(ControlClient &client, InProcCoreLink &link)
-	: _client(client), _link(link), _audio(link), _video(link), _speakerAuto(false), _has(false), _acting(false), _hangupWanted(false),
-	  _displayOn(false), _speakerOn(false), _proximityOn(false), _next(0)
+	: _client(client), _link(link), _audio(link), _video(link), _flow(*this), _next(0)
 {
 }
 
@@ -28,80 +27,36 @@ void CallService::Start()
 	_media.video = &_video;
 	_link.SetMediaSink(&_media);
 	_video.SetChanged([this]() { Notify(); });
-	_client.SubscribeCall([this](const wire::CallState &s) { OnState(s); });
+	_flow.setTrace([](const std::string &line) { CallAudio::Note("hsm call: " + line); });
+	_flow.start();
+	_client.SubscribeCall([this](const wire::CallState &s)
+	{
+		_flow.core(s);
+		Changed();
+	});
 }
 
 void CallService::Place(const std::string &jid, bool video)
 {
-	if (Live())
-	{
-		return;
-	}
-	_state = wire::CallState();
-	_state.jid = jid;
-	_state.video = video;
-	_state.sendingVideo = video;
-	_state.phase = wire::CallPhase::Calling;
-	_has = true;
-	_acting = false;
-	_hangupWanted = false;
-	Apply();
-	Notify();
-	if (_showScreen)
-	{
-		_showScreen();
-	}
-	_client.StartCall(jid, video, [this, jid](const wire::Reply &r)
-	{
-		if (r.ok() || !_has || !_state.callId.empty() || _state.jid != jid)
-		{
-			return;
-		}
-		_state.phase = wire::CallPhase::Ended;  // the core refused it: no call to wait for
-		_state.reason = "start_failed";
-		Apply();
-		Notify();
-	});
-}
-
-void CallService::OnState(const wire::CallState &s)
-{
-	// The call hung up before its id came: ended in the core now; the screen
-	// already says so.
-	if (_hangupWanted && !s.incoming)
-	{
-		_hangupWanted = false;
-		if (s.phase != wire::CallPhase::Ended)
-		{
-			_client.EndCall(s.callId);
-		}
-		return;
-	}
-	// A call that is not ours while ours is live (the core keeps one): ignored.
-	if (Live() && !_state.callId.empty() && s.callId != _state.callId)
-	{
-		return;
-	}
-	_state = s;
-	_has = true;
-	_acting = false;
-	Apply();
-	Notify();
-	if (s.incoming && s.phase == wire::CallPhase::Ringing && _showScreen)
-	{
-		_showScreen();
-	}
+	_flow.place(jid, video);
+	Changed();
 }
 
 void CallService::Apply()
 {
-	const sup::data::CallView v = sup::data::callView(_state, Format::NowMs());
-	if ((v.audio || v.ringback) && !_state.callId.empty())
+	// What follows from the snapshot alone: the sound, our camera, the peer's video.
+	const wire::CallState *s = _flow.current();
+	if (s == nullptr)
+	{
+		return;
+	}
+	const sup::data::CallView v = sup::data::callView(*s, Format::NowMs());
+	if ((v.audio || v.ringback) && !s->callId.empty())
 	{
 		if (!_audio.Running())
 		{
-			_audio.Start(_state.callId);
-			_audio.SetMuted(_state.muted);
+			_audio.Start(s->callId);
+			_audio.SetMuted(s->muted);
 		}
 		_audio.SetRingback(v.ringback);
 	}
@@ -109,16 +64,16 @@ void CallService::Apply()
 	{
 		_audio.Stop();
 	}
-	// Video: our camera while we send (the preview from dialling on), the
-	// peer's pictures while the call lives; the speaker once it connects.
-	const bool live = _state.phase != wire::CallPhase::Ended && !_state.callId.empty();
-	if (live && _state.sendingVideo)
+	// Our camera while we send (the preview from dialling on), the peer's
+	// pictures while the call lives.
+	const bool live = s->phase != wire::CallPhase::Ended && !s->callId.empty();
+	if (live && s->sendingVideo)
 	{
 		const bool started = _video.CameraStarted();
-		_video.StartCamera(_state.callId, _video.Front());
+		_video.StartCamera(s->callId, _video.Front());
 		if (!started)
 		{
-			_client.SetCallOrientation(_state.callId, _video.CameraTurns());
+			_client.SetCallOrientation(s->callId, _video.CameraTurns());
 		}
 	}
 	else
@@ -127,169 +82,160 @@ void CallService::Apply()
 	}
 	if (live)
 	{
-		_video.StartRemote(_state.callId);
+		_video.StartRemote(s->callId);
 	}
 	else
 	{
 		_video.StopRemote();
 	}
-	const bool hasVideo = _state.video || _state.sendingVideo || _state.peerVideo;
-	if (hasVideo && !_speakerAuto && (_state.phase == wire::CallPhase::Connecting || _state.phase == wire::CallPhase::Active))
-	{
-		_speakerAuto = true;
-		if (_audio.SetSpeaker(true))
-		{
-			_speakerOn = true;
-		}
-	}
-	// The screen off at the ear for as long as the call screen is up - dialling
-	// and ringing too, as the phone's dialer - unless on the speaker.
-	const bool atEar = _state.phase != wire::CallPhase::Ended && !_speakerOn;
-	if (atEar != _proximityOn)
-	{
-		_proximityOn = atEar;
-		Sup::Native::SetProximityScreenOff(atEar);
-	}
-	if (_state.phase == wire::CallPhase::Ended)
-	{
-		_speakerOn = false;
-		_speakerAuto = false;
-	}
-	const bool keepOn = _state.phase != wire::CallPhase::Ended;
-	if (keepOn != _displayOn)
-	{
-		try
-		{
-			if (_display == nullptr)
-			{
-				_display = ref new DisplayRequest();
-			}
-			if (keepOn)
-			{
-				_display->RequestActive();
-			}
-			else
-			{
-				_display->RequestRelease();
-			}
-			_displayOn = keepOn;
-		}
-		catch (Exception^)
-		{
-			OutputDebugStringW(L"CallService: the display request failed\n");
-		}
-	}
 }
 
 void CallService::Answer()
 {
-	if (!Live() || _acting || _state.callId.empty())
-	{
-		return;
-	}
-	_acting = true;
-	_client.AcceptCall(_state.callId);
-	if (_state.video)
-	{
-		_client.SetCallVideo(_state.callId, true);
-	}
-	Notify();
+	_flow.answer();
+	Changed();
 }
 
 void CallService::Decline()
 {
-	if (!Live() || _acting || _state.callId.empty())
-	{
-		return;
-	}
-	_acting = true;
-	_client.RejectCall(_state.callId);
-	Notify();
+	_flow.decline();
+	Changed();
 }
 
 void CallService::Hangup()
 {
-	if (!Live() || _acting)
-	{
-		return;
-	}
-	if (_state.callId.empty())
-	{
-		// Dialled, no id yet: it ends here now and in the core when the id comes.
-		_hangupWanted = true;
-		_state.phase = wire::CallPhase::Ended;
-		_state.reason = "hangup";
-		Apply();
-		Notify();
-		return;
-	}
-	_acting = true;
-	_client.EndCall(_state.callId);
-	Notify();
+	_flow.hangup();
+	Changed();
 }
 
 void CallService::SetMuted(bool muted)
 {
-	if (!Live() || _state.callId.empty())
-	{
-		return;
-	}
-	_client.SetCallMuted(_state.callId, muted);
-	_audio.SetMuted(muted);
+	_flow.setMuted(muted);
 }
 
 bool CallService::SetSpeaker(bool on)
 {
-	if (!_audio.SetSpeaker(on))
-	{
-		return false;
-	}
-	_speakerOn = on;
-	Apply();  // the screen-off at the ear follows the speaker
-	return true;
+	_flow.setSpeaker(on);
+	return _flow.speaker() == on;
 }
 
 void CallService::SetVideo(bool on)
 {
-	if (!Live() || _state.callId.empty())
-	{
-		return;
-	}
-	_client.SetCallVideo(_state.callId, on);
+	_flow.setVideo(on);
 }
 
 void CallService::AnswerUpgrade(bool accept)
 {
-	if (!Live() || _state.callId.empty() || !_state.upgradeRequested)
-	{
-		return;
-	}
-	_client.AnswerVideoUpgrade(_state.callId, accept);
-	if (accept)
-	{
-		_client.SetCallVideo(_state.callId, true);
-	}
+	_flow.answerUpgrade(accept);
 }
 
 void CallService::SwitchCamera()
 {
-	if (!Live() || _state.callId.empty() || !_state.sendingVideo)
-	{
-		return;
-	}
-	_video.StartCamera(_state.callId, !_video.Front());
-	_client.SetCallOrientation(_state.callId, _video.CameraTurns());
-	Notify();
+	_flow.switchCamera();
+	Changed();
 }
 
 void CallService::ReplyWithText(const std::string &text)
 {
-	if (!Live())
+	_flow.replyWithText(text);
+	Changed();
+}
+
+// ---- CallFlow's ports
+
+void CallService::startCall(const std::string &jid, bool video)
+{
+	_client.StartCall(jid, video, [this, jid](const wire::Reply &r)
 	{
-		return;
+		if (!r.ok())
+		{
+			_flow.placeFailed(jid);  // the core refused it: no call to wait for
+			Changed();
+		}
+	});
+}
+
+void CallService::acceptCall(const std::string &callId)
+{
+	_client.AcceptCall(callId);
+}
+
+void CallService::rejectCall(const std::string &callId)
+{
+	_client.RejectCall(callId);
+}
+
+void CallService::endCall(const std::string &callId)
+{
+	_client.EndCall(callId);
+}
+
+void CallService::setMuted(const std::string &callId, bool muted)
+{
+	_client.SetCallMuted(callId, muted);
+	_audio.SetMuted(muted);
+}
+
+void CallService::setVideo(const std::string &callId, bool on)
+{
+	_client.SetCallVideo(callId, on);
+}
+
+void CallService::answerUpgrade(const std::string &callId, bool accept)
+{
+	_client.AnswerVideoUpgrade(callId, accept);
+}
+
+void CallService::switchCamera(const std::string &callId)
+{
+	_video.StartCamera(callId, !_video.Front());
+	_client.SetCallOrientation(callId, _video.CameraTurns());
+}
+
+void CallService::sendText(const std::string &jid, const std::string &text)
+{
+	_client.SendText(jid, text, 0);
+}
+
+bool CallService::setSpeaker(bool on)
+{
+	return _audio.SetSpeaker(on);
+}
+
+void CallService::keepScreen(bool on)
+{
+	try
+	{
+		if (_display == nullptr)
+		{
+			_display = ref new DisplayRequest();
+		}
+		if (on)
+		{
+			_display->RequestActive();
+		}
+		else
+		{
+			_display->RequestRelease();
+		}
 	}
-	_client.SendText(_state.jid, text, 0);
-	Decline();
+	catch (Exception^)
+	{
+		OutputDebugStringW(L"CallService: the display request failed\n");
+	}
+}
+
+void CallService::screenOffAtEar(bool on)
+{
+	Sup::Native::SetProximityScreenOff(on);
+}
+
+void CallService::showScreen()
+{
+	if (_showScreen)
+	{
+		_showScreen();
+	}
 }
 
 int CallService::Subscribe(std::function<void()> fn)

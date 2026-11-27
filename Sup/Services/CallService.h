@@ -12,18 +12,17 @@
 // outlives the page's navigation, and its audio must not stop when the page is
 // left. The page (CallScreenPage) shows what Current() says and calls back here.
 //
-// Rules. One call at a time (the core's too). A call being dialled has no id
-// until the core's first CallState: Place shows it at once as Calling with the
-// peer's jid, and a hang-up before the id arrives ends it as soon as it does.
-// One tap, one command: Answer, Decline and Hangup are ignored until the next
-// CallState (_acting). An Ended state stays until the next call, so the page
-// can show "ended" for its last two seconds.
+// What the call does over time is Data/callflow's state machine (CallFlow:
+// its rules and its states, host-tested); this class is its ports - the core's
+// commands, the screen kept on and off at the ear, the speaker - and derives
+// sound and video from the call's snapshot (Apply). The flags it had
+// (_acting, _hangupWanted, _speakerAuto...) are the machine's states now
+// (spec 2026-11-27-state-machine-design.md). Every transition is a "hsm call:"
+// line in CallAudio's log (the self-test's call-log).
 //
 // Video (spec §4.4). A video call answered is answered with our camera on
 // (the core marks sending only on SetCallVideo); the peer's request to turn
-// a voice call into video, accepted, turns our camera on too, as 2.18 did. A
-// call that has video goes to the speaker once, when it connects (2.16's
-// rule: video on the speaker), and the speaker takes the screen-off away.
+// a voice call into video, accepted, turns our camera on too, as 2.18 did.
 //
 // UI thread only, every member.
 //
@@ -35,6 +34,7 @@
 #include <utility>
 #include <vector>
 
+#include "Data\callflow.h"
 #include "Services\CallAudio.h"
 #include "Services\CallVideo.h"
 #include "Services\ControlClient.h"
@@ -44,7 +44,7 @@ namespace Sup
 {
 	namespace Services
 	{
-		class CallService
+		class CallService : private sup::data::CallPorts
 		{
 		public:
 			CallService(ControlClient &client, InProcCoreLink &link);
@@ -56,9 +56,9 @@ namespace Sup
 			// The call screen again, left by Back while the call runs (the banner's tap).
 			void ShowScreen() { if (_showScreen) { _showScreen(); } }
 
-			const sup::wire::CallState *Current() const { return _has ? &_state : nullptr; }
-			bool Live() const { return _has && _state.phase != sup::wire::CallPhase::Ended; }
-			std::string PeerJid() const { return _has ? _state.jid : std::string(); }
+			const sup::wire::CallState *Current() const { return _flow.current(); }
+			bool Live() const { return _flow.live(); }
+			std::string PeerJid() const { return _flow.current() ? _flow.current()->jid : std::string(); }
 
 			// A call to jid; ignored while a call is live.
 			void Place(const std::string &jid, bool video = false);
@@ -66,8 +66,9 @@ namespace Sup
 			void Decline();
 			void Hangup();
 			void SetMuted(bool muted);
+			// false: the phone refused (the speaker stays as it was).
 			bool SetSpeaker(bool on);
-			bool Speaker() const { return _speakerOn; }
+			bool Speaker() const { return _flow.speaker(); }
 			// Our camera on / off (in a voice call: asks the peer to make it video).
 			void SetVideo(bool on);
 			// The peer's request to make it video (CallState::upgradeRequested).
@@ -85,9 +86,24 @@ namespace Sup
 			CallService(const CallService &);
 			CallService &operator=(const CallService &);
 
-			void OnState(const sup::wire::CallState &s);
 			void Apply();
 			void Notify();
+			void Changed() { Apply(); Notify(); }
+
+			// sup::data::CallPorts: what CallFlow does.
+			virtual void startCall(const std::string &jid, bool video) override;
+			virtual void acceptCall(const std::string &callId) override;
+			virtual void rejectCall(const std::string &callId) override;
+			virtual void endCall(const std::string &callId) override;
+			virtual void setMuted(const std::string &callId, bool muted) override;
+			virtual void setVideo(const std::string &callId, bool on) override;
+			virtual void answerUpgrade(const std::string &callId, bool accept) override;
+			virtual void switchCamera(const std::string &callId) override;
+			virtual void sendText(const std::string &jid, const std::string &text) override;
+			virtual bool setSpeaker(bool on) override;
+			virtual void keepScreen(bool on) override;
+			virtual void screenOffAtEar(bool on) override;
+			virtual void showScreen() override;
 
 			// The core's media thread: audio to CallAudio, video to CallVideo.
 			struct Media : public InProcCoreLink::MediaSink
@@ -107,16 +123,9 @@ namespace Sup
 			CallAudio _audio;
 			Services::CallVideo _video;
 			Media _media;
-			bool _speakerAuto;  // the speaker was turned on for this call's video
 			std::function<void()> _showScreen;
-			bool _has;
-			sup::wire::CallState _state;
-			bool _acting;
-			bool _hangupWanted;  // Hangup came before the dialled call's id
+			sup::data::CallFlow _flow;
 			Windows::System::Display::DisplayRequest^ _display;
-			bool _displayOn;
-			bool _speakerOn;
-			bool _proximityOn;  // asked of the phone (whatever it answered)
 			int _next;
 			std::vector<std::pair<int, std::function<void()> > > _subscribers;
 		};
