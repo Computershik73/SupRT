@@ -86,6 +86,7 @@ endfunction()
 
 app_test(tst_data tst_data.cpp)
 app_test(tst_chat tst_chat.cpp)
+app_test(tst_hsm tst_hsm.cpp)
 app_test(tst_console tst_console.cpp)
 app_test(tst_switchlink tst_switchlink.cpp)
 
