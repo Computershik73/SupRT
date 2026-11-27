@@ -352,6 +352,10 @@ namespace
 		{
 			return Line(name, false, Failure(e, start));
 		}
+		catch (const task_canceled &)
+		{
+			return Line(name, false, "no answer in 15 s");
+		}
 	}
 
 	// A WinRT socket to host:443 - plain TCP, or TLS 1.2 - without the HTTP stack.
@@ -371,6 +375,10 @@ namespace
 		catch (Platform::Exception^ e)
 		{
 			return Line(name, false, Failure(e, start));
+		}
+		catch (const task_canceled &)
+		{
+			return Line(name, false, "no answer in 15 s");
 		}
 	}
 
