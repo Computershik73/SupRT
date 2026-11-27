@@ -15,12 +15,13 @@
 // map token of the Store's, took seconds to come up, and the app broke with
 // RPC_E_WRONG_THREAD after the page was left (Lumia 930, W10M). Tiles are
 // Images on a Canvas, dropped when they leave the screen; their pictures come
-// from Services/TileLoader (the core's HTTPS client and a cache of files: the
-// phone's own HTTPS cannot talk to OSM), which every layout tells the tiles
+// from Services/TileLoader (HOT's style from OpenStreetMap France, by the
+// core's HTTPS client, a cache of files), which every layout tells the tiles
 // still without one, nearest the centre first. A drag moves the centre; a pinch or a double tap changes the
 // zoom by whole levels (the tiles of the new level come as they load - no
-// stretching of the old ones meanwhile). "(c) OpenStreetMap contributors"
-// stands on the map, as its licence asks.
+// stretching of the old ones meanwhile). "(c) OpenStreetMap contributors",
+// a link to osm.org/copyright, and "HOT, OpenStreetMap France" stand in the
+// map's corner, as the licence and OSM France's terms ask.
 //
 // Whether the pin is on the phone's position is read from the centre each
 // time it changes (within about 5 m), not remembered. No fix (location off,

@@ -79,9 +79,12 @@
                     <Ellipse Fill="#FF1E88E5" Margin="3.2"/>
                 </Grid>
             </Canvas>
-            <Border Background="#B0FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="4.8,0"
-                    IsHitTestVisible="False">
-                <TextBlock Text="© OpenStreetMap contributors" FontSize="11.2" Foreground="#FF333333"/>
+            <!-- OSM France's terms for its tiles: the attribution visible in a corner of the map, linking to
+                 osm.org/copyright; the style is HOT's, served by OSM France. Not translated: names and a licence. -->
+            <Border Background="#B0FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Bottom" Padding="4.8,0">
+                <TextBlock FontSize="11.2" Foreground="#FF333333">
+                    <Hyperlink NavigateUri="https://www.openstreetmap.org/copyright" Foreground="#FF333333">© OpenStreetMap contributors</Hyperlink><Run Text=" · HOT, OpenStreetMap France"/>
+                </TextBlock>
             </Border>
         </Grid>
 

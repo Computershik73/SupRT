@@ -19,7 +19,7 @@ using sup::data::TileKey;
 namespace
 {
 	const int kThreads = 2;
-	const ULONGLONG kFreshMs = 7ULL * 24 * 3600 * 1000;  // OSM's policy: kept at least a week
+	const ULONGLONG kFreshMs = 7ULL * 24 * 3600 * 1000;  // a week: OSM's policy for its servers; OSM France says nothing
 
 	ULONGLONG NowMs()
 	{
@@ -63,11 +63,14 @@ namespace
 				return true;
 			}
 		}
-		const std::string url = "https://tile.openstreetmap.org/" + std::to_string(k.z) + "/" + std::to_string(k.x) + "/" +
+		// HOT's style from OSM France, not tile.openstreetmap.org: an ISP here holds TLS handshakes with
+		// OSM's Fastly addresses for 8-10 s or drops them (measured with curl past the PC's tunnel and by
+		// Self-test's osm-tls, 2026-11-27), OSM France's take 0.2 s. One host: the core keeps its connections.
+		const std::string url = "https://a.tile.openstreetmap.fr/hot/" + std::to_string(k.z) + "/" + std::to_string(k.x) + "/" +
 			std::to_string(k.y) + ".png";
 		const std::wstring part = path + L".part";
 		const ULONGLONG start = GetTickCount64();
-		// OSM's tile usage policy: an application says who it is.
+		// OSM France's terms for a mobile app: a full User-Agent naming it.
 		const int r = sup_http_get(url.c_str(), "Sup-WindowsPhone/0.1", s.caFile.c_str(), part.c_str());
 		if (r != SUP_OK || !MoveFileExW(part.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
 		{
@@ -101,7 +104,7 @@ namespace
 			}
 			if (ok)
 			{
-				String^ uri = ref new String((L"ms-appdata:///temp/tiles/" + Name(k)).c_str());
+				String^ uri = ref new String((L"ms-appdata:///temp/tiles-hot/" + Name(k)).c_str());
 				s->dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([s, k, uri]()
 				{
 					if (!s->closed)  // closed is written on this thread too
@@ -119,7 +122,7 @@ TileLoader::TileLoader(Arrived arrived)
 {
 	_state->arrived = arrived;
 	_state->dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
-	_state->dir = std::wstring(Windows::Storage::ApplicationData::Current->TemporaryFolder->Path->Data()) + L"\\tiles";
+	_state->dir = std::wstring(Windows::Storage::ApplicationData::Current->TemporaryFolder->Path->Data()) + L"\\tiles-hot";  // a folder a style: the first ones were OSM's own
 	_state->caFile = std::wstring(Windows::ApplicationModel::Package::Current->InstalledLocation->Path->Data()) + L"\\cacert.pem";
 	CreateDirectoryW(_state->dir.c_str(), nullptr);  // there already: fine
 }
