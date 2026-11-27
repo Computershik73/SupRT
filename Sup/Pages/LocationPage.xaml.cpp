@@ -54,9 +54,14 @@ LocationPage::LocationPage()
 	_tile = std::floor((std::min)(256.0, 384.0 / scale));
 	_cx = sup::data::tileX(0, _zoom);
 	_cy = sup::data::tileY(30, _zoom);
-	_http = ref new Windows::Web::Http::HttpClient();
-	// OSM's tile usage policy: an application says who it is.
-	_http->DefaultRequestHeaders->UserAgent->ParseAdd(L"Sup-WindowsPhone/0.1");
+	WeakReference weak(this);
+	_loader.reset(new TileLoader([weak](const sup::data::TileKey &key, String^ uri)
+	{
+		if (LocationPage^ self = weak.Resolve<LocationPage>())
+		{
+			self->OnTile(key, uri);
+		}
+	}));
 }
 
 void LocationPage::OnNavigatedTo(NavigationEventArgs^ e)
@@ -81,6 +86,7 @@ void LocationPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
+	_loader.reset();  // not cached: nothing more to fetch for this page
 }
 
 void LocationPage::Locate()
@@ -156,47 +162,29 @@ void LocationPage::Zoom(int by)
 	Layout();
 }
 
-Image^ LocationPage::MakeTile(int x, int y)
+Image^ LocationPage::MakeTile()
 {
 	auto tile = ref new Image();
 	tile->Width = _tile + 0.6;  // a hair over its neighbours: no seams at fractional pixels
 	tile->Height = _tile + 0.6;
 	tile->Stretch = Windows::UI::Xaml::Media::Stretch::Fill;
-	auto uri = ref new Uri(L"https://tile.openstreetmap.org/" + _zoom.ToString() + L"/" + x.ToString() + L"/" + y.ToString() + L".png");
-	create_task(_http->GetBufferAsync(uri)).then([tile, uri](task<IBuffer^> t)
+	return tile;  // its picture: OnTile
+}
+
+void LocationPage::OnTile(const sup::data::TileKey &key, String^ uri)
+{
+	if (key.z != _zoom)
 	{
-		IBuffer^ bytes;
-		try
+		return;  // zoomed since
+	}
+	// Every shown copy (the world repeats sideways when zoomed out).
+	for (std::map<std::pair<int, int>, Image^>::iterator t = _tiles.begin(); t != _tiles.end(); ++t)
+	{
+		if (t->first.second == key.y && sup::data::wrapTile(t->first.first, _zoom) == key.x && t->second->Source == nullptr)
 		{
-			bytes = t.get();
+			t->second->Source = ref new BitmapImage(ref new Uri(uri));
 		}
-		catch (Exception^ failed)
-		{
-			// Offline, or refused: the tile stays empty. Said aloud: a map of empty tiles has to be explained.
-			OutputDebugStringW((L"LocationPage: tile " + uri->AbsoluteUri + L" failed, HRESULT (decimal) "
-				+ ref new String(std::to_wstring(static_cast<unsigned>(failed->HResult)).c_str()) + L"\n")->Data());
-			return;
-		}
-		auto stream = ref new InMemoryRandomAccessStream();
-		create_task(stream->WriteAsync(bytes)).then([tile, stream](unsigned)
-		{
-			stream->Seek(0);
-			auto picture = ref new BitmapImage();
-			tile->Source = picture;
-			return picture->SetSourceAsync(stream);
-		}).then([](task<void> shown)
-		{
-			try
-			{
-				shown.get();
-			}
-			catch (Exception^)
-			{
-				// Not a picture.
-			}
-		});
-	});
-	return tile;
+	}
 }
 
 void LocationPage::Layout()
@@ -226,7 +214,7 @@ void LocationPage::Layout()
 			}
 			else
 			{
-				tile = MakeTile(sup::data::wrapTile(x, _zoom), y);
+				tile = MakeTile();
 				Tiles->Children->Append(tile);
 			}
 			Canvas::SetLeft(tile, w / 2 + (x - _cx) * _tile);
@@ -244,6 +232,34 @@ void LocationPage::Layout()
 		}
 	}
 	_tiles.swap(keep);
+	// The tiles still without a picture, nearest the centre first: the loader's
+	// list now (what scrolled away waits no more).
+	std::vector<std::pair<double, sup::data::TileKey> > lacking;
+	for (std::map<std::pair<int, int>, Image^>::iterator t = _tiles.begin(); t != _tiles.end(); ++t)
+	{
+		if (t->second->Source == nullptr)
+		{
+			const double dx = t->first.first + 0.5 - _cx, dy = t->first.second + 0.5 - _cy;
+			lacking.push_back(std::make_pair(dx * dx + dy * dy,
+				sup::data::TileKey(_zoom, sup::data::wrapTile(t->first.first, _zoom), t->first.second)));
+		}
+	}
+	std::sort(lacking.begin(), lacking.end(), [](const std::pair<double, sup::data::TileKey> &a, const std::pair<double, sup::data::TileKey> &b)
+	{
+		return a.first < b.first;
+	});
+	std::vector<sup::data::TileKey> want;
+	for (size_t i = 0; i < lacking.size(); ++i)
+	{
+		if (std::find(want.begin(), want.end(), lacking[i].second) == want.end())  // a copy of one already wanted
+		{
+			want.push_back(lacking[i].second);
+		}
+	}
+	if (_loader)
+	{
+		_loader->Want(want);
+	}
 	if (_has)
 	{
 		Canvas::SetLeft(Me, w / 2 + (sup::data::tileX(_lon, _zoom) - _cx) * _tile - Me->Width / 2);

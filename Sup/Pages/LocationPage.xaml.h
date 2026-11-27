@@ -14,9 +14,10 @@
 // not the phone's MapControl: that one stayed a black rectangle without a
 // map token of the Store's, took seconds to come up, and the app broke with
 // RPC_E_WRONG_THREAD after the page was left (Lumia 930, W10M). Tiles are
-// Images on a Canvas, fetched over HTTP with the app's own User-Agent (OSM's
-// tile policy; the system's cache keeps them) and dropped when they leave
-// the screen. A drag moves the centre; a pinch or a double tap changes the
+// Images on a Canvas, dropped when they leave the screen; their pictures come
+// from Services/TileLoader (the core's HTTPS client and a cache of files: the
+// phone's own HTTPS cannot talk to OSM), which every layout tells the tiles
+// still without one, nearest the centre first. A drag moves the centre; a pinch or a double tap changes the
 // zoom by whole levels (the tiles of the new level come as they load - no
 // stretching of the old ones meanwhile). "(c) OpenStreetMap contributors"
 // stands on the map, as its licence asks.
@@ -33,10 +34,12 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 
 #include "Pages\LocationPage.g.h"
+#include "Services\TileLoader.h"
 
 namespace Sup
 {
@@ -59,7 +62,8 @@ namespace Sup
 			void Zoom(int by);
 			void GoTo(double lat, double lon, int zoom);
 			bool OnMine();   // the pin stands on the phone's position
-			Windows::UI::Xaml::Controls::Image^ MakeTile(int x, int y);
+			Windows::UI::Xaml::Controls::Image^ MakeTile();
+			void OnTile(const sup::data::TileKey &key, Platform::String^ uri);  // TileLoader's file for a tile
 			void OnMapDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnMapCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnMapDoubleTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs^ e);
@@ -77,7 +81,7 @@ namespace Sup
 			double _pinch;    // the pinch so far, since the last change of zoom
 			// Shown tiles by (x not wrapped, y): the world repeats sideways when zoomed out.
 			std::map<std::pair<int, int>, Windows::UI::Xaml::Controls::Image^> _tiles;
-			Windows::Web::Http::HttpClient^ _http;
+			std::unique_ptr<Services::TileLoader> _loader;  // gone with the page: OnNavigatedFrom
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

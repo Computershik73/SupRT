@@ -11,6 +11,10 @@
 //   tls        mbedTLS + cacert.pem: a handshake and a certificate check
 //              with a host reachable where WhatsApp is blocked
 //   wa         WhatsApp's WebSocket answering 101
+//   osm        where an OSM tile's time goes: DNS, TCP, TLS, then ten tiles
+//              on that one connection, each first byte / whole / size (the
+//              map's tiles come by sup_http_get; one took 17 s on the phone)
+//   osm-connect five fresh TCP connections to OSM, each timed (lost SYNs)
 //   codec      MLow and Opus encode + decode CPU per 60 ms call frame: whether
 //              this phone keeps up with a call's codec (voip spec §6, P5)
 // The network ones go through baileys' own wa::net, the path phase 1 uses.
@@ -43,6 +47,8 @@ std::string checkEntropy();
 std::string checkTcp();
 std::string checkTls(const std::filesystem::path &caFile);
 std::string checkWhatsApp(const std::filesystem::path &caFile);
+std::string checkOsm(const std::filesystem::path &caFile);
+std::string checkOsmConnect();
 // "mlow enc 4.2 dec 1.1, opus enc 3.0 dec 0.9 ms/frame"; throws when a codec fails.
 std::string checkCodec();
 
@@ -50,7 +56,8 @@ std::string checkCodec();
 std::string formatReport(const std::vector<Check> &checks);
 
 // Every check above in order, formatted (selftest_net.cpp). Blocks for up to
-// three network deadlines (15 s each) plus name resolution, which wa::net does
+// three network deadlines (15 s each), osm's (15 s a step) and osm-connect's
+// (10 s a connection), plus name resolution, which wa::net does
 // not bound (getaddrinfo; seconds on a network with a dead DNS server): never
 // on the dispatch thread.
 std::string runSelfTest(const std::filesystem::path &caFile);

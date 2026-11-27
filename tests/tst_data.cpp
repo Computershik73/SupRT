@@ -23,6 +23,7 @@
 #include "Data/phonematch.h"
 #include "Data/vcard.h"
 #include "Data/tilemath.h"
+#include "Data/tilequeue.h"
 #include "Data/phoneformat.h"
 #include "Data/plurals.h"
 #include "Data/preview.h"
@@ -1114,6 +1115,58 @@ TEST(TileMath, WrapsAroundTheDateLine)
     EXPECT_EQ(wrapTile(4, 2), 0);
     EXPECT_EQ(wrapTile(5, 3), 5);
     EXPECT_EQ(wrapTile(0, 0), 0);
+}
+
+// The map's tiles (Data/tilequeue): what the screen wants now, nearest first,
+// each fetched once at a time, a failed one left alone for a while.
+TEST(TileQueue, TakesWhatIsWantedInOrderOnce)
+{
+    TileQueue q;
+    std::vector<TileKey> want;
+    want.push_back(TileKey(16, 5, 5));
+    want.push_back(TileKey(16, 6, 5));
+    q.want(want, 0);
+    TileKey k;
+    ASSERT_TRUE(q.next(&k));
+    EXPECT_TRUE(k == TileKey(16, 5, 5));
+    // Wanted again while it is fetched: not twice.
+    q.want(want, 0);
+    ASSERT_TRUE(q.next(&k));
+    EXPECT_TRUE(k == TileKey(16, 6, 5));
+    EXPECT_FALSE(q.next(&k));
+    // Done, and asked for again (scrolled away and back): fetched again (the
+    // loader finds it in its cache).
+    q.done(TileKey(16, 5, 5), true, 0);
+    q.want(want, 0);
+    ASSERT_TRUE(q.next(&k));
+    EXPECT_TRUE(k == TileKey(16, 5, 5));
+    EXPECT_FALSE(q.next(&k));
+}
+
+TEST(TileQueue, WhatLeftTheScreenIsDropped)
+{
+    TileQueue q;
+    std::vector<TileKey> a(1, TileKey(3, 1, 1)), b(1, TileKey(4, 2, 2));
+    q.want(a, 0);
+    q.want(b, 0);  // another zoom: the first waits no more
+    TileKey k;
+    ASSERT_TRUE(q.next(&k));
+    EXPECT_TRUE(k == TileKey(4, 2, 2));
+    EXPECT_FALSE(q.next(&k));
+}
+
+TEST(TileQueue, AFailedTileRestsBeforeAnotherTry)
+{
+    TileQueue q;
+    std::vector<TileKey> want(1, TileKey(10, 1, 2));
+    q.want(want, 1000);
+    TileKey k;
+    ASSERT_TRUE(q.next(&k));
+    q.done(k, false, 2000);
+    q.want(want, 2000 + TileQueue::kRetryMs - 1);
+    EXPECT_FALSE(q.next(&k));
+    q.want(want, 2000 + TileQueue::kRetryMs);
+    EXPECT_TRUE(q.next(&k));
 }
 
 // "typing..." in the chat list (modern Metro §6.1): every chat's Presence,

@@ -3,12 +3,16 @@
 // takes - split by phase, so a FAIL says where it stopped: tcp (WhatsApp's
 // address and port), tls (a handshake and a certificate check against a host
 // reachable where WhatsApp is blocked), wa (WhatsApp's WebSocket answering
-// 101). And the call codecs (codec), which need baileys as the network ones do.
+// 101), osm and osm-connect (where a map tile's time goes: each step, each
+// tile on one kept connection, fresh connections one by one). And the call
+// codecs (codec), which need baileys as the network ones do.
 
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -16,6 +20,7 @@
 
 #include "host/selftest.h"
 #include "net/net.h"
+#include "net/sockets.h"
 #include "voip/codec.h"
 
 namespace sup::host {
@@ -89,6 +94,122 @@ std::string checkWhatsApp(const std::filesystem::path &caFile)
 
 namespace {
 
+const char *const kOsmHost = "tile.openstreetmap.org";
+using Clock = std::chrono::steady_clock;
+
+long long msSince(Clock::time_point t0)
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t0).count();
+}
+
+std::string firstIpv4(const char *host)
+{
+    const std::vector<wa::net::sock::Address> addrs = wa::net::sock::resolve(host, 443, wa::net::sock::Family::V4);
+    char ip[32];
+    std::snprintf(ip, sizeof ip, "%u.%u.%u.%u", addrs[0].ip[0], addrs[0].ip[1], addrs[0].ip[2], addrs[0].ip[3]);
+    return ip;
+}
+
+// One 200 response read off a kept connection: its head, then a
+// Content-Length body (OSM's tiles always have one). Returns the body's
+// size; *ttfb is when its first byte came, *close whether the server ends
+// the connection after it.
+size_t readTile(wa::net::Stream &s, wa::net::Deadline deadline, Clock::time_point t0, long long *ttfb, bool *close)
+{
+    std::string buf;
+    uint8_t tmp[16384];
+    auto more = [&] {
+        const size_t n = wa::net::readSome(s, std::span<uint8_t>(tmp, sizeof tmp), deadline);
+        if (n == 0) throw std::runtime_error("closed after " + std::to_string(buf.size()) + " B");
+        if (*ttfb < 0) *ttfb = msSince(t0);
+        buf.append(reinterpret_cast<const char *>(tmp), n);
+    };
+    size_t headEnd;
+    while ((headEnd = buf.find("\r\n\r\n")) == std::string::npos) more();
+    std::string head = buf.substr(0, headEnd);
+    for (char &c : head) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (head.rfind("http/1.1 200", 0) != 0) throw std::runtime_error(head.substr(0, head.find('\r')));
+    *close = head.find("\r\nconnection: close") != std::string::npos;
+    const size_t cl = head.find("\r\ncontent-length:");
+    if (cl == std::string::npos) throw std::runtime_error("no Content-Length");
+    const size_t length = std::stoul(head.substr(cl + 17));
+    buf.erase(0, headEnd + 4);
+    while (buf.size() < length) more();
+    return length;
+}
+
+}  // namespace
+
+// Where an OSM tile's time goes (the map's tiles come through baileys'
+// client, sup_http_get, and one of three took 17 s on the phone): DNS, TCP to
+// the first IPv4, TLS, then ten tiles one after another on that connection -
+// each "first byte/whole ms, size" - stopping at the first failure, which
+// says how far it got. Ten tiles of a city at zoom 14, 10-40 KB each: a
+// connection that stalls past some kilobytes shows it.
+std::string checkOsm(const std::filesystem::path &caFile)
+{
+    Clock::time_point t0 = Clock::now();
+    const std::string ip = firstIpv4(kOsmHost);
+    std::string out = "dns " + std::to_string(msSince(t0)) + " ms";
+    t0 = Clock::now();
+    std::unique_ptr<wa::net::Stream> s =
+        wa::net::connect(ip, 443, false, wa::net::ConnectOptions(), wa::net::deadlineIn(kDeadlineMs));
+    out += ", tcp " + ip + " " + std::to_string(msSince(t0)) + " ms";
+    t0 = Clock::now();
+    s = wa::net::startTls(std::move(s), kOsmHost, wa::net::resolveTlsCaFile(caFile.string()),
+                          wa::net::deadlineIn(kDeadlineMs));
+    out += ", tls " + std::to_string(msSince(t0)) + " ms; tiles";
+    size_t total = 0;
+    try {
+        for (int i = 0; i < 10; ++i) {
+            const int x = 8298 + i % 5, y = 5636 + i / 5;  // Paris at zoom 14
+            t0 = Clock::now();
+            const wa::net::Deadline deadline = wa::net::deadlineIn(kDeadlineMs);
+            wa::net::writeAll(*s,
+                              "GET /14/" + std::to_string(x) + "/" + std::to_string(y) + ".png HTTP/1.1\r\nHost: " +
+                                  kOsmHost + "\r\nUser-Agent: Sup-WindowsPhone/0.1\r\nConnection: keep-alive\r\n\r\n",
+                              deadline);
+            long long ttfb = -1;
+            bool close = false;
+            const size_t n = readTile(*s, deadline, t0, &ttfb, &close);
+            total += n;
+            out += " " + std::to_string(ttfb) + "/" + std::to_string(msSince(t0)) + " " + std::to_string(n / 1024) + "K";
+            if (close) {
+                out += " (server closed)";
+                break;
+            }
+        }
+    } catch (const std::exception &e) {
+        throw std::runtime_error(out + " - then, " + std::to_string(total / 1024) + " KB into it, " + e.what() +
+                                 " at " + std::to_string(msSince(t0)) + " ms");
+    }
+    return out + "; " + std::to_string(total / 1024) + " KB on one connection";
+}
+
+// Five fresh TCP connections to OSM's first IPv4, each timed: lost SYNs show
+// as whole seconds (the phone's WinRT socket took 3.9 and 9.1 s once).
+std::string checkOsmConnect()
+{
+    const std::string ip = firstIpv4(kOsmHost);
+    std::string out = ip + ":";
+    int failed = 0;
+    for (int i = 0; i < 5; ++i) {
+        const Clock::time_point t0 = Clock::now();
+        try {
+            std::unique_ptr<wa::net::Stream> s =
+                wa::net::connect(ip, 443, false, wa::net::ConnectOptions(), wa::net::deadlineIn(10000));
+            out += " " + std::to_string(msSince(t0));
+        } catch (const std::exception &) {
+            out += " fail@" + std::to_string(msSince(t0));
+            ++failed;
+        }
+    }
+    if (failed == 5) throw std::runtime_error(out);
+    return out + " ms";
+}
+
+namespace {
+
 // Average ms per 60 ms frame to encode and to decode a 440 Hz tone; "" when the
 // build has no such codec (Opus without libopus).
 std::string timeCodec(wa::voip::AudioCodec codec, const char *name)
@@ -138,6 +259,8 @@ std::string runSelfTest(const std::filesystem::path &caFile)
     checks.push_back(runCheck("tcp", checkTcp));
     checks.push_back(runCheck("tls", [&caFile] { return checkTls(caFile); }));
     checks.push_back(runCheck("wa", [&caFile] { return checkWhatsApp(caFile); }));
+    checks.push_back(runCheck("osm", [&caFile] { return checkOsm(caFile); }));
+    checks.push_back(runCheck("osm-connect", checkOsmConnect));
     checks.push_back(runCheck("codec", checkCodec));
     return formatReport(checks);
 }
