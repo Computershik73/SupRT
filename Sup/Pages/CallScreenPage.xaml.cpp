@@ -679,21 +679,27 @@ void CallScreenPage::ShowControls(bool show)
 {
 	// When they go is ScreenFlow's (Bars, NoBars); here only how.
 	const bool shown = Controls->IsHitTestVisible;
-	if (show != shown)
+	if (show == shown)
 	{
-		Controls->IsHitTestVisible = show;
-		const double down = show ? 0 : Controls->ActualHeight + kMargin;
-		const double from = ControlsMove->Y;
-		ControlsMove->Y = down;
-		auto board = ref new Storyboard();
-		const int ms = Sup::Controls::Motion::Enabled() ? 300 : 0;
-		Ease(board, ControlsMove, L"Y", from, down, ms, EasingMode::EaseOut, 6);
-		Fade(board, Controls, show ? 1 : 0, ms);
-		Fade(board, VideoHead, show ? 1 : 0, ms);
-		Fade(board, ScrimTop, show ? 1 : 0, ms);
-		Fade(board, ScrimBottom, show ? 1 : 0, ms);
-		board->Begin();
+		// Bars entered again (a tap on a tile, our window let go): the room is
+		// the same, so the window stays. Placing it here ran a glide to the
+		// side it held before the throw, stopped at once by the throw's own -
+		// two boards on SelfMove in one tick, the window flickering between
+		// the finger's place and that side on the phone.
+		return;
 	}
+	Controls->IsHitTestVisible = show;
+	const double down = show ? 0 : Controls->ActualHeight + kMargin;
+	const double from = ControlsMove->Y;
+	ControlsMove->Y = down;
+	auto board = ref new Storyboard();
+	const int ms = Sup::Controls::Motion::Enabled() ? 300 : 0;
+	Ease(board, ControlsMove, L"Y", from, down, ms, EasingMode::EaseOut, 6);
+	Fade(board, Controls, show ? 1 : 0, ms);
+	Fade(board, VideoHead, show ? 1 : 0, ms);
+	Fade(board, ScrimTop, show ? 1 : 0, ms);
+	Fade(board, ScrimBottom, show ? 1 : 0, ms);
+	board->Begin();
 	PlaceSelf(true, SelfMove->X, SelfMove->Y);
 }
 
