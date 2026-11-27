@@ -332,8 +332,9 @@ namespace
 	}
 
 	// One GET by the system's HTTP (Windows.Web.Http, as LocationPage asks for
-	// its tiles): its status and size, or its HRESULT and message.
-	std::string HttpProbe(const char *name, const wchar_t *url)
+	// its tiles): its status and size, or its HRESULT and message; text: the
+	// body itself too (howsmyssl's JSON - the suites the phone offers).
+	std::string HttpProbe(const char *name, const wchar_t *url, bool text = false)
 	{
 		const ULONGLONG start = GetTickCount64();
 		try
@@ -343,6 +344,13 @@ namespace
 			auto op = http->GetAsync(ref new Windows::Foundation::Uri(ref new Platform::String(url)));
 			auto timer = Limit(op);
 			Windows::Web::Http::HttpResponseMessage^ r = create_task(op).get();
+			if (text)
+			{
+				Platform::String^ s = create_task(r->Content->ReadAsStringAsync()).get();
+				timer->Cancel();
+				return Line(name, r->IsSuccessStatusCode, "status " + std::to_string(static_cast<int>(r->StatusCode)) + ", " +
+					Ms(start) + ", " + sup::data::utf8(s->Data(), (std::min)(s->Length(), 2000u)));
+			}
 			Windows::Storage::Streams::IBuffer^ body = create_task(r->Content->ReadAsBufferAsync()).get();
 			timer->Cancel();
 			return Line(name, r->IsSuccessStatusCode, "status " + std::to_string(static_cast<int>(r->StatusCode)) + ", " +
@@ -404,6 +412,13 @@ namespace
 		probes.push_back(create_task([]() { return HttpProbe("http-nominatim", L"https://nominatim.openstreetmap.org/status"); }));
 		probes.push_back(create_task([]() { return HttpProbe("http-other", L"https://www.example.com/"); }));
 		probes.push_back(create_task([]() { return HttpProbe("http-plain", L"http://example.com/"); }));
+		// OSM's servers take only ECDHE-RSA with AES-GCM or ChaCha20 over TLS 1.2,
+		// which 8.1's Schannel lacks (if the suites below confirm it); these OSM
+		// tile servers take what it has: ECDHE-ECDSA-GCM (.de) or ECDHE-RSA-CBC.
+		probes.push_back(create_task([]() { return HttpProbe("http-osmde", L"https://tile.openstreetmap.de/0/0/0.png"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-osmhot", L"https://a.tile.openstreetmap.fr/hot/0/0/0.png"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-carto", L"https://a.basemaps.cartocdn.com/rastertiles/voyager/0/0/0.png"); }));
+		probes.push_back(create_task([]() { return HttpProbe("http-suites", L"https://www.howsmyssl.com/a/check", true); }));
 		probes.push_back(create_task([]() { return SocketProbe("tcp-tile", L"tile.openstreetmap.org", SocketProtectionLevel::PlainSocket); }));
 		probes.push_back(create_task([]() { return SocketProbe("tls-tile", L"tile.openstreetmap.org", SocketProtectionLevel::Tls12); }));
 		probes.push_back(create_task([caFile, out]() { return CoreHttpProbe("core-tile", "https://tile.openstreetmap.org/0/0/0.png", caFile, out); }));

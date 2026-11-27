@@ -23,7 +23,10 @@
 //                 tiles stayed empty on the phone): the system's HTTP
 //                 (Windows.Web.Http) to OSM's tiles and Nominatim over TLS, to
 //                 another host over TLS and over plain HTTP; a WinRT socket to
-//                 the tile server, plain and TLS 1.2; the core's sup_http_get
+//                 the tile server, plain and TLS 1.2; the core's sup_http_get;
+//                 the OSM tile servers whose TLS 8.1's Schannel can speak
+//                 (osmde, osmhot, carto) and the suites the phone offers
+//                 (http-suites, howsmyssl's JSON)
 //   tile          the live tile: TileState frames seen, the last one and how
 //                 putting it on the tile went (Services/LiveTile)
 //   call-log      what CallAudio logged since the app started: the phone has
