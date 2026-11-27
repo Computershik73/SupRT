@@ -190,6 +190,7 @@
     <ClInclude Include="Data\callpalette.h" />
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
+    <ClInclude Include="Data\cameraflow.h" />
     <ClInclude Include="Data\callflow.h" />
     <ClInclude Include="Data\hsm.h" />
     <ClInclude Include="Data\resample.h" />
@@ -228,6 +229,7 @@
     <ClInclude Include="Data\mediabutton.h" />
     <ClInclude Include="Data\richtext.h" />
     <ClInclude Include="Services\Format.h" />
+    <ClInclude Include="Services\UiScheduler.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
     <ClInclude Include="ViewModels\ChatListModel.h" />
     <ClInclude Include="ViewModels\ContactItem.h" />
@@ -723,6 +725,7 @@
       <DependentUpon>Pages\SetupPage.xaml</DependentUpon>
     </ClCompile>
     <ClCompile Include="Services\Format.cpp" />
+    <ClCompile Include="Services\UiScheduler.cpp" />
     <ClCompile Include="ViewModels\ChatItem.cpp" />
     <ClCompile Include="ViewModels\ChatListModel.cpp" />
     <ClCompile Include="ViewModels\ContactListModel.cpp" />
@@ -908,6 +911,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\callflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\cameraflow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

@@ -17,6 +17,7 @@
 
 #include "Data\annexb.h"
 #include "Services\CallAudio.h"
+#include "Services\UiScheduler.h"
 #include "sup_core.h"
 
 using namespace Sup::Services;
@@ -40,7 +41,6 @@ namespace
 	const unsigned kWidth = 320, kHeight = 240;
 	const unsigned kFps = 15;
 	const unsigned kBitrate = 250000;             // bit/s
-	const ULONGLONG kRestartGapMs = 2000;         // keyframe requests: one restart in this long
 	const size_t kRemoteQueue = 8;                // the peer's frames waiting for the decoder
 
 	void Note(const char *what, HRESULT hr)
@@ -484,8 +484,8 @@ namespace
 	}
 }
 
-// What the camera's threads share. capture, sink and the flags below them
-// are the UI thread's; the rest is under lock.
+// What the camera's threads share. capture, profile and sink are the UI
+// thread's (where it stands is CameraFlow's); the rest is under lock.
 struct CallVideo::Camera
 {
 	std::string callId;
@@ -493,20 +493,8 @@ struct CallVideo::Camera
 	Platform::Agile<MediaCapture^> capture;  // not agile itself: its continuations run on the thread pool
 	MediaEncodingProfile^ profile;
 	ComPtr<CaptureSink> sink;
-	bool ready;         // initialised and its streams set: the preview may start
-	bool previewing;    // StartPreviewAsync was called and no stop since
-	bool starting;      // StartRecordToCustomSinkAsync has not answered yet
-	bool recording;
-	bool restarting;
-	bool stopped;
-	// StopCamera while a recording was starting or restarting: what closes the
-	// device, run once that start is over. Closing it under a start in flight
-	// left the start's answer with no capture - a null read and the app gone
-	// (switching video on and off quickly, the user's Lumia, 2026-11-18).
-	std::function<void()> afterStart;
 
 	std::mutex lock;
-	ULONGLONG lastRestart;
 	bool keyWanted;     // baileys waits for an IDR (it asks once per wait)
 	// What went to the core, for the log: the phone shows no debugger.
 	bool described;
@@ -514,9 +502,7 @@ struct CallVideo::Camera
 	unsigned long long bytes, reportedBytes;
 	ULONGLONG lastReport;
 
-	Camera() : front(false), ready(false), previewing(false), starting(false), recording(false), restarting(false),
-		stopped(false), lastRestart(0),
-		keyWanted(false), described(false), sent(0), idrs(0), refused(0), bytes(0), reportedBytes(0),
+	Camera() : front(false), keyWanted(false), described(false), sent(0), idrs(0), refused(0), bytes(0), reportedBytes(0),
 		lastReport(0) {}
 };
 
@@ -564,20 +550,10 @@ struct CallVideo::Remote
 namespace
 {
 	// UI thread: a new sink and a recording into it (the first, or after a
-	// keyframe request: a new encoder starts with an IDR).
-	void Record(std::shared_ptr<CallVideo::Camera> cam, InProcCoreLink *link)
+	// keyframe request: a new encoder starts with an IDR); done(hr) once it
+	// started or did not.
+	void Record(std::shared_ptr<CallVideo::Camera> cam, InProcCoreLink *link, std::function<void(HRESULT)> done)
 	{
-		if (cam->stopped || cam->capture == nullptr)
-		{
-			cam->restarting = false;
-			std::function<void()> next = cam->afterStart;
-			cam->afterStart = nullptr;
-			if (next)
-			{
-				next();  // StopCamera came during a restart: the device closes now
-			}
-			return;
-		}
 		const std::string callId = cam->callId;
 		// A frame's duration is what moves baileys' RTP clock, and the peer plays
 		// by that clock: a duration longer than the camera's real pace (the
@@ -659,86 +635,28 @@ namespace
 		if (FAILED(hr))
 		{
 			Note("the sink was not made", hr);
-			cam->restarting = false;
+			done(hr);
 			return;
 		}
 		cam->sink = sink;
-		cam->starting = true;
-		Then(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)), [cam](HRESULT started)
+		Then(cam->capture->StartRecordToCustomSinkAsync(cam->profile, AsExtension(sink)), [cam, done](HRESULT started)
 		{
 			Note(SUCCEEDED(started) ? "recording" : "the recording did not start", started);
-			cam->starting = false;
 			{
 				std::lock_guard<std::mutex> hold(cam->lock);
-				cam->keyWanted = false;
+				cam->keyWanted = false;  // a new encoder: its first unit is an IDR
 			}
-			cam->restarting = false;
-			if (!cam->stopped)
-			{
-				cam->recording = SUCCEEDED(started);
-				return;
-			}
-			// Stopped while it started: StopCamera left the closing to here.
-			std::function<void()> next = cam->afterStart;
-			cam->afterStart = nullptr;
-			if (FAILED(started) || cam->capture == nullptr)
-			{
-				if (next)
-				{
-					next();
-				}
-				return;
-			}
-			Then(cam->capture->StopRecordAsync(), [next](HRESULT hr)
-			{
-				Note("recording stopped", hr);
-				if (next)
-				{
-					next();
-				}
-			});
-		});
-	}
-}
-
-namespace
-{
-	// UI thread: the encoder cannot be asked for an IDR; a new recording starts with one.
-	void Restart(std::shared_ptr<CallVideo::Camera> cam, InProcCoreLink *link)
-	{
-		{
-			std::lock_guard<std::mutex> hold(cam->lock);
-			if (!cam->keyWanted)
-			{
-				return;  // an IDR of the encoder's own answered it meanwhile
-			}
-		}
-		if (cam->stopped || cam->capture == nullptr)
-		{
-			return;
-		}
-		if (!cam->recording || cam->restarting)
-		{
-			return;  // still starting: its first unit is an IDR
-		}
-		{
-			std::lock_guard<std::mutex> hold(cam->lock);
-			cam->lastRestart = GetTickCount64();
-		}
-		CallAudio::Note("CallVideo: recording restarted for an IDR");
-		cam->restarting = true;
-		cam->recording = false;
-		Then(cam->capture->StopRecordAsync(), [cam, link](HRESULT hr)
-		{
-			Note("recording stopped", hr);
-			Record(cam, link);
+			done(started);
 		});
 	}
 }
 
 CallVideo::CallVideo(InProcCoreLink &link)
-	: _link(link), _front(true), _cameraClosed(concurrency::task_from_result())
+	: _link(link), _flow(*this), _wanted(false), _front(true)
 {
+	_flow.setScheduler(UiScheduler());
+	_flow.setTrace([](const std::string &line) { CallAudio::Note("hsm camera: " + line); });
+	_flow.start();
 }
 
 CallVideo::~CallVideo()
@@ -747,13 +665,54 @@ CallVideo::~CallVideo()
 
 void CallVideo::StartCamera(const std::string &callId, bool front)
 {
-	if (_camera && _camera->callId == callId && _camera->front == front)
+	if (_wanted && _wantedCall == callId && _front == front)
+	{
+		return;  // asked already: the machine knows (Apply asks on every state)
+	}
+	_wanted = true;
+	_wantedCall = callId;
+	_front = front;
+	_dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+	_flow.startCamera(callId, front);
+}
+
+void CallVideo::StopCamera()
+{
+	if (!_wanted)
 	{
 		return;
 	}
-	StopCamera();
-	_front = front;
-	_dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+	_wanted = false;
+	_flow.stopCamera();
+}
+
+void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ element)
+{
+	if (element == _preview)
+	{
+		return;
+	}
+	if (_preview != nullptr)
+	{
+		Windows::UI::Xaml::Controls::CaptureElement^ old = _preview;
+		const bool shown = old == _shownIn;
+		_flow.element(false);  // a preview in it stops before it lets go (detachPreview)
+		if (!shown)
+		{
+			old->Source = nullptr;
+		}
+	}
+	_preview = element;
+	if (element != nullptr)
+	{
+		_flow.element(true);
+	}
+}
+
+// ---- CameraFlow's ports. Each asynchronous step answers on the UI thread.
+
+void CallVideo::open(const std::string &callId, bool front)
+{
 	std::shared_ptr<Camera> cam = std::make_shared<Camera>();
 	cam->callId = callId;
 	cam->front = front;
@@ -762,18 +721,13 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		std::lock_guard<std::mutex> hold(_mediaLock);
 		_mediaCamera = cam;
 	}
-	InProcCoreLink *link = &_link;
 	CallVideo *self = this;  // lives as long as the process (CallService, AppHost)
 	const Panel panel = front ? Panel::Front : Panel::Back;
 
-	// After the last camera let its device go (StopCamera's chain).
-	_cameraClosed.then([]()
-	{
-		return DeviceInformation::FindAllAsync(DeviceClass::VideoCapture);
-	}, concurrency::task_continuation_context::use_current())
+	concurrency::create_task(DeviceInformation::FindAllAsync(DeviceClass::VideoCapture))
 		.then([cam, panel](DeviceInformationCollection^ devices) -> concurrency::task<void>
 	{
-		if (cam->stopped || devices->Size == 0)
+		if (devices->Size == 0)
 		{
 			Note("no camera", E_FAIL);
 			return concurrency::task_from_result();
@@ -794,7 +748,7 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		return concurrency::create_task(cam->capture->InitializeAsync(settings));
 	}).then([cam]() -> concurrency::task<void>
 	{
-		if (cam->stopped || cam->capture == nullptr)
+		if (cam->capture == nullptr)
 		{
 			return concurrency::task_from_result();
 		}
@@ -886,7 +840,7 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 				}
 			});
 		});
-	}).then([cam, link, self](concurrency::task<void> t)
+	}).then([cam, self](concurrency::task<void> t)
 	{
 		try
 		{
@@ -896,34 +850,42 @@ void CallVideo::StartCamera(const std::string &callId, bool front)
 		{
 			Note("the camera did not open", e->HResult);
 			cam->capture = nullptr;
-			return;
 		}
-		if (cam->stopped || cam->capture == nullptr)
+		if (cam->capture == nullptr || cam->profile == nullptr)
 		{
-			cam->capture = nullptr;  // stopped while it opened: the device goes with it
+			self->_flow.openFailed();
 			return;
 		}
-		cam->ready = true;
-		self->ShowPreview();
-		Record(cam, link);
+		self->_flow.opened();
 	}, concurrency::task_continuation_context::use_current());
 }
 
-void CallVideo::ShowPreview()
+void CallVideo::startRecord()
 {
-	// Once per camera, and only once it is set up: the page attaching its
-	// element while the camera still opened started a preview on a capture
-	// not yet initialised, and the camera's own start then started a second
-	// one - MF_E_INVALIDREQUEST, thrown at the call (a video call placed at
-	// once, the user's Lumia, 2026-11-18).
-	if (!_camera || !_camera->ready || _camera->previewing || _camera->capture == nullptr || _preview == nullptr)
+	CallVideo *self = this;
+	Record(_camera, &_link, [self](HRESULT hr) { self->_flow.recordStarted(SUCCEEDED(hr)); });
+}
+
+void CallVideo::stopRecord()
+{
+	CallVideo *self = this;
+	Then(_camera->capture->StopRecordAsync(), [self](HRESULT hr)
 	{
-		return;
+		Note("recording stopped", hr);
+		self->_flow.recordStopped();
+	});
+}
+
+bool CallVideo::startPreview()
+{
+	if (!_camera || _camera->capture == nullptr || _preview == nullptr)
+	{
+		return false;
 	}
 	_preview->Source = _camera->capture.Get();
 	_preview->FlowDirection = _camera->front ? Windows::UI::Xaml::FlowDirection::RightToLeft
 		: Windows::UI::Xaml::FlowDirection::LeftToRight;  // a selfie is shown mirrored
-	_camera->previewing = true;
+	_shownIn = _preview;
 	try
 	{
 		Then(_camera->capture->StartPreviewAsync(), [](HRESULT hr)
@@ -936,106 +898,97 @@ void CallVideo::ShowPreview()
 	}
 	catch (Exception^ e)
 	{
-		_camera->previewing = false;
 		Note("the preview did not start", e->HResult);
+		return false;
 	}
+	return true;
 }
 
-void CallVideo::AttachPreview(Windows::UI::Xaml::Controls::CaptureElement^ element)
+void CallVideo::stopPreview()
 {
-	if (element == _preview)
-	{
-		return;
-	}
-	if (_preview != nullptr)
-	{
-		Windows::UI::Xaml::Controls::CaptureElement^ old = _preview;
-		if (_camera && _camera->capture != nullptr && _camera->previewing && old->Source == _camera->capture.Get())
-		{
-			// The preview stops before its element lets go of it (StopCamera says why).
-			_camera->previewing = false;
-			Then(_camera->capture->StopPreviewAsync(), [old](HRESULT hr)
-			{
-				(void) hr;
-				old->Source = nullptr;
-			});
-		}
-		else
-		{
-			old->Source = nullptr;
-		}
-	}
-	_preview = element;
-	ShowPreview();
-}
-
-void CallVideo::StopCamera()
-{
-	if (!_camera)
-	{
-		return;
-	}
+	// The element lets go only once the preview stopped: the other order
+	// failed every stop with E_INVALIDARG.
+	CallVideo *self = this;
+	Windows::UI::Xaml::Controls::CaptureElement^ shownIn = _shownIn;
+	_shownIn = nullptr;
 	std::shared_ptr<Camera> cam = _camera;
-	_camera = nullptr;
+	std::function<void(HRESULT)> done = [self, shownIn, cam](HRESULT hr)
 	{
-		std::lock_guard<std::mutex> hold(_mediaLock);
-		_mediaCamera = nullptr;
+		(void) hr;
+		if (shownIn != nullptr && shownIn->Source == cam->capture.Get())
+		{
+			shownIn->Source = nullptr;
+		}
+		self->_flow.previewStopped();
+	};
+	try
+	{
+		Then(cam->capture->StopPreviewAsync(), done);
 	}
-	cam->stopped = true;
-	Platform::Agile<MediaCapture^> capture = cam->capture;
-	if (capture == nullptr)
+	catch (Exception^ e)
 	{
-		return;  // still opening: its steps see stopped and drop it
+		done(e->HResult);
 	}
-	Windows::UI::Xaml::Controls::CaptureElement^ preview = _preview;
-	// Recording, then the preview, then the device: each after the last, never
-	// waited for; the next camera opens once this one is closed.
-	concurrency::task_completion_event<void> closed;
-	_cameraClosed = concurrency::create_task(closed);
-	std::function<void()> stopPreview = [cam, capture, preview, closed]()
+}
+
+void CallVideo::detachPreview()
+{
+	Windows::UI::Xaml::Controls::CaptureElement^ shownIn = _shownIn;
+	_shownIn = nullptr;
+	std::shared_ptr<Camera> cam = _camera;
+	if (shownIn == nullptr || !cam || cam->capture == nullptr)
 	{
-		std::function<void(HRESULT)> release = [cam, preview, closed](HRESULT hr)
+		return;
+	}
+	try
+	{
+		Then(cam->capture->StopPreviewAsync(), [shownIn, cam](HRESULT hr)
 		{
 			(void) hr;
-			if (preview != nullptr && preview->Source == cam->capture.Get())
+			if (shownIn->Source == cam->capture.Get())
 			{
-				preview->Source = nullptr;  // only now: an element let go while previewing makes the stop fail
+				shownIn->Source = nullptr;
 			}
-			cam->capture = nullptr;  // the last reference: the device is closed
-			cam->sink = nullptr;
-			closed.set();
-		};
-		if (!cam->previewing)
-		{
-			release(S_OK);  // no preview to stop (still opening, or never shown): a stop would throw
-			return;
-		}
-		cam->previewing = false;
-		try
-		{
-			Then(capture->StopPreviewAsync(), release);
-		}
-		catch (Exception^ e)
-		{
-			release(e->HResult);
-		}
-	};
-	if (cam->recording)
-	{
-		Then(capture->StopRecordAsync(), [stopPreview](HRESULT hr)
-		{
-			Note("recording stopped", hr);
-			stopPreview();
 		});
 	}
-	else if (cam->starting || cam->restarting)
+	catch (Exception^ e)
 	{
-		cam->afterStart = stopPreview;  // Record's end stops what it started, then this
+		Note("the preview did not stop", e->HResult);
+		shownIn->Source = nullptr;
 	}
-	else
+}
+
+void CallVideo::release()
+{
+	if (_shownIn != nullptr)
 	{
-		stopPreview();
+		_shownIn->Source = nullptr;
+		_shownIn = nullptr;
 	}
+	if (_camera)
+	{
+		_camera->capture = nullptr;  // the last reference: the device is closed
+		_camera->sink = nullptr;
+		_camera = nullptr;
+	}
+	std::lock_guard<std::mutex> hold(_mediaLock);
+	_mediaCamera = nullptr;
+}
+
+bool CallVideo::keyWanted()
+{
+	std::shared_ptr<Camera> cam = _camera;
+	if (!cam)
+	{
+		return false;
+	}
+	std::lock_guard<std::mutex> hold(cam->lock);
+	return cam->keyWanted;
+}
+
+uint64_t CallVideo::nowMs()
+{
+	return GetTickCount64();
 }
 
 void CallVideo::StartRemote(const std::string &callId)
@@ -1155,8 +1108,8 @@ void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *
 			return;
 		}
 		// baileys asks once and sends nothing until an IDR comes: a request is
-		// never dropped, only put off until the last restart is 2 s old.
-		ULONGLONG wait = 0;
+		// never dropped, only put off until the last restart is 2 s old
+		// (CameraFlow's Recording and KeyHeld).
 		{
 			std::lock_guard<std::mutex> hold(cam->lock);
 			if (cam->keyWanted)
@@ -1164,8 +1117,6 @@ void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *
 				return;  // a restart is on its way already
 			}
 			cam->keyWanted = true;
-			const ULONGLONG now = GetTickCount64();
-			wait = now - cam->lastRestart < kRestartGapMs ? kRestartGapMs - (now - cam->lastRestart) : 0;
 		}
 		CallAudio::Note("CallVideo: keyframe asked");
 		CoreDispatcher^ dispatcher = _dispatcher;
@@ -1173,16 +1124,12 @@ void CallVideo::OnMedia(unsigned kind, const char *callId, const unsigned char *
 		{
 			return;
 		}
-		InProcCoreLink *link = &_link;
-		TimeSpan delay = Ticks(static_cast<int64_t>(wait) * 10000);
-		Windows::System::Threading::ThreadPoolTimer::CreateTimer(ref new Windows::System::Threading::TimerElapsedHandler(
-			[dispatcher, cam, link](Windows::System::Threading::ThreadPoolTimer^)
+		CallVideo *self = this;
+		const std::string id = cam->callId;
+		dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([self, id]()
 		{
-			dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([cam, link]()
-			{
-				Restart(cam, link);
-			}));
-		}), delay);
+			self->_flow.key(id);
+		}));
 		return;
 	}
 	if (kind != SUP_MEDIA_VIDEO || len == 0)

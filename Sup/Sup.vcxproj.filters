@@ -108,6 +108,7 @@
     <ClInclude Include="Data\callpalette.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\cameraflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\hsm.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\resample.h"><Filter>Data</Filter></ClInclude>
@@ -144,6 +145,7 @@
     <ClInclude Include="Data\mediabutton.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\richtext.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\UiScheduler.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatListModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ContactItem.h"><Filter>ViewModels</Filter></ClInclude>
@@ -434,6 +436,7 @@
     <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\SetupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
     <ClCompile Include="Services\Format.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\UiScheduler.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ContactListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
@@ -484,6 +487,7 @@
     <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callview.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\cameraflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\resample.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\tones.cpp"><Filter>Data</Filter></ClCompile>

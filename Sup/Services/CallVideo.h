@@ -31,6 +31,12 @@
 // without what it needed - recording "started" and no sample ever came
 // (Lumia 930). Each step of the sink is logged, so the next failure says where.
 //
+// Our camera's steps are Data/cameraflow's state machine (CameraFlow: open,
+// record, restart for an IDR, close - a stop or a switch deferred while a step
+// is in flight; host-tested): this class is its ports over MediaCapture, and
+// every transition is a "hsm camera:" line in the log. StartCamera / StopCamera
+// only tell it what is wanted, once per change.
+//
 // Threads. Start/Stop and the getters are the UI thread's and never wait:
 // MediaCapture's steps end in Completed handlers with their HRESULT, not in
 // tasks - a failed task throws, and the debugger stopped at every camera stop
@@ -49,13 +55,14 @@
 #include <mutex>
 #include <string>
 
+#include "Data\cameraflow.h"
 #include "Services\InProcCoreLink.h"
 
 namespace Sup
 {
 	namespace Services
 	{
-		class CallVideo
+		class CallVideo : private sup::data::CameraPorts
 		{
 		public:
 			explicit CallVideo(InProcCoreLink &link);
@@ -64,7 +71,7 @@ namespace Sup
 			// UI thread. Our camera for this call (front: the selfie one).
 			void StartCamera(const std::string &callId, bool front);
 			void StopCamera();
-			bool CameraStarted() const { return _camera != nullptr; }
+			bool CameraStarted() const { return _wanted; }
 			bool Front() const { return _front; }
 			// Our orientation for the peer (SetCallOrientation, 2.18's sense: see above).
 			int CameraTurns() const { return _front ? 1 : 3; }
@@ -93,12 +100,25 @@ namespace Sup
 			CallVideo &operator=(const CallVideo &);
 
 			void OpenRemote(std::shared_ptr<Remote> remote, int width, int height);
-			void ShowPreview();
+
+			// sup::data::CameraPorts: CameraFlow's steps over MediaCapture.
+			virtual void open(const std::string &callId, bool front) override;
+			virtual void startRecord() override;
+			virtual void stopRecord() override;
+			virtual bool startPreview() override;
+			virtual void stopPreview() override;
+			virtual void detachPreview() override;
+			virtual void release() override;
+			virtual bool keyWanted() override;
+			virtual uint64_t nowMs() override;
 
 			InProcCoreLink &_link;
+			sup::data::CameraFlow _flow;
+			bool _wanted;                             // StartCamera's, until StopCamera
+			std::string _wantedCall;
 			bool _front;
-			std::shared_ptr<Camera> _camera;          // UI thread
-			concurrency::task<void> _cameraClosed;    // the last camera let its device go
+			std::shared_ptr<Camera> _camera;          // UI thread: the open one (CameraFlow's Opening to Off)
+			Windows::UI::Xaml::Controls::CaptureElement^ _shownIn;  // the element the preview runs in
 			std::shared_ptr<Remote> _remote;          // UI thread
 			std::shared_ptr<Camera> _mediaCamera;     // the media thread's view of _camera
 			std::shared_ptr<Remote> _mediaRemote;     // and of _remote
