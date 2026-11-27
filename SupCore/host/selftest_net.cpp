@@ -186,6 +186,37 @@ std::string checkOsm(const std::filesystem::path &caFile)
     return out + "; " + std::to_string(total / 1024) + " KB on one connection";
 }
 
+// Why a TLS handshake with OSM can take 8 s on the phone while microsoft.com's
+// takes 0.5 s on the same code: four handshakes on fresh connections to the
+// same address - OSM's name with the CA check, without it (the check's CPU),
+// another Fastly-hosted name without it (a middlebox reading the SNI), and
+// OSM's again (chance). Each "tcp+tls ms".
+std::string checkOsmTls(const std::filesystem::path &caFile)
+{
+    const std::string ip = firstIpv4(kOsmHost);
+    const std::string ca = wa::net::resolveTlsCaFile(caFile.string());
+    struct Try { const char *label, *sni; bool check; };
+    const Try tries[] = {{"osm+ca", kOsmHost, true}, {"osm", kOsmHost, false},
+                         {"python", "www.python.org", false}, {"osm+ca", kOsmHost, true}};
+    std::string out = ip + ":";
+    for (const Try &t : tries) {
+        Clock::time_point t0 = Clock::now();
+        long long tcp = -1;
+        try {
+            const wa::net::Deadline deadline = wa::net::deadlineIn(kDeadlineMs);
+            std::unique_ptr<wa::net::Stream> s = wa::net::connect(ip, 443, false, wa::net::ConnectOptions(), deadline);
+            tcp = msSince(t0);
+            t0 = Clock::now();
+            s = wa::net::startTls(std::move(s), t.sni, t.check ? ca : std::string("NONE"), deadline);
+            out += std::string(" ") + t.label + " " + std::to_string(tcp) + "+" + std::to_string(msSince(t0));
+        } catch (const std::exception &e) {
+            out += std::string(" ") + t.label + " fail" + (tcp < 0 ? "@tcp " : "@tls ") + std::to_string(msSince(t0)) +
+                   " (" + e.what() + ")";
+        }
+    }
+    return out + " ms";
+}
+
 // Five fresh TCP connections to OSM's first IPv4, each timed: lost SYNs show
 // as whole seconds (the phone's WinRT socket took 3.9 and 9.1 s once).
 std::string checkOsmConnect()
@@ -261,6 +292,7 @@ std::string runSelfTest(const std::filesystem::path &caFile)
     checks.push_back(runCheck("wa", [&caFile] { return checkWhatsApp(caFile); }));
     checks.push_back(runCheck("osm", [&caFile] { return checkOsm(caFile); }));
     checks.push_back(runCheck("osm-connect", checkOsmConnect));
+    checks.push_back(runCheck("osm-tls", [&caFile] { return checkOsmTls(caFile); }));
     checks.push_back(runCheck("codec", checkCodec));
     return formatReport(checks);
 }

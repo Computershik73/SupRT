@@ -15,6 +15,9 @@
 //              on that one connection, each first byte / whole / size (the
 //              map's tiles come by sup_http_get; one took 17 s on the phone)
 //   osm-connect five fresh TCP connections to OSM, each timed (lost SYNs)
+//   osm-tls    four handshakes with OSM's address: its name with and without
+//              the CA check, another Fastly name, its name again (where a
+//              handshake's 8 s on the phone go: CPU, the SNI, chance)
 //   codec      MLow and Opus encode + decode CPU per 60 ms call frame: whether
 //              this phone keeps up with a call's codec (voip spec §6, P5)
 // The network ones go through baileys' own wa::net, the path phase 1 uses.
@@ -49,6 +52,7 @@ std::string checkTls(const std::filesystem::path &caFile);
 std::string checkWhatsApp(const std::filesystem::path &caFile);
 std::string checkOsm(const std::filesystem::path &caFile);
 std::string checkOsmConnect();
+std::string checkOsmTls(const std::filesystem::path &caFile);
 // "mlow enc 4.2 dec 1.1, opus enc 3.0 dec 0.9 ms/frame"; throws when a codec fails.
 std::string checkCodec();
 
