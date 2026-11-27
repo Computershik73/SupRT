@@ -54,6 +54,11 @@ Button^ DayPicker::Tile(String^ text, bool on, double fontSize)
 	tile->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaTiltButtonStyle"));
 	tile->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
 	tile->Content = face;
+	// A Button leaves its Tapped unhandled: it would reach Root's OnShadeTapped and close the picker.
+	tile->Tapped += ref new Windows::UI::Xaml::Input::TappedEventHandler([](Object^, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
+	{
+		e->Handled = true;
+	});
 	return tile;
 }
 
@@ -271,7 +276,7 @@ void DayPicker::OnShadeTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRo
 {
 	(void) sender;
 	(void) e;
-	Hide();  // a tap beside the tiles (theirs are their buttons')
+	Hide();  // a tap beside the tiles (theirs stop at the tiles: Tile)
 }
 
 void DayPicker::OnRowsSized(Object^ sender, SizeChangedEventArgs^ e)
