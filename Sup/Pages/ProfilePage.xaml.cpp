@@ -9,6 +9,8 @@
 #include "Services\AppHost.h"
 #include "Services\PickerContinuation.h"
 
+#include <cmath>
+
 using namespace Sup::Pages;
 using namespace Sup::Services;
 
@@ -51,9 +53,8 @@ ProfilePage::ProfilePage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
-	ShowTitle();
+	ShowLabels();
 	_jid = sup::data::bareJid(AppHost::Current().Client().CurrentState().me);
-	Photo->SetPhoto(L"", L"", false);
 
 	WeakReference weak(this);
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
@@ -92,7 +93,7 @@ void ProfilePage::Attach()
 	{
 		if (ProfilePage^ self = weak.Resolve<ProfilePage>())
 		{
-			self->ShowTitle();
+			self->ShowLabels();
 		}
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
@@ -123,48 +124,115 @@ void ProfilePage::Detach()
 	_profileSubscription = _languageSubscription = 0;
 }
 
-void ProfilePage::ShowTitle()
+void ProfilePage::ShowLabels()
 {
-	PageTitle->LargeTitle = AppHost::Current().Localizer().GetLower(L"ProfileTitle");
+	Localizer &loc = AppHost::Current().Localizer();
+	NameLabel->Text = loc.GetLower(L"PushNameSetting");
+	AboutLabel->Text = loc.GetLower(L"StatusClassicTitle");
+}
+
+void ProfilePage::OnSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	Hero->Height = std::floor(e->NewSize.Width * 0.704);  // the info page's hero
 }
 
 void ProfilePage::Show(const sup::wire::Profile &profile)
 {
-	Photo->SetPhoto(L"", Str(profile.photo), false);
+	if (!profile.photo.empty())
+	{
+		auto picture = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		picture->UriSource = ref new Uri(Str(profile.photo));
+		HeroPhoto->Source = picture;
+	}
 	RemovePhotoButton->IsEnabled = !profile.photo.empty();
-	// A box still showing the core's last word takes the new one; one the
-	// user typed in keeps the typing.
-	if (Utf8(NameBox->Text) == _name)
-	{
-		NameBox->Text = Str(profile.name);
-	}
-	if (Utf8(AboutBox->Text) == _about)
-	{
-		AboutBox->Text = Str(profile.about);
-	}
 	_name = profile.name;
 	_about = profile.about;
+	ShowTexts();
 }
 
-void ProfilePage::OnSaveClick(Object^ sender, RoutedEventArgs^ e)
+void ProfilePage::ShowTexts()
+{
+	HeroName->Text = Str(_name);
+	HeroAbout->Text = Str(_about);
+	NameText->Text = Str(_name);
+	AboutText->Text = Str(_about);
+}
+
+void ProfilePage::Edit(Button^ field, TextBox^ box, const std::string &value)
+{
+	field->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	box->Text = Str(value);
+	box->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	// After the layout that shows it: a collapsed box takes no focus.
+	WeakReference weak(box);
+	Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low, ref new Windows::UI::Core::DispatchedHandler([weak]()
+	{
+		if (TextBox^ b = weak.Resolve<TextBox>())
+		{
+			b->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+			b->SelectionStart = b->Text->Length();
+		}
+	}));
+}
+
+void ProfilePage::Commit(TextBox^ box)
+{
+	if (box->Visibility != Windows::UI::Xaml::Visibility::Visible)
+	{
+		return;  // Enter's focus change: committed already
+	}
+	ControlClient &client = AppHost::Current().Client();
+	const std::string text = Trimmed(box->Text);
+	if (box == NameBox)
+	{
+		if (!text.empty() && text != _name)
+		{
+			client.UpdateProfile(sup::wire::UpdateProfile::Name, text);
+			_name = text;
+		}
+		NameField->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	}
+	else
+	{
+		if (text != _about)
+		{
+			client.UpdateProfile(sup::wire::UpdateProfile::About, text);
+			_about = text;
+		}
+		AboutField->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	}
+	box->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	ShowTexts();
+}
+
+void ProfilePage::OnNameClick(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	ControlClient &client = AppHost::Current().Client();
-	const std::string name = Trimmed(NameBox->Text), about = Trimmed(AboutBox->Text);
-	// WhatsApp takes no empty name: an emptied box keeps the old one.
-	if (!name.empty() && name != _name)
+	Edit(NameField, NameBox, _name);
+}
+
+void ProfilePage::OnAboutClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Edit(AboutField, AboutBox, _about);
+}
+
+void ProfilePage::OnBoxKey(Object^ sender, Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e)
+{
+	if (e->Key == Windows::System::VirtualKey::Enter)
 	{
-		client.UpdateProfile(sup::wire::UpdateProfile::Name, name);
+		e->Handled = true;
+		Commit(safe_cast<TextBox^>(sender));
 	}
-	if (about != _about)
-	{
-		client.UpdateProfile(sup::wire::UpdateProfile::About, about);
-	}
-	if (Frame != nullptr && Frame->CanGoBack)
-	{
-		Frame->GoBack();
-	}
+}
+
+void ProfilePage::OnBoxLostFocus(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	Commit(safe_cast<TextBox^>(sender));
 }
 
 void ProfilePage::OnPhotoClick(Object^ sender, RoutedEventArgs^ e)

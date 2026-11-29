@@ -1,13 +1,16 @@
 //
 // ProfilePage.xaml.h
-// Our own profile (UI spec §5.8, 2.16's ProfilePage): the picture, the name
-// others see and the status. The core keeps none of it in sup.db: the page
-// asks FetchProfile for our JID (State.me without its device, as the core
-// names us) and fills the boxes from its Profile: at once with what the core
-// keeps, again with the server's answer - a box the user changed meanwhile
-// keeps the typing. Save sends only
-// what changed (UpdateProfile) and goes back; the core answers with Profile
-// again, failed or not.
+// Our own profile (UI spec §5.8, 2.16's ProfilePage; modern Metro §6.9): the
+// info page's hero - the picture across the page, 0.704 of its width high, the
+// name in Light 40 over it - and the name others see and the about as fields
+// "label over value". The core keeps none of it in sup.db: the page asks
+// FetchProfile for our JID (State.me without its device, as the core names us)
+// and shows its Profile: at once with what the core keeps, again with the
+// server's answer - a field being edited keeps the typing. A tap on a field
+// edits it in place (its box where it was, no page of its own); Enter or
+// leaving the box sends what changed (UpdateProfile) and shows it at once; the
+// core answers with Profile again, failed or not. WhatsApp takes no empty
+// name: an emptied box keeps the old one.
 //
 // The picture goes through the phone's picker (PickerContinuation's
 // ProfilePhoto): the app leaves and comes back activated, the page may be
@@ -22,7 +25,6 @@
 #include <string>
 
 #include "Pages\ProfilePage.g.h"
-#include "Views\ProfilePhoto.xaml.h"
 #include "wire\protocol.h"
 
 namespace Sup
@@ -38,9 +40,17 @@ namespace Sup
 		private:
 			void Attach();
 			void Detach();
-			void ShowTitle();
+			void ShowLabels();
 			void Show(const sup::wire::Profile &profile);
-			void OnSaveClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowTexts();
+			void Edit(Windows::UI::Xaml::Controls::Button^ field, Windows::UI::Xaml::Controls::TextBox^ box,
+				const std::string &value);
+			void Commit(Windows::UI::Xaml::Controls::TextBox^ box);
+			void OnSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnNameClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnAboutClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnBoxKey(Platform::Object^ sender, Windows::UI::Xaml::Input::KeyRoutedEventArgs^ e);
+			void OnBoxLostFocus(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnPhotoClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnRemovePhotoClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
