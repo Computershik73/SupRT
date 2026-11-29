@@ -28,6 +28,7 @@
 #include <cwctype>
 #include <limits>
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 #include "toasttag.h"
 
 using namespace Sup::Pages;
@@ -618,18 +619,7 @@ void ChatPage::OnHeld(MessageItem^ item, FrameworkElement^ bubble)
 			{
 				if (!reply.ok())
 				{
-					concurrency::create_task((ref new Windows::UI::Popups::MessageDialog(
-						AppHost::Current().Localizer().Get(L"SupChatActionFailed")))->ShowAsync())
-						.then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-					{
-						try
-						{
-							t.get();
-						}
-						catch (Exception^)
-						{
-						}
-					});
+					Dialogs::Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
 				}
 			});
 		});

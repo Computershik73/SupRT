@@ -148,6 +148,7 @@
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\UiScheduler.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\TileLoader.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\Dialogs.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\PlaceFinder.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Data\tilequeue.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
@@ -442,6 +443,7 @@
     <ClCompile Include="Services\Format.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\UiScheduler.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Services\TileLoader.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\Dialogs.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Data\tilequeue.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatItem.cpp"><Filter>ViewModels</Filter></ClCompile>
     <ClCompile Include="ViewModels\ChatListModel.cpp"><Filter>ViewModels</Filter></ClCompile>

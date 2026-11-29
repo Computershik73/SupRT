@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Views\ChatListPanel.xaml.h"
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 #include "Controls\Motion.h"
 #include "Data\tileid.h"
 #include "Data\utf.h"
@@ -249,17 +250,7 @@ namespace
 
 	void Tell(String^ text)
 	{
-		concurrency::create_task((ref new Windows::UI::Popups::MessageDialog(text))->ShowAsync())
-			.then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			try
-			{
-				t.get();
-			}
-			catch (Exception^)
-			{
-			}
-		});
+		Sup::Services::Dialogs::Tell(text);
 	}
 
 	// A chat's own state through the core (ChatAction, protocol 20); a refusal is said.
@@ -365,27 +356,18 @@ void ChatListPanel::ShowChatMenu(Sup::ViewModels::ChatItem^ chat, FrameworkEleme
 	add(L"DeleteChat", online)->Click += ref new RoutedEventHandler([jid, title](Object^, RoutedEventArgs^)
 	{
 		Localizer &l = AppHost::Current().Localizer();
-		auto dialog = ref new Windows::UI::Popups::MessageDialog(l.Format(L"SupConfirmDeleteChat", title));
-		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Delete"),
-			ref new Windows::UI::Popups::UICommandInvokedHandler([jid](Windows::UI::Popups::IUICommand^)
+		Sup::Services::Dialogs::Ask(nullptr, l.Format(L"SupConfirmDeleteChat", title), l.GetLower(L"Delete"), l.GetLower(L"Cancel"),
+			[jid](bool yes)
 		{
+			if (!yes)
+			{
+				return;
+			}
 			Act(jid, ChatAction::Delete, 0);
 			String^ tileId = Str(sup::data::chatTileId(sup::data::utf8(jid->Data(), jid->Length())));
 			if (Windows::UI::StartScreen::SecondaryTile::Exists(tileId))
 			{
 				concurrency::create_task((ref new Windows::UI::StartScreen::SecondaryTile(tileId))->RequestDeleteAsync()).then(&Ignore);
-			}
-		})));
-		dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Cancel")));
-		dialog->CancelCommandIndex = 1;
-		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			try
-			{
-				t.get();
-			}
-			catch (Exception^)
-			{
 			}
 		});
 	});
@@ -438,22 +420,12 @@ void ChatListPanel::ShowMuteMenu(String^ jid, FrameworkElement^ at)
 void ChatListPanel::ConfirmClear(String^ jid, String^ title)
 {
 	Localizer &l = AppHost::Current().Localizer();
-	auto dialog = ref new Windows::UI::Popups::MessageDialog(l.Format(L"SupConfirmClearChat", title));
-	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"ClearChatHistory"),
-		ref new Windows::UI::Popups::UICommandInvokedHandler([jid](Windows::UI::Popups::IUICommand^)
+	Sup::Services::Dialogs::Ask(nullptr, l.Format(L"SupConfirmClearChat", title), l.GetLower(L"ClearChatHistory"),
+		l.GetLower(L"Cancel"), [jid](bool yes)
 	{
-		Act(jid, sup::wire::ChatAction::Clear, 0);
-	})));
-	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(l.GetLower(L"Cancel")));
-	dialog->CancelCommandIndex = 1;
-	concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-	{
-		try
+		if (yes)
 		{
-			t.get();
-		}
-		catch (Exception^)
-		{
+			Act(jid, sup::wire::ChatAction::Clear, 0);
 		}
 	});
 }

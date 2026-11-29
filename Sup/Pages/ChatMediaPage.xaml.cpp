@@ -11,6 +11,7 @@
 #include "Data\utf.h"
 #include "Data\viewerclose.h"
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 #include "Services\Forwarding.h"
 #include "Services\MediaActions.h"
 
@@ -836,15 +837,7 @@ void ChatMediaPage::OnSaveClick(Object^ sender, RoutedEventArgs^ e)
 	{
 		if (!saved)
 		{
-			try
-			{
-				(ref new Windows::UI::Popups::MessageDialog(
-					AppHost::Current().Localizer().Get(L"CouldNotOpenMediaFile")))->ShowAsync();
-			}
-			catch (Exception^)
-			{
-				// Another dialog is up.
-			}
+			Dialogs::Tell(AppHost::Current().Localizer().Get(L"CouldNotOpenMediaFile"));
 		}
 	});
 }

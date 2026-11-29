@@ -7,6 +7,7 @@
 #include "App.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 #include "ViewModels\ContactItem.h"
 
 using namespace Sup::Pages;
@@ -212,16 +213,6 @@ void NewGroupPage::OnCreateClick(Object^ sender, RoutedEventArgs^ e)
 			self->Busy->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 			self->UpdateCreate();
 		}
-		auto dialog = ref new Windows::UI::Popups::MessageDialog(AppHost::Current().Localizer().Format(L"GroupCreateFail", shown));
-		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			try
-			{
-				t.get();
-			}
-			catch (Exception^)
-			{
-			}
-		});
+		Dialogs::Tell(AppHost::Current().Localizer().Format(L"GroupCreateFail", shown));
 	});
 }

@@ -9,6 +9,7 @@
 #include "Data\utf.h"
 #include "Pages\ChatMediaPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 
 #include <cmath>
 
@@ -258,17 +259,7 @@ void Sup::Controls::OpenOrDownload(MessageItem^ item, FrameworkElement^ from)
 		Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
 		if (!host.Client().IsReady() || host.Client().CurrentState().conn != sup::wire::Conn::Open)
 		{
-			create_task((ref new Windows::UI::Popups::MessageDialog(host.Localizer().Get(L"NetworkErrorTryAgain")))->ShowAsync())
-				.then([](task<Windows::UI::Popups::IUICommand^> t)
-			{
-				try
-				{
-					t.get();
-				}
-				catch (Exception^)
-				{
-				}
-			});
+			Sup::Services::Dialogs::Tell(host.Localizer().Get(L"NetworkErrorTryAgain"));
 			return;
 		}
 		host.Messages().Download(item);

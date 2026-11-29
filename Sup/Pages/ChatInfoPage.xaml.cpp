@@ -21,6 +21,7 @@
 #include "Data\queries.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\Dialogs.h"
 #include "Services\BookFooter.h"
 #include "Services\CardSharing.h"
 #include "Services\MediaActions.h"
@@ -556,45 +557,28 @@ void ChatInfoPage::OnMediaClick(Object^ sender, RoutedEventArgs^ e)
 void ChatInfoPage::ExplainEncryption(bool group)
 {
 	Localizer &loc = AppHost::Current().Localizer();
-	auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Get(group ? L"EncryptedGroupDetails" : L"EncryptedIndividual"));
-	Windows::UI::Popups::IUICommand^ more = ref new Windows::UI::Popups::UICommand(loc.Get(L"LearnMoreButton"));
-	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(loc.Get(L"OkLower")));
-	dialog->Commands->Append(more);
-	dialog->DefaultCommandIndex = 0;
-	dialog->CancelCommandIndex = 0;
-	try
+	auto dialog = ref new ContentDialog();
+	dialog->Content = Dialogs::Body(loc.Get(group ? L"EncryptedGroupDetails" : L"EncryptedIndividual"));
+	dialog->PrimaryButtonText = loc.Get(L"OkLower");
+	dialog->SecondaryButtonText = loc.GetLower(L"LearnMoreButton");
+	Dialogs::Show(dialog, [](ContentDialogResult answer)
 	{
-		concurrency::create_task(dialog->ShowAsync()).then([more](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		if (answer != ContentDialogResult::Secondary)
 		{
-			Windows::UI::Popups::IUICommand^ answer;
+			return;  // ok, or Back
+		}
+		concurrency::create_task(Windows::System::Launcher::LaunchUriAsync(
+			ref new Uri(L"https://www.whatsapp.com/faq/general/28030015/"))).then([](concurrency::task<bool> launched)
+		{
 			try
 			{
-				answer = t.get();
+				launched.get();
 			}
 			catch (Exception^)
 			{
-				return;
-			}
-			if (answer == more)
-			{
-				concurrency::create_task(Windows::System::Launcher::LaunchUriAsync(
-					ref new Uri(L"https://www.whatsapp.com/faq/general/28030015/"))).then([](concurrency::task<bool> launched)
-				{
-					try
-					{
-						launched.get();
-					}
-					catch (Exception^)
-					{
-					}
-				});
 			}
 		});
-	}
-	catch (Exception^)
-	{
-		// Another dialog is up: nothing to do.
-	}
+	});
 }
 
 void ChatInfoPage::ShowCallLog()
@@ -683,17 +667,7 @@ namespace
 {
 	void Tell(String^ text)
 	{
-		auto dialog = ref new Windows::UI::Popups::MessageDialog(text);
-		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
-		{
-			try
-			{
-				t.get();
-			}
-			catch (Exception^)
-			{
-			}
-		});
+		Dialogs::Tell(text);
 	}
 }
 
@@ -846,7 +820,7 @@ void ChatInfoPage::EditSubject()
 	Localizer &loc = AppHost::Current().Localizer();
 	auto box = DialogBox(nullptr, HeroName->Text);
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.Get(L"GroupInfoSubjectFull");
+	dialog->Title = loc.GetLower(L"GroupInfoSubjectFull");
 	dialog->Content = box;
 	dialog->PrimaryButtonText = loc.Get(L"Done");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
@@ -883,7 +857,7 @@ void ChatInfoPage::EditName()
 	boxes->Children->Append(first);
 	boxes->Children->Append(last);
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.Get(L"Edit");
+	dialog->Title = loc.GetLower(L"Edit");
 	dialog->Content = boxes;
 	dialog->PrimaryButtonText = loc.Get(L"Done");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
