@@ -22,6 +22,7 @@ using namespace Windows::Phone::UI::Input;
 using namespace Windows::Storage;
 using namespace Windows::Storage::Streams;
 using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media;
 using namespace Windows::UI::Xaml::Media::Imaging;
 using namespace Windows::UI::Xaml::Navigation;
@@ -30,7 +31,6 @@ CropPage::CropPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
-	PageTitle->LargeTitle = AppHost::Current().Localizer().GetLower(L"CropPicture");
 	DoneButton->IsEnabled = false;  // until there is a picture
 }
 
@@ -50,6 +50,7 @@ void CropPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const double side = Window::Current->Bounds.Width;
 	Crop->Width = side;
 	Crop->Height = side;
+	SquareRow->Height = GridLength(side);
 	String^ parameter = dynamic_cast<String^>(e->Parameter);
 	std::wstring file = parameter != nullptr ? std::wstring(parameter->Data(), parameter->Length()) : std::wstring();
 	const size_t bar = file.find(L'|');
@@ -77,8 +78,13 @@ void CropPage::OnNavigatedTo(NavigationEventArgs^ e)
 		self->Picture->Width = bitmap->PixelWidth * scale;
 		self->Picture->Height = bitmap->PixelHeight * scale;
 		self->Picture->Source = image;
+		self->Copy->Width = self->Picture->Width;
+		self->Copy->Height = self->Picture->Height;
+		self->Copy->Source = image;
 		self->Crop->UpdateLayout();
-		self->Crop->ChangeView((self->Picture->Width - side) / 2, (self->Picture->Height - side) / 2, nullptr, true);
+		const double x = (self->Picture->Width - side) / 2, y = (self->Picture->Height - side) / 2;
+		self->Crop->ChangeView(x, y, nullptr, true);
+		self->Follow(x, y, 1);
 		self->DoneButton->IsEnabled = true;
 	});
 }
@@ -87,6 +93,50 @@ void CropPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
+}
+
+void CropPage::Follow(double x, double y, double zoom)
+{
+	// The square's top in the canvas: the band above it.
+	const double top = (Stage->ActualHeight - Crop->Height) / 2;
+	CopyMove->ScaleX = zoom;
+	CopyMove->ScaleY = zoom;
+	CopyMove->TranslateX = -x;
+	CopyMove->TranslateY = top - y;
+}
+
+void CropPage::OnStageSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	Follow(Crop->HorizontalOffset, Crop->VerticalOffset, Crop->ZoomFactor);
+}
+
+void CropPage::OnViewChanging(Object^ sender, ScrollViewerViewChangingEventArgs^ e)
+{
+	(void) sender;
+	Thirds->Opacity = 1;
+	Follow(e->NextView->HorizontalOffset, e->NextView->VerticalOffset, e->NextView->ZoomFactor);
+}
+
+void CropPage::OnViewChanged(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
+{
+	(void) sender;
+	if (!e->IsIntermediate)
+	{
+		Thirds->Opacity = 0;
+		Follow(Crop->HorizontalOffset, Crop->VerticalOffset, Crop->ZoomFactor);
+	}
+}
+
+void CropPage::OnCancelClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (Frame != nullptr && Frame->CanGoBack)
+	{
+		Frame->GoBack();
+	}
 }
 
 void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)

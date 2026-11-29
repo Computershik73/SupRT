@@ -20,21 +20,53 @@
     <Page.BottomAppBar>
         <CommandBar>
             <AppBarButton x:Name="DoneButton" Icon="Accept" c:Loc.Key="Done" Click="OnDoneClick"/>
+            <AppBarButton Icon="Cancel" c:Loc.Key="Cancel" Click="OnCancelClick"/>
         </CommandBar>
     </Page.BottomAppBar>
 
-    <Grid Background="Black">
+    <!-- Modern Metro (§6.9): the picture over the whole page, dimmed by 60 % outside the square
+         (a copy of it under the square's scroller, moved as it is - Follow); the thirds only while
+         it moves. Only the scroller is taken (OnDoneClick): the copy, the dim and the thirds are
+         not in it. -->
+    <Grid x:Name="Stage" Background="Black" SizeChanged="OnStageSized">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition x:Name="SquareRow" Height="0"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <Canvas x:Name="Around" Grid.RowSpan="3" IsHitTestVisible="False">
+            <Image x:Name="Copy" Stretch="Fill" RenderTransformOrigin="0,0">
+                <Image.RenderTransform>
+                    <CompositeTransform x:Name="CopyMove"/>
+                </Image.RenderTransform>
+            </Image>
+        </Canvas>
+        <Rectangle Fill="#99000000" IsHitTestVisible="False"/>
+        <Rectangle Grid.Row="2" Fill="#99000000" IsHitTestVisible="False"/>
         <!-- The square: what is seen in it is what is sent. -->
-        <ScrollViewer x:Name="Crop" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Left"
+        <ScrollViewer x:Name="Crop" Grid.Row="1" HorizontalAlignment="Left"
                       ZoomMode="Enabled" MinZoomFactor="1" MaxZoomFactor="4"
                       HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled"
-                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                      ViewChanging="OnViewChanging" ViewChanged="OnViewChanged">
             <Image x:Name="Picture" Stretch="Fill"/>
         </ScrollViewer>
+        <!-- The thirds, shown while the picture moves: a switch, not a fade (§5.1). -->
+        <Grid x:Name="Thirds" Grid.Row="1" IsHitTestVisible="False" Opacity="0">
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition/>
+                <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <Rectangle Grid.Column="1" Grid.RowSpan="3" Width="1" HorizontalAlignment="Left" Fill="#B3FFFFFF"/>
+            <Rectangle Grid.Column="2" Grid.RowSpan="3" Width="1" HorizontalAlignment="Left" Fill="#B3FFFFFF"/>
+            <Rectangle Grid.Row="1" Grid.ColumnSpan="3" Height="1" VerticalAlignment="Top" Fill="#B3FFFFFF"/>
+            <Rectangle Grid.Row="2" Grid.ColumnSpan="3" Height="1" VerticalAlignment="Top" Fill="#B3FFFFFF"/>
+        </Grid>
     </Grid>
 </Page>

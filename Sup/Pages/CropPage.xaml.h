@@ -17,6 +17,11 @@
 // thread) and it goes to that chat as a sticker. The whole square is the
 // sticker: no cut-out of the background.
 //
+// Modern Metro (§6.9): no title, the picture over the whole page - a copy of it
+// under the square's scroller follows its offset and zoom (ViewChanging), dimmed
+// by 60 % above and below the square - and the thirds over the square while the
+// picture moves. "Done" and "cancel" in the bar.
+//
 // The parameter is the picked file's copy (a path under LocalFolder,
 // Services/PickerContinuation). Back leaves without sending. Not cached.
 // UI thread only.
@@ -44,6 +49,11 @@ namespace Sup
 
 		private:
 			void OnDoneClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnCancelClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnStageSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnViewChanging(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs^ e);
+			void OnViewChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
+			void Follow(double x, double y, double zoom);  // the copy where the scroller's picture is
 
 			std::string _jid;  // a sticker for this chat; "" - our profile photo
 			Windows::Foundation::EventRegistrationToken _backToken;
