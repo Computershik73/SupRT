@@ -6,7 +6,6 @@
 #include "Services\MediaActions.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Services\AppHost.h"
-#include "Services\Dialogs.h"
 
 using namespace Sup::Services;
 
@@ -72,15 +71,33 @@ void MediaActions::ConfirmDelete(const sup::data::MediaRow &row)
 		title = L"DeleteAudioConfirmTitle";
 		body = L"DeleteAudioConfirmBody";
 	}
+	auto dialog = ref new MessageDialog(loc.Get(ref new String(body)), loc.Get(ref new String(title)));
+	IUICommand^ remove = ref new UICommand(loc.Get(L"Delete"));
+	dialog->Commands->Append(remove);
+	dialog->Commands->Append(ref new UICommand(loc.Get(L"Cancel")));
+	dialog->DefaultCommandIndex = 0;
+	dialog->CancelCommandIndex = 1;
 	const int64_t id = row.id;
-	Dialogs::Ask(loc.Get(ref new String(title)), loc.Get(ref new String(body)), loc.GetLower(L"Delete"), loc.GetLower(L"Cancel"),
-		[id](bool yes)
+	try
 	{
-		if (yes)
+		create_task(dialog->ShowAsync()).then([remove, id](task<IUICommand^> t)
 		{
-			AppHost::Current().Client().DeleteMessage(id, false);
-		}
-	});
+			try
+			{
+				if (t.get() == remove)
+				{
+					AppHost::Current().Client().DeleteMessage(id, false);
+				}
+			}
+			catch (Exception^)
+			{
+			}
+		});
+	}
+	catch (Exception^)
+	{
+		// Another dialog is up.
+	}
 }
 
 void MediaActions::Open(const sup::data::MediaRow &row)

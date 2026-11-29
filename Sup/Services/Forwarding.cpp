@@ -8,7 +8,6 @@
 #include "Data\utf.h"
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Services\AppHost.h"
-#include "Services\Dialogs.h"
 
 #include <memory>
 
@@ -16,6 +15,33 @@ using namespace Sup::Services;
 
 using namespace concurrency;
 using namespace Platform;
+using namespace Windows::UI::Popups;
+
+namespace
+{
+	void Ignore(task<IUICommand^> t)
+	{
+		try
+		{
+			t.get();
+		}
+		catch (Exception^)
+		{
+		}
+	}
+
+	// MessageDialog::ShowAsync throws while another dialog is up.
+	void Show(MessageDialog^ dialog, std::function<void(task<IUICommand^>)> then)
+	{
+		try
+		{
+			create_task(dialog->ShowAsync()).then(then);
+		}
+		catch (Exception^)
+		{
+		}
+	}
+}
 
 sup::data::MessageRow Forwarding::RowOf(const sup::data::MediaRow &media)
 {
@@ -37,7 +63,7 @@ void Forwarding::Start(const std::vector<sup::data::MessageRow> &rows)
 	Localizer &loc = AppHost::Current().Localizer();
 	if (!sup::data::forwardPlan(rows, plan.get()))
 	{
-		Dialogs::Tell(loc.Get(L"BadForward"));
+		Show(ref new MessageDialog(loc.Get(L"BadForward")), &Ignore);
 		return;
 	}
 	Sup::Pages::RecipientPickerPage::Start(L"Forward", true, [plan](String^ jid, String^ title)
@@ -47,9 +73,24 @@ void Forwarding::Start(const std::vector<sup::data::MessageRow> &rows)
 		const bool several = plan->size() > 1;
 		const wchar_t *key = group ? (several ? L"ConfirmForwardTheseToGroup" : L"ConfirmForwardToGroup")
 			: (several ? L"ConfirmForwardThese" : L"ConfirmForward");
-		Dialogs::Ask(nullptr, loc.Format(ref new String(key), title), loc.GetLower(L"Yes"), loc.GetLower(L"No"), [plan, jid](bool yes)
+		auto dialog = ref new MessageDialog(loc.Format(ref new String(key), title));
+		IUICommand^ yes = ref new UICommand(loc.Get(L"Yes"));
+		dialog->Commands->Append(yes);
+		dialog->Commands->Append(ref new UICommand(loc.Get(L"No")));
+		dialog->DefaultCommandIndex = 0;
+		dialog->CancelCommandIndex = 1;
+		Show(dialog, [plan, jid, yes](task<IUICommand^> t)
 		{
-			if (!yes)
+			IUICommand^ answer;
+			try
+			{
+				answer = t.get();
+			}
+			catch (Exception^)
+			{
+				return;
+			}
+			if (answer != yes)
 			{
 				return;  // no, or Back: the picker stays
 			}

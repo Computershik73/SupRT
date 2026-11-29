@@ -232,7 +232,6 @@
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="Services\UiScheduler.h" />
     <ClInclude Include="Services\TileLoader.h" />
-    <ClInclude Include="Services\Dialogs.h" />
     <ClInclude Include="Services\PlaceFinder.h" />
     <ClInclude Include="Data\tilequeue.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
@@ -732,7 +731,6 @@
     <ClCompile Include="Services\Format.cpp" />
     <ClCompile Include="Services\UiScheduler.cpp" />
     <ClCompile Include="Services\TileLoader.cpp" />
-    <ClCompile Include="Services\Dialogs.cpp" />
     <ClCompile Include="ViewModels\ChatItem.cpp" />
     <ClCompile Include="ViewModels\ChatListModel.cpp" />
     <ClCompile Include="ViewModels\ContactListModel.cpp" />

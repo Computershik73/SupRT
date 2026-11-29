@@ -248,7 +248,7 @@ void ProfilePage::OnRemovePhotoClick(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	Localizer &loc = AppHost::Current().Localizer();
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.GetLower(L"DeletePhotoConfirmTitle");
+	dialog->Title = loc.Get(L"DeletePhotoConfirmTitle");
 	auto body = ref new TextBlock();
 	body->Text = loc.Get(L"DeletePhotoConfirmBody");
 	body->TextWrapping = TextWrapping::Wrap;

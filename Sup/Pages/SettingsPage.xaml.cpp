@@ -210,7 +210,7 @@ void SettingsPage::OnBackgroundToggled(Object^ sender, RoutedEventArgs^ e)
 	// Off removes supd for good: asked first, as logging out is.
 	Localizer &loc = AppHost::Current().Localizer();
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.GetLower(L"SupBgSetting");
+	dialog->Title = loc.Get(L"SupBgSetting");
 	dialog->Content = Wrapped(loc.Get(L"SupBgRemoveConfirm"));
 	dialog->PrimaryButtonText = loc.Get(L"SupBgRemove");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
@@ -404,7 +404,7 @@ void SettingsPage::OnLogoutClick(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	Localizer &loc = AppHost::Current().Localizer();
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.GetLower(L"SupSettingsLogout");
+	dialog->Title = loc.Get(L"SupSettingsLogout");
 	dialog->Content = Wrapped(loc.Get(L"SupSettingsLogoutConfirm"));
 	dialog->PrimaryButtonText = loc.Get(L"SupSettingsLogout");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");

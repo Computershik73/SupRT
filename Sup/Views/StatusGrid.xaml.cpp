@@ -10,7 +10,6 @@
 #include "Data\queries.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
-#include "Services\Dialogs.h"
 #include "Services\Format.h"
 #include "Services\MediaActions.h"
 
@@ -324,7 +323,7 @@ void StatusGrid::PostText()
 	box->AcceptsReturn = true;
 	box->MaxLength = 700;
 	auto dialog = ref new ContentDialog();
-	dialog->Title = loc.GetLower(L"MyStatusV3Title");
+	dialog->Title = loc.Get(L"MyStatusV3Title");
 	dialog->Content = box;
 	dialog->PrimaryButtonText = loc.Get(L"Send");
 	dialog->SecondaryButtonText = loc.Get(L"Cancel");
@@ -346,7 +345,17 @@ void StatusGrid::PostText()
 		{
 			if (!reply.ok())
 			{
-				Sup::Services::Dialogs::Tell(Str(reply.error));
+				auto failed = ref new Windows::UI::Popups::MessageDialog(Str(reply.error));
+				concurrency::create_task(failed->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> shown)
+				{
+					try
+					{
+						shown.get();
+					}
+					catch (Exception^)
+					{
+					}
+				});
 			}
 		});
 	}, concurrency::task_continuation_context::use_current());
