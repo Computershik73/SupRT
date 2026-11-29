@@ -129,7 +129,7 @@ namespace
 
 ChatMediaPage::ChatMediaPage()
 	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true), _leaving(false),
-	_flying(false), _fromId(0), _morphed(false), _rootTop(0)
+	_flying(false), _fromId(0), _morphed(false), _rootTop(0), _story(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -217,6 +217,7 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 		_jid = sup::data::utf8(p.c_str(), static_cast<unsigned>(bar));
 		_currentId = _wtoi64(p.c_str() + bar + 1);
 	}
+	_story = _jid == "status@broadcast";
 	SetStatusBar(false);
 	AppHost &app = AppHost::Current();
 	SaveButton->Label = app.Localizer().GetLower(L"Save");
@@ -308,6 +309,7 @@ void ChatMediaPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
 	_timer->Stop();
+	StopFill();
 	Listen(nullptr);
 	AppHost::Current().Client().UnsubscribeThumb(_thumbSubscription);
 	_thumbSubscription = 0;
@@ -423,6 +425,151 @@ void ChatMediaPage::Select()
 	Load(static_cast<size_t>(at), 2);
 	Listen(Current());
 	ShowInfo();
+	if (_story)
+	{
+		ShowSegments();
+	}
+}
+
+namespace
+{
+	const double kStorySeconds = 5;  // a status shown, as WhatsApp's photos
+
+	// Whose a status is: ours, or its author's.
+	std::string Author(Sup::ViewModels::MediaItem^ item)
+	{
+		return item == nullptr ? std::string() : item->Row().fromMe ? std::string("me") : item->Row().senderJid;
+	}
+}
+
+void ChatMediaPage::StopFill()
+{
+	if (_fill != nullptr)
+	{
+		_fill->Stop();
+		_fill = nullptr;
+	}
+}
+
+void ChatMediaPage::ShowSegments()
+{
+	StopFill();
+	Segments->Children->Clear();
+	Segments->ColumnDefinitions->Clear();
+	_run.clear();
+	const int at = Flip->SelectedIndex;
+	if (at < 0 || at >= static_cast<int>(_slots.size()) || !_model || _leaving)
+	{
+		Segments->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+		return;
+	}
+	const std::string who = Author(_model->Find(_slots[at].id));
+	size_t mine = 0;
+	for (size_t i = 0; i < _slots.size(); ++i)
+	{
+		if (Author(_model->Find(_slots[i].id)) == who)
+		{
+			if (static_cast<int>(i) == at)
+			{
+				mine = _run.size();
+			}
+			_run.push_back(i);
+		}
+	}
+	auto dim = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x66, 0xFF, 0xFF, 0xFF));
+	auto white = ref new SolidColorBrush(Windows::UI::Colors::White);
+	for (size_t k = 0; k < _run.size(); ++k)
+	{
+		auto column = ref new ColumnDefinition();
+		column->Width = GridLength(1, GridUnitType::Star);
+		Segments->ColumnDefinitions->Append(column);
+		auto back = ref new Windows::UI::Xaml::Shapes::Rectangle();
+		back->Height = 2.5;
+		back->Fill = dim;
+		auto bar = ref new Windows::UI::Xaml::Shapes::Rectangle();
+		bar->Height = 2.5;
+		bar->Fill = white;
+		auto scale = ref new ScaleTransform();
+		scale->ScaleX = k < mine ? 1 : 0;
+		bar->RenderTransform = scale;  // from the left edge: RenderTransformOrigin 0
+		auto cell = ref new Grid();
+		cell->Margin = Thickness(2.4, 0, 2.4, 0);
+		cell->Children->Append(back);
+		cell->Children->Append(bar);
+		Grid::SetColumn(cell, static_cast<int>(k));
+		Segments->Children->Append(cell);
+		if (k == mine)
+		{
+			_fill = ref new Storyboard();
+			auto grow = ref new DoubleAnimation();
+			grow->From = 0.0;
+			grow->To = 1.0;
+			TimeSpan d;
+			d.Duration = static_cast<int64_t>(kStorySeconds * 10000000);
+			grow->Duration = d;
+			Storyboard::SetTarget(grow, scale);
+			Storyboard::SetTargetProperty(grow, L"ScaleX");
+			_fill->Children->Append(grow);
+			WeakReference weak(this);
+			Storyboard^ board = _fill;
+			_fill->Completed += ref new EventHandler<Object^>([weak, board](Object^, Object^)
+			{
+				ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
+				if (self != nullptr && self->_fill == board)
+				{
+					self->Turn(1);
+				}
+			});
+			_fill->Begin();
+		}
+	}
+	Segments->Visibility = Windows::UI::Xaml::Visibility::Visible;
+}
+
+void ChatMediaPage::Turn(int by)
+{
+	const int at = Flip->SelectedIndex;
+	size_t k = 0;
+	while (k < _run.size() && static_cast<int>(_run[k]) != at)
+	{
+		++k;
+	}
+	if (k == _run.size())
+	{
+		return;
+	}
+	if (by > 0 && k + 1 >= _run.size())
+	{
+		StopFill();
+		Leave();  // their last one seen
+		return;
+	}
+	if (by < 0 && k == 0)
+	{
+		ShowSegments();  // their first again, from the start
+		return;
+	}
+	Flip->SelectedIndex = static_cast<int>(_run[by > 0 ? k + 1 : k - 1]);  // Select shows the segments
+}
+
+void ChatMediaPage::OnPressed(Object^ sender, PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_fill != nullptr)
+	{
+		_fill->Pause();  // held: the 5 s wait
+	}
+}
+
+void ChatMediaPage::OnReleased(Object^ sender, PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_fill != nullptr)
+	{
+		_fill->Resume();
+	}
 }
 
 std::function<void(ImageSource^)> ChatMediaPage::Shower(int64_t id, int level)
@@ -624,10 +771,26 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (!_flying && !_leaving)
+	if (_flying || _leaving)
 	{
-		ShowChrome(!_chrome);
+		return;
 	}
+	if (_story)
+	{
+		// The left third back, the right third on, the middle the chrome.
+		const double x = e->GetPosition(Root).X, w = Root->ActualWidth;
+		if (x < w / 3)
+		{
+			Turn(-1);
+			return;
+		}
+		if (x > w * 2 / 3)
+		{
+			Turn(1);
+			return;
+		}
+	}
+	ShowChrome(!_chrome);
 }
 
 void ChatMediaPage::OnFlipSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
@@ -908,6 +1071,8 @@ void ChatMediaPage::Leave()
 	}
 	_leaving = true;
 	_timer->Stop();
+	StopFill();
+	Segments->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	ShowChrome(false);
 	const int at = Flip->SelectedIndex;
 	MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;

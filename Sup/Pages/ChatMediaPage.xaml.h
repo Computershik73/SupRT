@@ -34,6 +34,15 @@
 // When the model's list changes (a photo came or was deleted) the pages are
 // made again and the one shown stays by its id.
 //
+// Statuses (opened on "status@broadcast", modern Metro §6.9): on top a segment
+// of 2.5 (the SDK's PhoneStrokeThickness) per status of the person shown,
+// those seen full, the shown one filling over 5 s - then the next of theirs,
+// after their last the viewer closes. A tap at the left third goes back one of
+// theirs, at the right third on, in the middle shows the chrome; a finger held
+// down pauses the 5 s. The flip still goes through everyone's by time. The
+// fill is a storyboard of its own begun as it is (not Motion::Begin): with the
+// phone's animations off it would run out at once.
+//
 // Not cached; the status bar is hidden while it shows. UI thread only.
 //
 
@@ -122,6 +131,15 @@ namespace Sup
 			bool _flying;    // the thumbnail grows
 			int64_t _fromId; // the picture the thumbnail was
 			bool _morphed;   // came from a thumbnail
+			// Statuses: the slots of the person shown, and the fill of the shown one.
+			bool _story;
+			std::vector<size_t> _run;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _fill;
+			void ShowSegments();
+			void StopFill();
+			void Turn(int by);  // within the person's statuses; past their last: Leave
+			void OnPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			Windows::Foundation::Rect _from;  // that thumbnail, in the window
 			double _rootTop; // the page's top in the window
 		};

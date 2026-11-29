@@ -25,7 +25,8 @@
         </CommandBar>
     </Page.BottomAppBar>
 
-    <Grid x:Name="Root" Tapped="OnTapped">
+    <Grid x:Name="Root" Tapped="OnTapped" PointerPressed="OnPressed" PointerReleased="OnReleased"
+          PointerCanceled="OnReleased" PointerCaptureLost="OnReleased">
         <!-- The page it came from, as a picture (App::Seamless), under the black:
              the thumbnail grows out of it and goes back into it. -->
         <Image x:Name="Under" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed"
@@ -89,5 +90,9 @@
                 </Image.RenderTransform>
             </Image>
         </Canvas>
+        <!-- Statuses (StoryMode): a segment of 2.5 per status of the person shown, filled as
+             its 5 s go. Over everything, never hit. -->
+        <Grid x:Name="Segments" VerticalAlignment="Top" Margin="7.2,7.2,7.2,0" IsHitTestVisible="False"
+              Visibility="Collapsed"/>
     </Grid>
 </Page>
