@@ -6189,4 +6189,10 @@ Get it for free at {0}</value>
   <data name="SupSelfChat" xml:space="preserve">
     <value>Saved messages</value>
   </data>
+  <data name="SupSettingsState" xml:space="preserve">
+    <value>connection</value>
+  </data>
+  <data name="SupSettingsConnected" xml:space="preserve">
+    <value>connected</value>
+  </data>
 </root>

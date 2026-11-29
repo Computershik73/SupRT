@@ -6229,4 +6229,10 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupSelfChat" xml:space="preserve">
     <value>Kayıtlı mesajlar</value>
   </data>
+  <data name="SupSettingsState" xml:space="preserve">
+    <value>bağlantı</value>
+  </data>
+  <data name="SupSettingsConnected" xml:space="preserve">
+    <value>bağlı</value>
+  </data>
 </root>

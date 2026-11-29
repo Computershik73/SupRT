@@ -9,6 +9,8 @@
 #include "Pages\ProbePage.xaml.h"
 #include "Pages\ProfilePage.xaml.h"
 #include "Data\languages.h"
+#include "Data\mainstatus.h"
+#include "Data\phonematch.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\Injector.h"
@@ -61,22 +63,20 @@ namespace
 }
 
 SettingsPage::SettingsPage()
-	: _subscription(0), _languageSubscription(0), _filling(true)
+	: _subscription(0), _languageSubscription(0), _profileSubscription(0), _filling(true)
 {
 	InitializeComponent();
 	ShowTitle();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 
-	// Names in their own language, never translated (as the wizard's).
-	for (int i = 0; i < sup::data::kLanguageCount; ++i)
-	{
-		LanguageBox->Items->Append(Utf16(sup::data::kLanguages[i].nativeName));
-	}
 	AppHost &host = AppHost::Current();
+	// Its name in its own language, never translated (as the wizard's).
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
-	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
+	LanguageValue->Text = Utf16(sup::data::kLanguages[language >= 0 ? language : 1].nativeName);  // 1: en-US
 	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
-	FillThemes();
+	ShowTheme();
+	_me = sup::data::bareJid(host.Client().CurrentState().me);
+	StateHead->Text = host.Localizer().GetUpper(L"SupSettingsState");
 	_filling = false;
 #ifdef NDEBUG
 	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -140,11 +140,23 @@ void SettingsPage::Attach()
 		if (SettingsPage^ self = weak.Resolve<SettingsPage>())
 		{
 			self->ShowTitle();
-			self->_filling = true;
-			self->FillThemes();  // their names in the new language
-			self->_filling = false;
+			self->ShowTheme();  // its name in the new language
+			self->StateHead->Text = AppHost::Current().Localizer().GetUpper(L"SupSettingsState");
+			self->ShowCore();
 		}
 	});
+	_profileSubscription = AppHost::Current().Client().SubscribeProfile([weak](const sup::wire::Profile &profile)
+	{
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		if (self != nullptr && profile.jid == self->_me)
+		{
+			self->ShowProfile(profile);
+		}
+	});
+	if (!_me.empty())
+	{
+		AppHost::Current().Client().FetchProfile(_me);  // what the core keeps at once, then the server's
+	}
 	ShowCore();
 	ProbeInjector();
 }
@@ -244,13 +256,39 @@ void SettingsPage::Detach()
 	}
 	AppHost::Current().Client().Unsubscribe(_subscription);
 	AppHost::Current().Localizer().Unsubscribe(_languageSubscription);
+	AppHost::Current().Client().UnsubscribeProfile(_profileSubscription);
 	HardwareButtons::BackPressed -= _backToken;
-	_subscription = 0;
+	_subscription = _profileSubscription = 0;
+}
+
+void SettingsPage::ShowProfile(const sup::wire::Profile &profile)
+{
+	if (!profile.photo.empty())
+	{
+		// The core's file (as ProfilePhoto takes it), decoded at the card's size.
+		auto picture = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		picture->DecodePixelWidth = 160;
+		picture->UriSource = ref new Uri(Utf16(profile.photo));
+		ProfileImage->Source = picture;
+	}
+	ProfileName->Text = Utf16(profile.name);
+	ProfileAbout->Text = Utf16(profile.about);
 }
 
 void SettingsPage::ShowCore()
 {
-	ControlClient &client = AppHost::Current().Client();
+	AppHost &host = AppHost::Current();
+	ControlClient &client = host.Client();
+	// The main title's words for the connection; where it says nothing, "connected". The first
+	// sync's line stays the main page's.
+	const wchar_t *key = L"SupSettingsConnected";
+	switch (sup::data::mainStatus(client.IsReady(), client.CurrentState().conn, host.Network().IsUp(), false))
+	{
+	case sup::data::MainStatus::NoNetwork: key = L"SupMainWaitingNetwork"; break;
+	case sup::data::MainStatus::Connecting: key = L"SupStatusConnecting"; break;
+	default: break;
+	}
+	StateValue->Text = host.Localizer().GetLower(ref new String(key));
 	if (!client.Failure().empty())
 	{
 		CoreText->Text = Utf16(client.Failure());
@@ -270,49 +308,79 @@ void SettingsPage::ShowCore()
 	CoreText->Text = ref new String(text.c_str());
 }
 
-void SettingsPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
+void SettingsPage::OnLanguageClick(Object^ sender, RoutedEventArgs^ e)
 {
-	(void) sender;
 	(void) e;
-	const int index = LanguageBox->SelectedIndex;
-	if (_filling || index < 0 || index >= sup::data::kLanguageCount)
-	{
-		return;
-	}
 	AppHost &host = AppHost::Current();
-	String^ tag = Utf16(sup::data::kLanguages[index].tag);
-	if (tag != host.Localizer().Language())
+	auto picker = ref new ListPickerFlyout();
+	Primitives::PickerFlyoutBase::SetTitle(picker, host.Localizer().GetUpper(L"SupSetupLanguageHeader"));
+	auto names = ref new Platform::Collections::Vector<String^>();
+	for (int i = 0; i < sup::data::kLanguageCount; ++i)
 	{
-		host.Settings().SetLanguage(tag);
-		host.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
+		names->Append(Utf16(sup::data::kLanguages[i].nativeName));  // in their own language
 	}
+	picker->ItemsSource = names;
+	picker->SelectedIndex = sup::data::languageIndex(Utf8(host.Localizer().Language()));
+	WeakReference weak(this);
+	picker->ItemsPicked += ref new TypedEventHandler<ListPickerFlyout^, ItemsPickedEventArgs^>([weak](ListPickerFlyout^ p, ItemsPickedEventArgs^)
+	{
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		const int index = p->SelectedIndex;
+		if (self == nullptr || index < 0 || index >= sup::data::kLanguageCount)
+		{
+			return;
+		}
+		AppHost &h = AppHost::Current();
+		String^ tag = Utf16(sup::data::kLanguages[index].tag);
+		self->LanguageValue->Text = Utf16(sup::data::kLanguages[index].nativeName);
+		if (tag != h.Localizer().Language())
+		{
+			h.Settings().SetLanguage(tag);
+			h.Localizer().SetLanguage(tag);  // every Loc.Key, and the lists' texts, at once
+		}
+	});
+	picker->ShowAt(safe_cast<FrameworkElement^>(sender));
 }
 
-void SettingsPage::FillThemes()
+namespace
 {
 	// In UiTheme's order: the index is the value.
-	static const wchar_t *const kKeys[] = { L"SupThemeSystem", L"SupThemeDark", L"SupThemeBlack", L"SupThemeLight" };
-	Localizer &loc = AppHost::Current().Localizer();
-	ThemeBox->Items->Clear();
-	for (int i = 0; i < 4; ++i)
-	{
-		ThemeBox->Items->Append(loc.Get(ref new String(kKeys[i])));
-	}
-	ThemeBox->SelectedIndex = static_cast<int>(AppHost::Current().Settings().Theme());
+	const wchar_t *const kThemeKeys[] = { L"SupThemeSystem", L"SupThemeDark", L"SupThemeBlack", L"SupThemeLight" };
+}
+
+void SettingsPage::ShowTheme()
+{
+	AppHost &host = AppHost::Current();
+	ThemeValue->Text = host.Localizer().GetLower(ref new String(kThemeKeys[static_cast<int>(host.Settings().Theme())]));
 	ShowThemeNote();
 }
 
-void SettingsPage::OnThemeChanged(Object^ sender, SelectionChangedEventArgs^ e)
+void SettingsPage::OnThemeClick(Object^ sender, RoutedEventArgs^ e)
 {
-	(void) sender;
 	(void) e;
-	const int index = ThemeBox->SelectedIndex;
-	if (_filling || index < 0 || index > static_cast<int>(UiTheme::Light))
+	AppHost &host = AppHost::Current();
+	auto picker = ref new ListPickerFlyout();
+	Primitives::PickerFlyoutBase::SetTitle(picker, host.Localizer().GetUpper(L"SupSettingsTheme"));
+	auto names = ref new Platform::Collections::Vector<String^>();
+	for (int i = 0; i <= static_cast<int>(UiTheme::Light); ++i)
 	{
-		return;
+		names->Append(host.Localizer().GetLower(ref new String(kThemeKeys[i])));
 	}
-	AppHost::Current().Settings().SetTheme(static_cast<UiTheme>(index));
-	ShowThemeNote();
+	picker->ItemsSource = names;
+	picker->SelectedIndex = static_cast<int>(host.Settings().Theme());
+	WeakReference weak(this);
+	picker->ItemsPicked += ref new TypedEventHandler<ListPickerFlyout^, ItemsPickedEventArgs^>([weak](ListPickerFlyout^ p, ItemsPickedEventArgs^)
+	{
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		const int index = p->SelectedIndex;
+		if (self == nullptr || index < 0 || index > static_cast<int>(UiTheme::Light))
+		{
+			return;
+		}
+		AppHost::Current().Settings().SetTheme(static_cast<UiTheme>(index));
+		self->ShowTheme();
+	});
+	picker->ShowAt(safe_cast<FrameworkElement^>(sender));
 }
 
 void SettingsPage::ShowThemeNote()

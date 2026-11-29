@@ -1,6 +1,9 @@
 //
 // SettingsPage.xaml.h
-// Settings (spec §8.3): our profile (Pages/ProfilePage), the language (switched at once, every Loc.Key with
+// Settings (spec §8.3; modern Metro §6.8): our profile as a card (the core's Profile for our JID,
+// asked each visit as ProfilePage asks it; a tap opens Pages/ProfilePage), the connection's state
+// in the main title's words ("connected" where it says nothing), the theme and the language as
+// rows opening the phone's ListPickerFlyout, the language (switched at once, every Loc.Key with
 // it; the main page's own texts follow through Localizer::Subscribe), the
 // main page's style (the main page swaps its view when shown again), the
 // background (Pages/BackgroundPage installs or removes supd; greyed while
@@ -16,7 +19,10 @@
 
 #pragma once
 
+#include <string>
+
 #include "Pages\SettingsPage.g.h"
+#include "wire\protocol.h"
 
 namespace Sup
 {
@@ -31,9 +37,10 @@ namespace Sup
 			void Attach();
 			void Detach();
 			void ShowCore();
-			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
-			void FillThemes();
-			void OnThemeChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
+			void OnLanguageClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowTheme();   // the theme's row: its name in the language of the moment
+			void OnThemeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void ShowProfile(const sup::wire::Profile &profile);
 			void ShowThemeNote();
 			void OnProfileClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnLogoutClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -48,6 +55,8 @@ namespace Sup
 
 			int _subscription;  // ControlClient's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
+			int _profileSubscription;   // ControlClient's Profile, while on screen
+			std::string _me;            // our JID without the device: whose Profile the card shows
 			Windows::Foundation::EventRegistrationToken _backToken;
 			bool _filling;      // the boxes are being set from Settings: no saving
 		};

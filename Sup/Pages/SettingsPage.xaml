@@ -5,9 +5,9 @@
     xmlns:c="using:Sup.Controls"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- Settings (spec §8.3): the least that changes what the wizard chose -
-         the language, the background - and logging out; under them the
-         core's self-test. The title is WhatsApp's PageTitlePanel
+    <!-- Settings (spec §8.3, modern Metro §6.8): our profile, the connection,
+         the least that changes what the wizard chose - the theme, the language,
+         the background - and logging out; under them the core's self-test. The title is WhatsApp's PageTitlePanel
          (Controls/WaPageTitle). Another area of the app: the turnstile
          (modern Metro §5), not 2.16's slide up. -->
     <Page.Transitions>
@@ -19,6 +19,19 @@
             </NavigationThemeTransition>
         </TransitionCollection>
     </Page.Transitions>
+    <Page.Resources>
+        <!-- A row's title and what it is now: the mock-up's Light 16 and subtle line, x1.6. -->
+        <Style x:Key="SettingsRowTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="25.6"/>
+            <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="SettingsRowValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{ThemeResource PhoneMidBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Page.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -27,27 +40,61 @@
 
         <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
 
+        <!-- Modern Metro's settings (spec §6.8, the mock-up's "настройки"): our profile as a card on
+             top, the connection's state as a field, then rows "title over what it is now" - a
+             tap opens the phone's own picker (ListPickerFlyout) - and the switches. -->
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="19.2,0,19.2,19.2">
-                <Button c:Loc.Key="ProfileTitleUpper" Click="OnProfileClick" HorizontalAlignment="Stretch"
-                        Margin="0,0,0,9.6"/>
+                <Button Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Click="OnProfileClick">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="ProfileImage" Width="70.4" Height="70.4" Stretch="UniformToFill"
+                               Source="ms-appx:///Assets/Wa/default-contact-icon.png"/>
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="ProfileName" Style="{StaticResource SettingsRowTitle}"/>
+                            <TextBlock x:Name="ProfileAbout" Style="{StaticResource SettingsRowValue}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
 
-                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSetupLanguageHeader"/>
-                <ComboBox x:Name="LanguageBox" SelectionChanged="OnLanguageChanged"/>
+                <TextBlock x:Name="StateHead" Margin="0,24,0,0" FontSize="12.8" CharacterSpacing="100"
+                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
+                           Foreground="{ThemeResource PhoneMidBrush}"/>
+                <TextBlock x:Name="StateValue" FontSize="24" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"
+                           TextTrimming="CharacterEllipsis"/>
 
-                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupSettingsTheme"
-                           Margin="0,9.6,0,0"/>
-                <ComboBox x:Name="ThemeBox" SelectionChanged="OnThemeChanged"/>
+                <Button Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Margin="0,17.6,0,0"
+                        Click="OnThemeClick">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSettingsTheme"/>
+                        <TextBlock x:Name="ThemeValue" Style="{StaticResource SettingsRowValue}"/>
+                    </StackPanel>
+                </Button>
                 <TextBlock x:Name="ThemeNote" Style="{StaticResource SupNoteTextStyle}" Margin="0"
                            Visibility="Collapsed"/>
 
-                <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" c:Loc.Key="SupBgSetting"
-                           Margin="0,9.6,0,0"/>
-                <ToggleSwitch x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled"/>
+                <Button Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Margin="0,17.6,0,0"
+                        Click="OnLanguageClick">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSetupLanguageHeader"/>
+                        <TextBlock x:Name="LanguageValue" Style="{StaticResource SettingsRowValue}"/>
+                    </StackPanel>
+                </Button>
+
+                <ToggleSwitch x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled" Margin="0,17.6,0,0">
+                    <ToggleSwitch.Header>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupBgSetting"/>
+                    </ToggleSwitch.Header>
+                </ToggleSwitch>
                 <TextBlock x:Name="BackgroundNote" Style="{StaticResource SupNoteTextStyle}" Margin="0,0,0,0"/>
 
-                <Button x:Name="LogoutButton" c:Loc.Key="SupSettingsLogout" Click="OnLogoutClick"
-                        HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                <Button x:Name="LogoutButton" Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch"
+                        Margin="0,17.6,0,0" Click="OnLogoutClick">
+                    <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSettingsLogout"/>
+                </Button>
 
                 <Button x:Name="SelfTestButton" c:Loc.Key="SupSelfTest" Click="OnSelfTestClick"
                         HorizontalAlignment="Stretch" Margin="0,38.4,0,0"/>

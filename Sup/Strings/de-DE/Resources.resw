@@ -6225,4 +6225,10 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupSelfChat" xml:space="preserve">
     <value>Gespeicherte Nachrichten</value>
   </data>
+  <data name="SupSettingsState" xml:space="preserve">
+    <value>Verbindung</value>
+  </data>
+  <data name="SupSettingsConnected" xml:space="preserve">
+    <value>verbunden</value>
+  </data>
 </root>
