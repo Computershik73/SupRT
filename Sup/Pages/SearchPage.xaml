@@ -5,8 +5,8 @@
     xmlns:c="using:Sup.Controls"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- Search (UI spec §5.8, 2.16's ChatSearchPage): chats by name, then
-         messages by their words (Pages/SearchPage.xaml.h). A row: the chat's
+    <!-- Search (UI spec §5.8, 2.16's ChatSearchPage; modern Metro §6.9): chats
+         and people by name, then messages by their words (Pages/SearchPage.xaml.h). A row: the chat's
          name SemiLight 25.6 with the time at the right, under it the message
          (or the chat's preview) subtle, two lines at most. -->
     <Page.Transitions>
@@ -28,29 +28,40 @@
         <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6"
                  FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource ContentControlFontSize}"
                  InputScope="Search" TextChanged="OnSearchChanged"/>
+        <!-- Groups under small capitals (CHATS, PEOPLE, MESSAGES): a head is a row of
+             its own (SearchHit::IsHead). What was found is lit in the accent by
+             OnContainer - Run.Text takes no binding on 8.1. -->
         <ListView x:Name="Results" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True"
-                  ItemClick="OnResultClick" Padding="19.2,0,19.2,0">
+                  ItemClick="OnResultClick" Padding="19.2,0,19.2,0" ContainerContentChanging="OnContainer">
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <Grid Margin="0,0,0,14.4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaLightTextFontFamily}"
-                                   FontSize="25.6" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}"
-                                   Margin="9.6,0,0,0" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding Text}"
-                                   FontFamily="{StaticResource WaTextFontFamily}" Foreground="{StaticResource WaSubtleBrush}"
-                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                    <Grid>
+                        <TextBlock Text="{Binding Title}" Visibility="{Binding HeadVisibility}" FontSize="12.8"
+                                   CharacterSpacing="100" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
+                                   Foreground="{ThemeResource PhoneMidBrush}" Margin="0,9.6,0,9.6"/>
+                        <Grid Visibility="{Binding RowVisibility}" Margin="0,0,0,14.4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="TitleText" FontFamily="{StaticResource WaLightTextFontFamily}"
+                                       FontSize="25.6" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Time}" Foreground="{StaticResource WaSubtleBrush}"
+                                       Margin="9.6,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="BodyText" Grid.Row="1" Grid.ColumnSpan="2"
+                                       FontFamily="{StaticResource WaTextFontFamily}" Foreground="{StaticResource WaSubtleBrush}"
+                                       TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                        </Grid>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+        <!-- Nothing found: one grey line at the top left, no picture in the middle (the SDK's empty list style). -->
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Style="{ThemeResource ListViewEmptyStaticTextBlockStyle}"
+                   Margin="19.2,0,19.2,0" Visibility="Collapsed"/>
     </Grid>
 </Page>

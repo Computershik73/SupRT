@@ -6,11 +6,18 @@
 // it - sup.db's full-text index (Data/queries searchMessages) on the Reader
 // thread, 0.3 s after the typing stops, the newest 100. A tap opens the chat.
 //
-// 2.16 lit the words found in the accent colour; here the rows are plain
-// text (a later step, with inline runs). Not cached. UI thread only.
+// Modern Metro (§6.9, the mock-up's "Поиск"): the field focused at once, the
+// keyboard up; the answer in groups under small capitals - CHATS (the chat
+// list's), PEOPLE (WhatsApp's contacts by name), MESSAGES - each head a row of
+// its own; what was typed lit in the accent where a title or a text has it
+// (2.16 did too), set by ContainerContentChanging: Run.Text takes no binding on
+// 8.1. Nothing typed: the recent chats. Nothing found: one grey line at the top
+// left (the SDK's ListViewEmptyStaticTextBlockStyle). Not cached. UI thread only.
 //
 
 #pragma once
+
+#include <string>
 
 #include "Pages\SearchPage.g.h"
 #include "Data\reader.h"
@@ -28,6 +35,11 @@ namespace Sup
 			property Platform::String^ Text { Platform::String^ get() { return _text; } }
 			property Platform::String^ Time { Platform::String^ get() { return _time; } }
 			property Platform::String^ Jid { Platform::String^ get() { return _jid; } }
+			// A group's head (Title alone) or a row.
+			property Windows::UI::Xaml::Visibility HeadVisibility { Windows::UI::Xaml::Visibility get() {
+				return _jid->IsEmpty() ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed; } }
+			property Windows::UI::Xaml::Visibility RowVisibility { Windows::UI::Xaml::Visibility get() {
+				return _jid->IsEmpty() ? Windows::UI::Xaml::Visibility::Collapsed : Windows::UI::Xaml::Visibility::Visible; } }
 
 		internal:
 			SearchHit(Platform::String^ jid, Platform::String^ title, Platform::String^ text, Platform::String^ time)
@@ -54,6 +66,11 @@ namespace Sup
 			void OnSearchChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnResultClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void Search();
+			void OnContainer(Windows::UI::Xaml::Controls::ListViewBase^ sender,
+				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
+			void ShowEmpty();
+
+			std::wstring _wanted;  // what is lit, folded
 
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _delay;
