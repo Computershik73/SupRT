@@ -41,13 +41,12 @@ namespace
 }
 
 NewGroupPage::NewGroupPage()
-	: _busy(false)
+	: _busy(false), _naming(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	Localizer &loc = AppHost::Current().Localizer();
 	PageTitle->LargeTitle = loc.GetLower(L"CreateGroupTitle");
-	ParticipantsTitle->Text = loc.GetLower(L"GroupInfoParticipants");
 	People->ItemsSource = AppHost::Current().Contacts().Items();
 }
 
@@ -61,7 +60,14 @@ void NewGroupPage::OnNavigatedTo(NavigationEventArgs^ e)
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{
 			args->Handled = true;
-			self->Frame->GoBack();
+			if (self->_naming && !self->_busy)
+			{
+				self->Step(false);  // back to the people, ticks kept
+			}
+			else
+			{
+				self->Frame->GoBack();
+			}
 		}
 	});
 }
@@ -83,11 +89,88 @@ void NewGroupPage::OnSelectionChanged(Object^ sender, SelectionChangedEventArgs^
 {
 	(void) sender;
 	(void) e;
+	ShowStrip();
 	UpdateCreate();
+}
+
+void NewGroupPage::ShowStrip()
+{
+	Strip->Children->Clear();
+	auto tilt = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaTiltButtonStyle"));
+	WeakReference weak(this);
+	for (unsigned i = 0; i < People->SelectedItems->Size; ++i)
+	{
+		ContactItem^ person = dynamic_cast<ContactItem^>(People->SelectedItems->GetAt(i));
+		if (person == nullptr)
+		{
+			continue;
+		}
+		auto picture = ref new Image();
+		picture->Width = 48;
+		picture->Height = 48;
+		picture->Stretch = Windows::UI::Xaml::Media::Stretch::UniformToFill;
+		auto source = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		source->DecodePixelWidth = 120;
+		source->UriSource = ref new Uri(person->AvatarUri->IsEmpty() ? L"ms-appx:///Assets/Wa/default-contact-icon.png" : person->AvatarUri);
+		picture->Source = source;
+		auto tile = ref new Grid();
+		tile->Background = safe_cast<Windows::UI::Xaml::Media::Brush^>(Application::Current->Resources->Lookup(L"WaChromeBrush"));
+		tile->Children->Append(picture);
+		auto button = ref new Button();
+		button->Style = tilt;
+		button->Margin = Thickness(0, 0, 9.6, 0);
+		button->Content = tile;
+		button->Click += ref new RoutedEventHandler([weak, person](Object^, RoutedEventArgs^)
+		{
+			NewGroupPage^ self = weak.Resolve<NewGroupPage>();
+			unsigned at = 0;
+			if (self != nullptr && !self->_busy && self->People->SelectedItems->IndexOf(person, &at))
+			{
+				self->People->SelectedItems->RemoveAt(at);  // SelectionChanged lays the strip out again
+			}
+		});
+		Strip->Children->Append(button);
+	}
+	StripView->Visibility = !_naming && Strip->Children->Size > 0 ? Windows::UI::Xaml::Visibility::Visible
+		: Windows::UI::Xaml::Visibility::Collapsed;
+}
+
+void NewGroupPage::Step(bool naming)
+{
+	_naming = naming;
+	const Windows::UI::Xaml::Visibility shown = Windows::UI::Xaml::Visibility::Visible, hidden = Windows::UI::Xaml::Visibility::Collapsed;
+	People->Visibility = naming ? hidden : shown;
+	Picked->Visibility = naming ? shown : hidden;
+	NameStep->Visibility = naming ? shown : hidden;
+	NextButton->Visibility = naming ? hidden : shown;
+	CreateButton->Visibility = naming ? shown : hidden;
+	if (naming)
+	{
+		auto picked = ref new Platform::Collections::Vector<Object^>();
+		for (unsigned i = 0; i < People->SelectedItems->Size; ++i)
+		{
+			picked->Append(People->SelectedItems->GetAt(i));
+		}
+		Picked->ItemsSource = picked;
+		SubjectBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+	}
+	ShowStrip();
+	UpdateCreate();
+}
+
+void NewGroupPage::OnNextClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (People->SelectedItems->Size > 0)
+	{
+		Step(true);
+	}
 }
 
 void NewGroupPage::UpdateCreate()
 {
+	NextButton->IsEnabled = !_busy && People->SelectedItems->Size > 0;
 	CreateButton->IsEnabled = !_busy && !Trimmed(SubjectBox->Text).empty() && People->SelectedItems->Size > 0;
 }
 
