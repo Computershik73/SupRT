@@ -7,9 +7,10 @@
 // second), applied in place by id (Data/mediagroup diffMedia) so the grid
 // and the viewer keep their place.
 //
-// The tab shows all four kinds newest first, in WhatsApp 2.16's groups by
-// time (mediaGroupKey; titles GroupingRecent... or the month's name or the
-// year). The viewer pages through photos and videos only, oldest first, as
+// The tab shows its kinds (SetKinds: photos and videos, or audio and voice
+// notes - the media list's pivot) newest first, in groups by month (the month's
+// name, with its year when not this one: the media list's heads, clickable to
+// the day picker as the chat's days are). The viewer pages through photos and videos only, oldest first, as
 // 2.16's ChatMediaPage slid from older to newer. A change to who is in a
 // group rebuilds the groups (the grid starts again at its top): media come
 // rarely while one looks at them; a download finishing only refills its item.
@@ -49,6 +50,11 @@ namespace Sup
 
 			// viewer: photos and videos, oldest first; else the tab's four kinds, newest first.
 			void Open(const std::string &jid, bool viewer);
+			// The tab's kinds: Visual photos and videos, Sound audio and voice notes, AllKinds both.
+			enum Kinds { AllKinds = 0, Visual = 1, Sound = 2 };
+			void SetKinds(int kinds) { _kinds = kinds; }
+			bool Shows(const sup::data::MediaRow &row) const;
+			const std::vector<sup::data::MediaRow> &Rows() const { return _rows; }
 			// Safe twice; the destructor calls it.
 			void Close();
 
@@ -89,6 +95,7 @@ namespace Sup
 			std::string _jid;
 			bool _group;     // the chat is a group: footers name the author
 			bool _viewer;
+			int _kinds;      // Kinds
 			bool _open;
 			bool _loaded;
 			bool _querying;

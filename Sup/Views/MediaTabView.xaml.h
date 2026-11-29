@@ -9,8 +9,11 @@
 // forward (Services/Forwarding) or delete it (for me, after 2.16's question for
 // its kind).
 //
-// The page opens it with the chat's JID and closes it when it leaves; the
-// model is the tab's own. UI thread only.
+// The page opens it with the chat's JID and its kinds (MediaModel::Kinds: the
+// media list's pivot has one view a kind) and closes it when it leaves; the
+// model is the view's own. The groups are months, their heads as the chat's
+// day titles; a tap on one asks the page for the day picker (MonthTapped with
+// the head's newest time), whose day comes back to ScrollTo. UI thread only.
 //
 
 #pragma once
@@ -32,7 +35,12 @@ namespace Sup
 			MediaTabView();
 
 		internal:
-			void Open(Platform::String^ jid);
+			void Open(Platform::String^ jid, int kinds = 0);
+			// The days with media of this view's kinds, oldest first, for the day picker:
+			// each one's newest item as its firstId (the grid is newest first).
+			std::vector<sup::data::MessageDay> Days(int64_t utcOffsetMs) const;
+			void ScrollTo(int64_t id);
+			std::function<void(int64_t tsMs)> MonthTapped;
 			void Close();
 			// A photo or a video was tapped.
 			std::function<void(ViewModels::MediaItem^)> Opened;
@@ -43,6 +51,7 @@ namespace Sup
 			void OnItemClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnHolding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
 			void ShowState();
+			void OnHeadTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void ConfirmDelete(ViewModels::MediaItem^ item);
 
 			std::unique_ptr<ViewModels::MediaModel> _model;

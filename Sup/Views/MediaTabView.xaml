@@ -42,11 +42,14 @@
             <GridView.GroupStyle>
                 <GroupStyle HidesIfEmpty="True">
                     <GroupStyle.HeaderTemplate>
+                        <!-- A month as the chat's day title (MessageListView's DayText): Light 25.6,
+                             subtle; a tap opens the day picker (MonthTapped). -->
                         <DataTemplate>
-                            <Grid Height="64">
-                                <TextBlock Text="{Binding Title}" Margin="0,0,0,9.6" VerticalAlignment="Bottom"
-                                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="22.4"
-                                           Foreground="{ThemeResource PhoneAccentBrush}"/>
+                            <Grid Background="Transparent" Tapped="OnHeadTapped">
+                                <TextBlock Text="{Binding Title}" Margin="0,9.6,0,6.4"
+                                           FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
+                                           Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
+                                           TextTrimming="CharacterEllipsis"/>
                             </Grid>
                         </DataTemplate>
                     </GroupStyle.HeaderTemplate>

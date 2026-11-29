@@ -6,8 +6,11 @@
     xmlns:v="using:Sup.Views"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- A chat's media, all of it (Pages/MediaListPage.xaml.h): the info
-         page's old media tab as a page of its own. -->
+    <!-- A chat's media, all of it (Pages/MediaListPage.xaml.h), laid out as the
+         main page: the chat's name where the main page's connection line stands
+         (19,32.4 in the window, its Segoe WP 16), the system pivot under it with
+         the kinds as its headers (WaTabHeaderTemplate). The pivot keeps the
+         status bar's room itself (App's BarRoom leaves this page's top alone). -->
     <Page.Transitions>
         <TransitionCollection>
             <NavigationThemeTransition>
@@ -18,11 +21,17 @@
         </TransitionCollection>
     </Page.Transitions>
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <c:WaPageTitle x:Name="PageTitle"/>
-        <v:MediaTabView x:Name="MediaView" Grid.Row="1" Margin="19.2,0,0,0"/>
+        <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaTabHeaderTemplate}">
+            <PivotItem x:Name="VisualItem" Margin="0">
+                <v:MediaTabView x:Name="Visual"/>
+            </PivotItem>
+            <PivotItem x:Name="SoundItem" Margin="0">
+                <v:MediaTabView x:Name="Sound"/>
+            </PivotItem>
+        </Pivot>
+        <TextBlock x:Name="ChatName" Margin="19,32.4,19.2,0" VerticalAlignment="Top" IsHitTestVisible="False"
+                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="16" TextWrapping="NoWrap"
+                   TextTrimming="CharacterEllipsis" SizeChanged="OnNameSized"/>
+        <v:DayPicker x:Name="Days" Canvas.ZIndex="2"/>
     </Grid>
 </Page>

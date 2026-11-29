@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "ViewModels\MediaModel.h"
+#include "Data\chattime.h"
 #include "Data\mediagroup.h"
 #include "Data\queries.h"
 #include "Data\utf.h"
@@ -45,7 +46,7 @@ namespace
 
 MediaModel::MediaModel(Sup::Services::ControlClient &client, Reader &reader, Sup::Services::Format &format,
 	Sup::Services::Localizer &localizer)
-	: _client(client), _reader(reader), _format(format), _localizer(localizer), _group(false), _viewer(false),
+	: _client(client), _reader(reader), _format(format), _localizer(localizer), _group(false), _viewer(false), _kinds(AllKinds),
 	  _open(false), _loaded(false), _querying(false), _dirty(false), _items(ref new Vector<Object^>()),
 	  _groups(ref new Vector<Object^>()), _changedSubscription(0), _thumbSubscription(0), _progressSubscription(0),
 	  _languageSubscription(0), _nextSubscription(0)
@@ -300,6 +301,10 @@ void MediaModel::RebuildGroups()
 	String^ currentTitle;
 	for (size_t i = 0; i < _rows.size(); ++i)
 	{
+		if (!Shows(_rows[i]))
+		{
+			continue;  // the other tab's
+		}
 		String^ title = GroupTitle(_rows[i], now, offset, month);
 		if (current == nullptr || title != currentTitle)
 		{
@@ -335,23 +340,21 @@ String^ MediaModel::FooterOf(const MediaRow &row)
 	return when;
 }
 
+bool MediaModel::Shows(const MediaRow &row) const
+{
+	const bool visual = row.type == MsgType::Image || row.type == MsgType::Video;
+	return _kinds == AllKinds || (_kinds == Visual) == visual;
+}
+
 String^ MediaModel::GroupTitle(const MediaRow &row, int64_t nowMs, int64_t offsetMs, DateTimeFormatter^ month)
 {
-	const MediaGroupKey key = mediaGroupKey(row.ts, nowMs, offsetMs);
-	switch (key.group)
-	{
-	case MediaGroup::Recent: return _localizer.Get(L"GroupingRecent");
-	case MediaGroup::ThisWeek: return _localizer.Get(L"GroupingThisWeek");
-	case MediaGroup::ThisMonth: return _localizer.Get(L"GroupingThisMonth");
-	case MediaGroup::Month:
-		{
-			DateTime when;
-			when.UniversalTime = row.ts * 10000 + kUnixEpochTicks;
-			return month->Format(when);
-		}
-	default:
-		return key.year.ToString();
-	}
+	// A month, as the chat's day picker counts them; its year when not this one.
+	const CivilDate date = localDate(row.ts, offsetMs);
+	const CivilDate today = localDate(nowMs, offsetMs);
+	DateTime when;
+	when.UniversalTime = row.ts * 10000 + kUnixEpochTicks;
+	String^ name = _localizer.Lower(month->Format(when));
+	return date.year == today.year ? name : name + L" " + date.year.ToString();
 }
 
 int MediaModel::Subscribe(std::function<void()> fn)
