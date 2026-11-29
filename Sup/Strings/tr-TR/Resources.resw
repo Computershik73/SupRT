@@ -6226,4 +6226,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupFindPlace" xml:space="preserve">
     <value>yer bul</value>
   </data>
+  <data name="SupSelfChat" xml:space="preserve">
+    <value>Kayıtlı mesajlar</value>
+  </data>
 </root>

@@ -6186,4 +6186,7 @@ Get it for free at {0}</value>
   <data name="SupFindPlace" xml:space="preserve">
     <value>find a place</value>
   </data>
+  <data name="SupSelfChat" xml:space="preserve">
+    <value>Saved messages</value>
+  </data>
 </root>

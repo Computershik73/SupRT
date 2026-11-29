@@ -32,7 +32,6 @@ void ChatItem::Fill(const ChatRow &row)
 {
 	_row = row;
 	_jid = Str(row.jid);
-	_title = Str(row.title);
 	_avatarUri = Str(sup::data::localFileUri(Sup::Services::AppHost::Current().LocalFolder(), row.avatarPath));
 	MakeTexts();
 	Changed();
@@ -68,7 +67,10 @@ bool ChatItem::MakeTexts()
 	String^ time = host.Format().ChatTime(_row.lastTs);
 	const bool muted = _row.mutedUntil == -1 || _row.mutedUntil > Sup::Services::Format::NowMs();
 
-	const bool changed = preview != _preview || sender != _sender || time != _time || muted != _muted;
+	String^ title = host.ChatTitle(_row.jid, _row.title);
+
+	const bool changed = title != _title || preview != _preview || sender != _sender || time != _time || muted != _muted;
+	_title = title;
 	_preview = preview;
 	_sender = sender;
 	_time = time;

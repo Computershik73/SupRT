@@ -152,7 +152,7 @@ void CallLogModel::Fill()
 			+ (c.video ? L" \x00B7 " + _localizer.Get(L"SupCallKindVideo") : L"") + L" \x00B7 " + _format.CallTime(c.ts);
 		Brush^ brush = Resource(callArrow(c) == CallArrow::Missed ? L"WaAccentTextBrush" : L"WaSubtleBrush");
 		const std::string photo = localFileUri(folder, c.avatarPath);
-		items.push_back(ref new CallLogItem(Str(c.jid), Str(c.title), count, subtitle, brush,
+		items.push_back(ref new CallLogItem(Str(c.jid), Sup::Services::AppHost::Current().ChatTitle(c.jid, c.title), count, subtitle, brush,
 			photo.empty() ? L"ms-appx:///Assets/Wa/default-contact-icon.png" : Str(photo), c.id, groups[i].first,
 			groups[i].count));
 	}

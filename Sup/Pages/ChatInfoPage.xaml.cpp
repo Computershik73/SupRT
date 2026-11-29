@@ -507,7 +507,7 @@ void ChatInfoPage::Show()
 		Created->Text = L"";
 		ReadOnlyBar->Visibility = Shown(false);
 	}
-	HeroName->Text = Str(title);
+	HeroName->Text = AppHost::Current().ChatTitle(_jid, title);
 	FitName();
 	StartMarquee();
 	ShowHero();

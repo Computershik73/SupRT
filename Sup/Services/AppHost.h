@@ -57,6 +57,9 @@ namespace Sup
 			ViewModels::ContactListModel &Contacts() { return _contacts; }
 			ViewModels::CallLogModel &CallLog() { return _callLog; }
 			ViewModels::MessageModel &Messages() { return _messages; }
+			// A chat's title as shown (UTF-8 in): our chat with ourselves is
+			// SupSelfChat ("Saved messages", the user's ask), not our number.
+			Platform::String^ ChatTitle(const std::string &jid, const std::string &title);
 			// The core in this process: its media channel (voip spec §3.4).
 			InProcCoreLink &InProcLink() { return _link; }
 			// Calls work only with the core in this process (voip spec §3.7) and

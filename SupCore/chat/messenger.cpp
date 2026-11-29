@@ -217,6 +217,11 @@ void Messenger::attach(Socket &sock)
             if (st.syncType == proto::Message_HistorySyncType_RECENT) onSync(st.syncType, -1, true);
         });
     }
+    // SupRT: the recent history's chats are in sup.db once the writer is past them: their names then.
+    sock.ev.on<wa::MessagingHistoryStatus>([this](const wa::MessagingHistoryStatus &st) {
+        if (st.syncType == proto::Message_HistorySyncType_RECENT)
+            writer_.post([this](store::Txn &) { bulk_.post([this] { resolveNames(); }); });
+    });
     sock.ev.on<wa::LidMappingUpdate>([this](const wa::LidMappingUpdate &u) {
         const std::string lid = wa::binary::jidNormalizedUser(u.lid);
         const std::string pn = wa::binary::jidNormalizedUser(u.pn);
@@ -279,6 +284,7 @@ void Messenger::onOpen()
     });
     bulk_.post([this] { syncGroups(); });
     bulk_.post([this] { resolveLids(); });
+    bulk_.post([this] { resolveNames(); });
     media_.post([this] { downloadStickers(); });
     avatars_.post([this] {
         std::set<std::string> waiting;
@@ -1247,6 +1253,49 @@ void Messenger::resolveLids()
     SUP_LOG("wa") << "LID contacts resolved:" << pairs->size();
     writer_.post([pairs](store::Txn &t) {
         for (const auto &[lid, pn] : *pairs) store::mergeLid(t, lid, pn);
+    });
+}
+
+// SupRT: a business's or a bot's chat that came by history alone had no name in sup.db - its
+// messages there carry neither pushName nor verifiedBizName, which only live ones do - and was
+// listed as its number. WhatsApp's apps ask usync for the verified name (whatsmeow's GetUserInfo);
+// asked here for every 1:1 chat with no name of any kind. A person has none and stays a number.
+void Messenger::resolveNames()
+{
+    std::shared_ptr<Socket> sock = socket_();
+    if (!sock || !online_) return;
+    std::string me;
+    if (std::optional<wa::auth::Me> u = sock->user()) me = wa::binary::jidNormalizedUser(u->id);
+    std::vector<std::string> jids;
+    try {
+        db::Stmt s = reader().prepare(
+            "SELECT c.jid FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid WHERE c.kind = ?1"
+            " AND COALESCE(ct.name, '') = '' AND COALESCE(ct.notify, '') = '' AND COALESCE(c.name, '') = ''");
+        s.bind(1, int64_t(db::ChatKind::User));
+        while (s.step()) {
+            std::string jid(s.text(0));
+            if (jid != me) jids.push_back(std::move(jid));  // our own chat: the app names it
+        }
+    } catch (const std::exception &e) {
+        SUP_WARN("wa") << "nameless chats:" << e.what();
+        return;
+    }
+    auto names = std::make_shared<std::vector<std::pair<std::string, std::string>>>();
+    const size_t kBatch = 50;  // users per usync query
+    for (size_t i = 0; i < jids.size() && !stopping_; i += kBatch) {
+        const std::vector<std::string> batch(jids.begin() + i, jids.begin() + std::min(jids.size(), i + kBatch));
+        try {
+            for (const wa::socket::USyncResultItem &r : sock->fetchVerifiedNames(batch))
+                if (r.verifiedName) names->emplace_back(wa::binary::jidNormalizedUser(r.id), *r.verifiedName);
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "verified names:" << e.what();
+            return;
+        }
+    }
+    SUP_LOG("wa") << "nameless chats:" << jids.size() << "verified names:" << names->size();
+    if (names->empty()) return;
+    writer_.post([names](store::Txn &t) {
+        for (const auto &[jid, name] : *names) store::setVerifiedName(t, jid, name);
     });
 }
 

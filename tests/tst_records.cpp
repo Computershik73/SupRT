@@ -413,6 +413,21 @@ TEST(Records, lidAuthorMerges)
              int64_t(1));
 }
 
+// SupRT: a business's verified name fills a contact with none, never a saved one; the chat is re-listed.
+TEST(Records, verifiedNameFillsOnlyTheNameless)
+{
+    Fixture f;
+    store::Batch b;
+    b.messages = {msg(A, "M1", 100)};
+    f.apply(b);
+    const int64_t before = f.one("SELECT seq FROM chats");
+    f.tx([](store::Txn &t) { store::setVerifiedName(t, A, "Contoso Pizza"); });
+    ASSERT_EQ(f.text("SELECT name FROM contacts WHERE jid = '79001111111@s.whatsapp.net'"), std::string("Contoso Pizza"));
+    ASSERT_GT(f.one("SELECT seq FROM chats"), before);
+    f.tx([](store::Txn &t) { store::setVerifiedName(t, A, "Another"); });
+    ASSERT_EQ(f.text("SELECT name FROM contacts WHERE jid = '79001111111@s.whatsapp.net'"), std::string("Contoso Pizza"));
+}
+
 // A re-delivered media message keeps its download; state changes re-list it.
 TEST(Records, mediaRows)
 {

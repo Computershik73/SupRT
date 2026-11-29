@@ -6222,4 +6222,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupFindPlace" xml:space="preserve">
     <value>найти место</value>
   </data>
+  <data name="SupSelfChat" xml:space="preserve">
+    <value>Избранное</value>
+  </data>
 </root>

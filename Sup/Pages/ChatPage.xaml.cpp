@@ -481,7 +481,7 @@ void ChatPage::ShowHeader()
 	const sup::data::ChatHeader &h = host.Messages().Header();
 	if (h.chatId != 0)
 	{
-		ChatTitle->Text = Str(h.title);
+		ChatTitle->Text = host.ChatTitle(host.Messages().Jid(), h.title);
 	}
 	ShowAvatar();
 	// Channels take no messages; nor a group we are no longer in.

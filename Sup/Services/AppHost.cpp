@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Services\AppHost.h"
 #include "Data\languages.h"
+#include "Data\phonematch.h"
 #include "Data\utf.h"
 
 using namespace Sup::Services;
@@ -224,4 +225,15 @@ void AppHost::WaitForDaemon(bool connected, std::function<void(bool ok)> done)
 		}
 	});
 	wait->timer->Start();
+}
+
+Platform::String^ AppHost::ChatTitle(const std::string &jid, const std::string &title)
+{
+	const std::string &me = _client.CurrentState().me;
+	if (!me.empty() && jid == sup::data::bareJid(me))
+	{
+		return _localizer.Get(L"SupSelfChat");
+	}
+	const std::wstring t = sup::data::utf16(title);
+	return ref new Platform::String(t.c_str(), static_cast<unsigned>(t.size()));
 }

@@ -6222,4 +6222,7 @@ Obtenla gratis en {0}</value>
   <data name="SupFindPlace" xml:space="preserve">
     <value>buscar un lugar</value>
   </data>
+  <data name="SupSelfChat" xml:space="preserve">
+    <value>Mensajes guardados</value>
+  </data>
 </root>

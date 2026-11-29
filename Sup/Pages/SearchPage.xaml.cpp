@@ -162,7 +162,7 @@ void SearchPage::Search()
 				{
 					text = Str(f.senderName + ": ") + text;
 				}
-				hits->Append(ref new SearchHit(Str(f.jid), Str(f.chatTitle), text, host.Format().ChatTime(f.ts)));
+				hits->Append(ref new SearchHit(Str(f.jid), host.ChatTitle(f.jid, f.chatTitle), text, host.Format().ChatTime(f.ts)));
 			}
 		};
 	}, []() {});

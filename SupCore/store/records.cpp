@@ -386,6 +386,14 @@ void setReadUpTo(Txn &t, const std::string &chat, int64_t ts)
     t.db().prepare("UPDATE chats SET read_ts = MAX(read_ts, ?2) WHERE jid = ?1").bind(1, chat).bind(2, ts).exec();
 }
 
+void setVerifiedName(Txn &t, const std::string &jid, const std::string &name)
+{
+    t.db().prepare("UPDATE contacts SET name = ?2, seq = ?3 WHERE jid = ?1 AND COALESCE(name, '') = ''")
+        .bind(1, jid).bind(2, name).bind(3, t.seq())
+        .exec();
+    if (t.db().changes() > 0) Ctx(t).touchChatByJid(jid);
+}
+
 // The LID's contact becomes the number's: a group author's messages, their
 // reactions, receipts and seats in groups; the number keeps names it has.
 void mergeLidContact(Txn &t, const std::string &lidJid, const std::string &pnJid)

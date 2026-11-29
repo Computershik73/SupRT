@@ -121,6 +121,9 @@ void setStatus(Txn &t, const std::string &chat, const std::string &waId, int sta
 void clearUnread(Txn &t, const std::string &chat);
 void setReadUpTo(Txn &t, const std::string &chat, int64_t ts);
 void mergeLid(Txn &t, const std::string &lidJid, const std::string &pnJid);
+// SupRT: a business's or a bot's verified name (Messenger::resolveNames) for a contact with no
+// name: its chat is listed again under it.
+void setVerifiedName(Txn &t, const std::string &jid, const std::string &name);
 // One row of the call log (voip spec §3.5).
 struct CallRecord {
     std::string waId;      // WhatsApp's call id

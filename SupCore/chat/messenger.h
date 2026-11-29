@@ -141,6 +141,7 @@ private:
                       const std::string &path, int64_t ts, const std::optional<wa::utils::ImageThumb> &thumb);
     void syncGroups();    // bulk lane: subjects + members of every group we are in
     void resolveLids();   // bulk lane: LID contacts whose number is known now -> merged
+    void resolveNames();  // bulk lane (SupRT): nameless 1:1 chats -> their verified names, if any
     void removeStaleMediaFiles();  // bulk lane, at start
 
     store::Writer &writer_;
