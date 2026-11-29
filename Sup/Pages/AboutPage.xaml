@@ -22,7 +22,7 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+            <c:WaPageTitle x:Name="PageTitle"/>
 
             <ScrollViewer Grid.Row="1">
                 <StackPanel Margin="19.2,0,19.2,19.2">

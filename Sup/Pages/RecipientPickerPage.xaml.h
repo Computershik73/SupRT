@@ -13,6 +13,10 @@
 // on a row calls Chosen with its JID and title, on this page: the caller asks
 // what it needs (forwarding confirms) and moves on (App::ShowChat) or stays.
 //
+// People stand in letter groups as on the main page's people tab
+// (ViewModels/ContactGroups, WaLetterHeaderTemplate), and never ourselves (the
+// user's rule for every list of people: one does not pick oneself).
+//
 // The lists are taken from the app's models once, at the start, as 2.16's
 // tabs loaded once; the search filters them by a case-insensitive part of
 // the title, the selected tab first (2.16 searched the tab on screen). A
@@ -57,12 +61,15 @@ namespace Sup
 				std::vector<Platform::Object^> all;  // ChatItem^ or ContactItem^
 				std::vector<std::wstring> keys;      // their titles, folded
 				std::wstring shown;                  // the filter the list shows
+				bool people;                         // ContactItem^ in letter groups
+				Tab() : people(false) {}
 			};
 
 			void Attach();
 			void Detach();
 			void AddTab(Platform::String^ headerKey, std::vector<Platform::Object^> items, bool people);
 			void Filter(Tab &tab);
+			void Show(Tab &tab, const std::vector<Platform::Object^> &items);
 			void OnSearchChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnTabChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);

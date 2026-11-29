@@ -6,7 +6,12 @@
 #include "Pages\RecipientPickerPage.xaml.h"
 #include "Services\AppHost.h"
 #include "ViewModels\ChatItem.h"
+#include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
+#include "Data\phonematch.h"
+#include "Data\utf.h"
+
+#include <algorithm>
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -138,7 +143,7 @@ void RecipientPickerPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_chosen = request.chosen;
 
 	AppHost &host = AppHost::Current();
-	PageTitle->SmallTitle = host.Localizer().GetUpper(request.titleKey);
+	PageTitle->LargeTitle = host.Localizer().GetLower(request.titleKey);  // the main page's pivot header, no "SUP"
 	if (request.chats)
 	{
 		// ChatsListTabData, GroupsListTabData: the chat list as it is, groups alone.
@@ -160,7 +165,15 @@ void RecipientPickerPage::OnNavigatedTo(NavigationEventArgs^ e)
 		AddTab(L"RecentHeader", recent, false);
 		AddTab(L"GroupsHeader", groups, false);
 	}
-	AddTab(L"ContactsHeader", Snapshot(host.Contacts().Items()), true);
+	// Our own JID out: one does not pick oneself.
+	std::vector<Object^> people = Snapshot(host.Contacts().Items());
+	const std::wstring me = sup::data::utf16(sup::data::bareJid(host.Client().CurrentState().me));
+	people.erase(std::remove_if(people.begin(), people.end(), [&me](Object^ item)
+	{
+		String^ jid = JidOf(item);
+		return jid != nullptr && std::wstring(jid->Data(), jid->Length()) == me;
+	}), people.end());
+	AddTab(L"ContactsHeader", people, true);
 	if (_tabs.size() == 1)
 	{
 		Tabs->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -188,13 +201,23 @@ void RecipientPickerPage::AddTab(String^ headerKey, std::vector<Object^> items, 
 	tab.list->ItemTemplate = safe_cast<DataTemplate^>(Resources->Lookup(
 		ref new String(people ? L"PersonRowTemplate" : L"ChatRowTemplate")));
 	tab.list->Margin = Thickness(0, 9.6, 0, 0);
+	tab.people = people;
+	if (people)
+	{
+		// Letter groups as the main page's people tab.
+		tab.list->Padding = Thickness(19.2, 0, 0, 0);
+		auto letters = ref new GroupStyle();
+		letters->HidesIfEmpty = true;
+		letters->HeaderTemplate = safe_cast<DataTemplate^>(Application::Current->Resources->Lookup(L"WaLetterHeaderTemplate"));
+		tab.list->GroupStyle->Append(letters);
+	}
 	tab.keys.reserve(items.size());
 	for (size_t i = 0; i < items.size(); ++i)
 	{
 		tab.keys.push_back(Fold(TitleOf(items[i])));
 	}
 	tab.all.swap(items);
-	tab.list->ItemsSource = ref new Vector<Object^>(tab.all);
+	Show(tab, tab.all);
 	tab.header = AppHost::Current().Localizer().GetLower(headerKey);
 	_tabs.push_back(tab);
 }
@@ -213,8 +236,23 @@ void RecipientPickerPage::Filter(Tab &tab)
 			shown.push_back(tab.all[i]);
 		}
 	}
-	tab.list->ItemsSource = ref new Vector<Object^>(std::move(shown));
+	Show(tab, shown);
 	tab.shown = _filter;
+}
+
+void RecipientPickerPage::Show(Tab &tab, const std::vector<Object^> &items)
+{
+	auto list = ref new Vector<Object^>(items);
+	if (!tab.people)
+	{
+		tab.list->ItemsSource = list;
+		return;
+	}
+	auto source = ref new Windows::UI::Xaml::Data::CollectionViewSource();
+	source->IsSourceGrouped = true;
+	source->ItemsPath = ref new PropertyPath(L"Items");
+	source->Source = ContactGroups::Group(list, [](Object^ item) { return TitleOf(item); });
+	tab.list->ItemsSource = source->View;
 }
 
 void RecipientPickerPage::OnSearchChanged(Object^ sender, TextChangedEventArgs^ e)

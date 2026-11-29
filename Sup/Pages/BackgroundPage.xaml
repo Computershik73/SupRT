@@ -26,7 +26,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <c:WaPageTitle x:Name="PageTitle"/>
         <v:BackgroundSetupView x:Name="Setup" Grid.Row="1" Margin="0,0,0,9.6"/>
     </Grid>
 </Page>

@@ -22,7 +22,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <c:WaPageTitle x:Name="PageTitle"/>
         <TextBlock x:Name="Empty" Grid.Row="1" Visibility="Collapsed" Margin="19.2,0,19.2,0" TextWrapping="Wrap"
                    Style="{StaticResource WaTextLargeStyle}" Foreground="{StaticResource WaSubtleBrush}"/>
         <ListView x:Name="List" Grid.Row="1" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnRowClick">

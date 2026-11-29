@@ -24,7 +24,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <c:WaPageTitle x:Name="PageTitle"/>
         <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6"
                  FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource ContentControlFontSize}"
                  InputScope="Search" TextChanged="OnSearchChanged"/>

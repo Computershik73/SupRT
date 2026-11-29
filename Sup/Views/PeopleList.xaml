@@ -65,23 +65,7 @@
                         </Style>
                     </ListView.ItemContainerStyle>
                     <ListView.GroupStyle>
-                        <GroupStyle HidesIfEmpty="True">
-                            <GroupStyle.HeaderTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,9.6">
-                                        <Border Width="54.4" Height="54.4" Background="{ThemeResource PhoneAccentBrush}">
-                                            <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
-                                                       FontSize="38.4" Foreground="White" Margin="4.8,0,0,8.8" TextLineBounds="TrimToBaseline"
-                                                       HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
-                                        </Border>
-                                        <TextBlock Text="{Binding Title}" Margin="14.4,0,0,0" VerticalAlignment="Center"
-                                                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
-                                                   FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
-                                                   Foreground="{StaticResource WaSubtleBrush}"/>
-                                    </StackPanel>
-                                </DataTemplate>
-                            </GroupStyle.HeaderTemplate>
-                        </GroupStyle>
+                        <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
                     </ListView.GroupStyle>
                     <ListView.Footer>
                         <StackPanel Margin="0,0,19.2,19.2">

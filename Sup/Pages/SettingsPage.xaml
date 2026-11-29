@@ -38,7 +38,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <c:WaPageTitle x:Name="PageTitle"/>
 
         <!-- Modern Metro's settings (spec §6.8, the mock-up's "настройки"): our profile as a card on
              top, the connection's state as a field, then rows "title over what it is now" - a

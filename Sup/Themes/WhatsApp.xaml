@@ -128,6 +128,22 @@
                        Foreground="{ThemeResource WaAccentTextBrush}"/>
         </StackPanel>
     </DataTemplate>
+    <!-- A letter's head in every list of people (the main page's people tab,
+         the recipient picker, a new group): the accent's tile 54.4 with the
+         letter SemiLight 38.4 at its bottom left, the group's title beside it. -->
+    <DataTemplate x:Key="WaLetterHeaderTemplate">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,9.6">
+            <Border Width="54.4" Height="54.4" Background="{ThemeResource PhoneAccentBrush}">
+                <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
+                           FontSize="38.4" Foreground="White" Margin="4.8,0,0,8.8" TextLineBounds="TrimToBaseline"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+            </Border>
+            <TextBlock Text="{Binding Title}" Margin="14.4,0,0,0" VerticalAlignment="Center"
+                       FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
+                       FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                       Foreground="{StaticResource WaSubtleBrush}"/>
+        </StackPanel>
+    </DataTemplate>
     <!-- A pivot's plain headers (the recipient picker's tabs): as the main page's, Light 32. -->
     <DataTemplate x:Key="WaPivotHeaderTemplate">
         <TextBlock Text="{Binding}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32" Margin="0,0.8,0,0"/>
@@ -217,16 +233,18 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:WaPageTitle">
-                    <!-- As the main page (the user, 2026-11-29): the small title where its
-                         connection's line stands (19 in, 32.4 under the window's top - 6.4
-                         under the status bar's room the page keeps), in that line's Segoe WP
-                         16; the large one as its pivot's headers (WaTabHeaderTemplate),
-                         Light 32, as far under it as the pivot puts them. -->
-                    <StackPanel Margin="19,6.4,19.2,0">
+                    <!-- As the main page without its connection's line (the user,
+                         2026-11-29): the title at once, as its pivot's headers stand
+                         (WaTabHeaderTemplate: Light 32; the pivot's 38 from the window's
+                         top less the status bar's 26 the page keeps, and the header's
+                         0.8), the content under it. No small title any more: "SUP" over
+                         every page was one line too many (PART_Small stays for the
+                         template's contract, never filled). -->
+                    <StackPanel Margin="19,12.8,19.2,0">
                         <TextBlock x:Name="PART_Small" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="16"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                         <TextBlock x:Name="PART_Large" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
-                                   Margin="-0.8,4.8,0,16" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Margin="0,0,0,9.6" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                    Visibility="Collapsed"/>
                         <TextBlock x:Name="PART_Subtitle" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="17.6"
                                    Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"

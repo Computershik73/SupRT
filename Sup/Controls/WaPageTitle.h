@@ -7,10 +7,10 @@
 // (PageTitlePanel.OnLargeTitleChanged / OnSubtitleChanged: the large one
 // shows only while there is no subtitle, the subtitle only while there is
 // no large one). Since 2026-11-29 every such page's title is the main page's
-// (the user's ask): the small one where its connection's line stands, in that
-// line's Segoe WP 16; the large one as its pivot's headers, Segoe WP Light 32
-// (Themes/WhatsApp.xaml). 2.16's were Medium 18.4 over SemiLight 43.2. The
-// subtitle stays PhoneTextSubtleStyle at 22 -> 17.6.
+// pivot header without its connection's line (the user's ask): the large one
+// alone, Segoe WP Light 32, where the pivot's headers stand (Themes/WhatsApp.xaml);
+// no page gives a small one any more ("SUP" went). 2.16's were Medium 18.4 over
+// SemiLight 43.2. The subtitle stays PhoneTextSubtleStyle at 22 -> 17.6.
 //
 // The texts show as given: WhatsApp upper-cased the small title and
 // lower-cased the large one inside the control; here the page passes them
