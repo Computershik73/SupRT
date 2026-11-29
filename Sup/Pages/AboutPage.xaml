@@ -36,13 +36,11 @@
 
                     <TextBlock Style="{StaticResource SupHintTextStyle}" Margin="0,14.4,0,0" c:Loc.Key="SupAboutTagline"/>
 
-                    <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" Margin="0,24,0,4.8"
-                               c:Loc.Key="SupAboutAuthors"/>
+                    <TextBlock x:Name="AuthorsHead" Style="{StaticResource WaFieldLabelStyle}" Margin="0,24,0,4.8"/>
                     <TextBlock Text="Extended and improved by IarChep" FontSize="20" TextWrapping="Wrap"/>
                     <TextBlock Text="Started by Computershik" FontSize="20" TextWrapping="Wrap" Margin="0,4.8,0,0"/>
 
-                    <TextBlock Style="{ThemeResource ControlHeaderTextBlockStyle}" Margin="0,24,0,4.8"
-                               c:Loc.Key="SupAboutBuiltWith"/>
+                    <TextBlock x:Name="BuiltHead" Style="{StaticResource WaFieldLabelStyle}" Margin="0,24,0,4.8"/>
                     <TextBlock Text="baileys-cpp · SQLite · mbed TLS · protobuf · Opus · libwebp" FontSize="17"
                                TextWrapping="Wrap" Opacity="0.85"/>
 

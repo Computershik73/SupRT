@@ -543,6 +543,8 @@
          colour, as a row's name under such a head. Before: the mock-up's small
          capitals (Semibold 12.8, spaced), then the main page's tabs (Light 32)
          - the user's choice of this one, 2026-11-15. -->
+    <!-- Every head of the app (the user's rule, 2026-11-29): the main page's "pinned" and
+         "chats" - Segoe WP Light 25.6, subtle, in lower case (the caller's). -->
     <Style x:Key="WaFieldLabelStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
         <Setter Property="FontSize" Value="25.6"/>

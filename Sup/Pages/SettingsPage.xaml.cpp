@@ -76,7 +76,7 @@ SettingsPage::SettingsPage()
 	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
 	ShowTheme();
 	_me = sup::data::bareJid(host.Client().CurrentState().me);
-	StateHead->Text = host.Localizer().GetUpper(L"SupSettingsState");
+	StateHead->Text = host.Localizer().GetLower(L"SupSettingsState");
 	_filling = false;
 #ifdef NDEBUG
 	ProbeButton->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
@@ -141,7 +141,7 @@ void SettingsPage::Attach()
 		{
 			self->ShowTitle();
 			self->ShowTheme();  // its name in the new language
-			self->StateHead->Text = AppHost::Current().Localizer().GetUpper(L"SupSettingsState");
+			self->StateHead->Text = AppHost::Current().Localizer().GetLower(L"SupSettingsState");
 			self->ShowCore();
 		}
 	});

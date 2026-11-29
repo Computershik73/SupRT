@@ -127,9 +127,8 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <TextBlock x:Name="ListHead" FontSize="12.8" CharacterSpacing="100"
-                                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
-                                   Foreground="{ThemeResource PhoneMidBrush}"/>
+                        <!-- A head as the main page's "pinned" and "chats" (WaFieldLabelStyle). -->
+                        <TextBlock x:Name="ListHead" Style="{StaticResource WaFieldLabelStyle}"/>
                         <ScrollViewer Grid.Row="1" Margin="0,4.8,0,0" VerticalScrollBarVisibility="Hidden">
                             <StackPanel x:Name="Rows"/>
                         </ScrollViewer>

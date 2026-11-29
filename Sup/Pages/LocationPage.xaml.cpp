@@ -428,12 +428,12 @@ void LocationPage::ShowList()
 	const std::vector<Services::Place> &list = _searching ? _found : _nearby;
 	if (_searching)
 	{
-		ListHead->Text = !_sought ? ref new String() : _waiting ? loc.GetUpper(L"SearchingPlaces")
-			: list.empty() ? loc.GetUpper(L"NoPlacesFound") : loc.GetUpper(L"PlacesTitle");
+		ListHead->Text = !_sought ? ref new String() : _waiting ? loc.GetLower(L"SearchingPlaces")
+			: list.empty() ? loc.GetLower(L"NoPlacesFound") : loc.GetLower(L"PlacesTitle");
 	}
 	else
 	{
-		ListHead->Text = loc.GetUpper(L"NearbyPlaces");
+		ListHead->Text = loc.GetLower(L"NearbyPlaces");
 	}
 	const bool shown = _searching ? _sought : !list.empty();
 	ListPart->Visibility = shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;

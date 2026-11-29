@@ -34,6 +34,8 @@ AboutPage::AboutPage()
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	PageTitle->LargeTitle = AppHost::Current().Localizer().GetLower(L"SupAbout");
+	AuthorsHead->Text = AppHost::Current().Localizer().GetLower(L"SupAboutAuthors");  // heads as the main page's "chats"
+	BuiltHead->Text = AppHost::Current().Localizer().GetLower(L"SupAboutBuiltWith");
 	Windows::ApplicationModel::PackageVersion v = Windows::ApplicationModel::Package::Current->Id->Version;
 	VersionText->Text = v.Major.ToString() + L"." + v.Minor.ToString() + L"." + v.Build.ToString() + L"." +
 		v.Revision.ToString();

@@ -51,7 +51,7 @@ namespace
 	// A group's head: a hit without a JID.
 	SearchHit^ Head(const wchar_t *key)
 	{
-		return ref new SearchHit(L"", AppHost::Current().Localizer().GetUpper(ref new String(key)), L"", L"");
+		return ref new SearchHit(L"", AppHost::Current().Localizer().GetLower(ref new String(key)), L"", L"");
 	}
 
 	// text into block, the first place where wanted (folded) is lit in the accent.

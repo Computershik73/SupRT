@@ -42,14 +42,11 @@
             <GridView.GroupStyle>
                 <GroupStyle HidesIfEmpty="True">
                     <GroupStyle.HeaderTemplate>
-                        <!-- A month as the chat's day title (MessageListView's DayText): Light 25.6,
-                             subtle; a tap opens the day picker (MonthTapped). -->
+                        <!-- A month: a head as the main page's "pinned" and "chats" (WaFieldLabelStyle);
+                             a tap opens the day picker (MonthTapped). -->
                         <DataTemplate>
                             <Grid Background="Transparent" Tapped="OnHeadTapped">
-                                <TextBlock Text="{Binding Title}" Margin="0,9.6,0,6.4"
-                                           FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
-                                           Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Title}" Margin="0,9.6,0,6.4" Style="{StaticResource WaFieldLabelStyle}"/>
                             </Grid>
                         </DataTemplate>
                     </GroupStyle.HeaderTemplate>

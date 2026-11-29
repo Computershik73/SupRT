@@ -60,11 +60,9 @@
                     </Grid>
                 </Button>
 
-                <TextBlock x:Name="StateHead" Margin="0,24,0,0" FontSize="12.8" CharacterSpacing="100"
-                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
-                           Foreground="{ThemeResource PhoneMidBrush}"/>
-                <TextBlock x:Name="StateValue" FontSize="24" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"
-                           TextTrimming="CharacterEllipsis"/>
+                <!-- A field as the info page's: the head as the main page's "chats", the value under it. -->
+                <TextBlock x:Name="StateHead" Margin="0,24,0,0" Style="{StaticResource WaFieldLabelStyle}"/>
+                <TextBlock x:Name="StateValue" Style="{StaticResource WaFieldValueStyle}"/>
 
                 <Button Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Margin="0,17.6,0,0"
                         Click="OnThemeClick">

@@ -28,7 +28,8 @@
         <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6"
                  FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource ContentControlFontSize}"
                  InputScope="Search" TextChanged="OnSearchChanged"/>
-        <!-- Groups under small capitals (CHATS, PEOPLE, MESSAGES): a head is a row of
+        <!-- Groups under heads as the main page's "pinned" and "chats" (chats, people,
+             messages; WaFieldLabelStyle): a head is a row of
              its own (SearchHit::IsHead). What was found is lit in the accent by
              OnContainer - Run.Text takes no binding on 8.1. -->
         <ListView x:Name="Results" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True"
@@ -36,9 +37,8 @@
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid>
-                        <TextBlock Text="{Binding Title}" Visibility="{Binding HeadVisibility}" FontSize="12.8"
-                                   CharacterSpacing="100" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"
-                                   Foreground="{ThemeResource PhoneMidBrush}" Margin="0,9.6,0,9.6"/>
+                        <TextBlock Text="{Binding Title}" Visibility="{Binding HeadVisibility}"
+                                   Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
                         <Grid Visibility="{Binding RowVisibility}" Margin="0,0,0,14.4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

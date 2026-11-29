@@ -7,9 +7,9 @@
 // thread, 0.3 s after the typing stops, the newest 100. A tap opens the chat.
 //
 // Modern Metro (§6.9, the mock-up's "Поиск"): the field focused at once, the
-// keyboard up; the answer in groups under small capitals - CHATS (the chat
-// list's), PEOPLE (WhatsApp's contacts by name), MESSAGES - each head a row of
-// its own; what was typed lit in the accent where a title or a text has it
+// keyboard up; the answer in groups under heads as the main page's "pinned" and
+// "chats" (the user's rule for every head) - chats (the chat list's), people
+// (WhatsApp's contacts by name), messages - each head a row of its own; what was typed lit in the accent where a title or a text has it
 // (2.16 did too), set by ContainerContentChanging: Run.Text takes no binding on
 // 8.1. Nothing typed: the recent chats. Nothing found: one grey line at the top
 // left (the SDK's ListViewEmptyStaticTextBlockStyle). Not cached. UI thread only.
