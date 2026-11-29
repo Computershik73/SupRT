@@ -77,7 +77,10 @@ OpenStreetMap France - an ISP holds handshakes with tile.openstreetmap.org for 8
 `sup_http_get` through `Services/TileLoader` and `Data/tilequeue`, since the phone's Schannel offers
 ECDHE-RSA only with CBC, which OSM's own servers refuse); since 2026-11-29 the page is modern Metro's
 (spec §6.7, probe D2's moves): the map under a sheet with the place, "find a place", "send" and the
-places nearby, its words from `Services/PlaceFinder` - no provider yet (`NoPlaceFinder`). Not yet: invitations and an info page for
+places nearby, its words from `Services/PlaceFinder` - no provider yet (`NoPlaceFinder`). M7 (2026-11-29,
+modern Metro §6.8-6.9; built, waits for the phone): settings, profile, search, new group, statuses in the
+viewer, crop, the emoji tabs' line, the banner's swipes; our own chat is "Saved messages" (`AppHost::ChatTitle`),
+businesses and bots by their usync verified names (`Messenger::resolveNames`). Not yet: invitations and an info page for
 people without WhatsApp, rich text in the viewer's caption. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4: the calls tab of the Metro main page
