@@ -21,6 +21,7 @@
 
 #include "Pages\SearchPage.g.h"
 #include "Data\reader.h"
+#include "ViewModels\ContactGroups.h"
 
 namespace Sup
 {
@@ -69,6 +70,10 @@ namespace Sup
 			void OnContainer(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
 			void ShowEmpty();
+			ViewModels::ContactGroup^ Group(const wchar_t *key);  // a new group of the answer, under its head
+			void Bind();  // the groups to the list (heads that stick)
+
+			Platform::Collections::Vector<Platform::Object^>^ _groups;  // ViewModels::ContactGroup^
 
 			std::wstring _wanted;  // what is lit, folded
 

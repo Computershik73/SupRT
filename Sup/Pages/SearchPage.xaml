@@ -28,18 +28,27 @@
         <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6"
                  FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource ContentControlFontSize}"
                  InputScope="Search" TextChanged="OnSearchChanged"/>
-        <!-- Groups under heads as the main page's "pinned" and "chats" (chats, people,
-             messages; WaFieldLabelStyle): a head is a row of
-             its own (SearchHit::IsHead). What was found is lit in the accent by
-             OnContainer - Run.Text takes no binding on 8.1. -->
+        <!-- Groups (chats, people, messages) under heads as the main page's "pinned" and
+             "chats" (WaFieldLabelStyle), sticking at the list's top as group heads do, on
+             the page's colour. What was found is lit in the accent by OnContainer -
+             Run.Text takes no binding on 8.1. -->
         <ListView x:Name="Results" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="True"
                   ItemClick="OnResultClick" Padding="19.2,0,19.2,0" ContainerContentChanging="OnContainer">
+            <ListView.GroupStyle>
+                <GroupStyle HidesIfEmpty="True">
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate>
+                            <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="0,3.2,0,6.4">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource WaFieldLabelStyle}"/>
+                            </Border>
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
             <ListView.ItemTemplate>
                 <DataTemplate>
                     <Grid>
-                        <TextBlock Text="{Binding Title}" Visibility="{Binding HeadVisibility}"
-                                   Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
-                        <Grid Visibility="{Binding RowVisibility}" Margin="0,0,0,14.4">
+                        <Grid Margin="0,0,0,14.4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>

@@ -9,6 +9,7 @@
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "ViewModels\ChatItem.h"
+#include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
 
 using namespace Sup::Pages;
@@ -48,11 +49,6 @@ namespace
 	const int kMessages = 100;
 	const size_t kRecent = 8;  // the recent chats while nothing is typed
 
-	// A group's head: a hit without a JID.
-	SearchHit^ Head(const wchar_t *key)
-	{
-		return ref new SearchHit(L"", AppHost::Current().Localizer().GetLower(ref new String(key)), L"", L"");
-	}
 
 	// text into block, the first place where wanted (folded) is lit in the accent.
 	void Light(TextBlock^ block, String^ text, const std::wstring &wanted)
@@ -156,8 +152,7 @@ void SearchPage::Search()
 	AppHost &host = AppHost::Current();
 	sup::data::cancelJob(_job);
 	_job = sup::data::newJobToken();
-	auto hits = ref new Vector<Object^>();
-	Results->ItemsSource = hits;
+	_groups = ref new Vector<Object^>();
 	EmptyText->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	const std::wstring wanted = Fold(SearchBox->Text);
 	const std::vector<Object^> chats = host.Chats().Listed();
@@ -165,35 +160,30 @@ void SearchPage::Search()
 	{
 		// Nothing typed: the recent chats, as the list has them.
 		_wanted.clear();
+		ContactGroup^ recent = Group(L"RecentHeader");
 		for (size_t i = 0; i < chats.size() && i < kRecent; ++i)
 		{
 			if (ChatItem^ chat = dynamic_cast<ChatItem^>(chats[i]))
 			{
-				if (hits->Size == 0)
-				{
-					hits->Append(Head(L"RecentHeader"));
-				}
-				hits->Append(ref new SearchHit(chat->Jid, chat->Title, chat->Preview, chat->Time));
+				recent->Items->Append(ref new SearchHit(chat->Jid, chat->Title, chat->Preview, chat->Time));
 			}
 		}
+		Bind();
 		return;
 	}
 	_wanted = wanted;
 	// The chats by name first, as the list has them now.
+	ContactGroup^ found = Group(L"ChatsHeader");
 	for (size_t i = 0; i < chats.size(); ++i)
 	{
 		ChatItem^ chat = dynamic_cast<ChatItem^>(chats[i]);
 		if (chat != nullptr && Fold(chat->Title).find(wanted) != std::wstring::npos)
 		{
-			if (hits->Size == 0)
-			{
-				hits->Append(Head(L"ChatsHeader"));
-			}
-			hits->Append(ref new SearchHit(chat->Jid, chat->Title, chat->Preview, chat->Time));
+			found->Items->Append(ref new SearchHit(chat->Jid, chat->Title, chat->Preview, chat->Time));
 		}
 	}
 	// Then WhatsApp's people by name, those without a chat listed above.
-	bool people = false;
+	ContactGroup^ people = Group(L"SupPeopleHeader");
 	IObservableVector<Object^>^ contacts = host.Contacts().Items();
 	for (unsigned i = 0; i < contacts->Size; ++i)
 	{
@@ -203,25 +193,22 @@ void SearchPage::Search()
 			continue;
 		}
 		bool listed = false;
-		for (unsigned k = 0; k < hits->Size && !listed; ++k)
+		for (unsigned k = 0; k < found->Items->Size && !listed; ++k)
 		{
-			SearchHit^ hit = dynamic_cast<SearchHit^>(hits->GetAt(k));
+			SearchHit^ hit = dynamic_cast<SearchHit^>(found->Items->GetAt(k));
 			listed = hit != nullptr && hit->Jid == person->Jid;
 		}
 		if (!listed)
 		{
-			if (!people)
-			{
-				hits->Append(Head(L"SupPeopleHeader"));
-				people = true;
-			}
-			hits->Append(ref new SearchHit(person->Jid, person->Name, L"", L""));
+			people->Items->Append(ref new SearchHit(person->Jid, person->Name, L"", L""));
 		}
 	}
+	Bind();
 	// Then the messages, from sup.db on the Reader thread.
 	const std::string words = sup::data::utf8(SearchBox->Text->Data(), SearchBox->Text->Length());
 	WeakReference weak(this);
-	host.Reader().run(_job, [weak, words](sqlite3 *db) -> std::function<void()>
+	Vector<Object^>^ asked = _groups;
+	host.Reader().run(_job, [weak, words, asked](sqlite3 *db) -> std::function<void()>
 	{
 		std::vector<sup::data::FoundMessage> found;
 		std::string error;
@@ -230,43 +217,64 @@ void SearchPage::Search()
 			OutputDebugStringA(("SearchPage: " + error + "\n").c_str());
 			found.clear();  // the chats and people alone
 		}
-		return [weak, found]()
+		return [weak, found, asked]()
 		{
 			SearchPage^ self = weak.Resolve<SearchPage>();
-			IVector<Object^>^ hits = self != nullptr ? dynamic_cast<IVector<Object^>^>(self->Results->ItemsSource) : nullptr;
-			if (hits == nullptr)
+			if (self == nullptr || self->_groups != asked)
 			{
-				return;
+				return;  // typed on since
 			}
 			AppHost &host = AppHost::Current();
 			String^ you = host.Localizer().Get(L"You");
 			if (!found.empty())
 			{
-				hits->Append(Head(L"MessagesHeader"));
-			}
-			for (size_t i = 0; i < found.size(); ++i)
-			{
-				const sup::data::FoundMessage &f = found[i];
-				String^ text = Str(f.text);
-				if (f.fromMe)
+				ContactGroup^ messages = self->Group(L"MessagesHeader");
+				for (size_t i = 0; i < found.size(); ++i)
 				{
-					text = you + L": " + text;
+					const sup::data::FoundMessage &f = found[i];
+					String^ text = Str(f.text);
+					if (f.fromMe)
+					{
+						text = you + L": " + text;
+					}
+					else if (!f.senderName.empty())
+					{
+						text = Str(f.senderName + ": ") + text;
+					}
+					messages->Items->Append(ref new SearchHit(Str(f.jid), host.ChatTitle(f.jid, f.chatTitle), text,
+						host.Format().ChatTime(f.ts)));
 				}
-				else if (!f.senderName.empty())
-				{
-					text = Str(f.senderName + ": ") + text;
-				}
-				hits->Append(ref new SearchHit(Str(f.jid), host.ChatTitle(f.jid, f.chatTitle), text, host.Format().ChatTime(f.ts)));
+				self->Bind();
 			}
 			self->ShowEmpty();
 		};
 	}, []() {});
 }
 
+ContactGroup^ SearchPage::Group(const wchar_t *key)
+{
+	auto group = ref new ContactGroup(L"", AppHost::Current().Localizer().GetLower(ref new String(key)));
+	_groups->Append(group);
+	return group;
+}
+
+void SearchPage::Bind()
+{
+	auto source = ref new Windows::UI::Xaml::Data::CollectionViewSource();
+	source->IsSourceGrouped = true;
+	source->ItemsPath = ref new PropertyPath(L"Items");
+	source->Source = _groups;
+	Results->ItemsSource = source->View;
+}
+
 void SearchPage::ShowEmpty()
 {
-	IVector<Object^>^ hits = dynamic_cast<IVector<Object^>^>(Results->ItemsSource);
-	EmptyText->Visibility = hits != nullptr && hits->Size == 0 && !_wanted.empty()
+	unsigned count = 0;
+	for (unsigned i = 0; _groups != nullptr && i < _groups->Size; ++i)
+	{
+		count += safe_cast<ContactGroup^>(_groups->GetAt(i))->Items->Size;
+	}
+	EmptyText->Visibility = count == 0 && !_wanted.empty()
 		? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
 }
 

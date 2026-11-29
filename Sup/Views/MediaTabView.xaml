@@ -45,7 +45,7 @@
                         <!-- A month: a head as the main page's "pinned" and "chats" (WaFieldLabelStyle);
                              a tap opens the day picker (MonthTapped). -->
                         <DataTemplate>
-                            <Grid Background="Transparent" Tapped="OnHeadTapped">
+                            <Grid Background="{ThemeResource PhoneBackgroundBrush}" Tapped="OnHeadTapped">
                                 <TextBlock Text="{Binding Title}" Margin="0,9.6,0,6.4" Style="{StaticResource WaFieldLabelStyle}"/>
                             </Grid>
                         </DataTemplate>

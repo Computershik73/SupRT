@@ -132,7 +132,10 @@
          the recipient picker, a new group): the accent's tile 54.4 with the
          letter SemiLight 38.4 at its bottom left, the group's title beside it. -->
     <DataTemplate x:Key="WaLetterHeaderTemplate">
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,9.6">
+        <!-- On the page's colour, its 9.6 under the tile too: a group's head sticks at
+             the list's top (the phone's ItemsStackPanel), and the rows pass under it. -->
+        <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="0,0,0,9.6">
+        <StackPanel Orientation="Horizontal">
             <Border Width="54.4" Height="54.4" Background="{ThemeResource PhoneAccentBrush}">
                 <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
                            FontSize="38.4" Foreground="White" Margin="4.8,0,0,8.8" TextLineBounds="TrimToBaseline"
@@ -143,6 +146,7 @@
                        FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                        Foreground="{StaticResource WaSubtleBrush}"/>
         </StackPanel>
+        </Border>
     </DataTemplate>
     <!-- A pivot's plain headers (the recipient picker's tabs): as the main page's, Light 32. -->
     <DataTemplate x:Key="WaPivotHeaderTemplate">
