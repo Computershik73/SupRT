@@ -6231,4 +6231,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupSettingsConnected" xml:space="preserve">
     <value>подключено</value>
   </data>
+  <data name="SupSelected" xml:space="preserve">
+    <value>выбранные</value>
+  </data>
 </root>

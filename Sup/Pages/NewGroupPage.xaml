@@ -5,10 +5,11 @@
     xmlns:c="using:Sup.Controls"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- A new group in one flow (modern Metro §6.9, Pages/NewGroupPage.xaml.h):
-         first the people - the phone's check boxes, those picked gathered on
-         top as small square pictures - then, on the same page, the group's
-         tile and subject over the people picked. In and out: the slide. -->
+    <!-- A new group in two steps on one page (Pages/NewGroupPage.xaml.h): the
+         title as the main page's pivot header; the steps move as the setup
+         wizard's do. Heads are the main page's "pinned" / "chats"
+         (WaFieldLabelStyle), those picked are tiles as its pinned chats, the
+         people are in letter groups as its people tab. -->
     <Page.Transitions>
         <TransitionCollection>
             <NavigationThemeTransition>
@@ -27,51 +28,96 @@
         </CommandBar>
     </Page.BottomAppBar>
 
+    <Page.Resources>
+        <!-- A person picked: the main page's pinned tile (ChatListPanel's PinnedTemplate) -
+             the picture over the square (none: the accent), the name 14.4 at the bottom left
+             over a darkening. No "+" after them. Their side is code's (FitTiles). -->
+        <DataTemplate x:Key="TileTemplate">
+            <ContentControl Style="{StaticResource WaLayer1Style}" Margin="0,0,9.6,9.6" Background="{StaticResource SupAccentBrush}">
+                <Grid>
+                    <Image Source="{Binding AvatarUri}" Stretch="UniformToFill"/>
+                    <Rectangle VerticalAlignment="Bottom" Height="40">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#00000000" Offset="0"/>
+                                <GradientStop Color="#99000000" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <TextBlock Text="{Binding Name}" Foreground="White" Margin="8,0,8,8" VerticalAlignment="Bottom"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                </Grid>
+            </ContentControl>
+        </DataTemplate>
+        <ItemsPanelTemplate x:Key="TilesPanel">
+            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3"/>
+        </ItemsPanelTemplate>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </Page.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        <c:WaPageTitle x:Name="PageTitle" SmallTitle="SUP"/>
+        <c:WaPageTitle x:Name="PageTitle"/>
 
-        <!-- Step 1: those picked, a tap takes one off. -->
-        <ScrollViewer x:Name="StripView" Grid.Row="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
-                      HorizontalScrollMode="Enabled" VerticalScrollMode="Disabled" Margin="19.2,0,0,9.6" Visibility="Collapsed">
-            <StackPanel x:Name="Strip" Orientation="Horizontal"/>
-        </ScrollViewer>
-        <!-- Step 2: the group's tile and its subject. -->
-        <Grid x:Name="NameStep" Grid.Row="1" Margin="19.2,0,19.2,9.6" Visibility="Collapsed">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid Width="96" Height="96" Background="{StaticResource WaChromeBrush}" VerticalAlignment="Top">
-                <Image Source="ms-appx:///Assets/Wa/default-group-icon.png" Stretch="UniformToFill"/>
-            </Grid>
-            <StackPanel Grid.Column="1" Margin="9.6,0,-9.6,0">
+        <!-- Step 1: those picked as tiles (a tap takes one off), then the people. -->
+        <ListView x:Name="People" Grid.Row="1" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
+                  Padding="19.2,0,0,0" ItemContainerStyle="{StaticResource RowStyle}">
+            <ListView.RenderTransform>
+                <TranslateTransform/>
+            </ListView.RenderTransform>
+            <ListView.Header>
+                <StackPanel>
+                    <StackPanel x:Name="PickedPart" Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal" Margin="0,3.2,0,6.4">
+                            <TextBlock x:Name="PickedLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                            <TextBlock x:Name="PickedCount" Style="{StaticResource WaFieldCountStyle}"/>
+                        </StackPanel>
+                        <GridView x:Name="PickedTiles" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTileClick"
+                                  Padding="0,0,9.6,0" ItemContainerStyle="{StaticResource WaTiltGridItemStyle}"
+                                  ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
+                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+                                  SizeChanged="OnTilesSized"/>
+                    </StackPanel>
+                    <TextBlock x:Name="PeopleLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.GroupStyle>
+                <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
+            </ListView.GroupStyle>
+        </ListView>
+
+        <!-- Step 2: the subject, and those picked under it. -->
+        <ScrollViewer x:Name="NameStep" Grid.Row="1" Visibility="Collapsed">
+            <ScrollViewer.RenderTransform>
+                <TranslateTransform/>
+            </ScrollViewer.RenderTransform>
+            <StackPanel Margin="19.2,0,0,19.2">
+                <TextBlock x:Name="SubjectLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,0"/>
                 <TextBox x:Name="SubjectBox" MaxLength="100" FontFamily="{StaticResource WaTextFontFamily}"
-                         TextChanged="OnChanged"/>
-                <TextBlock Style="{StaticResource SupNoteTextStyle}" c:Loc.Key="GroupNameExplanation" Margin="9.6,0,9.6,0"/>
+                         Margin="-9.6,0,9.6,0" TextChanged="OnChanged"/>
+                <StackPanel Orientation="Horizontal" Margin="0,9.6,0,6.4">
+                    <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                    <TextBlock x:Name="MembersCount" Style="{StaticResource WaFieldCountStyle}"/>
+                </StackPanel>
+                <GridView x:Name="MemberTiles" SelectionMode="None" IsItemClickEnabled="False" Padding="0,0,9.6,0"
+                          ItemTemplate="{StaticResource TileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
+                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
+                          SizeChanged="OnTilesSized"/>
             </StackPanel>
-        </Grid>
-
-        <ListView x:Name="People" Grid.Row="2" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
-                  Padding="0,0,19.2,0">
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <c:UserItemControl Item="{Binding}" Margin="0,0,0,19.2"/>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
-        <!-- Step 2: the people picked, under the subject. -->
-        <ListView x:Name="Picked" Grid.Row="2" SelectionMode="None" Padding="19.2,0,19.2,0" Visibility="Collapsed">
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <c:UserItemControl Item="{Binding}" Margin="0,0,0,19.2"/>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+        </ScrollViewer>
         <ProgressBar x:Name="Busy" Grid.Row="0" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed"/>
     </Grid>
 </Page>

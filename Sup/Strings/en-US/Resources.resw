@@ -6195,4 +6195,7 @@ Get it for free at {0}</value>
   <data name="SupSettingsConnected" xml:space="preserve">
     <value>connected</value>
   </data>
+  <data name="SupSelected" xml:space="preserve">
+    <value>selected</value>
+  </data>
 </root>

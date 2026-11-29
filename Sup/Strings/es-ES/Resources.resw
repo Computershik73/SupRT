@@ -6231,4 +6231,7 @@ Obtenla gratis en {0}</value>
   <data name="SupSettingsConnected" xml:space="preserve">
     <value>conectado</value>
   </data>
+  <data name="SupSelected" xml:space="preserve">
+    <value>seleccionados</value>
+  </data>
 </root>

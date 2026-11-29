@@ -6235,4 +6235,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupSettingsConnected" xml:space="preserve">
     <value>bağlı</value>
   </data>
+  <data name="SupSelected" xml:space="preserve">
+    <value>seçilenler</value>
+  </data>
 </root>
