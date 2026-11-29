@@ -1117,6 +1117,17 @@ TEST(TileMath, WrapsAroundTheDateLine)
     EXPECT_EQ(wrapTile(0, 0), 0);
 }
 
+TEST(TileMath, DistanceBetweenPlaces)
+{
+    EXPECT_DOUBLE_EQ(distanceMetres(55.75, 37.62, 55.75, 37.62), 0.0);
+    // A degree of latitude: 111.2 km on a sphere of 6371 km.
+    EXPECT_NEAR(distanceMetres(0, 0, 1, 0), 111195, 1);
+    // Moscow's Kremlin to St Petersburg's Palace Square: about 634 km.
+    EXPECT_NEAR(distanceMetres(55.7520, 37.6176, 59.9390, 30.3158), 634000, 3000);
+    // Across the date line, the short way.
+    EXPECT_NEAR(distanceMetres(0, 179.9, 0, -179.9), 22239, 1);
+}
+
 // The map's tiles (Data/tilequeue): what the screen wants now, nearest first,
 // each fetched once at a time, a failed one left alone for a while.
 TEST(TileQueue, TakesWhatIsWantedInOrderOnce)

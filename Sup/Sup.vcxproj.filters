@@ -148,6 +148,7 @@
     <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\UiScheduler.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Services\TileLoader.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\PlaceFinder.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Data\tilequeue.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\ChatListModel.h"><Filter>ViewModels</Filter></ClInclude>

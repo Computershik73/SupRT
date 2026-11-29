@@ -6223,4 +6223,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupCallUpgradeDecline" xml:space="preserve">
     <value>şimdi değil</value>
   </data>
+  <data name="SupFindPlace" xml:space="preserve">
+    <value>yer bul</value>
+  </data>
 </root>

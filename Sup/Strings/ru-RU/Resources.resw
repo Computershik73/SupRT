@@ -6219,4 +6219,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupCallUpgradeDecline" xml:space="preserve">
     <value>не сейчас</value>
   </data>
+  <data name="SupFindPlace" xml:space="preserve">
+    <value>найти место</value>
+  </data>
 </root>

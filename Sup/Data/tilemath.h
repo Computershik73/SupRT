@@ -18,5 +18,8 @@ double tileLon(double x, int zoom);
 double tileLat(double y, int zoom);
 // x into [0, 2^zoom).
 int wrapTile(int x, int zoom);
+// Metres between two places along the Earth's surface (a sphere of 6371 km):
+// the distance a place nearby is shown at.
+double distanceMetres(double lat1, double lon1, double lat2, double lon2);
 
 }} // namespace sup::data

@@ -39,4 +39,14 @@ int wrapTile(int x, int zoom)
     return ((x % n) + n) % n;
 }
 
+double distanceMetres(double lat1, double lon1, double lat2, double lon2)
+{
+    // Haversine: exact enough at any distance, unlike the flat-map shortcut near the poles.
+    const double r = kPi / 180.0;
+    const double dLat = (lat2 - lat1) * r, dLon = (lon2 - lon1) * r;
+    const double a = std::sin(dLat / 2) * std::sin(dLat / 2)
+        + std::cos(lat1 * r) * std::cos(lat2 * r) * std::sin(dLon / 2) * std::sin(dLon / 2);
+    return 2.0 * 6371000.0 * std::asin(std::sqrt(a < 1.0 ? a : 1.0));
+}
+
 }} // namespace sup::data

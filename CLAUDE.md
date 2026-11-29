@@ -75,7 +75,9 @@ status (SendMedia to `status@broadcast`), the place to send picked on the phone'
 `Data/tilemath`; the phone's `MapControl` was black without a Store token; the tiles are HOT's from
 OpenStreetMap France - an ISP holds handshakes with tile.openstreetmap.org for 8-10 s - by the core's
 `sup_http_get` through `Services/TileLoader` and `Data/tilequeue`, since the phone's Schannel offers
-ECDHE-RSA only with CBC, which OSM's own servers refuse). Not yet: invitations and an info page for
+ECDHE-RSA only with CBC, which OSM's own servers refuse); since 2026-11-29 the page is modern Metro's
+(spec §6.7, probe D2's moves): the map under a sheet with the place, "find a place", "send" and the
+places nearby, its words from `Services/PlaceFinder` - no provider yet (`NoPlaceFinder`). Not yet: invitations and an info page for
 people without WhatsApp, rich text in the viewer's caption. The emulator refuses the package since
 the reserved call capabilities: checks are on the phone.
 V4: the calls tab of the Metro main page

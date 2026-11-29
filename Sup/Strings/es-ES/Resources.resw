@@ -6219,4 +6219,7 @@ Obtenla gratis en {0}</value>
   <data name="SupCallUpgradeDecline" xml:space="preserve">
     <value>ahora no</value>
   </data>
+  <data name="SupFindPlace" xml:space="preserve">
+    <value>buscar un lugar</value>
+  </data>
 </root>

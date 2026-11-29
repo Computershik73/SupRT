@@ -232,6 +232,7 @@
     <ClInclude Include="Services\Format.h" />
     <ClInclude Include="Services\UiScheduler.h" />
     <ClInclude Include="Services\TileLoader.h" />
+    <ClInclude Include="Services\PlaceFinder.h" />
     <ClInclude Include="Data\tilequeue.h" />
     <ClInclude Include="ViewModels\ChatItem.h" />
     <ClInclude Include="ViewModels\ChatListModel.h" />
