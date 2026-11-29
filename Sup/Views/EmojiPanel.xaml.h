@@ -21,6 +21,10 @@
 // newest 60), each shown as Services/StickerCache's PNG; a tap sends that
 // WebP as it is (StickerPicked).
 //
+// Under the tab shown a line of 2.5 in the accent slides to the one picked
+// (modern Metro §6.9). The spec's line follows a swipe between categories; the
+// panel has none (a tap on a tab is the way), so it slides on the tap.
+//
 // UI thread only.
 //
 

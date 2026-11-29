@@ -193,6 +193,15 @@ void EmojiPanel::ShowCategory(int index)
 	{
 		_icons[i]->Foreground = Resource(static_cast<int>(i) == index ? L"PhoneAccentBrush" : L"PhoneForegroundBrush");
 	}
+	// The line slides to the tab (the end value first, then the board: probes D3, D4).
+	const double from = UnderlineMove->X, to = index * kTabWidth;
+	UnderlineMove->X = to;
+	if (from != to)
+	{
+		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+		Sup::Controls::Motion::AddSlide(board, UnderlineMove, L"X", from, to, 0, 0.25);
+		Sup::Controls::Motion::Begin(board);
+	}
 	if (index == kStickers)
 	{
 		ShowStickers();

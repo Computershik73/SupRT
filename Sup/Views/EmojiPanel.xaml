@@ -57,7 +57,17 @@
             </Grid.ColumnDefinitions>
             <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden"
                           VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" ZoomMode="Disabled">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+                <Grid>
+                    <StackPanel x:Name="Tabs" Orientation="Horizontal"/>
+                    <!-- The tab shown: a line of 2.5 in the accent under it, sliding to the next one
+                         picked (modern Metro §6.9), not jumping. -->
+                    <Rectangle x:Name="Underline" Width="54.4" Height="2.5" HorizontalAlignment="Left"
+                               VerticalAlignment="Bottom" Fill="{ThemeResource PhoneAccentBrush}" IsHitTestVisible="False">
+                        <Rectangle.RenderTransform>
+                            <TranslateTransform x:Name="UnderlineMove"/>
+                        </Rectangle.RenderTransform>
+                    </Rectangle>
+                </Grid>
             </ScrollViewer>
             <Button x:Name="DeleteButton" Grid.Column="1" Style="{StaticResource WaBareButtonStyle}"
                     HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsTabStop="False" Click="OnDelete">
