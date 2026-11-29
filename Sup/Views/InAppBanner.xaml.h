@@ -4,8 +4,10 @@
 // InAppToast with its InAppNotificationPanel: one line on the accent at the
 // top, "Name: text" ("Name @ Group: text" in a group, 📷 🎥 📄 📍 before a
 // caption, a file's name or a place - NotificationString.GetForMessage),
-// gone after 5 s, swiped away to the right (a flick, or let go past a third;
-// short of it it comes back), a tap opens the chat over the main page. A new
+// gone after 5 s, swiped away to either side or up (modern Metro §6.9: the
+// drag's first move picks the way; a flick, or let go past a third of the
+// width - of the height upwards; short of it it comes back), a tap opens the
+// chat over the main page. A new
 // one replaces the one shown; leaving the app (suspension) takes it away.
 //
 // When (App's new-message alert): someone's new message in a chat not muted
@@ -64,6 +66,8 @@ namespace Sup
 			void Play(Board which, std::function<void()> done);
 			void TimedOut();
 			void DragEnded(double velocity);
+			double Share();  // how far the drag took it: of the width, or of the height upwards
+			int _axis;       // the drag's way: 0 not yet, 1 sideways, 2 up
 			void OnDragStarted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
 			void OnDragDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnDragCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);

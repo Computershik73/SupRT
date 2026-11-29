@@ -54,7 +54,7 @@
     </UserControl.Resources>
 
     <Grid x:Name="LayoutRoot" VerticalAlignment="Top" Height="51.2" Background="{ThemeResource PhoneAccentBrush}"
-          ManipulationMode="TranslateX" Opacity="0">
+          ManipulationMode="TranslateX,TranslateY" Opacity="0">
         <Grid.RenderTransform>
             <TranslateTransform x:Name="Shift"/>
         </Grid.RenderTransform>

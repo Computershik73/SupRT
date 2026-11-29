@@ -3,6 +3,8 @@
 //
 
 #include "pch.h"
+#include <algorithm>
+#include <cmath>
 #include "Views\InAppBanner.xaml.h"
 #include "Controls\Motion.h"
 #include "Data\preview.h"
@@ -94,7 +96,7 @@ namespace
 }
 
 InAppBanner::InAppBanner()
-	: _playing(-1), _tapped(false)
+	: _playing(-1), _tapped(false), _axis(0)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -262,17 +264,19 @@ void InAppBanner::Play(Board which, std::function<void()> done)
 		_boards[_playing]->Stop();  // StopAllAnimations
 	}
 	Storyboard^ board = _boards[which];
-	if (which == UserDismiss)
+	if (which == UserDismiss || which == UserRestore)
 	{
-		// Away by its own width from where the finger left it.
+		// Along the drag's way: sideways, or up.
 		auto shift = safe_cast<DoubleAnimation^>(board->Children->GetAt(0));
-		shift->From = Shift->X;
-		shift->To = Shift->X + LayoutRoot->ActualWidth;
-		safe_cast<DoubleAnimation^>(board->Children->GetAt(1))->From = LayoutRoot->Opacity;
-	}
-	else if (which == UserRestore)
-	{
-		safe_cast<DoubleAnimation^>(board->Children->GetAt(0))->From = Shift->X;
+		const bool up = _axis == 2;
+		Storyboard::SetTargetProperty(shift, up ? L"Y" : L"X");
+		const double at = up ? Shift->Y : Shift->X;
+		shift->From = at;
+		if (which == UserDismiss)
+		{
+			// Away by its own size from where the finger left it.
+			shift->To = up ? at - LayoutRoot->ActualHeight : at + (at < 0 ? -1 : 1) * LayoutRoot->ActualWidth;
+		}
 		safe_cast<DoubleAnimation^>(board->Children->GetAt(1))->From = LayoutRoot->Opacity;
 	}
 	_playing = which;
@@ -298,7 +302,7 @@ void InAppBanner::DragEnded(double velocity)
 	// InAppNotificationPanel.HandleDragCompleted; the timeout starts again.
 	_dragLost->Stop();
 	_timeout->Start();
-	const double share = LayoutRoot->ActualWidth > 0 ? Shift->X / LayoutRoot->ActualWidth : 0;
+	const double share = Share();
 	WeakReference weak(this);
 	if (velocity > kFlickSpeed || (velocity > -kFlickSpeed && share > kDismissZone))
 	{
@@ -318,10 +322,21 @@ void InAppBanner::DragEnded(double velocity)
 			if (InAppBanner^ self = weak.Resolve<InAppBanner>())
 			{
 				self->Shift->X = 0;
+				self->Shift->Y = 0;
 				self->LayoutRoot->Opacity = 1;
+				self->_axis = 0;
 			}
 		});
 	}
+}
+
+double InAppBanner::Share()
+{
+	if (_axis == 2)
+	{
+		return LayoutRoot->ActualHeight > 0 ? -Shift->Y / LayoutRoot->ActualHeight : 0;
+	}
+	return LayoutRoot->ActualWidth > 0 ? std::fabs(Shift->X) / LayoutRoot->ActualWidth : 0;
 }
 
 void InAppBanner::OnDragStarted(Object^ sender, ManipulationStartedRoutedEventArgs^ e)
@@ -329,6 +344,7 @@ void InAppBanner::OnDragStarted(Object^ sender, ManipulationStartedRoutedEventAr
 	(void) sender;
 	(void) e;
 	_timeout->Stop();  // InAppToast.OnContentDraggingStarted
+	_axis = 0;  // the first move picks the way
 	_dragLost->Start();
 	if (_playing >= 0)
 	{
@@ -342,13 +358,20 @@ void InAppBanner::OnDragStarted(Object^ sender, ManipulationStartedRoutedEventAr
 void InAppBanner::OnDragDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
 {
 	(void) sender;
-	double x = Shift->X + e->Delta.Translation.X;
-	if (x < 0)
+	const double dx = e->Delta.Translation.X, dy = e->Delta.Translation.Y;
+	if (_axis == 0 && (dx != 0 || dy != 0))
 	{
-		x = 0;
+		_axis = dy < 0 && -dy > std::fabs(dx) ? 2 : 1;  // up, or sideways
 	}
-	Shift->X = x;
-	const double share = ActualWidth > 0 ? x / ActualWidth : 0;
+	if (_axis == 2)
+	{
+		Shift->Y = (std::min)(0.0, Shift->Y + dy);
+	}
+	else
+	{
+		Shift->X += dx;
+	}
+	const double share = Share();
 	LayoutRoot->Opacity = share < kDismissZone ? 1.0 : 1.0 - share;
 	_dragLost->Stop();
 	_dragLost->Start();
@@ -357,7 +380,9 @@ void InAppBanner::OnDragDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ 
 void InAppBanner::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
 {
 	(void) sender;
-	DragEnded(e->Velocities.Linear.X * 1000);  // DIP per ms -> per s
+	// Along the way it goes (DIP per ms -> per s): sideways towards where it is, or up.
+	const double v = _axis == 2 ? -e->Velocities.Linear.Y : (Shift->X < 0 ? -1 : 1) * e->Velocities.Linear.X;
+	DragEnded(v * 1000);
 }
 
 void InAppBanner::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
