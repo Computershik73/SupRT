@@ -1405,6 +1405,9 @@ void Messenger::groupAction(const wire::GroupAction &m, GroupDone done)
             case wire::GroupAction::Demote:
                 sock->groupParticipantsUpdate(m.jid, m.participants, kActions[m.action]);
                 break;
+            case wire::GroupAction::Picture:  // SupRT (protocol 24): as our own photo (UpdateProfile Photo)
+                sock->updateProfilePicture(m.jid, wa::utils::MediaInput::fromBytes(readFile(m.value)));
+                break;
             case wire::GroupAction::Leave: {
                 sock->groupLeave(m.jid);
                 std::optional<wa::auth::Me> me = sock->user();
@@ -1416,7 +1419,7 @@ void Messenger::groupAction(const wire::GroupAction &m, GroupDone done)
             }
             default: return done("unknown group action", std::string());
             }
-            if (m.action != wire::GroupAction::Leave) syncGroups();
+            if (m.action != wire::GroupAction::Leave && m.action != wire::GroupAction::Picture) syncGroups();
             done(std::string(), std::string());
         } catch (const std::exception &e) {
             SUP_WARN("wa") << "group action" << int(m.action) << "failed:" << e.what();

@@ -6238,4 +6238,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupSelected" xml:space="preserve">
     <value>seçilenler</value>
   </data>
+  <data name="SupGroupPickPeople" xml:space="preserve">
+    <value>kişi seç</value>
+  </data>
 </root>

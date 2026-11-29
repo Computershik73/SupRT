@@ -60,6 +60,7 @@ void PickerContinuation::Pick(String^ jid, Kind kind)
 	{
 	case ProfilePhoto:
 	case Sticker:
+	case GroupPhoto:
 		picker->SuggestedStartLocation = PickerLocationId::PicturesLibrary;
 		picker->ViewMode = PickerViewMode::Thumbnail;
 		picker->FileTypeFilter->Append(L".jpg");
@@ -107,7 +108,7 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 	String^ jid = JidOf(args);
 	ValueSet^ data = args->ContinuationData;
 	const int kind = data != nullptr && data->HasKey(L"kind") ? safe_cast<int>(data->Lookup(L"kind")) : static_cast<int>(Document);
-	if ((jid->IsEmpty() && kind != ProfilePhoto) || args->Files->Size == 0)
+	if ((jid->IsEmpty() && kind != ProfilePhoto && kind != GroupPhoto) || args->Files->Size == 0)
 	{
 		return;  // not ours, or the picker was left without a pick
 	}
@@ -134,6 +135,16 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 			return;  // the file went away or could not be read
 		}
 		const std::string path = sup::data::utf8(copy->Path->Data(), copy->Path->Length());
+		if (kind == GroupPhoto)
+		{
+			// Its square is chosen on CropPage, which gives it to the new group's page ("@group|<path>").
+			auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Windows::UI::Xaml::Window::Current->Content);
+			if (frame != nullptr)
+			{
+				frame->Navigate(Sup::Pages::CropPage::typeid, L"@group|" + copy->Path);
+			}
+			return;
+		}
 		if (kind == ProfilePhoto || kind == Sticker)
 		{
 			// Its square is chosen on CropPage, which sends it ("<jid>|<path>": a sticker for that chat);

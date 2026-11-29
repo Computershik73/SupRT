@@ -30,7 +30,8 @@ namespace Sup
 			// The attach panel's tiles that pick a file.
 			enum Kind { Picture = 0, Document = 1, Audio = 2, ProfilePhoto = 3,
 				Contact = 4, Location = 5,  // these two: the attach panel's, no file (Services/CardSharing)
-				Sticker = 6 };              // a photo to make a sticker of: to CropPage, which sends it to the chat
+				Sticker = 6,                // a photo to make a sticker of: to CropPage, which sends it to the chat
+				GroupPhoto = 7 };           // a new group's icon: to CropPage, which hands it to NewGroupPage
 
 			static void Pick(Platform::String^ jid, Kind kind);
 			// The chat's JID the pick was for; "" when it carried none.

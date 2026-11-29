@@ -6234,4 +6234,7 @@ Obtenla gratis en {0}</value>
   <data name="SupSelected" xml:space="preserve">
     <value>seleccionados</value>
   </data>
+  <data name="SupGroupPickPeople" xml:space="preserve">
+    <value>elegir personas</value>
+  </data>
 </root>

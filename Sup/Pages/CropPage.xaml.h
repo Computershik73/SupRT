@@ -22,6 +22,10 @@
 // by 60 % above and below the square - and the thirds over the square while the
 // picture moves. "Done" and "cancel" in the bar.
 //
+// A new group's icon too (NewGroupPage): the parameter "@group|<path>", the
+// square written as for the profile photo and handed to NewGroupPage::SetPicture,
+// which sends it once the group is made.
+//
 // The parameter is the picked file's copy (a path under LocalFolder,
 // Services/PickerContinuation). Back leaves without sending. Not cached.
 // UI thread only.
@@ -56,6 +60,7 @@ namespace Sup
 			void Follow(double x, double y, double zoom);  // the copy where the scroller's picture is
 
 			std::string _jid;  // a sticker for this chat; "" - our profile photo
+			bool _group;  // a new group's icon (the parameter's "@group")
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

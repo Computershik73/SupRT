@@ -250,7 +250,7 @@ TEST(Wire, profileRoundTrip)
     decode(f.body, u2);
     EXPECT_EQ(int(u2.field), int(UpdateProfile::About));
     EXPECT_EQ(u2.value, u.value);
-    EXPECT_EQ(kProtocolVersion, uint32_t(23));
+    EXPECT_EQ(kProtocolVersion, uint32_t(24));
 }
 
 // Protocol 19: the call log is deleted whole; the frame carries nothing.
@@ -475,6 +475,16 @@ TEST(Wire, GroupFramesRoundTrip)
     EXPECT_EQ(int(a2.action), int(GroupAction::Remove));
     EXPECT_TRUE(a2.value.empty());
     EXPECT_EQ(a2.participants, a.participants);
+
+    // Protocol 24: a new group's icon, its file's path as the value.
+    GroupAction pic;
+    pic.jid = "g@g.us";
+    pic.action = GroupAction::Picture;
+    pic.value = "C:/Data/outbox/1-group.jpg";
+    GroupAction pic2;
+    decode(onlyFrame(encode(6, pic)).body, pic2);
+    EXPECT_EQ(int(pic2.action), int(GroupAction::Picture));
+    EXPECT_EQ(pic2.value, pic.value);
 
     GroupAction truncated;
     EXPECT_THROW(decode(f.body.substr(0, f.body.size() - 3), truncated), Error);

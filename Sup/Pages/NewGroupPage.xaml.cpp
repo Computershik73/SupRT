@@ -9,6 +9,7 @@
 #include "Data\phonematch.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Services\PickerContinuation.h"
 #include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
 
@@ -32,9 +33,19 @@ namespace
 	const double kStepSeconds = 0.35;
 	const double kStepShift = 60;
 
+	// The icon CropPage made (SetPicture), and the page to show it on.
+	std::string g_picture;
+	WeakReference g_page;
+
 	std::string Utf8(String^ s)
 	{
 		return sup::data::utf8(s->Data(), s->Length());
+	}
+
+	String^ Utf16(const std::string &s)
+	{
+		const std::wstring w = sup::data::utf16(s);
+		return ref new String(w.c_str(), static_cast<unsigned>(w.size()));
 	}
 
 	std::string Trimmed(String^ s)
@@ -56,39 +67,40 @@ namespace
 }
 
 NewGroupPage::NewGroupPage()
-	: _busy(false), _naming(false), _moving(false)
+	: _busy(false), _naming(false), _moving(false), _tileSide(0), _picked(ref new Platform::Collections::Vector<Object^>())
 {
 	InitializeComponent();
-	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
-	AppHost &host = AppHost::Current();
-	Localizer &loc = host.Localizer();
-	PageTitle->LargeTitle = loc.GetLower(L"CreateGroupTitle");
-	PickedLabel->Text = loc.GetLower(L"SupSelected");
-	PeopleLabel->Text = loc.GetLower(L"SupPeopleHeader");
-	SubjectLabel->Text = loc.GetLower(L"GroupInfoSubject");
-	MembersLabel->Text = loc.GetLower(L"GroupInfoParticipants");
-	// WhatsApp's people in letter groups (the main page's people tab), never ourselves.
-	auto people = ref new Platform::Collections::Vector<Object^>();
-	const std::string me = sup::data::bareJid(host.Client().CurrentState().me);
-	auto all = host.Contacts().Items();
-	for (unsigned i = 0; i < all->Size; ++i)
+	NavigationCacheMode = Navigation::NavigationCacheMode::Required;  // the picker and CropPage come between
+	PickedTiles->ItemsSource = _picked;
+	Members->ItemsSource = _picked;
+	WeakReference weak(this);
+	SizeChanged += ref new SizeChangedEventHandler([weak](Object^ sender, SizeChangedEventArgs^ e)
 	{
-		ContactItem^ person = dynamic_cast<ContactItem^>(all->GetAt(i));
-		if (person != nullptr && Utf8(person->Jid) != me)
+		if (NewGroupPage^ self = weak.Resolve<NewGroupPage>())
 		{
-			people->Append(person);
+			self->OnSized(sender, e);
 		}
+	});
+}
+
+void NewGroupPage::SetPicture(const std::string &path)
+{
+	g_picture = path;
+	if (NewGroupPage^ page = g_page.Resolve<NewGroupPage>())
+	{
+		page->ShowPicture();
 	}
-	auto source = ref new Windows::UI::Xaml::Data::CollectionViewSource();
-	source->IsSourceGrouped = true;
-	source->ItemsPath = ref new PropertyPath(L"Items");
-	source->Source = ContactGroups::Group(people, [](Object^ item) { return safe_cast<ContactItem^>(item)->Name; });
-	People->ItemsSource = source->View;
 }
 
 void NewGroupPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedTo(e);
+	g_page = WeakReference(this);
+	if (e->NavigationMode == NavigationMode::New)
+	{
+		Reset();  // a new group: the cached page starts over
+	}
+	ShowPicture();
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
@@ -114,6 +126,76 @@ void NewGroupPage::OnNavigatedFrom(NavigationEventArgs^ e)
 	HardwareButtons::BackPressed -= _backToken;
 }
 
+void NewGroupPage::Reset()
+{
+	AppHost &host = AppHost::Current();
+	g_picture.clear();
+	_busy = false;
+	_naming = false;
+	_moving = false;
+	Busy->Visibility = Shown(false);
+	SubjectBox->Text = L"";
+	ShowTexts();
+	// WhatsApp's people in letter groups (the main page's people tab), never ourselves.
+	auto people = ref new Platform::Collections::Vector<Object^>();
+	const std::string me = sup::data::bareJid(host.Client().CurrentState().me);
+	auto all = host.Contacts().Items();
+	for (unsigned i = 0; i < all->Size; ++i)
+	{
+		ContactItem^ person = dynamic_cast<ContactItem^>(all->GetAt(i));
+		if (person != nullptr && Utf8(person->Jid) != me)
+		{
+			people->Append(person);
+		}
+	}
+	auto source = ref new Windows::UI::Xaml::Data::CollectionViewSource();
+	source->IsSourceGrouped = true;
+	source->ItemsPath = ref new PropertyPath(L"Items");
+	source->Source = ContactGroups::Group(people, [](Object^ item) { return safe_cast<ContactItem^>(item)->Name; });
+	People->ItemsSource = source->View;  // a new list: nothing ticked
+	_picked->Clear();
+	People->Visibility = Shown(true);
+	Members->Visibility = Shown(false);
+	PreviousButton->Visibility = Shown(false);
+	NextButton->Visibility = Shown(true);
+	CreateButton->Visibility = Shown(false);
+	ShowPicked();
+	UpdateCreate();
+}
+
+void NewGroupPage::ShowTexts()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	TitleLine->Text = loc.GetLower(L"CreateGroupTitle");
+	StepHeader->Text = loc.GetLower(_naming ? L"GroupInfo" : L"SupGroupPickPeople");
+	PickedLabel->Text = loc.GetLower(L"SupSelected");
+	PeopleLabel->Text = loc.GetLower(L"SupPeopleHeader");
+	MembersLabel->Text = loc.GetLower(L"GroupInfoParticipants");
+}
+
+void NewGroupPage::ShowPicture()
+{
+	if (g_picture.empty())
+	{
+		Picture->Source = nullptr;
+		return;
+	}
+	auto image = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+	image->DecodePixelWidth = 240;
+	image->UriSource = ref new Uri(Utf16(g_picture));
+	Picture->Source = image;
+}
+
+void NewGroupPage::OnPictureClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (!_busy)
+	{
+		PickerContinuation::Pick(L"", PickerContinuation::GroupPhoto);
+	}
+}
+
 void NewGroupPage::OnChanged(Object^ sender, TextChangedEventArgs^ e)
 {
 	(void) sender;
@@ -131,16 +213,27 @@ void NewGroupPage::OnSelectionChanged(Object^ sender, SelectionChangedEventArgs^
 
 void NewGroupPage::ShowPicked()
 {
-	auto picked = ref new Platform::Collections::Vector<Object^>();
-	for (unsigned i = 0; i < People->SelectedItems->Size; ++i)
+	// The kept vector changes item by item, so the tiles come and go with their motion.
+	auto selected = People->SelectedItems;
+	for (unsigned i = _picked->Size; i-- > 0;)
 	{
-		picked->Append(People->SelectedItems->GetAt(i));
+		unsigned at = 0;
+		if (!selected->IndexOf(_picked->GetAt(i), &at))
+		{
+			_picked->RemoveAt(i);
+		}
 	}
-	PickedTiles->ItemsSource = picked;
-	MemberTiles->ItemsSource = picked;
-	PickedPart->Visibility = Shown(picked->Size > 0);
-	PickedCount->Text = picked->Size.ToString();
-	MembersCount->Text = picked->Size.ToString();
+	for (unsigned i = 0; i < selected->Size; ++i)
+	{
+		unsigned at = 0;
+		if (!_picked->IndexOf(selected->GetAt(i), &at))
+		{
+			_picked->Append(selected->GetAt(i));
+		}
+	}
+	PickedPart->Visibility = Shown(_picked->Size > 0);  // "selected" and "people" only once one is ticked
+	PickedCount->Text = _picked->Size.ToString();
+	MembersCount->Text = _picked->Size.ToString();
 }
 
 void NewGroupPage::OnTileClick(Object^ sender, ItemClickEventArgs^ e)
@@ -149,23 +242,35 @@ void NewGroupPage::OnTileClick(Object^ sender, ItemClickEventArgs^ e)
 	unsigned at = 0;
 	if (!_busy && People->SelectedItems->IndexOf(e->ClickedItem, &at))
 	{
-		People->SelectedItems->RemoveAt(at);  // SelectionChanged shows the tiles again
+		People->SelectedItems->RemoveAt(at);  // SelectionChanged takes the tile off
 	}
 }
 
-void NewGroupPage::OnTilesSized(Object^ sender, SizeChangedEventArgs^ e)
+void NewGroupPage::OnSized(Object^ sender, SizeChangedEventArgs^ e)
 {
-	// Three squares a row as the main page's pinned (ChatListPanel::OnPinnedSizeChanged):
-	// each one's own 9.6 to the right, the grid's 9.6 after the last.
-	auto grid = safe_cast<GridView^>(sender);
-	auto panel = dynamic_cast<ItemsWrapGrid^>(grid->ItemsPanelRoot);
-	if (panel == nullptr || e->NewSize.Width <= 0)
+	(void) sender;
+	// Three squares a row as the main page's pinned: the list's 19.2 in, each tile's
+	// own 9.6 to the right, the grid's 9.6 after the last.
+	_tileSide = (e->NewSize.Width - 19.2 - 9.6 - 3 * 9.6) / 3;
+	FitTiles();
+}
+
+void NewGroupPage::OnTilesPanelLoaded(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) e;
+	_tilesPanel = dynamic_cast<ItemsWrapGrid^>(sender);
+	FitTiles();
+}
+
+void NewGroupPage::FitTiles()
+{
+	// Not from the grid's own size: hidden until one is ticked, it had none, and the tiles
+	// were as wide as their names (the phone, 2026-11-29).
+	if (_tilesPanel != nullptr && _tileSide > 0)
 	{
-		return;
+		_tilesPanel->ItemWidth = _tileSide + 9.6;
+		_tilesPanel->ItemHeight = _tileSide + 9.6;
 	}
-	const double side = (e->NewSize.Width - 4 * 9.6) / 3;
-	panel->ItemWidth = side + 9.6;
-	panel->ItemHeight = side + 9.6;
 }
 
 void NewGroupPage::Step(bool naming)
@@ -175,41 +280,51 @@ void NewGroupPage::Step(bool naming)
 		return;
 	}
 	_naming = naming;
+	PreviousButton->Visibility = Shown(naming);
 	NextButton->Visibility = Shown(!naming);
 	CreateButton->Visibility = Shown(naming);
-	FrameworkElement^ from = naming ? safe_cast<FrameworkElement^>(People) : safe_cast<FrameworkElement^>(NameStep);
-	FrameworkElement^ to = naming ? safe_cast<FrameworkElement^>(NameStep) : safe_cast<FrameworkElement^>(People);
+	FrameworkElement^ from = naming ? safe_cast<FrameworkElement^>(People) : safe_cast<FrameworkElement^>(Members);
+	FrameworkElement^ to = naming ? safe_cast<FrameworkElement^>(Members) : safe_cast<FrameworkElement^>(People);
 	Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard down, if up
 	Leave(from, to, naming ? 1 : -1);
 	UpdateCreate();
 }
 
-// The setup wizard's way (SetupPage::Leave, Enter): the old step slides away
-// and fades, then the new one comes in from its side - not both at once.
+// The setup wizard's way (SetupPage::Leave, Enter): the old step slides away and
+// fades with the header, then the new one comes in from its side and fades in
+// with the header, now the new step's name.
 void NewGroupPage::Leave(FrameworkElement^ from, FrameworkElement^ to, int direction)
 {
 	_moving = true;
 	auto away = ref new Storyboard();
 	Sup::Controls::Motion::AddFade(away, from, 1, 0, 0, kLeaveSeconds);
 	Sup::Controls::Motion::AddSlideAway(away, from->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
+	Sup::Controls::Motion::AddFade(away, StepHeader, 1, 0, 0, kLeaveSeconds);
 	WeakReference weak(this);
 	away->Completed += ref new EventHandler<Object^>([weak, from, to, direction](Object^ sender, Object^)
 	{
 		safe_cast<Storyboard^>(sender)->Stop();  // its own values back: opaque, in place
+		NewGroupPage^ self = weak.Resolve<NewGroupPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
 		from->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		to->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		self->ShowTexts();  // the header: the new step's name
 		auto in = ref new Storyboard();
+		Sup::Controls::Motion::AddFade(in, self->StepHeader, 0, 1, 0, kStepSeconds / 2);
 		Sup::Controls::Motion::AddFade(in, to, 0, 1, 0, kStepSeconds / 2);
 		Sup::Controls::Motion::AddSlide(in, to->RenderTransform, L"X", direction * kStepShift, 0, 0, kStepSeconds);
 		in->Completed += ref new EventHandler<Object^>([weak](Object^ s, Object^)
 		{
 			safe_cast<Storyboard^>(s)->Stop();
-			if (NewGroupPage^ self = weak.Resolve<NewGroupPage>())
+			if (NewGroupPage^ page = weak.Resolve<NewGroupPage>())
 			{
-				self->_moving = false;
-				if (self->_naming)
+				page->_moving = false;
+				if (page->_naming && page->SubjectBox->Text->IsEmpty())
 				{
-					self->SubjectBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
+					page->SubjectBox->Focus(Windows::UI::Xaml::FocusState::Programmatic);
 				}
 			}
 		});
@@ -228,10 +343,21 @@ void NewGroupPage::OnNextClick(Object^ sender, RoutedEventArgs^ e)
 	}
 }
 
+void NewGroupPage::OnPreviousClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (!_busy)
+	{
+		Step(false);
+	}
+}
+
 void NewGroupPage::UpdateCreate()
 {
 	NextButton->IsEnabled = !_busy && People->SelectedItems->Size > 0;
 	CreateButton->IsEnabled = !_busy && !Trimmed(SubjectBox->Text).empty() && People->SelectedItems->Size > 0;
+	PreviousButton->IsEnabled = !_busy;
 }
 
 void NewGroupPage::OnCreateClick(Object^ sender, RoutedEventArgs^ e)
@@ -253,23 +379,30 @@ void NewGroupPage::OnCreateClick(Object^ sender, RoutedEventArgs^ e)
 		return;
 	}
 	_busy = true;
-	Busy->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	Busy->Visibility = Shown(true);
 	UpdateCreate();
 	WeakReference weak(this);
 	String^ shown = SubjectBox->Text;
-	AppHost::Current().Client().CreateGroup(subject, members, [weak, shown](const sup::wire::Reply &reply)
+	const std::string picture = g_picture;
+	AppHost::Current().Client().CreateGroup(subject, members, [weak, shown, picture](const sup::wire::Reply &reply)
 	{
 		NewGroupPage^ self = weak.Resolve<NewGroupPage>();
 		if (reply.ok() && !reply.value.empty())
 		{
-			const std::wstring jid = sup::data::utf16(reply.value);
-			App::ShowChat(ref new String(jid.c_str()));
+			if (!picture.empty())
+			{
+				// Its icon once it is (protocol 24); a refusal leaves the group without one.
+				AppHost::Current().Client().GroupAction(reply.value, sup::wire::GroupAction::Picture, picture,
+					std::vector<std::string>(), [](const sup::wire::Reply &) {});
+			}
+			g_picture.clear();
+			App::ShowChat(Utf16(reply.value));
 			return;
 		}
 		if (self != nullptr)
 		{
 			self->_busy = false;
-			self->Busy->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			self->Busy->Visibility = Shown(false);
 			self->UpdateCreate();
 		}
 		auto dialog = ref new Windows::UI::Popups::MessageDialog(AppHost::Current().Localizer().Format(L"GroupCreateFail", shown));

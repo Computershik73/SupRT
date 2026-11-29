@@ -4,6 +4,7 @@
 
 #include "pch.h"
 #include "Pages\CropPage.xaml.h"
+#include "Pages\NewGroupPage.xaml.h"
 #include "Controls\Messages\MessageMedia.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
@@ -28,6 +29,7 @@ using namespace Windows::UI::Xaml::Media::Imaging;
 using namespace Windows::UI::Xaml::Navigation;
 
 CropPage::CropPage()
+	: _group(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
@@ -58,6 +60,11 @@ void CropPage::OnNavigatedTo(NavigationEventArgs^ e)
 	{
 		_jid = sup::data::utf8(file.c_str(), static_cast<unsigned>(bar));
 		file = file.substr(bar + 1);
+		if (_jid == "@group")
+		{
+			_group = true;  // not a chat's sticker: a new group's icon
+			_jid.clear();
+		}
 	}
 	String^ uri = Sup::Controls::LocalUri(sup::data::utf8(file.c_str(), static_cast<unsigned>(file.size())));
 	if (uri == nullptr)
@@ -152,6 +159,7 @@ void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)
 	WeakReference weak(this);
 	const std::string jid = _jid;
 	const bool sticker = !jid.empty();
+	const bool group = _group;
 	create_task(sticker ? shot->RenderAsync(Crop, 512, 512) : shot->RenderAsync(Crop)).then([shot]()
 	{
 		return shot->GetPixelsAsync();
@@ -202,13 +210,17 @@ void CropPage::OnDoneClick(Object^ sender, RoutedEventArgs^ e)
 			made = webp;
 		}
 		return sup::data::utf8(made.c_str(), static_cast<unsigned>(made.size()));
-	}, task_continuation_context::use_arbitrary()).then([weak, jid](task<std::string> t)
+	}, task_continuation_context::use_arbitrary()).then([weak, jid, group](task<std::string> t)
 	{
 		CropPage^ self = weak.Resolve<CropPage>();
 		try
 		{
 			const std::string path = t.get();
-			if (jid.empty())
+			if (group)
+			{
+				NewGroupPage::SetPicture(path);  // sent once the group is made
+			}
+			else if (jid.empty())
 			{
 				AppHost::Current().Client().UpdateProfile(sup::wire::UpdateProfile::Photo, path);
 			}

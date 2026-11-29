@@ -19,7 +19,7 @@
 namespace sup { namespace wire {
 
 // Sup's counter: the frames up to 0xFF are Sup's and mean what they mean there.
-const uint32_t kProtocolVersion = 23;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage; 22: EditContact; 23: CancelDownload
+const uint32_t kProtocolVersion = 24;  // 15: SupRT's call frames; 16: groups; 17: the live tile; 18: SyncState; 19: ClearCalls; 20: ChatAction; 21: StarMessage; 22: EditContact; 23: CancelDownload; 24: GroupAction::Picture
 
 // The sup.db schema the UI reads (spec §6: Sup's v9 tables as SupRT's v1).
 // Hello carries it, so a core and a UI that disagree about the database never
@@ -328,10 +328,11 @@ struct CreateGroup {
 // One change of a group we are in; Reply with WhatsApp's answer.
 struct GroupAction {
     static const Type kType = Type::GroupAction;
-    enum Action : uint8_t { Subject = 0, Description = 1, Add = 2, Remove = 3, Promote = 4, Demote = 5, Leave = 6 };
+    enum Action : uint8_t { Subject = 0, Description = 1, Add = 2, Remove = 3, Promote = 4, Demote = 5, Leave = 6,
+                            Picture = 7 };  // protocol 24: a new group's icon at its making
     std::string jid;
     uint8_t action = Subject;
-    std::string value;                      // Subject, Description ("" removes it)
+    std::string value;                      // Subject, Description ("" removes it); Picture: a JPEG's path
     std::vector<std::string> participants;  // Add .. Demote
 };
 
