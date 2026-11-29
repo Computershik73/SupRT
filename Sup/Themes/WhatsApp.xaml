@@ -128,8 +128,9 @@
                        Foreground="{ThemeResource WaAccentTextBrush}"/>
         </StackPanel>
     </DataTemplate>
+    <!-- A pivot's plain headers (the recipient picker's tabs): as the main page's, Light 32. -->
     <DataTemplate x:Key="WaPivotHeaderTemplate">
-        <TextBlock Text="{Binding}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="43.2" Margin="0"/>
+        <TextBlock Text="{Binding}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32" Margin="0,0.8,0,0"/>
     </DataTemplate>
 
     <!-- Views/JumpGrid.h: the alphabet of favorites and all as the phone's own
@@ -211,16 +212,22 @@
         </Setter>
     </Style>
 
-    <!-- Controls/WaPageTitle.h: WhatsApp's PageTitlePanel, numbers x 0.8. -->
+    <!-- Controls/WaPageTitle.h: WhatsApp's PageTitlePanel in the main page's look. -->
     <Style TargetType="c:WaPageTitle">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:WaPageTitle">
-                    <StackPanel Margin="19.2,9.6,0,0">
-                        <TextBlock x:Name="PART_Small" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontWeight="Medium" FontSize="18.4"
-                                   TextWrapping="NoWrap" Visibility="Collapsed"/>
-                        <TextBlock x:Name="PART_Large" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontSize="43.2"
-                                   Margin="-1.6,-5.6,0,22.4" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                    <!-- As the main page (the user, 2026-11-29): the small title where its
+                         connection's line stands (19 in, 32.4 under the window's top - 6.4
+                         under the status bar's room the page keeps), in that line's Segoe WP
+                         16; the large one as its pivot's headers (WaTabHeaderTemplate),
+                         Light 32, as far under it as the pivot puts them. -->
+                    <StackPanel Margin="19,6.4,19.2,0">
+                        <TextBlock x:Name="PART_Small" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="16"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Large" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
+                                   Margin="-0.8,4.8,0,16" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                   Visibility="Collapsed"/>
                         <TextBlock x:Name="PART_Subtitle" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="17.6"
                                    Foreground="{StaticResource WaSubtleBrush}" TextWrapping="NoWrap"
                                    Visibility="Collapsed"/>

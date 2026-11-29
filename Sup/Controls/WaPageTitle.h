@@ -6,9 +6,11 @@
 // The small title over either the large one or a subtitle, never both
 // (PageTitlePanel.OnLargeTitleChanged / OnSubtitleChanged: the large one
 // shows only while there is no subtitle, the subtitle only while there is
-// no large one). Numbers x 0.8: in 24,12 -> 19.2,9.6; the small one Medium
-// 23 -> 18.4; the large one SemiLight 54 -> 43.2, -2,-7 off and 28 under ->
-// -1.6,-5.6 and 22.4; the subtitle PhoneTextSubtleStyle at 22 -> 17.6.
+// no large one). Since 2026-11-29 every such page's title is the main page's
+// (the user's ask): the small one where its connection's line stands, in that
+// line's Segoe WP 16; the large one as its pivot's headers, Segoe WP Light 32
+// (Themes/WhatsApp.xaml). 2.16's were Medium 18.4 over SemiLight 43.2. The
+// subtitle stays PhoneTextSubtleStyle at 22 -> 17.6.
 //
 // The texts show as given: WhatsApp upper-cased the small title and
 // lower-cased the large one inside the control; here the page passes them
