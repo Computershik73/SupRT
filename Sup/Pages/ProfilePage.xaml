@@ -66,7 +66,7 @@
                         <TextBlock x:Name="NameText" Style="{StaticResource WaFieldValueStyle}"/>
                     </StackPanel>
                 </Button>
-                <TextBox x:Name="NameBox" MaxLength="25" FontFamily="{StaticResource WaTextFontFamily}" Margin="-9.6,9.6,-9.6,0"
+                <TextBox x:Name="NameBox" MaxLength="25" c:Loc.Key="NameInstruction" FontFamily="{StaticResource WaTextFontFamily}" Margin="-9.6,9.6,-9.6,0"
                          Visibility="Collapsed" KeyUp="OnBoxKey" LostFocus="OnBoxLostFocus"/>
 
                 <Button x:Name="AboutField" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch"
@@ -76,7 +76,7 @@
                         <TextBlock x:Name="AboutText" Style="{StaticResource WaFieldValueStyle}" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Button>
-                <TextBox x:Name="AboutBox" MaxLength="139" TextWrapping="Wrap" FontFamily="{StaticResource WaTextFontFamily}"
+                <TextBox x:Name="AboutBox" MaxLength="139" c:Loc.Key="TypeAStatusTooltip" TextWrapping="Wrap" FontFamily="{StaticResource WaTextFontFamily}"
                          Margin="-9.6,9.6,-9.6,0" Visibility="Collapsed" KeyUp="OnBoxKey" LostFocus="OnBoxLostFocus"/>
 
                 <TextBlock Style="{StaticResource SupNoteTextStyle}" c:Loc.Key="PushNameExplanation" Margin="0,19.2,0,0"/>

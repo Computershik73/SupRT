@@ -6237,4 +6237,16 @@ Hol sie dir gratis bei {0}</value>
   <data name="SupGroupPickPeople" xml:space="preserve">
     <value>Personen wählen</value>
   </data>
+  <data name="SupSearchHint" xml:space="preserve">
+    <value>Chats, Personen und Nachrichten</value>
+  </data>
+  <data name="SupSearchNameHint" xml:space="preserve">
+    <value>nach Namen suchen</value>
+  </data>
+  <data name="SupSearchChatHint" xml:space="preserve">
+    <value>in diesem Chat suchen</value>
+  </data>
+  <data name="SupPlaceHint" xml:space="preserve">
+    <value>Ort oder Adresse</value>
+  </data>
 </root>

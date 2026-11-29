@@ -737,6 +737,7 @@ namespace
 	{
 		auto box = ref new TextBox();
 		box->Header = header;
+		box->PlaceholderText = header;  // what goes in it, as every box says
 		box->Text = text;
 		box->MaxLength = 100;
 		return box;
@@ -845,6 +846,7 @@ void ChatInfoPage::EditSubject()
 {
 	Localizer &loc = AppHost::Current().Localizer();
 	auto box = DialogBox(nullptr, HeroName->Text);
+	box->PlaceholderText = loc.Get(L"GroupInfoSubjectFull");
 	auto dialog = ref new ContentDialog();
 	dialog->Title = loc.Get(L"GroupInfoSubjectFull");
 	dialog->Content = box;

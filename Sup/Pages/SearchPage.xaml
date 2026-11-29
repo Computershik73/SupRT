@@ -25,7 +25,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <c:WaPageTitle x:Name="PageTitle"/>
-        <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6"
+        <TextBox x:Name="SearchBox" Grid.Row="1" Margin="19.2,4.8,19.2,9.6" c:Loc.Key="SupSearchHint"
                  FontFamily="{StaticResource WaTextFontFamily}" FontSize="{ThemeResource ContentControlFontSize}"
                  InputScope="Search" TextChanged="OnSearchChanged"/>
         <!-- Groups (chats, people, messages) under heads as the main page's "pinned" and

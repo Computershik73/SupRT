@@ -100,7 +100,7 @@ LocationPage::LocationPage()
 	Localizer &loc = AppHost::Current().Localizer();
 	FindText->Text = loc.Get(L"SupFindPlace");
 	SendText->Text = loc.Get(L"Send");
-	SearchBox->PlaceholderText = loc.Get(L"Search");
+	SearchBox->PlaceholderText = loc.Get(L"SupPlaceHint");
 	WeakReference weak(this);
 	_loader.reset(new TileLoader([weak](const sup::data::TileKey &key, String^ uri)
 	{

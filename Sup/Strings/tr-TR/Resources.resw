@@ -6241,4 +6241,16 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupGroupPickPeople" xml:space="preserve">
     <value>kişi seç</value>
   </data>
+  <data name="SupSearchHint" xml:space="preserve">
+    <value>sohbetler, kişiler ve mesajlar</value>
+  </data>
+  <data name="SupSearchNameHint" xml:space="preserve">
+    <value>ada göre ara</value>
+  </data>
+  <data name="SupSearchChatHint" xml:space="preserve">
+    <value>bu sohbette ara</value>
+  </data>
+  <data name="SupPlaceHint" xml:space="preserve">
+    <value>yer veya adres</value>
+  </data>
 </root>
