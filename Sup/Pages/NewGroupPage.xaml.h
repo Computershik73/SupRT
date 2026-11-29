@@ -7,12 +7,15 @@
 // opens the new group's chat (App::ShowChat, the main page under it); a
 // failure says 2.16's GroupCreateFail and keeps the page as it was.
 //
-// Laid out as the setup wizard: "new group" where the main page's connection
-// line stands, the step's name as a pivot's header under it - "pick people",
-// then "group info" - and the steps change as the wizard's do
-// (SetupPage::Leave / Enter): the old step and the header slide 40 away / fade
-// in 0.12 s, then the new step comes 60 in from its side and fades in with
-// the header over 0.35 s.
+// Built as the main page (the user: "copy the main page's logic"): the system
+// pivot with "new group" over it where the connection's line stands, the
+// pivot moved down by the line's height (MetroMainView's Title), the status
+// bar's room the pivot's own (App's BarRoom leaves the page's top alone). One
+// locked item as the setup wizard's: its header the step's name - "pick
+// people", then "group info" - its content the step; the steps change as the
+// wizard's do (SetupPage::Leave / Enter, the pivot's "Header" part faded): the
+// old step and the header slide 40 away / fade in 0.12 s, then the new step
+// comes 60 in from its side and fades in with the header over 0.35 s.
 //  Step 1: the people in letter groups as the main page's people tab, with the
 //    phone's check boxes (centred on the row's picture: the theme's checkbox
 //    margin is overridden for this list) - never ourselves. Once one is ticked,
@@ -68,6 +71,7 @@ namespace Sup
 			void OnTileClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnTilesPanelLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void UpdateCreate();
 			void ShowPicked();
 			void FitTiles();
@@ -80,6 +84,7 @@ namespace Sup
 			double _tileSide;
 			Platform::Collections::Vector<Platform::Object^>^ _picked;  // the tiles' and the participants' (kept: tiles animate)
 			Windows::UI::Xaml::Controls::ItemsWrapGrid^ _tilesPanel;
+			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's "Header" part, faded on a step change
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

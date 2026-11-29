@@ -14,7 +14,7 @@ using namespace Windows::UI::Xaml::Controls;
 using namespace Windows::UI::Xaml::Media::Animation;
 
 MainPageTitlePanel::MainPageTitlePanel()
-	: _named(true), _statusShown(false)
+	: _named(true), _statusShown(false), _ringed(true)
 {
 	DefaultStyleKey = L"Sup.Controls.MainPageTitlePanel";
 }
@@ -45,6 +45,13 @@ void MainPageTitlePanel::SetNamed(bool named)
 {
 	_named = named;
 	ShowName();
+}
+
+void MainPageTitlePanel::SetRinged(bool ringed)
+{
+	_ringed = ringed;
+	_statusShown = !_statusShown;  // shown again as it is
+	ShowStatus();
 }
 
 void MainPageTitlePanel::ShowName()
@@ -87,7 +94,12 @@ void MainPageTitlePanel::ShowStatus()
 		return;
 	}
 	_statusShown = on;
-	_ring->IsActive = on;
+	_ring->IsActive = on && _ringed;
+	if (auto box = dynamic_cast<FrameworkElement^>(_ring->Parent))
+	{
+		box->Visibility = _ringed ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	}
+	_statusText->Margin = Thickness(_ringed ? 6.4 : 0, 0, 0, 3);  // the template's 6.4 from the ring
 	// Shown or gone at once (modern Metro §5: opacity is a switch, not a fade);
 	// through the page all the same: the headers under the title slide to
 	// their new place (Reflow).

@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\NewGroupPage.xaml.h"
 #include "App.xaml.h"
+#include "Controls\MainPageTitlePanel.h"
 #include "Controls\Motion.h"
 #include "Data\phonematch.h"
 #include "Data\utf.h"
@@ -71,6 +72,8 @@ NewGroupPage::NewGroupPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;  // the picker and CropPage come between
+	TitleLine->SetNamed(false);  // the line alone, as on the main page
+	TitleLine->SetRinged(false);
 	PickedTiles->ItemsSource = _picked;
 	Members->ItemsSource = _picked;
 	WeakReference weak(this);
@@ -81,6 +84,21 @@ NewGroupPage::NewGroupPage()
 			self->OnSized(sender, e);
 		}
 	});
+	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
+	{
+		// The step's header is the pivot's (its template is applied by now), as the wizard's.
+		if (NewGroupPage^ self = weak.Resolve<NewGroupPage>())
+		{
+			self->_header = Sup::Controls::Motion::TemplatePart(self->Steps, L"Header");
+		}
+	});
+}
+
+void NewGroupPage::OnTitleSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	// The line's room is the pivot's top margin, as MetroMainView's Title.
+	Steps->Margin = Thickness(0, e->NewSize.Height, 0, 0);
 }
 
 void NewGroupPage::SetPicture(const std::string &path)
@@ -166,8 +184,8 @@ void NewGroupPage::Reset()
 void NewGroupPage::ShowTexts()
 {
 	Localizer &loc = AppHost::Current().Localizer();
-	TitleLine->Text = loc.GetLower(L"CreateGroupTitle");
-	StepHeader->Text = loc.GetLower(_naming ? L"GroupInfo" : L"SupGroupPickPeople");
+	TitleLine->Status = loc.GetLower(L"CreateGroupTitle");
+	StepItem->Header = loc.GetLower(_naming ? L"GroupInfo" : L"SupGroupPickPeople");
 	PickedLabel->Text = loc.GetLower(L"SupSelected");
 	PeopleLabel->Text = loc.GetLower(L"SupPeopleHeader");
 	MembersLabel->Text = loc.GetLower(L"GroupInfoParticipants");
@@ -299,7 +317,10 @@ void NewGroupPage::Leave(FrameworkElement^ from, FrameworkElement^ to, int direc
 	auto away = ref new Storyboard();
 	Sup::Controls::Motion::AddFade(away, from, 1, 0, 0, kLeaveSeconds);
 	Sup::Controls::Motion::AddSlideAway(away, from->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
-	Sup::Controls::Motion::AddFade(away, StepHeader, 1, 0, 0, kLeaveSeconds);
+	if (_header != nullptr)
+	{
+		Sup::Controls::Motion::AddFade(away, _header, 1, 0, 0, kLeaveSeconds);
+	}
 	WeakReference weak(this);
 	away->Completed += ref new EventHandler<Object^>([weak, from, to, direction](Object^ sender, Object^)
 	{
@@ -313,7 +334,10 @@ void NewGroupPage::Leave(FrameworkElement^ from, FrameworkElement^ to, int direc
 		to->Visibility = Windows::UI::Xaml::Visibility::Visible;
 		self->ShowTexts();  // the header: the new step's name
 		auto in = ref new Storyboard();
-		Sup::Controls::Motion::AddFade(in, self->StepHeader, 0, 1, 0, kStepSeconds / 2);
+		if (self->_header != nullptr)
+		{
+			Sup::Controls::Motion::AddFade(in, self->_header, 0, 1, 0, kStepSeconds / 2);
+		}
 		Sup::Controls::Motion::AddFade(in, to, 0, 1, 0, kStepSeconds / 2);
 		Sup::Controls::Motion::AddSlide(in, to->RenderTransform, L"X", direction * kStepShift, 0, 0, kStepSeconds);
 		in->Completed += ref new EventHandler<Object^>([weak](Object^ s, Object^)

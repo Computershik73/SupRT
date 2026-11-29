@@ -24,6 +24,11 @@
 // instead of letting them jump. The line itself does not fade: opacity is a
 // switch in Metro (modern Metro §5).
 //
+// Pages built as the main page (NewGroupPage) show their name in the line,
+// without the ring (SetRinged(false)): the same control, so the line and the
+// pivot under it stand where the main page's do. The text's line is the
+// panel's height either way (the ring's 18 is less).
+//
 // The template is in Themes/WhatsApp.xaml (implicit style). UI thread only.
 //
 
@@ -51,6 +56,8 @@ namespace Sup
 		internal:
 			// "SUP" before the line (the wizard); false: the line alone (the main page).
 			void SetNamed(bool named);
+			// The ring before the line; false: the text alone, from the line's start.
+			void SetRinged(bool ringed);
 			// Called with the change that makes the line take room or give it back;
 			// the page runs it and moves what is under the title. Unset: just run.
 			std::function<void(std::function<void()> change)> Reflow;
@@ -64,6 +71,7 @@ namespace Sup
 			void Change(std::function<void()> change);
 
 			bool _named;
+			bool _ringed;
 			Windows::UI::Xaml::FrameworkElement^ _name;
 			Platform::String^ _status;
 			bool _statusShown;

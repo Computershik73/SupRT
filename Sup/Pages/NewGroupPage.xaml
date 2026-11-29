@@ -5,11 +5,14 @@
     xmlns:c="using:Sup.Controls"
     Background="{ThemeResource PhoneBackgroundBrush}">
 
-    <!-- A new group in two steps on one page (Pages/NewGroupPage.xaml.h), laid out
-         as the setup wizard is: "new group" where the main page's connection line
-         stands (Segoe WP 16, 6.4 under the status bar's room), the step's name under
-         it as a pivot's header (Light 32, where the main page's headers stand under
-         that line), the step's content under that. -->
+    <!-- A new group in two steps on one page (Pages/NewGroupPage.xaml.h), built as
+         the main page is (Views/MetroMainView.xaml): the system pivot, its title line
+         over it at 19,32.4 in the window - "new group" where the connection's line
+         stands, in its Segoe WP 16 - and the pivot moved down by that line's height.
+         One item, locked, as the setup wizard's: its header is the step's name, its
+         content the step. The pivot keeps the status bar's room itself (App's
+         BarRoom leaves this page's top alone), so the headers stand to the pixel
+         where the main page's do. -->
     <Page.Transitions>
         <TransitionCollection>
             <NavigationThemeTransition>
@@ -59,18 +62,11 @@
     </Page.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-        <TextBlock x:Name="TitleLine" Margin="19,6.4,19.2,0" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"
-                   FontSize="16" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-        <TextBlock x:Name="StepHeader" Grid.Row="1" Margin="19,6.4,19.2,9.6" TextWrapping="NoWrap"
-                   FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"/>
-
+        <Pivot x:Name="Steps" IsLocked="True" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+        <PivotItem x:Name="StepItem" Margin="0">
+        <Grid>
         <!-- Step 1: those picked as tiles (a tap takes one off), then the people. -->
-        <ListView x:Name="People" Grid.Row="2" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
+        <ListView x:Name="People" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
                   Padding="19.2,0,0,0" ItemContainerStyle="{StaticResource RowStyle}">
             <ListView.Resources>
                 <!-- The phone's check box stands 9.5 under a row's top (generic.xaml's
@@ -119,7 +115,7 @@
         </ListView>
 
         <!-- Step 2: the group's icon and subject, then its participants as the group info page lists them. -->
-        <ListView x:Name="Members" Grid.Row="2" SelectionMode="None" IsItemClickEnabled="False" Visibility="Collapsed"
+        <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="False" Visibility="Collapsed"
                   ItemContainerStyle="{StaticResource RowStyle}">
             <ListView.RenderTransform>
                 <TranslateTransform/>
@@ -159,6 +155,13 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
-        <ProgressBar x:Name="Busy" Grid.Row="0" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed"/>
+        </Grid>
+        </PivotItem>
+        </Pivot>
+        <!-- The main page's title line itself (MetroMainView's Title, as placed there),
+             the page's name in it without the ring. -->
+        <c:MainPageTitlePanel x:Name="TitleLine" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              IsHitTestVisible="False" SizeChanged="OnTitleSized"/>
+        <ProgressBar x:Name="Busy" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed"/>
     </Grid>
 </Page>
