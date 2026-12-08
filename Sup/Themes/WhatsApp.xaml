@@ -134,7 +134,8 @@
     <DataTemplate x:Key="WaLetterHeaderTemplate">
         <!-- On the page's colour, its 9.6 under the tile too: a group's head sticks at
              the list's top (the phone's ItemsStackPanel), and the rows pass under it. -->
-        <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="0,0,0,9.6">
+        <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="0,0,0,9.6"
+                CommonNavigationTransitionInfo.IsStaggerElement="True">
         <StackPanel Orientation="Horizontal">
             <Border Width="54.4" Height="54.4" Background="{ThemeResource PhoneAccentBrush}">
                 <TextBlock Text="{Binding Key}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"

@@ -7,8 +7,9 @@
 
     <!-- The main page (spec §8.3, UI §5.2): the Metro view and the app bar it
          fills. The system's turnstile with its feather (IsStaggeringEnabled:
-         the rows marked IsStaggerElement in ChatListPanel, PeopleList,
-         CallHistoryList turn one after another, the rest of the page with the
+         the rows, pinned tiles and group heads marked IsStaggerElement in
+         ChatListPanel, PeopleList (WaLetterHeaderTemplate), CallHistoryList
+         turn one after another, the rest of the page with the
          first) - at launch; back from settings by Settings' info, which has
          the feather too. No turnstile of our own: a hand-made one stood here
          and was dropped (the author: "as the system gives"). From the wizard

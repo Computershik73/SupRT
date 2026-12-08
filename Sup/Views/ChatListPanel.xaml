@@ -56,7 +56,8 @@
                     <GridView.ItemTemplate>
                         <DataTemplate>
                             <ContentControl Style="{StaticResource WaLayer1Style}" Margin="0,0,9.6,9.6"
-                                            Background="{StaticResource SupAccentBrush}" Holding="OnRowHolding">
+                                            Background="{StaticResource SupAccentBrush}" Holding="OnRowHolding"
+                                            CommonNavigationTransitionInfo.IsStaggerElement="True">
                                 <Grid>
                                     <Image Source="{Binding PictureUri}" Stretch="UniformToFill"/>
                                     <Rectangle VerticalAlignment="Bottom" Height="40">
@@ -84,7 +85,8 @@
                     </GridView.ItemTemplate>
                 </GridView>
                 <Button HorizontalAlignment="Left" VerticalAlignment="Top" Click="OnPinAdd" Visibility="Collapsed"
-                        Style="{StaticResource WaTileRingButtonStyle}">
+                        Style="{StaticResource WaTileRingButtonStyle}"
+                        CommonNavigationTransitionInfo.IsStaggerElement="True">
                     <BitmapIcon UriSource="ms-appx:///Assets/Wa/add.png" Width="60" Height="60"/>
                 </Button>
             </Grid>
@@ -125,7 +127,8 @@
                     </GroupStyle.HeaderContainerStyle>
                     <GroupStyle.HeaderTemplate>
                         <DataTemplate>
-                            <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="19.2,3.2,19.2,6.4">
+                            <Border Background="{ThemeResource PhoneBackgroundBrush}" Padding="19.2,3.2,19.2,6.4"
+                                    CommonNavigationTransitionInfo.IsStaggerElement="True">
                                 <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
                                            Foreground="{StaticResource WaSubtleBrush}"/>
                             </Border>
