@@ -6,11 +6,12 @@
     Background="{ThemeResource PhoneBackgroundBrush}">
 
     <!-- The main page (spec §8.3, UI §5.2): the Metro view and the app bar it
-         fills. No transition of its own: the frame's turnstile brings it back
-         from settings and the pickers; at launch it comes by its own feather
-         (MetroMainView::Intro), from the wizard as the wizard's next step
-         (IntroFromSetup), and a chat opens and closes over it by the chat
-         page's continuum (the row's name into the chat's title). -->
+         fills. No transition of its own: the frame's turnstile, as the system
+         plays it, brings it at launch and back from settings and the pickers
+         (a hand-made feather at launch differed from the system's and was
+         dropped, the author: "as the system gives"); from the wizard it comes
+         as the wizard's next step (IntroFromSetup), and a chat opens and
+         closes over it by the chat page's continuum. -->
     <Page.BottomAppBar>
         <CommandBar/>
     </Page.BottomAppBar>

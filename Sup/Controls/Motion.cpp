@@ -132,33 +132,6 @@ void Motion::AddFlyIn(Storyboard^ board, DependencyObject^ target, String^ prope
 	Add(board, target, property, a);
 }
 
-double Motion::TurnstileDelay(unsigned k)
-{
-	// The system's: FEATHER_SCALE 0.5 of the gate, then FEATHER_OFFSET 33 ms a row.
-	return TurnstileGate / 2 + 0.033 * k;
-}
-
-void Motion::AddTurnstileIn(Storyboard^ board, FrameworkElement^ target, double delay)
-{
-	auto projection = dynamic_cast<Windows::UI::Xaml::Media::PlaneProjection^>(target->Projection);
-	if (projection == nullptr)
-	{
-		projection = ref new Windows::UI::Xaml::Media::PlaneProjection();
-		target->Projection = projection;
-	}
-	projection->CenterOfRotationX = -0.1;  // a fraction of target's own width
-	projection->CenterOfRotationZ = -100;  // behind the screen: the row comes out of the depth
-	auto a = ref new DoubleAnimationUsingKeyFrames();
-	a->KeyFrames->Append(Hold(0, -80));
-	a->KeyFrames->Append(Hold(delay, -80));
-	a->KeyFrames->Append(Ease(delay + 0.214, 0, 6));  // the system's 64 -> 278 ms at feather scale 0.5
-	Add(board, target, L"(UIElement.Projection).(PlaneProjection.RotationY)", a);
-	auto shown = ref new DoubleAnimationUsingKeyFrames();
-	shown->KeyFrames->Append(Hold(0, 0));
-	shown->KeyFrames->Append(Hold(delay, 1));
-	Add(board, target, L"Opacity", shown);
-}
-
 void Motion::AddBoardIn(Storyboard^ board, FrameworkElement^ target, double delay)
 {
 	auto projection = ref new Windows::UI::Xaml::Media::PlaneProjection();

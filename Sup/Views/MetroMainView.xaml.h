@@ -21,13 +21,9 @@
 // app bar for good (MainPage.xaml.h). Made anew on a tab change and after a
 // language switch.
 //
-// Intro (from the page at launch): the phone's turnstile feather at its own
-// numbers - the title and the headers show whole at its gate, the chat rows
-// turn in one after another (ChatListPanel::Intro).
-// The frame's own turnstile with its staggered rows (MainPage.xaml) brings
-// the page from the wizard and back from other pages, but not at launch: for
-// the first page it runs under the splash screen (seen on the emulator, even
-// with the page navigated after Activate).
+// At launch and back from other pages the frame's own turnstile brings the
+// page, as the system plays it (MainPage.xaml); a hand-made launch feather
+// stood here before and was dropped.
 //
 // IntroFromSetup (from the page when the wizard has just signed in): the
 // title is already there - the wizard's own stood in the same spot - so only
@@ -68,8 +64,6 @@ namespace Sup
 			MetroMainView();
 
 		internal:
-			// The app's launch: the page turns in as the phone's own apps do.
-			void Intro();
 			// The wizard's end: the title stays, the rest comes as its next step.
 			void IntroFromSetup();
 			// bar: the page's app bar, whose commands the view sets; openSettings:

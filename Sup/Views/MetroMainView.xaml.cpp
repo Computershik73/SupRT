@@ -173,36 +173,6 @@ void MetroMainView::SetPage(CommandBar^ bar, std::function<void()> openSettings)
 	ShowAppBar();
 }
 
-void MetroMainView::Intro()
-{
-	// Hidden until the splash screen is gone, then turned in: begun now, the
-	// feather played under the splash (seen on the emulator).
-	Tabs->Opacity = 0;
-	Title->Opacity = 0;  // the line turns in with the page
-	Chats->Intro(-1);
-	WeakReference weak(this);
-	Sup::App::WhenSplashGone([weak]()
-	{
-		MetroMainView^ self = weak.Resolve<MetroMainView>();
-		if (self == nullptr)
-		{
-			return;
-		}
-		// As the system's feather: the page - title, headers - shows whole at
-		// the gate, not turned, and only the rows turn in (Chats->Intro, from
-		// the board's start as the system counts). The pivot is no element of
-		// the feather: a projection on its header panel also left the headers
-		// scrolled wrong ("chats" gone, seen on the emulator).
-		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-		Sup::Controls::Motion::AddFade(board, self->Tabs, 0, 1, Sup::Controls::Motion::TurnstileGate, 0);
-		Sup::Controls::Motion::AddFade(board, self->Title, 0, 1, Sup::Controls::Motion::TurnstileGate, 0);
-		self->Tabs->Opacity = 1;  // the end values before Begin: Stop leaves them
-		self->Title->Opacity = 1;
-		Sup::Controls::Motion::BeginTurnstile(board, std::vector<UIElement^>());
-		self->Chats->Intro(0);
-	});
-}
-
 void MetroMainView::IntroFromSetup()
 {
 	_fromSetup = true;

@@ -28,17 +28,13 @@ MainPage::MainPage()
 
 void MainPage::OnNavigatedTo(NavigationEventArgs^ e)
 {
-	// A launch or the wizard's end: the view's intro; back from another page: none.
+	// The wizard's end: its next step; any other way in is the frame's turnstile.
 	if (e->NavigationMode == NavigationMode::New)
 	{
 		String^ from = dynamic_cast<String^>(e->Parameter);
 		if (from != nullptr && String::CompareOrdinal(from, L"setup") == 0)
 		{
 			View->IntroFromSetup();
-		}
-		else
-		{
-			View->Intro();
 		}
 	}
 }

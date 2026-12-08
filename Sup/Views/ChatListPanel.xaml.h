@@ -25,13 +25,6 @@
 // Data/tileid). Changing the chat goes through WhatsApp (ChatAction,
 // protocol 20), so those items are off while not connected; a refusal is said.
 //
-// Intro: Metro's launch, the rows on screen (or the empty text) turn in one
-// after another as the phone's turnstile feather (Motion::AddTurnstileIn).
-// The chats come from sup.db after the page is up, so the feather waits for
-// the model's first answer, lays the rows out at once (UpdateLayout, once)
-// to know which are on screen; the list is hidden until then, so a row never
-// shows before it turns in.
-//
 // The model is heard from Loaded to Unloaded (not OnNavigatedTo/From: see
 // MainPage). UI thread only.
 //
@@ -102,9 +95,6 @@ namespace Sup
 			ChatListPanel();
 
 		internal:
-			// Metro's launch: the rows turn in from delay (seconds) on, once they
-			// are there; delay < 0: hidden until a later call with the delay.
-			void Intro(double delay);
 			// The first sync is on: an empty list is not "no chats yet" - the
 			// help to start one waits until the chats have come.
 			void SetSyncing(bool on);
@@ -121,8 +111,6 @@ namespace Sup
 
 		private:
 			void ShowEmpty();
-			void TryIntro();
-			void RunIntro();
 			void OnRowClick(Platform::Object^ sender, Windows::UI::Xaml::Controls::ItemClickEventArgs^ e);
 			void OnRowHolding(Platform::Object^ sender, Windows::UI::Xaml::Input::HoldingRoutedEventArgs^ e);
 			void OnPinnedSizeChanged(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
@@ -139,9 +127,7 @@ namespace Sup
 
 			int _subscription;  // ChatListModel's, while on screen
 			int _languageSubscription;  // Localizer's, while on screen
-			bool _introPending;  // Intro asked, the rows not turned in yet
 			bool _syncing;
-			double _introDelay;
 			bool _grouped;      // the list shows the groups
 			Platform::String^ _pinnedTitle;  // "pinned" as the headers have it
 			Windows::UI::Xaml::Controls::Grid^ _pinnedRoot;  // the tiles' row on screen, or nullptr

@@ -37,10 +37,6 @@ namespace Sup
 		// (App::Seamless) - About, the call, the viewer, the map - are layers
 		// over the live page now (Controls/Overlay); a quiet navigation is
 		// Controls/QuietTransitionInfo.
-		// fn once the launch's splash screen is gone (at once if it is): an
-		// intro begun before plays under it - the splash stays a few hundred
-		// milliseconds after the first page is drawn. UI thread.
-		static void WhenSplashGone(std::function<void()> fn);
 		// The theme this run was started with (Settings::Theme at launch): a
 		// change in Settings shows from the next launch.
 		static Services::UiTheme LaunchTheme();

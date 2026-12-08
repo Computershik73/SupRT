@@ -37,31 +37,6 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	// The launch's splash screen (App::WhenSplashGone). UI thread only.
-	bool g_splashGone = false;
-	std::vector<std::function<void()>> *g_splashWaiters = nullptr;
-
-	void SplashGone()
-	{
-		if (g_splashGone)
-		{
-			return;
-		}
-		g_splashGone = true;
-		if (g_splashWaiters != nullptr)
-		{
-			std::vector<std::function<void()>> waiters;
-			waiters.swap(*g_splashWaiters);
-			for (auto &fn : waiters)
-			{
-				fn();
-			}
-		}
-	}
-}
-
-namespace
-{
 	Sup::Services::UiTheme g_launchTheme = Sup::Services::UiTheme::Dark;
 }
 
@@ -146,21 +121,6 @@ void App::OnActivated(IActivatedEventArgs^ e)
 
 void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 {
-	// Dismissed comes on another thread: to the UI thread with it.
-	if (!g_splashGone && e->SplashScreen != nullptr)
-	{
-		auto dispatcher = Window::Current->Dispatcher;
-		e->SplashScreen->Dismissed += ref new TypedEventHandler<SplashScreen^, Object^>([dispatcher](SplashScreen^, Object^)
-		{
-			dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Normal,
-				ref new Windows::UI::Core::DispatchedHandler([]() { SplashGone(); }));
-		});
-	}
-	else
-	{
-		SplashGone();
-	}
-
 	// A toast's tap: launch is its chat's JID (SupDaemon/toastinfo). Running,
 	// the chat comes over the main page now; a cold start opens it as a
 	// picker's return does, below.
@@ -231,11 +191,10 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 		if (rootFrame->Content == nullptr)
 		{
 			// Signed in through the wizard before: the main page; else the wizard.
-			// No turnstile for the first page (8.1 played it under the splash
-			// screen): the main page turns itself in once that is gone.
+			// The frame's own transition, as the system plays it for a first page.
 			const bool setupDone = Services::AppHost::Current().Settings().SetupDone();
 			TypeName first = setupDone ? Pages::MainPage::typeid : Pages::SetupPage::typeid;
-			if (!rootFrame->Navigate(first, arguments, ref new Controls::QuietTransitionInfo()))
+			if (!rootFrame->Navigate(first, arguments))
 			{
 				throw ref new FailureException("Failed to create initial page");
 			}
@@ -279,20 +238,6 @@ void App::OnResuming(Object^ sender, Object^ e)
 	(void) sender;
 	(void) e;
 	Services::AppHost::Current().Resume();
-}
-
-void App::WhenSplashGone(std::function<void()> fn)
-{
-	if (g_splashGone)
-	{
-		fn();
-		return;
-	}
-	if (g_splashWaiters == nullptr)
-	{
-		g_splashWaiters = new std::vector<std::function<void()>>();  // process lifetime
-	}
-	g_splashWaiters->push_back(fn);
 }
 
 void App::ShowSetup()
