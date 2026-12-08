@@ -141,8 +141,11 @@ void BookFooter::Fill(Panel^ into, const std::string &jid)
 	create_task(ContactManager::RequestStoreAsync()).then([](ContactStore^ store)
 	{
 		return store->FindContactsAsync();
-	}).then([into, digits, me](task<IVectorView<Contact^>^> t)
+	}).then([digits, me](task<IVectorView<Contact^>^> t) -> Contact^
 	{
+		// The whole address book is walked off the UI thread: it came in while
+		// the info page was still on its way in and held the transition up
+		// (plan 2026-12-08 D8). Only the rows are made on the UI thread.
 		IVectorView<Contact^>^ people;
 		try
 		{
@@ -150,7 +153,7 @@ void BookFooter::Fill(Panel^ into, const std::string &jid)
 		}
 		catch (Exception^)
 		{
-			return;  // the user refused Sup the contacts
+			return nullptr;  // the user refused Sup the contacts
 		}
 		for (unsigned i = 0; i < people->Size; ++i)
 		{
@@ -159,10 +162,16 @@ void BookFooter::Fill(Panel^ into, const std::string &jid)
 			{
 				if (sup::data::internationalDigits(Utf8(person->Phones->GetAt(k)->Number), me) == digits)
 				{
-					Show(into, person, digits, me);
-					return;
+					return person;
 				}
 			}
+		}
+		return nullptr;
+	}, task_continuation_context::use_arbitrary()).then([into, digits, me](Contact^ person)
+	{
+		if (person != nullptr)
+		{
+			Show(into, person, digits, me);
 		}
 	}, task_continuation_context::use_current());
 }

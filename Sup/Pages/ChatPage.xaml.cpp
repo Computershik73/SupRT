@@ -322,16 +322,21 @@ void ChatPage::OnNavigatedTo(NavigationEventArgs^ e)
 	AppHost::Current().Messages().Open(Utf8(_jid), row != nullptr ? row->Unread : 0);
 	ShowSubtitle();
 	// Its toast goes from the action center: supd shows it, only the app may
-	// remove it (Shared/toasttag.h). None there is no error.
-	try
+	// remove it (Shared/toasttag.h). None there is no error. A call into
+	// another process: once the chat has come in, not before its first frame
+	// (plan 2026-12-08 D8).
+	String^ tag = ref new String(sup::toast::tagFor(Utf8(_jid)).c_str());
+	Dispatcher->RunIdleAsync(ref new Windows::UI::Core::IdleDispatchedHandler([tag](Windows::UI::Core::IdleDispatchedHandlerArgs^)
 	{
-		Windows::UI::Notifications::ToastNotificationManager::History->Remove(
-			ref new String(sup::toast::tagFor(Utf8(_jid)).c_str()), ref new String(sup::toast::kGroup));
-	}
-	catch (Exception^ ex)
-	{
-		OutputDebugStringW((L"ChatPage: toast not removed: " + ex->Message + L"\n")->Data());
-	}
+		try
+		{
+			Windows::UI::Notifications::ToastNotificationManager::History->Remove(tag, ref new String(sup::toast::kGroup));
+		}
+		catch (Exception^ ex)
+		{
+			OutputDebugStringW((L"ChatPage: toast not removed: " + ex->Message + L"\n")->Data());
+		}
+	}));
 }
 
 void ChatPage::OnNavigatedFrom(NavigationEventArgs^ e)
