@@ -21,14 +21,17 @@
 // chat shrank under the viewer - and went back to it by a quiet step the
 // turnstile got through at times. Opened from a thumbnail (Morph: a bubble's
 // picture, a mosaic's tile, the info page's strip) the thumbnail grows from
-// its place to the screen over 350 ms (probe D5: a second Image over the
-// page), the black coming with it; the thumbnail itself is hidden meanwhile
+// its place to the screen (probe D5: a second Image over the page) at
+// ConnectedAnimation's time and curve - 300 ms out, 200 ms back (research
+// §14.4) - the black coming with it; the thumbnail itself is hidden meanwhile
 // (two pictures showed under the thin black), and the flier is clipped from
 // the thumbnail's crop (a square cell of a wide photo shows its middle) to the
 // whole picture, as Windows 10's ConnectedAnimation does (research §14.4) -
 // unclipped it was bigger than its cell and jumped into it at the end. The
 // FlipView takes over once the flight is over and its page has a picture,
-// not before (it came empty for a moment: the jump). Opened otherwise, the
+// not before (it came empty for a moment: the jump), the thumbnail fading
+// out over it; the flight ends where the page's picture stands by the file's
+// own aspect, not the row's (they can differ). Opened otherwise, the
 // black and the picture fade in. The page under is not drawn once the black
 // covers it. It goes back the same way: Back, a drag up or down at 100 % past
 // 18 % of the screen or flicked (the picture follows the finger, shrinking,
@@ -149,6 +152,7 @@ namespace Sup
 			int64_t _fromId; // the picture the thumbnail was
 			bool _morphed;   // came from a thumbnail
 			bool _landing;   // the flight is over, the page shown has no picture yet
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _crossfade;  // Landed's, while it runs
 			Platform::WeakReference _source;  // the thumbnail, live on the page under
 			// Statuses: the slots of the person shown, and the fill of the shown one.
 			bool _story;

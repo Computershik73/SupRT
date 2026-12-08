@@ -50,6 +50,12 @@ namespace Sup
 			void AddSlide(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
+			// The same along a cubic Bezier (c1, c2; the system's own curves are
+			// given so, e.g. ConnectedAnimation's - research 2026-12-08 §14.4).
+			void AddCurve(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
+				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
+				double fromX, double toX, double delay, double duration,
+				Windows::Foundation::Point c1, Windows::Foundation::Point c2);
 
 			// Begins a board of AddBoardIn (or other projections) and, once it is done, stops it and
 			// takes the projections off targets: an element left with one, even

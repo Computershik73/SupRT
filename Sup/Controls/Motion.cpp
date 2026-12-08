@@ -184,6 +184,23 @@ void Motion::AddSlide(Storyboard^ board, DependencyObject^ target, String^ prope
 	Add(board, target, property, a);
 }
 
+void Motion::AddCurve(Storyboard^ board, DependencyObject^ target, String^ property, double fromX, double toX,
+	double delay, double duration, Point c1, Point c2)
+{
+	auto a = ref new DoubleAnimationUsingKeyFrames();
+	a->KeyFrames->Append(Hold(0, fromX));
+	a->KeyFrames->Append(Hold(delay, fromX));
+	auto spline = ref new KeySpline();
+	spline->ControlPoint1 = c1;
+	spline->ControlPoint2 = c2;
+	auto frame = ref new SplineDoubleKeyFrame();
+	frame->KeyTime = KeyTimeHelper::FromTimeSpan(At(delay + duration));
+	frame->Value = toX;
+	frame->KeySpline = spline;
+	a->KeyFrames->Append(frame);
+	Add(board, target, property, a);
+}
+
 void Motion::AddSlideAway(Storyboard^ board, DependencyObject^ target, String^ property, double fromX, double toX,
 	double delay, double duration)
 {
