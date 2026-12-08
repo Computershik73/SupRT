@@ -1,7 +1,7 @@
 //
 // Overlay.h
 // Pages that lie over the page they came from instead of replacing it - About,
-// the call screen, the media viewer, the map (research 2026-12-08 §11, plan
+// the call screen, the map (research 2026-12-08 §11, plan
 // 2026-12-08-page-transitions §2.1). Navigated to, such a page used to come
 // over a picture of the page it left (App::Seamless), and that broke twice:
 // RenderTargetBitmap takes an element's inner bounds, not its layout box, so
@@ -22,13 +22,13 @@
 // covers it whole (Cover): Opacity 0, not Collapsed, which rebuilds a list's
 // containers and loses its scroll. Its app bar is hidden while a layer is up
 // (not replaced: a replaced Page.BottomAppBar hides for good on WP8.1,
-// MainPage.xaml.h) and shown again after. The frame going to another page puts
-// the layers away when every one of them can be (gave `away`: hidden, not taken
-// off - the viewer's "forward" opens the picker, and Back from it came to the
-// chat with the viewer gone); Back to the page under brings them as they were,
-// any other step (the forward done: its chat; a Back past the page) takes them
-// off. Any other layer is taken off at once, as before: the call's Gone must
-// undo its recede, or the next page shows shrunk.
+// MainPage.xaml.h) and shown again after. The frame going to another page
+// takes the layers off at once, and the page goes by the frame's own
+// transition (a chat from the call screen).
+// The media viewer was a layer too and went back to being a page (its bar,
+// the status bar, forward and Back were each a fight over the frame's place):
+// only its flying picture crosses the layers' panel (Host), and only while it
+// flies.
 // Controls/BarRoom gives the top layer its room as it gives a page.
 //
 // UI thread only.
@@ -48,13 +48,9 @@ namespace Sup
 			// The frame whose template has the layers (SupFrameStyle).
 			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame);
 			// layer over everything; gone: once it is taken off (Remove, or the
-			// frame going elsewhere for good) - what its OnNavigatedFrom did;
-			// away(true / false): put away while the frame shows another page,
-			// back over the page under (may be empty).
-			static void Push(Windows::UI::Xaml::Controls::Page^ layer, std::function<void()> gone,
-				std::function<void(bool)> away = std::function<void(bool)>());
+			// frame going elsewhere) - what its OnNavigatedFrom did.
+			static void Push(Windows::UI::Xaml::Controls::Page^ layer, std::function<void()> gone);
 			static void Remove(Windows::UI::Xaml::Controls::Page^ layer);
-			// Layers up (not put away).
 			static bool Any();
 			static Windows::UI::Xaml::Controls::Page^ Top();
 			// The pages' ContentPresenter: the page under, as a whole (the call
@@ -62,6 +58,9 @@ namespace Sup
 			static Windows::UI::Xaml::FrameworkElement^ Pages();
 			// The layers cover the page under whole: it is not drawn.
 			static void Cover(bool covered);
+			// The layers' panel itself, over the pages, at the window's origin: for
+			// what must stay on screen across a navigation (the viewer's flight).
+			static Windows::UI::Xaml::Controls::Panel^ Host();
 		};
 	}
 }

@@ -170,15 +170,20 @@ Page transitions (2026-12-08, research `specs/2026-12-08-winrt-page-navigation-r
 `plans/2026-12-08-page-transitions.md`; the phone is 8.1, W10M a target too): the turnstile is
 the system's, with its own feather (`CommonNavigationTransitionInfo IsStaggeringEnabled` on the
 main page and Settings, their rows `IsStaggerElement`) - at launch too; no turnstile of ours (the
-author's word: "as the system gives"). About, the call screen, the media viewer, the map and the D2
+author's word: "as the system gives"). About, the call screen, the map and the D2
 probe are layers over the live page (`Controls/Overlay`: a `Grid` over the pages' `ContentPresenter`
 in the frame's template, App.xaml `SupFrameStyle`; every page's Back gives way while a layer is up;
 the page under is not drawn while covered - `Cover`; `BarRoom::Track` gives the layer its room) -
 `App::Seamless`, its picture and the quiet navigation are gone: the picture (RenderTargetBitmap's
 inner bounds) lay smaller and higher than the page, and the quiet step let the turnstile through.
 The main page after the wizard navigates with `Controls/QuietTransitionInfo` (no storyboards,
-both ways). The viewer's thumbnail is clipped from its crop, hidden while it
-flies, and taken where it stands now on the way back.
+both ways). The media viewer was a layer for a day and is a page again (the author's word: as a
+layer "everything works crooked" - its bar, the status bar, forward, Back): opened from a thumbnail,
+the picture flies over the live page in Overlay's panel (`Overlay::Host`, ConnectedAnimation's way),
+lands where the page will show it (`BarRoom::Nav`), and the page comes by `QuietTransitionInfo` under
+the black; back, the frame goes back quietly under the picture, which then flies into the thumbnail
+where it stands now (a page's Back held meanwhile). The thumbnail is clipped from its crop and
+hidden while it flies.
 Bubble parts (2026-11-17, design `2026-11-17-bubble-parts-design.md`, plan of the same day; built,
 waits for the phone): a media message's parts are apart - the bubble tilts by itself
 (`PART_BubbleTap`, `WaTiltButtonStyle`), a picture or a document's band dims alone, the round

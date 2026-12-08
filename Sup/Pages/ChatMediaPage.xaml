@@ -27,8 +27,9 @@
 
     <Grid x:Name="Root" Tapped="OnTapped" PointerPressed="OnPressed" PointerReleased="OnReleased"
           PointerCanceled="OnReleased" PointerCaptureLost="OnReleased">
-        <!-- Over the live page it came from (a layer, Controls/Overlay): the
-             thumbnail grows out of it and goes back into it. -->
+        <!-- The page's black. The picture flying to and from its thumbnail is
+             not here: it flies over the live page, in Overlay's panel (the
+             header's comment). -->
         <Rectangle x:Name="Shade" Fill="Black"/>
         <FlipView x:Name="Flip" Background="Transparent" SelectionChanged="OnSelectionChanged"
                   SizeChanged="OnFlipSizeChanged"/>
@@ -79,15 +80,6 @@
             </Border>
         </Grid>
 
-        <!-- The picture in flight: the thumbnail growing to the screen, or the
-             picture going back into its bubble (probe D5). -->
-        <Canvas IsHitTestVisible="False">
-            <Image x:Name="Flier" Stretch="Fill" Visibility="Collapsed" RenderTransformOrigin="0,0">
-                <Image.RenderTransform>
-                    <CompositeTransform x:Name="FlierMove"/>
-                </Image.RenderTransform>
-            </Image>
-        </Canvas>
         <!-- Statuses (StoryMode): a segment of 2.5 per status of the person shown, filled as
              its 5 s go. Over everything, never hit. -->
         <Grid x:Name="Segments" VerticalAlignment="Top" Margin="7.2,7.2,7.2,0" IsHitTestVisible="False"

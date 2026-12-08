@@ -153,3 +153,8 @@ double BarRoom::Of(Page^ page)
 {
 	return page != nullptr ? page->Margin.Bottom : 0;
 }
+
+double BarRoom::Nav()
+{
+	return g_nav;
+}

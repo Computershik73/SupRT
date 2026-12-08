@@ -65,6 +65,9 @@ namespace Sup
 				std::function<bool(Windows::UI::Xaml::Controls::Page^)> ownTop);
 			// The bottom room this page keeps for the bars under it (0: none).
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
+			// The navigation bar's room now (0: none): all a page that hides the status
+			// bar and comes without its bar keeps (the viewer's flight lands by it).
+			static double Nav();
 			// The page on screen showed or hid its bar: its room follows.
 			static void Refit(Windows::UI::Xaml::Controls::Page^ page);
 			// page is on top now - a layer pushed, or the page under once the
