@@ -27,10 +27,8 @@
 
     <Grid x:Name="Root" Tapped="OnTapped" PointerPressed="OnPressed" PointerReleased="OnReleased"
           PointerCanceled="OnReleased" PointerCaptureLost="OnReleased">
-        <!-- The page it came from, as a picture (App::Seamless), under the black:
-             the thumbnail grows out of it and goes back into it. -->
-        <Image x:Name="Under" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed"
-               IsHitTestVisible="False"/>
+        <!-- Over the live page it came from (a layer, Controls/Overlay): the
+             thumbnail grows out of it and goes back into it. -->
         <Rectangle x:Name="Shade" Fill="Black"/>
         <FlipView x:Name="Flip" Background="Transparent" SelectionChanged="OnSelectionChanged"
                   SizeChanged="OnFlipSizeChanged"/>

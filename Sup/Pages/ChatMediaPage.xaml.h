@@ -15,15 +15,28 @@
 // preview and a play button: the phone's app plays it, Sup has no player.
 // What is not on the phone yet gets a download button and its progress.
 //
-// Opened from a thumbnail (Morph: a bubble's picture, a mosaic's tile, the
-// info page's strip) the page comes by App::Seamless - the page it leaves
-// stays as a picture under the black - and the thumbnail grows from its place
-// to the screen over 350 ms (probe D5: a second Image over the page), the
-// black coming with it. It goes back the same way: Back, a drag up or down at
-// 100 % past 18 % of the screen or flicked (the picture follows the finger,
-// shrinking, the black thinning), or a pinch that ends under 0.9
-// (Data/viewerclose). Back to the thumbnail only if the picture shown is the
-// one it opened on; another one fades out with the black.
+// A layer over the live page it was opened from (Controls/Overlay), not a
+// page of the frame's: as one it came over a picture of that page
+// (App::Seamless), a little smaller and higher than the page had stood - the
+// chat shrank under the viewer - and went back to it by a quiet step the
+// turnstile got through at times. Opened from a thumbnail (Morph: a bubble's
+// picture, a mosaic's tile, the info page's strip) the thumbnail grows from
+// its place to the screen over 350 ms (probe D5: a second Image over the
+// page), the black coming with it; the thumbnail itself is hidden meanwhile
+// (two pictures showed under the thin black), and the flier is clipped from
+// the thumbnail's crop (a square cell of a wide photo shows its middle) to the
+// whole picture, as Windows 10's ConnectedAnimation does (research §14.4) -
+// unclipped it was bigger than its cell and jumped into it at the end. The
+// FlipView takes over once the flight is over and its page has a picture,
+// not before (it came empty for a moment: the jump). Opened otherwise, the
+// black and the picture fade in. The page under is not drawn once the black
+// covers it. It goes back the same way: Back, a drag up or down at 100 % past
+// 18 % of the screen or flicked (the picture follows the finger, shrinking,
+// the black thinning), or a pinch that ends under 0.9 (Data/viewerclose).
+// Back into the thumbnail - where it stands now, the chat may have moved - if
+// the picture shown is the one it opened on and the thumbnail is on screen;
+// otherwise it fades out with the black. The status bar comes back as it
+// starts going.
 //
 // The pages are FlipViewItems made here, not a template over the model's
 // list: a FlipView has no ContainerContentChanging to load and drop pictures
@@ -43,7 +56,7 @@
 // fill is a storyboard of its own begun as it is (not Motion::Begin): with the
 // phone's animations off it would run out at once.
 //
-// Not cached; the status bar is hidden while it shows. UI thread only.
+// The status bar is hidden while it shows. UI thread only.
 //
 
 #pragma once
@@ -78,15 +91,17 @@ namespace Sup
 
 		internal:
 			// The next Show grows from this thumbnail (an Image, or one inside it):
-			// call right before Show. Nothing to grow from - the page just comes.
+			// call right before Show. Nothing to grow from - the page fades in.
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ from);
+			// Over the page on screen, at "jid"'s msgId.
 			static void Show(Platform::String^ jid, int64_t msgId);
 
-		protected:
-			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-
 		private:
+			void Attach();     // what OnNavigatedTo did
+			void Gone();       // the layer taken off: what OnNavigatedFrom did
+			void Appear();     // no thumbnail: the black and the picture fade in
+			void Landed();     // the flight is over and the page shown has its picture
+			void ShowSource(bool shown);
 			void Sync();
 			void Select();
 			void Load(size_t at, int level);
@@ -100,7 +115,9 @@ namespace Sup
 			MediaSlot *SlotOf(Platform::Object^ image);
 			Windows::Foundation::Rect FitRect(double aspect);
 			double AspectOf(int64_t id);
-			void PlaceFlier(const Windows::Foundation::Rect &fit, double &scale, double &x, double &y);
+			// The flier at fit, its transform and its clip's at the thumbnail.
+			void PlaceFlier(const Windows::Foundation::Rect &fit, double &scale, double &x, double &y,
+				double &clipX, double &clipY);
 			void Grow();
 			void Leave();
 			void OnSelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
@@ -131,6 +148,8 @@ namespace Sup
 			bool _flying;    // the thumbnail grows
 			int64_t _fromId; // the picture the thumbnail was
 			bool _morphed;   // came from a thumbnail
+			bool _landing;   // the flight is over, the page shown has no picture yet
+			Platform::WeakReference _source;  // the thumbnail, live on the page under
 			// Statuses: the slots of the person shown, and the fill of the shown one.
 			bool _story;
 			std::vector<size_t> _run;

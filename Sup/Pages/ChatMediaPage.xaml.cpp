@@ -123,17 +123,16 @@ namespace
 		bool armed;
 		Rect rect;          // the thumbnail, in the window
 		ImageSource^ preview;
-		double pageWidth;   // the page under, which App::Seamless takes a picture of
+		WeakReference source;  // the thumbnail itself
 	};
 	MorphFrom g_from = { false };
 }
 
 ChatMediaPage::ChatMediaPage()
 	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true), _leaving(false),
-	_flying(false), _fromId(0), _morphed(false), _rootTop(0), _story(false)
+	_flying(false), _fromId(0), _morphed(false), _landing(false), _rootTop(0), _story(false)
 {
 	InitializeComponent();
-	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	_timer = ref new DispatcherTimer();
 	_timer->Interval = Sup::Controls::Motion::Seconds(kChromeSeconds);
 	WeakReference weak(this);
@@ -160,14 +159,15 @@ ChatMediaPage::ChatMediaPage()
 			self->Linger();
 		}
 	});
-	// The page that just comes (no thumbnail to grow from) shows its bar once
-	// it is there: after the frame's Navigated, where Controls/BarRoom looks.
+	// The page that just comes (no thumbnail to grow from) fades in and shows
+	// its bar once it is there: after Overlay's push, where Controls/BarRoom looks.
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
 		if (self != nullptr && !self->_morphed)
 		{
 			self->Bar->Visibility = Shown(self->_chrome && !self->_leaving);
+			self->Appear();
 		}
 	});
 }
@@ -182,42 +182,27 @@ void ChatMediaPage::Morph(FrameworkElement^ from)
 	g_from.armed = true;
 	g_from.rect = InWindow(from);
 	g_from.preview = image->Source;
-	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-	auto page = frame != nullptr ? dynamic_cast<FrameworkElement^>(frame->Content) : nullptr;
-	g_from.pageWidth = page != nullptr ? page->ActualWidth : 0;
+	g_from.source = WeakReference(from);
 }
 
 void ChatMediaPage::Show(String^ jid, int64_t msgId)
 {
-	auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
-	if (frame == nullptr)
+	auto page = ref new ChatMediaPage();
+	page->_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
+	page->_currentId = msgId;
+	page->Attach();
+	WeakReference weak(page);
+	Sup::Controls::Overlay::Push(page, [weak]()
 	{
-		g_from.armed = false;
-		return;
-	}
-	String^ parameter = jid + L"|" + msgId.ToString();
-	if (g_from.armed)
-	{
-		// The page it leaves stays as a picture under the black (App::Seamless).
-		App::Seamless([frame, parameter]() { frame->Navigate(ChatMediaPage::typeid, parameter); });
-	}
-	else
-	{
-		frame->Navigate(ChatMediaPage::typeid, parameter);
-	}
+		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
+		{
+			self->Gone();
+		}
+	});
 }
 
-void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
+void ChatMediaPage::Attach()
 {
-	Page::OnNavigatedTo(e);
-	String^ parameter = dynamic_cast<String^>(e->Parameter);
-	const std::wstring p = parameter != nullptr ? std::wstring(parameter->Data(), parameter->Length()) : std::wstring();
-	const size_t bar = p.rfind(L'|');
-	if (bar != std::wstring::npos)
-	{
-		_jid = sup::data::utf8(p.c_str(), static_cast<unsigned>(bar));
-		_currentId = _wtoi64(p.c_str() + bar + 1);
-	}
 	_story = _jid == "status@broadcast";
 	SetStatusBar(false);
 	AppHost &app = AppHost::Current();
@@ -230,25 +215,20 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const double barHeight = app.Settings().BarHeight() > 0 ? app.Settings().BarHeight() : 57.6;
 	Caption->Margin = Thickness(19.2, 41.6, 19.2, 19.2 + barHeight);
 	WeakReference weak(this);
+	Shade->Opacity = 0;
+	Flip->Opacity = 0;
 	if (g_from.armed)
 	{
 		// The thumbnail grows once the page is laid out (Loaded); until then the
-		// picture of the page under, as it was.
+		// live page under, as it is.
 		g_from.armed = false;
 		_morphed = true;
 		_fromId = _currentId;
 		_from = g_from.rect;
+		_source = g_from.source;
+		g_from.source = WeakReference();
 		Flier->Source = g_from.preview;
 		g_from.preview = nullptr;
-		Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
-		if (under != nullptr && g_from.pageWidth > 0)
-		{
-			Under->Source = under;
-			Under->Width = g_from.pageWidth;
-			Under->Stretch = Stretch::Uniform;
-			Under->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		}
-		Shade->Opacity = 0;
 		Flip->Opacity = 0;
 		Overlay->Opacity = 0;
 		TopMove->Y = -200;  // off the top until the chrome comes (ShowChrome)
@@ -262,12 +242,8 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	}
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
-		if (Sup::Controls::Overlay::Any())
-		{
-			return;  // a layer is up (Controls/Overlay): its Back
-		}
 		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+		if (self != nullptr && Sup::Controls::Overlay::Top() == self)
 		{
 			args->Handled = true;
 			self->Leave();
@@ -309,9 +285,9 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	}
 }
 
-void ChatMediaPage::OnNavigatedFrom(NavigationEventArgs^ e)
+void ChatMediaPage::Gone()
 {
-	Page::OnNavigatedFrom(e);
+	ShowSource(true);  // taken off mid-flight (the frame went elsewhere): the thumbnail back
 	HardwareButtons::BackPressed -= _backToken;
 	_timer->Stop();
 	StopFill();
@@ -354,10 +330,9 @@ void ChatMediaPage::Sync()
 			Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Normal,
 				ref new Windows::UI::Core::DispatchedHandler([weak]()
 			{
-				ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-				if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+				if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
 				{
-					self->Frame->GoBack();
+					self->Leave();
 				}
 			}));
 			return;
@@ -595,6 +570,10 @@ std::function<void(ImageSource^)> ChatMediaPage::Shower(int64_t id, int level)
 			{
 				slot.image->Source = image;
 				slot.shown = level;
+				if (self->_landing && id == self->_currentId)
+				{
+					self->Landed();  // the flier waited for this picture
+				}
 			}
 		}
 	};
@@ -1012,7 +991,7 @@ double ChatMediaPage::AspectOf(int64_t id)
 
 // The flier at the page's picture place (fit) and its transform there: the
 // thumbnail's rect, covered (a square cell of a wide photo shows its middle).
-void ChatMediaPage::PlaceFlier(const Rect &fit, double &scale, double &x, double &y)
+void ChatMediaPage::PlaceFlier(const Rect &fit, double &scale, double &x, double &y, double &clipX, double &clipY)
 {
 	Canvas::SetLeft(Flier, fit.X);
 	Canvas::SetTop(Flier, fit.Y);
@@ -1022,18 +1001,81 @@ void ChatMediaPage::PlaceFlier(const Rect &fit, double &scale, double &x, double
 	scale = (std::max)(from.Width / fit.Width, from.Height / fit.Height);
 	x = from.X + from.Width / 2 - fit.X - fit.Width * scale / 2;
 	y = from.Y + from.Height / 2 - fit.Y - fit.Height * scale / 2;
+	// The thumbnail's crop, in the flier's own coordinates: its middle, the
+	// thumbnail's size over the flier's scale (a cell is UniformToFill).
+	clipX = scale > 0 ? (std::min)(1.0, from.Width / scale / fit.Width) : 1;
+	clipY = scale > 0 ? (std::min)(1.0, from.Height / scale / fit.Height) : 1;
+	auto clip = ref new RectangleGeometry();
+	clip->Rect = Rect(0, 0, fit.Width, fit.Height);
+	auto crop = ref new CompositeTransform();
+	crop->CenterX = fit.Width / 2;
+	crop->CenterY = fit.Height / 2;
+	clip->Transform = crop;
+	Flier->Clip = clip;
+}
+
+namespace
+{
+	// The flier's crop (PlaceFlier's clip) from one scale to another, along
+	// with the flight. Dependent allowed: if 8.1 does not take a clip's
+	// transform off the UI thread (probe P4), it still runs.
+	void AddCrop(Storyboard^ board, Image^ flier, double fromX, double fromY, double toX, double toY, double seconds)
+	{
+		auto clip = dynamic_cast<RectangleGeometry^>(flier->Clip);
+		auto crop = clip != nullptr ? dynamic_cast<CompositeTransform^>(clip->Transform) : nullptr;
+		if (crop == nullptr)
+		{
+			return;
+		}
+		crop->ScaleX = toX;  // end values first, the board holds the start (probes D3, D4)
+		crop->ScaleY = toY;
+		Sup::Controls::Motion::AddSlide(board, crop, L"ScaleX", fromX, toX, 0, seconds);
+		safe_cast<DoubleAnimationUsingKeyFrames^>(board->Children->GetAt(board->Children->Size - 1))->EnableDependentAnimation = true;
+		Sup::Controls::Motion::AddSlide(board, crop, L"ScaleY", fromY, toY, 0, seconds);
+		safe_cast<DoubleAnimationUsingKeyFrames^>(board->Children->GetAt(board->Children->Size - 1))->EnableDependentAnimation = true;
+	}
+}
+
+void ChatMediaPage::ShowSource(bool shown)
+{
+	if (auto source = _source.Resolve<FrameworkElement>())
+	{
+		source->Opacity = shown ? 1 : 0;
+	}
+}
+
+// Opened with no thumbnail: the black and the picture fade in.
+void ChatMediaPage::Appear()
+{
+	auto board = ref new Storyboard();
+	Shade->Opacity = 1;
+	Flip->Opacity = 1;
+	Sup::Controls::Motion::AddFade(board, Shade, 0, 1, 0, kFade);
+	Sup::Controls::Motion::AddFade(board, Flip, 0, 1, 0, kFade);
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak](Object^ sender, Object^)
+	{
+		safe_cast<Storyboard^>(sender)->Stop();
+		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
+		if (self != nullptr && !self->_leaving)
+		{
+			Sup::Controls::Overlay::Cover(true);  // the black over the whole page under
+		}
+	});
+	Sup::Controls::Motion::Begin(board);
 }
 
 // The thumbnail grows from its place to the screen over 350 ms as the black
-// comes over the page under (probe D5); then the FlipView stands in for it.
+// comes over the page under (probe D5), clipped from the thumbnail's crop to
+// the whole picture; then the FlipView stands in for it (Landed).
 void ChatMediaPage::Grow()
 {
 	_rootTop = InWindow(Root).Y;
-	Under->Margin = Thickness(0, App::BackdropTop() - _rootTop, 0, 0);
 	const Rect fit = FitRect(AspectOf(_fromId));
-	double scale, x, y;
-	PlaceFlier(fit, scale, x, y);
+	double scale, x, y, clipX, clipY;
+	PlaceFlier(fit, scale, x, y, clipX, clipY);
 	Flier->Visibility = Windows::UI::Xaml::Visibility::Visible;
+	ShowSource(false);  // one picture, the flier: not the thumbnail too under the thin black
 	_flying = true;
 	// End values first, the board holds the start (probes D3, D4).
 	FlierMove->ScaleX = 1;
@@ -1046,28 +1088,46 @@ void ChatMediaPage::Grow()
 	Sup::Controls::Motion::AddSlide(board, FlierMove, L"ScaleY", scale, 1, 0, kGrow);
 	Sup::Controls::Motion::AddSlide(board, FlierMove, L"TranslateX", x, 0, 0, kGrow);
 	Sup::Controls::Motion::AddSlide(board, FlierMove, L"TranslateY", y, 0, 0, kGrow);
+	AddCrop(board, Flier, clipX, clipY, 1, 1, kGrow);
 	Sup::Controls::Motion::AddFade(board, Shade, 0, 1, 0, kGrow);
 	WeakReference weak(this);
 	board->Completed += ref new EventHandler<Object^>([weak](Object^ sender, Object^)
 	{
 		safe_cast<Storyboard^>(sender)->Stop();
 		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-		if (self == nullptr)
+		if (self == nullptr || self->_leaving)
 		{
 			return;
 		}
 		self->_flying = false;
-		self->Flip->Opacity = 1;
-		self->Flier->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
-		self->Under->Visibility = Windows::UI::Xaml::Visibility::Collapsed;  // under the black; again on the way back
-		self->ShowChrome(true);
+		self->ShowSource(true);  // under the black now
+		Sup::Controls::Overlay::Cover(true);
+		const int at = self->Flip->SelectedIndex;
+		const bool ready = at >= 0 && at < static_cast<int>(self->_slots.size()) && self->_slots[at].image->Source != nullptr;
+		if (ready)
+		{
+			self->Landed();
+		}
+		else
+		{
+			self->_landing = true;  // the flier stays until the page has its picture (Shower)
+		}
 	});
 	board->Begin();
 }
 
-// Back, a drag or a pinch: the picture goes back into its thumbnail when it is
-// the one the viewer opened on and the page under is a picture (Grow's way
-// back, from where the finger left it); otherwise it fades with the black.
+void ChatMediaPage::Landed()
+{
+	_landing = false;
+	Flip->Opacity = 1;
+	Flier->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	ShowChrome(true);
+}
+
+// Back, a drag or a pinch: the picture goes back into its thumbnail - where
+// that stands now - when it is the one the viewer opened on and the thumbnail
+// is on screen (Grow's way back, from where the finger left it); otherwise it
+// fades with the black. Then the layer goes: the live page is under it.
 void ChatMediaPage::Leave()
 {
 	if (_leaving)
@@ -1075,66 +1135,78 @@ void ChatMediaPage::Leave()
 		return;
 	}
 	_leaving = true;
+	Sup::Controls::Overlay::Cover(false);
+	SetStatusBar(true);  // as it starts going: the page under has it
 	_timer->Stop();
 	StopFill();
 	Segments->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	ShowChrome(false);
+	if (_landing)
+	{
+		// The flier was standing in for the page: the page goes as it is.
+		_landing = false;
+		Flip->Opacity = 1;
+		Flier->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+	}
 	const int at = Flip->SelectedIndex;
 	MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;
-	const bool home = _morphed && Under->Source != nullptr && slot != nullptr && slot->id == _fromId &&
-		slot->image->Source != nullptr && !_flying;
+	bool home = _morphed && slot != nullptr && slot->id == _fromId && slot->image->Source != nullptr && !_flying;
+	if (home)
+	{
+		auto source = _source.Resolve<FrameworkElement>();
+		const Rect window = Window::Current->Bounds;
+		if (source != nullptr && source->ActualWidth > 0)
+		{
+			_from = InWindow(source);  // where it stands now: the page under may have moved
+		}
+		home = source != nullptr && source->ActualWidth > 0 && _from.Y + _from.Height > 0 && _from.Y < window.Height &&
+			_from.X + _from.Width > 0 && _from.X < window.Width;
+	}
 	auto board = ref new Storyboard();
 	const double shade = Shade->Opacity;
-	// With no picture of the page under, the black stays: the frame's own way back follows.
-	const double shadeTo = Under->Source != nullptr ? 0 : shade;
-	Shade->Opacity = shadeTo;
+	Shade->Opacity = 0;
 	if (home)
 	{
 		// The flier takes over the picture as the finger left it (scaled around its middle).
 		auto move = safe_cast<CompositeTransform^>(slot->image->RenderTransform);
 		const double s = move->ScaleX, dy = move->TranslateY;
 		const Rect fit = FitRect(AspectOf(_fromId));
-		double scale, x, y;
+		double scale, x, y, clipX, clipY;
 		Flier->Source = slot->image->Source;
-		PlaceFlier(fit, scale, x, y);
+		PlaceFlier(fit, scale, x, y, clipX, clipY);
 		const double sx = (1 - s) * fit.Width / 2, sy = dy + (1 - s) * fit.Height / 2;
 		FlierMove->ScaleX = scale;
 		FlierMove->ScaleY = scale;
 		FlierMove->TranslateX = x;
 		FlierMove->TranslateY = y;
 		Flier->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		Under->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		ShowSource(false);
 		Flip->Opacity = 0;
 		Sup::Controls::Motion::AddSlide(board, FlierMove, L"ScaleX", s, scale, 0, kGrow);
 		Sup::Controls::Motion::AddSlide(board, FlierMove, L"ScaleY", s, scale, 0, kGrow);
 		Sup::Controls::Motion::AddSlide(board, FlierMove, L"TranslateX", sx, x, 0, kGrow);
 		Sup::Controls::Motion::AddSlide(board, FlierMove, L"TranslateY", sy, y, 0, kGrow);
+		AddCrop(board, Flier, 1, 1, clipX, clipY, kGrow);
 		Sup::Controls::Motion::AddFade(board, Shade, shade, 0, 0, kGrow);
 	}
 	else
 	{
-		Under->Visibility = Shown(Under->Source != nullptr);
 		const double flip = Flip->Opacity;
 		Flip->Opacity = 0;
 		Sup::Controls::Motion::AddFade(board, Flip, flip, 0, 0, kFade);
-		Sup::Controls::Motion::AddFade(board, Shade, shade, shadeTo, 0, kFade);
+		Sup::Controls::Motion::AddFade(board, Shade, shade, 0, 0, kFade);
+		if (Flier->Visibility == Windows::UI::Xaml::Visibility::Visible)
+		{
+			Sup::Controls::Motion::AddFade(board, Flier, 1, 0, 0, kFade);  // still growing: it fades with the rest
+		}
 	}
-	const bool quiet = Under->Source != nullptr;
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, quiet](Object^, Object^)
+	board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 	{
-		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-		if (self == nullptr || self->Frame == nullptr || !self->Frame->CanGoBack)
+		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
 		{
-			return;
-		}
-		if (quiet)
-		{
-			App::GoBackQuietly();  // the page under as its picture showed it: no step to the eye
-		}
-		else
-		{
-			self->Frame->GoBack();
+			self->ShowSource(true);  // the flier lands on it: the same picture in the same place
+			Sup::Controls::Overlay::Remove(self);
 		}
 	});
 	board->Begin();
