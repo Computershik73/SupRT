@@ -185,6 +185,7 @@ namespace
 		CompositeTransform^ move;
 		WeakReference source;  // the thumbnail, hidden while the picture is out of it
 		Storyboard^ board;     // the flight or the fade under way
+		unsigned run;          // which board is the flight's: a new one or a stop moves it on
 		bool hooked;           // the frame's Navigating is watched
 	};
 	Flight g_flight;
@@ -244,6 +245,7 @@ namespace
 	{
 		Storyboard^ board = g_flight.board;
 		g_flight.board = nullptr;
+		++g_flight.run;  // its Completed, should it still come, is no one's
 		if (board != nullptr)
 		{
 			board->Stop();
@@ -315,12 +317,16 @@ namespace
 	}
 
 	// The board is the flight's; at its end, done (unless another took over).
+	// Told by a count, not by the sender: a Storyboard^ and the Object^ sender
+	// are two interfaces of one object, never equal as handles - the flight
+	// never ended, its black held the screen and every Back (2026-12-08).
 	void RunFlight(Storyboard^ board, std::function<void()> done)
 	{
 		g_flight.board = board;
-		board->Completed += ref new EventHandler<Object^>([done](Object^ sender, Object^)
+		const unsigned run = ++g_flight.run;
+		board->Completed += ref new EventHandler<Object^>([done, run](Object^, Object^)
 		{
-			if (g_flight.board != sender)
+			if (g_flight.run != run)
 			{
 				return;  // stopped: whoever stopped it has the flight now
 			}
