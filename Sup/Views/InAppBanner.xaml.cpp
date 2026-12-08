@@ -14,6 +14,7 @@
 #include "Pages\MainPage.xaml.h"
 #include "Pages\SetupPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Services\UiScheduler.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -30,12 +31,9 @@ using namespace Windows::UI::Xaml::Media::Animation;
 
 namespace
 {
-	const int64_t kTimeoutTicks = 50000000;   // 5 s
-	const int64_t kDragLostTicks = 25000000;  // 2.5 s
-	const double kDismissZone = 0.33;         // DimissZoneStart
-	const double kFlickSpeed = 300;           // SwipingSpeedThreshold, DIP/s
+	const double kDismissZone = 0.33;         // DimissZoneStart (the fade; the decision is BannerFlow's)
 
-	// The storyboards in InAppBanner.xaml, by index (InAppBanner::Board).
+	// The storyboards in InAppBanner.xaml, by index (sup::data::BannerBoard).
 	const wchar_t *const kBoards[] = { L"AppearAnimation", L"TimeoutDismissAnimation", L"UserDismissAnimation",
 		L"UserRestoreAnimation" };
 
@@ -43,13 +41,6 @@ namespace
 	InAppBanner ^g_shown;
 	InAppBanner ^g_call;  // the staying one of a running call (UpdateCall)
 	bool g_active = true;
-
-	TimeSpan Ticks(int64_t ticks)
-	{
-		TimeSpan t;
-		t.Duration = ticks;
-		return t;
-	}
 
 	std::string Utf8(String^ s)
 	{
@@ -93,10 +84,25 @@ namespace
 		}
 		return AppHost::Current().Messages().Jid();
 	}
+
+	// BannerFlow's ports: the banner's, through a weak reference (the banner owns the machine).
+	struct BannerPortsImpl : sup::data::BannerPorts
+	{
+		WeakReference banner;
+		explicit BannerPortsImpl(InAppBanner^ b) : banner(b) {}
+		InAppBanner^ B() { return banner.Resolve<InAppBanner>(); }
+		virtual void play(sup::data::BannerBoard board) override { if (InAppBanner^ b = B()) b->Play(board); }
+		virtual void grab() override { if (InAppBanner^ b = B()) b->Grab(); }
+		virtual double share() override { InAppBanner^ b = B(); return b != nullptr ? b->Share() : 0; }
+		virtual void restored() override { if (InAppBanner^ b = B()) b->Restored(); }
+		virtual void close() override { if (InAppBanner^ b = B()) b->Shut(); }
+		virtual void openChat() override { if (InAppBanner^ b = B()) b->OpenChat(); }
+		virtual void openCall() override { AppHost::Current().Calls().ShowScreen(); }
+	};
 }
 
 InAppBanner::InAppBanner()
-	: _playing(-1), _tapped(false), _axis(0)
+	: _playing(-1), _axis(0)
 {
 	InitializeComponent();
 	WeakReference weak(this);
@@ -108,35 +114,15 @@ InAppBanner::InAppBanner()
 			InAppBanner^ self = weak.Resolve<InAppBanner>();
 			if (self == nullptr || self->_playing != i)
 			{
-				return;
+				return;  // stopped for another: not its end
 			}
 			self->_playing = -1;
-			std::function<void()> done;
-			done.swap(self->_done);
-			if (done)
+			if (self->_flow)
 			{
-				done();
+				self->_flow->done(static_cast<sup::data::BannerBoard>(i));
 			}
 		});
 	}
-	_timeout = ref new DispatcherTimer();
-	_timeout->Interval = Ticks(kTimeoutTicks);
-	_timeout->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-		{
-			self->TimedOut();
-		}
-	});
-	_dragLost = ref new DispatcherTimer();
-	_dragLost->Interval = Ticks(kDragLostTicks);
-	_dragLost->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-		{
-			self->DragEnded(0);
-		}
-	});
 	LayoutRoot->ManipulationStarted += ref new ManipulationStartedEventHandler(this, &InAppBanner::OnDragStarted);
 	LayoutRoot->ManipulationDelta += ref new ManipulationDeltaEventHandler(this, &InAppBanner::OnDragDelta);
 	LayoutRoot->ManipulationCompleted += ref new ManipulationCompletedEventHandler(this, &InAppBanner::OnDragCompleted);
@@ -179,8 +165,7 @@ void InAppBanner::UpdateCall(bool navigated)
 		return;  // a call beginning: its screen is on its way, no banner flashes before it
 	}
 	auto banner = ref new InAppBanner();
-	banner->Open(nullptr, AppHost::Current().Localizer().Get(L"SupReturnToCall"));  // a message's banner goes: the same place
-	banner->_timeout->Stop();
+	banner->Open(nullptr, AppHost::Current().Localizer().Get(L"SupReturnToCall"), true);  // a message's banner goes: the same place
 	banner->LayoutRoot->ManipulationMode = ManipulationModes::None;
 	g_shown = nullptr;  // not a message's: the next message's banner does not close it
 	g_call = banner;
@@ -195,7 +180,7 @@ void InAppBanner::OnIncoming(ChatItem^ chat)
 		return;
 	}
 	auto banner = ref new InAppBanner();
-	banner->Open(chat->Jid, LineOf(chat));
+	banner->Open(chat->Jid, LineOf(chat), false);
 }
 
 void InAppBanner::Dismiss()
@@ -206,7 +191,7 @@ void InAppBanner::Dismiss()
 	}
 }
 
-void InAppBanner::Open(String^ jid, String^ line)
+void InAppBanner::Open(String^ jid, String^ line, bool staying)
 {
 	Dismiss();  // InAppFloatingBanner.OnOpened: the new one replaces it
 	_jid = jid;
@@ -231,20 +216,33 @@ void InAppBanner::Open(String^ jid, String^ line)
 	}
 	_popup->VerticalOffset = top;
 	g_shown = this;
-	Play(Appear, nullptr);
-	_timeout->Start();
+	Play(sup::data::BannerBoard::Appear);
+	_ports = std::make_shared<BannerPortsImpl>(this);
+	_flow = std::make_shared<sup::data::BannerFlow>(*_ports, staying);
+	_flow->setScheduler(UiScheduler());
+	_flow->setTrace([](const std::string &line) { OutputDebugStringA(("hsm banner: " + line + "\n").c_str()); });
+	_flow->start();
 }
 
 void InAppBanner::Close()
 {
-	_timeout->Stop();
-	_dragLost->Stop();
+	if (_flow)
+	{
+		_flow->close();
+	}
+	else
+	{
+		Shut();
+	}
+}
+
+void InAppBanner::Shut()
+{
 	if (_playing >= 0)
 	{
 		_boards[_playing]->Stop();
 		_playing = -1;
 	}
-	_done = nullptr;
 	if (_popup != nullptr)
 	{
 		_popup->IsOpen = false;
@@ -257,77 +255,41 @@ void InAppBanner::Close()
 	}
 }
 
-void InAppBanner::Play(Board which, std::function<void()> done)
+void InAppBanner::Play(sup::data::BannerBoard board)
 {
+	const int which = static_cast<int>(board);
 	if (_playing >= 0)
 	{
 		_boards[_playing]->Stop();  // StopAllAnimations
 	}
-	Storyboard^ board = _boards[which];
-	if (which == UserDismiss || which == UserRestore)
+	Storyboard^ sb = _boards[which];
+	if (board == sup::data::BannerBoard::UserDismiss || board == sup::data::BannerBoard::UserRestore)
 	{
 		// Along the drag's way: sideways, or up.
-		auto shift = safe_cast<DoubleAnimation^>(board->Children->GetAt(0));
+		auto shift = safe_cast<DoubleAnimation^>(sb->Children->GetAt(0));
 		const bool up = _axis == 2;
 		Storyboard::SetTargetProperty(shift, up ? L"Y" : L"X");
 		const double at = up ? Shift->Y : Shift->X;
 		shift->From = at;
-		if (which == UserDismiss)
+		if (board == sup::data::BannerBoard::UserDismiss)
 		{
 			// Away by its own size from where the finger left it.
 			shift->To = up ? at - LayoutRoot->ActualHeight : at + (at < 0 ? -1 : 1) * LayoutRoot->ActualWidth;
 		}
-		safe_cast<DoubleAnimation^>(board->Children->GetAt(1))->From = LayoutRoot->Opacity;
+		safe_cast<DoubleAnimation^>(sb->Children->GetAt(1))->From = LayoutRoot->Opacity;
 	}
 	_playing = which;
-	_done = done;
-	Sup::Controls::Motion::Begin(board);
+	Sup::Controls::Motion::Begin(sb);
 }
 
-void InAppBanner::TimedOut()
-{
-	_timeout->Stop();
-	WeakReference weak(this);
-	Play(TimeoutDismiss, [weak]()
-	{
-		if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-		{
-			self->Close();
-		}
-	});
-}
 
-void InAppBanner::DragEnded(double velocity)
+// Back in place after a drag let go short (UserRestore's end).
+void InAppBanner::Restored()
 {
-	// InAppNotificationPanel.HandleDragCompleted; the timeout starts again.
-	_dragLost->Stop();
-	_timeout->Start();
-	const double share = Share();
-	WeakReference weak(this);
-	if (velocity > kFlickSpeed || (velocity > -kFlickSpeed && share > kDismissZone))
-	{
-		_timeout->Stop();
-		Play(UserDismiss, [weak]()
-		{
-			if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-			{
-				self->Close();
-			}
-		});
-	}
-	else
-	{
-		Play(UserRestore, [weak]()
-		{
-			if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-			{
-				self->Shift->X = 0;
-				self->Shift->Y = 0;
-				self->LayoutRoot->Opacity = 1;
-				self->_axis = 0;
-			}
-		});
-	}
+	Shift->X = 0;
+	Shift->Y = 0;
+	LayoutRoot->Opacity = 1;
+	_axis = 0;
 }
 
 double InAppBanner::Share()
@@ -343,14 +305,17 @@ void InAppBanner::OnDragStarted(Object^ sender, ManipulationStartedRoutedEventAr
 {
 	(void) sender;
 	(void) e;
-	_timeout->Stop();  // InAppToast.OnContentDraggingStarted
-	_axis = 0;  // the first move picks the way
-	_dragLost->Start();
+	_flow->drag();  // InAppToast.OnContentDraggingStarted
+}
+
+// A drag begins: the board under way stops where it is, the first move picks the way.
+void InAppBanner::Grab()
+{
+	_axis = 0;
 	if (_playing >= 0)
 	{
 		_boards[_playing]->Stop();
 		_playing = -1;
-		_done = nullptr;
 		LayoutRoot->Opacity = 1;
 	}
 }
@@ -373,8 +338,7 @@ void InAppBanner::OnDragDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ 
 	}
 	const double share = Share();
 	LayoutRoot->Opacity = share < kDismissZone ? 1.0 : 1.0 - share;
-	_dragLost->Stop();
-	_dragLost->Start();
+	_flow->move();
 }
 
 void InAppBanner::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
@@ -382,35 +346,21 @@ void InAppBanner::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedEve
 	(void) sender;
 	// Along the way it goes (DIP per ms -> per s): sideways towards where it is, or up.
 	const double v = _axis == 2 ? -e->Velocities.Linear.Y : (Shift->X < 0 ? -1 : 1) * e->Velocities.Linear.X;
-	DragEnded(v * 1000);
+	_flow->release(v * 1000);
 }
 
 void InAppBanner::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	e->Handled = true;
-	if (_tapped)
+	_flow->tap();
+}
+
+// Tapped, and gone: its chat, unless that is on screen already.
+void InAppBanner::OpenChat()
+{
+	if (_jid != nullptr && ChatOnScreen() != Utf8(_jid))
 	{
-		return;
+		Sup::App::ShowChat(_jid);
 	}
-	if (g_call == this)
-	{
-		AppHost::Current().Calls().ShowScreen();  // the screen coming takes this banner away (UpdateCall)
-		return;
-	}
-	_tapped = true;
-	_timeout->Stop();
-	String^ jid = _jid;
-	WeakReference weak(this);
-	Play(TimeoutDismiss, [weak, jid]()
-	{
-		if (InAppBanner^ self = weak.Resolve<InAppBanner>())
-		{
-			self->Close();
-		}
-		if (ChatOnScreen() != Utf8(jid))
-		{
-			Sup::App::ShowChat(jid);
-		}
-	});
 }

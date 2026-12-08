@@ -25,12 +25,19 @@
 // The same banner, staying, leads back to a running call whose screen was
 // left by Back (2.18; UpdateCall): "tap to return to call".
 //
+// When - 5 s on screen, a drag, a swipe away or back, a tap, the call's banner
+// that stays - is Data/bannerflow's state machine (BannerFlow, host-tested in
+// tst_bannerflow); here the popup, the storyboards and the finger's shift.
+//
 // A Popup on the window, not in a page: it outlives navigation. Watch is
 // called once, by App, with the app's frame. UI thread only.
 //
 
 #pragma once
 
+#include <memory>
+
+#include "Data\bannerflow.h"
 #include "Views\InAppBanner.g.h"
 
 namespace Sup
@@ -56,16 +63,21 @@ namespace Sup
 			// or the call's end.
 			static void UpdateCall(bool navigated);
 
+			// BannerFlow's ports.
+			void Play(sup::data::BannerBoard which);
+			void Grab();
+			double Share();  // how far the drag took it: of the width, or of the height upwards
+			void Restored();
+			void Shut();     // the popup gone
+			void OpenChat();
+
 		private:
 			static void OnIncoming(ViewModels::ChatItem^ chat);
 
-			void Open(Platform::String^ jid, Platform::String^ line);
-			void Close();
-			enum Board { Appear, TimeoutDismiss, UserDismiss, UserRestore, kBoardCount };
-			void Play(Board which, std::function<void()> done);
-			void TimedOut();
-			void DragEnded(double velocity);
-			double Share();  // how far the drag took it: of the width, or of the height upwards
+			// staying: the call's banner (no timeout, no swipe).
+			void Open(Platform::String^ jid, Platform::String^ line, bool staying);
+			void Close();  // BannerFlow's Close: gone at once
+			static const int kBoardCount = 4;
 			int _axis;       // the drag's way: 0 not yet, 1 sideways, 2 up
 			void OnDragStarted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
 			void OnDragDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
@@ -74,12 +86,10 @@ namespace Sup
 
 			Platform::String^ _jid;
 			Windows::UI::Xaml::Controls::Primitives::Popup^ _popup;
-			Windows::UI::Xaml::DispatcherTimer^ _timeout;  // 5 s on screen (InAppToast.timeoutInSeconds)
-			Windows::UI::Xaml::DispatcherTimer^ _dragLost;  // 2.5 s without a move ends a drag
+			std::shared_ptr<sup::data::BannerPorts> _ports;
+			std::shared_ptr<sup::data::BannerFlow> _flow;  // after its ports: gone before them
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _boards[kBoardCount];
-			int _playing;  // a Board; -1 none
-			std::function<void()> _done;  // when _playing completes
-			bool _tapped;
+			int _playing;  // a BannerBoard; -1 none
 		};
 	}
 }

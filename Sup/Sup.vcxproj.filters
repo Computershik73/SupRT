@@ -112,6 +112,7 @@
     <ClInclude Include="Data\wizardflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\micflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\viewerflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\bannerflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\cameraflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\callflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\hsm.h"><Filter>Data</Filter></ClInclude>
@@ -503,6 +504,7 @@
     <ClCompile Include="Data\wizardflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\micflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\viewerflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\bannerflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\cameraflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\callflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\resample.cpp"><Filter>Data</Filter></ClCompile>
