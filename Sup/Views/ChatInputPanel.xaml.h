@@ -22,7 +22,9 @@
 // The finger that locked is done: its release sends nothing and its moves
 // cancel nothing (both did, and a locked note went at the release). A tap that let go before the
 // recording began shakes the microphone and draws the box back from the right
-// for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept).
+// for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept) - by
+// its clip's edge, not its Width, which laid the row out every frame on the UI
+// thread and stuttered when that thread was busy.
 //
 // The reply line and the attach room come and go by one slide (Slide, probe
 // D4): the layout changes at once and transforms carry the eye - one at a

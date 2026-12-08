@@ -485,15 +485,18 @@ void ChatInputPanel::ShowHint(bool on)
 		HoldHint->Measure(Size(std::numeric_limits<float>::infinity(), std::numeric_limits<float>::infinity()));
 		const double room = (std::min)(static_cast<double>(HoldHint->DesiredSize.Width) + 14.4, full * 0.7);
 		HoldHint->MaxWidth = room;
-		Box->Width = full;
-		Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Left;
-		Animate(Box, L"Width", full, full - room, kFadeMs, true, [weak](double w)
-		{
-			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
-			{
-				self->Box->Width = w;
-			}
-		});
+		// The box draws back by its clip's edge, not its Width: a Width
+		// animation lays the row out on the UI thread every frame and stuttered
+		// whenever that thread was busy (plan 2026-12-08 D5). The box is a
+		// plain rectangle, so a clipped one looks as a narrower one; the hint
+		// lies under it. Dependent allowed: should 8.1 not take a clip's
+		// transform off the UI thread (probe P4), it still runs.
+		auto clip = ref new Media::RectangleGeometry();
+		clip->Rect = Rect(0, 0, static_cast<float>(full), static_cast<float>(Box->ActualHeight));
+		auto cut = ref new Media::TranslateTransform();
+		clip->Transform = cut;
+		Box->Clip = clip;
+		Animate(cut, L"X", 0, -room, kFadeMs, true, [cut](double x) { cut->X = x; });
 		Animate(HoldHint, L"Opacity", HoldHint->Opacity, 1, kFadeMs, false, [weak](double o)
 		{
 			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
@@ -505,21 +508,19 @@ void ChatInputPanel::ShowHint(bool on)
 		return;
 	}
 	_hintTimer->Stop();
-	const double whole = Box->ActualWidth + HoldHint->MaxWidth;
-	Animate(Box, L"Width", Box->ActualWidth, whole, kFadeMs, true, [weak](double w)
+	Media::RectangleGeometry^ clip = Box->Clip;
+	auto cut = clip != nullptr ? dynamic_cast<Media::TranslateTransform^>(clip->Transform) : nullptr;
+	if (cut != nullptr)
 	{
-		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
+		Animate(cut, L"X", cut->X, 0, kFadeMs, true, [cut](double x) { cut->X = x; }, [weak]()
 		{
-			self->Box->Width = w;
-		}
-	}, [weak]()
-	{
-		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
-		{
-			self->Box->Width = std::numeric_limits<double>::quiet_NaN();  // stretches again
-			self->Box->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
-		}
-	});
+			ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
+			if (self != nullptr && !self->_hinting)
+			{
+				self->Box->Clip = nullptr;  // whole again: it grows with its lines
+			}
+		});
+	}
 	Animate(HoldHint, L"Opacity", HoldHint->Opacity, 0, kFadeMs, false, [weak](double o)
 	{
 		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
