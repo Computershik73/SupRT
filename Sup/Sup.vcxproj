@@ -200,6 +200,7 @@
     <ClInclude Include="Data\phoneformat.h" />
     <ClInclude Include="Data\callview.h" />
     <ClInclude Include="Data\screenflow.h" />
+    <ClInclude Include="Data\wizardflow.h" />
     <ClInclude Include="Data\cameraflow.h" />
     <ClInclude Include="Data\callflow.h" />
     <ClInclude Include="Data\hsm.h" />
@@ -938,6 +939,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\screenflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\wizardflow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

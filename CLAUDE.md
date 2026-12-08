@@ -218,7 +218,10 @@ or a switch deferred while a step is in flight, IDR restarts held 2 s), `Data/sc
 (CallScreenPage's ringing / video controls / ended / leaving); each is pure with ports, tested in
 `tst_hsm`, `tst_callflow`, `tst_cameraflow`, `tst_screenflow`, and logs "hsm call: / camera: /
 screen:" transitions into `call-log`. What follows from a snapshot alone stays a pure function
-(`Data/callview`), not a state. The rest of the app moves onto it later.
+(`Data/callview`), not a state. The setup wizard is on it too (2026-12-08, before its redesign;
+waits for the phone): `Data/wizardflow` (intro, the network's check, a step at a time with taps dropped
+while one slides and supd's end deferred, "no network" and back, the end), `tst_wizardflow`, "hsm setup:"
+in the debugger's output; `SetupPage` keeps only the how (its ports). The rest of the app moves onto it later.
 
 ## Build
 

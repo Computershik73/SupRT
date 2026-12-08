@@ -16,6 +16,7 @@
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\Injector.h"
+#include "Services\UiScheduler.h"
 #include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
@@ -39,10 +40,8 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const int kOffline = 6;            // the "no network" step
-	const double kCheckSeconds = 1.2;  // the ring turns at least this long
 	const double kLeaveSeconds = 0.12; // a step change: the old step goes, then
-	const double kLeaveShift = 40;     // the new one comes in (taps wait it out)
+	const double kLeaveShift = 40;     // the new one comes in (WizardFlow::kSlideMs in all)
 	const double kStepSeconds = 0.35;
 	const double kStepShift = 60;      // DIPs
 	const int kPhoneDigits = 7;        // "get code" waits for a number this long (Sup for MeeGo)
@@ -65,13 +64,43 @@ namespace
 	{
 		return ref new String(L"(UIElement.RenderTransform).(TranslateTransform.X)");
 	}
+
+	// WizardFlow's ports: the page's, through a weak reference (the page owns the machine).
+	struct WizardPortsImpl : sup::data::WizardPorts
+	{
+		WeakReference page;
+		explicit WizardPortsImpl(SetupPage^ p) : page(p) {}
+		SetupPage^ P() { return page.Resolve<SetupPage>(); }
+		virtual void intro() override { if (SetupPage^ p = P()) p->Intro(); }
+		virtual void spinner(bool on) override { if (SetupPage^ p = P()) p->Spin(on); }
+		virtual bool online() override { SetupPage^ p = P(); return p != nullptr && p->Online(); }
+		virtual void reveal(bool up, int step) override { if (SetupPage^ p = P()) p->Reveal(up, step); }
+		virtual void palette(bool up) override { if (SetupPage^ p = P()) p->Palette(up); }
+		virtual void slide(int from, int to) override { if (SetupPage^ p = P()) p->Slide(from, to); }
+		virtual void enterLogin() override { if (SetupPage^ p = P()) p->EnterLoginStep(); }
+		virtual void probeInjector() override { if (SetupPage^ p = P()) p->ProbeInjector(); }
+		virtual void saveLanguage() override { if (SetupPage^ p = P()) p->SaveLanguage(); }
+		virtual void beginBackground() override { if (SetupPage^ p = P()) p->BeginBackground(); }
+		virtual void leaveBackground() override { if (SetupPage^ p = P()) p->LeaveBackground(); }
+		virtual void skipBackground() override
+		{
+			Settings &settings = AppHost::Current().Settings();
+			settings.SetBackground(false);
+			settings.SetPrefsDone(true);
+		}
+		virtual void backgroundDone() override { AppHost::Current().Settings().SetPrefsDone(true); }
+		virtual void finish() override { if (SetupPage^ p = P()) p->Finish(); }
+	};
 }
 
 SetupPage::SetupPage()
-	: _subscription(0), _networkListener(0), _started(false), _shown(false), _busy(false), _finishing(false),
-	  _step(0), _resumeStep(0), _probe(0), _formattingPhone(false)
+	: _subscription(0), _networkListener(0), _started(false), _probe(0), _formattingPhone(false)
 {
 	InitializeComponent();
+	_ports = std::make_shared<WizardPortsImpl>(this);
+	_wizard = std::make_shared<sup::data::WizardFlow>(*_ports);
+	_wizard->setScheduler(UiScheduler());
+	_wizard->setTrace([](const std::string &line) { OutputDebugStringA(("hsm setup: " + line + "\n").c_str()); });
 	// Each step slides by a transform of its own: two are on screen while one
 	// replaces the other.
 	for (unsigned i = 0; i < Steps->Children->Size; ++i)
@@ -113,7 +142,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
 	ShowPhone();
-	_step = int(sup::data::firstStep(host.Settings().PrefsDone()));
+	_wizard->open(int(sup::data::firstStep(host.Settings().PrefsDone())));
 	_flow.onState(host.Client().CurrentState());
 }
 
@@ -184,15 +213,20 @@ void SetupPage::Detach()
 	// Loaded, which may come before this Unloaded.
 }
 
-// Intro: the title flies in, then the ring shows while the network is checked.
+// Intro: the title flies in, then the ring shows while the network is
+// checked (WizardFlow's Intro, Checking).
 void SetupPage::OnLoaded()
 {
-	Attach();
-	if (_started)
+	if (!_started)
 	{
-		return;
+		_started = true;
+		_wizard->start();
 	}
-	_started = true;
+	Attach();  // after: the core may be Open already, and Finishing needs the intro's header
+}
+
+void SetupPage::Intro()
+{
 	// The step's header is the pivot's (its template is applied only now);
 	// hidden, like the step itself (Steps, Opacity 0 in XAML), until it enters.
 	_header = Motion::TemplatePart(Wizard, L"Header");
@@ -203,55 +237,45 @@ void SetupPage::OnLoaded()
 	auto board = ref new Storyboard();
 	Motion::AddFlyIn(board, Title, ShiftX(), 0);
 	board->Begin();
-	After(0.8, [this]() { Check(false); });
 }
 
-void SetupPage::Check(bool retry)
+void SetupPage::Spin(bool on)
 {
-	Spinner->IsActive = true;
-	Fade(Spinner, 0, 1, 0, 0.2);
-	After(kCheckSeconds, [this, retry]() { AfterCheck(NetworkMonitor::HasInternet(), retry); });
-}
-
-void SetupPage::AfterCheck(bool up, bool retry)
-{
-	Fade(Spinner, 1, 0, 0, 0.25);
-	After(0.25, [this]() { Spinner->IsActive = false; });
-	_flow.onNetwork(up);
-	if (retry)
+	if (on)
 	{
-		if (up)
-		{
-			Noise->SetPalette(sup::data::kSupPalette, true);
-			GoTo(_resumeStep);
-		}
+		Spinner->IsActive = true;
+		Fade(Spinner, 0, 1, 0, 0.2);
 		return;
 	}
-	// First check: the background grows from the ring; the wizard (or "no
-	// network") slides in at 60 % of the way.
-	if (!up)
-	{
-		_resumeStep = _step;
-		_step = kOffline;
-	}
+	Fade(Spinner, 1, 0, 0, 0.25);
+	After(0.25, [this]() { Spinner->IsActive = false; });
+}
+
+// The network as the wizard reads it, told to the login steps too.
+bool SetupPage::Online()
+{
+	const bool up = NetworkMonitor::HasInternet();
+	_flow.onNetwork(up);
+	return up;
+}
+
+// The first check's end: the background grows from the ring; the first step
+// (or "no network") slides in at 60 % of the way.
+void SetupPage::Reveal(bool up, int step)
+{
 	Noise->SetPalette(up ? sup::data::kSupPalette : sup::data::kErrorPalette, false);
 	const Point center = Spinner->TransformToVisual(Stage)->TransformPoint(
 		Point(float(Spinner->ActualWidth / 2), float(Spinner->ActualHeight / 2)));
 	Noise->Reveal(center, nullptr);
-	Show(_step);
+	Show(step);
 	Steps->Opacity = 1;  // the step itself fades in (Enter)
-	Enter(1, kEnterAt, kEnterSeconds);
+	Enter(step, 1, kEnterAt, kEnterSeconds);
 	Wizard->IsHitTestVisible = true;
-	_shown = true;
-	if (up && (Step() == int(sup::data::SetupStep::Qr) || Step() == int(sup::data::SetupStep::Phone)))
-	{
-		EnterLoginStep();
-	}
 }
 
-int SetupPage::Step() const
+void SetupPage::Palette(bool up)
 {
-	return _step;
+	Noise->SetPalette(up ? sup::data::kSupPalette : sup::data::kErrorPalette, true);
 }
 
 FrameworkElement^ SetupPage::StepAt(int index)
@@ -272,12 +296,12 @@ void SetupPage::Show(int index)
 }
 
 // A step change as a pivot's on 8.1, one step at a time: the old step and its
-// header speed away (direction 1: to the left) and fade, then the step now
-// in _step comes in (Enter). Not both at once: the two steps' texts crossed.
+// header speed away (direction 1: to the left) and fade, then step `to`
+// comes in (Enter). Not both at once: the two steps' texts crossed.
 // Not the old one gone at the tap either: the button just tapped is on it,
 // and its tilt and release were never seen. All in one handler, no frame
 // between the old step's last and the new one's first.
-void SetupPage::Leave(FrameworkElement^ step, int direction)
+void SetupPage::Leave(FrameworkElement^ step, int to, int direction)
 {
 	auto board = ref new Storyboard();
 	Motion::AddFade(board, step, 1, 0, 0, kLeaveSeconds);
@@ -287,12 +311,12 @@ void SetupPage::Leave(FrameworkElement^ step, int direction)
 		Motion::AddFade(board, _header, 1, 0, 0, kLeaveSeconds);
 	}
 	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, direction](Object^ sender, Object^)
+	board->Completed += ref new EventHandler<Object^>([weak, to, direction](Object^ sender, Object^)
 	{
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
 		{
-			self->Show(self->_step);
-			self->Enter(direction, 0, kStepSeconds);
+			self->Show(to);
+			self->Enter(to, direction, 0, kStepSeconds);
 		}
 		safe_cast<Storyboard^>(sender)->Stop();  // its own values back: opaque, in place
 	});
@@ -306,7 +330,7 @@ void SetupPage::Leave(FrameworkElement^ step, int direction)
 // header until the board stopped. The own values are the end values: the
 // board stops when done (the sender, not a capture: a board holding a
 // handler holding the board would never die).
-void SetupPage::Enter(int direction, double delay, double duration)
+void SetupPage::Enter(int index, int direction, double delay, double duration)
 {
 	auto board = ref new Storyboard();
 	if (_header != nullptr)
@@ -314,7 +338,7 @@ void SetupPage::Enter(int direction, double delay, double duration)
 		_header->Opacity = 1;
 		Motion::AddFade(board, _header, 0, 1, delay, duration / 2);
 	}
-	FrameworkElement^ step = StepAt(_step);
+	FrameworkElement^ step = StepAt(index);
 	Motion::AddFade(board, step, 0, 1, delay, duration / 2);  // there early, as a pivot item; the slide eases on
 	Motion::AddSlide(board, step->RenderTransform, L"X", direction * kStepShift, 0, delay, duration);
 	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
@@ -324,37 +348,10 @@ void SetupPage::Enter(int direction, double delay, double duration)
 	board->Begin();
 }
 
-void SetupPage::GoTo(int index)
+// When a step changes and what comes with it is WizardFlow's; here only how.
+void SetupPage::Slide(int from, int to)
 {
-	if (_busy || _finishing || index == Step())
-	{
-		return;
-	}
-	_busy = true;
-	const int direction = index > Step() ? 1 : -1;
-	FrameworkElement^ leaving = StepAt(Step());
-	_step = index;
-	Leave(leaving, direction);
-	After(kLeaveSeconds + kStepSeconds, [this]() { _busy = false; });
-	if (index == int(sup::data::SetupStep::Qr) || index == int(sup::data::SetupStep::Phone))
-	{
-		EnterLoginStep();
-	}
-	else if (index == int(sup::data::SetupStep::Notifications))
-	{
-		ProbeInjector();
-	}
-}
-
-// A step change the view asked for may come while one is sliding: it waits.
-void SetupPage::GoToWhenFree(int index)
-{
-	if (_busy)
-	{
-		After(0.1, [this, index]() { GoToWhenFree(index); });
-		return;
-	}
-	GoTo(index);
+	Leave(StepAt(from), to, to > from ? 1 : -1);
 }
 
 void SetupPage::ProbeInjector()
@@ -379,41 +376,32 @@ void SetupPage::OnBgEnable(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_busy)
-	{
-		return;
-	}
-	GoTo(int(sup::data::SetupStep::BackgroundInstall));
+	_wizard->enableBackground();
+}
+
+// supd's install, begun and rolled back (BackgroundSetupView).
+void SetupPage::BeginBackground()
+{
 	BgSetup->Begin(true);
+}
+
+void SetupPage::LeaveBackground()
+{
+	BgSetup->Leave();  // Finished(false) leads back, once rolled back
 }
 
 void SetupPage::OnBgSkip(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_busy)
-	{
-		return;
-	}
-	Settings &settings = AppHost::Current().Settings();
-	settings.SetBackground(false);
-	settings.SetPrefsDone(true);
-	GoTo(int(sup::data::SetupStep::Signin));
+	_wizard->skipBackground();
 }
 
 // Installed (the core is supd's now): on to sign in. Not: back to the choice,
-// the app's own core open again.
+// the app's own core open again. While a step slides it waits (WizardFlow).
 void SetupPage::OnBgFinished(bool ok)
 {
-	if (ok)
-	{
-		AppHost::Current().Settings().SetPrefsDone(true);
-		GoToWhenFree(int(sup::data::SetupStep::Signin));
-	}
-	else
-	{
-		GoToWhenFree(int(sup::data::SetupStep::Notifications));
-	}
+	_wizard->backgroundFinished(ok);
 }
 
 void SetupPage::EnterLoginStep()
@@ -432,30 +420,17 @@ void SetupPage::OnState()
 	Render();
 	if (_flow.view().finished)
 	{
-		Finish();
+		_wizard->signedIn();
 	}
 }
 
 void SetupPage::OnNetwork(bool up)
 {
-	if (!_shown || _finishing)
+	if (_wizard->shown())
 	{
-		return;  // the intro's own check decides
+		_flow.onNetwork(up);  // before, the intro's own check decides
 	}
-	_flow.onNetwork(up);
-	if (!up && Step() != kOffline && Step() != int(sup::data::SetupStep::BackgroundInstall))
-	{
-		_resumeStep = Step();
-		Noise->SetPalette(sup::data::kErrorPalette, true);
-		_busy = false;
-		GoTo(kOffline);
-	}
-	else if (up && Step() == kOffline)
-	{
-		Noise->SetPalette(sup::data::kSupPalette, true);
-		_busy = false;
-		GoTo(_resumeStep);
-	}
+	_wizard->network(up);
 }
 
 void SetupPage::Render()
@@ -548,11 +523,6 @@ void SetupPage::DrawQr(const std::string &qr)
 // (App::ShowMain, MetroMainView::IntroFromSetup).
 void SetupPage::Finish()
 {
-	if (_finishing)
-	{
-		return;
-	}
-	_finishing = true;
 	Stage->Background = safe_cast<Brush^>(Application::Current->Resources->Lookup(L"PhoneBackgroundBrush"));
 	Wizard->IsHitTestVisible = false;
 	auto board = ref new Storyboard();
@@ -616,72 +586,43 @@ void SetupPage::OnNext(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_busy)
-	{
-		return;
-	}
-	Settings &settings = AppHost::Current().Settings();
-	if (Step() == int(sup::data::SetupStep::Language))
-	{
-		settings.SetLanguage(AppHost::Current().Localizer().Language());
-		GoTo(int(sup::data::SetupStep::Notifications));  // PrefsDone once it is chosen
-	}
+	_wizard->next();
+}
+
+void SetupPage::SaveLanguage()
+{
+	AppHost::Current().Settings().SetLanguage(AppHost::Current().Localizer().Language());
 }
 
 void SetupPage::OnBack(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (Step() == int(sup::data::SetupStep::BackgroundInstall))
-	{
-		if (!_busy)
-		{
-			BgSetup->Leave();  // Finished(false) leads back, once rolled back
-		}
-		return;
-	}
-	const int target = sup::data::backTarget(sup::data::SetupStep(Step()), Step() == kOffline);
-	if (target >= 0)
-	{
-		GoTo(target);
-	}
+	_wizard->back();
 }
 
+// Not the wizard's (before it shows, on the first step, on "no network",
+// finishing): the system's - the app closes.
 void SetupPage::OnBackPressed(BackPressedEventArgs^ e)
 {
-	if (!_shown || _finishing || Step() == kOffline)
+	if (_wizard->back())
 	{
-		return;  // the system's: the app closes
+		e->Handled = true;
 	}
-	const int target = sup::data::backTarget(sup::data::SetupStep(Step()), false);
-	if (target < 0)
-	{
-		return;
-	}
-	e->Handled = true;
-	if (Step() == int(sup::data::SetupStep::BackgroundInstall))
-	{
-		if (!_busy)
-		{
-			BgSetup->Leave();
-		}
-		return;
-	}
-	GoTo(target);
 }
 
 void SetupPage::OnByQr(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	GoTo(int(sup::data::SetupStep::Qr));
+	_wizard->go(int(sup::data::SetupStep::Qr));
 }
 
 void SetupPage::OnByPhone(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	GoTo(int(sup::data::SetupStep::Phone));
+	_wizard->go(int(sup::data::SetupStep::Phone));
 }
 
 void SetupPage::OnGetCode(Object^ sender, RoutedEventArgs^ e)
@@ -754,7 +695,7 @@ void SetupPage::OnRetry(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	Check(true);
+	_wizard->retry();
 }
 
 void SetupPage::OnQrTapped(Object^ sender, TappedRoutedEventArgs^ e)

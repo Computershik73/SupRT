@@ -5,14 +5,17 @@
 // reports Open; and again from "sign in" after a logout. Its look and timings are the setup design of WhatsAppUWP (its
 // code is not reused).
 //
-// What a step shows and where "back" goes are decided in Data/setupflow
-// (LoginFlow, host-tested); this page only renders a LoginView, sequences the
-// storyboards and sends what LoginFlow says. "No network" is the last step,
-// reached only from code - but not while supd is being installed: CMD
-// Injector is on the phone, the install goes on offline, and its end must not
-// move the wizard from under "no network". Back on that step goes through
-// BackgroundSetupView::Leave (its rollback), and the step changes when the
-// view says Finished.
+// What happens when - the intro and the network's check, a step at a time,
+// "no network" and back, supd's install, the end - is Data/wizardflow's state
+// machine (WizardFlow, host-tested in tst_wizardflow); it was flags (_busy,
+// _shown, _finishing, _resumeStep) and the page's timers, and an install
+// ending while a step slid was polled for every 0.1 s. What a step shows and
+// where "back" goes are Data/setupflow's (LoginFlow, backTarget). This page
+// renders a LoginView, plays the storyboards the machine asks for (its ports)
+// and sends it what was tapped. "No network" is the last step, reached only
+// from code - not while supd is being installed (WizardFlow's header). Back on
+// that step goes through BackgroundSetupView::Leave (its rollback), and the
+// step changes when the view says Finished.
 //
 // The pivot has one item, locked for good, and the steps are children of its
 // content shown one at a time; the page moves them itself, as a pivot does:
@@ -42,11 +45,13 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "Pages\SetupPage.g.h"
 #include "Data\phoneformat.h"
 #include "Data\setupflow.h"
+#include "Data\wizardflow.h"
 #include "Views\BackgroundSetupView.xaml.h"
 
 namespace Sup
@@ -61,28 +66,37 @@ namespace Sup
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
+		internal:
+			// WizardFlow's ports.
+			void Intro();
+			void Spin(bool on);
+			bool Online();
+			void Reveal(bool up, int step);
+			void Palette(bool up);
+			void Slide(int from, int to);
+			void EnterLoginStep();
+			void ProbeInjector();
+			void SaveLanguage();
+			void BeginBackground();
+			void LeaveBackground();
+			void Finish();
+
 		private:
 			void OnLoaded();
 			void Attach();
 			void Detach();
-			void Check(bool retry);
-			void AfterCheck(bool up, bool retry);
-			void GoTo(int index);
-			int Step() const;
 			Windows::UI::Xaml::FrameworkElement^ StepAt(int index);
 			void Show(int index);
-			void Leave(Windows::UI::Xaml::FrameworkElement^ step, int direction);
-			void Enter(int direction, double delay, double duration);
+			void Leave(Windows::UI::Xaml::FrameworkElement^ step, int to, int direction);
+			void Enter(int index, int direction, double delay, double duration);
 			void ShowCode(const std::string &code);
 			std::string PhoneRegion();
 			void ShowPhone();
 			void ShowGhost(const sup::data::PhoneEntry &entry);
-			void EnterLoginStep();
 			void OnState();
 			void OnNetwork(bool up);
 			void Render();
 			void DrawQr(const std::string &qr);
-			void Finish();
 			void After(double seconds, std::function<void()> fn);
 			void Fade(Windows::UI::Xaml::UIElement^ target, double from, double to, double delay, double duration);
 
@@ -97,20 +111,15 @@ namespace Sup
 			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnBgEnable(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnBgSkip(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void ProbeInjector();
 			void OnBgFinished(bool ok);
-			void GoToWhenFree(int index);
 			void OnBackPressed(Windows::Phone::UI::Input::BackPressedEventArgs^ e);
 
 			sup::data::LoginFlow _flow;
+			std::shared_ptr<sup::data::WizardPorts> _ports;
+			std::shared_ptr<sup::data::WizardFlow> _wizard;  // after _ports: gone before them
 			int _subscription;       // ControlClient's
 			int _networkListener;    // NetworkMonitor's
-			bool _started;           // the intro ran (once per page)
-			bool _shown;             // the wizard is on screen
-			bool _busy;              // a step change is sliding: taps wait
-			bool _finishing;
-			int _step;               // the step shown (SetupStep; kOffline)
-			int _resumeStep;         // where "no network" returns to
+			bool _started;           // the machine started (once per page)
 			int _probe;              // Injector::Probe's run: an older answer is dropped
 			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's template part "Header"
 			std::string _qrDrawn;
