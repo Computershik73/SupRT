@@ -6,38 +6,48 @@
     xmlns:v="using:Sup.Views"
     RequestedTheme="Dark">
 
-    <!-- The first-run wizard (spec §8.3): the main page's own title over a
-         locked pivot on Sup's living background - the same control in the same
-         pivot, so it stands where the main page's will and stays there when
-         the wizard ends (SetupPage::Finish). The pivot has one item, locked for good; the
-         steps are the children of Steps, one visible at a time, in SetupStep's
-         order (Data/setupflow.h), each with its header's key in Tag. "No
-         network" is the last, reached only from code. Texts are Loc.Key. -->
+    <!-- The first-run wizard (spec §8.3) in the app's modern Metro look
+         (modern Metro spec §6.10): a locked pivot on Sup's living background
+         with the main page's headers - no title over them, the step's name
+         Light 32 in lower case (WaPivotHeaderTemplate) where the main page's
+         "chats" stands, so the main page comes as the wizard's next step
+         (MetroMainView::IntroFromSetup). The items have no margin of their
+         own, as the main page's: the content keeps 19.2 from the sides. A
+         group's head is the app's (WaFieldLabelStyle: Light 25.6, subtle, lower
+         case - set from code, SetupPage::Show), a choice of one is a row of
+         Light 25.6 (the languages, Settings' rows), the steps on the other
+         phone stand without rules between them. The pivot has one item,
+         locked for good; the steps are the children of Steps, one visible at a
+         time, in SetupStep's order (Data/setupflow.h), each with its header's
+         key in Tag. "No network" is the last, reached only from code. Texts
+         are Loc.Key. -->
 
     <Page.Resources>
-        <Style x:Key="StepItem" TargetType="PivotItem">
-            <Setter Property="Margin" Value="0,8,0,0"/>
+        <Style x:Key="StepNote" TargetType="TextBlock" BasedOn="{StaticResource SupCaptionTextStyle}">
+            <Setter Property="Margin" Value="19.2,9.6,19.2,0"/>
         </Style>
-        <Style x:Key="StepNote" TargetType="TextBlock" BasedOn="{StaticResource SupHintTextStyle}">
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Opacity" Value="0.75"/>
-            <Setter Property="Margin" Value="19,8,19,0"/>
+        <!-- A head over a group: the app's (AboutPage's numbers). -->
+        <Style x:Key="StepHead" TargetType="TextBlock" BasedOn="{StaticResource WaFieldLabelStyle}">
+            <Setter Property="Margin" Value="19.2,0,19.2,4.8"/>
         </Style>
+        <!-- A language's row (SetupPage::FillLanguages): Settings' row title,
+             the chosen one in the accent as text. -->
+        <Style x:Key="LanguageRow" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
+            <Setter Property="FontSize" Value="25.6"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="0,4.8,0,4.8"/>
+        </Style>
+        <!-- WaAccentTextBrush's dark value: the wizard is always dark, and the
+             app's lookup would give the theme's (#086458 under light). -->
+        <SolidColorBrush x:Key="LanguagePicked" Color="#FF5FD6C2"/>
     </Page.Resources>
 
     <Grid x:Name="Stage" Background="Black">
         <c:NoiseBackground x:Name="Noise"/>
 
-        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False">
-            <Pivot.Title>
-                <c:MainPageTitlePanel x:Name="Title">
-                    <c:MainPageTitlePanel.RenderTransform>
-                        <TranslateTransform/>
-                    </c:MainPageTitlePanel.RenderTransform>
-                </c:MainPageTitlePanel>
-            </Pivot.Title>
-
-            <PivotItem x:Name="StepItem" Style="{StaticResource StepItem}">
+        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+            <PivotItem x:Name="StepItem" Margin="0">
                 <Grid x:Name="Steps" Opacity="0">
 
                     <!-- 0: language. Names in their own language, never translated. -->
@@ -49,7 +59,8 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupLanguageHint"/>
-                        <ComboBox x:Name="LanguageBox" Grid.Row="1" Margin="19,12,19,0" SelectionChanged="OnLanguageChanged"/>
+                        <!-- Names in their own language, never translated (FillLanguages). -->
+                        <StackPanel x:Name="Languages" Grid.Row="1" Margin="19.2,14.4,19.2,0"/>
                         <StackPanel Grid.Row="3">
                             <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
                                 <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
@@ -66,11 +77,11 @@
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <StackPanel Margin="0,8,0,0">
+                        <StackPanel>
                             <c:FlowButton x:Name="BgButton" c:Loc.Key="SupBgEnable" IsEnabled="False" Click="OnBgEnable">
                                 <c:FlowButton.Icon><SymbolIcon Symbol="Message"/></c:FlowButton.Icon>
                             </c:FlowButton>
-                            <TextBlock x:Name="BgNote" Style="{StaticResource StepNote}" Margin="19,0,19,0"/>
+                            <TextBlock x:Name="BgNote" Style="{StaticResource StepNote}" Margin="19.2,0,19.2,0"/>
                             <c:FlowButton Margin="0,12,0,0" c:Loc.Key="SupBgSkip" Click="OnBgSkip">
                                 <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
                             </c:FlowButton>
@@ -107,7 +118,7 @@
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupSigninHint"/>
                         <!-- The two ways right under the question; only "back" at the foot. -->
-                        <StackPanel Grid.Row="1" Margin="0,20,0,0">
+                        <StackPanel Grid.Row="1" Margin="0,14.4,0,0">
                             <c:FlowButton c:Loc.Key="SupSetupByQr" Click="OnByQr">
                                 <c:FlowButton.Icon>
                                     <!-- A QR glyph of our own (none in Segoe UI Symbol), the 20x20 of
@@ -138,7 +149,7 @@
                         </Grid.RowDefinitions>
                         <ScrollViewer VerticalScrollBarVisibility="Hidden">
                             <StackPanel>
-                                <Grid Margin="0,4,0,0" HorizontalAlignment="Center" Tapped="OnQrTapped">
+                                <Grid HorizontalAlignment="Center" Tapped="OnQrTapped">
                                     <Border x:Name="QrPlate" Background="White" Width="260" Height="260" Opacity="0.15">
                                         <!-- Fill to the size DrawQr sets: one bitmap pixel a screen pixel. -->
                                         <Image x:Name="QrImage" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -146,19 +157,17 @@
                                     <ProgressRing x:Name="QrRing" Width="60" Height="60" Foreground="White"/>
                                 </Grid>
                                 <TextBlock x:Name="QrStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
-                                <StackPanel Margin="0,12,0,0">
+                                <StackPanel Margin="0,14.4,0,0">
                                     <Grid Style="{StaticResource SupStepRowStyle}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="1"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupQrStep1"/>
                                     </Grid>
-                                    <Rectangle Style="{StaticResource SupHairlineStyle}"/>
                                     <Grid Style="{StaticResource SupStepRowStyle}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="2"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupQrStep2"/>
                                     </Grid>
-                                    <Rectangle Style="{StaticResource SupHairlineStyle}"/>
                                     <Grid Style="{StaticResource SupStepRowStyle}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="3"/>
@@ -184,21 +193,21 @@
                         <ScrollViewer VerticalScrollBarVisibility="Hidden">
                             <StackPanel>
                                 <StackPanel x:Name="NumberEntry">
-                                    <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="SupSetupPhoneLabel"/>
+                                    <TextBlock x:Name="PhoneHead" Style="{StaticResource StepHead}"/>
                                     <!-- The grey example under the field (Themes/Sup.xaml says why). -->
-                                    <Grid Margin="19,4,19,0">
+                                    <Grid Margin="19.2,0,19.2,0">
                                         <TextBox x:Name="PhoneGhost" Style="{StaticResource SupPhoneUnderlayStyle}"/>
                                         <TextBox x:Name="PhoneBox" Style="{StaticResource SupPhoneTextBoxStyle}"
                                                  InputScope="TelephoneNumber" TextChanged="OnPhoneChanged"/>
                                     </Grid>
-                                    <TextBlock Style="{StaticResource SupCaptionTextStyle}" Margin="19,12,19,0" c:Loc.Key="SupSetupPhoneNote"/>
-                                    <c:FlowButton x:Name="GetCodeButton" Margin="0,20,0,0" IsEnabled="False"
+                                    <TextBlock Style="{StaticResource StepNote}" c:Loc.Key="SupSetupPhoneNote"/>
+                                    <c:FlowButton x:Name="GetCodeButton" Margin="0,14.4,0,0" IsEnabled="False"
                                                   c:Loc.Key="SupSetupGetCode" Click="OnGetCode">
                                         <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
                                     </c:FlowButton>
                                 </StackPanel>
                                 <StackPanel x:Name="CodePanel" Visibility="Collapsed">
-                                    <TextBlock Style="{StaticResource SupCaptionTextStyle}" c:Loc.Key="SupSetupCodeLabel"/>
+                                    <TextBlock x:Name="CodeHead" Style="{StaticResource StepHead}"/>
                                     <!-- XXXX-XXXX, a character at a time (SetupPage::ShowCode). -->
                                     <StackPanel x:Name="CodeChars" Orientation="Horizontal" HorizontalAlignment="Center"
                                                 Height="80" Margin="0,4,0,12"/>
@@ -207,20 +216,18 @@
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="1"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep1"/>
                                     </Grid>
-                                    <Rectangle Style="{StaticResource SupHairlineStyle}"/>
                                     <Grid Style="{StaticResource SupStepRowStyle}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="2"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep2"/>
                                     </Grid>
-                                    <Rectangle Style="{StaticResource SupHairlineStyle}"/>
                                     <Grid Style="{StaticResource SupStepRowStyle}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="3"/>
                                         <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep3"/>
                                     </Grid>
                                 </StackPanel>
-                                <TextBlock x:Name="PhoneStatus" Style="{StaticResource StepNote}" Margin="19,12,19,0"/>
+                                <TextBlock x:Name="PhoneStatus" Style="{StaticResource StepNote}" Margin="19.2,14.4,19.2,0"/>
                             </StackPanel>
                         </ScrollViewer>
                         <StackPanel Grid.Row="1">

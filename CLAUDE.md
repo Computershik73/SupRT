@@ -226,6 +226,9 @@ the microphone (`Data/micflow`, `ChatInputPanel`), the media viewer's modes (`Da
 landing, the chrome's 3 s, leaving), the in-app banner (`Data/bannerflow`), supd's install and removal
 (`Data/supdflow`, `BackgroundSetupView`: every operation's answer an event); each `tst_<name>`, "hsm mic: /
 viewer: / banner: / supd:" in the output. The rest of the app moves onto it later.
+The wizard in the app's look (2026-12-09, modern Metro spec §6.10; waits for the phone): no "SUP" over
+its pivot, the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides, heads
+`WaFieldLabelStyle`, the languages as rows (`SetupPage::FillLanguages`).
 
 ## Build
 

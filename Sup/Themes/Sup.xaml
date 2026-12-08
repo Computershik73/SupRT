@@ -61,13 +61,13 @@
     <SolidColorBrush x:Key="SupEmeraldBrush" Color="#FF0D8271"/>
     <SolidColorBrush x:Key="SupHintBrush" Color="#CCFFFFFF"/>
 
-    <!-- A setup step's explanation: 20, Segoe WP, white at 80 %, margins 19. -->
+    <!-- A setup step's explanation: 20, Segoe WP, white at 80 %, the app's 19.2 from the sides. -->
     <Style x:Key="SupHintTextStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
         <Setter Property="FontSize" Value="20"/>
         <Setter Property="Foreground" Value="{StaticResource SupHintBrush}"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Margin" Value="19,0,19,0"/>
+        <Setter Property="Margin" Value="19.2,0,19.2,0"/>
     </Style>
 
     <!-- Segoe UI Symbol's Phone and Refresh carry their weight low: their ink's
@@ -88,7 +88,7 @@
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="Foreground" Value="#99FFFFFF"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Margin" Value="19,0,19,0"/>
+        <Setter Property="Margin" Value="19.2,0,19.2,0"/>
     </Style>
 
     <!-- The same caption on the app's own pages (Settings, Profile, a new
@@ -100,14 +100,14 @@
     </Style>
 
     <!-- What to do, in order (StepLines of Sup for MeeGo): a big light number,
-         the line beside it, hairlines between the rows. The number is white,
+         the line beside it; no rules between the rows (modern Metro: space, not lines). The number is white,
          not the accent: the accent is the background's own green. -->
     <Style x:Key="SupStepNumberStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
         <Setter Property="FontSize" Value="32"/>
         <Setter Property="Foreground" Value="#99FFFFFF"/>
         <Setter Property="Width" Value="36"/>
-        <Setter Property="Margin" Value="19,0,0,0"/>
+        <Setter Property="Margin" Value="19.2,0,0,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="SupStepTextStyle" TargetType="TextBlock">
@@ -115,16 +115,11 @@
         <Setter Property="FontSize" Value="18"/>
         <Setter Property="Foreground" Value="White"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
-        <Setter Property="Margin" Value="12,10,19,10"/>
+        <Setter Property="Margin" Value="12,10,19.2,10"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="SupStepRowStyle" TargetType="Grid">
         <Setter Property="MinHeight" Value="52"/>
-    </Style>
-    <Style x:Key="SupHairlineStyle" TargetType="Rectangle">
-        <Setter Property="Height" Value="1"/>
-        <Setter Property="Fill" Value="#33FFFFFF"/>
-        <Setter Property="Margin" Value="19,0,19,0"/>
     </Style>
 
     <!-- The phone number written on the page itself (Sup for MeeGo): "+" and

@@ -234,7 +234,7 @@ void BackgroundSetupView::ShowCommands()
 		line->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily(L"ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP");
 		line->FontSize = 15;
 		line->TextWrapping = TextWrapping::Wrap;
-		line->Margin = Thickness(19, 10, 19, 0);
+		line->Margin = Thickness(19.2, 9.6, 19.2, 0);
 		row->Children->Append(line);
 		Controls::FlowButton^ copy = ref new Controls::FlowButton();
 		copy->Content = Text(L"SupBgCopy");

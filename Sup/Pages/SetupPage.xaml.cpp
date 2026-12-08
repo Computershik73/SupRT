@@ -59,12 +59,6 @@ namespace
 		return sup::data::utf8(s->Data(), s->Length());
 	}
 
-	// A function, not a String^ global: no WinRT object at static init.
-	String^ ShiftX()
-	{
-		return ref new String(L"(UIElement.RenderTransform).(TranslateTransform.X)");
-	}
-
 	// WizardFlow's ports: the page's, through a weak reference (the page owns the machine).
 	struct WizardPortsImpl : sup::data::WizardPorts
 	{
@@ -107,11 +101,8 @@ SetupPage::SetupPage()
 	{
 		Steps->Children->GetAt(i)->RenderTransform = ref new TranslateTransform();
 	}
-	for (int i = 0; i < sup::data::kLanguageCount; ++i)
-	{
-		LanguageBox->Items->Append(Utf16(sup::data::kLanguages[i].nativeName));
-	}
 	WeakReference weak(this);
+	FillLanguages();
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
@@ -140,7 +131,7 @@ void SetupPage::OnNavigatedTo(NavigationEventArgs^ e)
 	(void) e;
 	AppHost &host = AppHost::Current();
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
-	LanguageBox->SelectedIndex = language >= 0 ? language : 1;  // en-US
+	PickLanguage(language >= 0 ? language : 1);  // en-US
 	ShowPhone();
 	_wizard->open(int(sup::data::firstStep(host.Settings().PrefsDone())));
 	_flow.onState(host.Client().CurrentState());
@@ -213,7 +204,7 @@ void SetupPage::Detach()
 	// Loaded, which may come before this Unloaded.
 }
 
-// Intro: the title flies in, then the ring shows while the network is
+// Intro: a moment of the black, then the ring shows while the network is
 // checked (WizardFlow's Intro, Checking).
 void SetupPage::OnLoaded()
 {
@@ -234,9 +225,6 @@ void SetupPage::Intro()
 	{
 		_header->Opacity = 0;
 	}
-	auto board = ref new Storyboard();
-	Motion::AddFlyIn(board, Title, ShiftX(), 0);
-	board->Begin();
 }
 
 void SetupPage::Spin(bool on)
@@ -283,9 +271,14 @@ FrameworkElement^ SetupPage::StepAt(int index)
 	return safe_cast<FrameworkElement^>(Steps->Children->GetAt(unsigned(index)));
 }
 
-// One step visible, its header on the pivot's one item.
+// One step visible, its header on the pivot's one item. The heads are set
+// here, not by Loc.Key: in lower case, as every head of the app, and in the
+// language picked on the first step.
 void SetupPage::Show(int index)
 {
+	Localizer &localizer = AppHost::Current().Localizer();
+	PhoneHead->Text = localizer.GetLower(L"SupSetupPhoneLabel");
+	CodeHead->Text = localizer.GetLower(L"SupSetupCodeLabel");
 	const unsigned n = Steps->Children->Size;
 	for (unsigned i = 0; i < n; ++i)
 	{
@@ -710,14 +703,50 @@ void SetupPage::OnQrTapped(Object^ sender, TappedRoutedEventArgs^ e)
 	}
 }
 
-void SetupPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
+// The languages as rows, each in its own language; a tap switches the app at once.
+void SetupPage::FillLanguages()
 {
-	(void) sender;
-	(void) e;
-	const int index = LanguageBox->SelectedIndex;
+	Windows::UI::Xaml::Style^ button = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaTiltButtonStyle"));
+	Windows::UI::Xaml::Style^ text = safe_cast<Windows::UI::Xaml::Style^>(Resources->Lookup(L"LanguageRow"));
+	WeakReference weak(this);
+	for (int i = 0; i < sup::data::kLanguageCount; ++i)
+	{
+		auto name = ref new TextBlock();
+		name->Style = text;
+		name->Text = Utf16(sup::data::kLanguages[i].nativeName);
+		auto row = ref new Button();
+		row->Style = button;
+		row->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Stretch;
+		row->Content = name;
+		row->Click += ref new RoutedEventHandler([weak, i](Object^, RoutedEventArgs^)
+		{
+			if (SetupPage^ self = weak.Resolve<SetupPage>())
+			{
+				self->PickLanguage(i);
+			}
+		});
+		Languages->Children->Append(row);
+	}
+}
+
+void SetupPage::PickLanguage(int index)
+{
 	if (index < 0 || index >= sup::data::kLanguageCount)
 	{
 		return;
+	}
+	Brush^ accent = safe_cast<Brush^>(Resources->Lookup(L"LanguagePicked"));
+	for (unsigned i = 0; i < Languages->Children->Size; ++i)
+	{
+		auto name = safe_cast<TextBlock^>(safe_cast<Button^>(Languages->Children->GetAt(i))->Content);
+		if (int(i) == index)
+		{
+			name->Foreground = accent;
+		}
+		else
+		{
+			name->ClearValue(TextBlock::ForegroundProperty);
+		}
 	}
 	Localizer &localizer = AppHost::Current().Localizer();
 	String^ tag = Utf16(sup::data::kLanguages[index].tag);

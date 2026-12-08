@@ -8,7 +8,8 @@
 // (supd's install ending, GoToWhenFree).
 //
 // Root            the core Open (Signed) -> Finishing, from anywhere
-// ├─ Intro        entry: the title flies in; after 0.8 s -> Checking
+// ├─ Intro        a moment of the black after the splash; after 0.3 s ->
+//                 Checking
 // ├─ Checking     entry: the ring; after 1.2 s the network decides, the
 // │               background grows from the ring onto the first step or
 // │               onto "no network"
@@ -43,7 +44,7 @@ class WizardPorts
 {
 public:
     virtual ~WizardPorts() {}
-    virtual void intro() = 0;                    // the title flies in
+    virtual void intro() = 0;                    // the step's header hidden till it enters
     virtual void spinner(bool on) = 0;           // the ring while the network is checked
     virtual bool online() = 0;                   // the network now
     virtual void reveal(bool up, int step) = 0;  // the background grows from the ring, the step enters
@@ -72,7 +73,7 @@ class WizardFlow : public sup::hsm::Machine<WizardFlow, WizardEvent>
 public:
     enum Sig { Check, Checked, Settled, Next, Go, BgEnable, BgSkip, Background, Back, Up, Down, Retry, Signed };
     static const int kOffline = 6;  // "no network", the last of the page's steps
-    static const int kIntroMs = 800;
+    static const int kIntroMs = 300;
     static const int kCheckMs = 1200;
     static const int kSlideMs = 470;
 
