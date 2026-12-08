@@ -90,6 +90,15 @@
     <SupSigningKey Condition="'$(SupSigningKey)'==''">$(MSBuildThisFileDirectory)Sup_SigningKey.pfx</SupSigningKey>
   </PropertyGroup>
 
+  <!-- No incremental link: MSVC 2013's ARM linker, patching Sup.exe in place,
+       left calls on unwritten thunk slots (zeros) - the app crashed in code that
+       had not changed (2026-11-27; 2026-12-08, the viewer's flight: a delegate's
+       constructor ran into _Ref_count_obj<_ExceptionHolder>). A full link of
+       the whole image is slower, never torn. -->
+  <PropertyGroup>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
   <!-- The appx, the bundle and its resource packs are signed when built (a phone
        project defaults to unsigned). The key is a password-less self-signed CN=IarChep (the manifest's
        Publisher must match its subject), kept out of git: without it the build
