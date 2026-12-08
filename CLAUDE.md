@@ -95,7 +95,7 @@ it with Direct2D/DirectWrite/WIC as PNGs with holes for any Start background (`t
 sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flush and again after
 Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
 not post tiles yet (its probe P1 comes first). `Pages/AboutPage` (the main menu's "about"): the
-wizard's living background opened as a circle over a picture of the main page and closed onto it.
+wizard's living background opened as a circle over the main page and closed onto it.
 The first sync's status line says what the phone sends (chats, contacts, statuses, messages with
 their per cent) from the core's `SyncState` (protocol 18: baileys' history chunks and its "complete"/
 "paused"), ending on its done or, without it, on quiet (`Data/mainstatus` `SyncWatch`).
@@ -165,13 +165,20 @@ added items (`AddDeleteThemeTransition`; the call log's group keeps `Motion::Rol
 banner's swivel at the toolkit's numbers; opacity a switch, not a fade (the chat's subtitle, the
 footer's status, the main title's line); the phone's "turn off animations" followed
 (`Motion::Enabled`, `Motion::Begin`). 8.1 cannot hand the frame a transition of one's own
-(`INavigationTransitionInfoOverrides` has no `CreateStoryboards` there), so `App::Seamless` and the
-quiet navigation stay for the viewer, the call screen and About.
+(`INavigationTransitionInfoOverrides` has no `CreateStoryboards` there).
 Page transitions (2026-12-08, research `specs/2026-12-08-winrt-page-navigation-research.md`, plan
 `plans/2026-12-08-page-transitions.md`; the phone is 8.1, W10M a target too): the launch's
 turnstile is the system's feather number for number (`Motion::TurnstileDelay`, `TurnstileGate`;
 the pivot no longer turns as one slab), Settings' turnstile has the feather on (its rows and the
-main page's are `IsStaggerElement`). Next: layers instead of `App::Seamless`, `QuietTransitionInfo`.
+main page's are `IsStaggerElement`). About, the call screen, the media viewer, the map and the D2
+probe are layers over the live page (`Controls/Overlay`: a `Grid` over the pages' `ContentPresenter`
+in the frame's template, App.xaml `SupFrameStyle`; every page's Back gives way while a layer is up;
+the page under is not drawn while covered - `Cover`; `BarRoom::Track` gives the layer its room) -
+`App::Seamless`, its picture and the quiet navigation are gone: the picture (RenderTargetBitmap's
+inner bounds) lay smaller and higher than the page, and the quiet step let the turnstile through.
+The first page and the main page after the wizard navigate with `Controls/QuietTransitionInfo`
+(no storyboards, both ways). The viewer's thumbnail is clipped from its crop, hidden while it
+flies, and taken where it stands now on the way back.
 Bubble parts (2026-11-17, design `2026-11-17-bubble-parts-design.md`, plan of the same day; built,
 waits for the phone): a media message's parts are apart - the bubble tilts by itself
 (`PART_BubbleTap`, `WaTiltButtonStyle`), a picture or a document's band dims alone, the round

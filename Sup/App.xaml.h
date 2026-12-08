@@ -33,21 +33,10 @@ namespace Sup
 		// NavUtils.NavigateToChat, clearStackTo ContactsPage): after a forward
 		// or a new chat, Back leads to the main page.
 		static void ShowChat(Platform::String^ jid);
-		// navigate() with no transition of the frame's (no turnstile "door"),
-		// the page on screen kept first as a picture (RenderTargetBitmap) that
-		// the new page shows under itself and animates out of - one screen
-		// to the eye (the viewer growing out of its thumbnail, the call screen
-		// falling in): 8.1 has no ConnectedAnimation, and a NavigationTransitionInfo
-		// of one's own cannot give the frame storyboards (8.1's
-		// INavigationTransitionInfoOverrides has no CreateStoryboards).
-		static void Seamless(std::function<void()> navigate);
-		// That picture, once (nullptr when there was none or it failed).
-		static Windows::UI::Xaml::Media::ImageSource^ TakeBackdrop();
-		// Where the page in that picture stood, DIP from the window's top: pages
-		// do not all start at the same height (Controls/BarRoom).
-		static double BackdropTop();
-		// Back with no transition of the frame's (the page animated itself out).
-		static void GoBackQuietly();
+		// What came over a page by a picture of it and a quiet navigation
+		// (App::Seamless) - About, the call, the viewer, the map - are layers
+		// over the live page now (Controls/Overlay); a quiet navigation is
+		// Controls/QuietTransitionInfo.
 		// fn once the launch's splash screen is gone (at once if it is): an
 		// intro begun before plays under it - the splash stays a few hundred
 		// milliseconds after the first page is drawn. UI thread.
@@ -57,14 +46,10 @@ namespace Sup
 		static Services::UiTheme LaunchTheme();
 
 	private:
-		Windows::UI::Xaml::Media::Animation::TransitionCollection^ _transitions;
-		Windows::Foundation::EventRegistrationToken _firstNavigatedToken;
-
 		// The window's content for any activation: the services, the frame, the
 		// first page; then chat (a JID, "" none) on top of the main page.
 		void Open(Windows::ApplicationModel::Activation::IActivatedEventArgs^ e, Platform::String^ arguments, Platform::String^ chat);
 		void OnSuspending(Platform::Object^ sender, Windows::ApplicationModel::SuspendingEventArgs^ e);
 		void OnResuming(Platform::Object^ sender, Platform::Object^ e);
-		void RootFrame_FirstNavigated(Platform::Object^ sender, Windows::UI::Xaml::Navigation::NavigationEventArgs^ e);
 	};
 }

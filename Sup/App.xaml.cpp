@@ -9,6 +9,7 @@
 #include "Controls\Loc.h"
 #include "Controls\Motion.h"
 #include "Controls\Overlay.h"
+#include "Controls\QuietTransitionInfo.h"
 #include "Pages\CallScreenPage.xaml.h"
 #include "Pages\ChatMediaPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
@@ -39,99 +40,6 @@ namespace
 	// The launch's splash screen (App::WhenSplashGone). UI thread only.
 	bool g_splashGone = false;
 	std::vector<std::function<void()>> *g_splashWaiters = nullptr;
-
-	int g_quiet = 0;        // Quietly's last run: an older one's timer puts nothing back
-
-	// navigate() with no transition of the frame's (its NavigationThemeTransition,
-	// which also runs the pages' own): for a step the pages animate themselves.
-	// The transitions come back half a second after the new page is loaded:
-	// they are read when the new content is laid out, after Navigate returns -
-	// and on Windows 10 Mobile later than Loaded: put back right there, the
-	// turnstile turned the page in after all. back: what to
-	// put back - the App's, not the frame's of the moment, which is null while
-	// an earlier quiet navigation still waits for its page. 8.1 has no
-	// SuppressNavigationTransitionInfo, and an info of one's own cannot hand
-	// the frame empty storyboards (no CreateStoryboards in its overrides).
-	//
-	// The two pages' own Transitions are taken off for the step as well, and
-	// put back with the frame's: a page's NavigationThemeTransition is its own
-	// (ChatPage's and ChatInfoPage's continuum), and a quiet step from such a
-	// page to the viewer died with E_FAIL (the phone, 2026-11-17 - the first
-	// quiet step from a page with transitions of its own; ChatInfoPage took its
-	// own off by hand before). Each page's are kept once, until the last step's
-	// timer: a step back within the half second must not keep its null.
-	std::vector<std::pair<WeakReference, TransitionCollection^>> *g_suspended = nullptr;
-
-	void Suspend(UIElement^ page)
-	{
-		if (page == nullptr)
-		{
-			return;
-		}
-		if (g_suspended == nullptr)
-		{
-			g_suspended = new std::vector<std::pair<WeakReference, TransitionCollection^>>();  // never freed: lives as the app
-		}
-		for (auto &kept : *g_suspended)
-		{
-			if (Object::ReferenceEquals(kept.first.Resolve<UIElement>(), page))
-			{
-				return;  // already off: its own are kept
-			}
-		}
-		g_suspended->push_back(std::make_pair(WeakReference(page), page->Transitions));
-		page->Transitions = nullptr;
-	}
-
-	void Resume()
-	{
-		if (g_suspended == nullptr)
-		{
-			return;
-		}
-		for (auto &kept : *g_suspended)
-		{
-			if (UIElement^ page = kept.first.Resolve<UIElement>())
-			{
-				page->Transitions = kept.second;
-			}
-		}
-		g_suspended->clear();
-	}
-
-	void Quietly(Frame^ frame, TransitionCollection^ back, const std::function<void()> &navigate)
-	{
-		Object^ before = frame->Content;
-		const int run = ++g_quiet;
-		frame->ContentTransitions = nullptr;
-		Suspend(dynamic_cast<UIElement^>(before));
-		navigate();
-		auto page = dynamic_cast<FrameworkElement^>(frame->Content);
-		if (page == nullptr || Object::ReferenceEquals(page, before))
-		{
-			frame->ContentTransitions = back;  // nowhere new: no Loaded to wait for
-			Resume();
-			return;
-		}
-		Suspend(page);  // read when it is laid out, after Navigate returns: in time
-		auto token = std::make_shared<EventRegistrationToken>();
-		*token = page->Loaded += ref new RoutedEventHandler([frame, back, token, run](Object^ sender, RoutedEventArgs^)
-		{
-			safe_cast<FrameworkElement^>(sender)->Loaded -= *token;
-			auto timer = ref new DispatcherTimer();
-			timer->Interval = Sup::Controls::Motion::Seconds(0.5);
-			timer->Tick += ref new EventHandler<Object^>([frame, back, run](Object^ ticked, Object^)
-			{
-				safe_cast<DispatcherTimer^>(ticked)->Stop();
-				if (run == g_quiet)  // not while a later quiet step is still coming in
-				{
-					frame->ContentTransitions = back;
-					Resume();
-				}
-			});
-			timer->Start();
-		});
-	}
 
 	void SplashGone()
 	{
@@ -322,22 +230,12 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 
 		if (rootFrame->Content == nullptr)
 		{
-			// No turnstile for the first page; restored after the first navigation.
-			if (rootFrame->ContentTransitions != nullptr)
-			{
-				_transitions = ref new TransitionCollection();
-				for (auto transition : rootFrame->ContentTransitions)
-				{
-					_transitions->Append(transition);
-				}
-			}
-			rootFrame->ContentTransitions = nullptr;
-			_firstNavigatedToken = rootFrame->Navigated += ref new NavigatedEventHandler(this, &App::RootFrame_FirstNavigated);
-
 			// Signed in through the wizard before: the main page; else the wizard.
+			// No turnstile for the first page (8.1 played it under the splash
+			// screen): the main page turns itself in once that is gone.
 			const bool setupDone = Services::AppHost::Current().Settings().SetupDone();
 			TypeName first = setupDone ? Pages::MainPage::typeid : Pages::SetupPage::typeid;
-			if (!rootFrame->Navigate(first, arguments))
+			if (!rootFrame->Navigate(first, arguments, ref new Controls::QuietTransitionInfo()))
 			{
 				throw ref new FailureException("Failed to create initial page");
 			}
@@ -353,27 +251,6 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 		Window::Current->Content = rootFrame;
 		Window::Current->Activate();
 	}, task_continuation_context::use_current());
-}
-
-void App::RootFrame_FirstNavigated(Object^ sender, NavigationEventArgs^ e)
-{
-	(void) e;
-	auto rootFrame = safe_cast<Frame^>(sender);
-
-	TransitionCollection^ newTransitions;
-	if (_transitions == nullptr)
-	{
-		newTransitions = ref new TransitionCollection();
-		newTransitions->Append(ref new NavigationThemeTransition());
-	}
-	else
-	{
-		newTransitions = _transitions;
-	}
-
-	_transitions = newTransitions;  // kept: Quietly puts them back
-	rootFrame->ContentTransitions = newTransitions;
-	rootFrame->Navigated -= _firstNavigatedToken;
 }
 
 void App::OnSuspending(Object^ sender, SuspendingEventArgs^ e)
@@ -459,84 +336,13 @@ void App::ShowMain(bool fromSetup)
 	}
 	// From the wizard: no turnstile - the title stays where the wizard left it
 	// and the main page's own takes its place (SetupPage::Finish).
-	auto navigate = [rootFrame, fromSetup]()
-	{
-		rootFrame->Navigate(Pages::MainPage::typeid, ref new String(fromSetup ? L"setup" : L""));
-		rootFrame->BackStack->Clear();
-	};
 	if (fromSetup)
 	{
-		Quietly(rootFrame, safe_cast<App^>(Application::Current)->_transitions, navigate);
+		rootFrame->Navigate(Pages::MainPage::typeid, L"setup", ref new Controls::QuietTransitionInfo());
 	}
 	else
 	{
-		navigate();
+		rootFrame->Navigate(Pages::MainPage::typeid, L"");
 	}
-}
-
-namespace
-{
-	Windows::UI::Xaml::Media::ImageSource^ g_backdrop;  // Seamless' picture until taken; UI thread
-	double g_backdropTop = 0;  // where that page stood, from the window's top
-	bool g_shooting = false;  // Seamless is taking its picture: a second step waits its turn (none)
-}
-
-void App::Seamless(std::function<void()> navigate)
-{
-	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-	if (frame == nullptr)
-	{
-		return;
-	}
-	TransitionCollection^ back = safe_cast<App^>(Application::Current)->_transitions;
-	auto old = dynamic_cast<UIElement^>(frame->Content);
-	if (g_shooting)
-	{
-		return;  // the first step's navigation is coming
-	}
-	g_backdrop = nullptr;
-	if (old == nullptr)
-	{
-		Quietly(frame, back, navigate);
-		return;
-	}
-	auto shot = ref new Windows::UI::Xaml::Media::Imaging::RenderTargetBitmap();
-	g_backdropTop = old->TransformToVisual(nullptr)->TransformPoint(Windows::Foundation::Point(0, 0)).Y;
-	g_shooting = true;
-	create_task(shot->RenderAsync(old)).then([frame, back, navigate, shot](task<void> t)
-	{
-		g_shooting = false;
-		try
-		{
-			t.get();
-			g_backdrop = shot;
-		}
-		catch (Exception^)
-		{
-			g_backdrop = nullptr;  // no picture: the new page shows its own background
-		}
-		Quietly(frame, back, navigate);
-	}, task_continuation_context::use_current());
-}
-
-double App::BackdropTop()
-{
-	return g_backdropTop;
-}
-
-Windows::UI::Xaml::Media::ImageSource^ App::TakeBackdrop()
-{
-	Windows::UI::Xaml::Media::ImageSource^ shot = g_backdrop;
-	g_backdrop = nullptr;
-	return shot;
-}
-
-void App::GoBackQuietly()
-{
-	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-	if (frame == nullptr || !frame->CanGoBack)
-	{
-		return;
-	}
-	Quietly(frame, safe_cast<App^>(Application::Current)->_transitions, [frame]() { frame->GoBack(); });
+	rootFrame->BackStack->Clear();
 }

@@ -126,6 +126,7 @@
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\BarRoom.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Overlay.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\QuietTransitionInfo.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
     <ClInclude Include="Pages\SetupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
