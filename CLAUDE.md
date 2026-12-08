@@ -167,6 +167,11 @@ footer's status, the main title's line); the phone's "turn off animations" follo
 (`Motion::Enabled`, `Motion::Begin`). 8.1 cannot hand the frame a transition of one's own
 (`INavigationTransitionInfoOverrides` has no `CreateStoryboards` there), so `App::Seamless` and the
 quiet navigation stay for the viewer, the call screen and About.
+Page transitions (2026-12-08, research `specs/2026-12-08-winrt-page-navigation-research.md`, plan
+`plans/2026-12-08-page-transitions.md`; the phone is 8.1, W10M a target too): the launch's
+turnstile is the system's feather number for number (`Motion::TurnstileDelay`, `TurnstileGate`;
+the pivot no longer turns as one slab), Settings' turnstile has the feather on (its rows and the
+main page's are `IsStaggerElement`). Next: layers instead of `App::Seamless`, `QuietTransitionInfo`.
 Bubble parts (2026-11-17, design `2026-11-17-bubble-parts-design.md`, plan of the same day; built,
 waits for the phone): a media message's parts are apart - the bubble tilts by itself
 (`PART_BubbleTap`, `WaTiltButtonStyle`), a picture or a document's band dims alone, the round

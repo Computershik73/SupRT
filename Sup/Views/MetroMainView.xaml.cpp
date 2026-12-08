@@ -187,17 +187,18 @@ void MetroMainView::Intro()
 		{
 			return;
 		}
-		// The page as one block - title, headers and all - then the rows one
-		// after another. Not the pivot's header panel on its own: a projection
-		// on it left the headers scrolled wrong ("chats" gone, seen on the
-		// emulator) - they are laid out past its bounds as they wrap round.
+		// As the system's feather: the page - title, headers - shows whole at
+		// the gate, not turned, and only the rows turn in (Chats->Intro, from
+		// the board's start as the system counts). The pivot is no element of
+		// the feather: a projection on its header panel also left the headers
+		// scrolled wrong ("chats" gone, seen on the emulator).
 		auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-		std::vector<UIElement^> targets(1, self->Tabs);
-		Sup::Controls::Motion::AddTurnstileIn(board, self->Tabs, 0, self);
-		self->Tabs->Opacity = 1;
+		Sup::Controls::Motion::AddFade(board, self->Tabs, 0, 1, Sup::Controls::Motion::TurnstileGate, 0);
+		Sup::Controls::Motion::AddFade(board, self->Title, 0, 1, Sup::Controls::Motion::TurnstileGate, 0);
+		self->Tabs->Opacity = 1;  // the end values before Begin: Stop leaves them
 		self->Title->Opacity = 1;
-		Sup::Controls::Motion::BeginTurnstile(board, targets);
-		self->Chats->Intro(0.04);
+		Sup::Controls::Motion::BeginTurnstile(board, std::vector<UIElement^>());
+		self->Chats->Intro(0);
 	});
 }
 

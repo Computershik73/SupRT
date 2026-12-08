@@ -87,7 +87,8 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         </Style>
         <DataTemplate x:Key="GroupTemplate">
-            <Grid Margin="19.2,0,0,17.6" Background="Transparent">
+            <Grid Margin="19.2,0,0,17.6" Background="Transparent"
+                  CommonNavigationTransitionInfo.IsStaggerElement="True">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>

@@ -4,7 +4,12 @@
 // everywhere: the fly-in of the wizard's title (0.8 s, ExponentialEase 7), fades, the wizard's
 // slides (ExponentialEase 6), and the phone's turnstile feather (Metro's
 // launch: the frame's own turnstile does not show for the first page - it
-// runs under the splash screen). Each adds animations to a storyboard the
+// runs under the splash screen). The feather is the system's own, number for
+// number (CommonNavigationTransitionInfo with IsStaggeringEnabled: the same
+// constants in 8.1's Windows.UI.Xaml.Phone.dll and in WinUI's
+// ThemeTransitions.cpp - research 2026-12-08 §13), so the launch and a Back
+// from Settings are one motion; ours differed (0.35 s a row, 40 ms apart, no
+// depth, the pivot turned as one slab). Each adds animations to a storyboard the
 // caller begins; all on RenderTransform, Projection or Opacity, so they run
 // off the UI thread. The phone's "turn off animations" (UISettings.
 // AnimationsEnabled, modern Metro §5) is followed: the system's transitions
@@ -51,14 +56,20 @@ namespace Sup
 				Windows::UI::Xaml::DependencyObject^ target, Platform::String^ property,
 				double fromX, double toX, double delay, double duration);
 
-			// One element of a turnstile feather coming in: hinged at the left
-			// edge of hinge (the screen's, the page's - the left edge of target
-			// itself if null), turned away (RotationY -80) and hidden until delay,
-			// then 0.35 s to face the user, slowing down (ExponentialEase 6) - the
-			// phone's own (Settings, at launch). Gives target a PlaneProjection.
+			// The system's feather coming in: the page shows whole at TurnstileGate
+			// (what is not an element of the feather appears then, not turned), the
+			// k-th element (0 the topmost on screen) begins to turn at
+			// TurnstileDelay(k) - the first ones before the gate, so they show
+			// already half turned, as the system's do.
+			const double TurnstileGate = 0.128;
+			double TurnstileDelay(unsigned k);
+
+			// One element of the feather coming in: turned away (RotationY -80)
+			// about an axis 0.1 of its own width left of its left edge and 100
+			// behind the screen, hidden until delay, then 0.214 s to face the user,
+			// slowing down (ExponentialEase 6). Gives target a PlaneProjection.
 			void AddTurnstileIn(Windows::UI::Xaml::Media::Animation::Storyboard^ board,
-				Windows::UI::Xaml::FrameworkElement^ target, double delay,
-				Windows::UI::Xaml::UIElement^ hinge);
+				Windows::UI::Xaml::FrameworkElement^ target, double delay);
 
 			// Begins a board of AddTurnstileIn and, once it is done, stops it and
 			// takes the projections off targets: an element left with one, even

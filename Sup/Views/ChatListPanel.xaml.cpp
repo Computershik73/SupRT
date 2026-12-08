@@ -106,13 +106,12 @@ void ChatListPanel::RunIntro()
 	_introPending = false;
 	// The model's rows into containers now, to know which are on screen.
 	UpdateLayout();
-	const double kStep = 0.04;  // between two rows, as the phone's feather
 	auto board = ref new Storyboard();
 	std::vector<UIElement^> targets;
-	double delay = _introDelay;
+	unsigned k = 0;
 	if (Empty->Visibility == Windows::UI::Xaml::Visibility::Visible)
 	{
-		Sup::Controls::Motion::AddTurnstileIn(board, Empty, delay, this);
+		Sup::Controls::Motion::AddTurnstileIn(board, Empty, _introDelay + Sup::Controls::Motion::TurnstileDelay(k++));
 		targets.push_back(Empty);
 	}
 	const double height = List->ActualHeight;
@@ -131,9 +130,8 @@ void ChatListPanel::RunIntro()
 		// The row, not its container: the container's template has its own
 		// press animations.
 		auto row = safe_cast<FrameworkElement^>(container->ContentTemplateRoot);
-		Sup::Controls::Motion::AddTurnstileIn(board, row, delay, this);
+		Sup::Controls::Motion::AddTurnstileIn(board, row, _introDelay + Sup::Controls::Motion::TurnstileDelay(k++));
 		targets.push_back(row);
-		delay += kStep;
 	}
 	List->Opacity = 1;
 	Empty->Opacity = 1;
