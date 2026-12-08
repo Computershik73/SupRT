@@ -21,9 +21,9 @@
 // app bar for good (MainPage.xaml.h). Made anew on a tab change and after a
 // language switch.
 //
-// At launch and back from other pages the frame's own turnstile brings the
-// page, as the system plays it (MainPage.xaml); a hand-made launch feather
-// stood here before and was dropped.
+// At launch and back from other pages the system's turnstile with its feather
+// brings the page (MainPage.xaml); a hand-made launch feather stood here
+// before and was dropped.
 //
 // IntroFromSetup (from the page when the wizard has just signed in): the
 // title is already there - the wizard's own stood in the same spot - so only

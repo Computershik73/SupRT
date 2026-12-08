@@ -6,12 +6,23 @@
     Background="{ThemeResource PhoneBackgroundBrush}">
 
     <!-- The main page (spec §8.3, UI §5.2): the Metro view and the app bar it
-         fills. No transition of its own: the frame's turnstile, as the system
-         plays it, brings it at launch and back from settings and the pickers
-         (a hand-made feather at launch differed from the system's and was
-         dropped, the author: "as the system gives"); from the wizard it comes
-         as the wizard's next step (IntroFromSetup), and a chat opens and
-         closes over it by the chat page's continuum. -->
+         fills. The system's turnstile with its feather (IsStaggeringEnabled:
+         the rows marked IsStaggerElement in ChatListPanel, PeopleList,
+         CallHistoryList turn one after another, the rest of the page with the
+         first) - at launch; back from settings by Settings' info, which has
+         the feather too. No turnstile of our own: a hand-made one stood here
+         and was dropped (the author: "as the system gives"). From the wizard
+         it comes as the wizard's next step (IntroFromSetup), and a chat opens
+         and closes over it by the chat page's continuum. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <CommonNavigationTransitionInfo IsStaggeringEnabled="True"/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
     <Page.BottomAppBar>
         <CommandBar/>
     </Page.BottomAppBar>

@@ -27,7 +27,8 @@
     <UserControl.Resources>
         <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
         <DataTemplate x:Key="PersonTemplate">
-            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"/>
+            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"
+                               CommonNavigationTransitionInfo.IsStaggerElement="True"/>
         </DataTemplate>
         <DataTemplate x:Key="BookTemplate">
             <Grid Margin="0,0,19.2,9.6" Background="Transparent">

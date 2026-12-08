@@ -168,8 +168,9 @@ footer's status, the main title's line); the phone's "turn off animations" follo
 (`INavigationTransitionInfoOverrides` has no `CreateStoryboards` there).
 Page transitions (2026-12-08, research `specs/2026-12-08-winrt-page-navigation-research.md`, plan
 `plans/2026-12-08-page-transitions.md`; the phone is 8.1, W10M a target too): the turnstile is
-the frame's own, exactly as the system plays it - at launch too, no feather, no stagger marks, no
-turnstile of ours (the author's word: "as the system gives"). About, the call screen, the media viewer, the map and the D2
+the system's, with its own feather (`CommonNavigationTransitionInfo IsStaggeringEnabled` on the
+main page and Settings, their rows `IsStaggerElement`) - at launch too; no turnstile of ours (the
+author's word: "as the system gives"). About, the call screen, the media viewer, the map and the D2
 probe are layers over the live page (`Controls/Overlay`: a `Grid` over the pages' `ContentPresenter`
 in the frame's template, App.xaml `SupFrameStyle`; every page's Back gives way while a layer is up;
 the page under is not drawn while covered - `Cover`; `BarRoom::Track` gives the layer its room) -

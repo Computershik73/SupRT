@@ -34,7 +34,8 @@
              list's top, as the people tab's letters do. -->
         <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
         <DataTemplate x:Key="RowTemplate">
-            <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"/>
+            <c:ChatItemControl Item="{Binding}" Margin="19.2,0,19.2,19.2" Holding="OnRowHolding"
+                               CommonNavigationTransitionInfo.IsStaggerElement="True"/>
         </DataTemplate>
         <!-- The tiles and, while fewer than three, the "+" in the next cell
              (WaTileRingButtonStyle), centred in its square; it picks a chat to
