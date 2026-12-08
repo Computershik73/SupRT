@@ -41,6 +41,7 @@
                     <Image Stretch="UniformToFill"/>
                 </Grid>
                 <TextBlock Grid.Column="1" Margin="14.4,0,0,0" VerticalAlignment="Center"
+                           Pivot.SlideInAnimationGroup="GroupOne"
                            FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontWeight="ExtraLight"
                            FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>

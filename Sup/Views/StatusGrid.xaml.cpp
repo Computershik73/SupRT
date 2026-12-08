@@ -173,6 +173,8 @@ UIElement^ StatusGrid::MakeTile(size_t index, int64_t seenMs)
 	tile->Height = _side;
 	tile->Margin = Thickness(0, 0, kGap, kGap);
 	tile->Tag = static_cast<int>(index);
+	// The tab's slide-in, as the chat rows' (plan 2026-12-08 D4): the pivot's own.
+	Pivot::SetSlideInAnimationGroup(tile, PivotSlideInAnimationGroup::GroupOne);
 	tile->Background = Resource(r.type == sup::data::MsgType::Text ? L"SupAccentBrush" : L"WaChromeBrush");
 	if (r.type == sup::data::MsgType::Image && here)
 	{

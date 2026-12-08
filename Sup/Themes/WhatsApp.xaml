@@ -326,6 +326,7 @@
                         <!-- The name in the middle of the row's height, whatever the corner
                              says; the corner's lines 14.4, at most 45 % of a 384 wide row. -->
                         <TextBlock x:Name="PART_Name" Grid.Column="1" VerticalAlignment="Center"
+                                   Pivot.SlideInAnimationGroup="GroupOne"
                                    FontFamily="{StaticResource WaLightTextFontFamily}"
                                    FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
                                    TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
