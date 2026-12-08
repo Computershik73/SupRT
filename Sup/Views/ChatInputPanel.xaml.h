@@ -20,7 +20,9 @@
 // "send" - a new tap sends, a new slide left from it cancels; there is no
 // "cancel" to tap.
 // The finger that locked is done: its release sends nothing and its moves
-// cancel nothing (both did, and a locked note went at the release). A tap that let go before the
+// cancel nothing (both did, and a locked note went at the release). When what
+// happens is Data/micflow's state machine (MicFlow, host-tested in
+// tst_micflow); here only how it looks and the recorder. A tap that let go before the
 // recording began shakes the microphone and draws the box back from the right
 // for 1.5 s, uncovering "press and hold to record" (2.16's warning, kept) - by
 // its clip's edge, not its Width, which laid the row out every frame on the UI
@@ -36,8 +38,10 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <vector>
 
+#include "Data\micflow.h"
 #include "Services\VoiceRecorder.h"
 #include "Views\ChatInputPanel.g.h"
 #include "ViewModels\MessageItem.h"
@@ -90,6 +94,17 @@ namespace Sup
 			// they stood (from DIP lower; negative: higher) to their place.
 			void Shift(double from);
 
+			// MicFlow's ports.
+			bool RecorderBusy() const { return _recorder.Active(); }
+			void Shake();
+			void ShowHint(bool on);
+			void ShowRecording(bool on);
+			void StartRecorder();
+			void StopRecorder(bool send);
+			void FollowLock(double up);
+			void FollowSlide(double left);
+			void Lock();
+
 		private:
 			void OnDismissReply(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnReplySized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
@@ -99,24 +114,14 @@ namespace Sup
 			void OnMicMoved(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicReleased(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnMicLost(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
-			void BeginRecording();
-			void EndRecording(bool send);
-			void ShowRecording(bool on);
-			void Lock();
-			void ShowHint(bool on);
 			void OnTick();
 
 			Services::VoiceRecorder _recorder;
-			Windows::UI::Xaml::DispatcherTimer^ _timer;
-			Windows::UI::Xaml::DispatcherTimer^ _delay;  // the 0.25 s before recording
-			Windows::UI::Xaml::DispatcherTimer^ _hintTimer;  // the hint's 1.5 s
+			std::shared_ptr<sup::data::MicPorts> _micPorts;
+			std::shared_ptr<sup::data::MicFlow> _mic;  // after its ports: gone before them
+			Windows::UI::Xaml::DispatcherTimer^ _timer;  // the recording's clock
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _bob;  // the lock's chevron, while it shows
-			double _pressX, _pressY;  // where the finger came down, in the panel
-			bool _pressed;       // the finger is on the microphone
-			bool _cancelled;     // slid away: nothing to send
 			bool _recording;     // the recording panel is up
-			bool _locked;        // slid up: it records on without the finger
-			bool _lockingPress;  // the finger on the microphone is the one that locked it
 			bool _hinting;       // the box is drawn back over the hint
 			int _ticks;
 

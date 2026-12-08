@@ -7,6 +7,7 @@
 #include "Controls\Motion.h"
 #include "Data\preview.h"
 #include "Services\AppHost.h"
+#include "Services\UiScheduler.h"
 
 #include <algorithm>
 #include <limits>
@@ -23,10 +24,10 @@ using namespace Windows::UI::Xaml::Input;
 
 namespace
 {
-	const double kSlideCancel = 200;  // the finger's way left that cancels (the microphone goes along)
+	const double kSlideCancel = sup::data::MicFlow::kCancel;  // the finger's way left that cancels (the microphone goes along)
 	const double kSlide = 0.25;       // s: the reply line and the attach room, in and out
 	const wchar_t kMoveY[] = L"(UIElement.RenderTransform).(TranslateTransform.Y)";
-	const double kLock = 60;          // its way up that locks
+	const double kLock = sup::data::MicFlow::kLock;          // its way up that locks
 	const int kFadeMs = 220;
 
 	TimeSpan Ms(int ms)
@@ -71,13 +72,34 @@ namespace
 		set(to);
 		Sup::Controls::Motion::Begin(board);
 	}
+
+	// MicFlow's ports: the panel's, through a weak reference (the panel owns the machine).
+	struct MicPortsImpl : sup::data::MicPorts
+	{
+		WeakReference panel;
+		explicit MicPortsImpl(ChatInputPanel^ p) : panel(p) {}
+		ChatInputPanel^ P() { return panel.Resolve<ChatInputPanel>(); }
+		virtual bool recorderBusy() override { ChatInputPanel^ p = P(); return p != nullptr && p->RecorderBusy(); }
+		virtual void shake() override { if (ChatInputPanel^ p = P()) p->Shake(); }
+		virtual void hint(bool on) override { if (ChatInputPanel^ p = P()) p->ShowHint(on); }
+		virtual void recording(bool on) override { if (ChatInputPanel^ p = P()) p->ShowRecording(on); }
+		virtual void startRecorder() override { if (ChatInputPanel^ p = P()) p->StartRecorder(); }
+		virtual void stopRecorder(bool send) override { if (ChatInputPanel^ p = P()) p->StopRecorder(send); }
+		virtual void followLock(double up) override { if (ChatInputPanel^ p = P()) p->FollowLock(up); }
+		virtual void followSlide(double left) override { if (ChatInputPanel^ p = P()) p->FollowSlide(left); }
+		virtual void lock() override { if (ChatInputPanel^ p = P()) p->Lock(); }
+	};
 }
 
 ChatInputPanel::ChatInputPanel()
-	: _attach(false), _pressX(0), _pressY(0), _pressed(false), _cancelled(false), _recording(false), _locked(false),
-	  _lockingPress(false), _hinting(false), _ticks(0), _slideRun(0), _attachLeaving(false)
+	: _attach(false), _recording(false), _hinting(false), _ticks(0), _slideRun(0), _attachLeaving(false)
 {
 	InitializeComponent();
+	_micPorts = std::make_shared<MicPortsImpl>(this);
+	_mic = std::make_shared<sup::data::MicFlow>(*_micPorts);
+	_mic->setScheduler(Sup::Services::UiScheduler());
+	_mic->setTrace([](const std::string &line) { OutputDebugStringA(("hsm mic: " + line + "\n").c_str()); });
+	_mic->start();
 	RenderTransform = ref new Media::TranslateTransform();  // the attach room's slide moves all of it
 	WeakReference weak(this);
 	Box->TextChanged = [weak]()
@@ -247,52 +269,22 @@ void ChatInputPanel::OnMicPressed(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
 	e->Handled = true;
-	if (_pressed || (!_locked && _recorder.Active()))
-	{
-		return;
-	}
-	MicButton->CapturePointer(e->Pointer);
-	_pressed = true;
-	_cancelled = false;
 	const Point at = e->GetCurrentPoint(this)->Position;
-	_pressX = at.X;
-	_pressY = at.Y;
-	if (_locked)
+	if (_mic->press(at.X, at.Y))
 	{
-		return;  // "send": a tap sends, a slide right cancels (OnMicMoved, OnMicLost)
+		MicButton->CapturePointer(e->Pointer);
 	}
-	// 2.16 began 0.25 s after the press: a tap is no message.
-	if (_delay == nullptr)
-	{
-		_delay = ref new DispatcherTimer();
-		_delay->Interval = Ms(250);
-		WeakReference weak(this);
-		_delay->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-		{
-			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
-			{
-				self->_delay->Stop();
-				if (self->_pressed)
-				{
-					self->BeginRecording();
-				}
-			}
-		});
-	}
-	_delay->Start();
 }
 
-void ChatInputPanel::BeginRecording()
+void ChatInputPanel::StartRecorder()
 {
 	Buzz(30);
-	ShowRecording(true);
 	WeakReference weak(this);
 	_recorder.Start([weak](bool started)
 	{
-		ChatInputPanel^ self = weak.Resolve<ChatInputPanel>();
-		if (self != nullptr && !started)
+		if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
 		{
-			self->ShowRecording(false);  // the microphone is taken (a call), or not allowed
+			self->_mic->started(started);  // refused: the microphone is taken (a call), or not allowed
 		}
 	});
 }
@@ -300,41 +292,27 @@ void ChatInputPanel::BeginRecording()
 void ChatInputPanel::OnMicMoved(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
-	if (!_pressed || _cancelled || !_recording || _lockingPress)
-	{
-		return;
-	}
 	const Point at = e->GetCurrentPoint(this)->Position;
-	const double dx = _pressX - at.X, dy = at.Y - _pressY;  // dx: the way left
-	if (!_locked)
-	{
-		if (dy < -kLock && -dy > dx)
-		{
-			Lock();
-			return;
-		}
-		// The tile follows the finger up to the lock, the arrow fading.
-		const double up = dy < 0 ? (std::min)(-dy, kLock) : 0;
-		LockMove->Y = -55 - up;
-		Chevron->Opacity = 1.0 - up / kLock;
-	}
-	if (dx > kSlideCancel)
-	{
-		_cancelled = true;
-		EndRecording(false);
-		return;
-	}
-	// The microphone and its words go along with the finger.
-	const double x = dx > 0 ? dx : 0;
-	MicShift->X = -x;
-	SlideShift->X = -x;
-	SlideText->Opacity = 1.0 - x / kSlideCancel;
+	_mic->move(at.X, at.Y);
+}
+
+// The lock's ring follows the finger up to the lock, the arrow fading.
+void ChatInputPanel::FollowLock(double up)
+{
+	LockMove->Y = -55 - up;
+	Chevron->Opacity = 1.0 - up / kLock;
+}
+
+// The microphone and its words go along with the finger.
+void ChatInputPanel::FollowSlide(double left)
+{
+	MicShift->X = -left;
+	SlideShift->X = -left;
+	SlideText->Opacity = 1.0 - left / kSlideCancel;
 }
 
 void ChatInputPanel::Lock()
 {
-	_locked = true;
-	_lockingPress = true;
 	Buzz(30);
 	MicShift->X = 0;
 	SlideShift->X = 0;
@@ -362,67 +340,36 @@ void ChatInputPanel::OnMicLost(Object^ sender, PointerRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (!_pressed)
-	{
-		return;
-	}
-	_pressed = false;
-	if (_lockingPress)
-	{
-		_lockingPress = false;  // the lock's own finger: it records on
-		return;
-	}
-	if (_delay != nullptr && _delay->IsEnabled)
-	{
-		_delay->Stop();
-		// Let go before it began: the microphone shakes, a buzz, and the hint.
-		auto shake = ref new Media::Animation::DoubleAnimationUsingKeyFrames();
-		const double keys[][2] = { { 0, 0 }, { 50, -6 }, { 100, 6 }, { 150, -4 }, { 200, 4 }, { 260, 0 } };
-		for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
-		{
-			auto key = ref new Media::Animation::LinearDoubleKeyFrame();
-			key->KeyTime = Media::Animation::KeyTimeHelper::FromTimeSpan(Ms(static_cast<int>(keys[i][0])));
-			key->Value = keys[i][1];
-			shake->KeyFrames->Append(key);
-		}
-		auto board = ref new Media::Animation::Storyboard();
-		Media::Animation::Storyboard::SetTarget(shake, MicShift);
-		Media::Animation::Storyboard::SetTargetProperty(shake, L"X");
-		board->Children->Append(shake);
-		board->Completed += ref new EventHandler<Object^>([board](Object^, Object^) { board->Stop(); });
-		board->Begin();
-		Buzz(40);
-		ShowHint(true);
-		return;
-	}
-	if (_locked)
-	{
-		// The "send" let go: a tap sends; slid short of cancelling, back it goes.
-		if (!_cancelled && MicShift->X > -12)
-		{
-			EndRecording(true);
-		}
-		else if (!_cancelled)
-		{
-			MicShift->X = 0;
-			SlideShift->X = 0;
-			SlideText->Opacity = 1;
-		}
-		return;
-	}
-	if (!_cancelled && _recording)
-	{
-		EndRecording(true);
-	}
+	_mic->release();
 }
 
-void ChatInputPanel::EndRecording(bool send)
+// Let go before it began: the microphone shakes, a buzz (the hint is MicFlow's).
+void ChatInputPanel::Shake()
+{
+	auto shake = ref new Media::Animation::DoubleAnimationUsingKeyFrames();
+	const double keys[][2] = { { 0, 0 }, { 50, -6 }, { 100, 6 }, { 150, -4 }, { 200, 4 }, { 260, 0 } };
+	for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+	{
+		auto key = ref new Media::Animation::LinearDoubleKeyFrame();
+		key->KeyTime = Media::Animation::KeyTimeHelper::FromTimeSpan(Ms(static_cast<int>(keys[i][0])));
+		key->Value = keys[i][1];
+		shake->KeyFrames->Append(key);
+	}
+	auto board = ref new Media::Animation::Storyboard();
+	Media::Animation::Storyboard::SetTarget(shake, MicShift);
+	Media::Animation::Storyboard::SetTargetProperty(shake, L"X");
+	board->Children->Append(shake);
+	board->Completed += ref new EventHandler<Object^>([board](Object^, Object^) { board->Stop(); });
+	board->Begin();
+	Buzz(40);
+}
+
+void ChatInputPanel::StopRecorder(bool send)
 {
 	if (send)
 	{
 		Buzz(30);
 	}
-	ShowRecording(false);
 	WeakReference weak(this);
 	_recorder.Stop(send, [weak](const std::wstring &ogg)
 	{
@@ -436,47 +383,19 @@ void ChatInputPanel::EndRecording(bool send)
 
 void ChatInputPanel::CancelRecording()
 {
-	_pressed = false;
-	_lockingPress = false;
-	if (_delay != nullptr)
-	{
-		_delay->Stop();
-	}
-	if (_recorder.Active())
-	{
-		EndRecording(false);
-	}
-	ShowRecording(false);
-	ShowHint(false);
+	_mic->cancel();
 }
 
 // The box draws back to the left (its width, from the right edge, the
-// microphone's) over the hint, 1.5 s, and comes back the same way.
+// microphone's) over the hint, and comes back the same way; for how long is
+// MicFlow's (Hint).
 void ChatInputPanel::ShowHint(bool on)
 {
 	if (on == _hinting)
 	{
-		if (on)
-		{
-			_hintTimer->Stop();
-			_hintTimer->Start();  // tapped again: 1.5 s more
-		}
 		return;
 	}
 	_hinting = on;
-	if (_hintTimer == nullptr)
-	{
-		_hintTimer = ref new DispatcherTimer();
-		_hintTimer->Interval = Ms(1500);
-		WeakReference weak(this);
-		_hintTimer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-		{
-			if (ChatInputPanel^ self = weak.Resolve<ChatInputPanel>())
-			{
-				self->ShowHint(false);
-			}
-		});
-	}
 	const double full = Box->ActualWidth;
 	WeakReference weak(this);
 	if (on)
@@ -504,10 +423,8 @@ void ChatInputPanel::ShowHint(bool on)
 				self->HoldHint->Opacity = o;
 			}
 		});
-		_hintTimer->Start();
 		return;
 	}
-	_hintTimer->Stop();
 	Media::RectangleGeometry^ clip = Box->Clip;
 	auto cut = clip != nullptr ? dynamic_cast<Media::TranslateTransform^>(clip->Transform) : nullptr;
 	if (cut != nullptr)
@@ -634,8 +551,6 @@ void ChatInputPanel::ShowRecording(bool on)
 		return;
 	}
 	_timer->Stop();
-	_locked = false;
-	_lockingPress = false;
 	MicShift->X = 0;
 	MicImage->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	SendIcon->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
