@@ -3,8 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="using:Sup.Controls"
-    RequestedTheme="Dark"
-    Background="Black">
+    RequestedTheme="Dark">
 
     <!-- The call screen on the wizard's living background (M5 spec,
          docs/superpowers/specs/2026-11-17-m5-call-screen-design.md; the
@@ -115,14 +114,9 @@
     </Page.Resources>
 
     <Grid x:Name="Root">
-        <!-- The page the call came over (App::Seamless' picture): receded and
-             dimmed under the call, back as the call goes. -->
-        <Image x:Name="Backdrop" Stretch="None" HorizontalAlignment="Left" VerticalAlignment="Top"
-               RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-            <Image.RenderTransform>
-                <CompositeTransform x:Name="BackdropMove"/>
-            </Image.RenderTransform>
-        </Image>
+        <!-- Over the live page the call came over (a layer, Controls/Overlay),
+             which recedes under it (Overlay::Pages): dims it, light again as the
+             call goes. -->
         <Rectangle x:Name="Dim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
 
         <Grid x:Name="Call">

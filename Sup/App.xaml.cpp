@@ -278,12 +278,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	// whatever page is open, once (voip plan V2).
 	Services::AppHost::Current().Calls().SetShowScreen([]()
 	{
-		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-		if (frame != nullptr && dynamic_cast<Pages::CallScreenPage^>(frame->Content) == nullptr)
-		{
-			// Over the page on screen, which dims and recedes (CallScreenPage).
-			App::Seamless([frame]() { frame->Navigate(Pages::CallScreenPage::typeid); });
-		}
+		// A layer over the page on screen, which dims and recedes (CallScreenPage).
+		Pages::CallScreenPage::Show();
 	});
 
 	rootFrame = ref new Frame();

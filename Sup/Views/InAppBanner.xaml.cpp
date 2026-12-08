@@ -162,7 +162,7 @@ void InAppBanner::UpdateCall(bool navigated)
 {
 	auto frame = dynamic_cast<Frame^>(Window::Current->Content);
 	const bool wanted = frame != nullptr && AppHost::Current().Calls().Live()
-		&& dynamic_cast<Sup::Pages::CallScreenPage^>(frame->Content) == nullptr;
+		&& !Sup::Pages::CallScreenPage::Shown();
 	if (wanted == (g_call != nullptr))
 	{
 		return;
@@ -395,7 +395,7 @@ void InAppBanner::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 	}
 	if (g_call == this)
 	{
-		AppHost::Current().Calls().ShowScreen();  // the navigation takes this banner away (UpdateCall)
+		AppHost::Current().Calls().ShowScreen();  // the screen coming takes this banner away (UpdateCall)
 		return;
 	}
 	_tapped = true;

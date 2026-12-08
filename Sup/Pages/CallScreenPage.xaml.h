@@ -6,7 +6,12 @@
 // the taps back to it. It owns no call: an incoming one brings it up
 // (CallService's show hook, App), Place brings it up for an outgoing one, and
 // when the call has ended it shows "ended" for two seconds, plays end_call.wav
-// and goes back to the page it covered.
+// and goes back to the page it covered. A layer over the live page
+// (Controls/Overlay), not a page of the frame's: that page recedes and dims
+// under it (Overlay::Pages) and is not drawn while the noise covers it whole;
+// as the call goes it slides down and the page comes back up and light. As a
+// page it came over a picture of the one it left (App::Seamless), a little
+// smaller and higher than that page stood - the chat shrank under the call.
 //
 // Back: nothing while a call rings; while it runs the page under comes back
 // and the banner leads here again (InAppBanner); back at once once it ended.
@@ -16,7 +21,7 @@
 // BackUnder) and tells it the call's face on every Update.
 // "Reply with a message" is 2.16's picker: two canned texts sent before the
 // call is declined, or "type a message", which declines and opens the chat
-// (this page then leaves the back stack instead of going back).
+// (the frame going there takes the layer off).
 //
 // The background's palette: callview's tint - Sup's emerald, red, or the
 // peer's picture's (Data/callpalette over its pixels, decoded off the UI
@@ -61,16 +66,16 @@ namespace Sup
 			CallScreenPage();
 
 		internal:
+			// Over the page on screen, unless the call screen is up already.
+			static void Show();
+			static bool Shown();
+
 			// ScreenFlow's ports.
 			void Ring(bool on);
 			void ShowControls(bool show);
 			void EndLook(bool ended);
 			void Leave();
 			void BackUnder();
-
-		protected:
-			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
 		private:
 			void OnAnswer(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -99,7 +104,9 @@ namespace Sup
 			sup::data::SelfRoom SelfRoomNow();
 			void LoadPeer(const std::string &jid);
 			void Arrive();
-			void GoAway();  // the frame back (or to the main page)
+			void Attach();  // what OnNavigatedTo did: the call, the preview, the profile
+			void Gone();    // the layer taken off: what OnNavigatedFrom did
+			void GoAway();  // the layer off
 			void SetTile(Windows::UI::Xaml::Controls::Button^ tile, bool on);
 
 			int _callSub;

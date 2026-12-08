@@ -22,6 +22,7 @@
 #include "Services\CallAudio.h"
 #include "Services\UiScheduler.h"
 #include "Controls\Overlay.h"
+#include "Views\InAppBanner.xaml.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -349,11 +350,8 @@ CallScreenPage::CallScreenPage()
 		self->Arrive();
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
-			if (Sup::Controls::Overlay::Any())
-			{
-				return;  // a layer is up (Controls/Overlay): its Back
-			}
-			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
+			CallScreenPage^ page = weak.Resolve<CallScreenPage>();
+			if (page != nullptr && Sup::Controls::Overlay::Top() == page)
 			{
 				args->Handled = true;  // ScreenFlow decides (a ringing call keeps the page)
 				page->_flow->back();
@@ -372,9 +370,49 @@ CallScreenPage::CallScreenPage()
 	});
 }
 
-void CallScreenPage::OnNavigatedTo(NavigationEventArgs^ e)
+namespace
 {
-	(void) e;
+	WeakReference g_screen;  // the call screen up now
+}
+
+bool CallScreenPage::Shown()
+{
+	return g_screen.Resolve<CallScreenPage>() != nullptr;
+}
+
+void CallScreenPage::Show()
+{
+	if (Shown())
+	{
+		return;
+	}
+	auto page = ref new CallScreenPage();
+	g_screen = WeakReference(page);
+	// The page under recedes and dims before the first frame: under the noise
+	// as it was, seen again as the call goes (Leave).
+	if (FrameworkElement^ pages = Sup::Controls::Overlay::Pages())
+	{
+		auto recede = ref new CompositeTransform();
+		recede->ScaleX = kRecede;
+		recede->ScaleY = kRecede;
+		pages->RenderTransformOrigin = Point(0.5f, 0.5f);
+		pages->RenderTransform = recede;
+	}
+	page->Dim->Opacity = kDim;
+	page->Attach();
+	WeakReference weak(page);
+	Sup::Controls::Overlay::Push(page, [weak]()
+	{
+		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
+		{
+			self->Gone();
+		}
+	});
+	Views::InAppBanner::UpdateCall(true);
+}
+
+void CallScreenPage::Attach()
+{
 	WeakReference weak(this);
 	AppHost &host = AppHost::Current();
 	_callSub = host.Calls().Subscribe([weak]()
@@ -406,9 +444,17 @@ void CallScreenPage::OnNavigatedTo(NavigationEventArgs^ e)
 	Update();
 }
 
-void CallScreenPage::OnNavigatedFrom(NavigationEventArgs^ e)
+void CallScreenPage::Gone()
 {
-	(void) e;
+	if (g_screen.Resolve<CallScreenPage>() == this)
+	{
+		g_screen = WeakReference();
+	}
+	if (FrameworkElement^ pages = Sup::Controls::Overlay::Pages())
+	{
+		pages->RenderTransform = nullptr;  // the page under where it stands
+	}
+	Views::InAppBanner::UpdateCall(true);  // a call going on: the banner leads here again
 	AppHost &host = AppHost::Current();
 	host.Calls().Unsubscribe(_callSub);
 	host.Calls().Video().AttachPreview(nullptr);
@@ -483,11 +529,8 @@ void CallScreenPage::EndLook(bool ended)
 
 void CallScreenPage::BackUnder()
 {
-	if (Frame != nullptr && Frame->CanGoBack)
-	{
-		// 2.18: the call goes on, the page under comes back, a banner leads here again (InAppBanner).
-		Sup::App::GoBackQuietly();
-	}
+	// 2.18: the call goes on, the page under comes back, a banner leads here again (InAppBanner).
+	Sup::Controls::Overlay::Remove(this);
 }
 
 bool CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data::CallView &v)
@@ -859,10 +902,9 @@ void CallScreenPage::Ring(bool on)
 	}
 }
 
-// No new page to the eye (App::Seamless): the page the call came over lies
-// receded and dimmed under the noise (seen again as the call goes); the name
-// and the tiles come in as a readerboard (modern Metro §5).
-// Each time the page comes (it is not cached: back from the chat too).
+// A layer over the live page (Show receded and dimmed it), covered whole by
+// the noise from here on; the name and the tiles come in as a readerboard
+// (modern Metro §5). Each time the layer comes.
 void CallScreenPage::Arrive()
 {
 	if (_arrived)
@@ -870,21 +912,8 @@ void CallScreenPage::Arrive()
 		return;
 	}
 	_arrived = true;
-	Windows::UI::Xaml::Media::ImageSource^ under = App::TakeBackdrop();
-	if (under != nullptr)
-	{
-		// At its own size where that page stood: it began under the status bar,
-		// this page above it - stretched over this page (Fill) it came back
-		// taller and shifted up as the call went (the user's phone, 2026-11-18).
-		Backdrop->Source = under;
-		Backdrop->Stretch = Windows::UI::Xaml::Media::Stretch::Uniform;
-		Backdrop->Width = Root->ActualWidth;
-		Backdrop->Margin = Thickness(0, App::BackdropTop() - Root->TransformToVisual(nullptr)->TransformPoint(Point(0, 0)).Y, 0, 0);
-		BackdropMove->ScaleX = kRecede;
-		BackdropMove->ScaleY = kRecede;
-		Dim->Opacity = kDim;
-	}
 	Noise->ShowAll();
+	Sup::Controls::Overlay::Cover(true);
 	if (!Sup::Controls::Motion::Enabled())
 	{
 		return;
@@ -902,25 +931,13 @@ void CallScreenPage::Arrive()
 
 void CallScreenPage::Leave()
 {
-	if (Frame == nullptr)
+	if (Sup::Controls::Overlay::Top() != this)
 	{
-		return;
-	}
-	if (Frame->Content != this)
-	{
-		// Left for the chat: this page goes from the back stack instead.
-		for (unsigned i = Frame->BackStack->Size; i-- > 0;)
-		{
-			if (Frame->BackStack->GetAt(i)->SourcePageType.Name == CallScreenPage::typeid->FullName)
-			{
-				Frame->BackStack->RemoveAt(i);
-			}
-		}
-		return;
+		return;  // off already: the frame went elsewhere (a chat from the picker)
 	}
 	// The call slides down out of the screen and the page under comes back up
-	// and light, then the frame goes back to it - to the eye no step. Once:
-	// ScreenFlow's Leaving is entered once.
+	// and light, then the layer goes. Once: ScreenFlow's Leaving is entered once.
+	Sup::Controls::Overlay::Cover(false);
 	{
 		double h = Root->ActualHeight;
 		if (h <= 0)
@@ -929,8 +946,14 @@ void CallScreenPage::Leave()
 		}
 		auto board = ref new Storyboard();
 		Ease(board, CallMove, L"Y", 0, h, 400, EasingMode::EaseIn, 4);
-		Ease(board, BackdropMove, L"ScaleX", BackdropMove->ScaleX, 1, 400, EasingMode::EaseInOut, 4);
-		Ease(board, BackdropMove, L"ScaleY", BackdropMove->ScaleY, 1, 400, EasingMode::EaseInOut, 4);
+		if (FrameworkElement^ pages = Sup::Controls::Overlay::Pages())
+		{
+			if (auto recede = dynamic_cast<CompositeTransform^>(pages->RenderTransform))
+			{
+				Ease(board, recede, L"ScaleX", recede->ScaleX, 1, 400, EasingMode::EaseInOut, 4);
+				Ease(board, recede, L"ScaleY", recede->ScaleY, 1, 400, EasingMode::EaseInOut, 4);
+			}
+		}
 		Ease(board, Dim, L"Opacity", Dim->Opacity, 0, 400, EasingMode::EaseInOut, 4);
 		WeakReference weak(this);
 		board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
@@ -946,18 +969,7 @@ void CallScreenPage::Leave()
 
 void CallScreenPage::GoAway()
 {
-	if (Frame == nullptr || Frame->Content != this)
-	{
-		return;
-	}
-	if (Frame->CanGoBack)
-	{
-		App::GoBackQuietly();
-	}
-	else
-	{
-		Frame->Navigate(MainPage::typeid);
-	}
+	Sup::Controls::Overlay::Remove(this);
 }
 
 void CallScreenPage::OnAnswer(Object^ sender, RoutedEventArgs^ e)
@@ -1016,7 +1028,10 @@ void CallScreenPage::OnTextReply(Object^ sender, RoutedEventArgs^ e)
 		{
 			const std::string jid = calls.PeerJid();
 			calls.Decline();
-			self->Frame->Navigate(ChatPage::typeid, Utf16(jid));
+			if (auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content))
+			{
+				frame->Navigate(ChatPage::typeid, Utf16(jid));  // the layer goes as the frame does (Overlay)
+			}
 		}
 	});
 	_picker->ShowAt(this);

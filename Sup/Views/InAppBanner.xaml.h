@@ -49,12 +49,11 @@ namespace Sup
 			// its timers and storyboards stop there, and a banner kept across it
 			// once stayed on screen for good (seen on the emulator, not repeated).
 			static void Dismiss();
-
-		private:
-			// A call runs and its screen is not the page shown (left by Back, 2.18):
-			// a banner that stays - no timeout, no swipe - and a tap brings the
-			// call screen back. Shown by a navigation only (a call just begun has
-			// its screen coming); taken away by one or by the call's end.
+			// A call runs and its screen is not up (left by Back, 2.18): a banner
+			// that stays - no timeout, no swipe - and a tap brings the call screen
+			// back. Shown by a navigation or the screen's layer going (a call just
+			// begun has its screen coming); taken away by one, the screen coming,
+			// or the call's end.
 			static void UpdateCall(bool navigated);
 
 		private:

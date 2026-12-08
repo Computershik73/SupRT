@@ -51,7 +51,7 @@ namespace Sup
 
 			// AppHost::Start: follows the core's CallState from now on.
 			void Start();
-			// Brings the call screen up (App: navigates to CallScreenPage unless it is shown).
+			// Brings the call screen up (App: CallScreenPage's layer, unless it is up).
 			void SetShowScreen(std::function<void()> show) { _showScreen = show; }
 			// The call screen again, left by Back while the call runs (the banner's tap).
 			void ShowScreen() { if (_showScreen) { _showScreen(); } }
