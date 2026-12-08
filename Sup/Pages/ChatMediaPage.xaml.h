@@ -11,7 +11,10 @@
 // goes (before, for fear of that band, the actions were rings drawn on the
 // picture - not the bar every other page has). The chrome is
 // shown and hidden by a tap and gone by itself 3 s after it last showed,
-// unless a video's play or a download is what it offers. A video is its
+// unless a video's play or a download is what it offers. When - arriving,
+// landing under a flight, the chrome's 3 s, leaving once - is Data/viewerflow's
+// state machine (ViewerFlow, host-tested in tst_viewerflow); it was flags and
+// a timer stopped and started from seven places. A video is its
 // preview and a play button: the phone's app plays it, Sup has no player.
 // What is not on the phone yet gets a download button and its progress.
 //
@@ -71,6 +74,7 @@
 #include <vector>
 
 #include "Pages\ChatMediaPage.g.h"
+#include "Data\viewerflow.h"
 #include "ViewModels\MediaModel.h"
 
 namespace Sup
@@ -104,20 +108,24 @@ namespace Sup
 			// otherwise.
 			static bool KeepsBar(Windows::UI::Xaml::Controls::Page^ page);
 
+			// ViewerFlow's ports.
+			void ShowChrome(bool shown);
+			void Landed();     // the page shown has its picture: the flight fades out over it
+			void GoAway();     // the page goes: by a flight home, or the frame's way
+
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
 
 		private:
-			void Landed();     // the page shown has its picture: the flight fades out over it
 			void Sync();
 			void Select();
 			void Load(size_t at, int level);
 			std::function<void(Windows::UI::Xaml::Media::ImageSource^)> Shower(int64_t id, int level);
 			void Listen(ViewModels::MediaItem^ item);
 			void ShowInfo();               // the chrome's texts and buttons for the page shown
-			void ShowChrome(bool shown);
-			void Linger();                 // the chrome's 3 s again
+			void Linger();                 // the chrome's 3 s again (ViewerFlow's Keep)
+			bool Leaving() const { return _viewer && _viewer->leaving(); }
 			ViewModels::MediaItem^ Current();
 			void Hook(MediaSlot &slot);    // the drag and the pinch that close
 			MediaSlot *SlotOf(Platform::Object^ image);
@@ -146,12 +154,11 @@ namespace Sup
 			int _modelSubscription;
 			int _thumbSubscription;
 			Windows::Foundation::EventRegistrationToken _backToken;
-			Windows::UI::Xaml::DispatcherTimer^ _timer;  // the chrome's 3 s
-			bool _chrome;    // shown (or on its way in)
-			bool _leaving;   // on the way back: once
+			std::shared_ptr<sup::data::ViewerPorts> _viewerPorts;
+			std::shared_ptr<sup::data::ViewerFlow> _viewer;  // after its ports: gone before them
+			bool _chrome;    // shown (or on its way in): how it looks; when is ViewerFlow's
 			int64_t _fromId; // the picture the thumbnail was
 			bool _morphed;   // came by a flight: goes back by one (quietly)
-			bool _landing;   // the flight waits over this page for its picture
 			Platform::WeakReference _source;  // the thumbnail, on the page under
 			// Statuses: the slots of the person shown, and the fill of the shown one.
 			bool _story;

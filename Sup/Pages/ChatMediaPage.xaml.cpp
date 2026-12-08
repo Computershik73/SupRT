@@ -11,6 +11,7 @@
 #include "Data\utf.h"
 #include "Data\viewerclose.h"
 #include "Services\AppHost.h"
+#include "Services\UiScheduler.h"
 #include "Services\Forwarding.h"
 #include "Services\MediaActions.h"
 #include "Controls\BarRoom.h"
@@ -41,7 +42,6 @@ using namespace Windows::UI::Xaml::Navigation;
 
 namespace
 {
-	const double kChromeSeconds = 3;  // spec §6.5: the chrome goes by itself
 	// The flight as Windows 10's ConnectedAnimation (research 2026-12-08 §14.4):
 	// out 300 ms on (0.8, 0)(0.2, 1), back 200 ms on (0.1, 0.9)(0.2, 1).
 	const double kGrow = 0.3;
@@ -415,29 +415,32 @@ namespace
 	}
 }
 
+namespace
+{
+	// ViewerFlow's ports: the page's, through a weak reference (the page owns the machine).
+	struct ViewerPortsImpl : sup::data::ViewerPorts
+	{
+		WeakReference page;
+		explicit ViewerPortsImpl(ChatMediaPage^ p) : page(p) {}
+		virtual void chrome(bool shown) override { if (ChatMediaPage^ p = page.Resolve<ChatMediaPage>()) p->ShowChrome(shown); }
+		virtual void landed() override { if (ChatMediaPage^ p = page.Resolve<ChatMediaPage>()) p->Landed(); }
+		virtual void leave() override { if (ChatMediaPage^ p = page.Resolve<ChatMediaPage>()) p->GoAway(); }
+	};
+}
+
 ChatMediaPage::ChatMediaPage()
-	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true), _leaving(false),
-	_fromId(0), _morphed(false), _landing(false), _story(false)
+	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true),
+	_fromId(0), _morphed(false), _story(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // one viewer at a time, made anew
-	_timer = ref new DispatcherTimer();
-	_timer->Interval = Sup::Controls::Motion::Seconds(kChromeSeconds);
 	WeakReference weak(this);
-	_timer->Tick += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
-		{
-			self->_timer->Stop();
-			self->ShowChrome(false);
-		}
-	});
-	// The bar's menu is open: the chrome stays under it.
+	// The bar's menu is open: the chrome stays under it (Linger reads IsOpen).
 	Bar->Opened += ref new EventHandler<Object^>([weak](Object^, Object^)
 	{
 		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
 		{
-			self->_timer->Stop();
+			self->Linger();
 		}
 	});
 	Bar->Closed += ref new EventHandler<Object^>([weak](Object^, Object^)
@@ -452,9 +455,9 @@ ChatMediaPage::ChatMediaPage()
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-		if (self != nullptr && !self->_landing)
+		if (self != nullptr && self->_viewer)
 		{
-			self->Bar->Visibility = Shown(self->_chrome && !self->_leaving);
+			self->_viewer->arrived();  // a flight's landing shows it itself
 		}
 	});
 }
@@ -562,11 +565,12 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 		_jid = sup::data::utf8(p.c_str(), static_cast<unsigned>(bar));
 		_currentId = _wtoi64(p.c_str() + bar + 1);
 	}
+	bool landing = false;
 	if (e->NavigationMode == NavigationMode::New && g_flight.host != nullptr && g_flight.board == nullptr)
 	{
 		// The flight landed: it waits over this page for its picture (Landed).
 		_morphed = true;
-		_landing = true;
+		landing = true;
 		_fromId = _currentId;
 		_source = g_flight.source;
 		_from = InWindow(g_flight.flier);
@@ -585,6 +589,11 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	}
 	g_resume.armed = false;
 	g_resume.source = WeakReference();
+	_viewerPorts = std::make_shared<ViewerPortsImpl>(this);
+	_viewer = std::make_shared<sup::data::ViewerFlow>(*_viewerPorts, landing);
+	_viewer->setScheduler(UiScheduler());
+	_viewer->setTrace([](const std::string &line) { OutputDebugStringA(("hsm viewer: " + line + "\n").c_str()); });
+	_viewer->start();
 	_story = _jid == "status@broadcast";
 	SetStatusBar(false);
 	AppHost &app = AppHost::Current();
@@ -636,16 +645,12 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 		}
 	});
 	_model->Open(_jid, true);
-	if (!_landing)
-	{
-		Linger();
-	}
 }
 
 void ChatMediaPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
-	if (e->NavigationMode == NavigationMode::New && !_leaving)
+	if (e->NavigationMode == NavigationMode::New && !Leaving())
 	{
 		// On to another page (forward's picker): Back from there makes the page anew.
 		g_resume.armed = true;
@@ -656,13 +661,11 @@ void ChatMediaPage::OnNavigatedFrom(NavigationEventArgs^ e)
 		g_resume.source = _source;
 		g_resume.from = _from;
 	}
-	if (_landing)
+	if (_viewer && _viewer->landing())
 	{
-		_landing = false;
 		CloseFlight();  // gone before its picture came: nothing to fade over
 	}
 	HardwareButtons::BackPressed -= _backToken;
-	_timer->Stop();
 	StopFill();
 	Listen(nullptr);
 	AppHost::Current().Client().UnsubscribeThumb(_thumbSubscription);
@@ -811,7 +814,7 @@ void ChatMediaPage::ShowSegments()
 	Segments->ColumnDefinitions->Clear();
 	_run.clear();
 	const int at = Flip->SelectedIndex;
-	if (at < 0 || at >= static_cast<int>(_slots.size()) || !_model || _leaving)
+	if (at < 0 || at >= static_cast<int>(_slots.size()) || !_model || Leaving())
 	{
 		Segments->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		return;
@@ -943,9 +946,9 @@ std::function<void(ImageSource^)> ChatMediaPage::Shower(int64_t id, int level)
 			{
 				slot.image->Source = image;
 				slot.shown = level;
-				if (self->_landing && id == self->_currentId)
+				if (id == self->_currentId && self->_viewer)
 				{
-					self->Landed();  // the flier waited for this picture
+					self->_viewer->pictured();  // landing: the flier waited for this picture
 				}
 			}
 		}
@@ -1074,7 +1077,7 @@ void ChatMediaPage::ShowInfo()
 // Shown or hidden over 250 ms; shown, it goes again after 3 s (Linger).
 void ChatMediaPage::ShowChrome(bool shown)
 {
-	Bar->Visibility = Shown(shown && !_leaving);  // the phone's own way in and out
+	Bar->Visibility = Shown(shown && !Leaving());  // the phone's own way in and out
 	if (_chrome == shown && Overlay->Opacity == (shown ? 1 : 0))
 	{
 		return;
@@ -1094,26 +1097,18 @@ void ChatMediaPage::ShowChrome(bool shown)
 		safe_cast<Storyboard^>(sender)->Stop();
 	});
 	board->Begin();
-	if (shown)
-	{
-		Linger();
-	}
-	else
-	{
-		_timer->Stop();
-	}
 }
 
 // The chrome stays 3 s more - but for as long as a video's play or a
-// download's button and progress are what the page shows.
+// download's button and progress are what the page shows, or the bar's menu
+// is open.
 void ChatMediaPage::Linger()
 {
-	_timer->Stop();
-	const bool needed = Action->Visibility == Windows::UI::Xaml::Visibility::Visible ||
-		Transfer->Visibility == Windows::UI::Xaml::Visibility::Visible;
-	if (_chrome && !needed && !_landing && !_leaving)
+	const bool held = Action->Visibility == Windows::UI::Xaml::Visibility::Visible ||
+		Transfer->Visibility == Windows::UI::Xaml::Visibility::Visible || Bar->IsOpen;
+	if (_viewer)
 	{
-		_timer->Start();
+		_viewer->keep(held);
 	}
 }
 
@@ -1128,9 +1123,9 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_landing || _leaving)
+	if (!_viewer || !_viewer->shown())
 	{
-		return;
+		return;  // landing or leaving
 	}
 	if (_story)
 	{
@@ -1147,7 +1142,7 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 			return;
 		}
 	}
-	ShowChrome(!_chrome);
+	_viewer->tap();
 }
 
 void ChatMediaPage::OnFlipSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
@@ -1232,7 +1227,7 @@ void ChatMediaPage::OnDeleteClick(Object^ sender, RoutedEventArgs^ e)
 	(void) e;
 	if (MediaItem^ item = Current())
 	{
-		_timer->Stop();  // the question is up
+		_viewer->keep(true);  // the question is up: until the list changes (ShowInfo)
 		MediaActions::ConfirmDelete(item->Row());
 	}
 }
@@ -1268,7 +1263,7 @@ MediaSlot *ChatMediaPage::SlotOf(Object^ image)
 void ChatMediaPage::OnDragDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
 {
 	MediaSlot *slot = SlotOf(sender);
-	if (slot == nullptr || slot->scroll->ZoomFactor > 1.01f || _leaving)
+	if (slot == nullptr || slot->scroll->ZoomFactor > 1.01f || Leaving())
 	{
 		return;
 	}
@@ -1278,16 +1273,13 @@ void ChatMediaPage::OnDragDelta(Object^ sender, ManipulationDeltaRoutedEventArgs
 	move->TranslateY = dy;
 	move->ScaleX = sup::data::viewerDragScale(dy, height);
 	move->ScaleY = sup::data::viewerDragScale(dy, height);
-	if (_chrome)
-	{
-		ShowChrome(false);
-	}
+	_viewer->drag();
 }
 
 void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedEventArgs^ e)
 {
 	MediaSlot *slot = SlotOf(sender);
-	if (slot == nullptr || slot->scroll->ZoomFactor > 1.01f || _leaving)
+	if (slot == nullptr || slot->scroll->ZoomFactor > 1.01f || Leaving())
 	{
 		return;
 	}
@@ -1316,7 +1308,7 @@ void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedE
 void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
 {
 	auto scroll = safe_cast<ScrollViewer^>(sender);
-	if (e->IsIntermediate || _leaving)
+	if (e->IsIntermediate || Leaving())
 	{
 		return;
 	}
@@ -1361,9 +1353,7 @@ double ChatMediaPage::AspectOf(int64_t id)
 // end here: the page's picture is not in the flight's place before it lands).
 void ChatMediaPage::Landed()
 {
-	_landing = false;
-	Flip->Opacity = 1;
-	ShowChrome(true);
+	Flip->Opacity = 1;  // the chrome: ViewerFlow's Bars, next
 	if (g_flight.host == nullptr)
 	{
 		return;
@@ -1381,21 +1371,22 @@ void ChatMediaPage::Landed()
 // and on screen (FlyHome) - or fades out with the black.
 void ChatMediaPage::Leave()
 {
-	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
-	if (_leaving || frame == nullptr || !frame->CanGoBack)
+	if (Frame != nullptr && Frame->CanGoBack)
 	{
-		return;
+		_viewer->leave();  // once: ViewerFlow's Leaving
 	}
-	_leaving = true;
+}
+
+void ChatMediaPage::GoAway()
+{
+	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
 	SetStatusBar(true);  // as it starts going: the page under has it
-	_timer->Stop();
 	StopFill();
 	if (!_morphed)
 	{
 		frame->GoBack();
 		return;
 	}
-	_landing = false;
 	CloseFlight();  // Back over the crossfade: the page's picture is whole under it
 	if (!OpenFlight())
 	{
