@@ -764,8 +764,12 @@ void ChatInfoPage::ShowBar()
 	const bool group = _model->IsGroup();
 	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
 	AddMember->Visibility = Shown(member);
-	Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
-	Sup::Controls::BarRoom::Refit(this);  // the bar's room now: the list ends over it, not under
+	// Not over the viewer's picture flying home: the flight shows it as it ends.
+	if (!ChatMediaPage::KeepsBar(this))
+	{
+		Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Sup::Controls::BarRoom::Refit(this);  // the bar's room now: the list ends over it, not under
+	}
 	if (Bar->PrimaryCommands->Size > 0 && _barMember == member)
 	{
 		return;

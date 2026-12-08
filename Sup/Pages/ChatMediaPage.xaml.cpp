@@ -185,6 +185,7 @@ namespace
 		CompositeTransform^ move;
 		WeakReference source;  // the thumbnail, hidden while the picture is out of it
 		Storyboard^ board;     // the flight or the fade under way
+		WeakReference barPage; // the page under whose app bar is hidden while it flies
 		unsigned run;          // which board is the flight's: a new one or a stop moves it on
 		bool hooked;           // the frame's Navigating is watched
 	};
@@ -211,6 +212,31 @@ namespace
 				e->Cancel = true;
 			}
 		});
+	}
+
+	// The page under's app bar is the phone's, over everything: it stood over
+	// the black (the info page's). Hidden, not replaced (a replaced
+	// Page.BottomAppBar hides for good on WP8.1), and BarRoom keeps the page's
+	// room as it was, so nothing moves.
+	void HideBar(Page^ page)
+	{
+		auto bar = page != nullptr ? dynamic_cast<CommandBar^>(page->BottomAppBar) : nullptr;
+		if (bar != nullptr && bar->Visibility == Windows::UI::Xaml::Visibility::Visible)
+		{
+			bar->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			g_flight.barPage = WeakReference(page);
+		}
+	}
+
+	void ShowBar()
+	{
+		auto page = g_flight.barPage.Resolve<Page>();
+		g_flight.barPage = WeakReference();
+		if (auto bar = page != nullptr ? dynamic_cast<CommandBar^>(page->BottomAppBar) : nullptr)
+		{
+			bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
+			Sup::Controls::BarRoom::Refit(page);  // kept room: no change; a bar new to the page: its room now
+		}
 	}
 
 	bool OpenFlight()
@@ -255,6 +281,7 @@ namespace
 			source->Opacity = 1;
 		}
 		g_flight.source = WeakReference();
+		ShowBar();
 		if (g_flight.host != nullptr)
 		{
 			if (Panel^ panel = Sup::Controls::Overlay::Host())
@@ -445,6 +472,16 @@ void ChatMediaPage::Morph(FrameworkElement^ from)
 	g_from.source = WeakReference(from);
 }
 
+bool ChatMediaPage::KeepsBar(Page^ page)
+{
+	if (g_flight.host == nullptr)
+	{
+		return false;
+	}
+	g_flight.barPage = WeakReference(page);
+	return true;
+}
+
 void ChatMediaPage::Show(String^ jid, int64_t msgId)
 {
 	Windows::UI::Xaml::Controls::Frame^ frame = TheFrame();
@@ -467,6 +504,7 @@ void ChatMediaPage::Show(String^ jid, int64_t msgId)
 	// its bar, so its room is the window less the navigation bar's.
 	HoldBack(frame);
 	SetStatusBar(false);
+	HideBar(dynamic_cast<Page^>(frame->Content));
 	const Rect window = Window::Current->Bounds;
 	const Rect fit = FitIn(window.Width, window.Height - Sup::Controls::BarRoom::Nav(),
 		AspectOfSource(g_from.preview, g_from.rect));
@@ -503,6 +541,7 @@ void ChatMediaPage::Show(String^ jid, int64_t msgId)
 		{
 			source->Opacity = 1;
 		}
+		ShowBar();  // the page goes in this same tick: its bar is back for its return
 		Windows::UI::Xaml::Controls::Frame^ frame = TheFrame();
 		if (frame == nullptr || !frame->Navigate(ChatMediaPage::typeid, parameter, ref new Sup::Controls::QuietTransitionInfo()))
 		{
@@ -1405,6 +1444,7 @@ void ChatMediaPage::Leave()
 		g_flight.flier->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 	}
 	frame->GoBack();  // this page's entry has QuietTransitionInfo: no storyboards
+	HideBar(dynamic_cast<Page^>(frame->Content));  // after BarRoom took its room with the bar
 	// Once the page back is laid out: where its thumbnail stands now.
 	auto token = std::make_shared<Windows::Foundation::EventRegistrationToken>();
 	Grid^ host = g_flight.host;

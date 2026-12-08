@@ -99,6 +99,10 @@ namespace Sup
 			static void Morph(Windows::UI::Xaml::FrameworkElement^ from);
 			// The viewer at "jid"'s msgId.
 			static void Show(Platform::String^ jid, int64_t msgId);
+			// A picture is flying over the page under: its app bar stays hidden
+			// and is shown when the flight ends (true) - the page shows it itself
+			// otherwise.
+			static bool KeepsBar(Windows::UI::Xaml::Controls::Page^ page);
 
 		protected:
 			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
