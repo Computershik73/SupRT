@@ -1501,10 +1501,8 @@ void ChatPage::SetAttach(bool on, bool slide)
 					}
 					else if (kind == PickerContinuation::Location)
 					{
-						// The page moves itself in over a picture of the chat (Pages/LocationPage.xaml.h).
-						Windows::UI::Xaml::Controls::Frame^ frame = self->Frame;
-						String^ jid = self->_jid;
-						Sup::App::Seamless([frame, jid]() { frame->Navigate(LocationPage::typeid, jid); });
+						// A layer that moves itself in over the chat (Pages/LocationPage.xaml.h).
+						LocationPage::Open(self->_jid);
 					}
 					else
 					{

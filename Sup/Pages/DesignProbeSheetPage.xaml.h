@@ -2,9 +2,9 @@
 // DesignProbeSheetPage.xaml.h
 // D2 of the modern Metro probes (Pages/DesignProbePage.xaml.h; spec §6.7,
 // §8): the location page's entrance and sheet, a page of its own because the
-// entrance is only true in a real navigation. The parameter is k (a string).
-//   In:  through App::Seamless (no frame transition, the page it came from a
-//        picture under this one): the map slides up 200 DIP in 350 ms, its
+// entrance is only true over a real page. k: the sheet's pace (Open).
+//   In:  a layer over the live probes' page (Controls/Overlay, as
+//        LocationPage now): the map slides up 200 DIP in 350 ms, its
 //        opacity switched on at the start (the spec's slide, §5); the sheet
 //        comes up from under the bottom edge in 350·k ms (k = 1.4, the
 //        author's pick), so it arrives after the map. Begun on the second
@@ -24,7 +24,7 @@
 //        largest gap between deltas and between frames over all its drags
 //        (a stumble is rare: its numbers must outlive the next drag), to
 //        tell input from drawing.
-//   Back: both down at once in 250 ms, speeding up, then App::GoBackQuietly.
+//   Back: both down at once in 250 ms, speeding up, then the layer goes.
 // A finished storyboard is stopped first and its values then written as
 // local ones (written before Stop they were lost on the phone), so the next
 // drag starts where the eye sees the sheet.
@@ -45,11 +45,11 @@ namespace Sup
 		public:
 			DesignProbeSheetPage();
 
-		protected:
-			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
+		internal:
+			static void Open(double k);
 
 		private:
+			void Gone();
 			void OnSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void OnFrame();
 			void ComeIn();

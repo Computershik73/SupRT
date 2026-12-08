@@ -103,34 +103,31 @@ DesignProbeSheetPage::DesignProbeSheetPage()
 	});
 }
 
-void DesignProbeSheetPage::OnNavigatedTo(NavigationEventArgs^ e)
+void DesignProbeSheetPage::Open(double k)
 {
-	Page::OnNavigatedTo(e);
-	if (auto k = dynamic_cast<String^>(e->Parameter))
+	auto page = ref new DesignProbeSheetPage();
+	page->_k = k;
+	WeakReference weak(page);
+	page->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
-		_k = _wtof(k->Data());
-	}
-	Backdrop->Source = Sup::App::TakeBackdrop();  // the probes' page as it was: the map comes in over it
-	Backdrop->Margin = Thickness(0, Sup::App::BackdropTop() - Margin.Top, 0, 0);  // Margin: Controls/BarRoom's
-	WeakReference weak(this);
-	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
-	{
-		if (Sup::Controls::Overlay::Any())
-		{
-			return;  // a layer is up (Controls/Overlay): its Back
-		}
 		DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>();
-		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+		if (self != nullptr && Sup::Controls::Overlay::Top() == self)
 		{
 			args->Handled = true;
 			self->Leave();
 		}
 	});
+	Sup::Controls::Overlay::Push(page, [weak]()
+	{
+		if (DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>())
+		{
+			self->Gone();
+		}
+	});
 }
 
-void DesignProbeSheetPage::OnNavigatedFrom(NavigationEventArgs^ e)
+void DesignProbeSheetPage::Gone()
 {
-	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
 	CompositionTarget::Rendering -= _renderToken;
 	if (_board != nullptr)
@@ -343,9 +340,13 @@ void DesignProbeSheetPage::Leave()
 	Motion::AddSlideAway(_board, Sheet, ref new String(kMoveY), SheetMove()->Y, Sheet->Height, 0, kLeave);
 	Motion::AddSlideAway(_board, MapLayer, ref new String(kMoveY), MapMove()->Y, MapMove()->Y + kMapRise, 0, kLeave);
 	Motion::AddFade(_board, MapLayer, 1, 0, kLeave - 0.01, 0.01);
-	_board->Completed += ref new EventHandler<Object^>([](Object^, Object^)
+	WeakReference weak(this);
+	_board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 	{
-		Sup::App::GoBackQuietly();  // the page under the picture: no step to the eye
+		if (DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>())
+		{
+			Sup::Controls::Overlay::Remove(self);  // the live page under it
+		}
 	});
 	_board->Begin();
 }

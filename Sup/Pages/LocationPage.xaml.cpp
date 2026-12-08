@@ -128,22 +128,15 @@ LocationPage::LocationPage()
 	});
 }
 
-void LocationPage::OnNavigatedTo(NavigationEventArgs^ e)
+void LocationPage::Open(String^ jid)
 {
-	Page::OnNavigatedTo(e);
-	String^ jid = dynamic_cast<String^>(e->Parameter);
-	_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
-	Backdrop->Source = Sup::App::TakeBackdrop();  // the chat as it was: the map comes in over it
-	Backdrop->Margin = Thickness(0, Sup::App::BackdropTop() - Margin.Top, 0, 0);  // Margin: Controls/BarRoom's
-	WeakReference weak(this);
-	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
+	auto page = ref new LocationPage();
+	page->_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
+	WeakReference weak(page);
+	page->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
-		if (Sup::Controls::Overlay::Any())
-		{
-			return;  // a layer is up (Controls/Overlay): its Back
-		}
 		LocationPage^ self = weak.Resolve<LocationPage>();
-		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
+		if (self != nullptr && Sup::Controls::Overlay::Top() == self)
 		{
 			args->Handled = true;
 			if (self->_searching)
@@ -156,13 +149,19 @@ void LocationPage::OnNavigatedTo(NavigationEventArgs^ e)
 			}
 		}
 	});
-	Show();
-	Locate();
+	page->Show();
+	page->Locate();
+	Sup::Controls::Overlay::Push(page, [weak]()
+	{
+		if (LocationPage^ self = weak.Resolve<LocationPage>())
+		{
+			self->Gone();
+		}
+	});
 }
 
-void LocationPage::OnNavigatedFrom(NavigationEventArgs^ e)
+void LocationPage::Gone()
 {
-	Page::OnNavigatedFrom(e);
 	HardwareButtons::BackPressed -= _backToken;
 	CompositionTarget::Rendering -= _renderToken;
 	if (_board != nullptr)
@@ -774,6 +773,7 @@ void LocationPage::ComeIn()
 		self->Lower->Opacity = 1;
 		self->Put(rest);
 		self->_board = nullptr;
+		Sup::Controls::Overlay::Cover(true);  // the map and the sheet over the whole chat
 	});
 	Motion::Begin(_board);
 }
@@ -845,15 +845,20 @@ void LocationPage::Leave()
 		return;
 	}
 	_leaving = true;
+	Sup::Controls::Overlay::Cover(false);
 	Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard down, if up
 	Halt();
 	_board = ref new Storyboard();
 	Motion::AddSlideAway(_board, Lower, ref new String(kMoveY), SheetMove()->Y, SheetMove()->Y + Lower->ActualHeight, 0, kLeave);
 	Motion::AddSlideAway(_board, MapGroup, ref new String(kMoveY), MapMove()->Y, MapMove()->Y + kMapRise, 0, kLeave);
 	Motion::AddFade(_board, MapGroup, 1, 0, kLeave - 0.01, 0.01);
-	_board->Completed += ref new EventHandler<Object^>([](Object^, Object^)
+	WeakReference weak(this);
+	_board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 	{
-		Sup::App::GoBackQuietly();  // the chat under the picture: no step to the eye
+		if (LocationPage^ self = weak.Resolve<LocationPage>())
+		{
+			Sup::Controls::Overlay::Remove(self);  // the live chat under it
+		}
 	});
 	Motion::Begin(_board);
 }

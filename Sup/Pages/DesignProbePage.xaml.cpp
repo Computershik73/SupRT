@@ -445,9 +445,7 @@ void DesignProbePage::OnD2Open(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	Windows::UI::Xaml::Controls::Frame^ frame = Frame;
-	String^ k = kD2Ks[_d2K].ToString();  // Pages/DesignProbeSheetPage.xaml.h
-	Sup::App::Seamless([frame, k]() { frame->Navigate(DesignProbeSheetPage::typeid, k); });
+	DesignProbeSheetPage::Open(kD2Ks[_d2K]);  // Pages/DesignProbeSheetPage.xaml.h
 }
 
 void DesignProbePage::OnFlip(ListViewBase^ sender, ContainerContentChangingEventArgs^ args)

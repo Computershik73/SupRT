@@ -4,14 +4,12 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- The place to send, picked on a map (Pages/LocationPage.xaml.h): the map
-         over the whole page, the sheet over its lower part. No Page.Transitions:
-         it comes in through App::Seamless and moves itself over a picture of
-         the chat. Only the tiles are BitmapCache (D2: a cached layer moved from
+         over the whole page, the sheet over its lower part. A layer over the
+         live chat (Controls/Overlay): it moves itself in and out. Only the tiles are BitmapCache (D2: a cached layer moved from
          the UI thread is only recomposed); the pin is outside the cache, or its
          lift would be a dependent animation, skipped by the phone. -->
 
     <Grid x:Name="Root" SizeChanged="OnSized">
-        <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
 
         <!-- Taller than the page by half the sheet's travel, upwards (OnSized): it moves down as the sheet does. -->
         <Grid x:Name="MapGroup" Background="#FFDDDDDD" Opacity="0"

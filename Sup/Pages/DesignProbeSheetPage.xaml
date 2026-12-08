@@ -5,8 +5,7 @@
 
     <!-- D2 of the modern Metro probes (Pages/DesignProbePage.xaml.h): the
          location page's map and sheet (spec §6.7) with grey lines for a map.
-         No Page.Transitions: it comes in through App::Seamless and moves
-         itself, the page it came from kept as a picture under it. The map is
+         A layer over the live probes' page (Controls/Overlay): it moves itself. The map is
          BitmapCache: moved from the UI thread a cached layer is only
          recomposed, not drawn again. Not the sheet: an animation inside a
          cached element is a dependent one, and the phone skipped its
@@ -14,7 +13,6 @@
          skipped", the press's PlaneProjection; 2026-11-13). -->
 
     <Grid x:Name="Root" SizeChanged="OnSized">
-        <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
 
         <Grid x:Name="MapLayer" Background="#FFE6E2DA" Opacity="0" CacheMode="BitmapCache">
             <Grid.RenderTransform>

@@ -22,10 +22,13 @@
 // every move (the provider to come may allow one question a second).
 //
 // The sheet, as the probe D2 (Pages/DesignProbeSheetPage) settled it: the
-// page comes in through App::Seamless - the map slides up 200 DIP in 350 ms,
-// the sheet up from under the bottom edge in 490 ms (k = 1.4), begun on the
-// second frame after Loaded (begun at the first layout its first frames went
-// undrawn) - and Back takes both down in 250 ms, then App::GoBackQuietly. The
+// page is a layer over the live chat (Controls/Overlay; as a page of the
+// frame's it came over a picture of the chat, a little smaller and higher
+// than the chat stood) - the map slides up 200 DIP in 350 ms, the sheet up
+// from under the bottom edge in 490 ms (k = 1.4), begun on the second frame
+// after Loaded (begun at the first layout its first frames went undrawn), the
+// chat not drawn once they are in - and Back takes both down in 250 ms, then
+// the layer goes. The
 // sheet is 65 % of the height; it rests with its top at 65 % (the map's room
 // is the upper 65 %) and is pulled up to 35 % to see its list whole. Dragged
 // by hand (ManipulationDelta), the map moving at half its pace so the pin stays
@@ -73,11 +76,12 @@ namespace Sup
 		public:
 			LocationPage();
 
-		protected:
-			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
+		internal:
+			// Over the chat on screen; jid: the chat to send to.
+			static void Open(Platform::String^ jid);
 
 		private:
+			void Gone();     // the layer taken off
 			void Locate();
 			void Layout();   // the tiles and the phone's dot for the centre and zoom of the moment
 			void Show();     // the sheet's head and buttons
@@ -128,7 +132,7 @@ namespace Sup
 			double _pinY;     // the pin's foot in the map group, DIP (OnSized)
 			// Shown tiles by (x not wrapped, y): the world repeats sideways when zoomed out.
 			std::map<std::pair<int, int>, Windows::UI::Xaml::Controls::Image^> _tiles;
-			std::unique_ptr<Services::TileLoader> _loader;  // gone with the page: OnNavigatedFrom
+			std::unique_ptr<Services::TileLoader> _loader;  // gone with the page: Gone
 
 			// The sheet's words. A question to the finder is numbered: an answer
 			// to an older one (the map moved since) is dropped.
