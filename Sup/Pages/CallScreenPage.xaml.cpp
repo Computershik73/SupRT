@@ -21,6 +21,7 @@
 #include "Services\AppHost.h"
 #include "Services\CallAudio.h"
 #include "Services\UiScheduler.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -348,6 +349,10 @@ CallScreenPage::CallScreenPage()
 		self->Arrive();
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
+			if (Sup::Controls::Overlay::Any())
+			{
+				return;  // a layer is up (Controls/Overlay): its Back
+			}
 			if (CallScreenPage^ page = weak.Resolve<CallScreenPage>())
 			{
 				args->Handled = true;  // ScreenFlow decides (a ringing call keeps the page)

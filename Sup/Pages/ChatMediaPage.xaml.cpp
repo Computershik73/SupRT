@@ -13,6 +13,7 @@
 #include "Services\AppHost.h"
 #include "Services\Forwarding.h"
 #include "Services\MediaActions.h"
+#include "Controls\Overlay.h"
 
 #include <algorithm>
 #include <cmath>
@@ -261,6 +262,10 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	}
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

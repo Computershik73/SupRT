@@ -10,6 +10,7 @@
 #include "ViewModels\ContactItem.h"
 #include "Data\phonematch.h"
 #include "Data\utf.h"
+#include "Controls\Overlay.h"
 
 #include <algorithm>
 
@@ -299,6 +300,10 @@ void RecipientPickerPage::Attach()
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		RecipientPickerPage^ self = weak.Resolve<RecipientPickerPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

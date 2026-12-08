@@ -41,6 +41,9 @@
 // last rows of its list lay under the bar), and gives it back before the
 // flight home. A page that wants its bar over its content (the viewer's
 // translucent one) shows it after it has arrived and never says.
+// A layer (Controls/Overlay) is no page of the frame's, so the frame's
+// Navigated never brings it: the layers say so themselves (Track), and the
+// page under keeps its margins as they were while they are up.
 //
 // UI thread only.
 //
@@ -64,6 +67,9 @@ namespace Sup
 			static double Of(Windows::UI::Xaml::Controls::Page^ page);
 			// The page on screen showed or hid its bar: its room follows.
 			static void Refit(Windows::UI::Xaml::Controls::Page^ page);
+			// page is on top now - a layer pushed, or the page under once the
+			// last layer went (Controls/Overlay): its room is kept from here on.
+			static void Track(Windows::UI::Xaml::Controls::Page^ page);
 		};
 	}
 }

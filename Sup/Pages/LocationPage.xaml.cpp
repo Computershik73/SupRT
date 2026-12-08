@@ -9,6 +9,7 @@
 #include "Data\tilemath.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Controls\Overlay.h"
 
 #include <algorithm>
 #include <cmath>
@@ -137,6 +138,10 @@ void LocationPage::OnNavigatedTo(NavigationEventArgs^ e)
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		LocationPage^ self = weak.Resolve<LocationPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

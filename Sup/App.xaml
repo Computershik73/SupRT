@@ -29,6 +29,34 @@
             <FontFamily x:Key="PhoneFontFamilySemiBold">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB</FontFamily>
             <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP</FontFamily>
             <FontFamily x:Key="PivotHeaderItemFontFamily">ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL</FontFamily>
+
+            <!-- The frame's template (App::Open): generic.xaml's of SDK 8.1 - the
+                 pages' ContentPresenter with the frame's transitions - and over it
+                 the layers (Controls/Overlay: About, the call, the media viewer,
+                 the map), pages that lie over the live page they came from
+                 instead of replacing it. -->
+            <Style x:Key="SupFrameStyle" TargetType="Frame">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Frame">
+                            <Border Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}">
+                                <Grid>
+                                    <ContentPresenter x:Name="SupPages"
+                                                      Content="{TemplateBinding Content}"
+                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                      ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                      Margin="{TemplateBinding Padding}"
+                                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                    <Grid x:Name="SupLayers"/>
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 

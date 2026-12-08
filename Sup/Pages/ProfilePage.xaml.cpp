@@ -8,6 +8,7 @@
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\PickerContinuation.h"
+#include "Controls\Overlay.h"
 
 #include <cmath>
 
@@ -98,6 +99,10 @@ void ProfilePage::Attach()
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ProfilePage^ self = weak.Resolve<ProfilePage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

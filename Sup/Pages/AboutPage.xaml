@@ -6,14 +6,11 @@
     RequestedTheme="Dark">
 
     <!-- About Sup: the setup wizard's living background, opened over the page
-         it came from as the wizard's is (a circle from the middle, on a picture
-         of that page - App::Seamless) and closed back onto the same point.
+         it came from as the wizard's is (a circle from the middle, over the
+         live page - a layer, Controls/Overlay) and closed back onto the same point.
          Texts are Loc.Key; the authors' lines are not translated. -->
 
-    <Grid x:Name="Root" Background="Black">
-        <!-- At its own size, where that page stood (Place): the main page starts
-             higher than this one and is shorter by its app bar. -->
-        <Image x:Name="Backdrop" Stretch="Uniform" VerticalAlignment="Top"/>
+    <Grid x:Name="Root">
         <c:NoiseBackground x:Name="Noise"/>
 
         <Grid x:Name="Content" Opacity="0">

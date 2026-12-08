@@ -11,6 +11,7 @@
 #include "Services\Format.h"
 #include "wire\protocol.h"
 #include "sup_core.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -42,6 +43,10 @@ void CropPage::OnNavigatedTo(NavigationEventArgs^ e)
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		CropPage^ self = weak.Resolve<CropPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

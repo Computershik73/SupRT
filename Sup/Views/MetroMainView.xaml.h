@@ -21,8 +21,9 @@
 // app bar for good (MainPage.xaml.h). Made anew on a tab change and after a
 // language switch.
 //
-// Intro (from the page at launch): the phone's turnstile feather - the title,
-// the headers, then the chat rows one after another (ChatListPanel::Intro).
+// Intro (from the page at launch): the phone's turnstile feather at its own
+// numbers - the title and the headers show whole at its gate, the chat rows
+// turn in one after another (ChatListPanel::Intro).
 // The frame's own turnstile with its staggered rows (MainPage.xaml) brings
 // the page from the wizard and back from other pages, but not at launch: for
 // the first page it runs under the splash screen (seen on the emulator, even

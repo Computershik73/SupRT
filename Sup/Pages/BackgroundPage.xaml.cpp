@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\BackgroundPage.xaml.h"
 #include "Services\AppHost.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -41,6 +42,10 @@ BackgroundPage::BackgroundPage()
 		self->_attached = true;
 		self->_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
+			if (Sup::Controls::Overlay::Any())
+			{
+				return;  // a layer is up (Controls/Overlay): its Back
+			}
 			if (BackgroundPage^ page = weak.Resolve<BackgroundPage>())
 			{
 				args->Handled = true;

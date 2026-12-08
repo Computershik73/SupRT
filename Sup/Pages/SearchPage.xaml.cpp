@@ -11,6 +11,7 @@
 #include "ViewModels\ChatItem.h"
 #include "ViewModels\ContactGroups.h"
 #include "ViewModels\ContactItem.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -114,6 +115,10 @@ void SearchPage::OnNavigatedTo(NavigationEventArgs^ e)
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		SearchPage^ self = weak.Resolve<SearchPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

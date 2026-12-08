@@ -6,6 +6,7 @@
 #include "Pages\DesignProbeSheetPage.xaml.h"
 #include "App.xaml.h"
 #include "Controls\Motion.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -114,6 +115,10 @@ void DesignProbeSheetPage::OnNavigatedTo(NavigationEventArgs^ e)
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		DesignProbeSheetPage^ self = weak.Resolve<DesignProbeSheetPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

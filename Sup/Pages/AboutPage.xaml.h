@@ -2,18 +2,19 @@
 // AboutPage.xaml.h
 // About Sup: its version, what it is, who made it. On the setup wizard's
 // living background (Controls/NoiseBackground), which opens as the wizard's
-// does - a circle growing from the middle of the screen - over a picture of
-// the page it came from (App::Seamless, App::TakeBackdrop), so to the eye the
-// gradient opens over the main page; Back closes the circle onto the same
-// point and goes back with no transition of the frame's (the picture under
-// it is that page). The texts fade in at 60 % of the circle's way.
+// does - a circle growing from the middle of the screen - over the live page
+// it came from: a layer (Controls/Overlay), not a page of the frame's. Back
+// closes the circle onto the same point and takes the layer off; the page was
+// under it all along. The texts fade in at 60 % of the circle's way.
 //
-// The circle waits for the page to stop moving: it comes from a page with an
-// app bar and has none, and the phone gives the bar's room back after Loaded
-// - opened at Loaded, the circle and the texts started too high (Lumia, W10M).
-// There the page was where it stays by the first tick, 50 ms after Loaded.
+// A page of the frame's before, it came over a picture of the main page
+// (App::Seamless): the picture lay higher than the page had stood ("connecting"
+// under the status bar), and the circle waited for the page to stop moving
+// (the phone gave the main page's bar room back after Loaded). A layer gets
+// its room before its first layout (Controls/BarRoom Track) and the page under
+// does not move: the circle opens at Loaded.
 //
-// Not cached. UI thread only.
+// UI thread only.
 //
 
 #pragma once
@@ -30,24 +31,18 @@ namespace Sup
 		public:
 			AboutPage();
 
-		protected:
-			virtual void OnNavigatedTo(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
-			virtual void OnNavigatedFrom(Windows::UI::Xaml::Navigation::NavigationEventArgs^ e) override;
+		internal:
+			// Over the page on screen.
+			static void Show();
 
 		private:
 			Windows::Foundation::Point Center();
-			Windows::Foundation::Rect Place();
-			void OnSettleTick();
 			void Open();
 			void Close();
 
 			bool _opened;
 			bool _closing;
-			Windows::UI::Xaml::DispatcherTimer^ _settle;
-			Windows::Foundation::Rect _place;  // where the page was at the last tick
-			int _ticks;
 			Windows::Foundation::EventRegistrationToken _backToken;
-			Windows::Foundation::EventRegistrationToken _loadedToken;
 		};
 	}
 }

@@ -207,6 +207,7 @@
     <ClInclude Include="Controls\NoisePs.h" />
     <ClInclude Include="Controls\Motion.h" />
     <ClInclude Include="Controls\BarRoom.h" />
+    <ClInclude Include="Controls\Overlay.h" />
     <ClInclude Include="Controls\FlowButton.h" />
     <ClInclude Include="Services\NetworkMonitor.h" />
     <ClInclude Include="Pages\SetupPage.xaml.h">
@@ -723,6 +724,7 @@
     <ClCompile Include="Controls\NoiseBackground.cpp" />
     <ClCompile Include="Controls\Motion.cpp" />
     <ClCompile Include="Controls\BarRoom.cpp" />
+    <ClCompile Include="Controls\Overlay.cpp" />
     <ClCompile Include="Controls\FlowButton.cpp" />
     <ClCompile Include="Services\NetworkMonitor.cpp" />
     <ClCompile Include="Pages\SetupPage.xaml.cpp">

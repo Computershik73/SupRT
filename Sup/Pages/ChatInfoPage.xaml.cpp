@@ -27,6 +27,7 @@
 #include "ViewModels\CallLogModel.h"
 #include "ViewModels\ContactItem.h"
 #include "Views\ChatListPanel.xaml.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -334,6 +335,10 @@ void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
 		if (self == nullptr)
 		{

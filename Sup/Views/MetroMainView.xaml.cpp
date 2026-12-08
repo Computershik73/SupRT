@@ -14,6 +14,7 @@
 #include "App.xaml.h"
 #include "Data\utf.h"
 #include "Services\AppHost.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Views;
 using namespace Sup::Services;
@@ -286,6 +287,10 @@ void MetroMainView::OnLoaded()
 		});
 		_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 		{
+			if (Sup::Controls::Overlay::Any())
+			{
+				return;  // a layer is up (Controls/Overlay): its Back
+			}
 			MetroMainView^ self = weak.Resolve<MetroMainView>();
 			if (self == nullptr)
 			{
@@ -576,15 +581,11 @@ void MetroMainView::FillAppBar(int tab)
 		}
 	});
 	bar->SecondaryCommands->Append(settings);
-	// About (Pages/AboutPage): it opens its own circle over a picture of this page.
+	// About (Pages/AboutPage): a layer, its own circle opening over this page.
 	AppBarButton^ about = BarMenuItem(L"SupAbout", true);
 	about->Click += ref new RoutedEventHandler([](Object^, RoutedEventArgs^)
 	{
-		auto frame = dynamic_cast<Frame^>(Window::Current->Content);
-		if (frame != nullptr)
-		{
-			App::Seamless([frame]() { frame->Navigate(Sup::Pages::AboutPage::typeid); });
-		}
+		Sup::Pages::AboutPage::Show();
 	});
 	bar->SecondaryCommands->Append(about);
 }

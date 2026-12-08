@@ -23,6 +23,7 @@ namespace
 	bool g_ownTop = false;     // it sees to the status bar's room itself
 	bool g_pageBar = false;    // it showed a bar when it came: the room it keeps
 	double g_nav = 0;          // the navigation bar's height now; 0: none, or hidden
+	std::function<bool(Page^)> *g_ownTopOf = nullptr;  // Watch's; never freed: lives as the app
 
 	// The status bar and an app bar are a few dozen DIPs; anything else is none
 	// (0) or not chrome.
@@ -119,17 +120,24 @@ void BarRoom::Watch(Frame^ frame, std::function<bool(Page^)> ownTop)
 		Learn();
 		Fit();
 	});
-	frame->Navigated += ref new NavigatedEventHandler([ownTop](Object^, NavigationEventArgs^ e)
+	g_ownTopOf = new std::function<bool(Page^)>(ownTop);
+	frame->Navigated += ref new NavigatedEventHandler([](Object^, NavigationEventArgs^ e)
 	{
-		if (auto page = dynamic_cast<Page^>(e->Content))
-		{
-			g_page = WeakReference(page);
-			g_ownTop = ownTop && ownTop(page);
-			g_pageBar = ShowsBar(page);
-			Learn();
-			Fit();
-		}
+		Track(dynamic_cast<Page^>(e->Content));
 	});
+}
+
+void BarRoom::Track(Page^ page)
+{
+	if (page == nullptr)
+	{
+		return;
+	}
+	g_page = WeakReference(page);
+	g_ownTop = g_ownTopOf != nullptr && *g_ownTopOf && (*g_ownTopOf)(page);
+	g_pageBar = ShowsBar(page);
+	Learn();
+	Fit();
 }
 
 void BarRoom::Refit(Page^ page)

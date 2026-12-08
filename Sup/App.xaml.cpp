@@ -8,6 +8,7 @@
 #include "Controls\BarRoom.h"
 #include "Controls\Loc.h"
 #include "Controls\Motion.h"
+#include "Controls\Overlay.h"
 #include "Pages\CallScreenPage.xaml.h"
 #include "Pages\ChatMediaPage.xaml.h"
 #include "Pages\ChatPage.xaml.h"
@@ -286,6 +287,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 
 	rootFrame = ref new Frame();
+	// generic.xaml's template with the layers over the pages (Controls/Overlay).
+	rootFrame->Style = safe_cast<Windows::UI::Xaml::Style^>(Resources->Lookup(L"SupFrameStyle"));
 	// 8.1's Segoe WP from the package for all text that names no font (App.xaml).
 	rootFrame->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily("ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP");
 	// Pages keep their place as app bars and the status bar come and go. The
@@ -301,6 +304,7 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 	});
 	SuspensionManager::RegisterFrame(rootFrame, "AppFrame");
 	Views::InAppBanner::Watch(rootFrame);
+	Controls::Overlay::Watch(rootFrame);
 	rootFrame->CacheSize = 1;
 
 	auto prerequisite = task<void>([](){});

@@ -5,6 +5,7 @@
 #include "pch.h"
 #include "Pages\ProbePage.xaml.h"
 #include "Controls\Motion.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -121,6 +122,10 @@ void ProbePage::Attach()
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ProbePage^ self = weak.Resolve<ProbePage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{

@@ -29,6 +29,7 @@
 #include <limits>
 #include "Services\AppHost.h"
 #include "toasttag.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -384,6 +385,10 @@ void ChatPage::Attach()
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ChatPage^ self = weak.Resolve<ChatPage>();
 		if (self == nullptr)
 		{

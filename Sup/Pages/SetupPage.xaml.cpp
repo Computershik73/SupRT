@@ -16,6 +16,7 @@
 #include "Data\utf.h"
 #include "Services\AppHost.h"
 #include "Services\Injector.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -146,6 +147,10 @@ void SetupPage::Attach()
 	});
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
 		{
 			self->OnBackPressed(args);

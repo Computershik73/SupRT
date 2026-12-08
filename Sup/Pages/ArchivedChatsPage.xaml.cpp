@@ -7,6 +7,7 @@
 #include "Pages\ChatPage.xaml.h"
 #include "Services\AppHost.h"
 #include "Views\ChatListPanel.xaml.h"
+#include "Controls\Overlay.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -33,6 +34,10 @@ void ArchivedChatsPage::OnNavigatedTo(NavigationEventArgs^ e)
 	WeakReference weak(this);
 	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
 	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
 		ArchivedChatsPage^ self = weak.Resolve<ArchivedChatsPage>();
 		if (self != nullptr && self->Frame != nullptr && self->Frame->CanGoBack)
 		{
