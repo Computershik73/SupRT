@@ -44,315 +44,176 @@ namespace
 			block->Text = Text(key);
 		}
 	}
+
+	// SupdFlow's ports: the view's, through a weak reference (the view owns the
+	// machine; the operations' callbacks hold the view until they run).
+	struct SupdPortsImpl : sup::data::SupdPorts
+	{
+		WeakReference view;
+		explicit SupdPortsImpl(Sup::Views::BackgroundSetupView^ v) : view(v) {}
+		Sup::Views::BackgroundSetupView^ V() { return view.Resolve<Sup::Views::BackgroundSetupView>(); }
+		virtual void show(sup::data::SupdLook look, const wchar_t *hint, const wchar_t *problem) override { if (auto v = V()) v->Show(look, hint, problem); }
+		virtual bool canInstall() override { auto v = V(); return v != nullptr && v->CanInstall(); }
+		virtual void toPipe() override { if (auto v = V()) v->ToPipe(); }
+		virtual void toCore() override { if (auto v = V()) v->ToCore(); }
+		virtual void runInstall() override { if (auto v = V()) v->RunInstall(); }
+		virtual void runRemove() override { if (auto v = V()) v->RunRemove(); }
+		virtual void stopRun() override { if (auto v = V()) v->StopRun(); }
+		virtual void waitUp() override { if (auto v = V()) v->WaitUp(); }
+		virtual void waitGone() override { if (auto v = V()) v->WaitGone(); }
+		virtual void byHand(bool remove) override { if (auto v = V()) v->ByHand(remove); }
+		virtual void showCommands() override { if (auto v = V()) v->ShowCommands(); }
+		virtual bool copied() override { auto v = V(); return v != nullptr && v->Copied(); }
+		virtual void background(bool on) override { AppHost::Current().Settings().SetBackground(on); }
+		virtual void finished(bool ok) override { if (auto v = V()) v->End(ok); }
+	};
 }
 
 BackgroundSetupView::BackgroundSetupView()
-	: _phase(Idle), _install(true), _leaving(false), _stopped(false), _problem(nullptr), _next(0)
+	: _next(0)
 {
 	InitializeComponent();
+	_ports = std::make_shared<SupdPortsImpl>(this);
+	_flow = std::make_shared<sup::data::SupdFlow>(*_ports);
+	_flow->setTrace([](const std::string &line) { OutputDebugStringA(("hsm supd: " + line + "\n").c_str()); });
+	_flow->start();
 }
 
 void BackgroundSetupView::Begin(bool install)
 {
-	if (_phase != Idle)
+	if (!_flow->idle())
 	{
 		return;  // a run is going: Finished comes first
 	}
-	_install = install;
-	_leaving = false;
-	_stopped = false;
-	_problem = nullptr;
 	_manual.clear();
 	_next = 0;
 	Commands->Children->Clear();
 	Output->Text = L"";
-	if (install)
-	{
-		Show(Choose, L"SupBgInstallHint", nullptr);
-		return;
-	}
-	RollBack(nullptr, true);  // the removal is the rollback's, ending in Finished(true)
+	_flow->begin(install);
 }
 
 void BackgroundSetupView::Leave()
 {
-	switch (_phase)
-	{
-	case Choose:
-		End(false);
-		break;
-	case Installing:
-		_leaving = true;
-		_stopped = true;
-		if (_injector)
-		{
-			std::shared_ptr<Injector> run = _injector;  // its done drops _injector, and rolls back
-			run->Stop();
-		}
-		break;  // no run yet: UseBackground's callback sees _leaving
-	case Waiting:
-	case RollingBack:
-		_leaving = true;  // their callbacks see it
-		break;
-	case ByHand:
-		_leaving = true;
-		RollBack(nullptr, _next > 0);
-		break;
-	case RemoveByHand:
-		_leaving = true;
-		if (_install)
-		{
-			RollBack(_problem, true);  // what the install left must go before the app's own core opens
-		}
-		else
-		{
-			End(false);  // the removal did not happen: the background stays on
-		}
-		break;
-	default:
-		break;
-	}
+	_flow->leave();
 }
 
 void BackgroundSetupView::OnAuto(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_phase == Choose)
-	{
-		Install(false);
-	}
+	_flow->autoInstall();
 }
 
 void BackgroundSetupView::OnManual(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_phase == Choose)
-	{
-		Install(true);
-	}
+	_flow->manualInstall();
 }
 
 void BackgroundSetupView::OnStop(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_phase != Installing)
-	{
-		return;
-	}
-	_stopped = true;
-	if (_injector)
-	{
-		std::shared_ptr<Injector> run = _injector;
-		run->Stop();
-	}
+	_flow->stop();
 }
 
 void BackgroundSetupView::OnDone(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	BackgroundSetupView^ self = this;
-	if (_phase == ByHand)
-	{
-		Show(Waiting, L"SupBgWaiting", nullptr);
-		AppHost::Current().WaitForDaemon(true, [self](bool up)
-		{
-			if (self->_leaving)
-			{
-				self->RollBack(nullptr, true);
-			}
-			else if (up)
-			{
-				self->Installed();
-			}
-			else
-			{
-				self->Show(ByHand, L"SupBgManualHint", L"SupBgNoDaemon");
-				self->ShowCommands();
-			}
-		});
-	}
-	else if (_phase == RemoveByHand)
-	{
-		WaitGone();
-	}
+	_flow->done();
 }
 
 void BackgroundSetupView::OnRetry(Object^ sender, RoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	if (_phase == ByHand || _phase == RemoveByHand)
+	if (_flow->manual())
 	{
 		_next = 0;  // from the first command again
 		ShowCommands();
 	}
 }
 
-void BackgroundSetupView::Install(bool manual)
+bool BackgroundSetupView::CanInstall()
 {
-	const std::vector<sup::data::Command> script = InstallCommands();
-	if (script.empty())
+	if (!InstallCommands().empty())
 	{
-		Say("the package's path is not ASCII: CMD Injector's console cannot take it");
-		Show(Choose, L"SupBgInstallHint", L"SupBgCommandFailed");
-		return;
+		return true;
 	}
-	_stopped = false;
-	_problem = nullptr;
+	Say("the package's path is not ASCII: CMD Injector's console cannot take it");
+	return false;
+}
+
+// The app onto the pipe first: supd starts with no other core on sup.db.
+void BackgroundSetupView::ToPipe()
+{
 	Output->Text = L"";  // this attempt's lines only
-	Show(Installing, nullptr, nullptr);
 	BackgroundSetupView^ self = this;
-	// The app onto the pipe first: supd starts with no other core on sup.db.
-	AppHost::Current().UseBackground(true, [self, manual, script](bool ok)
-	{
-		if (!ok || self->_stopped || self->_leaving)
-		{
-			self->RollBack(ok ? nullptr : L"SupBgNoDaemon", false);
-			return;
-		}
-		if (manual)
-		{
-			self->_manual = script;
-			self->_next = 0;
-			self->Show(ByHand, L"SupBgManualHint", nullptr);
-			self->ShowCommands();
-			return;
-		}
-		self->Run(script, [self](bool ok, bool connected)
-		{
-			if (!ok || self->_leaving)
-			{
-				self->RollBack(self->_stopped ? nullptr : connected ? L"SupBgCommandFailed" : L"SupBgNoInjector", connected);
-				return;
-			}
-			self->Show(Waiting, L"SupBgWaiting", nullptr);
-			AppHost::Current().WaitForDaemon(true, [self](bool up)
-			{
-				if (up && !self->_leaving)
-				{
-					self->Installed();
-				}
-				else
-				{
-					self->RollBack(self->_leaving ? nullptr : L"SupBgNoDaemon", true);
-				}
-			});
-		});
-	});
+	AppHost::Current().UseBackground(true, [self](bool ok) { self->_flow->piped(ok); });
 }
 
-void BackgroundSetupView::Installed()
+void BackgroundSetupView::ToCore()
 {
-	AppHost::Current().Settings().SetBackground(true);
-	End(true);
+	BackgroundSetupView^ self = this;
+	AppHost::Current().UseBackground(false, [self](bool ok) { self->_flow->cored(ok); });
 }
 
-void BackgroundSetupView::RollBack(const wchar_t *problem, bool changed)
+void BackgroundSetupView::RunInstall()
 {
-	_problem = problem;
-	Show(RollingBack, changed ? L"SupBgRemoving" : nullptr, nullptr);
-	if (!changed)
+	BackgroundSetupView^ self = this;
+	Run(InstallCommands(), [self](bool ok, bool connected) { self->_flow->ran(ok, connected); });
+}
+
+void BackgroundSetupView::RunRemove()
+{
+	BackgroundSetupView^ self = this;
+	Run(sup::data::removeScript(), [self](bool ok, bool connected) { self->_flow->ran(ok, connected); });
+}
+
+void BackgroundSetupView::StopRun()
+{
+	if (_injector)
 	{
-		Removed();
-		return;
+		std::shared_ptr<Injector> run = _injector;  // its done drops _injector, and rolls back
+		run->Stop();
 	}
-	BackgroundSetupView^ self = this;
-	Run(sup::data::removeScript(), [self](bool ok, bool connected)
-	{
-		(void) connected;
-		if (!ok)
-		{
-			self->ShowRemoveByHand();
-			return;
-		}
-		AppHost::Current().WaitForDaemon(false, [self](bool gone)
-		{
-			if (gone)
-			{
-				self->Removed();
-			}
-			else
-			{
-				self->ShowRemoveByHand();
-			}
-		});
-	});
 }
 
-void BackgroundSetupView::Removed()
+void BackgroundSetupView::WaitUp()
 {
 	BackgroundSetupView^ self = this;
-	AppHost::Current().UseBackground(false, [self](bool ok)
-	{
-		if (!ok)
-		{
-			self->ShowRemoveByHand();  // a daemon came on the pipe after all
-			return;
-		}
-		if (!self->_install)
-		{
-			AppHost::Current().Settings().SetBackground(false);
-			self->End(true);
-		}
-		else if (self->_leaving)
-		{
-			self->End(false);
-		}
-		else
-		{
-			self->Show(Choose, L"SupBgInstallHint", self->_problem);
-		}
-	});
+	AppHost::Current().WaitForDaemon(true, [self](bool up) { self->_flow->waited(up); });
 }
 
-void BackgroundSetupView::ShowRemoveByHand()
+// The commands to copy one at a time, from the first: the install's or the removal's.
+void BackgroundSetupView::ByHand(bool remove)
 {
-	_manual = sup::data::removeScript();
+	_manual = remove ? sup::data::removeScript() : InstallCommands();
 	_next = 0;
-	Show(RemoveByHand, nullptr, L"SupBgRemoveFailed");
-	ShowCommands();
 }
 
 void BackgroundSetupView::WaitGone()
 {
-	Show(Waiting, L"SupBgRemoving", nullptr);
 	BackgroundSetupView^ self = this;
-	AppHost::Current().WaitForDaemon(false, [self](bool gone)
-	{
-		if (gone)
-		{
-			self->Removed();
-		}
-		else if (self->_leaving && !self->_install)
-		{
-			self->End(false);
-		}
-		else
-		{
-			self->ShowRemoveByHand();
-		}
-	});
+	AppHost::Current().WaitForDaemon(false, [self](bool gone) { self->_flow->waited(gone); });
 }
 
 void BackgroundSetupView::End(bool ok)
 {
-	_phase = Idle;
 	Finished(this, ok);
 }
 
-void BackgroundSetupView::Show(Phase phase, const wchar_t *hint, const wchar_t *problem)
+// Which buttons and texts show; hint and problem are string keys (literals), nullptr hides.
+void BackgroundSetupView::Show(sup::data::SupdLook look, const wchar_t *hint, const wchar_t *problem)
 {
-	_phase = phase;
 	ShowKey(Hint, hint);
 	ShowKey(Problem, problem);
-	const bool byHand = phase == ByHand || phase == RemoveByHand;
-	AutoButton->Visibility = Vis(phase == Choose);
-	ManualButton->Visibility = Vis(phase == Choose);
-	StopButton->Visibility = Vis(phase == Installing);
+	const bool byHand = look == sup::data::SupdLook::ByHand || look == sup::data::SupdLook::RemoveByHand;
+	AutoButton->Visibility = Vis(look == sup::data::SupdLook::Choose);
+	ManualButton->Visibility = Vis(look == sup::data::SupdLook::Choose);
+	StopButton->Visibility = Vis(look == sup::data::SupdLook::Installing);
 	Commands->Visibility = Vis(byHand);
 	DoneButton->Visibility = Vis(byHand && _next >= _manual.size());
 	RetryButton->Visibility = Vis(byHand && problem != nullptr && _next > 0);

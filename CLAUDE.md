@@ -221,7 +221,11 @@ screen:" transitions into `call-log`. What follows from a snapshot alone stays a
 (`Data/callview`), not a state. The setup wizard is on it too (2026-12-08, before its redesign;
 waits for the phone): `Data/wizardflow` (intro, the network's check, a step at a time with taps dropped
 while one slides and supd's end deferred, "no network" and back, the end), `tst_wizardflow`, "hsm setup:"
-in the debugger's output; `SetupPage` keeps only the how (its ports). The rest of the app moves onto it later.
+in the debugger's output; `SetupPage` keeps only the how (its ports). Then (2026-12-09, waits for the phone):
+the microphone (`Data/micflow`, `ChatInputPanel`), the media viewer's modes (`Data/viewerflow`: arriving or
+landing, the chrome's 3 s, leaving), the in-app banner (`Data/bannerflow`), supd's install and removal
+(`Data/supdflow`, `BackgroundSetupView`: every operation's answer an event); each `tst_<name>`, "hsm mic: /
+viewer: / banner: / supd:" in the output. The rest of the app moves onto it later.
 
 ## Build
 

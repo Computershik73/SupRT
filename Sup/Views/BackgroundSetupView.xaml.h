@@ -24,6 +24,12 @@
 // rollback is over (Back meanwhile only waits), or after a removal that did
 // not happen (the background stays on). Begin starts again after Finished.
 //
+// What comes after what - the choice, the core onto the pipe, the run, the
+// wait for supd, the rollback, the commands by hand, Back at any step - is
+// Data/supdflow's state machine (SupdFlow, host-tested in tst_supdflow); every
+// operation's answer is its event. It was a Phase and three flags read again
+// in every callback. Here: the operations, the texts and the buttons.
+//
 // UI thread only. The Injector's and AppHost's callbacks hold the view until
 // they run; each run ends in a callback, so nothing is left pending at
 // Finished.
@@ -35,6 +41,7 @@
 #include <vector>
 
 #include "Data\cmdconsole.h"
+#include "Data\supdflow.h"
 #include "Services\Injector.h"
 #include "Views\BackgroundSetupView.g.h"
 
@@ -54,17 +61,23 @@ namespace Sup
 			void Leave();
 			event Windows::Foundation::EventHandler<bool>^ Finished;
 
+		internal:
+			// SupdFlow's ports.
+			void Show(sup::data::SupdLook look, const wchar_t *hint, const wchar_t *problem);
+			bool CanInstall();
+			void ToPipe();
+			void ToCore();
+			void RunInstall();
+			void RunRemove();
+			void StopRun();
+			void WaitUp();
+			void WaitGone();
+			void ByHand(bool remove);
+			void ShowCommands();
+			bool Copied() const { return _next > 0; }
+			void End(bool ok);  // Finished, raised (only the class may)
+
 		private:
-			enum Phase
-			{
-				Idle,          // not begun, or finished
-				Choose,        // auto or manual; the in-process core is open
-				Installing,    // moving to the pipe, or installScript running
-				Waiting,       // for supd on the pipe (install) or gone (after a removal by hand)
-				ByHand,        // the manual install's commands
-				RollingBack,   // removeScript running, then the core moving back
-				RemoveByHand,  // removeScript by hand: the removal failed
-			};
 
 			void OnAuto(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnManual(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -72,28 +85,14 @@ namespace Sup
 			void OnDone(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnRetry(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 
-			void Install(bool manual);
-			void Installed();
-			void RollBack(const wchar_t *problem, bool changed);
-			void Removed();
-			void ShowRemoveByHand();
-			void WaitGone();
-			void End(bool ok);
-
-			// Which buttons and texts show; hint and problem are string keys (literals), nullptr hides.
-			void Show(Phase phase, const wchar_t *hint, const wchar_t *problem);
-			void ShowCommands();
 			void OnCopy(size_t index);
 			void Say(const std::string &line);
 			void ScrollToEnd();
 			void Run(const std::vector<sup::data::Command> &script, std::function<void(bool ok, bool connected)> done);
 			std::vector<sup::data::Command> InstallCommands() const;
 
-			Phase _phase;
-			bool _install;   // Begin's
-			bool _leaving;   // Leave came: Finished(false) once rolled back
-			bool _stopped;   // "stop": the rollback says no problem
-			const wchar_t *_problem;  // key: why the install rolled back, shown after; or nullptr
+			std::shared_ptr<sup::data::SupdPorts> _ports;
+			std::shared_ptr<sup::data::SupdFlow> _flow;  // after its ports: gone before them
 			std::shared_ptr<Services::Injector> _injector;  // the run, while it runs
 			std::vector<sup::data::Command> _manual;  // ByHand / RemoveByHand: the commands
 			size_t _next;    // the first command not copied yet
