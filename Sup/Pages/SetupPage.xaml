@@ -7,16 +7,14 @@
     RequestedTheme="Dark">
 
     <!-- The first-run wizard (spec §8.3) in the app's modern Metro look
-         (modern Metro spec §6.10): a locked pivot on Sup's living background
-         with the main page's headers - no title over them, the step's name
-         Light 32 in lower case (WaPivotHeaderTemplate) where the main page's
-         "chats" stands, so the main page comes as the wizard's next step
-         (MetroMainView::IntroFromSetup). The items have no margin of their
-         own, as the main page's: the content keeps 19.2 from the sides. A
-         group's head is the app's (WaFieldLabelStyle: Light 25.6, subtle, lower
-         case - set from code, SetupPage::Show), a choice of one is a row of
-         Light 25.6 (the languages, Settings' rows), the steps on the other
-         phone stand without rules between them. The pivot has one item,
+         (modern Metro spec §6.10): "SUP" (MainPageTitlePanel) over a locked
+         pivot on Sup's living background, the step's name Light 32 in lower
+         case as the main page's tabs (WaPivotHeaderTemplate). The items have
+         no margin of their own, as the main page's: the content keeps 19.2
+         from the sides. A group's head is the app's (WaFieldLabelStyle: Light
+         25.6, subtle, lower case - set from code, SetupPage::Show); the
+         language stays the phone's ComboBox (the author's word); the steps on
+         the other phone stand without rules between them. The pivot has one item,
          locked for good; the steps are the children of Steps, one visible at a
          time, in SetupStep's order (Data/setupflow.h), each with its header's
          key in Tag. "No network" is the last, reached only from code. Texts
@@ -30,23 +28,20 @@
         <Style x:Key="StepHead" TargetType="TextBlock" BasedOn="{StaticResource WaFieldLabelStyle}">
             <Setter Property="Margin" Value="19.2,0,19.2,4.8"/>
         </Style>
-        <!-- A language's row (SetupPage::FillLanguages): Settings' row title,
-             the chosen one in the accent as text. -->
-        <Style x:Key="LanguageRow" TargetType="TextBlock">
-            <Setter Property="FontFamily" Value="{StaticResource WaDisplayFontFamily}"/>
-            <Setter Property="FontSize" Value="25.6"/>
-            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Margin" Value="0,4.8,0,4.8"/>
-        </Style>
-        <!-- WaAccentTextBrush's dark value: the wizard is always dark, and the
-             app's lookup would give the theme's (#086458 under light). -->
-        <SolidColorBrush x:Key="LanguagePicked" Color="#FF5FD6C2"/>
     </Page.Resources>
 
     <Grid x:Name="Stage" Background="Black">
         <c:NoiseBackground x:Name="Noise"/>
 
         <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+            <Pivot.Title>
+                <c:MainPageTitlePanel x:Name="Title">
+                    <c:MainPageTitlePanel.RenderTransform>
+                        <TranslateTransform/>
+                    </c:MainPageTitlePanel.RenderTransform>
+                </c:MainPageTitlePanel>
+            </Pivot.Title>
+
             <PivotItem x:Name="StepItem" Margin="0">
                 <Grid x:Name="Steps" Opacity="0">
 
@@ -59,8 +54,7 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource SupHintTextStyle}" c:Loc.Key="SupSetupLanguageHint"/>
-                        <!-- Names in their own language, never translated (FillLanguages). -->
-                        <StackPanel x:Name="Languages" Grid.Row="1" Margin="19.2,14.4,19.2,0"/>
+                        <ComboBox x:Name="LanguageBox" Grid.Row="1" Margin="19.2,14.4,19.2,0" SelectionChanged="OnLanguageChanged"/>
                         <StackPanel Grid.Row="3">
                             <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
                                 <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>

@@ -26,12 +26,11 @@
 // the move showed the neighbours' headers. The step's header and the step
 // fade until the reveal.
 //
-// The look is the app's modern Metro (modern Metro spec §6.10): no title over
-// the pivot - the main page has none since "SUP" went (2026-11-14) - and its
-// header in the main page's place and face (WaPivotHeaderTemplate), so the
-// main page comes as the next step. The wizard has no status bar, the main
-// page has - and the phone's pivot sees to that itself: its headers stand 38
-// under the top of the screen with the bar or without (the template's
+// The look is the app's modern Metro (modern Metro spec §6.10), "SUP" kept
+// over the pivot (the author's word, 2026-12-09) and flying in; the step's
+// name in the main page's face (WaPivotHeaderTemplate). The wizard has no
+// status bar, the main page has - and the phone's pivot sees to that itself:
+// its title stands 38 under the top of the screen with the bar or without (the template's
 // PivotPortraitThemePadding, less whatever the bar takes from the page). So
 // the pivot gets no room of its own for the bar: given the bar's height above
 // it, as it was first, the wizard's title stood exactly that much lower than
@@ -110,8 +109,7 @@ namespace Sup
 			void OnRetry(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnQrTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
 			void OnPhoneChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
-			void FillLanguages();
-			void PickLanguage(int index);
+			void OnLanguageChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
 			void OnBgEnable(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnBgSkip(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnBgFinished(bool ok);
