@@ -21,11 +21,15 @@ namespace
 	{
 		Page^ page;
 		std::function<void()> gone;
+		std::function<void(bool)> away;
 	};
 
 	WeakReference g_frame;
 	std::vector<Layer> *g_layers = nullptr;  // bottom first; never freed: lives as the app
 	WeakReference g_barPage;  // the page under whose app bar the layers hid
+	bool g_covered = false;   // Cover's last word while layers are up
+	bool g_parked = false;    // the layers are put away: the frame shows another page
+	int g_parkDepth = 0;      // the page under's back stack depth
 
 	Frame^ TheFrame()
 	{
@@ -69,6 +73,23 @@ namespace
 		return frame != nullptr ? dynamic_cast<Page^>(frame->Content) : nullptr;
 	}
 
+	// The page under while layers are over it: no hits, no app bar, not drawn if covered.
+	void CoverUnder()
+	{
+		Page^ under = Under();
+		CommandBar^ bar = BarOf(under);
+		if (bar != nullptr && bar->Visibility == Visibility::Visible)
+		{
+			bar->Visibility = Visibility::Collapsed;
+			g_barPage = WeakReference(under);
+		}
+		if (FrameworkElement^ pages = Overlay::Pages())
+		{
+			pages->IsHitTestVisible = false;
+			pages->Opacity = g_covered ? 0 : 1;
+		}
+	}
+
 	// The page under as it was before the first layer.
 	void Uncover()
 	{
@@ -90,20 +111,114 @@ namespace
 	}
 }
 
+namespace
+{
+	void SetAway(bool away)
+	{
+		std::vector<Layer> layers(*g_layers);  // a callback may change the stack
+		for (auto &layer : layers)
+		{
+			if (layer.away)
+			{
+				layer.away(away);
+			}
+		}
+	}
+
+	void Park(int depth)
+	{
+		g_parked = true;
+		g_parkDepth = depth;
+		if (Panel^ layers = Layers())
+		{
+			layers->Visibility = Visibility::Collapsed;
+		}
+		Uncover();
+		SetAway(true);
+	}
+
+	void Unpark()
+	{
+		g_parked = false;
+		if (Panel^ layers = Layers())
+		{
+			layers->Visibility = Visibility::Visible;
+		}
+		CoverUnder();
+		BarRoom::Track(g_layers->back().page);
+		SetAway(false);
+	}
+
+	void DropParked()
+	{
+		g_parked = false;
+		if (Panel^ layers = Layers())
+		{
+			layers->Visibility = Visibility::Visible;
+		}
+		while (Overlay::Any())
+		{
+			Overlay::Remove(Overlay::Top());
+		}
+	}
+}
+
 void Overlay::Watch(Frame^ frame)
 {
 	g_frame = WeakReference(frame);
-	// Another page: the layers go at once, the frame's transition brings it.
-	frame->Navigating += ref new NavigatingCancelEventHandler([](Object^, NavigatingCancelEventArgs^)
+	// Another page: the layers are put away, the frame's transition brings it;
+	// Back to the page under brings them back (Overlay.h).
+	frame->Navigating += ref new NavigatingCancelEventHandler([](Object^, NavigatingCancelEventArgs^ e)
 	{
-		while (Any())
+		if (g_parked)
 		{
-			Remove(Top());
+			if (e->NavigationMode != NavigationMode::Back)
+			{
+				DropParked();  // on, not back: the page under is left for good
+			}
+		}
+		else if (Any())
+		{
+			// Only layers that can be put away are (away given): the call's Gone
+			// must run, or its recede stays on the next page and shrinks it.
+			bool parkable = true;
+			for (auto &layer : *g_layers)
+			{
+				parkable = parkable && static_cast<bool>(layer.away);
+			}
+			Frame^ frame = TheFrame();
+			if (parkable && frame != nullptr)
+			{
+				Park(frame->BackStackDepth);
+			}
+			else
+			{
+				while (Any())
+				{
+					Remove(Top());
+				}
+			}
+		}
+	});
+	frame->Navigated += ref new NavigatedEventHandler([](Object^, NavigationEventArgs^ e)
+	{
+		Frame^ frame = TheFrame();
+		if (!g_parked || frame == nullptr || e->NavigationMode != NavigationMode::Back)
+		{
+			return;
+		}
+		if (frame->BackStackDepth == g_parkDepth)
+		{
+			Unpark();  // after BarRoom's own Navigated (watched first): the layer's room
+		}
+		else if (frame->BackStackDepth < g_parkDepth)
+		{
+			DropParked();
 		}
 	});
 }
 
-void Overlay::Push(Page^ layer, std::function<void()> gone)
+void Overlay::Push(Page^ layer, std::function<void()> gone, std::function<void(bool)> away)
 {
 	Panel^ layers = Layers();
 	if (layer == nullptr || layers == nullptr)
@@ -114,23 +229,19 @@ void Overlay::Push(Page^ layer, std::function<void()> gone)
 	{
 		g_layers = new std::vector<Layer>();
 	}
+	if (g_parked)
+	{
+		DropParked();  // put away under a page that is no longer on screen
+	}
 	if (g_layers->empty())
 	{
-		Page^ under = Under();
-		CommandBar^ bar = BarOf(under);
-		if (bar != nullptr && bar->Visibility == Visibility::Visible)
-		{
-			bar->Visibility = Visibility::Collapsed;
-			g_barPage = WeakReference(under);
-		}
-		if (FrameworkElement^ pages = Pages())
-		{
-			pages->IsHitTestVisible = false;
-		}
+		g_covered = false;
+		CoverUnder();
 	}
 	Layer entry;
 	entry.page = layer;
 	entry.gone = gone;
+	entry.away = away;
 	g_layers->push_back(entry);
 	layers->Children->Append(layer);
 	BarRoom::Track(layer);
@@ -158,6 +269,14 @@ void Overlay::Remove(Page^ layer)
 			}
 			if (g_layers->empty())
 			{
+				if (g_parked)
+				{
+					g_parked = false;  // nothing left to bring back
+					if (Panel^ panel = Layers())
+					{
+						panel->Visibility = Visibility::Visible;
+					}
+				}
 				Uncover();
 			}
 			else
@@ -175,7 +294,7 @@ void Overlay::Remove(Page^ layer)
 
 bool Overlay::Any()
 {
-	return g_layers != nullptr && !g_layers->empty();
+	return g_layers != nullptr && !g_layers->empty() && !g_parked;
 }
 
 Page^ Overlay::Top()
@@ -191,8 +310,9 @@ FrameworkElement^ Overlay::Pages()
 
 void Overlay::Cover(bool covered)
 {
+	g_covered = covered && Any();
 	if (FrameworkElement^ pages = Pages())
 	{
-		pages->Opacity = covered && Any() ? 0 : 1;
+		pages->Opacity = g_covered ? 0 : 1;
 	}
 }

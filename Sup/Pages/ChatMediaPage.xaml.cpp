@@ -204,6 +204,29 @@ void ChatMediaPage::Show(String^ jid, int64_t msgId)
 		{
 			self->Gone();
 		}
+	}, [weak](bool away)
+	{
+		// Put away while the frame shows the forward's picker (Overlay.h): the
+		// picker has the status bar; back, the chrome and a status's 5 s anew.
+		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		SetStatusBar(away);
+		if (away)
+		{
+			self->_timer->Stop();
+			self->StopFill();
+		}
+		else
+		{
+			self->ShowChrome(true);
+			if (self->_story)
+			{
+				self->ShowSegments();
+			}
+		}
 	});
 }
 

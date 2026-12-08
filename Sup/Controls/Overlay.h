@@ -22,9 +22,13 @@
 // covers it whole (Cover): Opacity 0, not Collapsed, which rebuilds a list's
 // containers and loses its scroll. Its app bar is hidden while a layer is up
 // (not replaced: a replaced Page.BottomAppBar hides for good on WP8.1,
-// MainPage.xaml.h) and shown again after. The frame going to another page
-// takes the layers off at once, and the page goes by the frame's own
-// transition (a chat from the call screen, a forward from the viewer).
+// MainPage.xaml.h) and shown again after. The frame going to another page puts
+// the layers away when every one of them can be (gave `away`: hidden, not taken
+// off - the viewer's "forward" opens the picker, and Back from it came to the
+// chat with the viewer gone); Back to the page under brings them as they were,
+// any other step (the forward done: its chat; a Back past the page) takes them
+// off. Any other layer is taken off at once, as before: the call's Gone must
+// undo its recede, or the next page shows shrunk.
 // Controls/BarRoom gives the top layer its room as it gives a page.
 //
 // UI thread only.
@@ -44,9 +48,13 @@ namespace Sup
 			// The frame whose template has the layers (SupFrameStyle).
 			static void Watch(Windows::UI::Xaml::Controls::Frame^ frame);
 			// layer over everything; gone: once it is taken off (Remove, or the
-			// frame going elsewhere) - what its OnNavigatedFrom did.
-			static void Push(Windows::UI::Xaml::Controls::Page^ layer, std::function<void()> gone);
+			// frame going elsewhere for good) - what its OnNavigatedFrom did;
+			// away(true / false): put away while the frame shows another page,
+			// back over the page under (may be empty).
+			static void Push(Windows::UI::Xaml::Controls::Page^ layer, std::function<void()> gone,
+				std::function<void(bool)> away = std::function<void(bool)>());
 			static void Remove(Windows::UI::Xaml::Controls::Page^ layer);
+			// Layers up (not put away).
 			static bool Any();
 			static Windows::UI::Xaml::Controls::Page^ Top();
 			// The pages' ContentPresenter: the page under, as a whole (the call
