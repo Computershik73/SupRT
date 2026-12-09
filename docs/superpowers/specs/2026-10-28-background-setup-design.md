@@ -146,7 +146,7 @@ SupRT: папка пакета — `Package::Current->InstalledLocation`, дан
 1. `md "<папка демона>"` — ошибка допустима.
 2. `md "<LocalState>\sup"` — ошибка допустима.
 3. `"<папка демона>\supd.exe" stop` — ошибка допустима.
-4. `copy /y "<пакет>\supd\*" "<папка демона>\"` — до 10 попыток (старый `supd` держит файлы).
+4. `copy /y "<пакет>\supd.exe" "<папка демона>\" && copy ...` — `supd.exe`, `SupCore.dll`, `sqlite3.dll`, `cacert.pem` из корня пакета (ядро там то же, что у приложения), до 10 попыток (старый `supd` держит файлы). Не папка `supd\`: развёртывание Release в VS (MdilXapCompile) сплющивает папки пакета, и второй `SupCore.dll` ронял его (DEP6810, 2026-12-09).
 5. `"…\supd.exe" install "<LocalState>\sup"` — должна пройти.
 6. `"…\supd.exe" start` — должна пройти.
 7. `"…\supd.exe" status`.

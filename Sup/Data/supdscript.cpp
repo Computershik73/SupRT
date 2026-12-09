@@ -34,7 +34,13 @@ std::vector<Command> installScript(const std::string &packageDir, const std::str
     s.push_back(step("md \"" + dir + "\"", false, 1));
     s.push_back(step("md \"" + dataDir + "\"", false, 1));
     s.push_back(step(supd() + " stop", false, 1));
-    s.push_back(step("copy /y \"" + packageDir + "\\supd\\*\" \"" + dir + "\\\"", true, 10));
+    // supd.exe and the app's own core beside it at the package's root; && so any
+    // copy failing fails the step (and its retry copies all four again).
+    static const char *const files[] = { "supd.exe", "SupCore.dll", "sqlite3.dll", "cacert.pem" };
+    std::string copy;
+    for (size_t i = 0; i < sizeof files / sizeof files[0]; ++i)
+        copy += (i ? " && " : "") + std::string("copy /y \"") + packageDir + "\\" + files[i] + "\" \"" + dir + "\\\"";
+    s.push_back(step(copy, true, 10));
     s.push_back(step(supd() + " install \"" + dataDir + "\"", true, 1));
     s.push_back(step(supd() + " start", true, 1));
     s.push_back(step(supd() + " status", true, 1));

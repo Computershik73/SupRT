@@ -183,7 +183,12 @@ TEST(SupdScript, InstallLinesAndChecks)
     EXPECT_EQ("md \"C:\\Data\\Users\\Public\\Documents\\SupRT\"", s[0].line);
     EXPECT_EQ("md \"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[1].line);
     EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" stop", s[2].line);
-    EXPECT_EQ("copy /y \"C:\\Data\\Programs\\{X}\\Install\\supd\\*\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\"",
+    // supd's files from the package's root, the app's own core beside it (no supd\:
+    // the Release deploy's MDIL step flattens folders and lost supd\SupCore.dll).
+    EXPECT_EQ("copy /y \"C:\\Data\\Programs\\{X}\\Install\\supd.exe\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\""
+              " && copy /y \"C:\\Data\\Programs\\{X}\\Install\\SupCore.dll\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\""
+              " && copy /y \"C:\\Data\\Programs\\{X}\\Install\\sqlite3.dll\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\""
+              " && copy /y \"C:\\Data\\Programs\\{X}\\Install\\cacert.pem\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\"",
               s[3].line);
     EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" install "
               "\"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[4].line);

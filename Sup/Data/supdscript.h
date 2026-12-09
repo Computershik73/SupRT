@@ -5,8 +5,11 @@
 // ways, run as SYSTEM, so they are built here and pinned by tst_console.
 //
 // - supd lives outside the package (SCM does not start an image inside one),
-//   in kSupdDir; the package carries its files in supd\ and the install
-//   copies them out.
+//   in kSupdDir; the package carries supd.exe at its root beside the app's
+//   own SupCore.dll, sqlite3.dll and cacert.pem (the same files), and the
+//   install copies those four out. Not a supd\ folder: VS's Release deploy
+//   (MdilXapCompile) flattens the package's folders, so supd\SupCore.dll
+//   collided with the root's and the deploy failed (DEP6810, error 1004).
 // - stop comes before copy: a running supd holds its files. It stops
 //   asynchronously, so copy is tried again (tries), as is the folder's removal.
 // - rd leaves ERRORLEVEL 0 on files it could not delete, so removing checks
