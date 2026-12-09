@@ -86,6 +86,10 @@ namespace
 		{
 			g_nav = bottom;
 		}
+		if (BarLike(g_nav) && g_nav != settings.NavBarHeight())
+		{
+			settings.SetNavBarHeight(g_nav);  // what HiddenNav keeps once the bar is hidden
+		}
 	}
 
 	void Fit()
@@ -157,4 +161,9 @@ double BarRoom::Of(Page^ page)
 double BarRoom::Nav()
 {
 	return g_nav;
+}
+
+double BarRoom::HiddenNav()
+{
+	return g_nav > 0 ? 0 : Sup::Services::AppHost::Current().Settings().NavBarHeight();
 }

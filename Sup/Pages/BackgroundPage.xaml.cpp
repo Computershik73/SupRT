@@ -6,6 +6,7 @@
 #include "Pages\BackgroundPage.xaml.h"
 #include "Services\AppHost.h"
 #include "Controls\Overlay.h"
+#include "Controls\BarRoom.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -24,6 +25,15 @@ BackgroundPage::BackgroundPage()
 	PageTitle->LargeTitle = AppHost::Current().Localizer().GetLower(L"SupBgInstallHeader");
 
 	WeakReference weak(this);
+	SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
+	{
+		// The buttons at the foot above the hidden navigation bar's strip, where they
+		// would be clicked but never pressed (BarRoom::HiddenNav); 9.6 as in XAML.
+		if (BackgroundPage^ self = weak.Resolve<BackgroundPage>())
+		{
+			self->Setup->Margin = Thickness(0, 0, 0, 9.6 + Sup::Controls::BarRoom::HiddenNav());
+		}
+	});
 	Setup->Finished += ref new EventHandler<bool>([weak](Object^, bool)
 	{
 		BackgroundPage^ self = weak.Resolve<BackgroundPage>();

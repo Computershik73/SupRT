@@ -97,6 +97,7 @@ namespace Sup
 		private:
 			void OnLoaded();
 			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void FitPivot();
 			void ShowHeader(int index);
 			void BuildHeader(const std::vector<int> &steps);
 			void MoveHeader(int from, int to, int direction);

@@ -19,6 +19,7 @@
 #include "Services\Injector.h"
 #include "Services\UiScheduler.h"
 #include "Controls\Overlay.h"
+#include "Controls\BarRoom.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -138,6 +139,13 @@ SetupPage::SetupPage()
 		LanguageBox->Items->Append(Utf16(sup::data::kLanguages[i].nativeName));
 	}
 	WeakReference weak(this);
+	SizeChanged += ref new SizeChangedEventHandler([weak](Object^, SizeChangedEventArgs^)
+	{
+		if (SetupPage^ self = weak.Resolve<SetupPage>())
+		{
+			self->FitPivot();  // the navigation bar went or came (BarRoom)
+		}
+	});
 	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
 	{
 		if (SetupPage^ self = weak.Resolve<SetupPage>())
@@ -242,8 +250,16 @@ void SetupPage::Detach()
 void SetupPage::OnTitleSized(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
-	// The line's room is the pivot's top margin, as MetroMainView's Title.
-	Wizard->Margin = Thickness(0, e->NewSize.Height, 0, 0);
+	(void) e;
+	FitPivot();
+}
+
+// The pivot's room: above, the title line's, as MetroMainView's Title; below,
+// the hidden navigation bar's strip (BarRoom::HiddenNav), so the buttons at the
+// foot are pressed, not only clicked; the noise goes on to the screen's edge.
+void SetupPage::FitPivot()
+{
+	Wizard->Margin = Thickness(0, Title->ActualHeight, 0, BarRoom::HiddenNav());
 }
 
 // Intro: the title flies in, then the ring shows while the network is
