@@ -103,9 +103,7 @@ Pages never move as bars come and go: the window is laid out whole (`UseCoreWind
 `Controls/BarRoom` gives each page, at navigation, a top margin of the status bar (not the wizard,
 nor the main page: the phone's Pivot keeps that room itself)
 and a bottom one of the on-screen navigation bar (followed live) plus its app bar, the heights
-learnt from the visible bounds (Settings `ui.statusheight`, `ui.appbarheight`, `ui.navheight`). The
-navigation bar hidden, its strip is the system's swipe zone, where a button is clicked but never
-pressed: the wizard and supd's page keep their foot buttons above it (`BarRoom::HiddenNav`). The keyboard
+learnt from the visible bounds (Settings `ui.statusheight`, `ui.appbarheight`). The keyboard
 stands above the app bar, so the chat ends at its top (`OccludedRect.Y`), and the message menu
 is shown at a line inside the page (the phone would put it under the bars). What the phone does
 with the whole window was measured with `experiments/bounds-probe` (its README).

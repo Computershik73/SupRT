@@ -44,9 +44,6 @@
 // A layer (Controls/Overlay) is no page of the frame's, so the frame's
 // Navigated never brings it: the layers say so themselves (Track), and the
 // page under keeps its margins as they were while they are up.
-// The navigation bar hidden, its strip is the system's (a swipe there brings
-// it back) and a button in it is clicked but never pressed: pages with
-// buttons at their foot keep them above it themselves (HiddenNav).
 //
 // UI thread only.
 //
@@ -71,14 +68,6 @@ namespace Sup
 			// The navigation bar's room now (0: none): all a page that hides the status
 			// bar and comes without its bar keeps (the viewer's flight lands by it).
 			static double Nav();
-			// The hidden navigation bar's strip (its height as last seen up), 0 while it
-			// shows or on a phone without one. There the system holds a touch until it
-			// knows it is no swipe bringing the bar back: a button in it is clicked but
-			// never pressed - no tilt, no fill while held (the phone, 2026-12-09). A page
-			// whose buttons stand at its foot keeps them above it (SetupPage, BackgroundPage),
-			// its background still to the screen's edge; read it on the page's SizeChanged,
-			// which comes as the bar goes or comes (the page's room changes).
-			static double HiddenNav();
 			// The page on screen showed or hid its bar: its room follows.
 			static void Refit(Windows::UI::Xaml::Controls::Page^ page);
 			// page is on top now - a layer pushed, or the page under once the

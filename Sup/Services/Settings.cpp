@@ -24,7 +24,6 @@ namespace
 	const wchar_t *const kStatusesSeen = L"statuses.seen";
 	const wchar_t *const kBarHeight = L"ui.appbarheight";  // not ui.barheight: that one could hold the navigation bar too
 	const wchar_t *const kStatusHeight = L"ui.statusheight";
-	const wchar_t *const kNavHeight = L"ui.navheight";
 	const wchar_t *const kRecentEmoji = L"emoji.recent";
 	const wchar_t *const kTheme = L"ui.theme";
 
@@ -165,17 +164,6 @@ double Settings::StatusBarHeight() const
 void Settings::SetStatusBarHeight(double dip)
 {
 	_values->Insert(ref new String(kStatusHeight), PropertyValue::CreateDouble(dip));
-}
-
-double Settings::NavBarHeight() const
-{
-	String^ k = ref new String(kNavHeight);
-	return _values->HasKey(k) ? safe_cast<double>(_values->Lookup(k)) : 0;
-}
-
-void Settings::SetNavBarHeight(double dip)
-{
-	_values->Insert(ref new String(kNavHeight), PropertyValue::CreateDouble(dip));
 }
 
 bool Settings::SetupDone() const

@@ -52,9 +52,6 @@ namespace Sup
 			void SetBarHeight(double dip);
 			double StatusBarHeight() const;
 			void SetStatusBarHeight(double dip);
-			// The on-screen navigation bar's, as last seen up; 0 not yet (or none).
-			double NavBarHeight() const;
-			void SetNavBarHeight(double dip);
 			// The emoji keyboard's recent ones, newest first, one per line.
 			Platform::String^ RecentEmoji() const;
 			void SetRecentEmoji(Platform::String^ lines);
