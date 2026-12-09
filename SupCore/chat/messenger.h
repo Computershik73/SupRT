@@ -100,8 +100,8 @@ public:
     // full one into `path`; `done` once it is there. Once per path a session;
     // offline it is not asked (the next refresh asks again).
     void fetchLargeAvatar(const std::string &jid, const std::string &path, std::function<void()> done);
-    // Avatars lane -> hooks.profile: at once with the kept picture, then the
-    // fresh full-size one (~/.sup/avatars/full) and the about text / description.
+    // hooks.profile at once, on the caller's thread, with the kept picture; then,
+    // on the avatars lane, the fresh full-size one (~/.sup/avatars/full) and the about text / description.
     void fetchProfile(const std::string &jid);
     void downloadStickers();   // media lane: favorite stickers not fetched yet
     // Ours (wire::UpdateProfile::Field): avatars lane, then fetchProfile(us).
@@ -172,7 +172,8 @@ private:
     std::set<std::string> mediaSending_; // uploads in progress or done this session (wa ids)
     std::set<std::string> avatarAsked_;  // avatars lane only: this session
     std::set<std::string> largeAsked_;   // avatars lane only: the tile's pictures asked this session
-    std::string ownName_;                 // avatars lane only: our name as last set here (creds lag behind)
+    std::mutex ownNameMutex_;             // ownName_ is read off the lane too (fetchProfile's first answer)
+    std::string ownName_;                 // under ownNameMutex_: our name as last set here (creds lag behind)
     std::set<std::string> avatarWaiting_;  // avatars lane only: asked while offline, fetched on open
     std::atomic<bool> stopping_{false};
 };

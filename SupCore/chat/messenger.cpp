@@ -1104,20 +1104,26 @@ void Messenger::fetchLargeAvatar(const std::string &jid, const std::string &path
 
 void Messenger::fetchProfile(const std::string &jid)
 {
-    avatars_.post([this, jid] {
-        if (!hooks_.profile) return;
-        const std::string dir = makeDir(paths::avatarDir() + "/full");
-        const std::vector<std::string> kept = filesLike(dir, safeName(jid) + "-", ".jpg");
-        std::string photo = kept.empty() ? std::string() : dir + "/" + kept.back();
-        std::shared_ptr<Socket> sock = socket_();
-        // Ours: the name we show others too.
-        std::string name;
-        if (sock)
-            if (std::optional<wa::auth::Me> me = sock->user())
-                if (wa::binary::jidNormalizedUser(me->id) == wa::binary::jidNormalizedUser(jid))
-                    name = !ownName_.empty() ? ownName_ : me->name.value_or(std::string());
-        hooks_.profile(jid, photo, std::string(), 0, name);  // what is kept, at once
+    if (!hooks_.profile) return;
+    // What is kept, at once - here, not on the avatars lane (SupRT): there it
+    // waited for the picture fetch under way (a 10 s query) and for every one
+    // posted after it (the lane is Lifo), and the profile page stood empty for
+    // that long (the phone, 2026-12-09). Only files and the creds are read.
+    const std::string dir = makeDir(paths::avatarDir() + "/full");
+    const std::vector<std::string> kept = filesLike(dir, safeName(jid) + "-", ".jpg");
+    std::string keptPhoto = kept.empty() ? std::string() : dir + "/" + kept.back();
+    std::string name;  // ours: the name we show others too
+    if (std::shared_ptr<Socket> sock = socket_())
+        if (std::optional<wa::auth::Me> me = sock->user())
+            if (wa::binary::jidNormalizedUser(me->id) == wa::binary::jidNormalizedUser(jid)) {
+                std::lock_guard<std::mutex> lock(ownNameMutex_);
+                name = !ownName_.empty() ? ownName_ : me->name.value_or(std::string());
+            }
+    hooks_.profile(jid, keptPhoto, std::string(), 0, name);
 
+    avatars_.post([this, jid, dir, kept, keptPhoto, name] {
+        std::string photo = keptPhoto;
+        std::shared_ptr<Socket> sock = socket_();
         if (!sock || !online_) return;
         std::string about;
         int64_t since = 0;
@@ -1193,7 +1199,10 @@ void Messenger::updateProfile(int field, const std::string &value)
                 switch (field) {
                 case wire::UpdateProfile::Name:
                     sock->updateProfileName(value);
-                    ownName_ = value;
+                    {
+                        std::lock_guard<std::mutex> lock(ownNameMutex_);
+                        ownName_ = value;
+                    }
                     break;
                 case wire::UpdateProfile::About:
                     if (value.empty())
