@@ -37,10 +37,13 @@
 // the pivot gets no room of its own for the bar: given the bar's height above
 // it, as it was first, the wizard's title stood exactly that much lower than
 // the main page's (seen on a phone: 67 px at scale 2.6). Standing where the
-// main page's do, they still looked low without a bar over them: the line
-// and the pivot come up by the bar's height (StatusRoom, the author's word,
-// 2026-12-09), so they stand from the screen's top as the main page's from
-// the bar's bottom.
+// main page's do, they looked low without a bar over them, and brought up by
+// the bar's height, too high: the line stands so that SUP's capitals are as far
+// from the screen's top as the text from its left (the author's word,
+// 2026-12-09), the pivot following it (Place). Should the status bar show all
+// the same, the header goes to the main page's place under it, and back
+// (Showing / Hiding, watched from Attach to Detach - not past Finish, which
+// shows the bar for the main page).
 //
 // UI thread only. Timers, storyboards and replies hold the page weakly; the
 // core's state, network and back key subscriptions live from Loaded to
@@ -91,6 +94,8 @@ namespace Sup
 		private:
 			void OnLoaded();
 			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void Place(bool bar);
+			void UnwatchBar();
 			void Attach();
 			void Detach();
 			Windows::UI::Xaml::FrameworkElement^ StepAt(int index);
@@ -135,6 +140,7 @@ namespace Sup
 			std::string _phoneText;  // the field as last formatted
 			bool _formattingPhone;
 			Windows::Foundation::EventRegistrationToken _backToken;
+			Windows::Foundation::EventRegistrationToken _barShowing, _barHiding;  // the status bar's; 0: not watched
 		};
 	}
 }
