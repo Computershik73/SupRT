@@ -246,9 +246,7 @@
              not the pivot's own title, whose row set its own spacing (SUP stood 8 lower
              than "connecting..." on the phone). The pivot is moved down by its height
              (OnTitleSized), so the headers stand where the main page's do while it
-             connects - both brought up by the status bar's height, which the wizard has
-             not (SetupPage.cpp StatusRoom): from the screen's top as the main page's from
-             the bar's bottom. White, not the line's grey (the author's word, 2026-12-09). -->
+             connects. White, not the line's grey (the author's word, 2026-12-09). -->
         <c:MainPageTitlePanel x:Name="Title" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
                               IsHitTestVisible="False" SizeChanged="OnTitleSized" Foreground="White">
             <c:MainPageTitlePanel.RenderTransform>
