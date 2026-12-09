@@ -22,10 +22,8 @@
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Height" Value="72"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <!-- The text Light 25.6 (the app's Light heads), a little grey - PART_Text's
-             0.8, the ring left whole (the author's word, 2026-12-09; was SemiLight 24). -->
-        <Setter Property="FontSize" Value="25.6"/>
-        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="24"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:FlowButton">
@@ -71,7 +69,7 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
-                        <ContentPresenter x:Name="PART_Text" Opacity="0.8"
+                        <ContentPresenter x:Name="PART_Text"
                                           Content="{TemplateBinding Content}"
                                           Foreground="{TemplateBinding Foreground}"
                                           FontSize="{TemplateBinding FontSize}"
