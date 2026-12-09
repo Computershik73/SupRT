@@ -36,7 +36,11 @@
 // PivotPortraitThemePadding, less whatever the bar takes from the page). So
 // the pivot gets no room of its own for the bar: given the bar's height above
 // it, as it was first, the wizard's title stood exactly that much lower than
-// the main page's (seen on a phone: 67 px at scale 2.6).
+// the main page's (seen on a phone: 67 px at scale 2.6). Standing where the
+// main page's do, they still looked low without a bar over them: the line
+// and the pivot come up by the bar's height (StatusRoom, the author's word,
+// 2026-12-09), so they stand from the screen's top as the main page's from
+// the bar's bottom.
 //
 // UI thread only. Timers, storyboards and replies hold the page weakly; the
 // core's state, network and back key subscriptions live from Loaded to

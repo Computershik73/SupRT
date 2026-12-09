@@ -48,6 +48,18 @@ namespace
 	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
 	const double kEnterSeconds = 0.5;
 	const double kQrSide = 260;        // the white square, DIPs
+	const double kTitleTop = 32.4;     // the line's top on the main page (MetroMainView.xaml)
+
+	// The status bar's room, which the wizard (no status bar) gives back: the
+	// phone's pivot keeps 38 over its headers with the bar or without, so the
+	// line and the headers come up by it to stand from the screen's top as the
+	// main page's do from the bar's bottom. The phone's height as BarRoom learnt
+	// it; 26 (8.1 portrait) before any page with the bar has shown.
+	double StatusRoom()
+	{
+		const double learnt = AppHost::Current().Settings().StatusBarHeight();
+		return learnt > 0 ? learnt : 26;
+	}
 
 	String^ Utf16(const std::string &s)
 	{
@@ -105,6 +117,7 @@ SetupPage::SetupPage()
 	Title->SetNamed(false);
 	Title->SetRinged(false);
 	Title->Status = L"SUP";
+	Title->Margin = Thickness(19, kTitleTop - StatusRoom(), 0, 0);
 	// Each step slides by a transform of its own: two are on screen while one
 	// replaces the other.
 	for (unsigned i = 0; i < Steps->Children->Size; ++i)
@@ -220,8 +233,9 @@ void SetupPage::Detach()
 void SetupPage::OnTitleSized(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
-	// The line's room is the pivot's top margin, as MetroMainView's Title.
-	Wizard->Margin = Thickness(0, e->NewSize.Height, 0, 0);
+	// The line's room is the pivot's top margin, as MetroMainView's Title, less
+	// the status bar's (StatusRoom): negative, the pivot reaches above the page.
+	Wizard->Margin = Thickness(0, e->NewSize.Height - StatusRoom(), 0, 0);
 }
 
 // Intro: the title flies in, then the ring shows while the network is
