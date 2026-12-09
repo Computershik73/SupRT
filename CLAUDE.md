@@ -227,7 +227,8 @@ landing, the chrome's 3 s, leaving), the in-app banner (`Data/bannerflow`), supd
 (`Data/supdflow`, `BackgroundSetupView`: every operation's answer an event); each `tst_<name>`, "hsm mic: /
 viewer: / banner: / supd:" in the output. The rest of the app moves onto it later.
 The wizard in the app's look (2026-12-09, modern Metro spec §6.10; waits for the phone): "SUP" over
-its pivot kept, the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides,
+its pivot kept as the main page's "connecting..." line (the same `MainPageTitlePanel` over the pivot,
+the pivot moved by its height - `SetupPage::OnTitleSized`, not `Pivot.Title`), the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides,
 heads `WaFieldLabelStyle`, the language still a ComboBox.
 
 ## Build

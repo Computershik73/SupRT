@@ -101,6 +101,10 @@ SetupPage::SetupPage()
 	_wizard = std::make_shared<sup::data::WizardFlow>(*_ports);
 	_wizard->setScheduler(UiScheduler());
 	_wizard->setTrace([](const std::string &line) { OutputDebugStringA(("hsm setup: " + line + "\n").c_str()); });
+	// "SUP" as the main page's "connecting...": the line's text, no ring.
+	Title->SetNamed(false);
+	Title->SetRinged(false);
+	Title->Status = L"SUP";
 	// Each step slides by a transform of its own: two are on screen while one
 	// replaces the other.
 	for (unsigned i = 0; i < Steps->Children->Size; ++i)
@@ -211,6 +215,13 @@ void SetupPage::Detach()
 	_subscription = _networkListener = 0;
 	// The status bar is left as it is: the next screen sets it in its own
 	// Loaded, which may come before this Unloaded.
+}
+
+void SetupPage::OnTitleSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	// The line's room is the pivot's top margin, as MetroMainView's Title.
+	Wizard->Margin = Thickness(0, e->NewSize.Height, 0, 0);
 }
 
 // Intro: the title flies in, then the ring shows while the network is

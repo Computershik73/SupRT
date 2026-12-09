@@ -14,8 +14,9 @@
 //
 // Its numbers x 0.8: "SUP" 23 -> 18.4 Medium. A plain property, not a
 // DependencyProperty: only code sets it.
-// The setup wizard shows the same control bare, so its title is the main
-// page's to the pixel (SetupPage.xaml.h).
+// The setup wizard shows "SUP" as this line (SetNamed(false), SetRinged(false),
+// placed as the main page's), so its title is the main page's to the pixel
+// (SetupPage.xaml.h). "SUP" before the line (SetNamed(true)) is no one's now.
 //
 // The main page shows the line alone (SetNamed(false), the author's ruling
 // of 2026-11-14: "SUP" was one line too many): nothing at all when connected.

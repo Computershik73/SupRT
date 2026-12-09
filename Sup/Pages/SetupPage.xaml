@@ -7,7 +7,8 @@
     RequestedTheme="Dark">
 
     <!-- The first-run wizard (spec §8.3) in the app's modern Metro look
-         (modern Metro spec §6.10): "SUP" (MainPageTitlePanel) over a locked
+         (modern Metro spec §6.10): "SUP" in the main page's connection line
+         (MainPageTitlePanel, placed and spaced as there) over a locked
          pivot on Sup's living background, the step's name Light 32 in lower
          case as the main page's tabs (WaPivotHeaderTemplate). The items have
          no margin of their own, as the main page's: the content keeps 19.2
@@ -34,16 +35,9 @@
         <c:NoiseBackground x:Name="Noise"/>
 
         <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
-            <Pivot.Title>
-                <c:MainPageTitlePanel x:Name="Title">
-                    <c:MainPageTitlePanel.RenderTransform>
-                        <TranslateTransform/>
-                    </c:MainPageTitlePanel.RenderTransform>
-                </c:MainPageTitlePanel>
-            </Pivot.Title>
-
             <PivotItem x:Name="StepItem" Margin="0">
-                <Grid x:Name="Steps" Opacity="0">
+                <!-- 12.8 under the headers, as the calls tab's content (CallHistoryList). -->
+                <Grid x:Name="Steps" Opacity="0" Margin="0,12.8,0,0">
 
                     <!-- 0: language. Names in their own language, never translated. -->
                     <Grid Tag="SupSetupLanguageHeader" Visibility="Collapsed">
@@ -248,6 +242,17 @@
                 </Grid>
             </PivotItem>
         </Pivot>
+        <!-- "SUP" in the main page's connection line, placed as MetroMainView's Title:
+             not the pivot's own title, whose row set its own spacing (SUP stood 8 lower
+             than "connecting..." on the phone). The pivot is moved down by its height
+             (OnTitleSized), so the headers stand where the main page's do while it
+             connects. -->
+        <c:MainPageTitlePanel x:Name="Title" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              IsHitTestVisible="False" SizeChanged="OnTitleSized">
+            <c:MainPageTitlePanel.RenderTransform>
+                <TranslateTransform/>
+            </c:MainPageTitlePanel.RenderTransform>
+        </c:MainPageTitlePanel>
 
         <!-- The network check: Sup's dots in the middle of the work area; the
              background opens from them and, signed in, closes back onto them. -->

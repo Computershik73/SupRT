@@ -27,7 +27,9 @@
 // fade until the reveal.
 //
 // The look is the app's modern Metro (modern Metro spec §6.10), "SUP" kept
-// over the pivot (the author's word, 2026-12-09) and flying in; the step's
+// over the pivot (the author's word, 2026-12-09) and flying in - as the main
+// page's "connecting..." line, placed and spaced by the same means (not the
+// pivot's Title: its row stood "SUP" 8 lower, in a face of its own); the step's
 // name in the main page's face (WaPivotHeaderTemplate). The wizard has no
 // status bar, the main page has - and the phone's pivot sees to that itself:
 // its title stands 38 under the top of the screen with the bar or without (the template's
@@ -84,6 +86,7 @@ namespace Sup
 
 		private:
 			void OnLoaded();
+			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void Attach();
 			void Detach();
 			Windows::UI::Xaml::FrameworkElement^ StepAt(int index);
