@@ -33,6 +33,7 @@ namespace
 	const double kLeaveSeconds = 0.12;
 	const double kLeaveShift = 40;
 	const double kStepSeconds = 0.35;
+	const double kPickedSeconds = 0.25;  // the pinned part's coming and going
 	const double kStepShift = 60;
 
 	// The icon CropPage made (SetPicture), and the page to show it on.
@@ -171,7 +172,7 @@ void NewGroupPage::Reset()
 	source->Source = ContactGroups::Group(people, [](Object^ item) { return safe_cast<ContactItem^>(item)->Name; });
 	People->ItemsSource = source->View;  // a new list: nothing ticked
 	_picked->Clear();
-	People->Visibility = Shown(true);
+	PickStep->Visibility = Shown(true);
 	Members->Visibility = Shown(false);
 	PreviousButton->Visibility = Shown(false);
 	NextButton->Visibility = Shown(true);
@@ -261,9 +262,62 @@ void NewGroupPage::ShowPicked()
 			_picked->Append(selected->GetAt(i));
 		}
 	}
-	PickedPart->Visibility = Shown(_picked->Size > 0);  // "selected" and "people" only once one is ticked
+	// "selected" and "people" only once one is ticked: shown, the list slides down
+	// from under it (OnPickedSized); hidden, it goes and the list slides up.
+	if (_picked->Size > 0)
+	{
+		if (_pickedBoard != nullptr)
+		{
+			_pickedBoard->Stop();  // going away: back as it was
+			_pickedBoard = nullptr;
+		}
+		PickedPart->Visibility = Shown(true);
+	}
+	else if (PickedPart->Visibility == Windows::UI::Xaml::Visibility::Visible && _pickedBoard == nullptr)
+	{
+		auto board = ref new Storyboard();
+		Sup::Controls::Motion::AddFade(board, PickedPart, 1, 0, 0, kPickedSeconds);
+		Sup::Controls::Motion::AddSlide(board, People->RenderTransform, L"Y", 0, -PickedPart->ActualHeight, 0,
+			kPickedSeconds);
+		WeakReference weak(this);
+		board->Completed += ref new EventHandler<Object^>([weak](Object^ sender, Object^)
+		{
+			NewGroupPage^ self = weak.Resolve<NewGroupPage>();
+			if (self != nullptr && self->_pickedBoard == safe_cast<Storyboard^>(sender))  // not a bare sender: never equal
+			{
+				self->PickedPart->Visibility = Shown(false);  // the list goes up as the slide's end goes
+				self->_pickedBoard->Stop();
+				self->_pickedBoard = nullptr;
+			}
+		});
+		_pickedBoard = board;
+		Sup::Controls::Motion::Begin(board);
+	}
 	PickedCount->Text = _picked->Size.ToString();
 	MembersCount->Text = _picked->Size.ToString();
+}
+
+// The pinned part's height changed (shown, a row of tiles more or less): the list
+// under it slides from where it stood instead of jumping; shown, the part fades in.
+void NewGroupPage::OnPickedSized(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	const double moved = e->NewSize.Height - e->PreviousSize.Height;
+	if (moved == 0 || _pickedBoard != nullptr || PickedPart->Visibility != Windows::UI::Xaml::Visibility::Visible)
+	{
+		return;
+	}
+	auto board = ref new Storyboard();
+	if (e->PreviousSize.Height == 0)
+	{
+		Sup::Controls::Motion::AddFade(board, PickedPart, 0, 1, 0, kPickedSeconds);
+	}
+	Sup::Controls::Motion::AddSlide(board, People->RenderTransform, L"Y", -moved, 0, 0, kPickedSeconds);
+	board->Completed += ref new EventHandler<Object^>([](Object^ s, Object^)
+	{
+		safe_cast<Storyboard^>(s)->Stop();
+	});
+	Sup::Controls::Motion::Begin(board);
 }
 
 void NewGroupPage::OnTileClick(Object^ sender, ItemClickEventArgs^ e)
@@ -313,8 +367,8 @@ void NewGroupPage::Step(bool naming)
 	PreviousButton->Visibility = Shown(naming);
 	NextButton->Visibility = Shown(!naming);
 	CreateButton->Visibility = Shown(naming);
-	FrameworkElement^ from = naming ? safe_cast<FrameworkElement^>(People) : safe_cast<FrameworkElement^>(Members);
-	FrameworkElement^ to = naming ? safe_cast<FrameworkElement^>(Members) : safe_cast<FrameworkElement^>(People);
+	FrameworkElement^ from = naming ? safe_cast<FrameworkElement^>(PickStep) : safe_cast<FrameworkElement^>(Members);
+	FrameworkElement^ to = naming ? safe_cast<FrameworkElement^>(Members) : safe_cast<FrameworkElement^>(PickStep);
 	Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard down, if up
 	// The strip over the content's whole leave and enter, as the wizard's (SetupPage::MoveHeader).
 	Localizer &loc = AppHost::Current().Localizer();

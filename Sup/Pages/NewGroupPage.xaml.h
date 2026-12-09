@@ -22,8 +22,11 @@
 //    margin is overridden for this list) - never ourselves. Once one is ticked,
 //    on top "selected" over those picked as the main page's pinned tiles (no
 //    "+"; they come and go as items with the theme's add/delete motion; a tap
-//    takes one off) and "people" over the list - not before. "Next" once there
-//    is one.
+//    takes one off) and "people" over the list - not before. That part is
+//    pinned over the list, not its header (the author's word, 2026-12-09: it
+//    stays while the list is flicked); as its height changes the list slides
+//    from where it stood (OnPickedSized), and the last one unticked, it fades
+//    as the list slides up. "Next" once there is one.
 //  Step 2: the icon (a tap picks a picture: PickerContinuation GroupPhoto ->
 //    CropPage, which hands the square back through SetPicture) beside the
 //    subject's box, and "participants" over them as the group info page lists
@@ -75,6 +78,7 @@ namespace Sup
 			void OnTilesPanelLoaded(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void OnPickedSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void UpdateCreate();
 			void ShowPicked();
 			void FitTiles();
@@ -88,6 +92,7 @@ namespace Sup
 			Platform::Collections::Vector<Platform::Object^>^ _picked;  // the tiles' and the participants' (kept: tiles animate)
 			Windows::UI::Xaml::Controls::ItemsWrapGrid^ _tilesPanel;
 			Sup::Controls::StepStrip^ _strip;  // the step names, the one item's Header
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _pickedBoard;  // the pinned part going away, or null
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

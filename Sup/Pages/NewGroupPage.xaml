@@ -66,54 +66,66 @@
         <Pivot x:Name="Steps" IsLocked="True">
         <PivotItem x:Name="StepItem" Margin="0">
         <Grid>
-        <!-- Step 1: those picked as tiles (a tap takes one off), then the people. -->
-        <ListView x:Name="People" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
-                  Padding="19.2,0,0,0" ItemContainerStyle="{StaticResource RowStyle}">
-            <ListView.Resources>
-                <!-- The phone's check box stands 9.5 under a row's top (generic.xaml's
-                     ListViewItemMultiselectCheckBoxMargin), its 25.5 centred on a line of
-                     text; on these rows, the 54.4 picture's middle: 27.2 - 12.75. -->
-                <Thickness x:Key="ListViewItemMultiselectCheckBoxMargin">0,14.45,0,0</Thickness>
-            </ListView.Resources>
-            <ListView.RenderTransform>
+        <!-- Step 1: those picked as tiles (a tap takes one off), pinned over the people
+             (the author's word, 2026-12-09: it stays while the list is flicked), opaque
+             and over the list: its height changing - the first tick, a new row of
+             tiles, the last one gone - the list slides from where it stood
+             (NewGroupPage::OnPickedSized), not jumps. Both slide as one on a step change. -->
+        <Grid x:Name="PickStep">
+            <Grid.RenderTransform>
                 <TranslateTransform/>
-            </ListView.RenderTransform>
-            <ListView.Header>
-                <StackPanel>
-                    <StackPanel x:Name="PickedPart" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" Margin="0,3.2,0,6.4">
-                            <TextBlock x:Name="PickedLabel" Style="{StaticResource WaFieldLabelStyle}"/>
-                            <TextBlock x:Name="PickedCount" Style="{StaticResource WaFieldCountStyle}"/>
-                        </StackPanel>
-                        <!-- Tiles come and go as items do (AddDeleteThemeTransition). -->
-                        <GridView x:Name="PickedTiles" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTileClick"
-                                  Padding="0,0,9.6,0" ItemContainerStyle="{StaticResource WaTiltGridItemStyle}"
-                                  ItemTemplate="{StaticResource TileTemplate}"
-                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled">
-                            <GridView.ItemContainerTransitions>
-                                <TransitionCollection>
-                                    <AddDeleteThemeTransition/>
-                                </TransitionCollection>
-                            </GridView.ItemContainerTransitions>
-                            <GridView.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3" Loaded="OnTilesPanelLoaded"/>
-                                </ItemsPanelTemplate>
-                            </GridView.ItemsPanel>
-                        </GridView>
-                        <TextBlock x:Name="PeopleLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
-                    </StackPanel>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border x:Name="PickedPart" Visibility="Collapsed" Padding="19.2,0,0,0" Canvas.ZIndex="1"
+                    Background="{ThemeResource PhoneBackgroundBrush}" SizeChanged="OnPickedSized">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,3.2,0,6.4">
+                    <TextBlock x:Name="PickedLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                    <TextBlock x:Name="PickedCount" Style="{StaticResource WaFieldCountStyle}"/>
                 </StackPanel>
-            </ListView.Header>
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"/>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-            <ListView.GroupStyle>
-                <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
-            </ListView.GroupStyle>
-        </ListView>
+                <!-- Tiles come and go as items do (AddDeleteThemeTransition). -->
+                <GridView x:Name="PickedTiles" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTileClick"
+                          Padding="0,0,9.6,0" ItemContainerStyle="{StaticResource WaTiltGridItemStyle}"
+                          ItemTemplate="{StaticResource TileTemplate}"
+                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled">
+                    <GridView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition/>
+                        </TransitionCollection>
+                    </GridView.ItemContainerTransitions>
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3" Loaded="OnTilesPanelLoaded"/>
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                </GridView>
+                <TextBlock x:Name="PeopleLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
+            </StackPanel>
+            </Border>
+            <ListView x:Name="People" Grid.Row="1" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
+                      Padding="19.2,0,0,0" ItemContainerStyle="{StaticResource RowStyle}">
+                <ListView.Resources>
+                    <!-- The phone's check box stands 9.5 under a row's top (generic.xaml's
+                         ListViewItemMultiselectCheckBoxMargin), its 25.5 centred on a line of
+                         text; on these rows, the 54.4 picture's middle: 27.2 - 12.75. -->
+                    <Thickness x:Key="ListViewItemMultiselectCheckBoxMargin">0,14.45,0,0</Thickness>
+                </ListView.Resources>
+                <ListView.RenderTransform>
+                    <TranslateTransform/>
+                </ListView.RenderTransform>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"/>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+                <ListView.GroupStyle>
+                    <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
+                </ListView.GroupStyle>
+            </ListView>
+        </Grid>
 
         <!-- Step 2: the group's icon and subject, then its participants as the group info page lists them. -->
         <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="False" Visibility="Collapsed"
