@@ -1,0 +1,5 @@
+LIBRARY MFCAPTUREENGINE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    MFCreateCaptureEngine

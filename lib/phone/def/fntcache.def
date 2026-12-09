@@ -1,0 +1,4 @@
+LIBRARY FNTCACHE.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

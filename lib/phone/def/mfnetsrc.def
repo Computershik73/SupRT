@@ -1,0 +1,7 @@
+LIBRARY MFNETSRC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    MFCreateByteCacheFile
+    MFCreateCacheManager
+    MFCreateFileBlockMap

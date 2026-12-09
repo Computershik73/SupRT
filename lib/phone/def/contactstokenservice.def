@@ -1,0 +1,6 @@
+LIBRARY ContactsTokenService.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvchostPushServiceGlobals

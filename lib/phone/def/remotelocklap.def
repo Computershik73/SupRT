@@ -1,0 +1,4 @@
+LIBRARY RemoteLockLap.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

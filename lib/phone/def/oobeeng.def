@@ -1,0 +1,8 @@
+LIBRARY oobeeng.dll
+EXPORTS
+    PrePinStartTiles
+    PreinstallApps
+    UIXGetSchemaFactory
+    UIXSchemaFinalUnloaded
+    UIXSchemaLoaded
+    UIXSchemaUnloaded

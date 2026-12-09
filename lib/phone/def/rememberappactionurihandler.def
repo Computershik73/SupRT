@@ -1,0 +1,6 @@
+LIBRARY RememberAppActionUriHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

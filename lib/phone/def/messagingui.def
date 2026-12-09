@@ -1,0 +1,6 @@
+LIBRARY MessagingUI.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,4 @@
+LIBRARY MSCOREE.DLL
+EXPORTS
+    DllGetActivationFactory
+    _CorExeMain

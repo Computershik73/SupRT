@@ -1,0 +1,5 @@
+LIBRARY DIAGTRACK.DLL
+EXPORTS
+    RunDll32Main
+    ServiceMain
+    SvchostPushServiceGlobals

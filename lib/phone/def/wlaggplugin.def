@@ -1,0 +1,6 @@
+LIBRARY WLAggPlugin.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

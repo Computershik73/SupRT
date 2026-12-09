@@ -1,0 +1,9 @@
+LIBRARY CommsVCardParser.dll
+EXPORTS
+    CreateCardParser
+    CreateCardParserEx
+    CreateCardParserExA
+    CreateICalGen
+    CreateVCardGen
+    EncodeQP
+    GenerateSingleContactFromAggregate

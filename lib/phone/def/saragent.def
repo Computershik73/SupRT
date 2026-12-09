@@ -1,0 +1,3 @@
+LIBRARY SarAgent.dll
+EXPORTS
+    GET_SVC

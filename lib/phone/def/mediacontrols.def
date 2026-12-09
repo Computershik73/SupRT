@@ -1,0 +1,4 @@
+LIBRARY MediaControls.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

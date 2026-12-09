@@ -1,0 +1,4 @@
+LIBRARY NocenterCm.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,6 @@
+LIBRARY UserDataService.dll
+EXPORTS
+    CreateInprocConnectionHandle
+    ServiceMain
+    SvchostPushServiceGlobals
+    TeardownInprocConnectionHandle

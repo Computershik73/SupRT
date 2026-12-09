@@ -1,0 +1,4 @@
+LIBRARY NPXO.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,5 @@
+LIBRARY WapiIhvExt.dll
+EXPORTS
+    DllMain
+    Dot11ExtIhvGetVersionInfo
+    Dot11ExtIhvInitService

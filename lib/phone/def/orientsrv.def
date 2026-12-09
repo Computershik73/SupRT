@@ -1,0 +1,4 @@
+LIBRARY orientsrv.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,5 @@
+LIBRARY ZMQ_BGProxy.dll
+EXPORTS
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

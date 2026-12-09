@@ -1,0 +1,149 @@
+<UserControl
+    x:Class="Sup.Views.AttachPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- WhatsApp 2.16's AttachPanel (controls/attachpanel.xaml) on
+         PhoneChromeBrush: the title (AttachMedia, PhoneTextNormalStyle, 16 ->
+         12.8 below) over six tiles on the accent, their picture 54 -> 43.2 at
+         the top of the middle row (rows 0.225* / 0.525* / 0.25*), the word
+         white at 12 -> 9.6 from the left. Portrait's order: camera, album,
+         document, contact, audio, place (AttachPanelViewModel). Contact and
+         place need what Sup cannot send yet: off, at WhatsApp's disabled
+         opacity.
+         Squares, as 2.16's - but three across the panel's width rather than
+         136 at the left whatever the screen: 19.2 from the sides, 9.6 apart
+         (a tile's own margin; the grid's right adds the rest). Their side
+         comes from the width alone (MeasureOverride): as stars in both
+         directions they took the keyboard's height too, which differs between
+         keyboards and languages, and were oblongs of another shape each time.
+         Room left under them stays chrome. And they are buttons as the
+         phone's are: pressed, a tile tilts under the finger and sinks
+         (PointerDownThemeAnimation, the system Button's own), where the bare
+         button they were did not answer the touch at all.
+         Modern Metro (spec M §6.3, the artifact's ".att"): no title, the
+         panel on the page's background; three across with 8 between them
+         (5 px), 19.2 at the sides and 12.8 under them; a tile square
+         (MeasureOverride; the artifact's 1.25 : 1 read as squashed - the
+         author, 2026-11-14), the accent, flat (the artifact's level-1 shadow
+         on each went the same day: the panel is a layer itself), its word 14.4 at the bottom left 6.4
+         in (9 px, 4 px), the picture in the middle; opening, the tiles come
+         as a readerboard, 20 ms apart (Motion::AddBoardIn, Open). -->
+    <UserControl.Resources>
+        <Style x:Key="TileText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="14.4"/>
+            <Setter Property="Margin" Value="6.4,0,6.4,6.4"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="Tile" TargetType="Button">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Margin" Value="0,0,8,8"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border Background="{ThemeResource PhoneAccentBrush}">
+                                <ContentPresenter Content="{TemplateBinding Content}"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Title" Visibility="Collapsed"/>
+        <Grid x:Name="Tiles" Grid.Row="1" Margin="19.2,9.6,11.2,4.8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Button x:Name="Camera" Tag="0" Grid.Row="0" Grid.Column="0" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-camera.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="CameraText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="Album" Tag="0" Grid.Row="0" Grid.Column="1" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-picture.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="AlbumText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="Document" Tag="1" Grid.Row="0" Grid.Column="2" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-doc.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="DocumentText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="ContactTile" Tag="4" Grid.Row="1" Grid.Column="0" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-contact.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="ContactText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="AudioTile" Tag="2" Grid.Row="1" Grid.Column="1" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-audio.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="AudioText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+            <Button x:Name="LocationTile" Tag="5" Grid.Row="1" Grid.Column="2" Click="OnTile" Style="{StaticResource Tile}">
+                <Grid>
+                    
+                    <Image Source="ms-appx:///Assets/Wa/attach-location.png" Width="43.2" Height="43.2" VerticalAlignment="Center" Margin="0,0,0,12.8"/>
+                    <TextBlock x:Name="LocationText" Style="{StaticResource TileText}"/>
+                </Grid>
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

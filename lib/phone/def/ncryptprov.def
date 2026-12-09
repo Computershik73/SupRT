@@ -1,0 +1,5 @@
+LIBRARY NCRYPTPROV.DLL
+EXPORTS
+    GetKeyStorageInterface
+    SKCacheFlush
+    SetAuditingInterface

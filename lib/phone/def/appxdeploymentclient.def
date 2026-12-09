@@ -1,0 +1,20 @@
+LIBRARY APPXDEPLOYMENTCLIENT.DLL
+EXPORTS
+    AppxAddPackageToAllUserStoreForPbr
+    AppxDeletePackageFiles
+    AppxGetPackageType
+    AppxPackageRepositoryRecoverStagedPackages
+    AppxPackageRepositoryRecoverUserInstalls
+    AppxPreRegisterPackage
+    AppxPreStageCleanupRunTask
+    AppxRecoverUserInstallsForUpgrade
+    AppxRequestRemovePackageForUser
+    AppxValidatePackages
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    GetApplicability
+    GetPackageApplicabilityForUserLogon
+    IsPackageInstalled
+    RDSRecoverRequests
+    ReArmAppxPreStageCleanupTask

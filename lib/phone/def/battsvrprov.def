@@ -1,0 +1,5 @@
+LIBRARY BattSvrProv.dll
+EXPORTS
+    DllMain
+    SruInitializeProvider
+    SruUninitializeProvider

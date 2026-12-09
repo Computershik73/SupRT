@@ -1,0 +1,7 @@
+LIBRARY DavSyncProvider.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    HandleWebDavMeetingResponseForAppointment
+    HandleWebDavMeetingResponseForMeetingNotification
+    UpdateWebDavCalendarCapabilities

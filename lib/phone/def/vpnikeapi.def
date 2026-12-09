@@ -1,0 +1,26 @@
+LIBRARY VPNIKEAPI.DLL
+EXPORTS
+    CancelProcessEapAuthPacket
+    CloseTunnel
+    CreateTunnel
+    FreeConfigurationPayloadBuffer
+    FreeEapAuthAttributes
+    FreeEapAuthPacket
+    FreeIDPayloadBuffer
+    FreeTrafficSelectors
+    GetConfigurationPayloadRequest
+    GetIDPayload
+    GetNewTunnelID
+    GetServerEapAuthRequestPacket
+    GetTrafficSelectorsRequest
+    NewRasIncomingCall
+    ProcessAdditionalAddressNotification
+    ProcessConfigurationPayloadReply
+    ProcessConfigurationPayloadRequest
+    ProcessEapAuthPacket
+    ProcessTrafficSelectorsReply
+    ProcessTrafficSelectorsRequest
+    QueryEapAuthAttributes
+    RemoveTrafficSelectors
+    TunnelAuthDone
+    UpdateTunnel

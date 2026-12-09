@@ -1,0 +1,14 @@
+LIBRARY VoiceActivationService.dll
+EXPORTS
+    GET_SVC
+    createUserKeywordModel
+    deleteFromModel
+    getKeywordPhrases
+    getSizeAfterDeleting
+    getSoundModelHeader
+    getUserKeywordModelSize
+    getUserNames
+    parseDetectionEventData
+    querySoundModel
+    releaseSoundModelHeader
+    verifyUserRecording

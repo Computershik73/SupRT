@@ -1,0 +1,13 @@
+<Application
+    x:Class="BoundsProbe.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:BoundsProbe">
+
+    <!-- The font probe: does the app's own PhoneFontFamilyNormal reach the
+         phone's control templates? Bold, to be seen: the buttons' text. -->
+    <Application.Resources>
+        <FontFamily x:Key="PhoneFontFamilyNormal">ms-appx:///Assets/Fonts/SupWP-Bold.ttf#Sup WP</FontFamily>
+    </Application.Resources>
+
+</Application>

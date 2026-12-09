@@ -1,0 +1,4 @@
+LIBRARY IHDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

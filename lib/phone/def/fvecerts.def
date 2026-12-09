@@ -1,0 +1,17 @@
+LIBRARY FVECERTS.DLL
+EXPORTS
+    FveCertCanCertificateBeAdded
+    FveCertCreateCertInfo
+    FveCertCreateSelfSignedCertificate
+    FveCertFilterForValidCertificates
+    FveCertFindValidCertificates
+    FveCertFreeCertInfo
+    FveCertGetCertContextFromCert
+    FveCertGetCertContextFromPfx
+    FveCertGetCertHashFromCertContext
+    FveCertGetPrivateKeyHandle
+    FveCertGetPublicKeyHandle
+    FveCertIsAlternateCert
+    FveCertIsValidCertInfo
+    FveCertSignData
+    FveCertWritePfxFromCertContext

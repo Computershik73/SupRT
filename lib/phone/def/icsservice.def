@@ -1,0 +1,4 @@
+LIBRARY IcsService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

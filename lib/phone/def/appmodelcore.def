@@ -1,0 +1,7 @@
+LIBRARY AppModelCore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    IUnknown_QueryService
+    SHCreateThread

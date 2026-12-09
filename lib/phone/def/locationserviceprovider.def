@@ -1,0 +1,7 @@
+LIBRARY LocationServiceProvider.dll
+EXPORTS
+    DllMain
+    GCWLoggerEvent
+    GCWStateLoggerEvent
+    GeofencePowerStartEvent
+    GeofencePowerStopEvent

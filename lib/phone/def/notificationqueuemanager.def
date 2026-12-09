@@ -1,0 +1,16 @@
+LIBRARY NotificationQueueManager.dll
+EXPORTS
+    IQM_RegisterImageEventCallback
+    IQM_TileResourceRequest
+    NQM_Create
+    NQM_Destroy
+    NQM_GetNextNotificationTileInfo
+    NQM_IsInitialized
+    NQM_Paused
+    NQM_RegisterNotificationEventCallback
+    NQM_RemoveApp
+    NQM_RemoveTile
+    NQM_Resumed
+    NQM_SendTileNotificationRequest
+    NQM_SetCurrentTileSize
+    NQM_SetSupportsTileFlyout

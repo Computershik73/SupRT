@@ -1,0 +1,4 @@
+LIBRARY EnterpriseInstallDll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

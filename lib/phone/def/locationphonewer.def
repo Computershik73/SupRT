@@ -1,0 +1,6 @@
+LIBRARY LocationPhoneWer.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

@@ -1,0 +1,6 @@
+LIBRARY ExternalPlugin.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

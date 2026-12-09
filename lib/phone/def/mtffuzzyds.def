@@ -1,0 +1,4 @@
+LIBRARY mtffuzzyds.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

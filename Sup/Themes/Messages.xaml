@@ -1,0 +1,704 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- The chat's bubbles (spec UI §6): WhatsApp 2.16's MessageBubbleContainer,
+         MessageBubble, MessageFooterPanel and its MessageViewPanels, which it
+         built in code, as templates here - its numbers x 0.8 (spec UI §3.1),
+         code fills the parts. Apart from Themes/WhatsApp.xaml (spec UI §15:
+         split when it grows); merged after it, so the Wa* keys are seen. -->
+
+    <!-- UnreadDividerViewModel: on the dark theme a band of white at 38/255
+         and text 153,153,153; on the light one the same in black (it lies on
+         the page, not on a bubble). Only literals in a theme dictionary. -->
+    <!-- Modern Metro (spec M §6.3, the artifact's ".bub"): someone else's
+         bubble on WaIncomingBrush - the artifact's #2a2a2a, a step over the
+         chrome's #1f1f1f; on the light theme a step over its #dddddd - with
+         the theme's text colour; ours on the accent, in white. WaSystemLineBrush:
+         the two lines of a call's or the unread line (".sysl": white at .25). -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#26FFFFFF"/>
+            <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF999999"/>
+            <SolidColorBrush x:Key="WaIncomingBrush" Color="#FF2A2A2A"/>
+            <SolidColorBrush x:Key="WaIncomingTextBrush" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="WaSystemLineBrush" Color="#40FFFFFF"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="WaDividerBrush" Color="#26000000"/>
+            <SolidColorBrush x:Key="WaDividerTextBrush" Color="#FF666666"/>
+            <SolidColorBrush x:Key="WaIncomingBrush" Color="#FFE6E6E6"/>
+            <SolidColorBrush x:Key="WaIncomingTextBrush" Color="#FF000000"/>
+            <SolidColorBrush x:Key="WaSystemLineBrush" Color="#40000000"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- A tap on a part of a bubble is a Button around it, drawn as its content
+         alone: the inverted list (spec UI §6.1) let no Tapped, Holding or
+         RightTapped through to its items on the 8.1 emulators, while pointer
+         events, which Button's Click is made of, did (plan U3 task 11). -->
+    <Style x:Key="WaBareButtonStyle" TargetType="Button">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <!-- Pressed, it dims: a tap on a download answered nothing. -->
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.6" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A part of a bubble that tilts when pressed - the bubble itself, the
+         author's picture (bubble parts design §3): WaBareButtonStyle's Button
+         (the inverted list passes pointer events only), the phone's tilt
+         instead of the dim. A part inside it that is a Button of its own (a
+         photo, a quote, a media button) takes the press, so this one stays. -->
+    <Style x:Key="WaTiltButtonStyle" TargetType="Button" BasedOn="{StaticResource WaBareButtonStyle}">
+        <!-- Never focused: a tap on a bubble must not take the focus off the
+             input line (the keyboard went down). -->
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root" Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal">
+                                    <Storyboard>
+                                        <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="PointerOver"/>
+                                <VisualState x:Name="Pressed">
+                                    <Storyboard>
+                                        <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Disabled"/>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- MessageBubbleContainer + MessageBubble: columns 24 (none in a
+         selectable list: the phone's ListViewItem draws the check box and
+         moves the content itself) / 0.25* / 0.5* / 0.25* / 24 - an incoming
+         bubble takes columns 1-2 (the left 75 %), ours 2-3, the divider all
+         five (code sets which). Rows: the incoming tail, the author, the
+         content and footer, our tail; under them the reactions (Sup's, spec
+         UI §7). The background spans the author and the content.
+         Modern Metro (the artifact's chat x 1.6): the day's title over the
+         first message of a local day, out of the bubble (the hold and the
+         swipe do not take it) - Segoe WP Light 25.6, lower case, the subtle
+         brush, 9.6 above and 6.4 under it (".day"); the tail a square
+         triangle 9.6 a side (".bub.g": a 3 px border, 6 px); the content 8
+         above and below, 11.2 at the sides (".bub" padding 5 / 7). -->
+    <Style TargetType="c:MessageBubble">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MessageBubble">
+                    <Grid x:Name="PART_Root">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="19.2"/>
+                            <ColumnDefinition Width="0.25*"/>
+                            <ColumnDefinition Width="0.5*"/>
+                            <ColumnDefinition Width="0.25*"/>
+                            <ColumnDefinition Width="19.2"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="PART_Day" Grid.Column="1" Grid.ColumnSpan="3" Margin="0,9.6,0,6.4"
+                                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
+                                   Foreground="{ThemeResource WaSubtleBrush}" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
+                        <!-- The reply's sign, uncovered as the bubble is swiped right: the
+                             probe D3's - its own size (24 cut the glyph), the text's colour
+                             (the subtle brush never came bright); code moves it from the
+                             row's corner to the bubble by its transform. -->
+                        <SymbolIcon x:Name="PART_Sign" Grid.RowSpan="2" Grid.ColumnSpan="5" Symbol="MailReply"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{ThemeResource PhoneForegroundBrush}"
+                                    Opacity="0" IsHitTestVisible="False">
+                            <SymbolIcon.RenderTransform>
+                                <TranslateTransform x:Name="PART_SignShift"/>
+                            </SymbolIcon.RenderTransform>
+                        </SymbolIcon>
+                        <!-- SupRT: a group's author's picture beside the last bubble of their run;
+                             a part of its own (bubble parts design §3): it tilts alone and
+                             opens the author's info (MessageBubble::OnAvatarClick). -->
+                        <Button x:Name="PART_AvatarBox" Grid.Row="1" Grid.Column="1" Width="32" Height="32" HorizontalAlignment="Left"
+                                VerticalAlignment="Bottom" Style="{StaticResource WaTiltButtonStyle}" Visibility="Collapsed">
+                            <Grid Background="{StaticResource WaChromeBrush}">
+                                <Image x:Name="PART_Avatar" Stretch="UniformToFill"/>
+                            </Grid>
+                        </Button>
+                        <Grid x:Name="PART_Bubble" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Left"
+                              Background="Transparent">
+                            <Grid.RenderTransform>
+                                <TranslateTransform x:Name="PART_Shift"/>
+                            </Grid.RenderTransform>
+                            <!-- The bubble's own press (bubble parts design §3): it tilts, the
+                                 whole of it - text, caption, free room. Its parts that are
+                                 Buttons of their own (a picture, a band, a quote, a media
+                                 button) take their presses, so it stays still for them. In
+                                 select mode it takes no touch at all (MessageBubble::Show):
+                                 the row's check box does. -->
+                            <Button x:Name="PART_BubbleTap" Style="{StaticResource WaTiltButtonStyle}"
+                                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Polygon x:Name="PART_Tail" Points="0,0 0,9.6 9.6,9.6" Margin="9.6,0" HorizontalAlignment="Left"
+                                             RenderTransformOrigin="0.5,0.5" Fill="{ThemeResource PhoneAccentBrush}">
+                                        <Polygon.RenderTransform>
+                                            <CompositeTransform x:Name="PART_TailTransform" TranslateY="1"/>
+                                        </Polygon.RenderTransform>
+                                    </Polygon>
+                                    <Rectangle x:Name="PART_Background" Grid.Row="1" Grid.RowSpan="3" Fill="{ThemeResource PhoneAccentBrush}"/>
+                                    <!-- The author: SmallTextFontSize 18.667 -> 14.93,
+                                         MetadataBrush, margins 12-12,4,0,4 x 0.8 (its -12
+                                         made up for its RichTextBox's padding). -->
+                                    <TextBlock x:Name="PART_Author" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                               FontSize="{StaticResource WaFontSizeSmall}" Foreground="{StaticResource WaMetadataBrush}"
+                                               Margin="11.2,3.2,11.2,3.2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Left" Visibility="Collapsed"/>
+                                    <!-- SupRT: a line under the author sets their name off from the message. -->
+                                    <Rectangle x:Name="PART_AuthorLine" Grid.Row="1" Height="0.8" Margin="11.2,0" VerticalAlignment="Bottom"
+                                               Fill="{StaticResource WaMetadataBrush}" Opacity="0.5" Visibility="Collapsed"/>
+                                    <Border x:Name="PART_Content" Grid.Row="2" Margin="11.2,8"/>
+                                    <!-- The time and the ticks in a zone of their own along the
+                                         bubble's bottom edge (row 3): at the end of the text's
+                                         last line they lay on the text, on a document's ring, on
+                                         a voice note. On a picture alone they stay on it (code
+                                         moves them to row 2). -->
+                                    <c:MessageFooter x:Name="PART_Footer" Grid.Row="3" Margin="11.2,3.2,9.6,4.8"
+                                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False"/>
+                                    <TextBlock x:Name="PART_Reactions" Grid.Row="5" FontFamily="{StaticResource WaTextFontFamily}"
+                                               FontSize="{StaticResource WaFontSizeSmall}" Margin="9.6,1.6,9.6,0"
+                                               HorizontalAlignment="Left" TextWrapping="NoWrap" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- MessageFooterPanel: "edited" (Sup's), the time and our status icon
+         25x18 -> 20x14.4 with 6,0,0,3 -> 4.8,0,0,2.4 - WhatsApp's white PNGs as
+         they are, the read ones blue. Modern Metro: the artifact's "time" -
+         8 px at .7, 8 px from the text -> 12.8 at 0.7 (the opacity is code's,
+         with the colour: white on ours, the theme's text on someone else's);
+         a starred message's star before it (protocol 21). -->
+    <Style TargetType="c:MessageFooter">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:MessageFooter">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="PART_Star" Text="&#x2605;" FontSize="12.8" Margin="0,0,4.8,0"
+                                   VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Edited" FontSize="12.8" Margin="0,0,4.8,0"
+                                   VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                        <TextBlock x:Name="PART_Time" FontSize="12.8" VerticalAlignment="Bottom"/>
+                        <Image x:Name="PART_Status" Width="20" Height="14.4" Margin="4.8,0,0,1.6" Stretch="UniformToFill"
+                               VerticalAlignment="Bottom" Visibility="Collapsed"/>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- TextMessageViewPanel: the text wrapped, 4 x 0.8 below the author or
+         the bubble's edge (-2 x 0.8 under an author: code's). Its runs are
+         code's: markers, links, emoji pieces in their own font, and at its end
+         the footer's room. Modern Metro: the artifact's 11 px -> 17.6; white
+         on ours, the theme's text on someone else's (code's). -->
+    <Style TargetType="c:TextMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:TextMessageView">
+                    <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Foreground="White"
+                                   TextWrapping="Wrap" IsTextSelectionEnabled="False" Margin="0,-1.6,0,0"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- LargeEmojiMessageViewPanel: one to three emoji at 128 -> 102.4, no
+         bubble; the footer's room after them as in a text. -->
+    <Style TargetType="c:LargeEmojiMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:LargeEmojiMessageView">
+                    <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaEmojiFontFamily}" FontSize="102.4"
+                                   Foreground="White" TextWrapping="Wrap" IsTextSelectionEnabled="False"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A line across the feed, not a bubble (the artifact's ".sysl"): a call
+         among the messages, with its glyph, and "N unread". Centred between
+         two lines 35.2 x 1.6 (22 x 1 px), 8 between the parts, the text 14.4
+         in the subtle brush (9 px, mid). -->
+    <Style TargetType="c:UnreadDividerView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:UnreadDividerView">
+                    <Grid HorizontalAlignment="Center">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle Width="35.2" Height="1.6" Margin="0,0,8,0" Fill="{ThemeResource WaSystemLineBrush}"
+                                   VerticalAlignment="Center"/>
+                        <BitmapIcon x:Name="PART_Arrow" Grid.Column="1" Width="14.4" Height="14.4" Margin="0,0,8,0"
+                                    Foreground="{ThemeResource WaSubtleBrush}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PART_Text" Grid.Column="2" FontSize="14.4" Foreground="{ThemeResource WaSubtleBrush}"
+                                   TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" MaxWidth="240"/>
+                        <Rectangle Grid.Column="3" Width="35.2" Height="1.6" Margin="8,0,0,0"
+                                   Fill="{ThemeResource WaSystemLineBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A photo or a video as a tile with no padding (modern Metro M3, the
+         artifact's ".bub.pic"): the picture TileWidth wide (150 px -> 240,
+         narrower on a narrow page), its height by its shape (code's), on the
+         inactive grey until the preview comes; without a caption the time lies
+         on it at the bottom over a shade - transparent to black at .7 (".im
+         span"); with one it is a bubble's picture, the caption under it.
+         A video's duration or size 25.6 Light at the top left (out of the
+         caption's way); 2.16's RoundButton 96 x 0.8 with its ring in the
+         middle; the transfer's bar at the bottom. -->
+    <Style TargetType="c:ImageMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:ImageMessageView">
+                    <!-- Three parts (bubble parts design §3): the picture is a Button of
+                         its own that dims alone (WaBareButtonStyle: the viewer, or the
+                         download); the round button lies over it as a Button of its own
+                         (WaMediaButtonStyle, 76.8 as 2.16's ring was); the caption under it
+                         is the bubble's text - the bubble's press, which tilts the whole.
+                         A caption is the whole of it, the bubble's 17.6 and padding (three
+                         lines on the picture's shade cut a long one off); the shade is
+                         the footer's alone, when there is no caption. -->
+                    <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <RichTextBlock x:Name="PART_Caption" Grid.Row="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Foreground="White" TextWrapping="Wrap" IsTextSelectionEnabled="False"
+                                   Margin="11.2,6.4,11.2,1.6" HorizontalAlignment="Left" Visibility="Collapsed"/>
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <Grid x:Name="PART_Picture" Background="{StaticResource WaInactiveBrush}">
+                        <Image x:Name="PART_Thumb" Stretch="UniformToFill" IsHitTestVisible="False"/>
+                        <Rectangle x:Name="PART_Shade" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0"/>
+                                    <GradientStop Color="#B3000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <TextBlock x:Name="PART_Info" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="25.6" Foreground="White"
+                                   Margin="9.6,4.8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                   IsHitTestVisible="False" Visibility="Collapsed"/>
+                        <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Padding="0"
+                                     VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
+                    </Button>
+                    <Button x:Name="PART_Button" Style="{StaticResource WaMediaButtonStyle}" Width="76.8" Height="76.8"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- An album of four and more (AlbumMessageView): 2 x 2 tiles TileWidth
+         square, 3.2 between them; "+N" on the fourth in Light 38.4 white over
+         black at .6; the footer's shade along the bottom as a photo's. -->
+    <Style TargetType="c:AlbumMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:AlbumMessageView">
+                    <Grid x:Name="PART_Grid">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="3.2"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="3.2"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Button x:Name="PART_Tile0" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image0" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress0" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
+                        </Button>
+                        <Button x:Name="PART_Tile1" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image1" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress1" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
+                        </Button>
+                        <Button x:Name="PART_Tile2" Grid.Row="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}"><Image x:Name="PART_Image2" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress2" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
+                        </Button>
+                        <Button x:Name="PART_Tile3" Grid.Row="2" Grid.Column="2" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid Background="{StaticResource WaInactiveBrush}">
+                                <Image x:Name="PART_Image3" Stretch="UniformToFill"/>
+                                <ProgressBar x:Name="PART_Progress3" Foreground="White" Maximum="1" Padding="0"
+                                             VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                                <Grid x:Name="PART_More" Background="#99000000" Visibility="Collapsed">
+                                    <TextBlock x:Name="PART_MoreText" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="38.4"
+                                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Grid>
+                        </Button>
+                        <!-- Each tile's own round button (bubble parts design §4), over the
+                             tile and not in it - the tile dims alone, the button tilts alone;
+                             none on the "+N" tile (code). -->
+                        <Button x:Name="PART_Button0" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button1" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button2" Grid.Row="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Button x:Name="PART_Button3" Grid.Row="2" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <Rectangle x:Name="PART_Shade" Grid.Row="2" Grid.ColumnSpan="3" Height="46.4" VerticalAlignment="Bottom"
+                                   IsHitTestVisible="False" Visibility="Collapsed">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Color="#00000000" Offset="0"/>
+                                    <GradientStop Color="#B3000000" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- AudioMessageViewPanel: picture | button | bar (code mirrors them for
+         their voice messages); the picture 80 x 0.8, the microphone 18 x 0.8
+         sticking out of its inner side by half; RoundButton's default 48 x 0.8;
+         PlaybackSlider's track (white at 0.4, 4 x 0.8 high, 6 x 0.8 down) at
+         18,20,12 x 0.8; the duration (SmallTextFontSize) at 18,30 x 0.8. -->
+    <!-- A voice note's or an audio file's bar (the user, 2026-11-17): the
+         platform's Slider - its thumb, its drag, a tap that moves it, Value -
+         drawn finer than the phone's own (its track 9, thumb 9.5 x 19 were too
+         heavy in a bubble - the user): the track 3.2 as 2.16's line, the thumb
+         the phone's rectangle made slender, 4.8 x 14.4, centred on the track.
+         The phone's room around it (17.5 above, 30.5 under) is left out: it
+         pushed the duration away. The
+         colours are the bubble's text (code: Foreground) - the track at 0.4,
+         the part played and the thumb whole; the phone's accent fill would
+         vanish on our accent bubble. The part names are the phone's: Slider
+         finds its pieces by them. 0..1, fine steps. A first version drew a
+         round thumb on a 3.2 line - not the platform's (the user). -->
+    <Style x:Key="WaSeekSliderStyle" TargetType="Slider">
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Maximum" Value="1"/>
+        <Setter Property="StepFrequency" Value="0.001"/>
+        <Setter Property="SmallChange" Value="0.01"/>
+        <Setter Property="LargeChange" Value="0.1"/>
+        <Setter Property="IsThumbToolTipEnabled" Value="False"/>
+        <Setter Property="ManipulationMode" Value="None"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="SliderContainer" Height="14.4" Background="Transparent">
+                        <Grid x:Name="HorizontalTemplate">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Rectangle x:Name="HorizontalTrackRect" Grid.ColumnSpan="3" Fill="{TemplateBinding Foreground}" Opacity="0.4"
+                                       Height="3.2" VerticalAlignment="Center"/>
+                            <Rectangle x:Name="HorizontalDecreaseRect" Fill="{TemplateBinding Foreground}"
+                                       Height="3.2" VerticalAlignment="Center"/>
+                            <Thumb x:Name="HorizontalThumb" Grid.Column="1" Width="4.8" Height="14.4"
+                                   Background="{TemplateBinding Foreground}" BorderBrush="{TemplateBinding Foreground}"
+                                   BorderThickness="0" DataContext="{TemplateBinding Value}">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"/>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="c:AudioMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:AudioMessageView">
+                    <Grid x:Name="PART_Root" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle x:Name="PART_ThumbBack" Width="64" Height="64" Fill="{StaticResource WaPanelBrush}"/>
+                        <Image x:Name="PART_Thumb" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <Image x:Name="PART_Mic" Width="14.4" Margin="-7.2,0,-7.2,0" VerticalAlignment="Bottom"
+                               Stretch="Uniform" Visibility="Collapsed"/>
+                        <!-- The round button (bubble parts design §4, the user's 2026-11-17 for
+                             voice notes too): download, cancel, retry, play / pause here. -->
+                        <Button x:Name="PART_Button" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                VerticalAlignment="Center"/>
+                        <!-- The bar is the platform's Slider (the user's: the progress bar a
+                             finger moves, WaSeekSliderStyle), its track's middle at the
+                             button's (32 of the row's 64: 32 - 14.4 / 2 = 24.8); the duration
+                             under its thumb, 4.8 away (24.8 + 14.4 + 4.8 = 44). 2.16's 16 and
+                             24 had the duration under a 3.2 line - the thumb lay on it. -->
+                        <Slider x:Name="PART_Bar" Style="{StaticResource WaSeekSliderStyle}" Margin="14.4,24.8,9.6,0"
+                                VerticalAlignment="Top"/>
+                        <TextBlock x:Name="PART_Duration" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
+                                   Margin="14.4,44,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="PART_Info" FontSize="{StaticResource WaFontSizeSmall}" Foreground="White"
+                                   Margin="14.4,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <ProgressBar x:Name="PART_Progress" Foreground="White" Maximum="1" Margin="14.4,0,9.6,0"
+                                     VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A document, a contact, a place (modern Metro M3, spec M §6.3): a band
+         TileWidth wide and 64 high on the bubble, a square 64 at its left - on
+         the accent, or the contact's picture - with the glyph in it, then the
+         name 17.6 and a second line 14.4 at 0.7 (a document's type and size),
+         11.2 from the square; colours code's (the side). A document's download
+         ring 38.4 at the right; the transfer's bar along the bottom. -->
+    <Style TargetType="c:DocumentMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:DocumentMessageView">
+                    <!-- Two parts (bubble parts design §3): the band - the square, the
+                         name and the line under it - is a Button that dims alone and
+                         opens the file (or downloads it); the round button at its right
+                         (WaMediaButtonStyle) is one of its own. With no button (the file
+                         is here) the band takes its column too (code: its ColumnSpan). -->
+                    <Grid x:Name="PART_Band" Height="64">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="PART_Tap" Grid.ColumnSpan="2" Style="{StaticResource WaBareButtonStyle}"
+                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="64"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle x:Name="PART_Square"/>
+                                <Image x:Name="PART_Icon" Width="21.6" Height="25.6" Stretch="UniformToFill"/>
+                                <StackPanel Grid.Column="1" Margin="11.2,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="PART_Name" FontFamily="{StaticResource WaTextFontFamily}" FontSize="17.6"
+                                               TextWrapping="NoWrap" TextTrimming="WordEllipsis"/>
+                                    <TextBlock x:Name="PART_Info" FontSize="14.4" Opacity="0.7" TextWrapping="NoWrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="PART_Button" Grid.Column="2" Style="{StaticResource WaMediaButtonStyle}" Width="38.4" Height="38.4"
+                                Margin="0,0,11.2,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <ProgressBar x:Name="PART_Progress" Grid.ColumnSpan="3" Foreground="White" Maximum="1" Padding="0"
+                                     VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="c:ContactMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:ContactMessageView">
+                    <Grid x:Name="PART_Band" Height="64" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Width="64" Height="64" Stretch="UniformToFill"/>
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Margin="11.2,0" TextWrapping="NoWrap"
+                                   TextTrimming="WordEllipsis" VerticalAlignment="Center"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="c:LocationMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:LocationMessageView">
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}">
+                    <Grid x:Name="PART_Root" Height="64">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle x:Name="PART_Square"/>
+                        <Image Source="ms-appx:///Assets/Wa/location.png" Width="38.4" Height="38.4" Stretch="Uniform"/>
+                        <TextBlock x:Name="PART_Name" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                   FontSize="17.6" Margin="11.2,0" TextWrapping="NoWrap" TextTrimming="WordEllipsis"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                    </Button>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- StickerMessageViewPanel (2.18): 190 x 0.8 square, 16 above and 32 below
+         x 0.8; the sticker icon and its word until its PNG is drawn. -->
+    <Style TargetType="c:StickerMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:StickerMessageView">
+                    <Grid Width="152" Height="152" Margin="0,12.8,0,25.6" HorizontalAlignment="Left" Background="Transparent">
+                        <Image x:Name="PART_Picture" Stretch="Uniform"/>
+                        <StackPanel x:Name="PART_Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <BitmapIcon UriSource="ms-appx:///Assets/Wa/inline-sticker.png" Width="38.4" Height="38.4"
+                                        Foreground="{StaticResource WaMetadataBrush}"/>
+                            <TextBlock x:Name="PART_Word" FontSize="{StaticResource WaFontSizeSmall}"
+                                       Foreground="{StaticResource WaMetadataBrush}" HorizontalAlignment="Center"
+                                       Margin="0,4.8,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- RevokedMessageViewPanel (2.18): the icon 20 x 0.8 at 0.65, 4 x 0.8 down;
+         the words 24 x 0.8 in italics at 0.65 (margins are code's). -->
+    <Style TargetType="c:RevokedMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:RevokedMessageView">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="PART_Icon" Source="ms-appx:///Assets/Wa/inline-revoke.png" Width="16" Height="16"
+                               Stretch="UniformToFill" Opacity="0.65" VerticalAlignment="Top"/>
+                        <RichTextBlock x:Name="PART_Text" Grid.Column="1" FontFamily="{StaticResource WaTextFontFamily}"
+                                       FontSize="19.2" FontStyle="Italic" Foreground="White" Opacity="0.65"
+                                       TextWrapping="Wrap" IsTextSelectionEnabled="False"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- UnsupportedMessageViewPanel: 28 x 0.8, wrapped, at 0.65. -->
+    <Style TargetType="c:UnsupportedMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:UnsupportedMessageView">
+                    <RichTextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}" FontSize="22.4"
+                                   Foreground="White" Opacity="0.65" TextWrapping="Wrap" IsTextSelectionEnabled="False"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- QuotedMessageViewPanel (2.18) on a bubble, the artifact's ".qt": a
+         shade of black at .22 over the bubble, the bar 2.5 px -> 4 in the
+         bubble's text colour, the author Semibold over a line of the text, both
+         9 px -> 14.4 (line height 1.3); margins -1/-3/4 px -> -1.6, -4.8, 6.4
+         (code's: the bubble puts it), inside 2/6 px -> 3.2, 9.6. Up to three
+         lines (2.18's MaxHeight). The colours are code's (the side). -->
+    <Style TargetType="c:QuotedMessageView">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:QuotedMessageView">
+                    <Button x:Name="PART_Tap" Style="{StaticResource WaBareButtonStyle}" HorizontalAlignment="Stretch">
+                    <Grid x:Name="PART_Root" Background="#38000000">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Rectangle x:Name="PART_Bar" Fill="White"/>
+                        <StackPanel Grid.Column="1" Margin="9.6,3.2,9.6,3.2">
+                            <TextBlock x:Name="PART_Author" FontFamily="{StaticResource WaSemiboldTextFontFamily}" FontSize="14.4"
+                                       LineHeight="18.72" Foreground="White" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="PART_Text" FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"
+                                       LineHeight="18.72" Foreground="White" TextWrapping="Wrap" MaxLines="3"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                    </Button>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

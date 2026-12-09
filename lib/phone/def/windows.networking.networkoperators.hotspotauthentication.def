@@ -1,0 +1,7 @@
+LIBRARY WINDOWS.NETWORKING.NETWORKOPERATORS.HOTSPOTAUTHENTICATION.DLL
+EXPORTS
+    CleanupHotspotProfiles
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    RegisterHotspotProfile

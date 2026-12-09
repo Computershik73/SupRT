@@ -1,0 +1,4 @@
+LIBRARY MTFBrowserDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

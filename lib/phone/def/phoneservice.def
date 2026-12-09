@@ -1,0 +1,5 @@
+LIBRARY PhoneService.dll
+EXPORTS
+    CreateInProcPhoneService
+    ServiceMain
+    SvchostPushServiceGlobals

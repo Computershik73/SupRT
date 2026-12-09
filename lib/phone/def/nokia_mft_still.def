@@ -1,0 +1,4 @@
+LIBRARY nokia_mft_still.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

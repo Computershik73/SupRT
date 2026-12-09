@@ -1,0 +1,4 @@
+LIBRARY WallpaperSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

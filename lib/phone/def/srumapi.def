@@ -1,0 +1,13 @@
+LIBRARY SRUMAPI.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    SruCreateCheckpoint
+    SruFreeRecordSet
+    SruQueryStats
+    SruQueryStatsBySeqNumber
+    SruRegisterRealTimeStats
+    SruUnregisterRealTimeStats
+    SruUpdateStats

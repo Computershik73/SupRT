@@ -1,0 +1,5 @@
+LIBRARY SlowMotionEffect.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

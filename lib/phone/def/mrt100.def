@@ -1,0 +1,3 @@
+LIBRARY MRT100.DLL
+EXPORTS
+    GetManagedRuntimeService

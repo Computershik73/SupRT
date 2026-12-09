@@ -1,0 +1,15 @@
+LIBRARY slh.dll
+EXPORTS
+    SlhDoesLocaleRequireYomi
+    SlhGetActualLocale
+    SlhGetActualLocaleEx
+    SlhGetSortGroupCharRanges
+    SlhGetSortGroupCount
+    SlhGetSortGroupDisplayString
+    SlhGetSortGroupID
+    SlhInitSession
+    SlhInitSessionEx
+    SlhUninitSession
+    WGCGetCharacterGroupDisplayName
+    WGCGetDefaultGroupingLetters
+    WGCGetGroupingLetter

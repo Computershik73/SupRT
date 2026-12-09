@@ -1,0 +1,26 @@
+LIBRARY AccountAccessor.dll
+EXPORTS
+    AcquireDataStoreLock
+    AcquireDataStoreLockEx
+    CloseDataStoreLock
+    CreateDataStoreLock
+    CreateDefaultWindowsLiveAccount
+    CreateUIXActiveSyncAccountAccessor
+    CreateUIXPopImapAccountAccessor
+    DllCanUnloadNow
+    DllGetClassObject
+    GetConversationSyncDateFilter
+    GetConversationSyncEnabled
+    GetDomainFromEmail
+    GetSQMPartnerType
+    GetUnifiedInboxEnabled
+    GetUnifiedInboxServerValue
+    IsExtendedConversationSyncDateFiltersSupported
+    ReleaseDataStoreLock
+    SetConversationSyncDateFilter
+    SetConversationSyncEnabled
+    SetUnifiedInboxEnabled
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    UpdateWebDavAccountProperties
+    VerifyDataStoreLockOwner

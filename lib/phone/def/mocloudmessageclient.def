@@ -1,0 +1,10 @@
+LIBRARY MOCloudMessageClient.dll
+EXPORTS
+    CloudMessaging_DeleteMessage
+    CloudMessaging_GetLocalChanges
+    CloudMessaging_SaveMmsMessage
+    CloudMessaging_SaveSmsMessage
+    CloudMessaging_SaveUniqueId
+    CloudMessaging_SetMessageAsRead
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,7 @@
+LIBRARY CAActionUriHandler.dll
+EXPORTS
+    ClearCAUploadFolder
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

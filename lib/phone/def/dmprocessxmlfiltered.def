@@ -1,0 +1,4 @@
+LIBRARY dmprocessxmlfiltered.dll
+EXPORTS
+    DMProcessConfigVpnXML
+    DMProcessConfigXMLFiltered

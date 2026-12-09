@@ -1,0 +1,7 @@
+LIBRARY WMPHOTO.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

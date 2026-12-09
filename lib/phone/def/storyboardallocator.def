@@ -1,0 +1,4 @@
+LIBRARY StoryboardAllocator.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

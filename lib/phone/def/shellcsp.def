@@ -1,0 +1,4 @@
+LIBRARY shellcsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

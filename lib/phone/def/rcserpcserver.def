@@ -1,0 +1,25 @@
+LIBRARY RcseRpcServer.dll
+EXPORTS
+    ??0CRcseRpcData@@QAA@PAVIRcseSendLinkInternal@@@Z
+    ??0CRcseRpcData@@QAA@PAVIRcseSendLinkInternal@@KPAEK@Z
+    ??0CRcseRpcServerDownlinkImpl@@QAA@XZ
+    ??0CRcseRpcServerUplinkImpl@@QAA@PAVIRcseRpcServerUplinkObserver@@@Z
+    ??1CRcseRpcData@@UAA@XZ
+    ??1CRcseRpcServerDownlinkImpl@@UAA@XZ
+    ??1CRcseRpcServerUplinkImpl@@UAA@XZ
+    ?Argument@CRcseRpcData@@QAAAAVIRcseIpcArg@@XZ
+    ?CommandName@CRcseRpcData@@QBAKXZ
+    ?Data@CRcseRpcData@@QBAPAEXZ
+    ?DataLen@CRcseRpcData@@QBAKXZ
+    ?DecodeArgument@CRcseRpcData@@QAAHXZ
+    ?Enqueue@CRcseRpcData@@QAAHXZ
+    ?IsAppAtForeground@CRcseRpcServerUplinkImpl@@QAA_NXZ
+    ?IsAppInstalled@CRcseRpcServerDownlinkImpl@@UAAJPBGAAK@Z
+    ?Reset@CRcseRpcServerDownlinkImpl@@UAAXXZ
+    ?SendData@CRcseRpcServerDownlinkImpl@@UAAJKPAEK@Z
+    ?SendDataToOba@CRcseRpcServerDownlinkImpl@@UAAJKPAEK@Z
+    ?SendMedia@CRcseRpcServerDownlinkImpl@@UAAJPAEK@Z
+    ?SetMediaObserver@CRcseRpcServerUplinkImpl@@QAAXPAVIRcseRpcServerUplinkMediaObserver@@@Z
+    ?SetName@CRcseRpcData@@QAAXK@Z
+    ?SetObserver@CRcseRpcServerUplinkImpl@@QAAXPAVIRcseRpcServerUplinkObserver@@@Z
+    ?SetOwnedData@CRcseRpcData@@QAAXPAEK@Z

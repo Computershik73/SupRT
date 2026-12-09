@@ -1,0 +1,8 @@
+LIBRARY WPAutoBright.dll
+EXPORTS
+    ABGetAutoMaxBrightness
+    ABGetControlMode
+    ABGetCurrentBrightness
+    ABSetAutoMaxBrightness
+    ABSetControlMode
+    ABSetManualBrightness

@@ -1,0 +1,15 @@
+LIBRARY MosHostClient.dll
+EXPORTS
+    MosExecCommand
+    MosGetActiveClients
+    MosGetBrowseCacheSizeInMBytes
+    MosGetDataDirectory
+    MosGetResourceDirectory
+    MosHostClose
+    MosHostFree
+    MosHostOpen
+    MosOpenReadHandle
+    MosReportCacheMiss
+    OdmlClose
+    OdmlOpen
+    OdmlStartInstallation

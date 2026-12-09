@@ -1,0 +1,4 @@
+LIBRARY MMPhoneDeviceApi.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

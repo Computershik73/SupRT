@@ -1,0 +1,7 @@
+LIBRARY bmrhandlerfactory.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

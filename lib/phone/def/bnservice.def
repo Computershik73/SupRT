@@ -1,0 +1,4 @@
+LIBRARY bnservice.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

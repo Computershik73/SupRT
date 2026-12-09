@@ -1,0 +1,3 @@
+LIBRARY VidStream.dll
+EXPORTS
+    CreateUsbVidStreamService

@@ -1,0 +1,6 @@
+LIBRARY AriAMRNBSink.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

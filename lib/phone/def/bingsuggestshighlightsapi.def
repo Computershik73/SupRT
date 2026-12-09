@@ -1,0 +1,6 @@
+LIBRARY BingSuggestsHighlightsApi.dll
+EXPORTS
+    CleanupAndUpdateHighlightsEnabledForTiles
+    GetHighlightForTile
+    RefreshHighlights
+    RegisterTileForHighlights

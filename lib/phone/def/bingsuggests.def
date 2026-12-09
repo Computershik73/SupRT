@@ -1,0 +1,4 @@
+LIBRARY BingSuggests.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,3 @@
+LIBRARY CfmClient.dll
+EXPORTS
+    CfmNotifReport

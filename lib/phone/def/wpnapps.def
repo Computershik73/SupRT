@@ -1,0 +1,5 @@
+LIBRARY WPNAPPS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

@@ -1,0 +1,6 @@
+LIBRARY BingIdentityManagerCM.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

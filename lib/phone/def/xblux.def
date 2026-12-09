@@ -1,0 +1,4 @@
+LIBRARY XBLUx.dll
+EXPORTS
+    GF_ShowGamerCard
+    GF_ShowInvite

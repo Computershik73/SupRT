@@ -1,0 +1,7 @@
+LIBRARY WalletModel.dll
+EXPORTS
+    EnsureMarketplaceInitialized
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    WalletModelInitialize
+    WalletModelUninitialize

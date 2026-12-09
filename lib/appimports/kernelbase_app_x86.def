@@ -1,0 +1,13 @@
+LIBRARY KERNELBASE.DLL
+EXPORTS
+    GetTokenInformation@20
+    LoadLibraryExW@12
+    AddAccessAllowedAce@16
+    ConnectNamedPipe@8
+    CreateNamedPipeW@32
+    CreateWellKnownSid@16
+    DisconnectNamedPipe@4
+    GetLengthSid@4
+    InitializeAcl@12
+    InitializeSecurityDescriptor@8
+    SetSecurityDescriptorDacl@16

@@ -1,0 +1,22 @@
+LIBRARY FBAuthClient.dll
+EXPORTS
+    ??0FBAuthRPCClient@@IAA@XZ
+    ??1FBAuthRPCClient@@UAA@XZ
+    ?AcquireHandle@FBAuthRPCClient@@UAAJPBGPAK@Z
+    ?AuthenticateCredentials@FBAuthRPCClient@@UAAJAAKAAV?$SecureStringBasic@G@@@Z
+    ?CancelAuthentication@FBAuthRPCClient@@UAAJAAK@Z
+    ?CancelExchangeToken@FBAuthRPCClient@@UAAJAAK@Z
+    ?CreateInstance@FBAuthRPCClient@@SAJPAPAV1@@Z
+    ?GetAccessToken@FBAuthRPCClient@@UAAJAAKAAV?$SecureStringBasic@G@@@Z
+    ?GetFBAuthenticatedLink@FBAuthRPCClient@@UAAJAAKPBGPAPAG@Z
+    ?GetFBAuthenticatedLink@FBAuthRPCClient@@UAAJAAKPBGPAV?$basic_string@GU?$char_traits@G@utl@@V?$allocator@G@2@@utl@@@Z
+    ?GetLegacyTokens@FBAuthRPCClient@@UAAJAAKAAV?$SecureStringBasic@G@@11PAV?$basic_string@GU?$char_traits@G@utl@@V?$allocator@G@2@@utl@@@Z
+    ?GetMachineID@FBAuthRPCClient@@UAAJAAKAAV?$SecureStringBasic@G@@@Z
+    ?GetUID@FBAuthRPCClient@@UAAJAAKPAV?$basic_string@GU?$char_traits@G@utl@@V?$allocator@G@2@@utl@@@Z
+    ?OnInvalidTokens@FBAuthRPCClient@@UAAJAAKJ@Z
+    ?QueryStatus@FBAuthRPCClient@@UAAJAAKAAW4eFBAuthState@@AAJ@Z
+    ?ReleaseHandle@FBAuthRPCClient@@UAAJAAK@Z
+    ?RemoveAccount@FBAuthRPCClient@@UAAJAAK@Z
+    ?RequestExchangeToken@FBAuthRPCClient@@UAAJAAK@Z
+    CreateFBAuthRPCClient
+    GetFBAuthenticatedLinkForDefaultAccount

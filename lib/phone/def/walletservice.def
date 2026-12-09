@@ -1,0 +1,5 @@
+LIBRARY WalletService.dll
+EXPORTS
+    DefaultDisplayNameCallback
+    ServiceMain
+    SvchostPushServiceGlobals

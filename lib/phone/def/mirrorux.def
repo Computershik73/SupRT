@@ -1,0 +1,9 @@
+LIBRARY MirrorUX.dll
+EXPORTS
+    GetConnectedDisplayName
+    RegisterMirroringConnectionObserverCallback
+    StartDiscoveryAgentWithAutoreconnect
+    StopMirroringSession
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    UnRegisterMirroringConnectionObserverCallback

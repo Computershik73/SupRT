@@ -1,0 +1,17 @@
+LIBRARY MSDMO.DLL
+EXPORTS
+    DMOEnum
+    DMOGetName
+    DMOGetTypes
+    DMOGuidToStrA
+    DMOGuidToStrW
+    DMORegister
+    DMOStrToGuidA
+    DMOStrToGuidW
+    DMOUnregister
+    MoCopyMediaType
+    MoCreateMediaType
+    MoDeleteMediaType
+    MoDuplicateMediaType
+    MoFreeMediaType
+    MoInitMediaType

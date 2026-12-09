@@ -1,0 +1,12 @@
+LIBRARY OfficeUtilsWP.dll
+EXPORTS
+    DeleteStoredEmailAttachment
+    GetOfEmailAttStoreDir
+    GetOfTempDocStoreDir
+    GetOfficeSQMManagerInstance
+    InitializeOfficeSQMManager
+    IsNetworkError
+    MsoGetDSSFile
+    PurgeAttachmentIfOld
+    PurgeOldAttachments
+    RemoveOfficeMessageSessionFromCacheForCurrentThread

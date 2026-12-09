@@ -1,0 +1,6 @@
+LIBRARY PCPTPM12.DLL
+EXPORTS
+    DllInstall
+    DllUnregisterServer
+    GetAsymmetricEncryptionInterface
+    GetRngInterface

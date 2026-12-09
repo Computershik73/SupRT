@@ -1,0 +1,6 @@
+LIBRARY DeviceLockDataSource.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

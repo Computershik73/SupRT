@@ -1,0 +1,6 @@
+LIBRARY spsreng.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

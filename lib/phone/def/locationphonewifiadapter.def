@@ -1,0 +1,6 @@
+LIBRARY LocationPhoneWiFiAdapter.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

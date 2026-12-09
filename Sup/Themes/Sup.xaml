@@ -1,0 +1,225 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Sup's colours, brushes and text styles (spec В§4), merged into App.xaml. -->
+
+    <!-- Sup's accent, UI.COLOR_ACCENT of Sup for MeeGo (the header's middle
+         green), in place of the phone's. Every brush of SDK 8.1 made of
+         SystemColorControlAccentColor (themeresources.xaml, Default) is
+         redefined here with it: the system's brushes resolve that colour in
+         their own dictionary, so redefining only the colour would change
+         nothing. The accent is the same in the dark and the light theme
+         (modern Metro spec §3), so the Default dictionary is the only one:
+         a theme without its own dictionary takes Default's. Its brushes spell
+         the colour out (a theme dictionary is looked up on its own: no
+         StaticResource out). -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <SolidColorBrush x:Key="PhoneHighContrastSelectedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="JumpListDefaultEnabledBackground" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListPickerFlyoutPresenterSelectedItemForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarBackgroundThemeBrush" Color="#FF086458" Opacity="0.16"/>
+            <SolidColorBrush x:Key="PhoneAccentBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="PhoneRadioCheckBoxPressedBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="TextSelectionHighlightColorThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ButtonPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="CheckBoxPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxHighlightedBorderThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxItemSelectedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ComboBoxPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="HyperlinkPressedForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListBoxItemSelectedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListBoxItemSelectedPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemCheckHintThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemCheckSelectingThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemDragBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ListViewItemSelectedPointerOverBorderThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ProgressBarIndeterminateForegroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreaseBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreasePointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="SliderTrackDecreasePressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainPointerOverBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="ToggleSwitchCurtainPressedBackgroundThemeBrush" Color="#FF086458"/>
+            <SolidColorBrush x:Key="LoopingSelectorSelectionBackgroundThemeBrush" Color="#FF086458"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+    <Color x:Key="SupAccentColor">#FF086458</Color>
+    <SolidColorBrush x:Key="SupAccentBrush" Color="{StaticResource SupAccentColor}"/>
+
+    <!-- ProgressRing paints PhoneBackgroundBrush (black) under its dots while it
+         turns (generic.xaml: Background, BackgroundOverlay): a black square on
+         Sup's backgrounds and on the QR code's white. -->
+    <Style TargetType="ProgressRing">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+
+    <SolidColorBrush x:Key="SupEmeraldBrush" Color="#FF0D8271"/>
+    <SolidColorBrush x:Key="SupHintBrush" Color="#CCFFFFFF"/>
+
+    <!-- A setup step's explanation: 20, Segoe WP, white at 80 %, the app's 19.2 from the sides. -->
+    <Style x:Key="SupHintTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="Foreground" Value="{StaticResource SupHintBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="19.2,0,19.2,0"/>
+    </Style>
+    <!-- What a setup step is about, under its header: as the main page's calls tab's
+         empty text - Light 25.6, white at 60 % (the author's word, 2026-12-09, from the
+         canvas). Fixed white: the wizard and supd's page are always dark. -->
+    <Style x:Key="SupStepHintTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SupHintTextStyle}">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="25.6"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+    </Style>
+
+    <!-- Segoe UI Symbol's Phone and Refresh carry their weight low: their ink's
+         centre of mass is 1.27 and 1.1 DIP (at the app bar's 20) below the
+         arrows', so in a round icon they looked sunk. A negative top margin
+         lifts the glyph's box by half of it - layout, not RenderTransform, so
+         the glyph still lands on whole pixels. -->
+    <Style x:Key="SupPhoneGlyphStyle" TargetType="SymbolIcon">
+        <Setter Property="Margin" Value="0,-2.5,0,0"/>
+    </Style>
+    <Style x:Key="SupRefreshGlyphStyle" TargetType="SymbolIcon">
+        <Setter Property="Margin" Value="0,-2.2,0,0"/>
+    </Style>
+
+    <!-- A small caption over what it names ("your phone number"): 15, white at 60 %. -->
+    <Style x:Key="SupCaptionTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="19.2,0,19.2,0"/>
+    </Style>
+
+    <!-- The same caption on the app's own pages (Settings, Profile, a new
+         group): there the page follows the theme (modern Metro spec §3), so
+         the colour is the theme's PhoneMidBrush, not white - the wizard and
+         About stay dark and keep the caption above. -->
+    <Style x:Key="SupNoteTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SupCaptionTextStyle}">
+        <Setter Property="Foreground" Value="{ThemeResource PhoneMidBrush}"/>
+    </Style>
+
+    <!-- What to do, in order (StepLines of Sup for MeeGo): a big light number,
+         the line beside it; no rules between the rows (modern Metro: space, not lines). The number is white,
+         not the accent: the accent is the background's own green. -->
+    <Style x:Key="SupStepNumberStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="32"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="Margin" Value="19.2,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SupStepTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Margin" Value="12,10,19.2,10"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="SupStepRowStyle" TargetType="Grid">
+        <Setter Property="MinHeight" Value="52"/>
+    </Style>
+
+    <!-- The phone number written on the page itself (Sup for MeeGo): "+" and
+         the digits in big light type, a line under them - brighter and thicker
+         while typing. No box: the system's white field sat on Sup's green like
+         a form. The part names are TextBox's (SDK 8.1 generic.xaml).
+         Every letter of it is drawn by a TextBox: a TextBox lays its line out
+         taller than a TextBlock of the same font (52.9 against 48 DIPs at 40)
+         and sets its baseline its own way, so a TextBlock example beside the
+         digits typed stood 2-4 DIPs above them. The grey example is a second,
+         read-only TextBox under the field (SupPhoneUnderlayStyle, the same
+         layout without the line; SetupPage), the "+" is the field's text, and
+         the field's white digits cover their grey copy. Not one TextBox in the
+         other's template: so nested, the template did not apply at all.
+         A TextBox's text view asks for no height of its own: ContentElement
+         takes MinHeight (the system's template does the same) - 56, a line of
+         the 40 DIP type and some - else the field folded to nothing. -->
+    <Style x:Key="SupPhoneTextBoxStyle" TargetType="TextBox">
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="40"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="MinHeight" Value="56"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="TextWrapping" Value="NoWrap"/>
+        <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Auto"/>
+        <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Grid Background="Transparent">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal"/>
+                                <VisualState x:Name="Disabled">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="ContentElement" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                    </Storyboard>
+                                </VisualState>
+                                <VisualState x:Name="Focused">
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="Opacity" To="1" Duration="0"/>
+                                        <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="Height" To="2" Duration="0"
+                                                         EnableDependentAnimation="True"/>
+                                    </Storyboard>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <ScrollViewer x:Name="ContentElement" Margin="0,0,0,8" MinHeight="{TemplateBinding MinHeight}"
+                                      HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                      HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                      VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                      VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                      Padding="{TemplateBinding Padding}" IsTabStop="False" ZoomMode="Disabled"
+                                      AutomationProperties.AccessibilityView="Raw"/>
+                        <Rectangle x:Name="Line" Height="1" VerticalAlignment="Bottom" Fill="{TemplateBinding Foreground}" Opacity="0.4"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- Grey by opacity, not by the brush: a TextBox draws its text without
+         the brush's alpha (#66FFFFFF came out white). -->
+    <Style x:Key="SupPhoneUnderlayStyle" TargetType="TextBox" BasedOn="{StaticResource SupPhoneTextBoxStyle}">
+        <Setter Property="Opacity" Value="0.4"/>
+        <Setter Property="IsReadOnly" Value="True"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="ContentElement" Margin="0,0,0,8" MinHeight="{TemplateBinding MinHeight}"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalScrollMode="Auto" VerticalScrollMode="Disabled"
+                                  HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                  IsTabStop="False" ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A character of the pairing code (the page builds them from code): big
+         light type, as Sup for MeeGo shows it. -->
+    <Style x:Key="SupCodeCharStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="56"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,4 @@
+LIBRARY managementcsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

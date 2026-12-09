@@ -1,0 +1,8 @@
+LIBRARY PhoneProvisionerUtils.dll
+EXPORTS
+    AcquireNamedMutex
+    ExpandEnvironmentVariables
+    ProcessColdBootProvXML
+    ProcessConfig
+    ProcessProvXMLFiles
+    ProcessTestHook

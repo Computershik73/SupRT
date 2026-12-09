@@ -1,0 +1,4 @@
+LIBRARY AuthHostClient.dll
+EXPORTS
+    AuthHost_AuthenticateAsynch
+    AuthHost_CancelAuthentication

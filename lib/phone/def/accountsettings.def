@@ -1,0 +1,6 @@
+LIBRARY AccountSettings.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

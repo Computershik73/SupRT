@@ -1,0 +1,20 @@
+LIBRARY PhoneAudio.dll
+EXPORTS
+    PhoneAudioGetContextualVolume
+    PhoneAudioGetVolumeByType
+    PhoneAudioIsMuted
+    PhoneAudioSetContextualVolume
+    PhoneAudioSetMute
+    PhoneCallAudioDisableRouting
+    PhoneCallAudioEnableCellular
+    PhoneCallAudioEnableRouting
+    PhoneCallAudioGetEndpoint
+    PhoneCallAudioIsCellularEnabled
+    PhoneCallAudioIsCellularRxMuted
+    PhoneCallAudioIsCellularTxMuted
+    PhoneCallAudioIsRoutingEnabled
+    PhoneCallAudioIsVOIPMuted
+    PhoneCallAudioMuteCellularRx
+    PhoneCallAudioMuteCellularTx
+    PhoneCallAudioMuteVOIP
+    PhoneCallAudioSetEndpoint

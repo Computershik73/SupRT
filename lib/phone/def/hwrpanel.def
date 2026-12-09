@@ -1,0 +1,4 @@
+LIBRARY HWRPanel.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

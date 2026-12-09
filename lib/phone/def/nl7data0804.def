@@ -1,0 +1,3 @@
+LIBRARY NL7Data0804.dll
+EXPORTS
+    NlsLangDataCall

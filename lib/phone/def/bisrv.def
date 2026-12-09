@@ -1,0 +1,5 @@
+LIBRARY BISRV.DLL
+EXPORTS
+    BipMain
+    ServiceMain
+    SvchostPushServiceGlobals

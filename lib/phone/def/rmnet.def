@@ -1,0 +1,11 @@
+LIBRARY RmNet.dll
+EXPORTS
+    RmAcquire
+    RmAddToResource
+    RmCloseResource
+    RmDeinitialize
+    RmGetResourceInfo
+    RmInitialize
+    RmOpenResource
+    RmRelease
+    RmRemoveFromResource

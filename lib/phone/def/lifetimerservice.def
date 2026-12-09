@@ -1,0 +1,3 @@
+LIBRARY LifeTimerService.dll
+EXPORTS
+    GET_SVC

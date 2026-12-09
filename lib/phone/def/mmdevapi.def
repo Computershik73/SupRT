@@ -1,0 +1,7 @@
+LIBRARY MMDEVAPI.DLL
+EXPORTS
+    ActivateAudioInterfaceAsync
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

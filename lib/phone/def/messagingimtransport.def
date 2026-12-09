@@ -1,0 +1,6 @@
+LIBRARY MessagingImTransport.dll
+EXPORTS
+    CreateContactStoreAccessInstance
+    DllCanUnloadNow
+    ServiceMain
+    SvchostPushServiceGlobals

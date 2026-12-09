@@ -1,0 +1,4 @@
+LIBRARY wpsckspmd.dll
+EXPORTS
+    CardAcquireContext
+    GetKeyStorageInterface

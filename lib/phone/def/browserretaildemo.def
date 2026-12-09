@@ -1,0 +1,4 @@
+LIBRARY BrowserRetailDemo.dll
+EXPORTS
+    Init
+    Shutdown

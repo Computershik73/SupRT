@@ -1,0 +1,4 @@
+LIBRARY WPNPRV.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

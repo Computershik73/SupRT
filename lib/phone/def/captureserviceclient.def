@@ -1,0 +1,12 @@
+LIBRARY CaptureServiceClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    PInvoke_CameraButtons_AddRefAcquire
+    PInvoke_CameraButtons_ReleaseAcquire
+    PInvoke_CameraButtons_SetCallback
+    PInvoke_LegacyAPIHelper_ClearCallback
+    PInvoke_LegacyAPIHelper_CompleteInit
+    PInvoke_LegacyAPIHelper_WaitInit
+    SHStrDupW

@@ -1,0 +1,15 @@
+LIBRARY WwanExt.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetAKAPrimeVectors
+    GetAKAVectors
+    GetDeviceAlgoCaps
+    GetMiniports
+    GetSIMVectors
+    GetSimPeerConfig
+    InvokeIdentityUI
+    MbnVectorsLibDeInit
+    MbnVectorsLibInit

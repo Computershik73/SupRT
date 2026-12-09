@@ -1,0 +1,4 @@
+LIBRARY MtpDuDeviceSvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

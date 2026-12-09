@@ -1,0 +1,5 @@
+LIBRARY Microsoft.Bing.Client.Graph.dll
+EXPORTS
+    ?oldHandler@@3P6AXXZA
+    DllCanUnloadNow
+    DllGetActivationFactory

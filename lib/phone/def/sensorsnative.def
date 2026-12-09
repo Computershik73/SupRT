@@ -1,0 +1,4 @@
+LIBRARY SensorsNative.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

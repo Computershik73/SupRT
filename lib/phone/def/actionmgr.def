@@ -1,0 +1,9 @@
+LIBRARY ActionMgr.dll
+EXPORTS
+    ActionMgrActivateService
+    ActionMgrBindToHandler
+    ActionMgrInitializeApi
+    ActionMgrRegisterJsonHandler
+    ActionMgrShutdownApi
+    ActionMgrSubmitActionJson
+    ActionMgrUnbindHandler

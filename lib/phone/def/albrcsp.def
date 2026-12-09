@@ -1,0 +1,4 @@
+LIBRARY ALBRCSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

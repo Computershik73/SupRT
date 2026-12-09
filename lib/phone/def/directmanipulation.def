@@ -1,0 +1,5 @@
+LIBRARY DIRECTMANIPULATION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

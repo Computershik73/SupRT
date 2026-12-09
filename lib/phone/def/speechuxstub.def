@@ -1,0 +1,6 @@
+LIBRARY SpeechUXStub.dll
+EXPORTS
+    InvokeSpeechForEditBox
+    InvokeSpeechFromIncomingMessageContext
+    InvokeSpeechNotifyToastStatus
+    InvokeSpeechUX

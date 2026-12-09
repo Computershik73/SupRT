@@ -1,0 +1,3 @@
+LIBRARY NcsdPluginSvc.dll
+EXPORTS
+    GET_SVC

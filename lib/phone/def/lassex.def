@@ -1,0 +1,4 @@
+LIBRARY lassex.dll
+EXPORTS
+    DeviceLockSvcMain
+    SvchostPushServiceGlobals

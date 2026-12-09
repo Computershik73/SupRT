@@ -1,0 +1,5 @@
+LIBRARY Windows.Phone.System.UserProfile.GameServices.Core.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

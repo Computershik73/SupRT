@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.DEVICES.ENUMERATION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

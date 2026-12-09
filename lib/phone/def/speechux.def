@@ -1,0 +1,6 @@
+LIBRARY SpeechUX.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

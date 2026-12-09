@@ -1,0 +1,26 @@
+LIBRARY RWSharedUX.dll
+EXPORTS
+    RWSharedUX_ApplicationId
+    RWSharedUX_CreateUniqueGUID
+    RWSharedUX_CurrentCultures_GetLocaleId
+    RWSharedUX_CurrentCultures_Refresh
+    RWSharedUX_DoesUILangMatchSearchLang
+    RWSharedUX_DownloadQueryUrl
+    RWSharedUX_DownloadUrl
+    RWSharedUX_GetBrowserAcceptLanguage
+    RWSharedUX_GetBrowserLangID
+    RWSharedUX_GetHttpDateTime
+    RWSharedUX_GetIsInCAMarket
+    RWSharedUX_GetLocalTimeZone
+    RWSharedUX_GetMOName
+    RWSharedUX_GetMarket
+    RWSharedUX_GetOemName
+    RWSharedUX_GetUserDefaultUILanguageNormalized
+    RWSharedUX_IsCortanaEnabled
+    RWSharedUX_IsInAlphaRegion
+    RWSharedUX_NormalizeLocale
+    RWSharedUX_RegisterDataProviders
+    RWSharedUX_SQMLogger_AddToSqmAverageNoRedirect
+    RWSharedUX_SQMLogger_IncrementSqmCountNoRedirect
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

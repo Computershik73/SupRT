@@ -1,0 +1,4 @@
+LIBRARY OfficeStoreShareAccounts.dll
+EXPORTS
+    DllGetClassObject
+    IsOfficeStoreAccount

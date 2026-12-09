@@ -1,0 +1,4 @@
+LIBRARY bootshsvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

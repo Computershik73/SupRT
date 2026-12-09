@@ -1,0 +1,4 @@
+LIBRARY Bthpbapservice.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

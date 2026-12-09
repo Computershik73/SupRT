@@ -1,0 +1,4 @@
+LIBRARY AISTokenManager.dll
+EXPORTS
+    CreateAISTokenManager
+    EnsureAISTokenNotExpired

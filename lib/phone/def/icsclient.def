@@ -1,0 +1,17 @@
+LIBRARY IcsClient.dll
+EXPORTS
+    IcsDeinitApi
+    IcsFreePeerList
+    IcsGetLastApiError
+    IcsGetPeerList
+    IcsGetPrivateConnectionSettings
+    IcsGetPublicConnectionSettings
+    IcsGetSharedInterfaceIndices
+    IcsGetSharingState
+    IcsInitApi
+    IcsRegisterNotification
+    IcsSetPrivateConnectionSettings
+    IcsSetPublicConnectionSettings
+    IcsSetSharingState
+    IcsSetSharingStateAsync
+    IcsUnregisterNotification

@@ -1,0 +1,4 @@
+LIBRARY WCNAPI.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

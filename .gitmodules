@@ -1,15 +1,23 @@
-[submodule "native/third_party/BaileysCPP"]
-	path = native/third_party/BaileysCPP
+# Third-party for SupCore (spec §10). Fetch with:
+#   git submodule update --init --recursive --depth 1
+# baileys-cpp follows voip (calls) until it merges into master, then master again;
+# Windows changes go upstream, never as local patches.
+[submodule "deps/baileys-cpp"]
+	path = deps/baileys-cpp
 	url = https://github.com/IarChep/BaileysCPP.git
-[submodule "native/third_party/zlib"]
-	path = native/third_party/zlib
-	url = https://github.com/madler/zlib.git
-[submodule "native/third_party/libwebp"]
-	path = native/third_party/libwebp
-	url = https://github.com/webmproject/libwebp.git
-[submodule "native/third_party/rlottie"]
-	path = native/third_party/rlottie
-	url = https://github.com/Samsung/rlottie.git
-[submodule "native/third_party/protobuf"]
-	path = native/third_party/protobuf
+	branch = voip
+# protobuf 21.12: the last release without abseil (tag v21.12).
+[submodule "deps/protobuf"]
+	path = deps/protobuf
 	url = https://github.com/protocolbuffers/protobuf.git
+	shallow = true
+# zlib 1.3.1 (tag v1.3.1).
+[submodule "deps/zlib"]
+	path = deps/zlib
+	url = https://github.com/madler/zlib.git
+	ignore = dirty
+# libwebp 1.4.0 (tag v1.4.0): stickers are WebP, which WinRT 8.1 cannot decode.
+[submodule "deps/libwebp"]
+	path = deps/libwebp
+	url = https://github.com/webmproject/libwebp.git
+	shallow = true

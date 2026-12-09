@@ -1,0 +1,5 @@
+LIBRARY dssvc.dll
+EXPORTS
+    InitializeService
+    ServiceMain
+    SvchostPushServiceGlobals

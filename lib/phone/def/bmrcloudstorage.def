@@ -1,0 +1,6 @@
+LIBRARY BmrCloudStorage.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

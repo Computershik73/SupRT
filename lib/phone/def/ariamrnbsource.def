@@ -1,0 +1,6 @@
+LIBRARY AriAMRNBSource.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

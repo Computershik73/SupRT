@@ -1,0 +1,6 @@
+LIBRARY QcVidEncMftMPEG48974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

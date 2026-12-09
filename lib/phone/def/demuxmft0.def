@@ -1,0 +1,4 @@
+LIBRARY DemuxMFT0.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

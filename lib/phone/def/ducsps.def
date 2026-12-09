@@ -1,0 +1,4 @@
+LIBRARY ducsps.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

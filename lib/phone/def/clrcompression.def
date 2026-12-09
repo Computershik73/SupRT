@@ -1,0 +1,9 @@
+LIBRARY CLRCOMPRESSION.DLL
+EXPORTS
+    deflate
+    deflateEnd
+    deflateInit2_
+    inflate
+    inflateEnd
+    inflateInit2_
+    zlibCompileFlags

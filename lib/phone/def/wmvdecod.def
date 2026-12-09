@@ -1,0 +1,7 @@
+LIBRARY WMVDECOD.DLL
+EXPORTS
+    CreateInstance
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

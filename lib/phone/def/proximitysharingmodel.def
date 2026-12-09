@@ -1,0 +1,5 @@
+LIBRARY ProximitySharingModel.dll
+EXPORTS
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

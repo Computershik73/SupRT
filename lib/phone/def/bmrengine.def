@@ -1,0 +1,23 @@
+LIBRARY bmrengine.dll
+EXPORTS
+    BmrPayload_CreateInstance
+    BmrRequestSync_CreateInstance
+    BmrRequest_CreateInstance
+    BmrSessionStore_CreateInstance
+    BmrSession_CreateInstance
+    BmrSyncEngine_CreateInstance
+    BmrSyncStatus_CreateInstance
+    BmrTaskScheduler_CreateInstance
+    BmrTask_CreateInstance
+    SvcEngAddServerLock
+    SvcEngGetServiceName
+    SvcEngGetStartWaitHint
+    SvcEngGetStopWaitHint
+    SvcEngInitServerLock
+    SvcEngInitialize
+    SvcEngLogEventFromServiceEngine
+    SvcEngRegisterComServer
+    SvcEngReleaseServerLock
+    SvcEngUninitialize
+    SvcEngUnregisterComServer
+    SvcEngWaitForShutdown

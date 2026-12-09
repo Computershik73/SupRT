@@ -1,0 +1,7 @@
+LIBRARY WLANUTIL.DLL
+EXPORTS
+    WlanIsActiveConsoleUser
+    WlanSignalValueToBar
+    WlanSsidToDisplayName
+    WlanStringToSsid
+    WlanUtf8SsidToDisplayName

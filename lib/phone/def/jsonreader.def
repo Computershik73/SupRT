@@ -1,0 +1,6 @@
+LIBRARY JsonReader.dll
+EXPORTS
+    CreateFileStream
+    CreateJsonDeserializer
+    CreateJsonReader
+    CreateJsonSerializer

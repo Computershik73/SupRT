@@ -1,0 +1,3 @@
+LIBRARY vzw_mhs_entitlement.dll
+EXPORTS
+    IsEntitled

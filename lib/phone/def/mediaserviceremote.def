@@ -1,0 +1,4 @@
+LIBRARY MediaServiceRemote.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

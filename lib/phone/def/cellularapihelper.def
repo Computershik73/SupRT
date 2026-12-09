@@ -1,0 +1,9 @@
+LIBRARY CellularAPIHelper.dll
+EXPORTS
+    AddModemFilter
+    GetModemLoggingRegistry
+    GetModemLoggingSupport
+    RemoveModemFilter
+    SetModemLoggingRegistry
+    StartModemLogging
+    StopModemLogging

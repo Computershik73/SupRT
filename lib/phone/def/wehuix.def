@@ -1,0 +1,4 @@
+LIBRARY wehuix.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

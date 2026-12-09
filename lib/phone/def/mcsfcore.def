@@ -1,0 +1,4 @@
+LIBRARY mcsfcore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

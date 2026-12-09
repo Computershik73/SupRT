@@ -1,0 +1,4 @@
+LIBRARY unenrollhook.dll
+EXPORTS
+    EnterpriseResourceManager_DeleteAllResources
+    EnterpriseResourceManager_UnenrollHook

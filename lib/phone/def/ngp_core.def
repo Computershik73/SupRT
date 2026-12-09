@@ -1,0 +1,18 @@
+LIBRARY ngp_core.dll
+EXPORTS
+    ngp_api_clear
+    ngp_api_create
+    ngp_api_decode
+    ngp_api_free
+    ngp_api_get_ephemeris
+    ngp_api_get_ephemeris_glo
+    ngp_api_get_file
+    ngp_api_handler_add
+    ngp_api_handler_clean
+    ngp_api_handler_pop
+    ngp_api_init
+    ngp_api_send
+    ngp_api_set_data_glo
+    ngp_api_set_data_gps
+    ngp_api_set_ephemeris
+    ngp_api_set_ephemeris_glo

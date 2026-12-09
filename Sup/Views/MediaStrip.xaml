@@ -1,0 +1,9 @@
+<UserControl
+    x:Class="Sup.Views.MediaStrip"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The last four photos and videos of a chat (Views/MediaStrip.xaml.h):
+         the mock-up's .strip - four squares, 4 apart -> 6.4. -->
+    <Grid x:Name="Cells" SizeChanged="OnSizeChanged"/>
+</UserControl>

@@ -1,0 +1,4 @@
+LIBRARY IKEEXT.DLL
+EXPORTS
+    IkeServiceMain
+    SvchostPushServiceGlobals

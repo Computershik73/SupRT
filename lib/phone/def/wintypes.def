@@ -1,0 +1,11 @@
+LIBRARY WINTYPES.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    RoCreateNonAgilePropertySet
+    RoCreatePropertySetSerializer
+    RoGetBufferMarshaler
+    RoGetMetaDataFile
+    RoParseTypeName
+    RoResolveNamespace

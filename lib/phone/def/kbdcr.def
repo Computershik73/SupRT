@@ -1,0 +1,3 @@
+LIBRARY KBDCR.DLL
+EXPORTS
+    KbdLayerDescriptor

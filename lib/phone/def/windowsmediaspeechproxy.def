@@ -1,0 +1,6 @@
+LIBRARY WindowsMediaSpeechProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

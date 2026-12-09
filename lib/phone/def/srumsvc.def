@@ -1,0 +1,5 @@
+LIBRARY SRUMSVC.DLL
+EXPORTS
+    WdiDiagnosticModuleMain
+    WdiGetDiagnosticModuleInterfaceVersion
+    WdiHandleInstance

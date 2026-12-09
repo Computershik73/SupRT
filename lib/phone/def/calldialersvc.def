@@ -1,0 +1,3 @@
+LIBRARY CallDialerSvc.dll
+EXPORTS
+    GET_SVC

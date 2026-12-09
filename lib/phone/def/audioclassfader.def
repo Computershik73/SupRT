@@ -1,0 +1,4 @@
+LIBRARY audioclassfader.dll
+EXPORTS
+    CreateAudioClassFader
+    CreateMediaClassFader

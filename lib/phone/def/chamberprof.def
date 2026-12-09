@@ -1,0 +1,21 @@
+LIBRARY ChamberProf.dll
+EXPORTS
+    ApplyCodeFolderACL
+    CreateAppXChamberDataProfile
+    CreateAppXChamberInstallProfile
+    CreateAppXPackageRepository
+    CreateChamberProfile
+    CreateChamberProfileForAccount
+    DeleteAppXChamberDataProfile
+    DeleteAppXChamberInstallProfile
+    DeleteAppXPackageRepository
+    DeleteChamberProfile
+    DeleteChamberProfileAfterMove
+    DeleteChamberProfileForAccount
+    GetBaseProfilePath
+    GetChamberFolderPath
+    GetChamberFolderPathEx
+    GetChamberRegistryLocation
+    IsAppXChamber
+    RegisterAppXChamberInstallProfile
+    UpdateChamberProfile

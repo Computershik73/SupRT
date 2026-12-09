@@ -1,0 +1,7 @@
+LIBRARY WINDOWS.STORAGE.COMPRESSION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

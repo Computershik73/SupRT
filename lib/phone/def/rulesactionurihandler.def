@@ -1,0 +1,6 @@
+LIBRARY RulesActionUriHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

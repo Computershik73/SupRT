@@ -1,0 +1,8 @@
+LIBRARY EAPQEC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    InitializeQec
+    UninitializeQec

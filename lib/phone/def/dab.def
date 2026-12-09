@@ -1,0 +1,6 @@
+LIBRARY DAB.DLL
+EXPORTS
+    DabInitialize
+    DabPowerStateChanged
+    DabSessionStateChanged
+    DabTerminate

@@ -1,0 +1,4 @@
+LIBRARY MSVPROC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

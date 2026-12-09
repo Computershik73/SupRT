@@ -1,0 +1,6 @@
+LIBRARY DuCore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DuaEngineDeInit
+    DuaEngineInit

@@ -1,0 +1,3 @@
+LIBRARY NdtkSvc.dll
+EXPORTS
+    GET_SVC

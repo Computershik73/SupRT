@@ -1,0 +1,16 @@
+LIBRARY MSPATCHC.DLL
+EXPORTS
+    CreatePatchFileA
+    CreatePatchFileByHandles
+    CreatePatchFileByHandlesEx
+    CreatePatchFileExA
+    CreatePatchFileExW
+    CreatePatchFileW
+    ExtractPatchHeaderToFileA
+    ExtractPatchHeaderToFileByHandles
+    ExtractPatchHeaderToFileW
+    GetFilePatchSignatureA
+    GetFilePatchSignatureByBuffer
+    GetFilePatchSignatureByHandle
+    GetFilePatchSignatureW
+    NormalizeFileForPatchSignature

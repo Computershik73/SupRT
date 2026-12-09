@@ -1,0 +1,15 @@
+LIBRARY TimeBrokerClient.dll
+EXPORTS
+    TbCreateCEvent
+    TbCreateEvent
+    TbDeleteCEvent
+    TbDeleteEvent
+    TbEnumerateCEvents
+    TbEnumerateEvents
+    TbQueryCEventData
+    TbQueryCEventTriggerTime
+    TbQueryEventData
+    TbResumeCEvent
+    TbSuspendCEvent
+    TbUpdateCEvent
+    TbUpdateEvent

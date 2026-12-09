@@ -1,0 +1,4 @@
+LIBRARY OemTriggerHelper.dll
+EXPORTS
+    RaiseDeviceManufacturerNotificationTrigger
+    RaiseDeviceManufacturerNotificationTriggerEx

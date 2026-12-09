@@ -1,0 +1,5 @@
+LIBRARY PhoneAppModelHost.dll
+EXPORTS
+    CaptureUiThreadContext
+    LaunchEmergencyDialer
+    LoadPackagedLibrary

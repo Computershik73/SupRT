@@ -1,0 +1,6 @@
+LIBRARY WINDOWS.GLOBALIZATION.FONTGROUPS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    GetPreferredFont

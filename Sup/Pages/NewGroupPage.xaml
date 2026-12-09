@@ -1,0 +1,180 @@
+<Page
+    x:Class="Sup.Pages.NewGroupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- A new group in two steps on one page (Pages/NewGroupPage.xaml.h), built as
+         the main page is (Views/MetroMainView.xaml): the system pivot, its title line
+         over it at 19,32.4 in the window - "new group" where the connection's line
+         stands, in its Segoe WP 16 - and the pivot moved down by that line's height.
+         One item, locked, as the setup wizard's: its header the wizard's step strip
+         (Controls/StepStrip, set from code), its content the step. The line is the
+         theme's foreground, as the wizard's "SUP". The pivot keeps the status bar's room itself (App's
+         BarRoom leaves this page's top alone), so the headers stand to the pixel
+         where the main page's do. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <SlideNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <Page.BottomAppBar>
+        <CommandBar>
+            <AppBarButton x:Name="PreviousButton" c:Loc.Key="Previous" Icon="Back" Click="OnPreviousClick"
+                          Visibility="Collapsed"/>
+            <AppBarButton x:Name="NextButton" c:Loc.Key="NextStep" Icon="Forward" Click="OnNextClick" IsEnabled="False"/>
+            <AppBarButton x:Name="CreateButton" c:Loc.Key="Create" Icon="Accept" Click="OnCreateClick" IsEnabled="False"
+                          Visibility="Collapsed"/>
+        </CommandBar>
+    </Page.BottomAppBar>
+
+    <Page.Resources>
+        <!-- A person picked: the main page's pinned tile (ChatListPanel's PinnedTemplate),
+             no "+" after them. Their side is code's (OnTilesPanelLoaded). -->
+        <DataTemplate x:Key="TileTemplate">
+            <ContentControl Style="{StaticResource WaLayer1Style}" Margin="0,0,9.6,9.6" Background="{StaticResource SupAccentBrush}">
+                <Grid>
+                    <Image Source="{Binding AvatarUri}" Stretch="UniformToFill"/>
+                    <Rectangle VerticalAlignment="Bottom" Height="40">
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#00000000" Offset="0"/>
+                                <GradientStop Color="#99000000" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <TextBlock Text="{Binding Name}" Foreground="White" Margin="8,0,8,8" VerticalAlignment="Bottom"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="14.4"/>
+                </Grid>
+            </ContentControl>
+        </DataTemplate>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <Pivot x:Name="Steps" IsLocked="True">
+        <PivotItem x:Name="StepItem" Margin="0">
+        <Grid>
+        <!-- Step 1: those picked as tiles (a tap takes one off), pinned over the people
+             (the author's word, 2026-12-09: it stays while the list is flicked), opaque
+             and over the list: its height changing - the first tick, a new row of
+             tiles, the last one gone - the list slides from where it stood
+             (NewGroupPage::OnPickedSized), not jumps. Both slide as one on a step change. -->
+        <Grid x:Name="PickStep">
+            <Grid.RenderTransform>
+                <TranslateTransform/>
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border x:Name="PickedPart" Visibility="Collapsed" Padding="19.2,0,0,0" Canvas.ZIndex="1"
+                    Background="{ThemeResource PhoneBackgroundBrush}" SizeChanged="OnPickedSized">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,3.2,0,6.4">
+                    <TextBlock x:Name="PickedLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                    <TextBlock x:Name="PickedCount" Style="{StaticResource WaFieldCountStyle}"/>
+                </StackPanel>
+                <!-- Tiles come and go as items do (AddDeleteThemeTransition). -->
+                <GridView x:Name="PickedTiles" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnTileClick"
+                          Padding="0,0,9.6,0" ItemContainerStyle="{StaticResource WaTiltGridItemStyle}"
+                          ItemTemplate="{StaticResource TileTemplate}"
+                          ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.HorizontalScrollMode="Disabled">
+                    <GridView.ItemContainerTransitions>
+                        <TransitionCollection>
+                            <AddDeleteThemeTransition/>
+                        </TransitionCollection>
+                    </GridView.ItemContainerTransitions>
+                    <GridView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid Orientation="Horizontal" MaximumRowsOrColumns="3" Loaded="OnTilesPanelLoaded"/>
+                        </ItemsPanelTemplate>
+                    </GridView.ItemsPanel>
+                </GridView>
+                <TextBlock x:Name="PeopleLabel" Style="{StaticResource WaFieldLabelStyle}" Margin="0,3.2,0,6.4"/>
+            </StackPanel>
+            </Border>
+            <ListView x:Name="People" Grid.Row="1" SelectionMode="Multiple" SelectionChanged="OnSelectionChanged"
+                      Padding="19.2,0,0,0" ItemContainerStyle="{StaticResource RowStyle}">
+                <ListView.Resources>
+                    <!-- The phone's check box stands 9.5 under a row's top (generic.xaml's
+                         ListViewItemMultiselectCheckBoxMargin), its 25.5 centred on a line of
+                         text; on these rows, the 54.4 picture's middle: 27.2 - 12.75. -->
+                    <Thickness x:Key="ListViewItemMultiselectCheckBoxMargin">0,14.45,0,0</Thickness>
+                </ListView.Resources>
+                <ListView.RenderTransform>
+                    <TranslateTransform/>
+                </ListView.RenderTransform>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"/>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+                <ListView.GroupStyle>
+                    <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
+                </ListView.GroupStyle>
+            </ListView>
+        </Grid>
+
+        <!-- Step 2: the group's icon and subject, then its participants as the group info page lists them. -->
+        <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="False" Visibility="Collapsed"
+                  ItemContainerStyle="{StaticResource RowStyle}">
+            <ListView.RenderTransform>
+                <TranslateTransform/>
+            </ListView.RenderTransform>
+            <ListView.Header>
+                <StackPanel Margin="19.2,0,19.2,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- The icon: a tap picks a picture (its square on CropPage). -->
+                        <Button Style="{StaticResource WaTiltButtonStyle}" Click="OnPictureClick" VerticalAlignment="Top">
+                            <Grid Width="96" Height="96" Background="{StaticResource WaChromeBrush}">
+                                <Viewbox Width="38.4" Height="38.4">
+                                    <SymbolIcon Symbol="Camera"/>
+                                </Viewbox>
+                                <Image x:Name="Picture" Stretch="UniformToFill"/>
+                            </Grid>
+                        </Button>
+                        <TextBox x:Name="SubjectBox" Grid.Column="1" MaxLength="100" FontFamily="{StaticResource WaTextFontFamily}"
+                                 Margin="9.6,0,-9.6,0" VerticalAlignment="Center" c:Loc.Key="GroupInfoSubjectFull"
+                                 TextChanged="OnChanged"/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource SupNoteTextStyle}" c:Loc.Key="GroupNameExplanation" Margin="0,9.6,0,0"
+                               TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,19.2,0,6.4">
+                        <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                        <TextBlock x:Name="MembersCount" Style="{StaticResource WaFieldCountStyle}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
+            <!-- As the group info page's participants (ChatInfoPage.xaml). -->
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,9.6"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        </Grid>
+        </PivotItem>
+        </Pivot>
+        <!-- The main page's title line itself (MetroMainView's Title, as placed there),
+             the page's name in it without the ring. -->
+        <c:MainPageTitlePanel x:Name="TitleLine" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              IsHitTestVisible="False" SizeChanged="OnTitleSized" Foreground="{ThemeResource PhoneForegroundBrush}"/>
+        <ProgressBar x:Name="Busy" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed"/>
+    </Grid>
+</Page>

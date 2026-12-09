@@ -1,0 +1,14 @@
+LIBRARY DpuApi.dll
+EXPORTS
+    DllCanUnloadNow
+    DpuFree
+    DpuFreeUsageLog
+    DpuGetAttributedNetworkUsage
+    DpuGetLiveTileContent
+    DpuQueryParameter
+    DpuQueryUsageBySeqNumber
+    DpuRegisterUsageNotification
+    DpuResetDataUsage
+    DpuSetParameter
+    DpuSetUsageCheckpoint
+    DpuUnregisterUsageNotification

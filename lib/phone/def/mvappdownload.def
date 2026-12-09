@@ -1,0 +1,6 @@
+LIBRARY MVAppDownload.dll
+EXPORTS
+    MultivariantAppDownload
+    MultivariantInTemplate
+    MultivariantUpdatePinning
+    MultivariantWaitForAppNotification

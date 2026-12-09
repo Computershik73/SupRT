@@ -1,0 +1,4 @@
+LIBRARY PMNotificationsClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

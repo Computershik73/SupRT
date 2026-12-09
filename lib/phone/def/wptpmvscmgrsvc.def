@@ -1,0 +1,4 @@
+LIBRARY WPTpmVSCMgrSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

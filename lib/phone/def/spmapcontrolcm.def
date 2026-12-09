@@ -1,0 +1,5 @@
+LIBRARY SpMapControlCM.dll
+EXPORTS
+    StaticMap_CreateInstance
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

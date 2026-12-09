@@ -1,0 +1,4 @@
+LIBRARY DDDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

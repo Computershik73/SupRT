@@ -1,0 +1,27 @@
+LIBRARY FMIFS.DLL
+EXPORTS
+    Chkdsk
+    ChkdskEx
+    ComputeFmMediaType
+    DiskCopy
+    EnableVolumeCompression
+    EnableVolumeIntegrity
+    Extend
+    Format
+    FormatEx
+    FormatEx2
+    FreeCorruptionInfo
+    GetCorruptionInfoClose
+    GetDefaultFileSystem
+    GetFirstCorruptionInfo
+    GetNextCorruptionInfo
+    QueryAvailableFileSystemFormat
+    QueryCorruptionState
+    QueryCorruptionStateByHandle
+    QueryDeviceInformation
+    QueryDeviceInformationByHandle
+    QueryFileSystemName
+    QueryIsDiskCheckScheduledForNextBoot
+    QueryLatestFileSystemVersion
+    QuerySupportedMedia
+    SetLabel

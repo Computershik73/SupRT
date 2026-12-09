@@ -1,0 +1,19 @@
+LIBRARY errorhandlingext.dll
+EXPORTS
+    BasepReportFault
+    CheckForReadOnlyResourceFilter
+    TelAddHangDetails
+    TelEnumCrashData
+    TelEnumReceivedCrashData
+    TelMakeProcessThreadSnapshot
+    TelMergeEtlFiles
+    TelReportException
+    WerReportAddDump
+    WerReportAddFile
+    WerReportCloseHandle
+    WerReportCreate
+    WerReportSetParameter
+    WerReportSubmit
+    WerpAddFileBuffer
+    WerpGetDebugger
+    WerpLaunchAeDebug

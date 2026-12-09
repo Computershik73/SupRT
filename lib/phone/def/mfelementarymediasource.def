@@ -1,0 +1,4 @@
+LIBRARY MFElementaryMediaSource.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

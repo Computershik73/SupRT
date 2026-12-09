@@ -1,0 +1,18 @@
+LIBRARY SpWebBrowserControl.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    WebBrowserControl_CreateVTabFactory
+    WebBrowserControl_IELaunchUrl
+    WebBrowserControl_NQMAddRef
+    WebBrowserControl_NQMDeinit
+    WebBrowserControl_NQMInit
+    WebBrowserControl_NQMRelease
+    WebBrowserControl_PostJobToMSHTMLThread
+    WebBrowserControl_PostJobToSplashUIThread
+    WebBrowserControl_RegisterGlobalMSHTMLThreadExtension
+    WebBrowserControl_SetSplashUIThreadJobSiteProvider
+    WebBrowserControl_StartSplashUIThreadJobProcessing
+    WebBrowserControl_StopSplashUIThreadJobProcessing
+    WebBrowserControl_UnregisterAllGlobalMSHTMLThreadExtensions
+    WebBrowserControl_UnsetSplashUIThreadJobSiteProvider

@@ -1,0 +1,10 @@
+LIBRARY MessagingMmsProvisioning.dll
+EXPORTS
+    AssembleMmsConnectionName
+    ClearMmsHostBasedMappingPolicy
+    DllCanUnloadNow
+    DllGetClassObject
+    ExtractMmscAddressFromMmscUrl
+    GetMmsConnectionNamesFromMessagingSettings
+    SetMmsAppIdBasedMappingPolicy
+    SplitStringByDelimiter

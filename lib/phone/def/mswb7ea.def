@@ -1,0 +1,4 @@
+LIBRARY mswb7ea.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

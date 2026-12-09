@@ -1,0 +1,5 @@
+LIBRARY MINCOREDLOAD.DLL
+EXPORTS
+    DelayLoadFailureHook
+    ResolveDelayLoadedAPI
+    ResolveDelayLoadsFromDll

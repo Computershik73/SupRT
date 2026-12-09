@@ -1,0 +1,4 @@
+LIBRARY FlowerPicker.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

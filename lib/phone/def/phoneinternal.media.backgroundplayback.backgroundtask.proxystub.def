@@ -1,0 +1,6 @@
+LIBRARY PhoneInternal.Media.BackgroundPlayback.BackgroundTask.ProxyStub.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

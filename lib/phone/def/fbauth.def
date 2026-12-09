@@ -1,0 +1,4 @@
+LIBRARY FBAuth.dll
+EXPORTS
+    RPCFBAuthRegistration
+    RPCFBAuthUnregister

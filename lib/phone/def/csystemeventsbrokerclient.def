@@ -1,0 +1,7 @@
+LIBRARY CSYSTEMEVENTSBROKERCLIENT.DLL
+EXPORTS
+    CSebCreatePrivateEvent
+    CSebCreateWellKnownEvent
+    CSebDeleteEvent
+    CSebEnumerateEvents
+    CSebQueryEventData

@@ -1,0 +1,5 @@
+LIBRARY NotificationService.dll
+EXPORTS
+    InitializeService
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,4 @@
+LIBRARY WUDFSVC.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

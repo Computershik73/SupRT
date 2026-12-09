@@ -1,0 +1,4 @@
+LIBRARY MMCSS.DLL
+EXPORTS
+    ServiceMain
+    ToServiceMain

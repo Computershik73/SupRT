@@ -1,0 +1,4 @@
+LIBRARY PhoneVoicemail.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,5 @@
+LIBRARY DABAPI.DLL
+EXPORTS
+    DabApiBufferFree
+    DabRegisterTriggerConsumer
+    DabUnregisterTriggerConsumer

@@ -1,0 +1,6 @@
+LIBRARY DEVICEACCESS.DLL
+EXPORTS
+    CreateDeviceAccessInstance
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

@@ -1,0 +1,16 @@
+LIBRARY CommsEntityExtraction.dll
+EXPORTS
+    ?FindAndLinkEntities@EntityExtraction@@YAJPAUIHTMLDocument2@@@Z
+    ?FindAndLinkEntities@EntityExtraction@@YAJPAUIHTMLDocument2@@KPAX@Z
+    ?FindAndLinkEntities@EntityExtraction@@YAJPBGKPAPAGH@Z
+    ?FindAndLinkEntities@EntityExtraction@@YAJPBGPAPAGH@Z
+    ?FindAndLinkEntitiesBSTR@EntityExtraction@@YAJPAGKPAPAGH@Z
+    ?FindAndLinkEntitiesBSTR@EntityExtraction@@YAJPAGPAPAGH@Z
+    ?InitializeEntityExtraction@EntityExtraction@@YAJXZ
+    ?LinkResolver_CreateInstance@@YAJPAPAUILinkResolver@@@Z
+    ?SetEntityExtractionManager@EntityExtraction@@YAJPAVEntityExtractionManager@@@Z
+    ?UninitializeEntityExtraction@EntityExtraction@@YAJXZ
+    FindAndLinkEntitiesBSTR
+    FindAndResolveLinks
+    InitializeEntityExtraction
+    UninitializeEntityExtraction

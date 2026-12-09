@@ -1,0 +1,6 @@
+LIBRARY PROFSVC.DLL
+EXPORTS
+    GetExclusionListFromRegistry
+    GetUserChoiceForSlowLink
+    GetUserPreferenceValue
+    UserProfileServiceMain

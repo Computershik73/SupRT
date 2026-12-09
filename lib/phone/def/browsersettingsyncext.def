@@ -1,0 +1,11 @@
+LIBRARY BrowserSettingSyncExt.dll
+EXPORTS
+    CommitIEHistoryUrlCacheEntryA
+    DeleteIEHistoryUrlCacheEntryA
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    FindFirstIEHistoryUrlCacheEntryA
+    FindNextIEHistoryUrlCacheEntryA
+    GetIEHistoryUrlCacheEntryA

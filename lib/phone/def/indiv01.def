@@ -1,0 +1,5 @@
+LIBRARY indiv01.dll
+EXPORTS
+    DllCanUnloadNow
+    MSPRCreateProvider
+    MSPRCreateProvider2

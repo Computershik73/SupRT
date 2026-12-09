@@ -1,0 +1,4 @@
+LIBRARY SYSTEMEVENTSBROKERSERVER.DLL
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

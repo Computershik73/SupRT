@@ -1,0 +1,15 @@
+LIBRARY OnlineServicesCM.dll
+EXPORTS
+    FileJsonQueryFactory
+    FileRawJsonQueryFactory
+    FileXmlQueryFactory
+    MockOSSJsonQueryFactory
+    MockOSSXmlQueryFactory
+    OSSJsonQueryFactory
+    OSSRawJsonQueryFactory
+    OSSXmlQueryFactory
+    StringJsonQueryFactory
+    StringRawJsonQueryFactory
+    StringXmlQueryFactory
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

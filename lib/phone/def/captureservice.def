@@ -1,0 +1,4 @@
+LIBRARY captureservice.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

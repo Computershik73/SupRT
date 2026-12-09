@@ -1,0 +1,8 @@
+LIBRARY epdwininet.dll
+EXPORTS
+    CancelGetServiceEndpoint
+    GetClientContext
+    GetServiceEndpoint
+    GetServiceEndpointAsync
+    ReleaseClientContext
+    ReleaseEndpoint

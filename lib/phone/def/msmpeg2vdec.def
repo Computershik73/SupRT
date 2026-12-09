@@ -1,0 +1,9 @@
+LIBRARY MSMPEG2VDEC.DLL
+EXPORTS
+    ?GetSurface@CVIDEOfilter@@QAAJHPAEJ@Z
+    ?GetSurfaceSize@CVIDEOfilter@@QAAJHPAJ@Z
+    ?LoadSurface@CVIDEOfilter@@QAAJHPAEK@Z
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

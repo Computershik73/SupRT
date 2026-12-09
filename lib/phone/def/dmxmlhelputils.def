@@ -1,0 +1,9 @@
+LIBRARY dmxmlhelputils.dll
+EXPORTS
+    XMLHCreateChildElement
+    XMLHEscapeString
+    XMLHGetBooleanAttributeVal
+    XMLHGetBstrVarFromAttr
+    XMLHGetBstrVarFromAttr2
+    XMLHGetStringAttributeVal
+    XMLHSkipXMLProlog

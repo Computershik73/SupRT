@@ -1,0 +1,3 @@
+LIBRARY AwarenetServicePlugin.dll
+EXPORTS
+    AWNCreatePlugin

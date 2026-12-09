@@ -1,0 +1,6 @@
+LIBRARY BMRSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

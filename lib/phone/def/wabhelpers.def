@@ -1,0 +1,5 @@
+LIBRARY WABHelpers.dll
+EXPORTS
+    ConvertHrToWabResult
+    ReleaseAuthHostChamberSlot
+    ReserveAuthHostChamberSlot

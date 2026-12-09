@@ -1,0 +1,6 @@
+LIBRARY bmrsvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvchostPushServiceGlobals

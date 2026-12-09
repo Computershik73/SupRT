@@ -1,0 +1,4 @@
+LIBRARY WpnPhoneDcpProvider.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

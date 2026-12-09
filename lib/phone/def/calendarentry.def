@@ -1,0 +1,15 @@
+LIBRARY CalendarEntry.dll
+EXPORTS
+    CalendarEntryPoints_CreateInstance
+    DeserializeActivationArgs
+    DeserializeAppointment
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    GetCalendarApplicationInfo
+    GetProxyDllInfo
+    GetWindowIdOfHost
+    ReleaseActivationArgs
+    SerializeAppointmentIdsResult
+    SerializeCalendarIdResult
+    SerializeViewAppointmentActivationArgsFromPoomValues

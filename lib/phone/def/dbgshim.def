@@ -1,0 +1,9 @@
+LIBRARY DBGSHIM.DLL
+EXPORTS
+    CLRCreateInstance
+    CloseCLREnumeration
+    CreateDebuggingInterfaceFromVersion
+    CreateDebuggingInterfaceFromVersionEx
+    CreateVersionStringFromModule
+    EnumerateCLRs
+    GetStartupNotificationEvent

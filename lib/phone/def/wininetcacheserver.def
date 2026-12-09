@@ -1,0 +1,4 @@
+LIBRARY wininetcacheserver.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

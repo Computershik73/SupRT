@@ -1,0 +1,4 @@
+LIBRARY BtConnectionManagerService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

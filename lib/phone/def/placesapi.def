@@ -1,0 +1,4 @@
+LIBRARY PlacesApi.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

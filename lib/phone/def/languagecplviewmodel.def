@@ -1,0 +1,6 @@
+LIBRARY LanguageCPLViewModel.dll
+EXPORTS
+    SetInputLanguage
+    SetSpeechLanguage
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

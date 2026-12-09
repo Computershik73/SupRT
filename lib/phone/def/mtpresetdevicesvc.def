@@ -1,0 +1,4 @@
+LIBRARY MtpResetDeviceSvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

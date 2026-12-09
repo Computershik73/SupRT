@@ -1,0 +1,4 @@
+LIBRARY StorageSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

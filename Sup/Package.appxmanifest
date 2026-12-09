@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/2010/manifest" xmlns:m2="http://schemas.microsoft.com/appx/2013/manifest" xmlns:m3="http://schemas.microsoft.com/appx/2014/manifest" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
+
+  <Identity Name="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a"
+            Publisher="CN=IarChep"
+            Version="2.0.0.0" />
+
+  <mp:PhoneIdentity PhoneProductId="9b6d7a25-e9b0-4b6f-ad22-a591da14de8a" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+  <Properties>
+    <DisplayName>Sup</DisplayName>
+    <PublisherDisplayName>IarChep</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Prerequisites>
+    <OSMinVersion>6.3.1</OSMinVersion>
+    <OSMaxVersionTested>6.3.1</OSMaxVersionTested>
+  </Prerequisites>
+
+  <Resources>
+    <Resource Language="x-generate"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+        Executable="$targetnametoken$.exe"
+        EntryPoint="Sup.App">
+        <m3:VisualElements
+            DisplayName="Sup"
+            Square150x150Logo="Assets\Logo.png"
+            Square44x44Logo="Assets\SmallLogo.png"
+            Description="Sup"
+            ForegroundText="light"
+            BackgroundColor="transparent"
+            ToastCapable="true">
+            <m3:DefaultTile Wide310x150Logo="Assets\WideLogo.png" Square71x71Logo="Assets\Square71x71Logo.png"/>
+            <m3:LockScreen Notification="badge" BadgeLogo="Assets\BadgeLogo.png"/>
+            <m3:SplashScreen Image="Assets\SplashScreen.png"/>
+        </m3:VisualElements>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <Capability Name="internetClientServer" />
+    <!-- The system's HTTP stack (the location map's tiles, Pages/LocationPage): with
+         internetClientServer alone its request ended in "access denied" and
+         0x80072EFD on the phone, while the core's own sockets went through. -->
+    <Capability Name="internetClient" />
+    <!-- Saving a chat's photos and videos (plan U4: the viewer, the profile photo). -->
+    <Capability Name="picturesLibrary" />
+    <Capability Name="videosLibrary" />
+    <!-- The phone's address book: the main page's "all" tab (spec UI §5.2). -->
+    <m3:Capability Name="contacts" />
+    <!-- Calls (voip plan V2): the microphone for a call's audio. -->
+    <DeviceCapability Name="microphone" />
+    <!-- The attach panel's "location" (Services/CardSharing). -->
+    <DeviceCapability Name="location" />
+    <!-- Video calls (voip plan V3): the camera. -->
+    <DeviceCapability Name="webcam" />
+  </Capabilities>
+</Package>

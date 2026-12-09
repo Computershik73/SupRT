@@ -1,0 +1,3 @@
+LIBRARY StorageCleanupAgent.dll
+EXPORTS
+    CleanupStorage

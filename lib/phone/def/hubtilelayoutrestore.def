@@ -1,0 +1,4 @@
+LIBRARY HubTileLayoutRestore.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

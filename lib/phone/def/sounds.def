@@ -1,0 +1,4 @@
+LIBRARY Sounds.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

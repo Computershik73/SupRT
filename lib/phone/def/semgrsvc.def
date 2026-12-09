@@ -1,0 +1,7 @@
+LIBRARY SEMgrSvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    LaunchModernNfcEventSession
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,4 @@
+LIBRARY DAFWFDPROVIDER.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

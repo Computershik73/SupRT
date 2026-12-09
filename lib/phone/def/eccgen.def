@@ -1,0 +1,4 @@
+LIBRARY eccgen.dll
+EXPORTS
+    GetSecretAgreementInterface
+    GetSignatureInterface

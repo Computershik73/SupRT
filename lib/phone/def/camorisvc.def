@@ -1,0 +1,3 @@
+LIBRARY CamOriSvc.dll
+EXPORTS
+    GET_SVC

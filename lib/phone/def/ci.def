@@ -1,0 +1,9 @@
+LIBRARY ci.dll
+EXPORTS
+    CiCheckSignedFile
+    CiFindPageHashesInCatalog
+    CiFindPageHashesInSignedFile
+    CiFreePolicyInfo
+    CiGetPEInformation
+    CiInitialize
+    CiVerifyHashInCatalog

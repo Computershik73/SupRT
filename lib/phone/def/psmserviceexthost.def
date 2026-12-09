@@ -1,0 +1,8 @@
+LIBRARY PSMServiceExtHost.dll
+EXPORTS
+    PsmApplicationStateNotification
+    PsmHangNotification
+    PsmHostStateNotification
+    PsmInitializeServiceExtension
+    PsmInitializeServiceExtension2
+    PsmMemoryLimitNotification

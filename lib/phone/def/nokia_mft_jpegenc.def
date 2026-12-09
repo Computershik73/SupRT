@@ -1,0 +1,4 @@
+LIBRARY nokia_mft_jpegenc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

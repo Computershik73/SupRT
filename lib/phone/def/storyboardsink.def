@@ -1,0 +1,4 @@
+LIBRARY StoryboardSink.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

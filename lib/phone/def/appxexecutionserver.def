@@ -1,0 +1,5 @@
+LIBRARY AppXExecutionServer.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain

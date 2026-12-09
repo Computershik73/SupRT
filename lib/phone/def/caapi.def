@@ -1,0 +1,21 @@
+LIBRARY CAApi.dll
+EXPORTS
+    CAClientCreateRuleInstance
+    CAClientDeleteRuleInstance
+    CAClientEnumerateRuleIds
+    CAClientEnumerateRuleInstanceIds
+    CAClientGetRuleDescription
+    CAClientGetRuleInstanceData
+    CAClientOptInCortana
+    CAClientOptOutCortana
+    CAClientRPCInitialize
+    CAClientRPCUninitialize
+    CAClientResumeRuleInstance
+    CAClientSuspendRuleInstance
+    DllCanUnloadNow
+    DllGetClassObject
+    GetCABatterySaverState
+    GetCAEnabledState
+    GetCAIsOptedIn
+    GetCAJustNeedsOptIn
+    InitializeCAClientCOMSecurity

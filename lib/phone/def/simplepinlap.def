@@ -1,0 +1,4 @@
+LIBRARY SimplePinLap.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

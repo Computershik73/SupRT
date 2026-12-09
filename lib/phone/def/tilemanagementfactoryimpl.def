@@ -1,0 +1,4 @@
+LIBRARY TileManagementFactoryImpl.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

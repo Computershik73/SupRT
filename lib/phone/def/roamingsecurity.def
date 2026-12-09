@@ -1,0 +1,7 @@
+LIBRARY ROAMINGSECURITY.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

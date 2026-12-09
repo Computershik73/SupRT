@@ -1,0 +1,5 @@
+LIBRARY CandidateWindow.dll
+EXPORTS
+    CWSetInputLocale
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

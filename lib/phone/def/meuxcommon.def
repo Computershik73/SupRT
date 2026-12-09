@@ -1,0 +1,21 @@
+LIBRARY MeUxCommon.dll
+EXPORTS
+    BrowserControlNavigationHook_RegisterListener
+    BrowserControlNavigationHook_UnregisterListener
+    DllGetClassObject
+    MeUxCommon_CreateErrorFixitObject
+    MeUxCommon_GetErrorFixability
+    MeUxCommon_GoErrorMessageWithCode
+    MeUxCommon_GoErrorMessageWithText
+    MeUxCommon_Initialize
+    MeUxCommon_LaunchAppMarketplacePrivacyStatement
+    MeUxCommon_LaunchUrlWithAuth
+    MeUxCommon_Uninitialize
+    ShutdownZairAuthUx
+    UIXGetSchemaFactory
+    UIXSchemaLoadedCallback
+    UIXSchemaUnloaded
+    UIXSchemaUnloadedCallback
+    UrlFilePath_Create
+    UrlFilePath_PauseTask
+    ZairAuthUxCallback

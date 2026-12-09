@@ -1,0 +1,4 @@
+LIBRARY QcBtradioctrl8974.dll
+EXPORTS
+    BluetoothEnableRadio
+    IsBluetoothRadioEnabled

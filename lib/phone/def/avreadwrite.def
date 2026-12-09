@@ -1,0 +1,4 @@
+LIBRARY AVReadWrite.dll
+EXPORTS
+    CreateAVSinkWriterFromURL
+    CreateAVSourceReaderFromURL

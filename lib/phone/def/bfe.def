@@ -1,0 +1,6 @@
+LIBRARY BFE.DLL
+EXPORTS
+    BfeGetDirectDispatchTable
+    BfeOnServiceStartTypeChange
+    BfeServiceMain
+    SvchostPushServiceGlobals

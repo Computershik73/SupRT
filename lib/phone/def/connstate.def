@@ -1,0 +1,4 @@
+LIBRARY ConnState.dll
+EXPORTS
+    ConnectivityGetStatusMask
+    GetPreferredConnectionDetails

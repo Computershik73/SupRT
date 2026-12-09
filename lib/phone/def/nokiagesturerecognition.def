@@ -1,0 +1,5 @@
+LIBRARY NokiaGestureRecognition.dll
+EXPORTS
+    DllMain
+    SensorGestureRecognitionStart
+    SensorGestureRecognitionStop

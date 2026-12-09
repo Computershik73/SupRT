@@ -1,0 +1,7 @@
+LIBRARY RspBasic.dll
+EXPORTS
+    RspAcquire
+    RspDeinitialize
+    RspGetResourceInfo
+    RspInitialize
+    RspRelease

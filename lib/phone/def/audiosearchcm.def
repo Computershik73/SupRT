@@ -1,0 +1,7 @@
+LIBRARY AudioSearchCM.dll
+EXPORTS
+    AudioSearch_AreZMFClientAndZMktInitialized
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

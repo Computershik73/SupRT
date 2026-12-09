@@ -1,0 +1,16 @@
+LIBRARY CommsMessageServiceClient.dll
+EXPORTS
+    DisableToast
+    DllCanUnloadNow
+    DllGetClassObject
+    EnableToast
+    EnableToastExceptForConversationId
+    MarkConversationAsReadAsync
+    MessageService_TestHook_ResumeService
+    MessageService_TestHook_SuspendService
+    PostMessageSendFailure
+    ReduceProviderTokenCountForConversationId
+    ReduceTokenCountForConversationId
+    ResetProviderTokenCount
+    ResetTokenCount
+    ShowToastForMessage

@@ -1,0 +1,4 @@
+LIBRARY RetailDemoService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

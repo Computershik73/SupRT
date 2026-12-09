@@ -1,0 +1,26 @@
+LIBRARY EnrollmentAPI.dll
+EXPORTS
+    CanDeviceBeRenewed
+    CleanupExpiredOMADMSessions
+    ClearAllSavedUserAcceptedARDs
+    ConfirmCertExpired
+    DisableEnterpriseApps
+    FindDiscoveryService
+    GetCompanyHubInfo
+    GetEnrolledCompanyName
+    GetEnrollmentInfo
+    GetEnterpriseManagementAppURL
+    GetOMADMAccountInfo
+    InstallCompanyHub
+    IsDeviceEnrolled
+    ResumeEnrollmentAsync
+    SafeHeapAlloc
+    SafeHeapFree
+    ScheduleOmaDmSession
+    SecureZeroString
+    ShowCertExpiryWarning
+    ShowUnerollSuccess
+    StartEnrollmentAsync
+    StartUnenrollmentAsync
+    StopEnrollmentAsync
+    StorePasswordInVault

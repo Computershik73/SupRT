@@ -1,0 +1,5 @@
+LIBRARY DiagnosticService.dll
+EXPORTS
+    CleanupStorage
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,25 @@
+LIBRARY eventsnd.dll
+EXPORTS
+    CreateRestrictedRingtoneFilterString
+    EventSoundInitialize
+    EventSoundUninitialize
+    FreeEventSoundResources
+    GetECBMState
+    GetSystemSpeakerVolume
+    PlayCameraShutterSound
+    PlayDTMFTone
+    PlayEventOrFile
+    PlayEventSound
+    PlayEventSoundNonOverlapped
+    PlayEventSoundWithEventSettings
+    PlayEventSoundWithVoiceText
+    PlaySoundScript
+    PlaySoundScriptEx
+    PlayTestSoundScript
+    PreLoadEventSoundResources
+    PreviewEventSound
+    SetECBMState
+    SetEventSoundTestParams
+    StopAllEventSounds
+    StopDTMFTones
+    StopEventSounds

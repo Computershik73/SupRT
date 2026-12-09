@@ -1,0 +1,6 @@
+LIBRARY CellularAPI.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

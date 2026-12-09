@@ -1,0 +1,3 @@
+LIBRARY ATTICSEntitlement.dll
+EXPORTS
+    IsEntitled

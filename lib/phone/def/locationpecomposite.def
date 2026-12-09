@@ -1,0 +1,6 @@
+LIBRARY LocationPeComposite.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

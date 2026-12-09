@@ -1,0 +1,4 @@
+LIBRARY WINDOWS.DEVICES.BACKGROUND.PS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

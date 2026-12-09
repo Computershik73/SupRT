@@ -1,0 +1,9 @@
+LIBRARY AppHostWP.dll
+EXPORTS
+    CreateAppHostMo
+    CreateDispatchQueueMo
+    GetApplicationHost
+    IsEmailAttachmentMo
+    IsFileOnTempLocationMo
+    MoGetLocalizedString
+    MoGetSharedLocalizedString

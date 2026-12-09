@@ -1,0 +1,11 @@
+LIBRARY uixn.dll
+EXPORTS
+    UIXGetServices
+    UIXInitializeApplication
+    UIXInitializeForToolOnly
+    UIXLoadMarkup
+    UIXRunApplication
+    UIXSetErrorReportHandler
+    UIXShutdownApplication
+    UIXSynchronizeView
+    UIXWatchDogFailFast

@@ -1,0 +1,3 @@
+LIBRARY qcdx11um8974.dll
+EXPORTS
+    OpenAdapter10_2

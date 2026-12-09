@@ -1,0 +1,5 @@
+LIBRARY BiServiceExtHost.dll
+EXPORTS
+    BiDebugActivationNotification
+    BiEvaluateActivationAction
+    BiTaskStateChangeNotification

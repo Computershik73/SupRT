@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.APPLICATIONMODEL.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

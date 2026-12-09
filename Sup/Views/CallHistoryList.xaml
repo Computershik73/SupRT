@@ -1,0 +1,177 @@
+<UserControl
+    x:Class="Sup.Views.CallHistoryList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="using:Sup.Views"
+    xmlns:c="using:Sup.Controls">
+
+    <!-- The calls tab (modern Metro §6.2), the design's mock-up at 1 px = 1.6
+         (artifact "журнал звонков"): 12.8 above the list, rows 19.2 from the
+         sides and 17.6 apart. A row: the picture 54.4 on the chrome, 14.4 to
+         the name - Segoe WP Light 25.6 with its "(3)" 17.6 at 0.6 - and under
+         it "↙ missed · 21:40" 16 (PhoneMidBrush; missed in the accent as text);
+         at the right 2.16's round "call" button as it was (the author kept it:
+         its ring 33.6 with WhatsApp's phone PNG, filled with the accent while
+         pressed, in a column of 72). No log yet: CallHistoryEmptyTooltip, subtle.
+         A tap opens the group in place: its panel on the chrome inside the
+         rows' margins, 11.2 under the row, 3.2 / 12.8 in (9.6 at the bottom); a line per call (8
+         above and under, a hairline between): the arrow Light 22.4 and the
+         kind 17.6 (both in the accent when missed; the arrow drawn, 16 square,
+         centred on the two lines - a font's arrow stood off them), under the
+         kind the type and length 14.4 mid, at the right the day and the time
+         14.4 mid on two lines; then the two buttons, 9.6 apart, in a band of
+         the app bar's height: the phone's own Button (its border, press,
+         font), its content a line icon and the label, centred. The panel is unrolled by the view
+         (CallHistoryList, Motion::Roll: a clip over 350 ms); the neighbours move by
+         the list's RepositionThemeTransition alone - no add/delete transition,
+         which faded the panel in on its own and looked far worse (tried again
+         2026-11-17, the user's ruling). -->
+    <UserControl.Resources>
+        <!-- Every size set: the phone's Button style, still under an explicit
+             one, keeps MinWidth 109, which pushed the button out of its column. -->
+        <Style x:Key="RoundButton" TargetType="Button">
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Width" Value="72"/>
+            <Setter Property="Height" Value="72"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <!-- The touch target: a square of the ring and 19.2 on each side.
+                             The ring is WaCircleButtonStyle's - the app bar button's 38.5
+                             with a stroke of 2.5 and the bar's picture stretched over it,
+                             in a Viewbox at 33.6 - and a press tilts it (modern Metro §5:
+                             the tilt is the only answer to a press; it filled with the
+                             accent before). WaCircleButtonStyle itself takes a touch on
+                             its ring only, too small a target for a row's call. -->
+                        <Grid x:Name="Root" Width="72" Height="72" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="Opacity" To="0.4" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Viewbox Width="33.6" Height="33.6">
+                                <Grid Width="38.5" Height="38.5">
+                                    <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5"
+                                             Stroke="{ThemeResource PhoneForegroundBrush}" StrokeThickness="2.5"/>
+                                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/phone.png"
+                                                Foreground="{ThemeResource PhoneForegroundBrush}"/>
+                                </Grid>
+                            </Viewbox>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowStyle" TargetType="ListViewItem">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <DataTemplate x:Key="GroupTemplate">
+            <Grid Margin="19.2,0,0,17.6" Background="Transparent"
+                  CommonNavigationTransitionInfo.IsStaggerElement="True">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="72"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="54.4" Height="54.4" Margin="0,0,14.4,0" VerticalAlignment="Center"
+                      Background="{StaticResource WaChromeBrush}">
+                    <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
+                </Grid>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <Grid HorizontalAlignment="Left" Pivot.SlideInAnimationGroup="GroupOne">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Count}" FontFamily="{StaticResource WaDisplayFontFamily}"
+                                   FontSize="17.6" Opacity="0.6" Margin="6.4,0,0,0" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                    </Grid>
+                    <TextBlock Text="{Binding Subtitle}" Foreground="{Binding SubtitleBrush}"
+                               Pivot.SlideInAnimationGroup="GroupTwo"
+                               FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Button Grid.Column="2" Style="{StaticResource RoundButton}" Tag="{Binding Jid}" Click="OnCall"
+                        Margin="0,-8.8,0,-8.8" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="PanelTemplate">
+            <!-- Grid has no Padding on 8.1: the Border gives it. -->
+            <!-- A press on it is its own (OnPanelPressed): the row's tilt is not for the whole panel. -->
+            <Border Background="{StaticResource WaChromeBrush}" Margin="19.2,-6.4,19.2,17.6" Padding="12.8,3.2,12.8,9.6"
+                    PointerPressed="OnPanelPressed">
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Calls}" ItemTemplate="{StaticResource WaCallDetailTemplate}"/>
+                    <!-- The buttons' band is the app bar's height, 57.7: 9.6, the
+                         button's 38.5, the panel's 9.6. The phone's Button keeps
+                         9.5 of touch room above and under its border
+                         (PhoneTouchTargetOverhang) - taken back by the margin,
+                         or the band was 85 (the phone, 2026-11-14). The icons
+                         are 2.18's call screen's line PNGs as BitmapIcon, so
+                         they take the press's colour as the label does; 2.2 lower
+                         than the boxes' middle, onto the lower case's (boxes
+                         centred, they stood over the label's line - the phone). -->
+                    <Grid Margin="0,9.6,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="9.6"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button Tag="{Binding Jid}" Click="OnWrite" HorizontalAlignment="Stretch" Margin="0,-9.5">
+                            <StackPanel Orientation="Horizontal">
+                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-message.png" Width="17.6" Height="17.6" Margin="0,4.4,0,0" VerticalAlignment="Center"/>
+                                <TextBlock c:Loc.Key="SupCallWrite" Margin="9.6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Tag="{Binding Jid}" Click="OnVideo" HorizontalAlignment="Stretch" Margin="0,-9.5">
+                            <StackPanel Orientation="Horizontal">
+                                <BitmapIcon UriSource="ms-appx:///Assets/Wa/call-video.png" Width="17.6" Height="17.6" Margin="0,4.4,0,0" VerticalAlignment="Center"/>
+                                <TextBlock c:Loc.Key="SupCallVideoButton" Margin="9.6,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+        <v:CallRowTemplateSelector x:Key="RowTemplates" Group="{StaticResource GroupTemplate}"
+                                   Panel="{StaticResource PanelTemplate}"/>
+    </UserControl.Resources>
+
+    <Grid Margin="0,12.8,0,0">
+        <TextBlock x:Name="Empty" Visibility="Collapsed" Margin="19.2,0,19.2,0" TextWrapping="Wrap"
+                   FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="25.6"
+                   Foreground="{StaticResource WaSubtleBrush}"/>
+        <ListView x:Name="List" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnItemClick"
+                  ItemContainerStyle="{StaticResource RowStyle}"
+                  ItemTemplateSelector="{StaticResource RowTemplates}">
+            <ListView.ItemContainerTransitions>
+                <TransitionCollection>
+                    <RepositionThemeTransition/>
+                </TransitionCollection>
+            </ListView.ItemContainerTransitions>
+        </ListView>
+    </Grid>
+</UserControl>

@@ -1,0 +1,4 @@
+LIBRARY JpegAdapterMFT.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

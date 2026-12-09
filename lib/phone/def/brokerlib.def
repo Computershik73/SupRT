@@ -1,0 +1,22 @@
+LIBRARY BROKERLIB.DLL
+EXPORTS
+    BrBufferFree
+    BrCheckCallerCapabilities
+    BrCheckCallerIsAppContainer
+    BrCreateBrokerInstance
+    BrCreateBrokeredEvent
+    BrDecQuota
+    BrDeleteBrokerInstance
+    BrDeleteBrokeredEvent
+    BrFindBrokeredEvent
+    BrGetBrokeredAppState
+    BrGetQuota
+    BrIncQuota
+    BrInitializeBrokerInstance
+    BrLockBroker
+    BrQueryBrokeredApplicationState
+    BrQueryBrokeredEvents
+    BrRegisterBrokeredEvent
+    BrSignalBrokerEvent
+    BrUnlockBroker
+    BrUnregisterBrokeredEvent

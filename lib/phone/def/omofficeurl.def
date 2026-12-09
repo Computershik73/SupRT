@@ -1,0 +1,4 @@
+LIBRARY OMOfficeURL.dll
+EXPORTS
+    OMOpenURL
+    OMOpenURLWithOfficeApps

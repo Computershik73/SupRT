@@ -1,0 +1,16 @@
+LIBRARY TDH.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    TdhEnumerateManifestProviderEvents
+    TdhEnumerateProviderFieldInformation
+    TdhEnumerateProviders
+    TdhFormatProperty
+    TdhGetEventInformation
+    TdhGetEventMapInformation
+    TdhGetManifestEventInformation
+    TdhGetProperty
+    TdhGetPropertySize
+    TdhLoadManifest
+    TdhQueryProviderFieldInformation
+    TdhUnloadManifest

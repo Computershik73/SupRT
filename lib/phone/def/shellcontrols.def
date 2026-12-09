@@ -1,0 +1,4 @@
+LIBRARY ShellControls.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

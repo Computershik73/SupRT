@@ -1,0 +1,4 @@
+LIBRARY IEAddressBar.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
