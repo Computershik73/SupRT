@@ -5,7 +5,7 @@
 // it. Stickers are WebP, which WinRT 8.1 does not decode: once the file is
 // here, Services/StickerCache has the core make it PNG and the square shows
 // it; until then the sticker icon and WhatsApp's word for it (MediaSticker),
-// and a tap downloads it. A load for an earlier message of a recycled bubble
+// and it downloads by itself once shown (a failed one by a tap). A load for an earlier message of a recycled bubble
 // is dropped by a generation number.
 //
 // Template in Themes/Messages.xaml. UI thread only.

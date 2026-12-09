@@ -60,6 +60,16 @@ void StickerMessageView::Fill()
 	_placeholder->Visibility = Windows::UI::Xaml::Visibility::Visible;
 	if (path.empty())
 	{
+		// A sticker is small and has no button: fetched once shown, as WhatsApp does. Only
+		// a never-tried one (a failure waits for a tap) and only online - asked offline, the
+		// model would keep it as asked; the next show asks again.
+		Sup::Services::AppHost &host = Sup::Services::AppHost::Current();
+		if (row.hasMedia && row.mediaState == sup::data::MediaState::None && !MediaMoving(_item)
+			&& !(row.fromMe && row.status == sup::data::MsgStatus::Pending)
+			&& host.Client().IsReady() && host.Client().CurrentState().conn == sup::wire::Conn::Open)
+		{
+			host.Messages().Download(_item);
+		}
 		return;
 	}
 	WeakReference weak(this);
