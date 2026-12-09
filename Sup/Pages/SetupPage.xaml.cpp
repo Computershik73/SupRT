@@ -19,6 +19,7 @@
 #include "Services\Injector.h"
 #include "Services\UiScheduler.h"
 #include "Controls\Overlay.h"
+#include "Controls\StepStrip.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Controls;
@@ -49,8 +50,6 @@ namespace
 	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
 	const double kEnterSeconds = 0.5;
 	const double kQrSide = 260;        // the white square, DIPs
-	const double kHeaderGap = 16;      // between headers (SDK 8.1 PivotHeaderItemMargin)
-	const double kHeaderGrey = 0.4;    // a header not selected (PhonePivotUnselectedItemOpacity)
 
 	// The steps after `step` on the way to signing in; none for "no network".
 	std::vector<int> Ahead(int step)
@@ -123,10 +122,8 @@ SetupPage::SetupPage()
 	Title->SetRinged(false);
 	Title->Status = L"SUP";
 	// The step names, a strip of the page's own in the pivot's header place.
-	_strip = ref new StackPanel();
-	_strip->Orientation = Orientation::Horizontal;
-	_strip->RenderTransform = ref new TranslateTransform();
-	StepItem->Header = _strip;
+	_strip = ref new Sup::Controls::StepStrip();
+	StepItem->Header = _strip->Panel();
 	// Each step slides by a transform of its own: two are on screen while one
 	// replaces the other.
 	for (unsigned i = 0; i < Steps->Children->Size; ++i)
@@ -345,43 +342,26 @@ void SetupPage::ShowHeader(int index)
 	std::vector<int> row(1, index);
 	const std::vector<int> ahead = Ahead(index);
 	row.insert(row.end(), ahead.begin(), ahead.end());
-	BuildHeader(row);
-	safe_cast<TranslateTransform^>(_strip->RenderTransform)->X = 0;
+	_strip->Show(Names(row));
 }
 
-// The names of `steps`, by each step's header key (Tag), as the main page's
-// tabs (WaPivotHeaderTemplate: Light 32, 0.8 down) 16 apart, the first white,
-// the rest the pivot's grey.
-void SetupPage::BuildHeader(const std::vector<int> &steps)
+// The names of `steps`, by each step's header key (Tag).
+std::vector<String^> SetupPage::Names(const std::vector<int> &steps)
 {
 	Localizer &localizer = AppHost::Current().Localizer();
-	_strip->Children->Clear();
-	for (size_t i = 0; i < steps.size(); ++i)
+	std::vector<String^> names;
+	for (int step : steps)
 	{
-		auto name = ref new TextBlock();
-		name->Text = localizer.Get(safe_cast<String^>(StepAt(steps[i])->Tag));
-		name->FontFamily = ref new Windows::UI::Xaml::Media::FontFamily(L"ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L");
-		name->FontSize = 32;
-		name->Foreground = ref new SolidColorBrush(Windows::UI::Colors::White);
-		name->Margin = Thickness(i == 0 ? 0 : kHeaderGap, 0.8, 0, 0);
-		name->Opacity = i == 0 ? 1 : kHeaderGrey;
-		_strip->Children->Append(name);
+		names.push_back(localizer.Get(safe_cast<String^>(StepAt(step)->Tag)));
 	}
+	return names;
 }
 
 // A step change as a pivot moves its headers, over the content's whole leave
-// and enter. Forward: [from, to, ahead...] slides left by from's room, from
-// fading out (done, never back), to whitening. Back: [to, from, ahead...]
-// comes from the left, to whitening in, from greying - or fading, when it is
-// not ahead of to (back from the QR code to sign in). The end values are set
-// before Begin; at the end the strip is rebuilt at rest, the same picture.
+// and enter (StepStrip::Move). Back from the QR code to sign in, the QR code
+// is not ahead of sign in: it fades rather than greys.
 void SetupPage::MoveHeader(int from, int to, int direction)
 {
-	if (_headerBoard != nullptr)
-	{
-		_headerBoard->Stop();  // a step change before the last one's slide ended
-		_headerBoard = nullptr;
-	}
 	const std::vector<int> ahead = Ahead(to);
 	std::vector<int> row;
 	row.push_back(direction > 0 ? from : to);
@@ -393,45 +373,10 @@ void SetupPage::MoveHeader(int from, int to, int direction)
 			row.push_back(step);
 		}
 	}
-	BuildHeader(row);
-	_strip->UpdateLayout();  // the names' widths
-	auto first = safe_cast<FrameworkElement^>(_strip->Children->GetAt(0));
-	auto second = safe_cast<FrameworkElement^>(_strip->Children->GetAt(1));
-	const double room = first->ActualWidth + kHeaderGap;
-	auto shift = safe_cast<TranslateTransform^>(_strip->RenderTransform);
-	const double seconds = kLeaveSeconds + kStepSeconds;
-	auto board = ref new Storyboard();
-	if (direction > 0)
-	{
-		shift->X = -room;
-		first->Opacity = 0;
-		second->Opacity = 1;
-		Motion::AddSlide(board, shift, L"X", 0, -room, 0, seconds);
-		Motion::AddFade(board, first, 1, 0, 0, seconds);
-		Motion::AddFade(board, second, kHeaderGrey, 1, 0, seconds);
-	}
-	else
-	{
-		const double fromEnd = std::find(ahead.begin(), ahead.end(), from) != ahead.end() ? kHeaderGrey : 0;
-		shift->X = 0;
-		first->Opacity = 1;
-		second->Opacity = fromEnd;
-		Motion::AddSlide(board, shift, L"X", -room, 0, 0, seconds);
-		Motion::AddFade(board, first, 0, 1, 0, seconds);
-		Motion::AddFade(board, second, 1, fromEnd, 0, seconds);
-	}
-	WeakReference weak(this);
-	board->Completed += ref new EventHandler<Object^>([weak, to](Object^ sender, Object^)
-	{
-		safe_cast<Storyboard^>(sender)->Stop();
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->_headerBoard = nullptr;
-			self->ShowHeader(to);
-		}
-	});
-	_headerBoard = board;
-	board->Begin();
+	std::vector<int> rest(1, to);
+	rest.insert(rest.end(), ahead.begin(), ahead.end());
+	const bool fromStays = std::find(ahead.begin(), ahead.end(), from) != ahead.end();
+	_strip->Move(Names(row), direction, fromStays, Names(rest), kLeaveSeconds + kStepSeconds);
 }
 
 // A step change as a pivot's on 8.1, one step at a time: the old step speeds
@@ -855,7 +800,7 @@ void SetupPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
 	if (tag != localizer.Language())
 	{
 		localizer.SetLanguage(tag);  // every Loc.Key at once
-		ShowHeader(_step);           // the header is no Loc.Key (StepHeader)
+		ShowHeader(_step);           // the header is no Loc.Key
 		Render();                    // the status line is set from code
 		ShowPhone();                 // the new language's country
 	}

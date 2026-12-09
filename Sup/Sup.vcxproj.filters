@@ -131,6 +131,7 @@
     <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\BarRoom.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\Overlay.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\StepStrip.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\QuietTransitionInfo.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
     <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
@@ -444,6 +445,7 @@
     <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\BarRoom.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\Overlay.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\StepStrip.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
     <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
     <ClCompile Include="Pages\SetupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>

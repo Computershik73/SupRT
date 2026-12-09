@@ -11,11 +11,12 @@
 // pivot with "new group" over it where the connection's line stands, the
 // pivot moved down by the line's height (MetroMainView's Title), the status
 // bar's room the pivot's own (App's BarRoom leaves the page's top alone). One
-// locked item as the setup wizard's: its header the step's name - "pick
-// people", then "group info" - its content the step; the steps change as the
-// wizard's do (SetupPage::Leave / Enter, the pivot's "Header" part faded): the
-// old step and the header slide 40 away / fade in 0.12 s, then the new step
-// comes 60 in from its side and fades in with the header over 0.35 s.
+// locked item as the setup wizard's: its header the wizard's Controls/StepStrip -
+// "pick people" with "group info" greyed after it, then "group info" alone -
+// its content the step; the steps change as the wizard's do (SetupPage::Leave /
+// Enter): the old step slides 40 away / fades in 0.12 s, then the new one comes
+// 60 in from its side and fades in over 0.35 s, while the strip slides as a
+// pivot's headers over the whole of it, apart from the content.
 //  Step 1: the people in letter groups as the main page's people tab, with the
 //    phone's check boxes (centred on the row's picture: the theme's checkbox
 //    margin is overridden for this list) - never ourselves. Once one is ticked,
@@ -39,6 +40,7 @@
 #include <string>
 
 #include "Pages\NewGroupPage.g.h"
+#include "Controls\StepStrip.h"
 
 namespace Sup
 {
@@ -61,6 +63,7 @@ namespace Sup
 		private:
 			void Reset();
 			void ShowTexts();
+			void ShowHeader();
 			void ShowPicture();
 			void OnChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::TextChangedEventArgs^ e);
 			void OnSelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);
@@ -84,7 +87,7 @@ namespace Sup
 			double _tileSide;
 			Platform::Collections::Vector<Platform::Object^>^ _picked;  // the tiles' and the participants' (kept: tiles animate)
 			Windows::UI::Xaml::Controls::ItemsWrapGrid^ _tilesPanel;
-			Windows::UI::Xaml::FrameworkElement^ _header;  // the pivot's "Header" part, faded on a step change
+			Sup::Controls::StepStrip^ _strip;  // the step names, the one item's Header
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

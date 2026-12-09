@@ -222,6 +222,7 @@
     <ClInclude Include="Controls\Motion.h" />
     <ClInclude Include="Controls\BarRoom.h" />
     <ClInclude Include="Controls\Overlay.h" />
+    <ClInclude Include="Controls\StepStrip.h" />
     <ClInclude Include="Controls\QuietTransitionInfo.h" />
     <ClInclude Include="Controls\FlowButton.h" />
     <ClInclude Include="Services\NetworkMonitor.h" />
@@ -740,6 +741,7 @@
     <ClCompile Include="Controls\Motion.cpp" />
     <ClCompile Include="Controls\BarRoom.cpp" />
     <ClCompile Include="Controls\Overlay.cpp" />
+    <ClCompile Include="Controls\StepStrip.cpp" />
     <ClCompile Include="Controls\FlowButton.cpp" />
     <ClCompile Include="Services\NetworkMonitor.cpp" />
     <ClCompile Include="Pages\SetupPage.xaml.cpp">

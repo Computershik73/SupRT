@@ -25,9 +25,10 @@
 // instead of letting them jump. The line itself does not fade: opacity is a
 // switch in Metro (modern Metro §5).
 //
-// Pages built as the main page (NewGroupPage) show their name in the line,
-// without the ring (SetRinged(false)): the same control, so the line and the
-// pivot under it stand where the main page's do. The text's line is the
+// Pages built as the main page (NewGroupPage, MediaListPage) show their name
+// in the line, without the ring (SetRinged(false)), in the theme's foreground
+// as the wizard's "SUP": the same control, so the line and the pivot under it
+// stand where the main page's do. The text's line is the
 // panel's height either way (the ring's 18 is less).
 //
 // The template is in Themes/WhatsApp.xaml (implicit style). UI thread only.

@@ -10,6 +10,7 @@
 #include "Services\AppHost.h"
 #include "ViewModels\TabHeader.h"
 #include "Controls\Overlay.h"
+#include "Controls\MainPageTitlePanel.h"
 
 using namespace Sup::Pages;
 using namespace Sup::Services;
@@ -26,6 +27,8 @@ MediaListPage::MediaListPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
+	ChatName->SetNamed(false);  // the main page's line itself, as the wizard's "SUP"
+	ChatName->SetRinged(false);
 }
 
 void MediaListPage::Show(String^ jid, String^ name)
@@ -44,7 +47,7 @@ void MediaListPage::OnNavigatedTo(NavigationEventArgs^ e)
 	std::wstring p = parameter != nullptr ? parameter->Data() : L"";
 	const size_t bar = p.find(L'|');
 	String^ jid = ref new String(p.substr(0, bar).c_str());
-	ChatName->Text = bar != std::wstring::npos ? ref new String(p.substr(bar + 1).c_str()) : L"";
+	ChatName->Status = bar != std::wstring::npos ? ref new String(p.substr(bar + 1).c_str()) : L"";
 	Localizer &loc = AppHost::Current().Localizer();
 	VisualItem->Header = ref new TabHeader(loc.GetLower(L"Media"), 0);
 	SoundItem->Header = ref new TabHeader(loc.GetLower(L"Audio"), 0);

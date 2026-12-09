@@ -75,6 +75,8 @@ NewGroupPage::NewGroupPage()
 	NavigationCacheMode = Navigation::NavigationCacheMode::Required;  // the picker and CropPage come between
 	TitleLine->SetNamed(false);  // the line alone, as on the main page
 	TitleLine->SetRinged(false);
+	_strip = ref new Sup::Controls::StepStrip();
+	StepItem->Header = _strip->Panel();
 	PickedTiles->ItemsSource = _picked;
 	Members->ItemsSource = _picked;
 	WeakReference weak(this);
@@ -83,14 +85,6 @@ NewGroupPage::NewGroupPage()
 		if (NewGroupPage^ self = weak.Resolve<NewGroupPage>())
 		{
 			self->OnSized(sender, e);
-		}
-	});
-	Loaded += ref new RoutedEventHandler([weak](Object^, RoutedEventArgs^)
-	{
-		// The step's header is the pivot's (its template is applied by now), as the wizard's.
-		if (NewGroupPage^ self = weak.Resolve<NewGroupPage>())
-		{
-			self->_header = Sup::Controls::Motion::TemplatePart(self->Steps, L"Header");
 		}
 	});
 }
@@ -190,10 +184,23 @@ void NewGroupPage::ShowTexts()
 {
 	Localizer &loc = AppHost::Current().Localizer();
 	TitleLine->Status = loc.GetLower(L"CreateGroupTitle");
-	StepItem->Header = loc.GetLower(_naming ? L"GroupInfo" : L"SupGroupPickPeople");
 	PickedLabel->Text = loc.GetLower(L"SupSelected");
 	PeopleLabel->Text = loc.GetLower(L"SupPeopleHeader");
 	MembersLabel->Text = loc.GetLower(L"GroupInfoParticipants");
+	ShowHeader();
+}
+
+// The strip at rest: the step's name, "group info" greyed after "pick people".
+void NewGroupPage::ShowHeader()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	std::vector<String^> names;
+	if (!_naming)
+	{
+		names.push_back(loc.GetLower(L"SupGroupPickPeople"));
+	}
+	names.push_back(loc.GetLower(L"GroupInfo"));
+	_strip->Show(names);
 }
 
 void NewGroupPage::ShowPicture()
@@ -309,23 +316,26 @@ void NewGroupPage::Step(bool naming)
 	FrameworkElement^ from = naming ? safe_cast<FrameworkElement^>(People) : safe_cast<FrameworkElement^>(Members);
 	FrameworkElement^ to = naming ? safe_cast<FrameworkElement^>(Members) : safe_cast<FrameworkElement^>(People);
 	Focus(Windows::UI::Xaml::FocusState::Programmatic);  // the keyboard down, if up
+	// The strip over the content's whole leave and enter, as the wizard's (SetupPage::MoveHeader).
+	Localizer &loc = AppHost::Current().Localizer();
+	std::vector<String^> both;
+	both.push_back(loc.GetLower(L"SupGroupPickPeople"));
+	both.push_back(loc.GetLower(L"GroupInfo"));
+	std::vector<String^> rest(naming ? both.begin() + 1 : both.begin(), both.end());
+	_strip->Move(both, naming ? 1 : -1, true, rest, kLeaveSeconds + kStepSeconds);
 	Leave(from, to, naming ? 1 : -1);
 	UpdateCreate();
 }
 
 // The setup wizard's way (SetupPage::Leave, Enter): the old step slides away and
-// fades with the header, then the new one comes in from its side and fades in
-// with the header, now the new step's name.
+// fades, then the new one comes in from its side and fades in; the strip moves
+// by itself meanwhile (Step).
 void NewGroupPage::Leave(FrameworkElement^ from, FrameworkElement^ to, int direction)
 {
 	_moving = true;
 	auto away = ref new Storyboard();
 	Sup::Controls::Motion::AddFade(away, from, 1, 0, 0, kLeaveSeconds);
 	Sup::Controls::Motion::AddSlideAway(away, from->RenderTransform, L"X", 0, -direction * kLeaveShift, 0, kLeaveSeconds);
-	if (_header != nullptr)
-	{
-		Sup::Controls::Motion::AddFade(away, _header, 1, 0, 0, kLeaveSeconds);
-	}
 	WeakReference weak(this);
 	away->Completed += ref new EventHandler<Object^>([weak, from, to, direction](Object^ sender, Object^)
 	{
@@ -337,12 +347,7 @@ void NewGroupPage::Leave(FrameworkElement^ from, FrameworkElement^ to, int direc
 		}
 		from->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
 		to->Visibility = Windows::UI::Xaml::Visibility::Visible;
-		self->ShowTexts();  // the header: the new step's name
 		auto in = ref new Storyboard();
-		if (self->_header != nullptr)
-		{
-			Sup::Controls::Motion::AddFade(in, self->_header, 0, 1, 0, kStepSeconds / 2);
-		}
 		Sup::Controls::Motion::AddFade(in, to, 0, 1, 0, kStepSeconds / 2);
 		Sup::Controls::Motion::AddSlide(in, to->RenderTransform, L"X", direction * kStepShift, 0, 0, kStepSeconds);
 		in->Completed += ref new EventHandler<Object^>([weak](Object^ s, Object^)

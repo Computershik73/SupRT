@@ -26,15 +26,9 @@
 // the move showed the neighbours' headers. The step's header and the step
 // fade until the reveal.
 //
-// The header is a strip of the page's own (_strip, the one item's Header, so it
-// stands where the pivot puts a header): the step's name and, greyed as the
-// pivot's unselected headers (0.4, 16 apart), the steps still ahead
-// (Data/setupflow nextSteps) - a locked pivot hides other headers itself. A step
-// change slides the strip as a pivot slides its headers, apart from the
-// content's leave and enter (the author's word, 2026-12-09): forward, the step
-// done goes out to the left fading (done steps never come back, no cycle) and
-// the next one whitens into its place; back, the earlier one comes in from the
-// left. Grey is opacity, not a colour: a colour animation would be dependent.
+// The header is Controls/StepStrip (the one item's Header): the step's name
+// and, greyed, the steps still ahead (Data/setupflow nextSteps), sliding as a
+// pivot's headers on a step change, apart from the content's leave and enter.
 //
 // The look is the app's modern Metro (modern Metro spec §6.10), "SUP" kept
 // over the pivot (the author's word, 2026-12-09) and flying in - as the main
@@ -66,6 +60,7 @@
 #include "Data\setupflow.h"
 #include "Data\wizardflow.h"
 #include "Views\BackgroundSetupView.xaml.h"
+#include "Controls\StepStrip.h"
 
 namespace Sup
 {
@@ -98,7 +93,7 @@ namespace Sup
 			void OnLoaded();
 			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
 			void ShowHeader(int index);
-			void BuildHeader(const std::vector<int> &steps);
+			std::vector<Platform::String^> Names(const std::vector<int> &steps);
 			void MoveHeader(int from, int to, int direction);
 			void Attach();
 			void Detach();
@@ -144,8 +139,7 @@ namespace Sup
 			std::string _phoneText;  // the field as last formatted
 			bool _formattingPhone;
 			int _step;               // the step shown (Show): its header is rebuilt on a language switch
-			Windows::UI::Xaml::Controls::StackPanel^ _strip;  // the step names, the one item's Header
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _headerBoard;  // the strip's slide under way, or null
+			Sup::Controls::StepStrip^ _strip;  // the step names, the one item's Header
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}

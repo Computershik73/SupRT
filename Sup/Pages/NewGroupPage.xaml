@@ -9,8 +9,9 @@
          the main page is (Views/MetroMainView.xaml): the system pivot, its title line
          over it at 19,32.4 in the window - "new group" where the connection's line
          stands, in its Segoe WP 16 - and the pivot moved down by that line's height.
-         One item, locked, as the setup wizard's: its header is the step's name, its
-         content the step. The pivot keeps the status bar's room itself (App's
+         One item, locked, as the setup wizard's: its header the wizard's step strip
+         (Controls/StepStrip, set from code), its content the step. The line is the
+         theme's foreground, as the wizard's "SUP". The pivot keeps the status bar's room itself (App's
          BarRoom leaves this page's top alone), so the headers stand to the pixel
          where the main page's do. -->
     <Page.Transitions>
@@ -62,7 +63,7 @@
     </Page.Resources>
 
     <Grid>
-        <Pivot x:Name="Steps" IsLocked="True" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+        <Pivot x:Name="Steps" IsLocked="True">
         <PivotItem x:Name="StepItem" Margin="0">
         <Grid>
         <!-- Step 1: those picked as tiles (a tap takes one off), then the people. -->
@@ -161,7 +162,7 @@
         <!-- The main page's title line itself (MetroMainView's Title, as placed there),
              the page's name in it without the ring. -->
         <c:MainPageTitlePanel x:Name="TitleLine" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
-                              IsHitTestVisible="False" SizeChanged="OnTitleSized"/>
+                              IsHitTestVisible="False" SizeChanged="OnTitleSized" Foreground="{ThemeResource PhoneForegroundBrush}"/>
         <ProgressBar x:Name="Busy" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed"/>
     </Grid>
 </Page>
