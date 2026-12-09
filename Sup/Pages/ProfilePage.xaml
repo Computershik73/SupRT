@@ -21,11 +21,9 @@
 
     <Page.BottomAppBar>
         <CommandBar>
-            <AppBarButton x:Name="PhotoButton" c:Loc.Key="PhotoInstruction" Click="OnPhotoClick">
-                <AppBarButton.Icon>
-                    <BitmapIcon UriSource="ms-appx:///Assets/Wa/attach-camera.png"/>
-                </AppBarButton.Icon>
-            </AppBarButton>
+            <!-- The phone's camera glyph, as the statuses tab's (MetroMainView): attach-camera
+                 is the attach panel's tile picture, a blob in the bar's ring. -->
+            <AppBarButton x:Name="PhotoButton" c:Loc.Key="PhotoInstruction" Click="OnPhotoClick" Icon="Camera"/>
             <CommandBar.SecondaryCommands>
                 <AppBarButton x:Name="RemovePhotoButton" c:Loc.Key="DeletePhotoConfirmTitle" Click="OnRemovePhotoClick"/>
             </CommandBar.SecondaryCommands>
