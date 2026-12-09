@@ -224,8 +224,9 @@ while one slides and supd's end deferred, "no network" and back, the end), `tst_
 in the debugger's output; `SetupPage` keeps only the how (its ports). Then (2026-12-09, waits for the phone):
 the microphone (`Data/micflow`, `ChatInputPanel`), the media viewer's modes (`Data/viewerflow`: arriving or
 landing, the chrome's 3 s, leaving), the in-app banner (`Data/bannerflow`), supd's install and removal
-(`Data/supdflow`, `BackgroundSetupView`: every operation's answer an event); each `tst_<name>`, "hsm mic: /
-viewer: / banner: / supd:" in the output. The rest of the app moves onto it later.
+(`Data/supdflow`, `BackgroundSetupView`: every operation's answer an event), our camera's window over a video
+call (`Data/selfflow`, `CallScreenPage`: hidden, resting, gliding, dragged - a glide kept for the same room, never a
+second board over it); each `tst_<name>`, "hsm mic: / viewer: / banner: / supd:" in the output, "hsm self:" in `call-log`. The rest of the app moves onto it later.
 The wizard in the app's look (2026-12-09, modern Metro spec §6.10; waits for the phone): "SUP" over
 its pivot kept as the main page's "connecting..." line (the same `MainPageTitlePanel` over the pivot,
 the pivot moved by its height - `SetupPage::OnTitleSized`, not `Pivot.Title`), the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides,

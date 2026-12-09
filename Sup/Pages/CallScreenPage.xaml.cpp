@@ -47,11 +47,8 @@ namespace
 	const double kGap = 6.4;
 	const double kTileRatio = 1.76;      // a voice tile's width to its height
 	const double kSelfW = 89.6, kSelfH = 150.4;
-	const double kSelfMagnet = 70.4;
 	const double kSelfGap = 12.8;        // over the controls
 	const int kPaletteSide = 48;         // the picture's pixels the palette is read from
-	const double kSelfThrowMs = 120;     // how far a throw carries the window: its speed for this long
-	const double kSelfStiffness = 0.014; // its spring per ms: from rest it settles in about half a second
 	const double kSelfFrameMs = 1000.0 / 60;
 
 	String^ Utf16(const std::string &s)
@@ -115,7 +112,7 @@ namespace
 		auto ax = ref new DoubleAnimationUsingKeyFrames();
 		auto ay = ref new DoubleAnimationUsingKeyFrames();
 		// Where it starts, at 0: before its first key frame an animation runs from
-		// the base value - PlaceSelf's end, set before Begin - so the window was
+		// the base value - SelfGlide's end, set before Begin - so the window was
 		// drawn at the side it goes to for a frame or two, then back (the phone,
 		// 2026-12-09).
 		auto x0 = ref new DiscreteDoubleKeyFrame();
@@ -213,12 +210,60 @@ namespace
 			}
 		}
 	};
+
+	// SelfFlow's ports: the page's, weakly, as ScreenFlow's.
+	struct SelfPortsImpl : sup::data::SelfPorts
+	{
+		WeakReference page;
+		explicit SelfPortsImpl(CallScreenPage^ p) : page(p) {}
+		virtual bool room(sup::data::SelfRoom *r) override
+		{
+			CallScreenPage^ p = page.Resolve<CallScreenPage>();
+			return p != nullptr && p->SelfRoomNow(r);
+		}
+		virtual void put(double x, double y) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->SelfPut(x, y);
+			}
+		}
+		virtual void glide(const sup::data::SelfGlide &g) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->SelfGlide(g);
+			}
+		}
+		virtual void stopGlide() override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->SelfStop();
+			}
+		}
+		virtual double nowMs() override
+		{
+			return static_cast<double>(GetTickCount64());
+		}
+		virtual bool animated() override
+		{
+			return Sup::Controls::Motion::Enabled();
+		}
+		virtual void held(bool on) override
+		{
+			if (CallScreenPage^ p = page.Resolve<CallScreenPage>())
+			{
+				p->SelfHeld(on);
+			}
+		}
+	};
 }
 
 CallScreenPage::CallScreenPage()
 	: _callSub(0), _profileSub(0), _attached(false), _speaker(false), _muted(false),
 	  _overVideo(false), _arrived(false),
-	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false), _selfStick(sup::data::selfStart()), _selfGlideStart(0),
+	  _tinted(false), _tint(sup::data::CallTint::Keep), _hasPhotoPalette(false),
 	  _job(sup::data::newJobToken())
 {
 	InitializeComponent();
@@ -227,6 +272,11 @@ CallScreenPage::CallScreenPage()
 	_flow->setScheduler(UiScheduler());
 	_flow->setTrace([](const std::string &line) { CallAudio::Note("hsm screen: " + line); });
 	_flow->start();
+	_selfPorts = std::make_shared<SelfPortsImpl>(this);
+	_self = std::make_shared<sup::data::SelfFlow>(*_selfPorts);
+	_self->setScheduler(UiScheduler());
+	_self->setTrace([](const std::string &line) { CallAudio::Note("hsm self: " + line); });
+	_self->start();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
 	memset(_photoPalette, 0, sizeof(_photoPalette));
 	_row = VoiceTiles;
@@ -281,7 +331,7 @@ CallScreenPage::CallScreenPage()
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
 			self->Update();  // the peer's picture is sized to the page
-			self->PlaceSelf(false, self->SelfMove->X, self->SelfMove->Y);
+			self->_self->room(false);  // a new size: put, not glided
 		}
 	});
 	// The room of our camera's window changes with the controls and the note
@@ -291,7 +341,7 @@ CallScreenPage::CallScreenPage()
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			self->PlaceSelf(true, self->SelfMove->X, self->SelfMove->Y);
+			self->_self->room(true);
 		}
 	});
 	Controls->SizeChanged += roomChanged;
@@ -307,35 +357,23 @@ CallScreenPage::CallScreenPage()
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			self->StopSelf();
-			self->_flow->drag(true);  // the controls stay while it is held
+			self->_self->press();  // the controls stay while it is held (SelfHeld)
 		}
 	});
 	SelfHost->ManipulationDelta += ref new Input::ManipulationDeltaEventHandler([weak](Object^, Input::ManipulationDeltaRoutedEventArgs^ e)
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			const sup::data::SelfRoom r = self->SelfRoomNow();
-			const double x = self->SelfMove->X + e->Delta.Translation.X;
-			const double y = self->SelfMove->Y + e->Delta.Translation.Y;
-			self->SelfMove->X = (std::max)(r.left, (std::min)(r.right, x));
-			self->SelfMove->Y = (std::max)(r.top, (std::min)(r.bottom, y));
+			self->_self->move(e->Delta.Translation.X, e->Delta.Translation.Y);
 		}
 	});
 	SelfHost->ManipulationCompleted += ref new Input::ManipulationCompletedEventHandler([weak](Object^, Input::ManipulationCompletedRoutedEventArgs^ e)
 	{
 		if (CallScreenPage^ self = weak.Resolve<CallScreenPage>())
 		{
-			// Let go, the window goes on the way the finger threw it, at its
-			// speed, and stops at the side nearest where that would carry it -
-			// the throw decides, not only the place it was let go at (a snap
-			// from there felt sharp: the user, 2026-11-18).
-			self->_flow->drag(false);  // and another 3 s once let go
-			const double vx = e->Velocities.Linear.X, vy = e->Velocities.Linear.Y;
-			const double aimX = self->SelfMove->X + vx * kSelfThrowMs;
-			const double aimY = self->SelfMove->Y + vy * kSelfThrowMs;
-			self->_selfStick = sup::data::selfStick(aimX, aimY, self->SelfRoomNow(), kSelfMagnet);
-			self->PlaceSelf(true, aimX, aimY, vx, vy);
+			// Let go: thrown to a side at its speed (SelfFlow's Dragging), and the
+			// controls another 3 s.
+			self->_self->release(e->Velocities.Linear.X, e->Velocities.Linear.Y);
 		}
 	});
 
@@ -600,6 +638,7 @@ bool CallScreenPage::UpdateVideo(const sup::wire::CallState &s, const sup::data:
 	ScrimBottom->Visibility = over;
 	TapLayer->Visibility = over;
 	SelfHost->Visibility = live && s.sendingVideo ? Visibility::Visible : Visibility::Collapsed;
+	_self->shown(live && s.sendingVideo);
 
 	// The row of tiles: incoming, the peer's request, the video call's, the voice call's.
 	const bool asked = active && s.upgradeRequested;
@@ -760,7 +799,7 @@ void CallScreenPage::ShowControls(bool show)
 	Fade(board, ScrimTop, show ? 1 : 0, ms);
 	Fade(board, ScrimBottom, show ? 1 : 0, ms);
 	board->Begin();
-	PlaceSelf(true, SelfMove->X, SelfMove->Y);
+	_self->room(true);
 }
 
 void CallScreenPage::KeepBars()
@@ -775,8 +814,12 @@ void CallScreenPage::OnStageTapped(Object^ sender, Windows::UI::Xaml::Input::Tap
 	_flow->tap();
 }
 
-sup::data::SelfRoom CallScreenPage::SelfRoomNow()
+bool CallScreenPage::SelfRoomNow(sup::data::SelfRoom *room)
 {
+	if (Call->ActualWidth <= 0)
+	{
+		return false;  // not laid out yet
+	}
 	// Never over the head (the user, 2026-11-23): below the name, the square
 	// and the call's time while they show, below the video's line while the
 	// bars do; with the bars gone over the peer's video, the whole page.
@@ -799,58 +842,48 @@ sup::data::SelfRoom CallScreenPage::SelfRoomNow()
 			controlsTop -= CameraOffNote->ActualHeight + CameraOffNote->Margin.Bottom;
 		}
 	}
-	return sup::data::selfRoom(Call->ActualWidth, Call->ActualHeight, kSelfW, kSelfH, kMargin,
+	*room = sup::data::selfRoom(Call->ActualWidth, Call->ActualHeight, kSelfW, kSelfH, kMargin,
 		top, controlsTop, kSelfGap);
+	return true;
 }
 
-void CallScreenPage::PlaceSelf(bool animate, double aimX, double aimY, double vx, double vy)
+void CallScreenPage::SelfPut(double x, double y)
 {
-	if (_flow->dragging() || Call->ActualWidth <= 0)
-	{
-		return;
-	}
-	double x = 0, y = 0;
-	sup::data::selfPlace(_selfStick, aimX, aimY, SelfRoomNow(), &x, &y);
-	if (x == SelfMove->X && y == SelfMove->Y)
-	{
-		return;
-	}
-	StopSelf();
-	const double fromX = SelfMove->X, fromY = SelfMove->Y;
 	SelfMove->X = x;
 	SelfMove->Y = y;
-	if (!animate || SelfHost->Visibility != Windows::UI::Xaml::Visibility::Visible || !Sup::Controls::Motion::Enabled())
-	{
-		return;
-	}
-	_selfGlide = sup::data::selfGlide(fromX, fromY, x, y, vx, vy, kSelfStiffness);
-	_selfGlideStart = GetTickCount64();
+}
+
+// The end set before Begin (a write at a board's end does not show on the
+// phone); the board's frame at 0 holds the start meanwhile (Glide).
+void CallScreenPage::SelfGlide(const sup::data::SelfGlide &g)
+{
+	SelfMove->X = g.toX;
+	SelfMove->Y = g.toY;
 	_selfBoard = ref new Storyboard();
-	Glide(_selfBoard, SelfMove, _selfGlide);
+	Glide(_selfBoard, SelfMove, g);
 	_selfBoard->Begin();
 }
 
-void CallScreenPage::StopSelf()
+// SelfFlow puts the window where the glide has got to right after.
+void CallScreenPage::SelfStop()
 {
-	if (_selfBoard == nullptr)
+	if (_selfBoard != nullptr)
 	{
-		return;
+		_selfBoard->Stop();
+		_selfBoard = nullptr;
 	}
-	// Stopped, the window would jump to the glide's end (its base value): it
-	// stays where the glide has carried it, from the glide's own clock.
-	_selfBoard->Stop();
-	_selfBoard = nullptr;
-	double x = 0, y = 0;
-	sup::data::selfGlideAt(_selfGlide, static_cast<double>(GetTickCount64() - _selfGlideStart), &x, &y);
-	SelfMove->X = x;
-	SelfMove->Y = y;
+}
+
+void CallScreenPage::SelfHeld(bool on)
+{
+	_flow->drag(on);
 }
 
 void CallScreenPage::LoadPeer(const std::string &jid)
 {
 	_peer = jid;
 	_hasPhotoPalette = false;
-	_selfStick = sup::data::selfStart();  // the window starts in its corner for every call
+	_self->reset();  // the window starts in its corner for every call
 	NameBlock->Text = Utf16(sup::data::phoneTitle(jid));
 	NumberBlock->Text = Utf16(sup::data::phoneTitle(jid));
 	AppHost &host = AppHost::Current();

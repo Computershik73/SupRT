@@ -111,6 +111,7 @@
     <ClInclude Include="Data\screenflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\wizardflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\micflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\selfflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\viewerflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\bannerflow.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\supdflow.h"><Filter>Data</Filter></ClInclude>
@@ -506,6 +507,7 @@
     <ClCompile Include="Data\screenflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\wizardflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\micflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\selfflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\viewerflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\bannerflow.cpp"><Filter>Data</Filter></ClCompile>
     <ClCompile Include="Data\supdflow.cpp"><Filter>Data</Filter></ClCompile>

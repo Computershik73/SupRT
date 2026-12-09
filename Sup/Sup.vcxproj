@@ -202,6 +202,7 @@
     <ClInclude Include="Data\screenflow.h" />
     <ClInclude Include="Data\wizardflow.h" />
     <ClInclude Include="Data\micflow.h" />
+    <ClInclude Include="Data\selfflow.h" />
     <ClInclude Include="Data\viewerflow.h" />
     <ClInclude Include="Data\bannerflow.h" />
     <ClInclude Include="Data\supdflow.h" />
@@ -946,6 +947,11 @@
       <ForcedUsingFiles></ForcedUsingFiles>
     </ClCompile>
     <ClCompile Include="Data\micflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\selfflow.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <CompileAsWinRT>false</CompileAsWinRT>
       <ForcedUsingFiles></ForcedUsingFiles>

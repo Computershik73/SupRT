@@ -34,11 +34,11 @@
 // our preview goes into the CaptureElement while the page is shown. While
 // the peer's picture shows, the noise stops drawing under it and the
 // controls hide after 3 s without a tap (ScreenFlow's Bars). Our camera's window
-// is dragged by its manipulation events and placed by Data/selfwindow:
-// _selfStick says which sides hold it; every change of the room (controls in
-// or out, the note above them, the head over it, a new size) moves it by
-// that. Let go, it glides on at the throw's speed and stops without a bounce
-// (selfGlide as key frames, one a frame: no easing function starts at a speed).
+// is Data/selfflow's machine (hidden, resting, gliding, dragged): the page sends
+// it the manipulation's events, its visibility and every change of its room
+// (controls in or out, the note above them, the head over it, a new size), and
+// does what it asks - the room, the transform, the glide's board (selfGlide as
+// key frames, one a frame, from a frame at 0: no easing function starts at a speed).
 //
 // The name and the small picture come from sup.db (readChatHeader on the
 // Reader's thread), the full picture from the core's Profile, as the contact
@@ -53,7 +53,7 @@
 #include "Data\callview.h"
 #include "Data\reader.h"
 #include "Data\screenflow.h"
-#include "Data\selfwindow.h"
+#include "Data\selfflow.h"
 #include "wire\protocol.h"
 
 namespace Sup
@@ -76,6 +76,12 @@ namespace Sup
 			void EndLook(bool ended);
 			void Leave();
 			void BackUnder();
+			// SelfFlow's ports: our camera's window.
+			bool SelfRoomNow(sup::data::SelfRoom *room);
+			void SelfPut(double x, double y);
+			void SelfGlide(const sup::data::SelfGlide &g);
+			void SelfStop();
+			void SelfHeld(bool on);
 
 		private:
 			void OnAnswer(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
@@ -96,12 +102,6 @@ namespace Sup
 			void KeepBars();
 			void ApplyTint(sup::data::CallTint tint);
 			void LoadPalette(Platform::String^ uri);
-			// To where _selfStick holds it; a free axis aims at aim (where a throw
-			// would carry it). ms: the glide (0: at once).
-			// animate: it glides there (at vx, vy px per ms: a throw); else it is put there.
-			void PlaceSelf(bool animate, double aimX, double aimY, double vx = 0, double vy = 0);
-			void StopSelf();  // a glide stopped where it has got to
-			sup::data::SelfRoom SelfRoomNow();
 			void LoadPeer(const std::string &jid);
 			void Arrive();
 			void Attach();  // what OnNavigatedTo did: the call, the preview, the profile
@@ -124,11 +124,10 @@ namespace Sup
 			sup::data::CallTint _tint;
 			bool _hasPhotoPalette;
 			uint32_t _photoPalette[4];
-			sup::data::SelfStick _selfStick;
 			Windows::UI::Xaml::UIElement^ _row;  // the row of tiles shown
-			Windows::UI::Xaml::Media::Animation::Storyboard^ _selfBoard;
-			sup::data::SelfGlide _selfGlide;  // _selfBoard's way, begun at _selfGlideStart (GetTickCount64)
-			ULONGLONG _selfGlideStart;
+			std::shared_ptr<sup::data::SelfPorts> _selfPorts;
+			std::shared_ptr<sup::data::SelfFlow> _self;  // after _selfPorts: gone before them
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _selfBoard;  // SelfFlow's glide, or null
 			Windows::Media::Core::MediaStreamSource^ _remoteSource;  // the one set on RemoteVideo
 			sup::data::JobToken _job;
 			Windows::UI::Xaml::DispatcherTimer^ _tick;   // the duration, every second while Active
