@@ -9,6 +9,25 @@ SetupStep firstStep(bool prefsDone)
     return prefsDone ? SetupStep::Signin : SetupStep::Language;
 }
 
+std::vector<SetupStep> nextSteps(SetupStep step)
+{
+    std::vector<SetupStep> next;
+    switch (step)
+    {
+    case SetupStep::Language:
+        next.push_back(SetupStep::Notifications);
+        next.push_back(SetupStep::Signin);
+        break;
+    case SetupStep::Notifications:
+    case SetupStep::BackgroundInstall:
+        next.push_back(SetupStep::Signin);
+        break;
+    default:
+        break;
+    }
+    return next;
+}
+
 int backTarget(SetupStep step, bool offline)
 {
     if (offline)

@@ -8,9 +8,10 @@
     <!-- Controls/FlowButton.h. The circle is AppBarButton's of SDK 8.1
          (Windows Phone Kits\8.1\Include\abi\Xaml\Design\generic.xaml): 38.5,
          stroke 2.5, the icon stretched inside; disabled, everything is
-         AppBarItemDisabledForegroundThemeBrush. Pressed, it is Button's of 8.1
-         without the plate: the whole row tilts (PointerDown/UpThemeAnimation),
-         the circle and the icon stay as they are. -->
+         AppBarItemDisabledForegroundThemeBrush. Pressed, the whole row tilts as
+         Button's of 8.1 without the plate (PointerDown/UpThemeAnimation), and the
+         circle is AppBarButton's pressed: filled, the icon in the pressed colour
+         (the author's word, 2026-12-09: a tilt alone did not say it was taken). -->
     <Style TargetType="c:FlowButton">
         <Setter Property="Foreground" Value="{ThemeResource PhoneForegroundBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
@@ -42,6 +43,15 @@
                                 <VisualState x:Name="Pressed">
                                     <Storyboard>
                                         <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ellipse" Storyboard.TargetProperty="Stroke">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AppBarItemForegroundThemeBrush}"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Ellipse" Storyboard.TargetProperty="Fill">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AppBarItemForegroundThemeBrush}"/>
+                                        </ObjectAnimationUsingKeyFrames>
+                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="IconPresenter" Storyboard.TargetProperty="Foreground">
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AppBarItemPressedForegroundThemeBrush}"/>
+                                        </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">

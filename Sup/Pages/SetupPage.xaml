@@ -10,7 +10,8 @@
          (modern Metro spec §6.10): "SUP" in the main page's connection line
          (MainPageTitlePanel, placed and spaced as there) over a locked
          pivot on Sup's living background, the step's name Light 32 in lower
-         case as the main page's tabs (WaPivotHeaderTemplate). The items have
+         case as the main page's tabs, the steps still ahead greyed after it
+         (StepHeaderTemplate). The items have
          no margin of their own, as the main page's: the content keeps 19.2
          from the sides. A group's head is the app's (WaFieldLabelStyle: Light
          25.6, subtle, lower case - set from code, SetupPage::Show); the
@@ -25,6 +26,25 @@
         <Style x:Key="StepNote" TargetType="TextBlock" BasedOn="{StaticResource SupCaptionTextStyle}">
             <Setter Property="Margin" Value="19.2,9.6,19.2,0"/>
         </Style>
+        <!-- The step's header (ViewModels/StepHeader): its name as the main page's tab
+             (WaPivotHeaderTemplate), then the steps still ahead as the pivot's unselected
+             headers - its brush and its 16 between headers (SDK 8.1 PivotHeaderItemMargin). -->
+        <DataTemplate x:Key="StepHeaderTemplate">
+            <StackPanel Orientation="Horizontal" Margin="0,0.8,0,0">
+                <TextBlock Text="{Binding Title}" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"/>
+                <ItemsControl ItemsSource="{Binding Next}" IsHitTestVisible="False" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Margin="16,0,0,0" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"
+                                       FontSize="32" Foreground="{ThemeResource PivotHeaderForegroundUnselectedBrush}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
         <!-- A head over a group: the app's (AboutPage's numbers). -->
         <Style x:Key="StepHead" TargetType="TextBlock" BasedOn="{StaticResource WaFieldLabelStyle}">
             <Setter Property="Margin" Value="19.2,0,19.2,4.8"/>
@@ -34,7 +54,7 @@
     <Grid x:Name="Stage" Background="Black">
         <c:NoiseBackground x:Name="Noise"/>
 
-        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False" HeaderTemplate="{StaticResource WaPivotHeaderTemplate}">
+        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False" HeaderTemplate="{StaticResource StepHeaderTemplate}">
             <PivotItem x:Name="StepItem" Margin="0">
                 <!-- 12.8 under the headers, as the calls tab's content (CallHistoryList). -->
                 <Grid x:Name="Steps" Opacity="0" Margin="0,12.8,0,0">

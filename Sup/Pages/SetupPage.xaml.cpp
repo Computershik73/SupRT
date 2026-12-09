@@ -94,7 +94,7 @@ namespace
 }
 
 SetupPage::SetupPage()
-	: _subscription(0), _networkListener(0), _started(false), _probe(0), _formattingPhone(false)
+	: _subscription(0), _networkListener(0), _started(false), _probe(0), _formattingPhone(false), _step(0)
 {
 	InitializeComponent();
 	_ports = std::make_shared<WizardPortsImpl>(this);
@@ -308,7 +308,24 @@ void SetupPage::Show(int index)
 		StepAt(int(i))->Visibility = int(i) == index ? Windows::UI::Xaml::Visibility::Visible
 			: Windows::UI::Xaml::Visibility::Collapsed;
 	}
-	Loc::SetKey(StepItem, safe_cast<String^>(StepAt(index)->Tag));
+	_step = index;
+	ShowHeader(index);
+}
+
+// The step's name and the steps still ahead (Data/setupflow nextSteps), each
+// by its step's header key (Tag); "no network" is no SetupStep and has none.
+void SetupPage::ShowHeader(int index)
+{
+	Localizer &localizer = AppHost::Current().Localizer();
+	auto next = ref new Platform::Collections::Vector<String^>();
+	if (index <= int(sup::data::SetupStep::Phone))
+	{
+		for (sup::data::SetupStep step : sup::data::nextSteps(sup::data::SetupStep(index)))
+		{
+			next->Append(localizer.Get(safe_cast<String^>(StepAt(int(step))->Tag)));
+		}
+	}
+	StepItem->Header = ref new ViewModels::StepHeader(localizer.Get(safe_cast<String^>(StepAt(index)->Tag)), next);
 }
 
 // A step change as a pivot's on 8.1, one step at a time: the old step and its
@@ -740,6 +757,7 @@ void SetupPage::OnLanguageChanged(Object^ sender, SelectionChangedEventArgs^ e)
 	if (tag != localizer.Language())
 	{
 		localizer.SetLanguage(tag);  // every Loc.Key at once
+		ShowHeader(_step);           // the header is no Loc.Key (StepHeader)
 		Render();                    // the status line is set from code
 		ShowPhone();                 // the new language's country
 	}

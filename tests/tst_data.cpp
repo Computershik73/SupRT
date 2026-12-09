@@ -96,6 +96,17 @@ TEST(SetupFlow, FirstStepAndBack)
     EXPECT_EQ(backTarget(SetupStep::Qr, true), -1);
 }
 
+TEST(SetupFlow, NextSteps)
+{
+    typedef std::vector<SetupStep> Steps;
+    EXPECT_EQ(nextSteps(SetupStep::Language), (Steps{SetupStep::Notifications, SetupStep::Signin}));
+    EXPECT_EQ(nextSteps(SetupStep::Notifications), (Steps{SetupStep::Signin}));
+    EXPECT_EQ(nextSteps(SetupStep::BackgroundInstall), (Steps{SetupStep::Signin}));
+    EXPECT_TRUE(nextSteps(SetupStep::Signin).empty());
+    EXPECT_TRUE(nextSteps(SetupStep::Qr).empty());
+    EXPECT_TRUE(nextSteps(SetupStep::Phone).empty());
+}
+
 TEST(SetupFlow, ConnectingThenQr)
 {
     LoginFlow f;

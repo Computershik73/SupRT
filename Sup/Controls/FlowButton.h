@@ -4,9 +4,11 @@
 // edge in lower case, a round icon at the other. The circle - its size, its
 // stroke, how it greys when disabled - is AppBarButton's of SDK 8.1 part for
 // part (Themes/Generic.xaml), and the icon is an IconElement as there, so the
-// wizard's icons look exactly like the app bar's. A press is a plain Button's
-// of 8.1 without the plate: the row tilts, the circle does not fill and the
-// icon keeps its colour (the app bar's fill read as a toggled state here).
+// wizard's icons look exactly like the app bar's. A press tilts the row as a
+// plain Button's of 8.1 without the plate, and fills the circle as the app
+// bar's, the icon in its pressed colour: once the fill was left out (it read as
+// a toggled state), but a tilt alone did not show a tap was taken (the author's
+// word, 2026-12-09). Released, the circle is empty again.
 //
 //   <c:FlowButton c:Loc.Key="SupSetupNext"><c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon></c:FlowButton>
 //

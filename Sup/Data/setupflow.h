@@ -12,6 +12,7 @@
 // Plain C++11, no WinRT; UI thread only (no lock).
 
 #include <string>
+#include <vector>
 
 #include "wire/protocol.h"
 
@@ -25,6 +26,12 @@ enum class SetupStep { Language = 0, Notifications = 1, BackgroundInstall = 2, S
 // Signin once language and notifications were chosen (a returning
 // user, or a run interrupted after them), else Language.
 SetupStep firstStep(bool prefsDone);
+
+// The steps still ahead of `step` on the way to signing in, named greyed after
+// its header as the main page's other tabs. Sign in is the last named: past it
+// the way forks (QR code or number). BackgroundInstall is never ahead: only
+// the notifications step's choice leads there.
+std::vector<SetupStep> nextSteps(SetupStep step);
 
 // The step "back" leads to, as an index; -1: not handled (the system closes the
 // app) - on the first step and on the "no network" layer.

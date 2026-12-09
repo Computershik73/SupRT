@@ -229,7 +229,9 @@ viewer: / banner: / supd:" in the output. The rest of the app moves onto it late
 The wizard in the app's look (2026-12-09, modern Metro spec §6.10; waits for the phone): "SUP" over
 its pivot kept as the main page's "connecting..." line (the same `MainPageTitlePanel` over the pivot,
 the pivot moved by its height - `SetupPage::OnTitleSized`, not `Pivot.Title`), the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides,
-heads `WaFieldLabelStyle`, the language still a ComboBox.
+heads `WaFieldLabelStyle`, the language still a ComboBox; the steps ahead greyed after the step's
+name (`ViewModels/StepHeader`, `Data/setupflow` `nextSteps`: a locked pivot hides other headers), a
+`FlowButton`'s ring filled while pressed, as the app bar's.
 
 ## Build
 

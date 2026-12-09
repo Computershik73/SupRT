@@ -55,6 +55,7 @@
 #include "Data\phoneformat.h"
 #include "Data\setupflow.h"
 #include "Data\wizardflow.h"
+#include "ViewModels\StepHeader.h"  // here, not in the .cpp: XamlTypeInfo.g.cpp sees types through the pages' headers
 #include "Views\BackgroundSetupView.xaml.h"
 
 namespace Sup
@@ -87,6 +88,7 @@ namespace Sup
 		private:
 			void OnLoaded();
 			void OnTitleSized(Platform::Object^ sender, Windows::UI::Xaml::SizeChangedEventArgs^ e);
+			void ShowHeader(int index);
 			void Attach();
 			void Detach();
 			Windows::UI::Xaml::FrameworkElement^ StepAt(int index);
@@ -130,6 +132,7 @@ namespace Sup
 			std::string _codeShown;
 			std::string _phoneText;  // the field as last formatted
 			bool _formattingPhone;
+			int _step;               // the step shown (Show): its header is rebuilt on a language switch
 			Windows::Foundation::EventRegistrationToken _backToken;
 		};
 	}
