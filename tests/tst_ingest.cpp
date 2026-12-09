@@ -484,6 +484,53 @@ TEST(Ingest, contactsBringMappings)
     ASSERT_EQ(out.lidToPn[0].second, std::string("79990000000@s.whatsapp.net"));
 }
 
+// History's conversations carry the other jid of the pair (pnJid / lidJid):
+// a LID-keyed one is the number's chat, its messages too; a number-keyed one
+// teaches the LID its receipts will come from. Read past, they made a LID chat
+// beside the number's (the phone, 2026-12-09).
+TEST(Ingest, conversationsBringMappings)
+{
+    wa::EventBatch b;
+    b.historySet = wa::MessagingHistorySet();
+    wa::Chat byLid, byPn;
+    byLid.set_id("555@lid");
+    byLid.set_pnjid("79990000000@s.whatsapp.net");
+    byPn.set_id("79991111111@s.whatsapp.net");
+    byPn.set_lidjid("666@lid");
+    b.historySet->chats = {byLid, byPn};
+    b.historySet->messages = {text("555@lid", "H1", "from history")};
+    ingest::Canon canon;
+    store::Batch out = ingest::batch(b, canon);
+    ASSERT_EQ(out.chats.size(), size_t(2));
+    ASSERT_EQ(out.chats[0].jid, std::string("79990000000@s.whatsapp.net"));
+    ASSERT_EQ(out.messages.size(), size_t(1));
+    ASSERT_EQ(out.messages[0].chat, std::string("79990000000@s.whatsapp.net"));
+    ASSERT_EQ(canon.jid("666@lid"), std::string("79991111111@s.whatsapp.net"));
+    ASSERT_EQ(out.lidToPn.size(), size_t(2));  // LID chats already stored fold in
+}
+
+// A receipt from our own other device in our own chat names no chat (it has no
+// recipient): ours, it still goes to the store, which finds the message by id.
+TEST(Ingest, ourStatusWithoutAChatIsKept)
+{
+    wa::EventBatch b;
+    b.messagesUpdate = wa::MessagesUpdate();
+    wa::WAMessageUpdate ours, theirs;
+    ours.key.fromMe = true;
+    ours.key.id = "S1";
+    ours.update.set_status(proto::WebMessageInfo_Status_DELIVERY_ACK);
+    theirs = ours;
+    theirs.key.fromMe = false;
+    theirs.key.id = "S2";
+    b.messagesUpdate->updates = {ours, theirs};
+    ingest::Canon canon;
+    store::Batch out = ingest::batch(b, canon);
+    ASSERT_EQ(out.updates.size(), size_t(1));
+    ASSERT_EQ(out.updates[0].waId, std::string("S1"));
+    ASSERT_EQ(out.updates[0].chat, std::string());
+    ASSERT_EQ(*out.updates[0].status, int(db::MsgStatus::Delivered));
+}
+
 TEST(Ingest, staleMediaFilesRemovedAtStart)
 {
     TempDir dir;

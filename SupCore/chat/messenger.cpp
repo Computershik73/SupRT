@@ -129,6 +129,23 @@ std::string mimeFor(const std::string &path, int type)
     return type == int(db::MsgType::Image) ? "image/jpeg" : type == int(db::MsgType::Sticker) ? "image/webp" : "application/octet-stream";
 }
 
+
+// SupRT: LIDs resolved by baileys' mappings, and ours by the creds - the mapping
+// store need not hold our own, and our own chat ("Saved messages") got a LID
+// twin, its receipts from our other devices nowhere to go (2026-12-09).
+ingest::Canon canonOf(wa::socket::CallsSocket *s)
+{
+    std::string meLid, mePn;
+    if (std::optional<wa::auth::Me> me = s->user()) {
+        mePn = wa::binary::jidNormalizedUser(me->id);
+        if (me->lid) meLid = wa::binary::jidNormalizedUser(*me->lid);
+    }
+    return ingest::Canon([s, meLid, mePn](const std::string &lid) -> std::optional<std::string> {
+        if (!meLid.empty() && lid == meLid) return mePn;
+        return s->signalRepository().lidMapping().getPNForLID(lid);
+    });
+}
+
 } // namespace
 
 Messenger::Messenger(const std::string &dbPath, store::Writer &writer, Lanes lanes, SocketFn socket, Hooks hooks)
@@ -183,7 +200,7 @@ void Messenger::attach(Socket &sock)
         if (b.historySet && hooks_.sync)
             hooks_.sync(b.historySet->syncType.value_or(-1), b.historySet->progress ? int(*b.historySet->progress) : -1,
                         false);
-        ingest::Canon canon([s](const std::string &lid) { return s->signalRepository().lidMapping().getPNForLID(lid); });
+        ingest::Canon canon = canonOf(s);
         auto batch = std::make_shared<store::Batch>(ingest::batch(b, canon));
         if (batch->empty()) return;
         SUP_LOG("wa") << "ingest:" << batch->chats.size() << "chats" << batch->messages.size() << "messages"
@@ -255,7 +272,7 @@ void Messenger::attach(Socket &sock)
     if (hooks_.presence) {
         auto onPresence = hooks_.presence;
         sock.ev.on<wa::PresenceUpdate>([s, onPresence](const wa::PresenceUpdate &u) {
-            ingest::Canon canon([s](const std::string &lid) { return s->signalRepository().lidMapping().getPNForLID(lid); });
+            ingest::Canon canon = canonOf(s);
             const std::string jid = canon.jid(u.id);
             for (const auto &[who, p] : u.presences) {
                 SUP_LOG("wa") << "presence" << u.id.c_str() << who.c_str() << p.lastKnownPresence.c_str()
@@ -1246,20 +1263,57 @@ void Messenger::resolveLids()
 {
     std::shared_ptr<Socket> sock = socket_();
     if (!sock) return;
+    ingest::Canon canon = canonOf(sock.get());
     auto pairs = std::make_shared<std::vector<std::pair<std::string, std::string>>>();
-    try {
-        db::Stmt s = reader().prepare("SELECT jid FROM contacts WHERE jid LIKE '%@lid'");
-        while (s.step()) {
-            const std::string lid(s.text(0));
-            if (std::optional<std::string> pn = sock->signalRepository().lidMapping().getPNForLID(lid))
-                pairs->emplace_back(lid, wa::binary::jidNormalizedUser(*pn));
+    std::vector<std::string> unknown;
+    auto resolve = [&](std::vector<std::string> &lids) {
+        std::vector<std::string> left;
+        for (const std::string &lid : lids) {
+            const std::string pn = canon.jid(lid);
+            if (pn != lid) pairs->emplace_back(lid, pn);
+            else left.push_back(lid);
         }
+        lids.swap(left);
+    };
+    try {
+        // SupRT: LID chats too, not only contacts - a chat came by a LID alone
+        // (history, a receipt) and stood beside the number's (2026-12-09).
+        db::Stmt s = reader().prepare("SELECT jid FROM contacts WHERE jid LIKE '%@lid'"
+                                      " UNION SELECT jid FROM chats WHERE jid LIKE '%@lid'");
+        while (s.step()) unknown.emplace_back(s.text(0));
     } catch (const std::exception &e) {
         SUP_WARN("wa") << "resolving LIDs:" << e.what();
         return;
     }
+    resolve(unknown);
+    if (!unknown.empty() && online_) {
+        // SupRT: the server tells a number's LID, not a LID's number: ask it for
+        // the numbers of our 1:1 chats whose LID we do not know (usync, in
+        // chunks); baileys keeps what it learns, and the LIDs left resolve.
+        std::vector<std::string> pns;
+        try {
+            db::Stmt s = reader().prepare(
+                "SELECT c.jid FROM chats c LEFT JOIN contacts ct ON ct.jid = c.jid WHERE c.kind = ?1"
+                " AND c.jid LIKE '%@s.whatsapp.net' AND COALESCE(ct.lid, '') = ''");
+            s.bind(1, int64_t(db::ChatKind::User));
+            while (s.step()) pns.emplace_back(s.text(0));
+        } catch (const std::exception &e) {
+            SUP_WARN("wa") << "numbers without a LID:" << e.what();
+        }
+        const size_t kChunk = 100;
+        for (size_t i = 0; i < pns.size() && !stopping_; i += kChunk) {
+            const std::vector<std::string> chunk(pns.begin() + i, pns.begin() + (std::min)(pns.size(), i + kChunk));
+            try {
+                sock->signalRepository().lidMapping().getLIDsForPNs(chunk);
+            } catch (const std::exception &e) {
+                SUP_WARN("wa") << "LIDs of numbers:" << e.what();
+                break;
+            }
+        }
+        resolve(unknown);
+    }
+    SUP_LOG("wa") << "LIDs resolved:" << pairs->size() << "left:" << unknown.size();
     if (pairs->empty()) return;
-    SUP_LOG("wa") << "LID contacts resolved:" << pairs->size();
     writer_.post([pairs](store::Txn &t) {
         for (const auto &[lid, pn] : *pairs) store::mergeLid(t, lid, pn);
     });
@@ -1453,7 +1507,7 @@ void Messenger::syncGroups()
         std::vector<std::pair<std::string, int>> members;
     };
     auto list = std::make_shared<std::vector<Group>>();
-    ingest::Canon canon([s = sock.get()](const std::string &lid) { return s->signalRepository().lidMapping().getPNForLID(lid); });
+    ingest::Canon canon = canonOf(sock.get());
     for (const auto &[jid, g] : groups) {
         Group out;
         out.jid = jid;

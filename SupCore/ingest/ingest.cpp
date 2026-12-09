@@ -352,8 +352,21 @@ store::Batch batch(const wa::EventBatch &b, Canon &canon)
         }
     };
     auto chats = [&](const std::vector<wa::Chat> &list, bool delta) {
-        for (const wa::Chat &c : list)
+        for (const wa::Chat &c : list) {
+            // SupRT: the conversation's other jid (history's pnJid / lidJid): a
+            // LID-keyed one is the number's chat, a number-keyed one names the
+            // LID its receipts come from. Read past, they made a LID chat beside
+            // the number's (the phone, 2026-12-09).
+            const std::string id = jidNormalizedUser(c.id());
+            std::string lid, pn;
+            if (isLidUser(id) && c.has_pnjid() && isPnUser(c.pnjid())) lid = id, pn = jidNormalizedUser(c.pnjid());
+            else if (isPnUser(id) && c.has_lidjid() && isLidUser(c.lidjid())) lid = jidNormalizedUser(c.lidjid()), pn = id;
+            if (!lid.empty()) {
+                canon.learn(lid, pn);
+                out.lidToPn.emplace_back(lid, pn);
+            }
             if (storedChat(c.id())) out.chats.push_back(chat(c, canon, delta));
+        }
     };
     auto reactor = [&](const proto::MessageKey &k) { return reactorOf(k, canon); };
     auto receipt = [&](const std::string &chat, const std::string &waId, const proto::UserReceipt &u) {
@@ -409,9 +422,11 @@ store::Batch batch(const wa::EventBatch &b, Canon &canon)
             try {
                 rawChat = wa::utils::getChatId(u.key);
             } catch (const std::exception &) {
-                continue;
+                // SupRT: a receipt from our own other device in our own chat has
+                // no recipient, so no chat. Ours: the store finds it by its id.
+                if (!u.key.fromMe || !u.update.has_status()) continue;
             }
-            r.chat = canon.jid(rawChat, u.key.remoteJidAlt);
+            r.chat = rawChat.empty() ? std::string() : canon.jid(rawChat, u.key.remoteJidAlt);
             r.waId = u.key.id;
             if (u.update.has_status()) r.status = static_cast<int>(u.update.status());
             if (u.update.has_starred()) r.starred = u.update.starred();
