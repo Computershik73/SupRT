@@ -48,17 +48,17 @@ namespace
 	const double kEnterAt = 0.48;      // the first step enters at 60 % of the reveal
 	const double kEnterSeconds = 0.5;
 	const double kQrSide = 260;        // the white square, DIPs
-	// The line's top: the main page's under the status bar (MetroMainView.xaml),
-	// and the wizard's without it - its capitals as far from the screen's top as
-	// the text's ink from the screen's left, 52 px at scale 2.4 (the phone,
-	// 2026-12-09: at 32.4 - 27.9 they stood at 34). The phone's pivot keeps 38
-	// over its headers with the bar or without; they follow the line (Place).
-	const double kTitleTop = 32.4;
-	const double kBareTitleTop = 12;
+	const double kTitleTop = 32.4;     // the line's top on the main page (MetroMainView.xaml)
 
-	bool BarShown()
+	// The status bar's room, which the wizard (no status bar) gives back: the
+	// phone's pivot keeps 38 over its headers with the bar or without, so the
+	// line and the headers come up by it to stand from the screen's top as the
+	// main page's do from the bar's bottom. The phone's height as BarRoom learnt
+	// it; 26 (8.1 portrait) before any page with the bar has shown.
+	double StatusRoom()
 	{
-		return StatusBar::GetForCurrentView()->OccludedRect.Height > 0;
+		const double learnt = AppHost::Current().Settings().StatusBarHeight();
+		return learnt > 0 ? learnt : 26;
 	}
 
 	String^ Utf16(const std::string &s)
@@ -117,8 +117,7 @@ SetupPage::SetupPage()
 	Title->SetNamed(false);
 	Title->SetRinged(false);
 	Title->Status = L"SUP";
-	_barShowing.Value = _barHiding.Value = 0;
-	Place(false);  // the wizard hides the status bar (Attach)
+	Title->Margin = Thickness(19, kTitleTop - StatusRoom(), 0, 0);
 	// Each step slides by a transform of its own: two are on screen while one
 	// replaces the other.
 	for (unsigned i = 0; i < Steps->Children->Size; ++i)
@@ -203,24 +202,7 @@ void SetupPage::Attach()
 			self->OnBackPressed(args);
 		}
 	});
-	// The status bar off; should it show all the same (a hide that failed, or the
-	// system's), the header takes the main page's place under it, and back.
-	StatusBar^ bar = StatusBar::GetForCurrentView();
-	_barShowing = bar->Showing += ref new TypedEventHandler<StatusBar^, Object^>([weak](StatusBar^, Object^)
-	{
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->Place(true);
-		}
-	});
-	_barHiding = bar->Hiding += ref new TypedEventHandler<StatusBar^, Object^>([weak](StatusBar^, Object^)
-	{
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->Place(false);
-		}
-	});
-	concurrency::create_task(bar->HideAsync()).then([weak](concurrency::task<void> t)
+	concurrency::create_task(StatusBar::GetForCurrentView()->HideAsync()).then([](concurrency::task<void> t)
 	{
 		try
 		{
@@ -229,11 +211,7 @@ void SetupPage::Attach()
 		catch (Exception^)
 		{
 		}
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->Place(BarShown());
-		}
-	}, concurrency::task_continuation_context::use_current());
+	});
 	OnState();  // what changed while away
 }
 
@@ -247,39 +225,17 @@ void SetupPage::Detach()
 	host.Client().Unsubscribe(_subscription);
 	host.Network().Unsubscribe(_networkListener);
 	HardwareButtons::BackPressed -= _backToken;
-	UnwatchBar();
 	_subscription = _networkListener = 0;
 	// The status bar is left as it is: the next screen sets it in its own
 	// Loaded, which may come before this Unloaded.
-}
-
-void SetupPage::UnwatchBar()
-{
-	if (_barShowing.Value == 0)
-	{
-		return;
-	}
-	StatusBar^ bar = StatusBar::GetForCurrentView();
-	bar->Showing -= _barShowing;
-	bar->Hiding -= _barHiding;
-	_barShowing.Value = _barHiding.Value = 0;
-}
-
-// The line at the main page's place under the status bar, or at the wizard's
-// without it; the pivot follows (OnTitleSized).
-void SetupPage::Place(bool bar)
-{
-	Title->Margin = Thickness(19, bar ? kTitleTop : kBareTitleTop, 0, 0);
-	Wizard->Margin = Thickness(0, Title->ActualHeight + Title->Margin.Top - kTitleTop, 0, 0);
 }
 
 void SetupPage::OnTitleSized(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
 	// The line's room is the pivot's top margin, as MetroMainView's Title, less
-	// what the line stands above the main page's: negative, the pivot reaches
-	// above the page.
-	Wizard->Margin = Thickness(0, e->NewSize.Height + Title->Margin.Top - kTitleTop, 0, 0);
+	// the status bar's (StatusRoom): negative, the pivot reaches above the page.
+	Wizard->Margin = Thickness(0, e->NewSize.Height - StatusRoom(), 0, 0);
 }
 
 // Intro: the title flies in, then the ring shows while the network is
@@ -618,10 +574,6 @@ void SetupPage::Finish()
 		Settings &settings = AppHost::Current().Settings();
 		settings.SetSetupDone(true);
 		settings.SetFirstSync(true);  // the main page says the chats are still coming
-		if (SetupPage^ self = weak.Resolve<SetupPage>())
-		{
-			self->UnwatchBar();  // SUP stays put while the bar comes for the main page
-		}
 		concurrency::create_task(StatusBar::GetForCurrentView()->ShowAsync()).then([](concurrency::task<void> t)
 		{
 			try
