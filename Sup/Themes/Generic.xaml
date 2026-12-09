@@ -22,8 +22,10 @@
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Height" Value="72"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
-        <Setter Property="FontSize" Value="24"/>
-        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"/>
+        <!-- The text Light 25.6, the app's Light heads, in the foreground's full white
+             (the author's word, 2026-12-09; was SemiLight 24). -->
+        <Setter Property="FontSize" Value="25.6"/>
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:FlowButton">
