@@ -269,6 +269,8 @@
          app (and the Metro setup wizard) has it - pulled up, the headers
          crowded the title. -->
     <Style TargetType="c:MainPageTitlePanel">
+        <!-- The line's colour: subtle as the main page's; the wizard sets white. -->
+        <Setter Property="Foreground" Value="{StaticResource WaSubtleBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:MainPageTitlePanel">
@@ -284,9 +286,7 @@
                              the capitals' middle ("SUP": cap height 0.7 em around
                              13.4 of its 24.5; x-height 0.5 em around 13.3 of the
                              line's 21.3) - so the line is lifted by 3 under it, and
-                             the ring lowered by 2.4 above it, onto the capitals'.
-                             The line's brush by ThemeResource: the wizard (always
-                             dark) shows "SUP" in it under any theme of the app's. -->
+                             the ring lowered by 2.4 above it, onto the capitals'. -->
                         <StackPanel x:Name="PART_Status" Orientation="Horizontal" Margin="9.6,0,0,0"
                                     VerticalAlignment="Center" Visibility="Collapsed">
                             <Viewbox Width="18" Height="18" Margin="0,2.4,0,0" VerticalAlignment="Center">
@@ -295,7 +295,7 @@
                             </Viewbox>
                             <TextBlock x:Name="PART_StatusText" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP" FontSize="16"
                                        Margin="6.4,0,0,3" VerticalAlignment="Center" TextWrapping="NoWrap"
-                                       Foreground="{ThemeResource WaSubtleBrush}"/>
+                                       Foreground="{TemplateBinding Foreground}"/>
                         </StackPanel>
                     </StackPanel>
                 </ControlTemplate>
