@@ -18,7 +18,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock x:Name="Hint" Style="{StaticResource SupHintTextStyle}" Visibility="Collapsed"/>
+            <TextBlock x:Name="Hint" Style="{StaticResource SupStepHintTextStyle}" Visibility="Collapsed"/>
             <TextBlock x:Name="Problem" Style="{StaticResource SupHintTextStyle}" Foreground="#FFFF8A80"
                        Margin="19.2,9.6,19.2,0" Visibility="Collapsed"/>
         </StackPanel>

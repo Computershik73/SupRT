@@ -230,8 +230,10 @@ The wizard in the app's look (2026-12-09, modern Metro spec §6.10; waits for th
 its pivot kept as the main page's "connecting..." line (the same `MainPageTitlePanel` over the pivot,
 the pivot moved by its height - `SetupPage::OnTitleSized`, not `Pivot.Title`), the step's name as the main page's tabs (`WaPivotHeaderTemplate`), 19.2 from the sides,
 heads `WaFieldLabelStyle`, the language still a ComboBox; the steps ahead greyed after the step's
-name (`ViewModels/StepHeader`, `Data/setupflow` `nextSteps`: a locked pivot hides other headers), a
-`FlowButton`'s ring filled while pressed, as the app bar's.
+name in a strip of the page's own (`SetupPage::_strip`, `Data/setupflow` `nextSteps`: a locked
+pivot hides other headers) that slides as a pivot's headers on a step change, apart from the content
+(`MoveHeader`); the step's description Light 25.6 at 60 % (`SupStepHintTextStyle`); `FlowButton`
+Light 25.6 white, its ring filled while pressed, as the app bar's.
 
 ## Build
 

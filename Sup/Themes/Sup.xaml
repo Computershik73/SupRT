@@ -69,6 +69,14 @@
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="Margin" Value="19.2,0,19.2,0"/>
     </Style>
+    <!-- What a setup step is about, under its header: as the main page's calls tab's
+         empty text - Light 25.6, white at 60 % (the author's word, 2026-12-09, from the
+         canvas). Fixed white: the wizard and supd's page are always dark. -->
+    <Style x:Key="SupStepHintTextStyle" TargetType="TextBlock" BasedOn="{StaticResource SupHintTextStyle}">
+        <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+        <Setter Property="FontSize" Value="25.6"/>
+        <Setter Property="Foreground" Value="#99FFFFFF"/>
+    </Style>
 
     <!-- Segoe UI Symbol's Phone and Refresh carry their weight low: their ink's
          centre of mass is 1.27 and 1.1 DIP (at the app bar's 20) below the

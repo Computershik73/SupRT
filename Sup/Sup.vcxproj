@@ -396,7 +396,6 @@
     <ClInclude Include="Data\typing.h" />
     <ClInclude Include="Data\tileid.h" />
     <ClInclude Include="ViewModels\TabHeader.h" />
-    <ClInclude Include="ViewModels\StepHeader.h" />
     <ClInclude Include="ViewModels\CallLogItem.h" />
     <ClInclude Include="ViewModels\CallLogModel.h" />
     <ClInclude Include="Views\StatusGrid.xaml.h">

@@ -241,7 +241,6 @@
     <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
     <ClInclude Include="ViewModels\TabHeader.h"><Filter>ViewModels</Filter></ClInclude>
-    <ClInclude Include="ViewModels\StepHeader.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
     <ClInclude Include="Views\StatusGrid.xaml.h"><Filter>Views</Filter></ClInclude>
