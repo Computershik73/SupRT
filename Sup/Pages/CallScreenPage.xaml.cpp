@@ -114,6 +114,18 @@ namespace
 	{
 		auto ax = ref new DoubleAnimationUsingKeyFrames();
 		auto ay = ref new DoubleAnimationUsingKeyFrames();
+		// Where it starts, at 0: before its first key frame an animation runs from
+		// the base value - PlaceSelf's end, set before Begin - so the window was
+		// drawn at the side it goes to for a frame or two, then back (the phone,
+		// 2026-12-09).
+		auto x0 = ref new DiscreteDoubleKeyFrame();
+		x0->KeyTime = KeyTimeHelper::FromTimeSpan(MsSpan(0));
+		x0->Value = g.fromX;
+		ax->KeyFrames->Append(x0);
+		auto y0 = ref new DiscreteDoubleKeyFrame();
+		y0->KeyTime = KeyTimeHelper::FromTimeSpan(MsSpan(0));
+		y0->Value = g.fromY;
+		ay->KeyFrames->Append(y0);
 		const double end = sup::data::selfGlideEnd(g);
 		for (double t = kSelfFrameMs;; t += kSelfFrameMs)
 		{
