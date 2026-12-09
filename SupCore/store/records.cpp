@@ -73,6 +73,19 @@ public:
         return id;
     }
 
+    // The chat's id if it is stored; never makes one.
+    std::optional<int64_t> knownChat(const std::string &jid)
+    {
+        auto it = chats_.find(jid);
+        if (it != chats_.end()) return it->second;
+        selChat_.bind(1, jid);
+        std::optional<int64_t> id;
+        if (selChat_.step()) id = selChat_.i64(0);
+        selChat_.reset();
+        if (id) chats_.emplace(jid, *id);
+        return id;
+    }
+
     int64_t contact(const std::string &jid)
     {
         auto it = contacts_.find(jid);
@@ -246,9 +259,29 @@ void apply(Txn &t, const Batch &b)
         " flags = (flags | ?3) & ~?6, text = CASE WHEN ?3 & 4 THEN '' WHEN ?4 IS NOT NULL THEN ?4 ELSE text END,"
         " seq = ?5 WHERE id = ?1");
     db::Stmt requote = t.db().prepare("UPDATE messages SET quoted_text = ?3, seq = ?4 WHERE chat = ?1 AND quoted_wa_id = ?2");
+    // SupRT: a receipt for our message from the person's LID, not mapped yet,
+    // names a chat our message is not in (it is in the phone-number chat). It
+    // was dropped - and an empty LID chat made - so our messages kept their
+    // clock until a read receipt came once the mapping was known (the phone,
+    // 2026-12-09). Our own message is found by its id then: ids are random and
+    // we sent it. An update never makes a chat.
+    db::Stmt oursById = t.db().prepare("SELECT id, chat FROM messages WHERE wa_id = ?1 AND from_me = 1 LIMIT 2");
     for (const MsgUpdate &u : b.updates) {
-        const int64_t chatId = c.chat(u.chat);
-        const std::optional<int64_t> id = c.message(chatId, u.waId);
+        int64_t chatId = 0;
+        std::optional<int64_t> id;
+        if (const std::optional<int64_t> known = c.knownChat(u.chat)) {
+            chatId = *known;
+            id = c.message(chatId, u.waId);
+        }
+        if (!id) {
+            oursById.bind(1, u.waId);
+            if (oursById.step()) {
+                id = oursById.i64(0);
+                chatId = oursById.i64(1);
+                if (oursById.step()) id.reset();  // two of ours with this id: neither
+            }
+            oursById.reset();
+        }
         if (!id) continue;  // an update for a message we never stored
         int64_t flags = 0;
         if (u.revoked) flags |= db::Revoked;

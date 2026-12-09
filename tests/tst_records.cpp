@@ -377,6 +377,49 @@ TEST(Records, reuploadedMediaUpdatesRaw)
     ASSERT_EQ(int64_t(got.messagetimestamp()), int64_t(1700000000));
 }
 
+// A receipt for our message from the person's LID, unmapped yet: the message
+// lives in the phone-number chat. It was dropped (and an empty LID chat made),
+// so our messages kept their clock until a read receipt came once the mapping
+// was known (the phone, 2026-12-09).
+TEST(Records, statusFromAnUnmappedLidFindsOurMessage)
+{
+    Fixture f;
+    store::MsgRec ours = msg(B, "OURS", 100, "hi", int(db::MsgStatus::Pending));
+    ours.fromMe = true;
+    store::Batch b;
+    b.messages = {ours};
+    f.apply(b);
+
+    store::MsgUpdate u;
+    u.chat = "555@lid";
+    u.waId = "OURS";
+    u.status = int(db::MsgStatus::Delivered);
+    store::Batch ub;
+    ub.updates = {u};
+    f.apply(ub);
+    ASSERT_EQ(f.one("SELECT status FROM messages WHERE wa_id = 'OURS'"), int64_t(db::MsgStatus::Delivered));
+    ASSERT_EQ(f.one("SELECT count(*) FROM chats WHERE jid = '555@lid'"), int64_t(0));  // no empty LID chat
+}
+
+// Only ours: an incoming message is never found by its id alone.
+TEST(Records, statusElsewhereLeavesTheirsAlone)
+{
+    Fixture f;
+    store::Batch b;
+    b.messages = {msg(B, "THEIRS", 100, "hi", int(db::MsgStatus::Delivered))};
+    f.apply(b);
+
+    store::MsgUpdate u;
+    u.chat = "555@lid";
+    u.waId = "THEIRS";
+    u.status = int(db::MsgStatus::Read);
+    store::Batch ub;
+    ub.updates = {u};
+    f.apply(ub);
+    ASSERT_EQ(f.one("SELECT status FROM messages WHERE wa_id = 'THEIRS'"), int64_t(db::MsgStatus::Delivered));
+    ASSERT_EQ(f.one("SELECT count(*) FROM chats WHERE jid = '555@lid'"), int64_t(0));
+}
+
 // A LID chat folds into the phone-number chat once the mapping is known.
 TEST(Records, lidChatMerges)
 {
