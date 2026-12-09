@@ -264,6 +264,33 @@ void EmojiPanel::OnRowChanging(ListViewBase^ sender, ContainerContentChangingEve
 	}
 }
 
+// The cell under the finger tinted: the panel's one mark moved under it.
+void EmojiPanel::OnRowPressed(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	auto row = safe_cast<StackPanel^>(sender);
+	const int column = static_cast<int>(e->GetCurrentPoint(row)->Position.X / kCell);
+	auto number = dynamic_cast<Platform::IBox<int>^>(row->Tag);
+	if (number == nullptr || column < 0 || column >= _columns
+		|| static_cast<size_t>(number->Value) * _columns + column >= _shown.size())
+	{
+		return;  // past the category's last emoji
+	}
+	const Point at = row->TransformToVisual(safe_cast<UIElement^>(PressMark->Parent))->TransformPoint(Point(
+		static_cast<float>(column * kCell), 0));
+	auto shift = safe_cast<TranslateTransform^>(PressMark->RenderTransform);
+	shift->X = at.X;
+	shift->Y = at.Y;
+	PressMark->Visibility = Windows::UI::Xaml::Visibility::Visible;
+}
+
+// Lifted, gone out of the row, or taken by the list for a scroll.
+void EmojiPanel::OnRowLifted(Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	PressMark->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+}
+
 void EmojiPanel::OnRowTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e)
 {
 	auto row = safe_cast<StackPanel^>(sender);
@@ -278,14 +305,6 @@ void EmojiPanel::OnRowTapped(Object^ sender, Windows::UI::Xaml::Input::TappedRou
 	{
 		return;
 	}
-	// The cell answers the touch: dimmed, and back.
-	auto board = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
-	Sup::Controls::Motion::AddFade(board, row->Children->GetAt(column), 0.4, 1, 0, 0.2);
-	board->Completed += ref new EventHandler<Object^>([](Object^ sender, Object^)
-	{
-		safe_cast<Windows::UI::Xaml::Media::Animation::Storyboard^>(sender)->Stop();
-	});
-	board->Begin();
 	const std::wstring emoji = _shown[index];
 	RememberRecent(emoji);
 	if (Picked)

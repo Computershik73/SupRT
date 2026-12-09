@@ -9,7 +9,11 @@
 //
 // The emoji are rows of a list (EmojiPanel.xaml says why): one item a row,
 // filled by its index as it comes into sight, in two phases - the row at
-// once, its glyphs when the list has time; a tap is the row's.
+// once, its glyphs when the list has time; a tap is the row's. The cell under
+// the finger is tinted by the panel's one PressMark, set under it on press and
+// hidden as the finger lifts or the list takes it for a scroll; the rows have a
+// bare item template (the phone's tilted the whole row - the author's word,
+// 2026-12-09; a fade per tap, made each time, was its own storyboard).
 //
 // A cell shows the emoji through Data/emoji's emojiFontText (the keycaps live
 // at private codes in the packaged font); what is picked is the emoji itself.
@@ -58,6 +62,8 @@ namespace Sup
 			void OnRowChanging(Windows::UI::Xaml::Controls::ListViewBase^ sender,
 				Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs^ args);
 			void OnRowTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::TappedRoutedEventArgs^ e);
+			void OnRowPressed(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
+			void OnRowLifted(Platform::Object^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs^ e);
 			void OnDelete(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void RememberRecent(const std::wstring &emoji);
 			void ShowStickers();

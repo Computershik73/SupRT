@@ -24,7 +24,17 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ListView x:Name="Emoji" SelectionMode="None" IsItemClickEnabled="False">
+        <!-- The cell pressed: one square for the whole panel, under the list and set
+             under the cell by code (EmojiPanel::OnRowPressed) - not a container per
+             cell (the grid's lag), and not the row's tilt: the phone's item template
+             tilted the whole row, so the rows have a bare one. -->
+        <Rectangle x:Name="PressMark" Width="48" Height="48" HorizontalAlignment="Left" VerticalAlignment="Top"
+                   Fill="{StaticResource SupAccentBrush}" IsHitTestVisible="False" Visibility="Collapsed">
+            <Rectangle.RenderTransform>
+                <TranslateTransform/>
+            </Rectangle.RenderTransform>
+        </Rectangle>
+        <ListView x:Name="Emoji" SelectionMode="None" IsItemClickEnabled="False" Background="Transparent">
             <ListView.ItemContainerTransitions>
                 <TransitionCollection/>
             </ListView.ItemContainerTransitions>
@@ -33,11 +43,21 @@
                     <Setter Property="Margin" Value="0"/>
                     <Setter Property="Padding" Value="0"/>
                     <Setter Property="MinHeight" Value="0"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <ContentPresenter ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                  Content="{TemplateBinding Content}"/>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel Orientation="Horizontal" Height="48" Background="Transparent" Tapped="OnRowTapped"/>
+                    <StackPanel Orientation="Horizontal" Height="48" Background="Transparent" Tapped="OnRowTapped"
+                                PointerPressed="OnRowPressed" PointerReleased="OnRowLifted"
+                                PointerCanceled="OnRowLifted" PointerCaptureLost="OnRowLifted" PointerExited="OnRowLifted"/>
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
