@@ -1,0 +1,6 @@
+LIBRARY lfsvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvchostPushServiceGlobals

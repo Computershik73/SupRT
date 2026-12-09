@@ -1,0 +1,8 @@
+LIBRARY ONDEMANDCONNROUTEHELPER.DLL
+EXPORTS
+    OnDemandAddRouteRequest
+    OnDemandGetRoutingHint
+    OnDemandRegisterNotification
+    OnDemandRemoveMatchingRoute
+    OnDemandRemoveRouteRequest
+    OnDemandUnRegisterNotification

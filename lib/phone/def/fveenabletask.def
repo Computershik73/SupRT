@@ -1,0 +1,3 @@
+LIBRARY FveEnableTask.dll
+EXPORTS
+    DeviceEncryptionStartEnableProcess

@@ -1,0 +1,13 @@
+LIBRARY NetBwApi.dll
+EXPORTS
+    NetBwAllAppUsage
+    NetBwAllAppUsageOnProfileIndex
+    NetBwAppGroupUsage
+    NetBwAppUsage
+    NetBwCloseQuery
+    NetBwConnectionUsage
+    NetBwFree
+    NetBwOpenQuery
+    NetBwParseProductIdString
+    NetBwSystemUsage
+    NetBwUpdateStatistics

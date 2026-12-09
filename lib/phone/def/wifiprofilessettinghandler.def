@@ -1,0 +1,4 @@
+LIBRARY WiFiProfilesSettingHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

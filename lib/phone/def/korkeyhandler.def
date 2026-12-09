@@ -1,0 +1,4 @@
+LIBRARY korKeyHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

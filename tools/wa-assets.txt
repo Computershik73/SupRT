@@ -1,0 +1,96 @@
+# WhatsApp's pictures the app uses (spec UI §3.3), for tools/import-wa-assets.py:
+#   216: C:\Users\yarch\Downloads\whatsapp.xap (WhatsApp 2.16.14, the look)
+#   218: C:\Users\yarch\Downloads\WhatsApp_v2_18_370_0.xap (only Sup's features 2.16 lacks, spec UI §7)
+# <source> <name in Sup/Assets/Wa>
+216:assets/dark/default-contact-icon.png default-contact-icon
+216:assets/dark/default-group-icon.png default-group-icon
+216:assets/dark/inline-check.png inline-check
+216:assets/dark/inline-clock.png inline-clock
+216:assets/dark/inline-double-check.png inline-double-check
+216:assets/dark/inline-error.png inline-error
+216:assets/dark/title-msg.png title-msg
+216:assets/notheme/inline-blue-checks.png inline-blue-checks
+216:assets/notheme/inline-blue-mic.png inline-blue-mic
+216:assets/notheme/inline-green-mic.png inline-green-mic
+216:assets/notheme/inline-mic.png inline-mic
+216:assets/notheme/inline-doc.png inline-doc
+216:inline-audio.png inline-audio
+216:inline-video.png inline-video
+216:inline-contact.png inline-contact
+216:inline-location.png inline-location
+216:inline-photo.png inline-photo
+216:mute-36.png inline-mute
+216:search.png search
+216:add.png add
+216:newgroup.png newgroup
+218:assets/dark/inline-pin.png inline-pin
+218:assets/notheme/inline-gif.png inline-gif
+218:assets/notheme/inline-sticker.png inline-sticker
+218:assets/notheme/inline-revoke-white.png inline-revoke
+216:unread-divider-arrow-white.png unread-arrow
+216:assets/dark/inline-100-check.png inline-solid-check
+216:assets/dark/inline-100-clock.png inline-solid-clock
+216:assets/dark/inline-100-double-check.png inline-solid-double-check
+216:assets/dark/inline-100-error.png inline-solid-error
+216:assets/notheme/msgbubble-doc-icon.png doc-doc
+216:assets/notheme/msgbubble-file-icon.png doc-file
+216:assets/notheme/msgbubble-pdf-icon.png doc-pdf
+216:assets/notheme/msgbubble-ppt-icon.png doc-ppt
+216:assets/notheme/msgbubble-xls-icon.png doc-xls
+216:download.png download
+216:play.png play
+216:audio.png audio
+216:mic-grey-hd.png mic-grey
+216:mic-green-hd.png mic-green
+216:mic-blue-hd.png mic-blue
+216:location_wp.png location
+216:assets/dark/forward.png forward
+216:assets/dark/copy.png copy
+216:delete.png delete
+216:sendmsg.png sendmsg
+216:attachment.png attachment
+216:emoji.png emoji
+216:keyboard.png keyboard
+218:assets/notheme/x.png dismiss
+# The attach panel's tiles: 2.16 has them hd only for the document; 2.18's
+# notheme set is the hd one (its attach-doc is 2.16's hd byte for byte).
+218:assets/notheme/attach-doc.png attach-doc
+218:assets/notheme/attach-camera.png attach-camera
+218:assets/notheme/attach-picture.png attach-picture
+218:assets/notheme/attach-contact.png attach-contact
+218:assets/notheme/attach-audio.png attach-audio
+218:assets/notheme/attach-location.png attach-location
+# The in-app banner (InAppNotificationPanelViewModel.IconSource)
+216:assets/dark/whatsapp-icon.png whatsapp-icon
+# The info pages and the viewer (plan U4)
+216:assets/dark/encrypted.png encrypted
+216:icon-contact.png icon-contact
+216:icon-save.png icon-save
+216:media-view-bottom-overlay.png media-overlay
+216:overflowdots.png overflowdots
+216:assets/dark/speaker.png speaker
+216:assets/dark/mute-call.png mute-call
+216:assets/dark/message.png message
+216:assets/dark/wa-callscreen-icon.png wa-callscreen-icon
+216:assets/dark/phone.png phone
+216:Sounds/incoming.wav incoming
+216:Sounds/end_call.wav end_call
+# The call log and the main page's missed calls (voip plan V4)
+216:assets/dark/title-phone.png title-phone
+216:assets/notheme/mic-white.png mic-white
+# The call log's opened group: "message" and "video call" (2.18's call screen's line icons)
+218:voip/dark/icon_message.png call-message
+218:voip/dark/icon_video.png call-video
+216:assets/notheme/mic-red.png mic-red
+216:assets/notheme/mic-subtle.png mic-subtle
+216:emoji_picker_model.json emoji_picker_model
+216:assets/dark/emoji-recent.png emoji-recent
+216:assets/dark/emoji-people.png emoji-people
+216:assets/dark/emoji-nature.png emoji-nature
+216:assets/dark/emoji-activity.png emoji-activity
+216:assets/dark/emoji-food.png emoji-food
+216:assets/dark/emoji-travel.png emoji-travel
+216:assets/dark/emoji-objects.png emoji-objects
+216:assets/dark/emoji-symbols.png emoji-symbols
+216:assets/dark/emoji-flags.png emoji-flags
+216:assets/dark/emoji-delete.png emoji-delete

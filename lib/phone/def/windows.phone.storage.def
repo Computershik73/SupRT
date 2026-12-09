@@ -1,0 +1,11 @@
+LIBRARY Windows.Phone.Storage.dll
+EXPORTS
+    CreateRandomAccessStreamOnFile
+    CreateRandomAccessStreamOnFile_WithContentType
+    CreateStorageFileOnFile
+    CreateStorageFolderOnPath
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    GetPathFromApplicationUri
+    OverrideStorageFolderLocations

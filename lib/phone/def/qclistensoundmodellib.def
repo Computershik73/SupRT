@@ -1,0 +1,21 @@
+LIBRARY qclistensoundmodellib.dll
+EXPORTS
+    checkUserRecording
+    createUserDefinedKeywordModel
+    createUserKeywordModel
+    deleteFromModel
+    getKeywordPhrases
+    getMergedModelSize
+    getSizeAfterDeleting
+    getSoundModelHeader
+    getStrippedUserKeywordModelSize
+    getUserDefinedKeywordSize
+    getUserKeywordModelSize
+    getUserNames
+    mergeModels
+    parseDetectionEventData
+    querySoundModel
+    releaseSoundModelHeader
+    stripUserKeywordModel
+    tuneUserDefinedKeywordModelThreshold
+    verifyUserRecording

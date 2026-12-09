@@ -1,0 +1,7 @@
+LIBRARY RegionCPLViewModel.dll
+EXPORTS
+    GetMasterGeoIDSetting
+    MapGeoIDToRegionFormat
+    SetMasterGeoIDSetting
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

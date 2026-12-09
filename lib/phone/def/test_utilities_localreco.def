@@ -1,0 +1,5 @@
+LIBRARY Test_Utilities_LocalReco.dll
+EXPORTS
+    ??0TestRecorder@LocalReco@Test@Speech@@QAA@XZ
+    ??1TestRecorder@LocalReco@Test@Speech@@UAA@XZ
+    ?Initialize@TestRecorder@LocalReco@Test@Speech@@UAAJXZ

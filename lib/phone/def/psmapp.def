@@ -1,0 +1,9 @@
+LIBRARY PsmApp.dll
+EXPORTS
+    PsmBlockAppStateChangeCompletion
+    PsmQueryCurrentAppState
+    PsmRegisterAppStateChangeNotification
+    PsmShutdownApplication
+    PsmUnblockAppStateChangeCompletion
+    PsmUnregisterAppStateChangeNotification
+    PsmWaitForAppResume

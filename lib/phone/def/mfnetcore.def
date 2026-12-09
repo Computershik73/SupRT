@@ -1,0 +1,7 @@
+LIBRARY MFNETCORE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    MFCreateCredentialCache
+    MFCreatePartialSeekableByteStream
+    MFCreateProxyLocator

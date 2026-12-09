@@ -1,0 +1,4 @@
+LIBRARY BSTilehelper.dll
+EXPORTS
+    StartBSTileUpdateHelper
+    StopBSTileUpdateHelper

@@ -1,0 +1,4 @@
+LIBRARY RuntimeConfig.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

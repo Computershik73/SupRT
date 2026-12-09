@@ -1,0 +1,3 @@
+LIBRARY AccountProvSvc.dll
+EXPORTS
+    SvcMain

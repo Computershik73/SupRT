@@ -1,0 +1,17 @@
+LIBRARY mssp7.dll
+EXPORTS
+    SpellerAddChangeUdr
+    SpellerAddUdr
+    SpellerBuiltinUdr
+    SpellerCheck
+    SpellerClearUdr
+    SpellerCloseLex
+    SpellerDelUdr
+    SpellerGetListUdr
+    SpellerGetOptions
+    SpellerGetSizeUdr
+    SpellerInit
+    SpellerOpenLex
+    SpellerSetOptions
+    SpellerTerminate
+    SpellerVersion

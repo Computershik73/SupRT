@@ -1,0 +1,4 @@
+LIBRARY Persona.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

@@ -1,0 +1,5 @@
+LIBRARY SpeechCPLdll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    UIXSchemaUnloadedCallback

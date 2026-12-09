@@ -1,0 +1,4 @@
+LIBRARY VisualElementFactory.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

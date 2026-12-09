@@ -1,19 +1,45 @@
-# native build output and fetched tools
-native/build/
-native/out/
-native/.tools/
-
-# Visual Studio / MSBuild
-bin/
-obj/
+# Visual Studio 2013 (anchored: lib/appimports/ARM and Win32 are tracked)
+*.sdf
+*.suo
+*.user
+*.opensdf
+ipch/
+/ARM/
+/Debug/
+/Release/
+/Win32/
+/x86/
+/Sup/ARM/
+/Sup/Debug/
+/Sup/Release/
+/Sup/Win32/
+/Sup/x86/
+/Sup/bld/
+/experiments/*/ARM/
+/experiments/*/Debug/
+/experiments/*/Win32/
+/experiments/*/*/ARM/
+/experiments/*/*/Debug/
+/experiments/*/*/Win32/
+Generated Files/
 AppPackages/
 BundleArtifacts/
-*.user
-*.suo
-.vs/
-*.nupkg
-project.lock.json
-__pycache__/
+*.appx
+*.appxupload
+# The package's signing key (Sup.vcxproj): a private key, never in git
+/Sup/Sup_SigningKey.*
 
-# host tests of the Qt layers (tests/qt/build-tests.cmd)
-tests/qt/out/
+# Core build output (and the Makefile project's per-configuration folders)
+/SupCore/out/
+/tests/out/
+/tests/out.lock
+/SupCore/Debug-*/
+/SupCore/Release-*/
+/SupDaemon/out/
+/SupDaemon/Debug-*/
+/SupDaemon/Release-*/
+/build-*/
+
+# Tooling
+__pycache__/
+*.pyc

@@ -1,0 +1,5 @@
+LIBRARY IPXLATCFG.DLL
+EXPORTS
+    Disable464xlat
+    Enable464xlat
+    ServiceMain

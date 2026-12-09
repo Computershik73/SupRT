@@ -1,0 +1,16 @@
+LIBRARY CERTENROLL.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer
+    LogCertArchive
+    LogCertCopy
+    LogCertDelete
+    LogCertExpire
+    LogCertExport
+    LogCertImport
+    LogCertInstall
+    LogCertReplace

@@ -1,0 +1,6 @@
+LIBRARY IEAPFLTR.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

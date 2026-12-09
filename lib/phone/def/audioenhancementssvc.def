@@ -1,0 +1,7 @@
+LIBRARY AudioEnhancementsSvc.dll
+EXPORTS
+    ??0CAudioEffectsBackwardsCompatibilityService@@QAA@XZ
+    ??1CAudioEffectsBackwardsCompatibilityService@@UAA@XZ
+    ?StartMonitoring@CAudioEffectsBackwardsCompatibilityService@@QAAXXZ
+    ?StopMonitoring@CAudioEffectsBackwardsCompatibilityService@@QAAXXZ
+    GET_SVC

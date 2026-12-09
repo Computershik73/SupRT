@@ -1,0 +1,4 @@
+LIBRARY ZMediaMtp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

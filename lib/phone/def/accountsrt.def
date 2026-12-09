@@ -1,0 +1,5 @@
+LIBRARY AccountsRT.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

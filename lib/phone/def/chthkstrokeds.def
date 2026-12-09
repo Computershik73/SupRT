@@ -1,0 +1,4 @@
+LIBRARY ChtHkStrokeDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

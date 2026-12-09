@@ -1,0 +1,19 @@
+LIBRARY UMPO.DLL
+EXPORTS
+    PtrUmpoOnAcPower
+    PtrUmpoProviderHandle
+    UmpoAllocate
+    UmpoAlpcSendPowerMessage
+    UmpoFree
+    UmpoGetActiveScheme
+    UmpoInternalCloseUserPowerKey
+    UmpoInternalConvertGuidToString
+    UmpoInternalDataAccessorToString
+    UmpoInternalGetActiveSchemeGuid
+    UmpoInternalOpenGUIDSubKey
+    UmpoInternalOpenUserPowerKey
+    UmpoMain
+    UmpoNotificationHandler
+    UmpoNotifyKernelAllPowerPolicyChanged
+    UmpoNotifyKernelPowerPolicyChanged
+    UmpoWriteToUserPowerKey

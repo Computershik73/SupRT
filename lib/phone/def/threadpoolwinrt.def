@@ -1,0 +1,6 @@
+LIBRARY THREADPOOLWINRT.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain

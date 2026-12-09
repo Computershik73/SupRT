@@ -1,0 +1,4 @@
+LIBRARY ExecutionClient.dll
+EXPORTS
+    CreateModernExecutionManager
+    CreateModernResourceManagerProxy

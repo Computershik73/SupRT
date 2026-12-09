@@ -1,0 +1,9 @@
+LIBRARY CmOemUtil.dll
+EXPORTS
+    ActivateCellularConnection
+    CmUtilSetWiFiActive
+    CmUtilSetWiFiDormant
+    DeactivateCellularConnection
+    IsRestrictBackgroundDataAlways
+    IsRestrictBackgroundDataNearLimit
+    IsRestrictBackgroundDataRoaming

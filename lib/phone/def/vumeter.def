@@ -1,0 +1,4 @@
+LIBRARY VUMeter.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

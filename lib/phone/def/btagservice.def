@@ -1,0 +1,4 @@
+LIBRARY BTAGService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,8 @@
+LIBRARY RadioApi.dll
+EXPORTS
+    MediaApi_EnableRadio
+    MediaApi_GetRadioEnabled
+    MediaApi_GetRadioFrequency
+    MediaApi_GetRadioPlaying
+    MediaApi_GetRadioQuality
+    MediaApi_TuneRadio

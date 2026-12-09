@@ -1,0 +1,1210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sup: the Windows Phone 8.1 app (spec §7). The form of the VS2013 Pivot App
+  template (CPPExample), plus:
+
+  - Shared/ (Sup's wire protocol and the core's C ABI) on the include path;
+    wire/*.cpp and Data/*.cpp compiled as plain C++ - CompileAsWinRT=false,
+    no forced #using, no PCH - so a ^ or ref class there does not compile
+    (spec §12.1).
+  - SupCore.dll and sqlite3.dll from ..\SupCore\out\<Platform>\<Configuration>
+    (built by the SupCore project; Sup.sln orders it first - a dependency, not a
+    ProjectReference, whose Debug|ARM SupCore does not have): linked through
+    their import libraries, packaged at the package root with cacert.pem.
+  - supd.exe from ..\SupDaemon\out\ARM\<Configuration>, at the package root beside
+    those three (its own copies of them are the same files) - ARM only (no x86 supd):
+    the background's install copies the four out (Data/supdscript; SCM does not
+    start an image inside a package). Sup.sln builds SupDaemon first.
+-->
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM">
+      <Configuration>Release</Configuration>
+      <Platform>ARM</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{4f0a3c52-8d61-4e2b-9a7c-5b1d0e6f2a31}</ProjectGuid>
+    <RootNamespace>Sup</RootNamespace>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>12.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>true</AppContainerApplication>
+    <ApplicationType>Windows Phone</ApplicationType>
+    <ApplicationTypeRevision>8.1</ApplicationTypeRevision>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v120_wp81</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v120_wp81</PlatformToolset>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup Label="UserMacros">
+    <SupRoot>$(MSBuildThisFileDirectory)..\</SupRoot>
+    <SupCoreOut>$(SupRoot)SupCore\out\$(Platform)\$(Configuration)\</SupCoreOut>
+    <SupDaemonOut>$(SupRoot)SupDaemon\out\$(Platform)\$(Configuration)\</SupDaemonOut>
+    <!-- check_imports (post-build): the VCLibs framework package the app runs
+         against, as the SDK ships it, and the tools it needs. -->
+    <SupVcArch Condition="'$(Platform)'=='ARM'">arm</SupVcArch>
+    <SupVcArch Condition="'$(Platform)'=='Win32'">x86</SupVcArch>
+    <SupVcDir Condition="'$(Platform)'=='ARM'">ARM</SupVcDir>
+    <SupVcDir Condition="'$(Platform)'=='Win32'">x86</SupVcDir>
+    <SupVcKind Condition="'$(Configuration)'=='Debug'">Debug</SupVcKind>
+    <SupVcKind Condition="'$(Configuration)'!='Debug'">Retail</SupVcKind>
+    <SupVcSuffix Condition="'$(Configuration)'=='Debug'">.Debug</SupVcSuffix>
+    <SupVcLibsAppx>$(MSBuildProgramFiles32)\Microsoft SDKs\Windows Phone\v8.1\ExtensionSDKs\Microsoft.VCLibs\12.0\AppX\$(SupVcKind)\$(SupVcDir)\Microsoft.VCLibs.$(SupVcArch)$(SupVcSuffix).12.00.Phone.appx</SupVcLibsAppx>
+    <SupPython Condition="'$(SupPython)'==''">python</SupPython>
+    <SupLlvmMingw Condition="'$(LLVM_MINGW)'!=''">$(LLVM_MINGW)</SupLlvmMingw>
+    <SupLlvmMingw Condition="'$(LLVM_MINGW)'==''">C:\tools\llvm-mingw-20261006-msvcrt-x86_64</SupLlvmMingw>
+    <SupSigningKey Condition="'$(SupSigningKey)'==''">$(MSBuildThisFileDirectory)Sup_SigningKey.pfx</SupSigningKey>
+  </PropertyGroup>
+
+  <!-- No incremental link: MSVC 2013's ARM linker, patching Sup.exe in place,
+       left calls on unwritten thunk slots (zeros) - the app crashed in code that
+       had not changed (2026-11-27; 2026-12-08, the viewer's flight: a delegate's
+       constructor ran into _Ref_count_obj<_ExceptionHolder>). A full link of
+       the whole image is slower, never torn. -->
+  <PropertyGroup>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+
+  <!-- The appx, the bundle and its resource packs are signed when built (a phone
+       project defaults to unsigned). The key is a password-less self-signed CN=IarChep (the manifest's
+       Publisher must match its subject), kept out of git: without it the build
+       stays unsigned. SupSigningKey points elsewhere. -->
+  <PropertyGroup Condition="Exists('$(SupSigningKey)')">
+    <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
+    <PackageCertificateKeyFile>$(SupSigningKey)</PackageCertificateKeyFile>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalOptions>/bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>4453;28204</DisableSpecificWarnings>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);$(SupRoot)Shared;$(SupRoot)deps\sqlite;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <AdditionalLibraryDirectories>$(SupCoreOut);$(SupRoot)lib\appimports\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>SupCore.lib;sqlite3.lib;kernelbase_app.lib;d3d11.lib;ws2_32_app.lib;mmdevapi_app.lib;mfplat.lib;mfuuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <!-- Every import of Sup.exe exists on the phone, in the package or in VCLibs:
+         the loader refuses an image with one missing and says nothing. -->
+    <PostBuildEvent>
+      <Command>set LLVM_MINGW=$(SupLlvmMingw)
+"$(SupPython)" "$(SupRoot)tools\check_imports.py" --local "$(SupCoreOut)." --framework "$(SupVcLibsAppx)" "$(TargetPath)"</Command>
+      <Message>check_imports: Sup.exe</Message>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+
+  <!-- Release, the package that ships: as fast as MSVC 2013 makes it and no
+       code nothing calls - whole-program optimisation (/GL + /LTCG), /O2
+       favouring speed, any inline it likes, intrinsics, string pooling, every
+       function its own COMDAT (/Gy) so the linker drops the unreferenced
+       (/OPT:REF) and folds the identical (/OPT:ICF). The PDB stays beside the
+       image (crash dumps), never in the package. /GS stays: the stack cookie
+       is cheap and the app parses what the network sends. SupCore's Release
+       is its own (SupCore/CMakeLists.txt). -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <StringPooling>true</StringPooling>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <WholeProgramOptimization>true</WholeProgramOptimization>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <LinkTimeCodeGeneration>UseLinkTimeCodeGeneration</LinkTimeCodeGeneration>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="Common\NavigationHelper.h" />
+    <ClInclude Include="Common\RelayCommand.h" />
+    <ClInclude Include="Common\SuspensionManager.h" />
+    <ClInclude Include="App.xaml.h">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\MainPage.xaml.h">
+      <DependentUpon>Pages\MainPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Services\AppHost.h" />
+    <ClInclude Include="Services\ControlClient.h" />
+    <ClInclude Include="Services\CoreLink.h" />
+    <ClInclude Include="Services\InProcCoreLink.h" />
+    <ClInclude Include="Services\SelfTest.h" />
+    <ClInclude Include="Platform\AppContainer.h" />
+    <ClInclude Include="Platform\DesktopPartition.h" />
+    <ClInclude Include="Platform\Proximity.h" />
+    <ClInclude Include="Platform\Clipboard.h" />
+    <ClInclude Include="Platform\NamedPipe.h" />
+    <ClInclude Include="Services\PipeCoreLink.h" />
+    <ClInclude Include="Services\SwitchCoreLink.h" />
+    <ClInclude Include="..\Shared\ipc\framestream.h" />
+    <ClInclude Include="Data\utf.h" />
+    <ClInclude Include="..\Shared\sup_core.h" />
+    <ClInclude Include="..\Shared\wire\wire.h" />
+    <ClInclude Include="..\Shared\wire\protocol.h" />
+    <ClInclude Include="Data\languages.h" />
+    <ClInclude Include="Data\setupflow.h" />
+    <ClInclude Include="Services\Injector.h" />
+    <ClInclude Include="Data\supdscript.h" />
+    <ClInclude Include="Data\cmdconsole.h" />
+    <ClInclude Include="Data\qr.h" />
+    <ClInclude Include="..\Shared\qr\qrcodegen.h" />
+    <ClInclude Include="Services\Localizer.h" />
+    <ClInclude Include="Services\Settings.h" />
+    <ClInclude Include="Controls\Loc.h" />
+    <ClInclude Include="Data\noisemath.h" />
+    <ClInclude Include="Data\selfwindow.h" />
+    <ClInclude Include="Data\daypicker.h" />
+    <ClInclude Include="Data\callpalette.h" />
+    <ClInclude Include="Data\phoneformat.h" />
+    <ClInclude Include="Data\callview.h" />
+    <ClInclude Include="Data\screenflow.h" />
+    <ClInclude Include="Data\wizardflow.h" />
+    <ClInclude Include="Data\micflow.h" />
+    <ClInclude Include="Data\selfflow.h" />
+    <ClInclude Include="Data\viewerflow.h" />
+    <ClInclude Include="Data\bannerflow.h" />
+    <ClInclude Include="Data\supdflow.h" />
+    <ClInclude Include="Data\cameraflow.h" />
+    <ClInclude Include="Data\callflow.h" />
+    <ClInclude Include="Data\hsm.h" />
+    <ClInclude Include="Data\resample.h" />
+    <ClInclude Include="Data\tones.h" />
+    <ClInclude Include="Data\plurals.h" />
+    <ClInclude Include="Data\reloadgate.h" />
+    <None Include="Data\phoneformats.inc" />
+    <None Include="Data\emojitables.inc" />
+    <ClInclude Include="Services\SrwLock.h" />
+    <ClInclude Include="Controls\NoiseRenderer.h" />
+    <ClInclude Include="Controls\NoiseBackground.h" />
+    <ClInclude Include="Controls\NoiseVs.h" />
+    <ClInclude Include="Controls\NoisePs.h" />
+    <ClInclude Include="Controls\Motion.h" />
+    <ClInclude Include="Controls\BarRoom.h" />
+    <ClInclude Include="Controls\Overlay.h" />
+    <ClInclude Include="Controls\StepStrip.h" />
+    <ClInclude Include="Controls\QuietTransitionInfo.h" />
+    <ClInclude Include="Controls\FlowButton.h" />
+    <ClInclude Include="Services\NetworkMonitor.h" />
+    <ClInclude Include="Pages\SetupPage.xaml.h">
+      <DependentUpon>Pages\SetupPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Data\rows.h" />
+    <ClInclude Include="Data\preview.h" />
+    <ClInclude Include="Data\chattime.h" />
+    <ClInclude Include="Data\mainstatus.h" />
+    <ClInclude Include="Data\chatlistmerge.h" />
+    <ClInclude Include="Data\queries.h" />
+    <ClInclude Include="Data\reader.h" />
+    <ClInclude Include="Data\messagewindow.h" />
+    <ClInclude Include="Data\bubblelayout.h" />
+    <ClInclude Include="Data\emoji.h" />
+    <ClInclude Include="Data\phonematch.h" />
+    <ClInclude Include="Data\vcard.h" />
+    <ClInclude Include="Data\tilemath.h" />
+    <ClInclude Include="Data\viewerclose.h" />
+    <ClInclude Include="Data\mediagroup.h" />
+    <ClInclude Include="Data\mediabutton.h" />
+    <ClInclude Include="Data\richtext.h" />
+    <ClInclude Include="Services\Format.h" />
+    <ClInclude Include="Services\UiScheduler.h" />
+    <ClInclude Include="Services\TileLoader.h" />
+    <ClInclude Include="Services\PlaceFinder.h" />
+    <ClInclude Include="Data\tilequeue.h" />
+    <ClInclude Include="ViewModels\ChatItem.h" />
+    <ClInclude Include="ViewModels\ChatListModel.h" />
+    <ClInclude Include="ViewModels\ContactItem.h" />
+    <ClInclude Include="ViewModels\ContactListModel.h" />
+    <ClInclude Include="Controls\ChatItemControl.h" />
+    <ClInclude Include="Controls\MainPageTitlePanel.h" />
+    <ClInclude Include="Controls\UserItemControl.h" />
+    <ClInclude Include="Controls\WaPageTitle.h" />
+    <ClInclude Include="ViewModels\ContactGroups.h" />
+    <ClInclude Include="ViewModels\PhoneContacts.h" />
+    <ClInclude Include="Views\PeopleList.xaml.h">
+      <DependentUpon>Views\PeopleList.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\ChatListPanel.xaml.h">
+      <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\JumpGrid.h" />
+    <ClInclude Include="Views\MetroMainView.xaml.h">
+      <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\SettingsPage.xaml.h">
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\CallScreenPage.xaml.h">
+      <DependentUpon>Pages\CallScreenPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\BackgroundPage.xaml.h">
+      <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\DesignProbeSheetPage.xaml.h">
+      <DependentUpon>Pages\DesignProbeSheetPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\DesignProbePage.xaml.h">
+      <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ProbePage.xaml.h">
+      <DependentUpon>Pages\ProbePage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="ViewModels\MessageItem.h" />
+    <ClInclude Include="ViewModels\MessageModel.h" />
+    <ClInclude Include="Controls\HoldGesture.h" />
+    <ClInclude Include="Views\MessageListView.xaml.h">
+      <DependentUpon>Views\MessageListView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ChatPage.xaml.h">
+      <DependentUpon>Pages\ChatPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Controls\MessageBubble.h" />
+    <ClInclude Include="Controls\MessageFooter.h" />
+    <ClInclude Include="Controls\Messages\RichParagraph.h" />
+    <ClInclude Include="Controls\Messages\TextMessageView.h" />
+    <ClInclude Include="Controls\Messages\LargeEmojiMessageView.h" />
+    <ClInclude Include="Controls\Messages\UnreadDividerView.h" />
+    <ClInclude Include="Controls\Messages\MessageMedia.h" />
+    <ClInclude Include="Controls\Messages\ImageMessageView.h" />
+    <ClInclude Include="Controls\Messages\AudioMessageView.h" />
+    <ClInclude Include="Controls\Messages\DocumentMessageView.h" />
+    <ClInclude Include="Controls\LayerPanel.h" />
+    <ClInclude Include="Controls\Messages\AlbumMessageView.h" />
+    <ClInclude Include="Controls\Messages\ContactMessageView.h" />
+    <ClInclude Include="Controls\Messages\LocationMessageView.h" />
+    <ClInclude Include="Controls\Messages\StickerMessageView.h" />
+    <ClInclude Include="Controls\Messages\RevokedMessageView.h" />
+    <ClInclude Include="Controls\Messages\UnsupportedMessageView.h" />
+    <ClInclude Include="Controls\Messages\QuotedMessageView.h" />
+    <ClInclude Include="Controls\WaInputBox.h" />
+    <ClInclude Include="Views\ChatInputPanel.xaml.h">
+      <DependentUpon>Views\ChatInputPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Services\PickerContinuation.h" />
+    <ClInclude Include="Controls\MediaCell.h" />
+    <ClInclude Include="Controls\InfoField.h" />
+    <ClInclude Include="Services\MediaActions.h" />
+    <ClInclude Include="Services\CallAudio.h" />
+    <ClInclude Include="Services\CallService.h" />
+    <ClInclude Include="Services\LiveTile.h" />
+    <ClInclude Include="Services\Forwarding.h" />
+    <ClInclude Include="ViewModels\MediaItem.h" />
+    <ClInclude Include="ViewModels\MediaModel.h" />
+    <ClInclude Include="ViewModels\InfoModel.h" />
+    <ClInclude Include="Services\CardSharing.h" />
+    <ClInclude Include="Services\BookFooter.h" />
+    <ClInclude Include="Services\StickerCache.h" />
+    <ClInclude Include="Services\VoiceRecorder.h" />
+    <ClInclude Include="Services\VoicePlayer.h" />
+    <ClInclude Include="Pages\RecipientPickerPage.xaml.h">
+      <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\AboutPage.xaml.h">
+      <DependentUpon>Pages\AboutPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\NewGroupPage.xaml.h">
+      <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ArchivedChatsPage.xaml.h">
+      <DependentUpon>Pages\ArchivedChatsPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\MediaListPage.xaml.h">
+      <DependentUpon>Pages\MediaListPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\SearchPage.xaml.h">
+      <DependentUpon>Pages\SearchPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\LocationPage.xaml.h">
+      <DependentUpon>Pages\LocationPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ChatMediaPage.xaml.h">
+      <DependentUpon>Pages\ChatMediaPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ChatInfoPage.xaml.h">
+      <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\EmojiPanel.xaml.h">
+      <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\CropPage.xaml.h">
+      <DependentUpon>Pages\CropPage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Pages\ProfilePage.xaml.h">
+      <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\InAppBanner.xaml.h">
+      <DependentUpon>Views\InAppBanner.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\BackgroundSetupView.xaml.h">
+      <DependentUpon>Views\BackgroundSetupView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\AttachPanel.xaml.h">
+      <DependentUpon>Views\AttachPanel.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\MediaTabView.xaml.h">
+      <DependentUpon>Views\MediaTabView.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\ProfilePhoto.xaml.h">
+      <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\MediaStrip.xaml.h">
+      <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\DayPicker.xaml.h">
+      <DependentUpon>Views\DayPicker.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Data\calllog.h" />
+    <ClInclude Include="Data\typing.h" />
+    <ClInclude Include="Data\tileid.h" />
+    <ClInclude Include="ViewModels\TabHeader.h" />
+    <ClInclude Include="ViewModels\CallLogItem.h" />
+    <ClInclude Include="ViewModels\CallLogModel.h" />
+    <ClInclude Include="Views\StatusGrid.xaml.h">
+      <DependentUpon>Views\StatusGrid.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Views\CallHistoryList.xaml.h">
+      <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="Data\annexb.h" />
+    <ClInclude Include="Services\CallVideo.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml">
+      <SubType>Designer</SubType>
+    </ApplicationDefinition>
+    <Page Include="Pages\MainPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Generic.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Sup.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\WhatsApp.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Layers.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Messages.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SetupPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ChatListPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MetroMainView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\PeopleList.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SettingsPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\CallScreenPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\BackgroundPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\DesignProbeSheetPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\DesignProbePage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ProbePage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MessageListView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ChatInputPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\AttachPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MediaTabView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\ProfilePhoto.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\MediaStrip.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\DayPicker.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\RecipientPickerPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\AboutPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\NewGroupPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ArchivedChatsPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\MediaListPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\SearchPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\LocationPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatMediaPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ChatInfoPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\EmojiPanel.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\CropPage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Pages\ProfilePage.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\InAppBanner.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\BackgroundSetupView.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\StatusGrid.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Views\CallHistoryList.xaml">
+      <SubType>Designer</SubType>
+    </Page>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AppxManifest Include="Package.appxmanifest">
+      <SubType>Designer</SubType>
+    </AppxManifest>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Image Include="Assets\BadgeLogo.scale-100.png" />
+    <Image Include="Assets\BadgeLogo.scale-140.png" />
+    <Image Include="Assets\BadgeLogo.scale-240.png" />
+    <Image Include="Assets\Logo.scale-100.png" />
+    <Image Include="Assets\Logo.scale-140.png" />
+    <Image Include="Assets\Logo.scale-240.png" />
+    <Image Include="Assets\SmallLogo.scale-100.png" />
+    <Image Include="Assets\SmallLogo.scale-140.png" />
+    <Image Include="Assets\SmallLogo.scale-240.png" />
+    <Image Include="Assets\SplashScreen.scale-100.png" />
+    <Image Include="Assets\SplashScreen.scale-140.png" />
+    <Image Include="Assets\SplashScreen.scale-240.png" />
+    <Image Include="Assets\Square71x71Logo.scale-100.png" />
+    <Image Include="Assets\Square71x71Logo.scale-140.png" />
+    <Image Include="Assets\Square71x71Logo.scale-240.png" />
+    <Image Include="Assets\StoreLogo.scale-100.png" />
+    <Image Include="Assets\StoreLogo.scale-140.png" />
+    <Image Include="Assets\StoreLogo.scale-240.png" />
+    <Image Include="Assets\WideLogo.scale-100.png" />
+    <Image Include="Assets\WideLogo.scale-140.png" />
+    <Image Include="Assets\WideLogo.scale-240.png" />
+    <Image Include="Assets\Probe\scale.scale-100.png" />
+    <Image Include="Assets\Probe\scale.scale-140.png" />
+    <Image Include="Assets\Probe\scale.scale-240.png" />
+    <Image Include="Assets\Shadow\layer1.scale-240.png" />
+    <Image Include="Assets\Shadow\layer2.scale-240.png" />
+    <Image Include="Assets\Shadow\tile.scale-240.png" />
+    <Image Include="Assets\Wa\add.png" />
+    <Image Include="Assets\Wa\message.scale-240.png" />
+    <Image Include="Assets\Wa\mute-call.scale-240.png" />
+    <Image Include="Assets\Wa\phone.scale-240.png" />
+    <Image Include="Assets\Wa\speaker.scale-240.png" />
+    <Image Include="Assets\Wa\wa-callscreen-icon.scale-240.png" />
+    <Image Include="Assets\Wa\default-contact-icon.scale-240.png" />
+    <Image Include="Assets\Wa\default-group-icon.scale-240.png" />
+    <Image Include="Assets\Wa\inline-audio.png" />
+    <Image Include="Assets\Wa\inline-blue-checks.scale-240.png" />
+    <Image Include="Assets\Wa\inline-blue-mic.scale-240.png" />
+    <Image Include="Assets\Wa\inline-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-clock.scale-240.png" />
+    <Image Include="Assets\Wa\inline-contact.png" />
+    <Image Include="Assets\Wa\inline-doc.scale-240.png" />
+    <Image Include="Assets\Wa\inline-double-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-error.scale-240.png" />
+    <Image Include="Assets\Wa\inline-gif.png" />
+    <Image Include="Assets\Wa\inline-green-mic.scale-240.png" />
+    <Image Include="Assets\Wa\inline-location.png" />
+    <Image Include="Assets\Wa\inline-mic.scale-240.png" />
+    <Image Include="Assets\Wa\inline-mute.png" />
+    <Image Include="Assets\Wa\inline-photo.png" />
+    <Image Include="Assets\Wa\inline-pin.png" />
+    <Image Include="Assets\Wa\inline-revoke.png" />
+    <Image Include="Assets\Wa\inline-sticker.png" />
+    <Image Include="Assets\Wa\inline-video.png" />
+    <Image Include="Assets\Wa\newgroup.png" />
+    <Image Include="Assets\Wa\search.png" />
+    <Image Include="Assets\Wa\title-msg.scale-240.png" />
+    <Image Include="Assets\Wa\unread-arrow.png" />
+    <Image Include="Assets\Wa\audio.png" />
+    <Image Include="Assets\Wa\doc-doc.scale-240.png" />
+    <Image Include="Assets\Wa\doc-file.scale-240.png" />
+    <Image Include="Assets\Wa\doc-pdf.scale-240.png" />
+    <Image Include="Assets\Wa\doc-ppt.scale-240.png" />
+    <Image Include="Assets\Wa\doc-xls.scale-240.png" />
+    <Image Include="Assets\Wa\download.png" />
+    <Image Include="Assets\Wa\inline-solid-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-clock.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-double-check.scale-240.png" />
+    <Image Include="Assets\Wa\inline-solid-error.scale-240.png" />
+    <Image Include="Assets\Wa\location.png" />
+    <Image Include="Assets\Wa\mic-blue.png" />
+    <Image Include="Assets\Wa\emoji-recent.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-people.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-nature.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-activity.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-food.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-travel.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-objects.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-symbols.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-flags.scale-240.png" />
+    <Image Include="Assets\Wa\emoji-delete.scale-240.png" />
+    <Image Include="Assets\Wa\mic-red.scale-240.png" />
+    <Image Include="Assets\Wa\mic-subtle.scale-240.png" />
+    <Image Include="Assets\Wa\mic-white.scale-240.png" />
+    <Image Include="Assets\Wa\mic-green.png" />
+    <Image Include="Assets\Wa\mic-grey.png" />
+    <Image Include="Assets\Wa\play.png" />
+    <Image Include="Assets\Wa\attachment.png" />
+    <Image Include="Assets\Wa\copy.scale-240.png" />
+    <Image Include="Assets\Wa\delete.png" />
+    <Image Include="Assets\Wa\emoji.png" />
+    <Image Include="Assets\Wa\forward.scale-240.png" />
+    <Image Include="Assets\Wa\keyboard.png" />
+    <Image Include="Assets\Wa\sendmsg.png" />
+    <Image Include="Assets\Wa\dismiss.png" />
+    <Image Include="Assets\Wa\overflowdots.png" />
+    <Image Include="Assets\Wa\media-overlay.png" />
+    <Image Include="Assets\Wa\icon-save.png" />
+    <Image Include="Assets\Wa\icon-contact.png" />
+    <Image Include="Assets\Wa\encrypted.scale-240.png" />
+    <Image Include="Assets\Wa\attach-camera.png" />
+    <Image Include="Assets\Wa\attach-picture.png" />
+    <Image Include="Assets\Wa\attach-doc.png" />
+    <Image Include="Assets\Wa\attach-contact.png" />
+    <Image Include="Assets\Wa\attach-audio.png" />
+    <Image Include="Assets\Wa\attach-location.png" />
+    <Image Include="Assets\Wa\whatsapp-icon.scale-240.png" />
+    <Image Include="Assets\Wa\title-phone.scale-240.png" />
+    <Image Include="Assets\Wa\call-message.png" />
+    <Image Include="Assets\Wa\call-video.png" />
+  </ItemGroup>
+
+  <!-- The core, packaged at the package root: the loader finds a package's
+       DLLs there, and InProcCoreLink reads cacert.pem from there. -->
+  <ItemGroup>
+    <None Include="$(SupCoreOut)SupCore.dll">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>SupCore.dll</Link>
+    </None>
+    <None Include="$(SupCoreOut)sqlite3.dll">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>sqlite3.dll</Link>
+    </None>
+    <None Include="$(SupCoreOut)cacert.pem">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>cacert.pem</Link>
+    </None>
+    <!-- The reserved ID_CAP_* for the installer, read from the package root. -->
+    <None Include="WindowsPhoneReservedAppInfo.xml">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Controls\Noise.hlsl" />
+    <!-- The COLR emoji font (spec UI §6.8), at its path in the package. -->
+    <None Include="Assets\Wa\end_call.wav">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Assets\Wa\emoji_picker_model.json">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Assets\Wa\incoming.wav">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <!-- 8.1's Segoe WP (tools/make-segoe-font.py): Windows 10 Mobile has another. -->
+    <None Include="Assets\Fonts\SegoeWP.ttc">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+    <None Include="Assets\Fonts\TwemojiMozilla.ttf">
+      <DeploymentContent>true</DeploymentContent>
+    </None>
+  </ItemGroup>
+
+  <!-- supd, which the background's install copies out of the package with the
+       root's SupCore.dll, sqlite3.dll and cacert.pem (Data/supdscript): SCM
+       cannot start an image inside one. At the root, no supd\ folder: the
+       Release deploy's MdilXapCompile flattens folders and failed on a second
+       SupCore.dll there (DEP6810). -->
+  <ItemGroup Condition="'$(Platform)'=='ARM'">
+    <None Include="$(SupDaemonOut)supd.exe">
+      <DeploymentContent>true</DeploymentContent>
+      <Link>supd.exe</Link>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="App.xaml.cpp">
+      <DependentUpon>App.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\MainPage.xaml.cpp">
+      <DependentUpon>Pages\MainPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Common\NavigationHelper.cpp" />
+    <ClCompile Include="Common\RelayCommand.cpp" />
+    <ClCompile Include="Common\SuspensionManager.cpp" />
+    <ClCompile Include="Services\AppHost.cpp" />
+    <ClCompile Include="Services\ControlClient.cpp" />
+    <ClCompile Include="Services\InProcCoreLink.cpp" />
+    <ClCompile Include="Services\PipeCoreLink.cpp" />
+    <ClCompile Include="Services\SelfTest.cpp" />
+    <ClCompile Include="pch.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Services\Localizer.cpp" />
+    <ClCompile Include="Services\Settings.cpp" />
+    <ClCompile Include="Services\Injector.cpp" />
+    <ClCompile Include="Controls\Loc.cpp" />
+    <ClCompile Include="Controls\NoiseRenderer.cpp" />
+    <ClCompile Include="Controls\NoiseBackground.cpp" />
+    <ClCompile Include="Controls\Motion.cpp" />
+    <ClCompile Include="Controls\BarRoom.cpp" />
+    <ClCompile Include="Controls\Overlay.cpp" />
+    <ClCompile Include="Controls\StepStrip.cpp" />
+    <ClCompile Include="Controls\FlowButton.cpp" />
+    <ClCompile Include="Services\NetworkMonitor.cpp" />
+    <ClCompile Include="Pages\SetupPage.xaml.cpp">
+      <DependentUpon>Pages\SetupPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Services\Format.cpp" />
+    <ClCompile Include="Services\UiScheduler.cpp" />
+    <ClCompile Include="Services\TileLoader.cpp" />
+    <ClCompile Include="ViewModels\ChatItem.cpp" />
+    <ClCompile Include="ViewModels\ChatListModel.cpp" />
+    <ClCompile Include="ViewModels\ContactListModel.cpp" />
+    <ClCompile Include="Controls\ChatItemControl.cpp" />
+    <ClCompile Include="Controls\MainPageTitlePanel.cpp" />
+    <ClCompile Include="Controls\UserItemControl.cpp" />
+    <ClCompile Include="Controls\WaPageTitle.cpp" />
+    <ClCompile Include="ViewModels\ContactGroups.cpp" />
+    <ClCompile Include="ViewModels\PhoneContacts.cpp" />
+    <ClCompile Include="Views\PeopleList.xaml.cpp">
+      <DependentUpon>Views\PeopleList.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ChatListPanel.xaml.cpp">
+      <DependentUpon>Views\ChatListPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\JumpGrid.cpp" />
+    <ClCompile Include="Views\MetroMainView.xaml.cpp">
+      <DependentUpon>Views\MetroMainView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\SettingsPage.xaml.cpp">
+      <DependentUpon>Pages\SettingsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\CallScreenPage.xaml.cpp">
+      <DependentUpon>Pages\CallScreenPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\BackgroundPage.xaml.cpp">
+      <DependentUpon>Pages\BackgroundPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\DesignProbeSheetPage.xaml.cpp">
+      <DependentUpon>Pages\DesignProbeSheetPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\DesignProbePage.xaml.cpp">
+      <DependentUpon>Pages\DesignProbePage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ProbePage.xaml.cpp">
+      <DependentUpon>Pages\ProbePage.xaml</DependentUpon>
+    </ClCompile>
+  </ItemGroup>
+
+  <!-- Plain C++: no WinRT extensions, no PCH (spec §12.1). -->
+  <ItemGroup>
+    <ClCompile Include="Data\utf.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\phoneformat.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="..\Shared\wire\wire.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="..\Shared\wire\protocol.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="..\Shared\ipc\framestream.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+  </ItemGroup>
+
+  <!-- Platform/: Win32 the SDK leaves out of the app partition, imported from
+       the phone's DLLs through lib/appimports (spec §7.6) - plain C++ in the
+       desktop partition: each file switches WINAPI_FAMILY itself (a /D here
+       loses to the phone's), with the desktop Windows 8.1 SDK's headers first
+       (the Phone kit's windows.h has no desktop half). -->
+  <ItemGroup>
+    <ClCompile Include="Platform\AppContainer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\Proximity.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\Clipboard.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Platform\NamedPipe.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\um;$(MSBuildProgramFiles32)\Windows Kits\8.1\Include\shared;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="Data\languages.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\setupflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\supdscript.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\cmdconsole.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\qr.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="..\Shared\qr\qrcodegen.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClCompile Include="Data\noisemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\selfwindow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\daypicker.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\callpalette.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\rows.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\preview.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mainstatus.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\chattime.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\chatlistmerge.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\queries.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\reader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\callflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\cameraflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\screenflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\wizardflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\micflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\selfflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\viewerflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\bannerflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\supdflow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\callview.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\resample.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\tones.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\plurals.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\reloadgate.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\messagewindow.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\bubblelayout.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\emoji.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\phonematch.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\tilequeue.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\tilemath.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\viewerclose.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\vcard.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mediagroup.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\mediabutton.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\richtext.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="ViewModels\MessageItem.cpp" />
+    <ClCompile Include="ViewModels\MessageModel.cpp" />
+    <ClCompile Include="Controls\HoldGesture.cpp" />
+    <ClCompile Include="Views\MessageListView.xaml.cpp">
+      <DependentUpon>Views\MessageListView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatPage.xaml.cpp">
+      <DependentUpon>Pages\ChatPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Controls\MessageBubble.cpp" />
+    <ClCompile Include="Controls\MessageFooter.cpp" />
+    <ClCompile Include="Controls\Messages\RichParagraph.cpp" />
+    <ClCompile Include="Controls\Messages\TextMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\LargeEmojiMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\UnreadDividerView.cpp" />
+    <ClCompile Include="Controls\Messages\MessageMedia.cpp" />
+    <ClCompile Include="Controls\Messages\ImageMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\AudioMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\DocumentMessageView.cpp" />
+    <ClCompile Include="Controls\LayerPanel.cpp" />
+    <ClCompile Include="Controls\Messages\AlbumMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\ContactMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\LocationMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\StickerMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\RevokedMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\UnsupportedMessageView.cpp" />
+    <ClCompile Include="Controls\Messages\QuotedMessageView.cpp" />
+    <ClCompile Include="Controls\WaInputBox.cpp" />
+    <ClCompile Include="Views\ChatInputPanel.xaml.cpp">
+      <DependentUpon>Views\ChatInputPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Services\PickerContinuation.cpp" />
+    <ClCompile Include="Controls\MediaCell.cpp" />
+    <ClCompile Include="Controls\InfoField.cpp" />
+    <ClCompile Include="Services\MediaActions.cpp" />
+    <ClCompile Include="Services\CallAudio.cpp" />
+    <ClCompile Include="Services\CallService.cpp" />
+    <ClCompile Include="Services\LiveTile.cpp" />
+    <ClCompile Include="Services\Forwarding.cpp" />
+    <ClCompile Include="ViewModels\MediaItem.cpp" />
+    <ClCompile Include="ViewModels\MediaModel.cpp" />
+    <ClCompile Include="ViewModels\InfoModel.cpp" />
+    <ClCompile Include="Services\CardSharing.cpp" />
+    <ClCompile Include="Services\BookFooter.cpp" />
+    <ClCompile Include="Services\StickerCache.cpp" />
+    <ClCompile Include="Services\VoiceRecorder.cpp" />
+    <ClCompile Include="Services\VoicePlayer.cpp" />
+    <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp">
+      <DependentUpon>Pages\RecipientPickerPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\AboutPage.xaml.cpp">
+      <DependentUpon>Pages\AboutPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\NewGroupPage.xaml.cpp">
+      <DependentUpon>Pages\NewGroupPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ArchivedChatsPage.xaml.cpp">
+      <DependentUpon>Pages\ArchivedChatsPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\MediaListPage.xaml.cpp">
+      <DependentUpon>Pages\MediaListPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\SearchPage.xaml.cpp">
+      <DependentUpon>Pages\SearchPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\LocationPage.xaml.cpp">
+      <DependentUpon>Pages\LocationPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatMediaPage.xaml.cpp">
+      <DependentUpon>Pages\ChatMediaPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ChatInfoPage.xaml.cpp">
+      <DependentUpon>Pages\ChatInfoPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\EmojiPanel.xaml.cpp">
+      <DependentUpon>Views\EmojiPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\CropPage.xaml.cpp">
+      <DependentUpon>Pages\CropPage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Pages\ProfilePage.xaml.cpp">
+      <DependentUpon>Pages\ProfilePage.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\InAppBanner.xaml.cpp">
+      <DependentUpon>Views\InAppBanner.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\BackgroundSetupView.xaml.cpp">
+      <DependentUpon>Views\BackgroundSetupView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\AttachPanel.xaml.cpp">
+      <DependentUpon>Views\AttachPanel.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\MediaTabView.xaml.cpp">
+      <DependentUpon>Views\MediaTabView.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\ProfilePhoto.xaml.cpp">
+      <DependentUpon>Views\ProfilePhoto.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\MediaStrip.xaml.cpp">
+      <DependentUpon>Views\MediaStrip.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\DayPicker.xaml.cpp">
+      <DependentUpon>Views\DayPicker.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Data\tileid.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\typing.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Data\calllog.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="ViewModels\CallLogModel.cpp" />
+    <ClCompile Include="Views\StatusGrid.xaml.cpp">
+      <DependentUpon>Views\StatusGrid.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Views\CallHistoryList.xaml.cpp">
+      <DependentUpon>Views\CallHistoryList.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="Data\annexb.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAsWinRT>false</CompileAsWinRT>
+      <ForcedUsingFiles></ForcedUsingFiles>
+    </ClCompile>
+    <ClCompile Include="Services\CallVideo.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PRIResource Include="Strings\en-US\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\ru-RU\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\de-DE\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\es-ES\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+    <PRIResource Include="Strings\tr-TR\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

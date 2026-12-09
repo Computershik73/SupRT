@@ -1,0 +1,47 @@
+<UserControl
+    x:Class="Sup.Views.MetroMainView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views">
+
+    <!-- The Metro main page (spec UI §5.2, modern Metro §6.1): the system
+         pivot as it is, no title; over it, where the pivot's title would
+         stand (the phone's PivotPortraitThemePadding 19,38 - the 38 is the
+         status bar's room), the connection's line alone, shown only while it
+         says something (MainPageTitlePanel without "SUP"). The room for it is
+         the pivot's top margin, set by MetroMainView::MoveHeaders, and the
+         pivot slides by it (TabsShift): as the pivot's own title it left the
+         headers low after it went (the phone, 2026-11-14). The headers in
+         lower case at 32 with their
+         counts (WaTabHeaderTemplate): chats / calls / statuses / people. The
+         chats, calls and statuses items have no margin (their rows and
+         tiles set their own), people 24 -> 19.2 in; its content is its own
+         view (PeopleHost). -->
+    <Grid>
+    <Pivot x:Name="Tabs" HeaderTemplate="{StaticResource WaTabHeaderTemplate}">
+        <Pivot.RenderTransform>
+            <TranslateTransform x:Name="TabsShift"/>
+        </Pivot.RenderTransform>
+        <PivotItem x:Name="ChatsItem" Margin="0">
+            <v:ChatListPanel x:Name="Chats">
+                <v:ChatListPanel.RenderTransform>
+                    <TranslateTransform/>
+                </v:ChatListPanel.RenderTransform>
+            </v:ChatListPanel>
+        </PivotItem>
+        <PivotItem x:Name="CallsItem" Margin="0">
+            <v:CallHistoryList x:Name="Calls"/>
+        </PivotItem>
+        <PivotItem x:Name="StatusItem" Margin="0">
+            <v:StatusGrid x:Name="Statuses"/>
+        </PivotItem>
+        <PivotItem x:Name="PeopleItem" Margin="19.2,0,0,0">
+            <Grid x:Name="PeopleHost"/>
+        </PivotItem>
+    </Pivot>
+    <!-- 32.4, not the pivot's 38: the status bar is 26 and the mock-up has 6.4
+         under it (the headers come up by the same 5.6 in WaTabHeaderTemplate). -->
+    <c:MainPageTitlePanel x:Name="Title" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+    </Grid>
+</UserControl>

@@ -1,0 +1,11 @@
+LIBRARY LocationFramework.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    RegisterLocationCOMServer
+    SvcLocationAddRef
+    SvcLocationInitServerLock
+    SvcLocationReleaseRef
+    UnregisterLocationCOMServer

@@ -1,0 +1,8 @@
+LIBRARY epd.dll
+EXPORTS
+    CancelGetServiceEndpoint
+    GetClientContext
+    GetServiceEndpoint
+    GetServiceEndpointAsync
+    ReleaseClientContext
+    ReleaseEndpoint

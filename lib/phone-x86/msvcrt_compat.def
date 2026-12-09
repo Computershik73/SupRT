@@ -1,0 +1,22 @@
+; msvcrt_compat.lib - x86 only (build/toolchain/phone.cmake links it first).
+;
+; mingw-w64's i686 libmsvcrt.a emulates CRT accessor functions on top of
+; the old x86-only exports (pre-XP msvcrt.dll had no such functions); its
+; armv7 one imports the functions themselves. The phone's MSVCRT.DLL exports
+; the functions and not the old names (lib/phone/exports_index.tsv), so the
+; emulations leave imports the loader refuses. Importing the functions by
+; name here resolves each reference before mingw's emulation is pulled:
+;
+;   function             mingw i686 would import    used by
+;   __iob_func           __p__iob                   stdio (stderr, stdout)
+;   ___lc_codepage_func  __lc_codepage (data)       mbrtowc & co (libc++ locale)
+;   ___mb_cur_max_func   __p___mb_cur_max           the same
+;   __pctype_func        __p__pctype                ctype (libc++ locale)
+;
+;   llvm-dlltool -m i386 -d msvcrt_compat.def -D msvcrt.dll -l msvcrt_compat.lib
+LIBRARY msvcrt.dll
+EXPORTS
+__iob_func
+___lc_codepage_func
+___mb_cur_max_func
+__pctype_func

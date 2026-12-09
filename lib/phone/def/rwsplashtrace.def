@@ -1,0 +1,5 @@
+LIBRARY RWSplashTrace.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    UIXSchemaUnloadedCallback

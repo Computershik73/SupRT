@@ -1,0 +1,4 @@
+LIBRARY ActiveSyncCsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,5 @@
+LIBRARY WEHButtonRouter.dll
+EXPORTS
+    GetOEMButtonActionFromRegistry
+    ShellButtonToWEHButton
+    WEHButtonToShellButton

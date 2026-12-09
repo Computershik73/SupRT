@@ -1,0 +1,4 @@
+LIBRARY DPAPISRV.DLL
+EXPORTS
+    InitializeLsaExtension
+    QueryLsaInterface

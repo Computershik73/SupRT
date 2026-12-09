@@ -1,0 +1,4 @@
+LIBRARY OmAssertHandler.dll
+EXPORTS
+    MoAssertSzTagProc
+    MoShipAssertTagProc

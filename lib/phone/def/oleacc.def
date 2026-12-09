@@ -1,0 +1,18 @@
+LIBRARY OleAcc.dll
+EXPORTS
+    AccessibleChildren
+    AccessibleObjectFromEvent
+    AccessibleObjectFromWindow
+    AccessibleObjectFromWindowTimeout
+    CreateStdAccessibleObject
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetProcessHandleFromHwnd
+    IID_IAccessible
+    IID_IAccessibleHandler
+    LIBID_Accessibility
+    LresultFromObject
+    ObjectFromLresult
+    WindowFromAccessibleObject

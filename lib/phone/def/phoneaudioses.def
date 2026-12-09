@@ -1,0 +1,5 @@
+LIBRARY PhoneAudioSes.dll
+EXPORTS
+    ActivateAudioInterface
+    GetDefaultAudioCaptureId
+    GetDefaultAudioRenderId

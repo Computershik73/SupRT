@@ -1,0 +1,5 @@
+LIBRARY SuggestionsBarRT.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

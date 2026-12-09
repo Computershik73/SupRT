@@ -1,0 +1,7 @@
+LIBRARY DXTMSFT.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllEnumClassObjects
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

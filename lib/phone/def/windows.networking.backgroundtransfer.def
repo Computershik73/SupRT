@@ -1,0 +1,8 @@
+LIBRARY WINDOWS.NETWORKING.BACKGROUNDTRANSFER.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

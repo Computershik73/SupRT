@@ -1,0 +1,6 @@
+LIBRARY YPerfHealthLogger.dll
+EXPORTS
+    LaunchApp_EndDuration
+    YIsLoggingEnabled
+    YLogEvent
+    YPerfInitialize

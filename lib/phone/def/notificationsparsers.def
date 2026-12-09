@@ -1,0 +1,6 @@
+LIBRARY NOTIFICATIONSPARSERS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    ParseToastXML

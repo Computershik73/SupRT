@@ -1,0 +1,3 @@
+LIBRARY Nokia.Beamer.Native.Service.dll
+EXPORTS
+    GET_SVC

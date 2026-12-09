@@ -1,0 +1,9 @@
+LIBRARY RASCUSTOM.DLL
+EXPORTS
+    InitializeProtocolEngine
+    SendMessageToProtocolEngine
+    UninitializeProtocolEngine
+    VpnBrokerPluginIsInstalled
+    VpnBrokerRegisterForPluginInstallations
+    VpnSmCommsPluginsNotifyLogOff
+    VpnSmCommsPluginsRoamToBestCostInterface

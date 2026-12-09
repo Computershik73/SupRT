@@ -1,0 +1,4 @@
+LIBRARY PhoneShellUI.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

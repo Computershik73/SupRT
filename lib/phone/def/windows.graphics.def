@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.GRAPHICS.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

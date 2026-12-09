@@ -1,0 +1,6 @@
+LIBRARY SDBrokerProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

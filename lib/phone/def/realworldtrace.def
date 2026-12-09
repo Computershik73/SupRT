@@ -1,0 +1,23 @@
+LIBRARY RealWorldTrace.dll
+EXPORTS
+    ZTraceClose
+    ZTraceEnabledHelper
+    ZTraceHelper
+    ZTraceHelperNoThis
+    ZTraceHelperRaw
+    ZTraceHelperRawV
+    ZTraceHelperRawVC
+    ZTraceHelperV
+    ZTraceHelperVC
+    ZTraceInit
+    ZTraceReportIgnore
+    ZTraceReportIgnoreC
+    ZTraceReportIgnoreNoThis
+    ZTraceReportOrigination
+    ZTraceReportOriginationC
+    ZTraceReportOriginationNoThis
+    ZTraceReportPropagation
+    ZTraceReportPropagationC
+    ZTraceReportPropagationNoThis
+    ZTraceTestCopyTrace
+    ZTraceTestInit

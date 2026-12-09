@@ -1,0 +1,9 @@
+LIBRARY ProximityResMan.dll
+EXPORTS
+    ProxResManInitialize
+    ProxResManLookupAppID
+    ProxResManStartMonitor
+    ProxResManStartMonitorCallingProcess
+    ProxResManStopMonitor
+    ProxResManStopMonitorCallingProcess
+    ProxResManUninitialize

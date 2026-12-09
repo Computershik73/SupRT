@@ -1,0 +1,13 @@
+LIBRARY EMSvcs.dll
+EXPORTS
+    CreateAIMProxy
+    CreateBackgroundExecutionManager
+    CreateBackgroundWorkerManager
+    CreateDebugManager
+    CreateDebuggerListener
+    CreateDebuggerMux
+    CreateExecutionManager
+    CreateForegroundTaskManager
+    CreateVoIPTaskManager
+    GetChamberSID
+    TestHook_CancelShutdown

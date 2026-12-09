@@ -1,0 +1,10 @@
+LIBRARY apperso.dll
+EXPORTS
+    APPerso_DeactivatePersoFeature
+    APPerso_GetActivatedPersoFeatures
+    APPerso_GetPersoCheckState
+    APPerso_GetSupportedPersoFeatures
+    APPerso_RegisterNotificationCallback
+    APPerso_RegisterResponseCallback
+    APPerso_UnRegisterNotificationCallback
+    APPerso_UnblockPersoFeature

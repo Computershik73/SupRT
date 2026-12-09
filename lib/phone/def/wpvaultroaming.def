@@ -1,0 +1,7 @@
+LIBRARY WPVaultRoaming.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllInstall
+    DllRegisterServer
+    DllUnregisterServer

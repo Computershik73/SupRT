@@ -1,0 +1,7 @@
+LIBRARY TaskHostCore.dll
+EXPORTS
+    ThCreateNavigationWindow
+    ThExit
+    ThInitialize
+    ThRun
+    ThUninitialize

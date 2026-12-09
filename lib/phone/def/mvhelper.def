@@ -1,0 +1,8 @@
+LIBRARY mvhelper.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    MVAppCopyDataFiles
+    MVAppDeleteDataFileCopies
+    MVAppExpandTempOEMData

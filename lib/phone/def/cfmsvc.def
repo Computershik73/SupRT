@@ -1,0 +1,4 @@
+LIBRARY CfmSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

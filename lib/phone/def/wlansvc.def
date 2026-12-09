@@ -1,0 +1,6 @@
+LIBRARY WLANSVC.DLL
+EXPORTS
+    SvchostPushServiceGlobals
+    WLNotifyOnLogoff
+    WLNotifyOnLogon
+    WlanSvcMain

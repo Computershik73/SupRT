@@ -1,0 +1,6 @@
+LIBRARY QcVidEncmftH2638974.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

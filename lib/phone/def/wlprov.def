@@ -1,0 +1,4 @@
+LIBRARY WLProv.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

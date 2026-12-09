@@ -1,0 +1,4 @@
+LIBRARY StrongPinLap.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

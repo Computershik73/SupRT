@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.MEDIA.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY CommsAPHost.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

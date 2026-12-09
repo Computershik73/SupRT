@@ -1,0 +1,6 @@
+LIBRARY InnerCircleUx.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

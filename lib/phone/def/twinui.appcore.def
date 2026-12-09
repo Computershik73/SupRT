@@ -1,0 +1,5 @@
+LIBRARY TWINUI.APPCORE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

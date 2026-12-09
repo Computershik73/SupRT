@@ -1,0 +1,6 @@
+LIBRARY SCHEDCLI.DLL
+EXPORTS
+    NetScheduleJobAdd
+    NetScheduleJobDel
+    NetScheduleJobEnum
+    NetScheduleJobGetInfo

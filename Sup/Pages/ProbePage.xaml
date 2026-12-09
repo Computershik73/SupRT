@@ -1,0 +1,131 @@
+﻿<Page
+    x:Class="Sup.Pages.ProbePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- The probes of the 2.16 UI spec (§12): what WinRT 8.1 does on the
+         emulators and the phone before the chat is built on it. Debug only,
+         from Settings; removed once the results are in the spec. The emoji
+         font's family is "Twemoji Mozilla" (its name table, nameID 1). -->
+    <Page.Resources>
+        <FontFamily x:Key="ProbeEmojiOnlyFont">ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+        <FontFamily x:Key="ProbeEmojiFont">Segoe WP, ms-appx:///Assets/Fonts/TwemojiMozilla.ttf#Twemoji Mozilla</FontFamily>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="FpsText" Margin="19.2,0,0,0" FontSize="16"/>
+
+        <Pivot x:Name="Tabs" Grid.Row="1">
+            <!-- S1: the inverted message list. -->
+            <PivotItem Header="S1" Margin="0">
+                <Grid>
+                    <ListView x:Name="S1List" SelectionMode="None" RenderTransformOrigin="0.5,0.5">
+                        <ListView.RenderTransform>
+                            <ScaleTransform ScaleY="-1"/>
+                        </ListView.RenderTransform>
+                        <ListView.ItemContainerTransitions>
+                            <TransitionCollection/>
+                        </ListView.ItemContainerTransitions>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{ThemeResource PhoneAccentBrush}" Margin="19.2,4.8" MaxWidth="288"
+                                        Holding="OnS1Holding" RightTapped="OnS1RightTapped" PointerPressed="OnS1Pressed">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="S1Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- S2: emoji through the packaged COLR font. -->
+            <PivotItem Header="S2" Margin="19.2,0,19.2,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="TextBlock, font:" FontSize="14.93"/>
+                        <TextBlock x:Name="S2Block" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14" TextWrapping="Wrap"/>
+                        <TextBlock Text="RichTextBlock, font:" FontSize="14.93"/>
+                        <RichTextBlock x:Name="S2Rich" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14"/>
+                        <TextBlock Text="TextBox, font:" FontSize="14.93"/>
+                        <TextBox x:Name="S2Box" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14" TextWrapping="Wrap"/>
+                        <TextBlock Text="RichTextBlock, emoji in runs of the font alone:" FontSize="14.93"/>
+                        <RichTextBlock x:Name="S2Runs" FontFamily="Segoe WP" FontSize="18.14"/>
+                        <TextBlock Text="TextBlock, system font:" FontSize="14.93"/>
+                        <TextBlock x:Name="S2System" FontSize="18.14" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="S2Large" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="102.4" TextWrapping="Wrap"
+                                   Tapped="OnS2LargeTapped"/>
+                    </StackPanel>
+                    <ListView x:Name="S2List" Grid.Row="1" SelectionMode="None">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" FontFamily="{StaticResource ProbeEmojiFont}" FontSize="18.14"/>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </PivotItem>
+
+            <!-- S3: which scale of resources each device gets. -->
+            <PivotItem Header="S3" Margin="19.2,0,19.2,0">
+                <StackPanel>
+                    <TextBlock x:Name="S3Info" FontSize="18.14" TextWrapping="Wrap"/>
+                    <TextBlock Text="scale-100 red, scale-140 green, scale-240 blue:" FontSize="14.93" Margin="0,9.6,0,0"/>
+                    <Image Source="ms-appx:///Assets/Probe/scale.png" Stretch="None" HorizontalAlignment="Left"/>
+                    <TextBlock Text="App bar: WhatsApp's search.png (BitmapIcon) and SymbolIcon Find." FontSize="14.93"
+                               TextWrapping="Wrap" Margin="0,9.6,0,0"/>
+                </StackPanel>
+            </PivotItem>
+
+            <!-- S4: room for the time at the end of the text. -->
+            <PivotItem Header="S4" Margin="0">
+                <Grid>
+                    <ListView x:Name="S4List" SelectionMode="None">
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{ThemeResource PhoneAccentBrush}" Margin="19.2,4.8" MaxWidth="288"
+                                        HorizontalAlignment="Left">
+                                    <RichTextBlock Margin="9.6" FontSize="18.14"/>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="S4Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False"/>
+                </Grid>
+            </PivotItem>
+        </Pivot>
+    </Grid>
+</Page>

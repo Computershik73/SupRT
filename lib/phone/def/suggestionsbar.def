@@ -1,0 +1,4 @@
+LIBRARY SuggestionsBar.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

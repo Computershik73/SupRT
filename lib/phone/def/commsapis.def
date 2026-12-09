@@ -1,0 +1,11 @@
+LIBRARY CommsApis.dll
+EXPORTS
+    ActivateExternalVoicemail
+    ClearMissedCallCount
+    DialPhoneNumber
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    FindPropertyKeyForUdmPropCodeName
+    FindUdmPropCodeNameForPropertyKey
+    SetLocalRpcConnection

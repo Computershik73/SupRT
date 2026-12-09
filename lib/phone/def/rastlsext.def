@@ -1,0 +1,16 @@
+LIBRARY rastlsext.dll
+EXPORTS
+    GetExtConfig
+    GetServerCertDetailsExt
+    RasTlsExt_FreeMemory
+    RasTlsExt_GetConfigCacheOnlyCertValidation
+    RasTlsExt_GetConfigForceNotDomainJoined
+    RasTlsExt_GetPinUserBlob
+    RasTlsExt_GetServerCertDetails
+    RasTlsExt_PackUserBlob
+    RasTlsExt_SelectCertificate
+    RasTlsExt_ShowHelp
+    RasTlsExt_UnpackUserBlob
+    RasTlsExt_ValidateServer
+    SelectCertificateExt
+    ValidateServerExt

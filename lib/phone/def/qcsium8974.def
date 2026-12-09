@@ -1,0 +1,14 @@
+LIBRARY qcsium8974.dll
+EXPORTS
+    DllMain
+    qmi_csi_handle_event
+    qmi_csi_init
+    qmi_csi_register
+    qmi_csi_register_with_options
+    qmi_csi_send_broadcast_ind
+    qmi_csi_send_ind
+    qmi_csi_send_resp
+    qmi_csi_unregister
+    qmi_idl_get_max_service_len
+    qmi_idl_message_decode
+    qmi_idl_message_encode

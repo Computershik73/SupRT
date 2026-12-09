@@ -1,0 +1,4 @@
+LIBRARY UpdateMgrSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

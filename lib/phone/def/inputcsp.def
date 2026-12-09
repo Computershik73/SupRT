@@ -1,0 +1,4 @@
+LIBRARY InputCSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,6 @@
+LIBRARY WabContinuationBroker.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

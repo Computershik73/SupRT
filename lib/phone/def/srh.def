@@ -1,0 +1,10 @@
+LIBRARY SRH.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    Initialize
+    RunNarrator
+    SetFastKeyEntryEnabled
+    SetReadHints
+    SetVoiceSpeed

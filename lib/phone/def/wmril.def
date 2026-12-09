@@ -1,0 +1,7 @@
+LIBRARY WMRil.dll
+EXPORTS
+    RIL_Close
+    RIL_IOControl
+    RIL_Init
+    RIL_Open
+    RIL_Version

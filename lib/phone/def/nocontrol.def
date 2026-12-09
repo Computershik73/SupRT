@@ -1,0 +1,4 @@
+LIBRARY Nocontrol.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,11 @@
+LIBRARY lass_proxy.dll
+EXPORTS
+    DllMain
+    LASSCancelCurrentFlow
+    LASSCheckAEPolicyEnforcement
+    LASSGetAuthenticationBaseData
+    LASSGetChangeCredentialData
+    LASSGetLockSettings
+    LASSProcessChangeCredential
+    LASSProcessUserAuthentication
+    LASSSetLockSettings

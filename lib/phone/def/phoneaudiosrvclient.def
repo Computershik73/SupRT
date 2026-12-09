@@ -1,0 +1,20 @@
+LIBRARY PhoneAudioSrvClient.dll
+EXPORTS
+    PhoneAudioSrv_BTCMProfileConnectionChanged
+    PhoneAudioSrv_ConnectToService
+    PhoneAudioSrv_DisconnectFromService
+    PhoneAudioSrv_EnableSCOForPhone
+    PhoneAudioSrv_EnableSCOForSpeech
+    PhoneAudioSrv_GetAppInfo
+    PhoneAudioSrv_GetAudioCapturePolicy
+    PhoneAudioSrv_GetBTAGStatus
+    PhoneAudioSrv_GetRegSubkeyPath
+    PhoneAudioSrv_IsKidZoneActive
+    PhoneAudioSrv_PublishWnfEvent
+    PhoneAudioSrv_RetrieveAudioRegistryValue
+    PhoneAudioSrv_RmAccessCheck
+    PhoneAudioSrv_RmAcquireResources
+    PhoneAudioSrv_RmGetNotification
+    PhoneAudioSrv_RmReleaseResources
+    PhoneAudioSrv_SaveAudioRegistryValue
+    PhoneAudioSrv_WaitForWNFQuiescence

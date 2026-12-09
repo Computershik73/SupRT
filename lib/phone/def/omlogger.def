@@ -1,0 +1,8 @@
+LIBRARY OMLogger.dll
+EXPORTS
+    IM_OMLogMSG
+    OMIsLevelEnabled
+    OMLogInitialize
+    OMLogUninitialize
+    OnAssertionFail
+    OnOfficeAssertionFail

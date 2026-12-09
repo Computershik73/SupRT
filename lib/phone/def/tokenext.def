@@ -1,0 +1,6 @@
+LIBRARY tokenext.dll
+EXPORTS
+    IsInteractiveUserSession
+    QueryActiveSession
+    QueryUserToken
+    RegisterUsertokenForNoWinlogon

@@ -1,0 +1,4 @@
+LIBRARY mvEngine.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

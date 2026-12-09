@@ -1,0 +1,6 @@
+LIBRARY TpmVscMgrUI.dll
+EXPORTS
+    TpmVscMgrAuthenticateCardLastTryPrompt
+    TpmVscMgrAuthenticateCardPrompt
+    TpmVscMgrBlockedCardPrompt
+    TpmVscMgrCreateCardPrompt

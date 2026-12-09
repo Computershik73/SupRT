@@ -1,0 +1,26 @@
+LIBRARY PhotosAPI.dll
+EXPORTS
+    MediaApi_AddCapturedFile
+    MediaApi_AddCapturedStream
+    MediaApi_AddPhoto
+    MediaApi_AddPhotoFile
+    MediaApi_DecodeJpegStreamIntoARGB
+    MediaApi_EncodeARGBIntoJpegStream
+    MediaApi_GetJpegBoundsWithLimit
+    MediaApi_GetPathFromItem
+    MediaApi_GetPathFromToken
+    MetadataProxy_GetImageDimensions
+    MetadataProxy_SetImageProperties
+    ZMediaProxy_CheckMediaPath
+    ZMediaProxy_FindItem
+    ZMediaProxy_GetCoverImage
+    ZMediaProxy_GetDateTimeAttribute
+    ZMediaProxy_GetIntAttribute
+    ZMediaProxy_GetSpecialFolderPath
+    ZMediaProxy_GetStringAttribute
+    ZMediaProxy_MoveItem
+    ZMediaProxy_ReleaseLibrary
+    ZMediaProxy_RemoveAlbum
+    ZMediaProxy_RemoveItem
+    ZMediaProxy_RequireLibrary
+    ZMediaProxy_UpdateItem

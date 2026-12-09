@@ -1,0 +1,255 @@
+<Page
+    x:Class="Sup.Pages.DesignProbePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- The probes D1-D6 of the modern Metro spec (§8): what the redesign's
+         motion and layers do on an 8.1 phone before the pages are built on
+         them. Debug only, from Settings; removed once the results are in the
+         spec. -->
+    <Page.Resources>
+        <!-- D6: level 2 with NineGrid in the picture's pixels (51): the reading
+             the phone does not take (no shadow), kept to show the difference. -->
+        <Style x:Key="ProbeLayer2DipStyle" TargetType="ContentControl">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Image Source="ms-appx:///Assets/Shadow/layer2.png" Stretch="Fill" NineGrid="51"
+                                   Margin="-10.625,-6.625,-10.625,-14.625" IsHitTestVisible="False"/>
+                            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter Content="{TemplateBinding Content}"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ProbeLayerTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18.14"/>
+            <Setter Property="Margin" Value="9.6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Page.Resources>
+
+    <!-- Here before navigation: BarRoom keeps the bottom room for the app bar
+         a page has as it arrives (D4's input lay under a bar made in Loaded). -->
+    <Page.BottomAppBar>
+        <CommandBar ClosedDisplayMode="Compact"/>
+    </Page.BottomAppBar>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="FpsText" Margin="19.2,0,0,0" FontSize="16"/>
+
+        <Pivot x:Name="Tabs" Grid.Row="1">
+            <!-- D1: the info page's photo at half the scroll (spec §6.4). -->
+            <PivotItem Header="D1" Margin="0">
+                <Grid>
+                    <ScrollViewer x:Name="D1Scroller">
+                        <Grid>
+                            <Grid x:Name="D1Photo" Height="240" VerticalAlignment="Top">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform/>
+                                </Grid.RenderTransform>
+                                <Rectangle>
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#FF086458" Offset="0"/>
+                                            <GradientStop Color="#FFE0A030" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle Height="96" VerticalAlignment="Bottom">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#00000000" Offset="0"/>
+                                            <GradientStop Color="#99000000" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <TextBlock Text="Anna Ivanova" Foreground="White" FontSize="43.2"
+                                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"
+                                           VerticalAlignment="Bottom" Margin="19.2,0,19.2,9.6"/>
+                            </Grid>
+                            <!-- Opaque, after the photo: the rows go over it. -->
+                            <StackPanel x:Name="D1Rows" Margin="0,240,0,0" Background="{ThemeResource PhoneBackgroundBrush}"/>
+                        </Grid>
+                    </ScrollViewer>
+                    <TextBlock x:Name="D1Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- D2: the location page, opened for real (Pages/DesignProbeSheetPage). -->
+            <PivotItem Header="D2" Margin="19.2,0,19.2,0">
+                <StackPanel>
+                    <TextBlock FontSize="16" TextWrapping="Wrap"
+                               Text="The map slides in (350 ms); the sheet comes up from under the bottom edge in 350·k ms. Then drag the sheet: the map follows at half. The page shows the longest gaps between deltas and between frames over all the drags since it opened."/>
+                    <Button x:Name="D2KButton" Click="OnD2K" HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                    <Button Content="open" Click="OnD2Open" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+            </PivotItem>
+            <!-- D3: a bubble swiped right is a reply (spec §6.3), in the inverted list. -->
+            <PivotItem Header="D3" Margin="0">
+                <Grid>
+                    <ListView x:Name="D3List" SelectionMode="None" RenderTransformOrigin="0.5,0.5">
+                        <ListView.RenderTransform>
+                            <ScaleTransform ScaleY="-1"/>
+                        </ListView.RenderTransform>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="19.2,4.8">
+                                    <!-- The reply sign, shown as the bubble moves off it. -->
+                                    <SymbolIcon Symbol="MailReply" HorizontalAlignment="Left" Opacity="0"/>
+                                    <Border Background="{ThemeResource PhoneAccentBrush}" MaxWidth="288"
+                                            ManipulationMode="TranslateX,TranslateRailsX,System"
+                                            ManipulationStarted="OnD3Started" ManipulationDelta="OnD3Delta"
+                                            ManipulationCompleted="OnD3Completed"
+                                            PointerCaptureLost="OnD3Lost" PointerCanceled="OnD3Lost">
+                                        <Border.RenderTransform>
+                                            <TranslateTransform/>
+                                        </Border.RenderTransform>
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="D3Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- D4: the input panel grows a quote line (spec §6.3). -->
+            <PivotItem Header="D4" Margin="0">
+                <Grid x:Name="D4Root">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ListView x:Name="D4List" SelectionMode="None" RenderTransformOrigin="0.5,0.5">
+                        <ListView.RenderTransform>
+                            <CompositeTransform ScaleY="-1"/>
+                        </ListView.RenderTransform>
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Setter Property="Margin" Value="0"/>
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <ItemsStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ListView.ItemsPanel>
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{ThemeResource PhoneAccentBrush}" Margin="19.2,4.8" MaxWidth="288">
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="9.6" FontSize="18.14"/>
+                                </Border>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <StackPanel Grid.Row="1">
+                        <!-- The quote's row: its body slides up from under the input
+                             line inside the row's clip (OnD4Quote). -->
+                        <Grid x:Name="D4QuoteRow" Height="48" Visibility="Collapsed">
+                            <Grid.Clip>
+                                <RectangleGeometry x:Name="D4QuoteClip"/>
+                            </Grid.Clip>
+                            <Grid x:Name="D4QuoteBody" Background="{ThemeResource PhoneChromeBrush}">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform/>
+                                </Grid.RenderTransform>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle Width="3" Fill="{ThemeResource PhoneAccentBrush}" Margin="19.2,6,9.6,6"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Anna" FontSize="14.933"
+                                               FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SB"/>
+                                    <TextBlock Text="See you tomorrow at the station, then" FontSize="14.933"
+                                               Foreground="{ThemeResource PhoneMidBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="✕" Click="OnD4Cancel" IsTabStop="False" MinWidth="48" BorderThickness="0"
+                                        Margin="0,-6,9.6,-6"/>
+                            </Grid>
+                        </Grid>
+                        <Grid Background="{ThemeResource PhoneChromeBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="D4Box" Margin="19.2,9.6,9.6,9.6"/>
+                            <Button Grid.Column="1" Content="quote" Click="OnD4Quote" IsTabStop="False" Margin="0,0,19.2,0"/>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock x:Name="D4Info" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,19.2,0"
+                               FontSize="16" IsHitTestVisible="False" TextAlignment="Right"/>
+                </Grid>
+            </PivotItem>
+            <!-- D5: a thumbnail grows to the screen (spec §6.5). -->
+            <PivotItem Header="D5" Margin="19.2,0,19.2,0">
+                <Grid>
+                    <Grid x:Name="D5Grid" VerticalAlignment="Top"/>
+                    <TextBlock x:Name="D5Info" VerticalAlignment="Bottom" FontSize="16" TextWrapping="Wrap"
+                               Margin="0,0,0,9.6"/>
+                </Grid>
+            </PivotItem>
+
+            <!-- D6: the layers' shadow over black, grey and a picture. -->
+            <PivotItem Header="D6" Margin="0">
+                <Grid x:Name="D6Back">
+                    <StackPanel Margin="28.8,28.8,28.8,0">
+                        <ContentControl Style="{StaticResource WaLayer1Style}" Width="200" Height="56"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="1" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <ContentControl Style="{StaticResource WaLayer2Style}" Width="200" Height="56" Margin="0,38.4,0,0"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="2" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <ContentControl Style="{StaticResource ProbeLayer2DipStyle}" Width="200" Height="56" Margin="0,38.4,0,0"
+                                        HorizontalAlignment="Left" Background="{ThemeResource PhoneChromeBrush}">
+                            <TextBlock Text="2 · NineGrid in px" Style="{StaticResource ProbeLayerTextStyle}"/>
+                        </ContentControl>
+                        <TextBlock x:Name="D6Info" FontSize="16" TextWrapping="Wrap" Margin="0,38.4,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </PivotItem>
+        </Pivot>
+
+        <!-- D5's picture over the whole page: a second Image of the same file,
+             put where the thumbnail is and grown to the screen. -->
+        <Canvas x:Name="D5Layer" Grid.RowSpan="2" Visibility="Collapsed" Tapped="OnD5Back">
+            <Rectangle x:Name="D5Shade" Fill="Black" Opacity="0"/>
+            <Image x:Name="D5Big" Stretch="UniformToFill" RenderTransformOrigin="0,0">
+                <Image.RenderTransform>
+                    <CompositeTransform/>
+                </Image.RenderTransform>
+            </Image>
+        </Canvas>
+    </Grid>
+</Page>

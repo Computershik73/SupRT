@@ -1,0 +1,5 @@
+LIBRARY UIReadiness.dll
+EXPORTS
+    Initialize
+    Uninitialize
+    WaitForIdle

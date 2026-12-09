@@ -1,0 +1,3 @@
+LIBRARY MMResourceRegistrar.dll
+EXPORTS
+    Register

@@ -1,0 +1,4 @@
+LIBRARY Bmr2SettingChangePublishers.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

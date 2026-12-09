@@ -1,0 +1,5 @@
+LIBRARY configmanager2.dll
+EXPORTS
+    CfgUtilRecoveryRollback2
+    DllCanUnloadNow
+    DllGetClassObject

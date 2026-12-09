@@ -1,0 +1,4 @@
+LIBRARY KEEPALIVEPROVIDER.DLL
+EXPORTS
+    KAMSS_DeregisterProvider
+    KAMSS_RegisterProvider

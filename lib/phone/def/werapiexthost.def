@@ -1,0 +1,15 @@
+LIBRARY WerApiExtHost.dll
+EXPORTS
+    GetApplicationRecoveryCallbackWorker
+    GetApplicationRestartSettingsWorker
+    TelGetProcessFlags
+    TelSetProcessFlags
+    WerRegisterFileWorker
+    WerRegisterMemoryBlockWorker
+    WerRegisterRuntimeExceptionModuleWorker
+    WerUnregisterFileWorker
+    WerUnregisterMemoryBlockWorker
+    WerUnregisterRuntimeExceptionModuleWorker
+    WerpGetRegistrationData
+    WerpNotifyLoadStringResourceWorker
+    WerpNotifyUseStringResourceWorker

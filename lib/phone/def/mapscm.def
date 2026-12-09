@@ -1,0 +1,5 @@
+LIBRARY MapsCM.dll
+EXPORTS
+    CleanupTokenFiles
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

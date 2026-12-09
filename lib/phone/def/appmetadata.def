@@ -1,0 +1,4 @@
+LIBRARY AppMetaData.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

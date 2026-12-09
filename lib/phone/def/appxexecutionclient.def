@@ -1,0 +1,10 @@
+LIBRARY AppXExecutionClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    RmGetMemoryEvents
+    RmTestEnterLowMemoryHandlerTestMode
+    RmTestExitLowMemoryHandlerTestMode
+    RmTestResetLowMemoryHandlerTerminationOverride
+    RmTestSetLowMemoryHandlerTerminationOverride

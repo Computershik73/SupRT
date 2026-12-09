@@ -1,0 +1,239 @@
+<Page
+    x:Class="Sup.Pages.ChatInfoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- A person's or a group's info (design U4 §4.2, §4.3; 2.16's
+         ContactInfoPage / GroupInfoPage) - Pages/ChatInfoPage.xaml.h. -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <ContinuumNavigationTransitionInfo/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+
+    <Page.BottomAppBar>
+        <CommandBar x:Name="Bar" Visibility="Collapsed"/>
+    </Page.BottomAppBar>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <!-- One list for the page (modern Metro M4, the mock-up's "info"): its
+             header is the hero, the actions and the fields; its items a
+             group's participants. The hero's picture stays behind at half the
+             scroll and darkens (probe D1); once the hero is gone the compact
+             bar stands in for it. -->
+        <ListView x:Name="Members" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnMemberClick"
+                  Loaded="OnListLoaded" SizeChanged="OnListSizeChanged">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.Header>
+                <StackPanel>
+                    <!-- .hero: the picture's own shape across the page - a square one
+                         a square, a wide one as wide (ChatInfoPage::FitHero; with no
+                         picture the mock-up's 176 on 250, x0.704 of the width); the
+                         shade from 40 % down to .75 black;
+                         the name 300 25px -> Light 40, 12 / 8 from the corner -> 19.2 / 12.8;
+                         the line under it 10px .8 -> 16, 0.8. -->
+                    <Grid x:Name="Hero" Height="281.6">
+                        <Grid x:Name="HeroBack" Background="{StaticResource WaChromeBrush}">
+                            <!-- The parallax moves this holder. -->
+                            <Grid x:Name="HeroParallax">
+                                <Grid.RenderTransform>
+                                    <TranslateTransform x:Name="HeroParallaxMove"/>
+                                </Grid.RenderTransform>
+                                <Image x:Name="HeroPhoto" Stretch="UniformToFill" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <Image.RenderTransform>
+                                        <CompositeTransform x:Name="HeroPhotoMove"/>
+                                    </Image.RenderTransform>
+                                </Image>
+                            </Grid>
+                            <Rectangle x:Name="HeroDim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
+                        </Grid>
+                        <Grid x:Name="HeroShade" IsHitTestVisible="False">
+                            <Rectangle Height="96" VerticalAlignment="Top">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#99000000" Offset="0.0"/>
+                                        <GradientStop Color="#00000000" Offset="1.0"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                            <Rectangle>
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                        <GradientStop Color="#00000000" Offset="0.4"/>
+                                        <GradientStop Color="#BF000000" Offset="1.0"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </Grid>
+                        <StackPanel x:Name="HeroText" Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                    IsHitTestVisible="False">
+                            <!-- One line, the continuum's entrance element. A name wider than
+                                 the page runs to and fro in its Canvas, clipped then
+                                 (ChatInfoPage::StartMarquee). Its height: FitName. -->
+                            <Canvas x:Name="NameRail" Margin="0,-4,0,-3.2">
+                                <TextBlock x:Name="HeroName" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="40"
+                                           Foreground="White" TextWrapping="NoWrap" RenderTransformOrigin="0,0"
+                                           ContinuumNavigationTransitionInfo.IsEntranceElement="True">
+                                    <TextBlock.RenderTransform>
+                                        <CompositeTransform x:Name="HeroNameMove"/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                            </Canvas>
+                            <TextBlock x:Name="HeroSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                                       Foreground="White" Opacity="0.8"/>
+                        </StackPanel>
+                        <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Top" Margin="0,4.8,0,0"/>
+                    </Grid>
+                    <StackPanel x:Name="Body">
+                        <!-- No row of actions here: call, video, message and search are the
+                             page's bar, mute in its menu (ChatInfoPage::ShowBar) - where the phone keeps a
+                             page's actions, in the bar's own buttons. A row of rings
+                             under the picture, then of tiles, both read as a second,
+                             hand-made toolbar (the user, 2026-11-15). -->
+                        <!-- The fields, "label over value" (Controls/InfoField: heads as the
+                             main page's tabs), 19.2 at the sides: a person's number and
+                             about, a group's description; the media; groups in common;
+                             calls; the address book's rows; encryption; a group's
+                             participants. -->
+                        <StackPanel x:Name="Details" Margin="19.2,9.6,19.2,9.6">
+                            <StackPanel.ChildrenTransitions>
+                                <TransitionCollection>
+                                    <RepositionThemeTransition/>
+                                </TransitionCollection>
+                            </StackPanel.ChildrenTransitions>
+                            <StackPanel x:Name="Fields"/>
+                            <!-- The media: its head with the count; the last three as a strip,
+                                 9.6 under, and in the strip's fourth place a ring that
+                                 opens all of it (Views/MediaStrip, as the pinned chats'
+                                 "+" stands in the next tile's place). -->
+                            <StackPanel x:Name="MediaPart" Visibility="Collapsed" Margin="0,9.6,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="MediaLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                    <TextBlock x:Name="MediaCount" Style="{StaticResource WaFieldCountStyle}"/>
+                                </StackPanel>
+                                <v:MediaStrip x:Name="Strip" Margin="0,9.6,0,0"/>
+                            </StackPanel>
+                            <StackPanel x:Name="CommonPart"/>
+                            <!-- Our calls with a person, as the calls tab's opened group
+                                 shows them (WaCallDetailTemplate): the last three; with
+                                 more, a ring at the head's right adds the rest in place
+                                 (the system's AddDeleteThemeTransition), the fields under
+                                 moving down (the Details' RepositionThemeTransition), its
+                                 chevron turned over while they show. -->
+                            <StackPanel x:Name="CallLog" Visibility="Collapsed" Margin="0,9.6,0,0">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="CallsLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                    </StackPanel>
+                                    <Button x:Name="CallsMore" Style="{StaticResource WaCircleButtonStyle}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Visibility="Collapsed" Click="OnCallsClick">
+                                        <PathIcon Data="M0,2.4 L2.4,0 L8,5.6 L13.6,0 L16,2.4 L8,10.4 Z" Width="16" Height="10.4"
+                                                  RenderTransformOrigin="0.5,0.5">
+                                            <PathIcon.RenderTransform>
+                                                <ScaleTransform x:Name="CallsMoreTurn"/>
+                                            </PathIcon.RenderTransform>
+                                        </PathIcon>
+                                    </Button>
+                                </Grid>
+                                <ItemsControl x:Name="CallTop" ItemTemplate="{StaticResource WaCallDetailTemplate}"/>
+                                <ItemsControl x:Name="CallRows" ItemTemplate="{StaticResource WaCallDetailTemplate}">
+                                    <ItemsControl.ItemContainerTransitions>
+                                        <TransitionCollection>
+                                            <AddDeleteThemeTransition/>
+                                        </TransitionCollection>
+                                    </ItemsControl.ItemContainerTransitions>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel x:Name="Book"/>
+                            <StackPanel x:Name="EncryptionPart"/>
+                            <StackPanel x:Name="MembersHead" Orientation="Horizontal" Margin="0,9.6,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="MembersLabel" Style="{StaticResource WaFieldLabelStyle}"/>
+                                <TextBlock x:Name="MembersCount" Style="{StaticResource WaFieldCountStyle}"/>
+                            </StackPanel>
+                            <!-- A group we are in: "add participant" as its first row - the
+                                 wizard's FlowButton (the app bar's ring and its "add"), the
+                                 ring where the people's pictures stand and the word beside
+                                 it; out to the page's edges, the button keeps its own 19. -->
+                            <c:FlowButton x:Name="AddMember" IconSide="LeftWithText" Margin="-19.2,4.8,-19.2,0" Height="54.4"
+                                          FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                          Visibility="Collapsed" Click="OnAddMemberClick">
+                                <c:FlowButton.Icon>
+                                    <SymbolIcon Symbol="Add"/>
+                                </c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
+            <!-- The rows as far apart as the main page's people (Views/PeopleList): 9.6. -->
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <c:UserItemControl Item="{Binding}" Margin="19.2,0,19.2,9.6"/>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.Footer>
+                <TextBlock x:Name="Created" Style="{StaticResource WaTextSubtleStyle}" Margin="19.2,9.6,19.2,19.2" TextWrapping="Wrap"/>
+            </ListView.Footer>
+        </ListView>
+        <!-- The hero's foot, kept: once the hero has scrolled up to its name the
+             strip with the name and the line under it - that part of the picture -
+             stays at the page's top and the list goes on under it. Not the hero
+             itself held by the scroll's events (it would tremble a frame behind
+             the finger): a copy of its foot that stands still, shown at the
+             offset where the two coincide (ChatInfoPage::ShowPinned gives it the
+             hero's height, picture, parallax and dimming of that moment).
+             Before: a compact bar - the chat page's header in small - flew in
+             over the page there (the user, 2026-11-15: no pop-up bar). -->
+        <Grid x:Name="Pinned" VerticalAlignment="Top" Visibility="Collapsed" Background="{StaticResource WaChromeBrush}">
+            <Grid.Clip>
+                <RectangleGeometry x:Name="PinnedClip"/>
+            </Grid.Clip>
+            <!-- As high as the hero, its foot in the strip (a negative top margin). -->
+            <Grid x:Name="PinnedBody" VerticalAlignment="Top">
+                <Image x:Name="PinnedPhoto" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Image.RenderTransform>
+                        <TranslateTransform x:Name="PinnedPhotoMove"/>
+                    </Image.RenderTransform>
+                </Image>
+                <Rectangle x:Name="PinnedDim" Fill="Black" Opacity="0"/>
+                <Rectangle>
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#00000000" Offset="0.4"/>
+                            <GradientStop Color="#BF000000" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <StackPanel Margin="19.2,0,19.2,12.8" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                    <!-- shortcut: a name wider than the page is cut here, while the hero's runs; a marquee when it matters. -->
+                    <TextBlock x:Name="PinnedName" FontFamily="{StaticResource WaDisplayFontFamily}" FontSize="40"
+                               Foreground="White" TextWrapping="NoWrap" Margin="0,-4,0,-3.2"/>
+                    <TextBlock x:Name="PinnedSub" FontFamily="{StaticResource WaTextFontFamily}" FontSize="16"
+                               Foreground="White" Opacity="0.8"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+        <Border x:Name="ReadOnlyBar" Grid.Row="1" Background="{ThemeResource PhoneAccentBrush}" MinHeight="73.6"
+                Visibility="Collapsed">
+            <TextBlock x:Name="ReadOnlyText" Margin="19.2,9.6" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </Border>
+    </Grid>
+</Page>

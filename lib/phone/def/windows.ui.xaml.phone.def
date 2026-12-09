@@ -1,0 +1,13 @@
+LIBRARY WINDOWS.UI.XAML.PHONE.DLL
+EXPORTS
+    CreateApplicationBarProxy
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    RefreshDependencyPropertiesRegistration
+    XamlControlsCalculateFlyoutPlacement
+    XamlControlsGetDatePickerSelection
+    XamlControlsGetListPickerSelection
+    XamlControlsGetPlatformMetadataProvider
+    XamlControlsGetPlatformResourcesModuleHandle
+    XamlControlsGetTimePickerSelection

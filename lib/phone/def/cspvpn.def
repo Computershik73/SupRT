@@ -1,0 +1,5 @@
+LIBRARY CspVpn.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

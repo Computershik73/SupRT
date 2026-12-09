@@ -1,0 +1,10 @@
+LIBRARY BCRYPTPRIMITIVES.DLL
+EXPORTS
+    GetAsymmetricEncryptionInterface
+    GetCipherInterface
+    GetHashInterface
+    GetKeyDerivationInterface
+    GetRngInterface
+    GetSecretAgreementInterface
+    GetSignatureInterface
+    ProcessPrng

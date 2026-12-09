@@ -1,0 +1,265 @@
+<Page
+    x:Class="Sup.Pages.SetupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views"
+    RequestedTheme="Dark">
+
+    <!-- The first-run wizard (spec §8.3) in the app's modern Metro look
+         (modern Metro spec §6.10): "SUP" in the main page's connection line
+         (MainPageTitlePanel, placed and spaced as there) over a locked
+         pivot on Sup's living background, the step's name Light 32 in lower
+         case as the main page's tabs, the steps still ahead greyed after it,
+         sliding as a pivot's headers on a step change, apart from the content
+         (SetupPage::MoveHeader). The items have
+         no margin of their own, as the main page's: the content keeps 19.2
+         from the sides. A group's head is the app's (WaFieldLabelStyle: Light
+         25.6, subtle, lower case - set from code, SetupPage::Show); the
+         language stays the phone's ComboBox (the author's word); the steps on
+         the other phone stand without rules between them. The pivot has one item,
+         locked for good; the steps are the children of Steps, one visible at a
+         time, in SetupStep's order (Data/setupflow.h), each with its header's
+         key in Tag. "No network" is the last, reached only from code. Texts
+         are Loc.Key. -->
+
+    <Page.Resources>
+        <Style x:Key="StepNote" TargetType="TextBlock" BasedOn="{StaticResource SupCaptionTextStyle}">
+            <Setter Property="Margin" Value="19.2,9.6,19.2,0"/>
+        </Style>
+        <!-- A head over a group: the app's (AboutPage's numbers). -->
+        <Style x:Key="StepHead" TargetType="TextBlock" BasedOn="{StaticResource WaFieldLabelStyle}">
+            <Setter Property="Margin" Value="19.2,0,19.2,4.8"/>
+        </Style>
+    </Page.Resources>
+
+    <Grid x:Name="Stage" Background="Black">
+        <c:NoiseBackground x:Name="Noise"/>
+
+        <!-- The one item's header is the page's strip of step names (SetupPage::_strip). -->
+        <Pivot x:Name="Wizard" IsLocked="True" IsHitTestVisible="False">
+            <PivotItem x:Name="StepItem" Margin="0">
+                <!-- 12.8 under the headers, as the calls tab's content (CallHistoryList). -->
+                <Grid x:Name="Steps" Opacity="0" Margin="0,12.8,0,0">
+
+                    <!-- 0: language. Names in their own language, never translated. -->
+                    <Grid Tag="SupSetupLanguageHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupStepHintTextStyle}" c:Loc.Key="SupSetupLanguageHint"/>
+                        <ComboBox x:Name="LanguageBox" Grid.Row="1" Margin="19.2,14.4,19.2,0" SelectionChanged="OnLanguageChanged"/>
+                        <StackPanel Grid.Row="3">
+                            <c:FlowButton c:Loc.Key="SupSetupNext" Click="OnNext">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 1: notifications - in the background (supd, only with CMD
+                         Injector answering: greyed meanwhile, the note says why) or
+                         only while Sup is open. -->
+                    <Grid Tag="SupSetupNotificationsHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel>
+                            <c:FlowButton x:Name="BgButton" c:Loc.Key="SupBgEnable" IsEnabled="False" Click="OnBgEnable">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Message"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                            <TextBlock x:Name="BgNote" Style="{StaticResource StepNote}" Margin="19.2,0,19.2,0"/>
+                            <c:FlowButton Margin="0,12,0,0" c:Loc.Key="SupBgSkip" Click="OnBgSkip">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 2: installing supd (Views/BackgroundSetupView); back rolls it
+                         back first. -->
+                    <Grid Tag="SupBgInstallHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <v:BackgroundSetupView x:Name="BgSetup"/>
+                        <StackPanel Grid.Row="1">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 3: sign in - how to link. -->
+                    <Grid Tag="SupSetupSigninHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupStepHintTextStyle}" c:Loc.Key="SupSetupSigninHint"/>
+                        <!-- The two ways right under the question; only "back" at the foot. -->
+                        <StackPanel Grid.Row="1" Margin="0,14.4,0,0">
+                            <c:FlowButton c:Loc.Key="SupSetupByQr" Click="OnByQr">
+                                <c:FlowButton.Icon>
+                                    <!-- A QR glyph of our own (none in Segoe UI Symbol), the 20x20 of
+                                         a SymbolIcon, centred as a glyph is; F0: even-odd fill,
+                                         frames with holes. -->
+                                    <PathIcon Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Data="F0 M0,0H7V7H0Z M1.5,1.5V5.5H5.5V1.5Z M2.5,2.5H4.5V4.5H2.5Z M13,0H20V7H13Z M14.5,1.5V5.5H18.5V1.5Z M15.5,2.5H17.5V4.5H15.5Z M0,13H7V20H0Z M1.5,14.5V18.5H5.5V14.5Z M2.5,15.5H4.5V17.5H2.5Z M9,0H11V2H9Z M9,4H11V7H9Z M9,9H11V11H9Z M13,9H15V11H13Z M17,9H20V11H17Z M0,9H2V11H0Z M4,9H7V11H4Z M9,13H11V16H9Z M13,13H16V15H13Z M18,13H20V15H18Z M13,17H15V20H13Z M16,18H20V20H16Z"/>
+                                </c:FlowButton.Icon>
+                            </c:FlowButton>
+                            <c:FlowButton c:Loc.Key="SupSetupByPhone" Click="OnByPhone">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Phone" Style="{StaticResource SupPhoneGlyphStyle}"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 4: QR code, then what to do on the phone (Sup for MeeGo). The
+                         white plate is faint until a code is on it; a tap asks for a
+                         new code once pairing has ended. -->
+                    <Grid Tag="SupSetupQrHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                            <StackPanel>
+                                <Grid HorizontalAlignment="Center" Tapped="OnQrTapped">
+                                    <Border x:Name="QrPlate" Background="White" Width="260" Height="260" Opacity="0.15">
+                                        <!-- Fill to the size DrawQr sets: one bitmap pixel a screen pixel. -->
+                                        <Image x:Name="QrImage" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ProgressRing x:Name="QrRing" Width="60" Height="60" Foreground="White"/>
+                                </Grid>
+                                <TextBlock x:Name="QrStatus" Style="{StaticResource StepNote}" TextAlignment="Center"/>
+                                <StackPanel Margin="0,14.4,0,0">
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="1"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupQrStep1"/>
+                                    </Grid>
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="2"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupQrStep2"/>
+                                    </Grid>
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="3"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupQrStep3"/>
+                                    </Grid>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="1">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 5: the number written on the page, then the pairing code with
+                         what to do on the phone (Sup for MeeGo). -->
+                    <Grid Tag="SupSetupPhoneHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollBarVisibility="Hidden">
+                            <StackPanel>
+                                <StackPanel x:Name="NumberEntry">
+                                    <TextBlock x:Name="PhoneHead" Style="{StaticResource StepHead}"/>
+                                    <!-- The grey example under the field (Themes/Sup.xaml says why). -->
+                                    <Grid Margin="19.2,0,19.2,0">
+                                        <TextBox x:Name="PhoneGhost" Style="{StaticResource SupPhoneUnderlayStyle}"/>
+                                        <TextBox x:Name="PhoneBox" Style="{StaticResource SupPhoneTextBoxStyle}"
+                                                 InputScope="TelephoneNumber" TextChanged="OnPhoneChanged"/>
+                                    </Grid>
+                                    <TextBlock Style="{StaticResource StepNote}" c:Loc.Key="SupSetupPhoneNote"/>
+                                    <c:FlowButton x:Name="GetCodeButton" Margin="0,14.4,0,0" IsEnabled="False"
+                                                  c:Loc.Key="SupSetupGetCode" Click="OnGetCode">
+                                        <c:FlowButton.Icon><SymbolIcon Symbol="Forward"/></c:FlowButton.Icon>
+                                    </c:FlowButton>
+                                </StackPanel>
+                                <StackPanel x:Name="CodePanel" Visibility="Collapsed">
+                                    <TextBlock x:Name="CodeHead" Style="{StaticResource StepHead}"/>
+                                    <!-- XXXX-XXXX, a character at a time (SetupPage::ShowCode). -->
+                                    <StackPanel x:Name="CodeChars" Orientation="Horizontal" HorizontalAlignment="Center"
+                                                Height="80" Margin="0,4,0,12"/>
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="1"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep1"/>
+                                    </Grid>
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="2"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep2"/>
+                                    </Grid>
+                                    <Grid Style="{StaticResource SupStepRowStyle}">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource SupStepNumberStyle}" Text="3"/>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource SupStepTextStyle}" c:Loc.Key="SupSetupCodeStep3"/>
+                                    </Grid>
+                                </StackPanel>
+                                <TextBlock x:Name="PhoneStatus" Style="{StaticResource StepNote}" Margin="19.2,14.4,19.2,0"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <StackPanel Grid.Row="1">
+                            <c:FlowButton c:Loc.Key="SupSetupBack" IconSide="Left" Click="OnBack">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Back"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- 6: no network - only the network check leads here. -->
+                    <Grid Tag="SupSetupOfflineHeader" Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource SupStepHintTextStyle}" c:Loc.Key="SupSetupOfflineText"/>
+                        <StackPanel Grid.Row="2">
+                            <c:FlowButton c:Loc.Key="SupSetupRetry" Click="OnRetry">
+                                <c:FlowButton.Icon><SymbolIcon Symbol="Refresh" Style="{StaticResource SupRefreshGlyphStyle}"/></c:FlowButton.Icon>
+                            </c:FlowButton>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </PivotItem>
+        </Pivot>
+        <!-- "SUP" in the main page's connection line, placed as MetroMainView's Title:
+             not the pivot's own title, whose row set its own spacing (SUP stood 8 lower
+             than "connecting..." on the phone). The pivot is moved down by its height
+             (OnTitleSized), so the headers stand where the main page's do while it
+             connects. White, not the line's grey (the author's word, 2026-12-09). -->
+        <c:MainPageTitlePanel x:Name="Title" Margin="19,32.4,0,0" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              IsHitTestVisible="False" SizeChanged="OnTitleSized" Foreground="White">
+            <c:MainPageTitlePanel.RenderTransform>
+                <TranslateTransform/>
+            </c:MainPageTitlePanel.RenderTransform>
+        </c:MainPageTitlePanel>
+
+        <!-- The network check: Sup's dots in the middle of the work area; the
+             background opens from them and, signed in, closes back onto them. -->
+        <ProgressRing x:Name="Spinner" Width="64" Height="64" Margin="0,90,0,0" Foreground="#FF0D8271"
+                      IsActive="False" Opacity="0" IsHitTestVisible="False"/>
+    </Grid>
+</Page>

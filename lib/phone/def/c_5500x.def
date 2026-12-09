@@ -1,0 +1,3 @@
+LIBRARY c_5500x.dll
+EXPORTS
+    NlsDllCodePageTranslation

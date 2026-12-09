@@ -1,0 +1,4 @@
+LIBRARY MobileUIRes.dll
+EXPORTS
+    ApiSetSystemUiLoadedCallback
+    UIXGetSchemaFactory

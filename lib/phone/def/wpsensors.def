@@ -1,0 +1,17 @@
+LIBRARY wpsensors.dll
+EXPORTS
+    DllMain
+    SensorClose
+    SensorDeviceIoControl
+    SensorEnableIdleOperation
+    SensorGetCapabilities
+    SensorGetData
+    SensorGetDeviceId
+    SensorGetRangeResolution
+    SensorNotificationConfigure
+    SensorNotificationStart
+    SensorNotificationStop
+    SensorOpen
+    SensorSetRangeResolution
+    SensorStart
+    SensorStop

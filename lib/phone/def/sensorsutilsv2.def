@@ -1,0 +1,19 @@
+LIBRARY SensorsUtilsV2.dll
+EXPORTS
+    CollectionsListCopyAndMarshall
+    CollectionsListGetMarshalledSize
+    CollectionsListUpdateMarshalledPointer
+    GetPerformanceTime
+    InitPropVariantFromFloat
+    IsCollectionListSame
+    IsKeyPresentInCollectionList
+    IsKeyPresentInPropertyList
+    PropKeyFindKeyGetBool
+    PropKeyFindKeyGetFileTime
+    PropKeyFindKeyGetFloat
+    PropKeyFindKeyGetGuid
+    PropKeyFindKeyGetPropVariant
+    PropKeyFindKeyGetUlong
+    PropKeyFindKeySetPropVariant
+    PropVariantGetInformation
+    PropertiesListCopy

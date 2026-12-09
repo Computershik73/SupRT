@@ -1,0 +1,87 @@
+<UserControl
+    x:Class="Sup.Views.PeopleList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    xmlns:v="using:Sup.Views">
+
+    <!-- The people tab (modern Metro §6.1: 2.16's favorites and all in one).
+         First WhatsApp's people from sup.db in letter groups (2.16's
+         FavoriteList rows, UserItemControl 0,0,24,24 -> 0,0,19.2,19.2), then
+         one group of the address book's people without WhatsApp - its tile a
+         telephone, its title beside it (contactspage.xaml 2.16's AllPivotItem
+         rows: the picture 62 -> 49.6 on PhoneChromeBrush, the name 16 -> 12.8
+         from it, SemiLight ExtraLight PhoneFontSizeLarge, 12 -> 9.6 apart).
+         The letter's accent tile 62 -> 49.6 (SemiLight 48 -> 38.4, white,
+         6,0,0,6 -> 4.8,0,0,4.8; 12 -> 9.6 under). Both 49.6 are 54.4 here,
+         the people's pictures' size: in one list with them the letters and
+         the book's rows stood narrower than the column (2.16 had them on
+         different tabs). The people's rows 9.6 apart too, as the letter is
+         from its first row (2.16's 19.2 made two gaps in one list). The letter's
+         baseline 8.8 over the tile's bottom - the room of a "p" or "у" tail;
+         by its line box it hung 14 up, in the tile's middle. The progress bar until
+         sup.db's people come; under the list their count (NumOfFavsPlural)
+         and, when the book could not be read, why (ErrorReadingContacts).
+         The book's rows are filled in ContainerContentChanging: the name in
+         phase 0, the picture in phase 1. -->
+    <UserControl.Resources>
+        <CollectionViewSource x:Key="Groups" IsSourceGrouped="True" ItemsPath="Items"/>
+        <DataTemplate x:Key="PersonTemplate">
+            <c:UserItemControl Item="{Binding}" Margin="0,0,19.2,9.6"
+                               CommonNavigationTransitionInfo.IsStaggerElement="True"/>
+        </DataTemplate>
+        <DataTemplate x:Key="BookTemplate">
+            <Grid Margin="0,0,19.2,9.6" Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="54.4" Height="54.4" Background="{StaticResource WaChromeBrush}">
+                    <Image Source="ms-appx:///Assets/Wa/default-contact-icon.png" Stretch="UniformToFill"/>
+                    <Image Stretch="UniformToFill"/>
+                </Grid>
+                <TextBlock Grid.Column="1" Margin="14.4,0,0,0" VerticalAlignment="Center"
+                           Pivot.SlideInAnimationGroup="GroupOne"
+                           FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL" FontWeight="ExtraLight"
+                           FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </Grid>
+        </DataTemplate>
+        <v:PeopleTemplateSelector x:Key="RowTemplates" Person="{StaticResource PersonTemplate}"
+                                  Book="{StaticResource BookTemplate}"/>
+    </UserControl.Resources>
+
+    <Grid>
+        <ProgressBar x:Name="Loading" IsIndeterminate="True" VerticalAlignment="Center" Margin="0,0,19.2,0"/>
+
+        <SemanticZoom x:Name="Zoom" Visibility="Collapsed" Margin="0,9.6,0,0">
+            <SemanticZoom.ZoomedInView>
+                <ListView x:Name="People" SelectionMode="None" ItemsSource="{Binding Source={StaticResource Groups}}"
+                          ItemTemplateSelector="{StaticResource RowTemplates}">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Margin" Value="0"/>
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.GroupStyle>
+                        <GroupStyle HidesIfEmpty="True" HeaderTemplate="{StaticResource WaLetterHeaderTemplate}"/>
+                    </ListView.GroupStyle>
+                    <ListView.Footer>
+                        <StackPanel Margin="0,0,19.2,19.2">
+                            <TextBlock x:Name="Count" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP SL"
+                                       FontSize="{ThemeResource TextStyleExtraLargeFontSize}"
+                                       Foreground="{StaticResource WaSubtleBrush}"/>
+                            <TextBlock x:Name="Error" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,9.6,0,0"
+                                       Style="{StaticResource WaTextNormalStyle}" Foreground="{StaticResource WaSubtleBrush}"/>
+                        </StackPanel>
+                    </ListView.Footer>
+                </ListView>
+            </SemanticZoom.ZoomedInView>
+            <SemanticZoom.ZoomedOutView>
+                <GridView x:Name="Letters" Style="{StaticResource WaJumpGridStyle}"/>
+            </SemanticZoom.ZoomedOutView>
+        </SemanticZoom>
+    </Grid>
+</UserControl>

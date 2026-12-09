@@ -1,0 +1,14 @@
+LIBRARY dmoleaututils.dll
+EXPORTS
+    Base64StrToSafeArray
+    ByteArrayToSafeArray
+    MultiStringToSafeArray
+    ReadBSTRFromStream
+    ReadStringFromStream
+    ReadVariantFromStream
+    SafeArrayToBase64Str
+    SafeArrayToByteArray
+    SafeArrayToMultiString
+    WriteBSTRToStream
+    WriteStringToStream
+    WriteVariantToStream

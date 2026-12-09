@@ -1,0 +1,4 @@
+LIBRARY PACKAGESTATEROAMING.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

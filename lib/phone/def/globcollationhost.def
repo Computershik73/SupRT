@@ -1,0 +1,5 @@
+LIBRARY globcollationhost.dll
+EXPORTS
+    WGCGetCharacterGroupDisplayName
+    WGCGetDefaultGroupingLetters
+    WGCGetGroupingLetter

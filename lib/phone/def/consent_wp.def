@@ -1,0 +1,4 @@
+LIBRARY consent_wp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

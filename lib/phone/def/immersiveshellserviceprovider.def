@@ -1,0 +1,4 @@
+LIBRARY ImmersiveShellServiceProvider.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

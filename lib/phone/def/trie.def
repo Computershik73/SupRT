@@ -1,0 +1,4 @@
+LIBRARY trie.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,15 @@
+LIBRARY DWMAPI.DLL
+EXPORTS
+    DwmEnableMMCSS
+    DwmGetCompositionTimingInfo
+    DwmIsCompositionEnabled
+    DwmRenderGesture
+    DwmSetWindowAttribute
+    DwmShowContact
+    DwmTetherContact
+    DwmpAllocateSecurityDescriptor
+    DwmpDxGetWindowSharedSurface
+    DwmpDxUpdateWindowSharedSurface
+    DwmpDxgiIsThreadDesktopComposited
+    DwmpFreeSecurityDescriptor
+    DwmpRenderFlick

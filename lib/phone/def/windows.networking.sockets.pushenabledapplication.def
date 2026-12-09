@@ -1,0 +1,8 @@
+LIBRARY WINDOWS.NETWORKING.SOCKETS.PUSHENABLEDAPPLICATION.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

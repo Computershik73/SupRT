@@ -1,0 +1,3 @@
+LIBRARY NativeMap.dll
+EXPORTS
+    HeadlessMapLoaderAdapter_CreateInstance

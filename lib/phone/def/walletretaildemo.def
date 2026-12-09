@@ -1,0 +1,4 @@
+LIBRARY WalletRetailDemo.dll
+EXPORTS
+    Init
+    Shutdown

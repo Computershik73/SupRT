@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.APPLICATIONMODEL.BACKGROUND.BLUETOOTHBROKER.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

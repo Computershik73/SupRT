@@ -1,0 +1,8 @@
+LIBRARY Office365Discovery.dll
+EXPORTS
+    MsoCancelOfficeDiscovery
+    MsoGetOfficeDiscoveryResult
+    MsoOfficeDiscoveryInitialize
+    MsoOfficeDiscoveryStage1
+    MsoOfficeDiscoveryStage2
+    MsoOfficeDiscoveryUninitialize

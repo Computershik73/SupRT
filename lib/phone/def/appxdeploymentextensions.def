@@ -1,0 +1,5 @@
+LIBRARY APPXDEPLOYMENTEXTENSIONS.DLL
+EXPORTS
+    LoadCategoryNameTable
+    LoadExtensionRegistrationTable
+    ShellRefresh

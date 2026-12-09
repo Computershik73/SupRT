@@ -1,0 +1,4 @@
+LIBRARY StorageCsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

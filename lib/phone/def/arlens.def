@@ -1,0 +1,4 @@
+LIBRARY ARLens.dll
+EXPORTS
+    ARLens_GetEnabled
+    ARLens_Launch

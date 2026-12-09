@@ -1,0 +1,8 @@
+LIBRARY WWAAPI.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetProxyDllInfo

@@ -1,0 +1,6 @@
+LIBRARY GnssAdapter.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

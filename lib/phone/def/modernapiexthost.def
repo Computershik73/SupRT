@@ -1,0 +1,20 @@
+LIBRARY ModernApiExtHost.dll
+EXPORTS
+    DriveIsMounted
+    GetCurrentPackageId
+    GetCurrentPackageInfo
+    IsCurrentNetworkNotTracked
+    IsCurrentNetworkOffTrack
+    IsCurrentNetworkOverLimit
+    IsImmersiveProcess
+    ItemIsUnderPhoneRestrictedFolder
+    PackageFullNameFromProductInfo
+    ParseAppUserModelId
+    ProductInfoFromPackageFullName
+    PsmBlockAppStateChangeCompletion
+    PsmQueryCurrentAppState
+    PsmRegisterAppStateChangeNotification
+    PsmShutdownApplication
+    PsmUnblockAppStateChangeCompletion
+    PsmUnregisterAppStateChangeNotification
+    PsmWaitForAppResume

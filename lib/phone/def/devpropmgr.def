@@ -1,0 +1,4 @@
+LIBRARY DEVPROPMGR.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

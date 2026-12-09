@@ -1,0 +1,4 @@
+LIBRARY mtfspellcheckds.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

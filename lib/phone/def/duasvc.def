@@ -1,0 +1,6 @@
+LIBRARY DuaSvc.dll
+EXPORTS
+    DllRegisterServer
+    DllUnregisterServer
+    ServiceMain
+    SvchostPushServiceGlobals

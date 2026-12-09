@@ -1,0 +1,4 @@
+LIBRARY NTUSERSYNCHEXTHOST.DLL
+EXPORTS
+    MsgWaitForMultipleObjects
+    MsgWaitForMultipleObjectsEx

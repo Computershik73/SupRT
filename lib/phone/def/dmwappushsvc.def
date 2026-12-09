@@ -1,0 +1,8 @@
+LIBRARY dmwappushsvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals
+    WBXMLToTextXML
+    WBXMLToTextXMLGeneric
+    WSPFreeBuffer
+    WSPGetMIMEType

@@ -1,0 +1,9 @@
+LIBRARY TTLSAUTH.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    EapPeerFreeErrorMemory
+    EapPeerFreeMemory
+    EapPeerGetInfo

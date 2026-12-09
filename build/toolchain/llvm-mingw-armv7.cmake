@@ -1,0 +1,27 @@
+# The phone (WP8.1 on ARM) through llvm-mingw's msvcrt release. The device has msvcrt.dll and
+# no UCRT - hence msvcrt, not ucrt; there is no KERNEL32.dll either, which
+# phone.cmake handles at link time. Every image built with this file goes
+# through phone_link().
+set(CMAKE_SYSTEM_NAME Windows)
+set(CMAKE_SYSTEM_VERSION 6.3)
+set(CMAKE_SYSTEM_PROCESSOR armv7)
+if(NOT DEFINED ENV{LLVM_MINGW})
+  set(ENV{LLVM_MINGW} C:/tools/llvm-mingw-20261006-msvcrt-x86_64)
+endif()
+file(TO_CMAKE_PATH "$ENV{LLVM_MINGW}" SUP_LLVM_MINGW)   # cmd hands it over with backslashes
+set(CMAKE_C_COMPILER   ${SUP_LLVM_MINGW}/bin/armv7-w64-mingw32-clang.exe)
+set(CMAKE_CXX_COMPILER ${SUP_LLVM_MINGW}/bin/armv7-w64-mingw32-clang++.exe)
+set(CMAKE_RC_COMPILER  ${SUP_LLVM_MINGW}/bin/armv7-w64-mingw32-windres.exe)
+set(CMAKE_AR           ${SUP_LLVM_MINGW}/bin/llvm-ar.exe)
+set(CMAKE_RANLIB       ${SUP_LLVM_MINGW}/bin/llvm-ranlib.exe)
+set(CMAKE_STRIP        ${SUP_LLVM_MINGW}/bin/llvm-strip.exe)
+set(CMAKE_C_FLAGS_INIT   "-D_WIN32_WINNT=0x0603 -DWINVER=0x0603")
+set(CMAKE_CXX_FLAGS_INIT "-D_WIN32_WINNT=0x0603 -DWINVER=0x0603")
+# -static: libc++, libunwind and winpthreads go into the image.
+set(CMAKE_EXE_LINKER_FLAGS_INIT    "-static -Wl,--subsystem,console:6.3")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-static -Wl,--subsystem,windows:6.3")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(SUP_TARGET_PHONE ON CACHE BOOL "Building for the phone" FORCE)
+set(SUP_PHONE_ARCH arm CACHE STRING "arm or x86: which lib/phone* to link" FORCE)

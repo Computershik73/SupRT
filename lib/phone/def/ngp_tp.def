@@ -1,0 +1,23 @@
+LIBRARY ngp_tp.dll
+EXPORTS
+    tpp_advance_navigation_step
+    tpp_get_api_version
+    tpp_initialize_tpn_free
+    tpp_process_6dof_quaternions
+    tpp_process_9dof_quaternions
+    tpp_process_barometer
+    tpp_process_call_information
+    tpp_process_floor_information
+    tpp_process_gnss_pvt
+    tpp_process_gyroscope_delta_biases
+    tpp_process_magnetometer
+    tpp_process_operator_2d_position
+    tpp_process_platform_heading
+    tpp_process_speed
+    tpp_process_wifi
+    tpp_set_magnetometer_calibration
+    tpp_set_misalignment
+    tpp_set_mode_of_transit
+    tpp_set_use_case
+    tpp_set_zupt_mode
+    tpp_stop_navigation

@@ -1,0 +1,8 @@
+LIBRARY MSCORDBI.DLL
+EXPORTS
+    CoreCLRCreateCordbObject
+    CreateCordbObject
+    DllGetClassObjectInternal
+    OpenVirtualProcess
+    OpenVirtualProcess2
+    OpenVirtualProcessImpl

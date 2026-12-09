@@ -1,0 +1,4 @@
+LIBRARY CommsCSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

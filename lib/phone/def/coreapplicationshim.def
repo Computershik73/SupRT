@@ -1,0 +1,5 @@
+LIBRARY CoreApplicationShim.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

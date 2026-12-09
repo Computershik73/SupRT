@@ -1,0 +1,353 @@
+<Page
+    x:Class="Sup.Pages.CallScreenPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    RequestedTheme="Dark">
+
+    <!-- The call screen on the wizard's living background (M5 spec,
+         docs/superpowers/specs/2026-11-17-m5-call-screen-design.md; the
+         artifact's numbers x1.6). Not 2.16's photo over the top and buttons
+         under it: Perlin noise over the whole page, its palette by the call
+         (emerald while it is made or rings, the peer's picture's while it
+         runs, red for a call declined or broken - Data/callview's tint,
+         Data/callpalette), the name with the peer's picture as a square to its
+         right, centred on it, under the name the number and what the call does
+         ("dialing...", then its time; at the top in spaced small capitals they
+         were too high and too small - the user, 2026-11-18), and modern Metro
+         tiles at the
+         bottom: speaker / microphone / video, the one on filled white, "end"
+         across under them; incoming: answer / decline / reply with a message;
+         the peer asking for video: turn on / not now.
+
+         Video (not 2.18's see-through bars): while the peer's picture comes it
+         covers the noise and the square (the noise stops drawing under it,
+         NoiseBackground::SetCovered), the name shrinks to one line over a
+         scrim, and the controls hide after 3 s without a tap. The whole video
+         call has one row of four icon-only tiles (the words did not fit a
+         quarter of the width): camera / microphone / video / end - so the
+         controls do not jump as the peer turns the camera on and off. Our own
+         camera is a window the user drags anywhere; let go, it is pulled to the
+         nearest side, into a corner near two (Data/selfwindow), going on at
+         the throw's speed and stopping without a bounce; it never covers the
+         tiles nor the head (the name, the square, the time; the video's line)
+         while they show.
+
+         The page's own top: the status bar lies over the noise (App's
+         BarRoom::Watch ownTop); CallScreenPage sets the content's top margin.
+         The ring and the end tone are MediaElements in the tree, where WinRT
+         plays them. -->
+    <Page.Resources>
+        <!-- A modern Metro tile: flat - a see-through face and a soft shadow
+             only around it (tile.png, tools/make-shadows.py ring(): the
+             artifact's 0 2 4 x1.6). The layers' shadow, full under the tile,
+             showed through the face as a false bevel (the user's phone,
+             2026-11-18). The content padded 6.4; it tilts when pressed. -->
+        <Style x:Key="CallTileStyle" TargetType="Button">
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="Padding" Value="6.4"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Background" Value="#24FFFFFF"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="Root" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <PointerUpThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <PointerDownThemeAnimation Storyboard.TargetName="Root"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Face" Storyboard.TargetProperty="Opacity" To="0.5" Duration="0"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                                   Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
+                            <Border x:Name="Face" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter Foreground="{TemplateBinding Foreground}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- The video call's tile: 60.8 high, its icon (28.8) in the middle, no word. -->
+        <Style x:Key="CallMiniTileStyle" TargetType="Button" BasedOn="{StaticResource CallTileStyle}">
+            <Setter Property="Height" Value="60.8"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="TileWord" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="17.6"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="TileBigWord" TargetType="TextBlock" BasedOn="{StaticResource TileWord}">
+            <Setter Property="FontSize" Value="20.8"/>
+        </Style>
+    </Page.Resources>
+
+    <Grid x:Name="Root">
+        <!-- Over the live page the call came over (a layer, Controls/Overlay),
+             which recedes under it (Overlay::Pages): dims it, light again as the
+             call goes. -->
+        <Rectangle x:Name="Dim" Fill="Black" Opacity="0" IsHitTestVisible="False"/>
+
+        <Grid x:Name="Call">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="CallMove"/>
+            </Grid.RenderTransform>
+            <c:NoiseBackground x:Name="Noise"/>
+            <!-- The peer's video, sized and turned from code (a Grid cell clipped it before the turn). -->
+            <Canvas x:Name="RemoteHost" IsHitTestVisible="False">
+                <MediaElement x:Name="RemoteVideo" Visibility="Collapsed" IsHitTestVisible="False"
+                              AutoPlay="True" RealTimePlayback="True" Stretch="UniformToFill" AudioCategory="Other"
+                              RenderTransformOrigin="0.5,0.5">
+                    <MediaElement.RenderTransform>
+                        <RotateTransform x:Name="RemoteRotate"/>
+                    </MediaElement.RenderTransform>
+                </MediaElement>
+            </Canvas>
+            <Grid x:Name="TapLayer" Background="Transparent" Tapped="OnStageTapped" Visibility="Collapsed"/>
+            <Rectangle x:Name="ScrimTop" Height="192" VerticalAlignment="Top" IsHitTestVisible="False" Visibility="Collapsed">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                        <GradientStop Color="#8C000000" Offset="0"/>
+                        <GradientStop Color="#00000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Rectangle x:Name="ScrimBottom" Height="304" VerticalAlignment="Bottom" IsHitTestVisible="False" Visibility="Collapsed">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                        <GradientStop Color="#00000000" Offset="0"/>
+                        <GradientStop Color="#99000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+
+            <Grid x:Name="Content" Margin="19.2,0,19.2,19.2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <!-- The name and the number centred on the square, always (the
+                     user, 2026-11-18); what the call does on a line of its own
+                     under both, so its text never moves them. -->
+                <Grid x:Name="HeadPanel" Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="NameBlock" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="57.6"
+                                   TextWrapping="Wrap" MaxHeight="192" TextTrimming="WordEllipsis" LineHeight="60"
+                                   LineStackingStrategy="BlockLineHeight"/>
+                        <TextBlock x:Name="NumberBlock" FontSize="17.6" Foreground="#9EFFFFFF" Margin="0,4.8,0,0"/>
+                    </StackPanel>
+                    <!-- What the call does: "dialing...", then its time. -->
+                    <TextBlock x:Name="StateBlock" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,0"
+                               FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32" TextWrapping="Wrap"/>
+                    <Grid Grid.Column="1" Width="92.8" Height="92.8" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                               Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
+                        <Image x:Name="AvatarImage" Stretch="UniformToFill" Source="ms-appx:///Assets/Wa/default-contact-icon.png"/>
+                    </Grid>
+                </Grid>
+                <StackPanel x:Name="VideoHead" Margin="0,16,0,0" Visibility="Collapsed">
+                    <TextBlock x:Name="VideoName" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="38.4"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="VideoState" FontFamily="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L" FontSize="32"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <TextBlock x:Name="CameraOffNote" Grid.Row="2" FontSize="19.2" Margin="0,0,0,6.4" Visibility="Collapsed"
+                           TextWrapping="Wrap"/>
+                <Grid x:Name="Controls" Grid.Row="3">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="ControlsMove"/>
+                    </Grid.RenderTransform>
+
+                    <!-- Voice: three tiles of width / 1.76 (height set from code), end under them. -->
+                    <Grid x:Name="VoiceTiles">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="VoiceTileRow" Height="70"/>
+                            <RowDefinition Height="6.4"/>
+                            <RowDefinition Height="64"/>
+                        </Grid.RowDefinitions>
+                        <Button x:Name="SpeakerTile" Style="{StaticResource CallTileStyle}" Click="OnSpeaker">
+                            <Grid>
+                                <Viewbox Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Volume"/>
+                                </Viewbox>
+                                <TextBlock x:Name="SpeakerText" Style="{StaticResource TileWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="MuteTile" Grid.Column="2" Style="{StaticResource CallTileStyle}" Click="OnMute">
+                            <Grid>
+                                <Viewbox Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Microphone"/>
+                                </Viewbox>
+                                <TextBlock x:Name="MuteText" Style="{StaticResource TileWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="VideoTile" Grid.Column="4" Style="{StaticResource CallTileStyle}" Click="OnVideo">
+                            <Grid>
+                                <Viewbox Width="24" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Video"/>
+                                </Viewbox>
+                                <TextBlock x:Name="VideoText" Style="{StaticResource TileWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="EndTile" Grid.Row="2" Grid.ColumnSpan="5" Style="{StaticResource CallTileStyle}"
+                                Background="#E51400" Click="OnEndCall">
+                            <Grid>
+                                <Viewbox Width="25.6" Height="25.6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Phone"/>
+                                </Viewbox>
+                                <TextBlock x:Name="EndText" Style="{StaticResource TileBigWord}"/>
+                            </Grid>
+                        </Button>
+                    </Grid>
+
+                    <!-- Video: four tiles in a row, icons only. -->
+                    <Grid x:Name="VideoTiles" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="CameraMini" Style="{StaticResource CallMiniTileStyle}" Click="OnSwitchCamera">
+                            <Viewbox Width="28.8" Height="28.8"><SymbolIcon Symbol="RotateCamera"/></Viewbox>
+                        </Button>
+                        <Button x:Name="MuteMini" Grid.Column="2" Style="{StaticResource CallMiniTileStyle}" Click="OnMute">
+                            <Viewbox Width="28.8" Height="28.8"><SymbolIcon Symbol="Microphone"/></Viewbox>
+                        </Button>
+                        <Button x:Name="VideoMini" Grid.Column="4" Style="{StaticResource CallMiniTileStyle}" Click="OnVideo">
+                            <Viewbox Width="28.8" Height="28.8"><SymbolIcon Symbol="Video"/></Viewbox>
+                        </Button>
+                        <Button x:Name="EndMini" Grid.Column="6" Style="{StaticResource CallMiniTileStyle}" Background="#E51400" Click="OnEndCall">
+                            <Viewbox Width="28.8" Height="28.8"><SymbolIcon Symbol="Phone"/></Viewbox>
+                        </Button>
+                    </Grid>
+
+                    <!-- Incoming: answer and decline side by side, reply with a message across. -->
+                    <Grid x:Name="IncomingTiles" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="64"/>
+                            <RowDefinition Height="6.4"/>
+                            <RowDefinition Height="64"/>
+                        </Grid.RowDefinitions>
+                        <Button x:Name="AnswerTile" Style="{StaticResource CallTileStyle}" Background="#1A8F3A" Click="OnAnswer">
+                            <Grid>
+                                <Viewbox Width="25.6" Height="25.6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Phone"/>
+                                </Viewbox>
+                                <TextBlock x:Name="AnswerText" Style="{StaticResource TileBigWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="IgnoreTile" Grid.Column="2" Style="{StaticResource CallTileStyle}" Background="#E51400" Click="OnIgnore">
+                            <Grid>
+                                <Viewbox Width="25.6" Height="25.6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Phone"/>
+                                </Viewbox>
+                                <TextBlock x:Name="IgnoreText" Style="{StaticResource TileBigWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="TextReplyTile" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource CallTileStyle}" Click="OnTextReply">
+                            <Grid>
+                                <Viewbox Width="25.6" Height="25.6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Message"/>
+                                </Viewbox>
+                                <TextBlock x:Name="TextReplyText" Style="{StaticResource TileBigWord}"/>
+                            </Grid>
+                        </Button>
+                    </Grid>
+
+                    <!-- The peer asks to make it video: turn on (green), not now. -->
+                    <Grid x:Name="UpgradeTiles" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="6.4"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="UpgradeConfirmTile" Height="64" Style="{StaticResource CallTileStyle}" Background="#1A8F3A" Click="OnUpgradeConfirm">
+                            <Grid>
+                                <Viewbox Width="25.6" Height="25.6" HorizontalAlignment="Left" VerticalAlignment="Top">
+                                    <SymbolIcon Symbol="Video"/>
+                                </Viewbox>
+                                <TextBlock x:Name="UpgradeConfirmText" Style="{StaticResource TileBigWord}"/>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="UpgradeDenyTile" Grid.Column="2" Height="64" Style="{StaticResource CallTileStyle}" Click="OnUpgradeDeny">
+                            <TextBlock x:Name="UpgradeDenyText" Style="{StaticResource TileBigWord}"/>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- Our own camera: dragged anywhere, pulled to a side when let go. -->
+            <Grid x:Name="SelfHost" Width="89.6" Height="150.4" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  Visibility="Collapsed" ManipulationMode="TranslateX,TranslateY" Background="Black">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="SelfMove"/>
+                </Grid.RenderTransform>
+                <Image Source="ms-appx:///Assets/Shadow/tile.png" Stretch="Fill" NineGrid="20"
+                       Margin="-10,-6.667,-10,-13.333" IsHitTestVisible="False"/>
+                <CaptureElement x:Name="Preview" Stretch="UniformToFill" IsHitTestVisible="False"/>
+            </Grid>
+        </Grid>
+
+        <MediaElement x:Name="Ringer" Source="ms-appx:///Assets/Wa/incoming.wav" AutoPlay="False" IsLooping="True"
+                      AudioCategory="Alerts" Width="0" Height="0"/>
+        <MediaElement x:Name="EndTone" Source="ms-appx:///Assets/Wa/end_call.wav" AutoPlay="False"
+                      AudioCategory="Alerts" Width="0" Height="0"/>
+    </Grid>
+</Page>

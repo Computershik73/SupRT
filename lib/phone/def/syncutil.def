@@ -1,0 +1,18 @@
+LIBRARY SyncUtil.dll
+EXPORTS
+    ApplyFolderSettingsFromBackupFile
+    ApplyStoreSettingsFromBackupFile
+    DllCanUnloadNow
+    DllGetClassObject
+    FindErrorCode
+    GetAccountUsernameFromToken
+    GetBackupFileStream
+    GetDelayedDBSettingsFilePath
+    GetMapiStoreFromPoomStore
+    GetOAuthHelperForAccount
+    GetOAuthHelperForProvider
+    GetSHA1HashOfString
+    GetStoreBackup
+    OAuthHelper_CreateInstance
+    RestoreStoreInfo
+    RestoreStoreInfoFromBackupFile

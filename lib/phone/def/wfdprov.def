@@ -1,0 +1,6 @@
+LIBRARY WFDPROV.DLL
+EXPORTS
+    WFDProvConfigureAndProvisionDevice
+    WFDProvDeinitialize
+    WFDProvGetInfo
+    WFDProvInitialize

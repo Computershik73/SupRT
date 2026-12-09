@@ -1,0 +1,3 @@
+LIBRARY syncmlhook.dll
+EXPORTS
+    EnterpriseResourceManager_SyncMLCmdHook

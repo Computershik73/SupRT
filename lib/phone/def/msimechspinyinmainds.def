@@ -1,0 +1,4 @@
+LIBRARY msimeChsPinyinMainDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

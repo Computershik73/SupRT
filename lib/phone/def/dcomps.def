@@ -1,0 +1,8 @@
+LIBRARY dcomps.dll
+EXPORTS
+    CreateCompositionProvider
+    CreateManipulationProvider
+    DCompLayer_Create
+    DllCanUnloadNow
+    DllGetClassObject
+    RegisterManipulationTarget

@@ -1,0 +1,13 @@
+LIBRARY JpMapControl.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    JpMapControlSettings_Create
+    JpMapControl_CaptureSnapshot
+    JpMapControl_Create
+    JpMapControl_Invalidate
+    JpMapFactory_Create
+    JpMapOverlayModel_Create
+    MapSettings_GetMosConnectivityStatus
+    MapSettings_SetMosConnectivityStatus

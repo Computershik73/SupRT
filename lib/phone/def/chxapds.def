@@ -1,0 +1,4 @@
+LIBRARY ChxAPDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,4 @@
+LIBRARY GWPCEnrollSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

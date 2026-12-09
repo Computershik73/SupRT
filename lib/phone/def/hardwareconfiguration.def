@@ -1,0 +1,6 @@
+LIBRARY HardwareConfiguration.dll
+EXPORTS
+    GetHardwareConfiguration
+    GetWorkingRam
+    IsHardwareOnDevice
+    IsResolutionSupported

@@ -1,0 +1,5 @@
+LIBRARY MessagingImServiceClient.dll
+EXPORTS
+    CreateMessengerServiceClient
+    DllCanUnloadNow
+    DllGetClassObject

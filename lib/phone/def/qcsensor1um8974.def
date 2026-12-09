@@ -1,0 +1,12 @@
+LIBRARY qcSensor1UM8974.dll
+EXPORTS
+    DllMain
+    GetQMIServiceObject
+    sensor1_alloc_msg_buf
+    sensor1_close
+    sensor1_deinit
+    sensor1_free_msg_buf
+    sensor1_init
+    sensor1_open
+    sensor1_writable
+    sensor1_write

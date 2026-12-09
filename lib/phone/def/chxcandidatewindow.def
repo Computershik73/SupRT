@@ -1,0 +1,4 @@
+LIBRARY ChxCandidateWindow.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

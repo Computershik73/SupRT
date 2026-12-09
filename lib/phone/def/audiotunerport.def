@@ -1,0 +1,26 @@
+LIBRARY AudioTunerPort.dll
+EXPORTS
+    AudioTunerClose
+    AudioTunerFmRxCancelSeek
+    AudioTunerFmRxGetRegion
+    AudioTunerFmRxGetRegionRange
+    AudioTunerFmRxRdsGetData
+    AudioTunerFmRxRdsIsRtPlusDataAvailable
+    AudioTunerFmRxRdsIsStarted
+    AudioTunerFmRxRdsStart
+    AudioTunerFmRxRdsStop
+    AudioTunerFmRxSeek
+    AudioTunerFmRxSetRegion
+    AudioTunerFmRxTune
+    AudioTunerFmRxTunedFrequency
+    AudioTunerGetPowerState
+    AudioTunerGetProperty
+    AudioTunerGetVolume
+    AudioTunerOpen
+    AudioTunerSetPowerState
+    AudioTunerSetProperty
+    AudioTunerSetVolume
+    TunerDrvClose
+    TunerDrvDeinit
+    TunerDrvInit
+    TunerDrvOpen

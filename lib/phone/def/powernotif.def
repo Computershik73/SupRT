@@ -1,0 +1,4 @@
+LIBRARY powernotif.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

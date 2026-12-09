@@ -1,0 +1,8 @@
+LIBRARY DeviceSearch.dll
+EXPORTS
+    CreateQuery
+    DllCanUnloadNow
+    DllGetClassObject
+    ShutdownDeviceSearch
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

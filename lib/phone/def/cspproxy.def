@@ -1,0 +1,4 @@
+LIBRARY CspProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

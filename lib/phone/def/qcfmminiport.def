@@ -1,0 +1,3 @@
+LIBRARY qcfmminiport.dll
+EXPORTS
+    CreateAdapterDriver

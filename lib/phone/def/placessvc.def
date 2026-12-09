@@ -1,0 +1,4 @@
+LIBRARY PlacesSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

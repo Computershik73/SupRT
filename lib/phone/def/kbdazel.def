@@ -1,0 +1,3 @@
+LIBRARY KBDAZEL.DLL
+EXPORTS
+    KbdLayerDescriptor

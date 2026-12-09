@@ -1,0 +1,4 @@
+LIBRARY DpuSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

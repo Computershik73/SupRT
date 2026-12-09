@@ -1,0 +1,4 @@
+LIBRARY InputService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

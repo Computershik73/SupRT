@@ -1,0 +1,4 @@
+LIBRARY bmrwrpinst.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

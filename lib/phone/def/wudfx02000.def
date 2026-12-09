@@ -1,0 +1,4 @@
+LIBRARY WUDFX02000.DLL
+EXPORTS
+    FxFrameworkEntryUm
+    Microsoft_WDF_UMDF_Version

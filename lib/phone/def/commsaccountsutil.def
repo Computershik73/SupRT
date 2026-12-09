@@ -1,0 +1,5 @@
+LIBRARY CommsAccountsUtil.dll
+EXPORTS
+    ApplyBrandingToString
+    ApplyEmailBrandingToString
+    MSA_CredUIPromptForCredentials

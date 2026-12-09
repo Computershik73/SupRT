@@ -1,0 +1,5 @@
+LIBRARY CspCellularSettings.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

@@ -1,0 +1,9 @@
+LIBRARY mvhandlers.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    MvCellGetCanIndex
+    MvCellGetIccIdFromSlot
+    MvCellGetImsiFromCan
+    MvCellGetSlotCount
+    MvDpuPostProcessCallback

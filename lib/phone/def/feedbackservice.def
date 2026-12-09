@@ -1,0 +1,3 @@
+LIBRARY FeedbackService.dll
+EXPORTS
+    GET_SVC

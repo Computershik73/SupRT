@@ -1,0 +1,7 @@
+LIBRARY PhotosShared.dll
+EXPORTS
+    DllGetClassObject
+    GetPhotosAutoUploadEnabled
+    InitializePhotosSharedModule
+    SetPhotosAutoUploadEnabled
+    ShutdownPhotosSharedModule

@@ -1,0 +1,4 @@
+LIBRARY AppInstallCSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

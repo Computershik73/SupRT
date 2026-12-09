@@ -1,0 +1,4 @@
+LIBRARY VideoSink.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

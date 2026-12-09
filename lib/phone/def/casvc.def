@@ -1,0 +1,4 @@
+LIBRARY CASvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

@@ -1,0 +1,21 @@
+LIBRARY CRYPTXML.DLL
+EXPORTS
+    CryptXmlAddObject
+    CryptXmlClose
+    CryptXmlCreateReference
+    CryptXmlDigestReference
+    CryptXmlEncode
+    CryptXmlEnumAlgorithmInfo
+    CryptXmlFindAlgorithmInfo
+    CryptXmlGetAlgorithmInfo
+    CryptXmlGetDocContext
+    CryptXmlGetReference
+    CryptXmlGetSignature
+    CryptXmlGetStatus
+    CryptXmlGetTransforms
+    CryptXmlImportPublicKey
+    CryptXmlOpenToDecode
+    CryptXmlOpenToEncode
+    CryptXmlSetHMACSecret
+    CryptXmlSign
+    CryptXmlVerifySignature

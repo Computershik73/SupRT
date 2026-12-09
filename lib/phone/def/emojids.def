@@ -1,0 +1,5 @@
+LIBRARY EmojiDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

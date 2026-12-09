@@ -1,0 +1,6 @@
+LIBRARY InterestActionUriHandler.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

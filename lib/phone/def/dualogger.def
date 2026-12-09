@@ -1,0 +1,6 @@
+LIBRARY DuaLogger.dll
+EXPORTS
+    DuaDisableLoging
+    DuaEnableLoging
+    DuaLogEvent
+    vDuaLogEvent

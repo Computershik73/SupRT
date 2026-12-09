@@ -1,0 +1,114 @@
+<Page
+    x:Class="Sup.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:Sup.Controls"
+    Background="{ThemeResource PhoneBackgroundBrush}">
+
+    <!-- Settings (spec §8.3, modern Metro §6.8): our profile, the connection,
+         the least that changes what the wizard chose - the theme, the language,
+         the background - and logging out; under them the core's self-test. The title is WhatsApp's PageTitlePanel
+         (Controls/WaPageTitle). Another area of the app: the turnstile
+         (modern Metro §5), not 2.16's slide up - with the phone's feather
+         (IsStaggeringEnabled): the title and every row below turn one after
+         another, and so do the main page's rows when it comes back (theirs
+         are marked in ChatListPanel, PeopleList, CallHistoryList). -->
+    <Page.Transitions>
+        <TransitionCollection>
+            <NavigationThemeTransition>
+                <NavigationThemeTransition.DefaultNavigationTransitionInfo>
+                    <CommonNavigationTransitionInfo IsStaggeringEnabled="True"/>
+                </NavigationThemeTransition.DefaultNavigationTransitionInfo>
+            </NavigationThemeTransition>
+        </TransitionCollection>
+    </Page.Transitions>
+    <Page.Resources>
+        <!-- A row's title and what it is now: the mock-up's Light 16 and subtle line, x1.6. -->
+        <Style x:Key="SettingsRowTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="25.6"/>
+            <Setter Property="FontFamily" Value="ms-appx:///Assets/Fonts/SegoeWP.ttc#Segoe WP L"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style x:Key="SettingsRowValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{ThemeResource PhoneMidBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+    </Page.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <c:WaPageTitle x:Name="PageTitle" CommonNavigationTransitionInfo.IsStaggerElement="True"/>
+
+        <!-- Modern Metro's settings (spec §6.8, the mock-up's "настройки"): our profile as a card on
+             top, the connection's state as a field, then rows "title over what it is now" - a
+             tap opens the phone's own picker (ListPickerFlyout) - and the switches. -->
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="19.2,0,19.2,19.2">
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Click="OnProfileClick">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Image x:Name="ProfileImage" Width="70.4" Height="70.4" Stretch="UniformToFill"
+                               Source="ms-appx:///Assets/Wa/default-contact-icon.png"/>
+                        <StackPanel Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="ProfileName" Style="{StaticResource SettingsRowTitle}"/>
+                            <TextBlock x:Name="ProfileAbout" Style="{StaticResource SettingsRowValue}"/>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+
+                <!-- A field as the info page's: the head as the main page's "chats", the value under it. -->
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="StateHead" Margin="0,24,0,0" Style="{StaticResource WaFieldLabelStyle}"/>
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="StateValue" Style="{StaticResource WaFieldValueStyle}"/>
+
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Margin="0,17.6,0,0"
+                        Click="OnThemeClick">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSettingsTheme"/>
+                        <TextBlock x:Name="ThemeValue" Style="{StaticResource SettingsRowValue}"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="ThemeNote" Style="{StaticResource SupNoteTextStyle}" Margin="0"
+                           Visibility="Collapsed"/>
+
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch" Margin="0,17.6,0,0"
+                        Click="OnLanguageClick">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSetupLanguageHeader"/>
+                        <TextBlock x:Name="LanguageValue" Style="{StaticResource SettingsRowValue}"/>
+                    </StackPanel>
+                </Button>
+
+                <ToggleSwitch CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled" Margin="0,17.6,0,0">
+                    <ToggleSwitch.Header>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupBgSetting"/>
+                    </ToggleSwitch.Header>
+                </ToggleSwitch>
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="BackgroundNote" Style="{StaticResource SupNoteTextStyle}" Margin="0,0,0,0"/>
+
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="LogoutButton" Style="{StaticResource WaTiltButtonStyle}" HorizontalAlignment="Stretch"
+                        Margin="0,17.6,0,0" Click="OnLogoutClick">
+                    <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSettingsLogout"/>
+                </Button>
+
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="SelfTestButton" c:Loc.Key="SupSelfTest" Click="OnSelfTestClick"
+                        HorizontalAlignment="Stretch" Margin="0,38.4,0,0"/>
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="CoreText" Style="{StaticResource SupNoteTextStyle}" Margin="0,9.6,0,0"/>
+                <TextBlock CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="SelfTestText" Style="{StaticResource SupNoteTextStyle}" Margin="0,9.6,0,0"/>
+
+                <!-- The 2.16 UI probes (Pages/ProbePage.xaml.h): Debug only. -->
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="ProbeButton" Content="Probes" Click="OnProbeClick"
+                        HorizontalAlignment="Stretch" Margin="0,19.2,0,0"/>
+                <!-- The modern Metro probes (Pages/DesignProbePage.xaml.h): Debug only. -->
+                <Button CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="DesignProbeButton" Content="Design probes" Click="OnDesignProbeClick"
+                        HorizontalAlignment="Stretch" Margin="0,9.6,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

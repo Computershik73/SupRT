@@ -1,0 +1,5 @@
+LIBRARY LocBootPresets.dll
+EXPORTS
+    ApplyFinalGlobalizationRegistryTransforms
+    GetGlobalizationRegFilesToApply
+    GetGlobalizationRegSettingsToApplyForXDE

@@ -1,0 +1,8 @@
+LIBRARY WINDOWS.WEB.HTTP.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

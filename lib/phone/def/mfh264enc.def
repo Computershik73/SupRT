@@ -1,0 +1,6 @@
+LIBRARY MFH264ENC.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

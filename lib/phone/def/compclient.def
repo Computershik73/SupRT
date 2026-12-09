@@ -1,0 +1,25 @@
+LIBRARY CompClient.dll
+EXPORTS
+    CaptureScreen
+    ClaimNextBuffer
+    CreateCaptureScreenEvent
+    CreateSharedState
+    DestroySharedState
+    FindSharedState
+    GetCompClientVersion
+    GetDisplayTopology
+    GetFrameStatistics
+    IsOccluded
+    PresentBufferEx
+    RegisterSurfaceIdentitiesForPresent
+    RegisterTestFramework
+    SetDisplayTopology
+    SetWindowRegion
+    SrProcessCommand
+    SrStartSession
+    SrStopSession
+    StartProtectedSession
+    StopProtectedSession
+    TestFrameworkCommand
+    UnclaimCurrentBuffer
+    UnregisterTestFramework

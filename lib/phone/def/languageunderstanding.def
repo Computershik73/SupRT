@@ -1,0 +1,8 @@
+LIBRARY LanguageUnderstanding.dll
+EXPORTS
+    CreateLanguageUnderstandingEngineAsync
+    CreateLanguageUnderstandingEngineByScenarioAsync
+    CreateQueryContext
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

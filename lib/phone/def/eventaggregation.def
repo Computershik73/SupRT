@@ -1,0 +1,6 @@
+LIBRARY EVENTAGGREGATION.DLL
+EXPORTS
+    EACreateAggregateEvent
+    EADeleteAggregateEvent
+    EAEnumerateAggregateEvents
+    EAQueryAggregateEventData

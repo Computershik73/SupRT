@@ -1,0 +1,4 @@
+LIBRARY LaunchApplicationSvc.dll
+EXPORTS
+    LaunchAppSvcMain
+    SvchostPushServiceGlobals

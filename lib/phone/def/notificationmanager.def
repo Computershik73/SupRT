@@ -1,0 +1,4 @@
+LIBRARY NotificationManager.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

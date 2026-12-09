@@ -1,0 +1,7 @@
+LIBRARY RspCellular.dll
+EXPORTS
+    RspAcquire
+    RspDeinitialize
+    RspGetResourceInfo
+    RspInitialize
+    RspRelease

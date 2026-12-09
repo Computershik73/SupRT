@@ -1,0 +1,7 @@
+LIBRARY WithHWnd.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    GetProxyDllInfo

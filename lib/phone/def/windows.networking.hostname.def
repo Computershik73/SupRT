@@ -1,0 +1,14 @@
+LIBRARY WINDOWS.NETWORKING.HOSTNAME.DLL
+EXPORTS
+    CreateEndpointPairFromSockAddrs
+    CreateHostNameFromSockAddr
+    CreateHostNameFromString
+    CreateNetworkAdapterFromGuid
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer
+    GetAllHostNames
+    GetSortedEndpointPairs

@@ -1,0 +1,10 @@
+LIBRARY NokiaStepCounterV2.dll
+EXPORTS
+    DllMain
+    StepCounterGetCapabilities
+    StepCounterQuery
+    StepCounterStart
+    StepCounterStartWithNotifications
+    StepCounterStop
+    StepIndicationStart
+    StepIndicationStop

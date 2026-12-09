@@ -1,0 +1,5 @@
+LIBRARY ScreenRecorderImpl.dll
+EXPORTS
+    DestroySR
+    GetSR
+    GetSRFrameListener

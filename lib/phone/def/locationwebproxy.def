@@ -1,0 +1,6 @@
+LIBRARY LocationWebproxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

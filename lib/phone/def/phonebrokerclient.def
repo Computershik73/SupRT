@@ -1,0 +1,5 @@
+LIBRARY PhoneBrokerClient.dll
+EXPORTS
+    CreatePhoneBrokerClient
+    CreatePhoneBrokerClientLegacy
+    CreatePhoneBrokerClientLegacyPublic

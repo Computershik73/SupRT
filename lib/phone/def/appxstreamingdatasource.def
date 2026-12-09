@@ -1,0 +1,4 @@
+LIBRARY AppxStreamingDataSource.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

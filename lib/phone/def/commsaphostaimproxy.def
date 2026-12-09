@@ -1,0 +1,4 @@
+LIBRARY CommsApHostAIMProxy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

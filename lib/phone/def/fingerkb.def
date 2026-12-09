@@ -1,0 +1,4 @@
+LIBRARY FingerKB.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

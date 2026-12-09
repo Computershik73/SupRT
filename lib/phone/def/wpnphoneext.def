@@ -1,0 +1,9 @@
+LIBRARY WpnPhoneExt.dll
+EXPORTS
+    DeliverPhoneLegacyTileNotification
+    DeliverPhoneLegacyToastNotification
+    DeliverPhoneVoipNotification
+    GetCallingProcessPhoneAppId
+    GetDeviceName
+    GetPhoneLegacyAuthContext
+    PhoneLegacyAppAllowedToReceiveCallback

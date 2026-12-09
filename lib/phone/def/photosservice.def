@@ -1,0 +1,4 @@
+LIBRARY photosservice.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

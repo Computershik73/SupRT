@@ -1,0 +1,4 @@
+LIBRARY JpnCandidateWindow.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

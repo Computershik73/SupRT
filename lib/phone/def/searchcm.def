@@ -1,0 +1,10 @@
+LIBRARY SearchCM.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    HostedSearch_InitializeProtocolHandler
+    HostedSearch_RegisterProtocolHandler
+    HostedSearch_UninitializeProtocolHandler
+    HostedSearch_UnregisterProtocolHandler
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

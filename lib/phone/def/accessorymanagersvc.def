@@ -1,0 +1,8 @@
+LIBRARY AccessoryManagerSvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    ServiceMain

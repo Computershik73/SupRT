@@ -1,0 +1,15 @@
+LIBRARY RoomsOM.dll
+EXPORTS
+    CreateOneNoteSyncAgent
+    GetDefaultFamilyRoomProps
+    GetRoomCalendarFolderId
+    GetRoomCalendarFolderIdByCollectionId
+    GetRoomFromCalendarFolder
+    GetRoomsPhotoProviderGuid
+    HideDefaultFamilyRoom
+    IsDefaultFamilyRoomVisible
+    IsFullRoomLoggingEnabled
+    IsSofiaEnabled
+    IsSyncPendingAfterRoomCreation
+    IsValidRoomName
+    RemoveOneNoteFiles

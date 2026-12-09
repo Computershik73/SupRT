@@ -1,0 +1,5 @@
+LIBRARY wehsvc.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain

@@ -1,0 +1,6 @@
+LIBRARY RWSharedInternal.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

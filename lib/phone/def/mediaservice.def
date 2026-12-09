@@ -1,0 +1,9 @@
+LIBRARY MediaService.dll
+EXPORTS
+    CreateMediaService
+    CreateMediaSuspendControl
+    CreateSMTCAppInstance
+    CreateSMTCProviderInstance
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

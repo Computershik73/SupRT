@@ -1,0 +1,4 @@
+LIBRARY DuaSvcShim.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

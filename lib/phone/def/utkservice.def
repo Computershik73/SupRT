@@ -1,0 +1,4 @@
+LIBRARY UtkService.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

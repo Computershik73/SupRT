@@ -1,0 +1,15 @@
+LIBRARY WboExt.dll
+EXPORTS
+    WboCheckPlatform
+    WboGetTargetHostAndPort
+    WboGetTargetUrl
+    WboInitialize
+    WboIsRequestActive
+    WboIsTargetTypeWboSvc
+    WboOnDestroyHttpRequest
+    WboOnOpenHttpRequest
+    WboOnReceiveDataStream
+    WboOnReceiveHttpResponseHeaders
+    WboOnSendHttpRequest
+    WboOnSendRequestComplete
+    WboTerminate

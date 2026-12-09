@@ -1,0 +1,12 @@
+LIBRARY WINDOWSPERFORMANCERECORDERCONTROL.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    WPRCControlLogging
+    WPRCCreateInstance
+    WPRCCreateInstanceUnderInstanceName
+    WPRCFormatError
+    WPRCQueryBuiltInProfiles
+    WPRCRemoveLogging

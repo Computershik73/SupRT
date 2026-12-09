@@ -1,0 +1,4 @@
+LIBRARY WabContinuation.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

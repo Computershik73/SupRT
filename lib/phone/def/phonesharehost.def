@@ -1,0 +1,11 @@
+LIBRARY PhoneShareHost.dll
+EXPORTS
+    ConvertDataPackageToShareFields
+    ConvertShareFieldsToDataPackage
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    GetDssTokenFromStorageFile
+    GetStorageFilesFromDssTokens
+    ResolveConnectedSharePlatformToken
+    SerializePropertyBag

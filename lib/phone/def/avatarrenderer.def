@@ -1,0 +1,9 @@
+LIBRARY AvatarRenderer.dll
+EXPORTS
+    CreateIAvatarAnimationSequencer
+    CreateIAvatarAnimationSet
+    GetIAvatarApi
+    LoadIAvatarAnimation
+    LoadIAvatarAssets
+    LoadIAvatarManifest
+    LoadIAvatarRenderer

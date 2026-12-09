@@ -1,0 +1,4 @@
+LIBRARY THUMBCACHE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

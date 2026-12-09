@@ -1,0 +1,5 @@
+LIBRARY WINDOWS.SECURITY.AUTHENTICATION.ONLINEID.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

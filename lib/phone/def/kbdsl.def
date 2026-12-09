@@ -1,0 +1,3 @@
+LIBRARY KBDSL.DLL
+EXPORTS
+    KbdLayerDescriptor

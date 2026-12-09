@@ -1,0 +1,16 @@
+LIBRARY uixsup.dll
+EXPORTS
+    DebugDisableAssertDialog
+    DebugDisplayError
+    DebugDisplayErrorEx
+    DebugDisplayErrorStack
+    DebugDumpStack
+    DebugGetCategoryEnabled
+    DebugGetCategoryLevel
+    DebugIsValidAddress
+    DebugSetCategoryLevel
+    DebugSetTimedWriteLines
+    DebugSetWriteLinePrefix
+    DebugWrite
+    DebugWriteLine
+    DllMain

@@ -1,0 +1,6 @@
+LIBRARY AUDIOKSE.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

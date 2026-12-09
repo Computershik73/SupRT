@@ -1,0 +1,4 @@
+LIBRARY BtServ.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

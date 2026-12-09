@@ -1,0 +1,12 @@
+LIBRARY DuMigratorUtility.dll
+EXPORTS
+    ??0IDuMigratorUtility@@QAA@ABV0@@Z
+    ??0IDuMigratorUtility@@QAA@XZ
+    ??1IDuMigratorUtility@@UAA@XZ
+    ??4DuMigratorUtilityFactory@@QAAAAV0@ABV0@@Z
+    ??4IDuMigratorUtility@@QAAAAV0@ABV0@@Z
+    ??_7IDuMigratorUtility@@6B@
+    ?GetInstance@DuMigratorUtilityFactory@@SAJAAV?$shared_ptr@VIDuMigratorUtility@@@tr1@std@@@Z
+    ?SetMockInstance@DuMigratorUtilityFactory@@SAXABV?$shared_ptr@VIDuMigratorUtility@@@tr1@std@@@Z
+    ?c_cchMaxLogLine@IDuMigratorUtility@@2KB
+    ?c_cchMaxMessageSize@IDuMigratorUtility@@2KB

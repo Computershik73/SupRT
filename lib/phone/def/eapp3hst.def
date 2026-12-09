@@ -1,0 +1,6 @@
+LIBRARY EAPP3HST.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

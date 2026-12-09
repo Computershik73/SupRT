@@ -1,0 +1,5 @@
+LIBRARY ChtQuickDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer

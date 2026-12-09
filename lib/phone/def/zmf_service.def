@@ -1,0 +1,4 @@
+LIBRARY ZMF_Service.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

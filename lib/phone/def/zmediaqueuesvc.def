@@ -1,0 +1,4 @@
+LIBRARY ZMediaQueueSvc.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

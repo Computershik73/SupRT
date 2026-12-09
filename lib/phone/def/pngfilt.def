@@ -1,0 +1,4 @@
+LIBRARY PNGFILT.DLL
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

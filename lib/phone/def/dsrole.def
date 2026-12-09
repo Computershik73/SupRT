@@ -1,0 +1,4 @@
+LIBRARY DSROLE.DLL
+EXPORTS
+    DsRoleFreeMemory
+    DsRoleGetPrimaryDomainInformation

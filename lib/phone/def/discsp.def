@@ -1,0 +1,4 @@
+LIBRARY discsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

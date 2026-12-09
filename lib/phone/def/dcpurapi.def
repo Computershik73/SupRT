@@ -1,0 +1,11 @@
+LIBRARY dcpurapi.dll
+EXPORTS
+    ??0DcpDataRequestParams@@QAA@XZ
+    ??0IDcpDataRequest@@IAA@XZ
+    ??0IDcpDataRequest@@QAA@ABV0@@Z
+    ??1DcpDataRequestStatus@@UAA@XZ
+    ??1IDcpDataRequest@@UAA@XZ
+    ??4CrowdsourcingDataReceiver_t@@QAAAAV0@ABV0@@Z
+    ??4IDcpDataRequest@@QAAAAV0@ABV0@@Z
+    ??_7IDcpDataRequest@@6B@
+    ?CreateDcpDataRequest@CrowdsourcingDataReceiver_t@@SAJABUDcpDataRequestParams@@PAPAVIDcpDataRequest@@@Z

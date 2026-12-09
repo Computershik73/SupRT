@@ -1,0 +1,5 @@
+LIBRARY WiFiConfigSP.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

@@ -1,0 +1,4 @@
+LIBRARY InternetMailCsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

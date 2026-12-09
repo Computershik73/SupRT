@@ -1,0 +1,4 @@
+LIBRARY CfgSPPolicy.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

@@ -1,0 +1,1123 @@
+//
+// ChatInfoPage.xaml.cpp
+//
+
+#include "pch.h"
+#include "Pages\ChatInfoPage.xaml.h"
+#include "Pages\ChatMediaPage.xaml.h"
+#include "Pages\MediaListPage.xaml.h"
+#include "App.xaml.h"
+#include "Controls\BarRoom.h"
+#include "Controls\InfoField.h"
+#include "Controls\Motion.h"
+#include "Controls\Messages\MessageMedia.h"
+
+#include <algorithm>
+#include <limits>
+#include "Pages\ChatPage.xaml.h"
+#include "Pages\RecipientPickerPage.xaml.h"
+#include "Data\calllog.h"
+#include "Data\phonematch.h"
+#include "Data\queries.h"
+#include "Data\utf.h"
+#include "Services\AppHost.h"
+#include "Services\BookFooter.h"
+#include "Services\CardSharing.h"
+#include "Services\MediaActions.h"
+#include "ViewModels\CallLogModel.h"
+#include "ViewModels\ContactItem.h"
+#include "Views\ChatListPanel.xaml.h"
+#include "Controls\Overlay.h"
+
+using namespace Sup::Pages;
+using namespace Sup::Services;
+using namespace Sup::ViewModels;
+
+using namespace Platform;
+using namespace Platform::Collections;
+using namespace Windows::Foundation;
+using namespace Windows::Phone::UI::Input;
+using namespace Windows::UI::Xaml;
+using namespace Windows::UI::Xaml::Controls;
+using namespace Windows::UI::Xaml::Navigation;
+
+namespace
+{
+	String^ Str(const std::string &s)
+	{
+		const std::wstring w = sup::data::utf16(s);
+		return ref new String(w.c_str(), static_cast<unsigned>(w.size()));
+	}
+
+	Windows::UI::Xaml::Visibility Shown(bool shown)
+	{
+		return shown ? Windows::UI::Xaml::Visibility::Visible : Windows::UI::Xaml::Visibility::Collapsed;
+	}
+
+	const int kCallLogRows = 10;   // a person's last calls under their info
+	const unsigned kCallsShown = 3;  // of them at once; the rest unrolled by the head's ring
+	const double kPinnedTop = 9.6;   // over the name in the hero's kept foot
+	const double kHeroName = 40;     // the mock-up's .hero .big, 25px
+	const double kHeroShape = 0.704; // its .hero: 176 high on a 250 wide phone - with no picture of their own
+	// The picture stays behind at this share of the scroll (spec §6.4, probe D1:
+	// from ViewChanging); 0 - none, should it tremble on an 8.1 phone.
+	const double kParallax = 0.5;
+}
+
+namespace
+{
+	// Who is online, as the chat's header said, for the next info page (ComingWith).
+	Platform::String^ g_presence;
+
+	// The page the frame keeps while a page opened from it shows (OnNavigatingFrom).
+	WeakReference g_kept;
+
+	// WhatsApp's default picture (ShowHero's, the chat header's): from the package.
+	bool IsDefaultPicture(Windows::UI::Xaml::Media::ImageSource^ source)
+	{
+		auto bitmap = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapImage^>(source);
+		return bitmap != nullptr && bitmap->UriSource != nullptr && bitmap->UriSource->SchemeName == L"ms-appx";
+	}
+
+}
+
+void ChatInfoPage::ComingWith(String^ presence)
+{
+	g_presence = presence;
+}
+
+void ChatInfoPage::Forget()
+{
+	if (ChatInfoPage^ kept = g_kept.Resolve<ChatInfoPage>())
+	{
+		kept->NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // out of the frame's cache
+	}
+	g_kept = WeakReference();
+}
+
+ChatInfoPage::ChatInfoPage()
+	: _subscription(0), _languageSubscription(0), _chatsSubscription(0), _barMember(false), _folded(false),
+	_marqueeRoom(0), _visited(false)
+{
+	InitializeComponent();
+	// Kept by the frame while a page opened from it shows, dropped on the way
+	// back and before another info page (OnNavigatingFrom, Forget).
+	NavigationCacheMode = Navigation::NavigationCacheMode::Required;
+	_presence = g_presence;
+	g_presence = nullptr;
+}
+
+void ChatInfoPage::OnListSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	FitHero();       // the picture's shape at this width; the picture decoded for it (ShowHero)
+	StartMarquee();  // the page's width is known now
+	ShowHero();
+}
+
+// The hero as the picture is shaped (the user's, 2026-11-15: a square picture
+// in the mock-up's 0.704 band was cut to a strip of itself): a square one a
+// square across the page, a wide one as wide - never higher than the page is
+// wide, nor lower than half of that; WhatsApp's default keeps the mock-up's
+// band.
+void ChatInfoPage::FitHero()
+{
+	double shape = kHeroShape;
+	auto bitmap = dynamic_cast<Windows::UI::Xaml::Media::Imaging::BitmapSource^>(HeroPhoto->Source);
+	if (bitmap != nullptr && !IsDefaultPicture(bitmap) && bitmap->PixelWidth > 0 && bitmap->PixelHeight > 0)
+	{
+		shape = (std::min)(1.0, (std::max)(0.5, static_cast<double>(bitmap->PixelHeight) / bitmap->PixelWidth));
+	}
+	const double height = Members->ActualWidth * shape;
+	if (height > 0)
+	{
+		Hero->Height = height;
+		ClipHero();
+		ShowPinned();  // the kept foot is this hero's
+	}
+}
+
+void ChatInfoPage::ClipHero()
+{
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, 0, static_cast<float>(Members->ActualWidth), static_cast<float>(Hero->Height));
+	HeroBack->Clip = clip;
+}
+
+namespace
+{
+	ScrollViewer^ ScrollerIn(DependencyObject^ parent)
+	{
+		const int n = Windows::UI::Xaml::Media::VisualTreeHelper::GetChildrenCount(parent);
+		for (int i = 0; i < n; ++i)
+		{
+			DependencyObject^ child = Windows::UI::Xaml::Media::VisualTreeHelper::GetChild(parent, i);
+			if (auto found = dynamic_cast<ScrollViewer^>(child))
+			{
+				return found;
+			}
+			if (ScrollViewer^ deeper = ScrollerIn(child))
+			{
+				return deeper;
+			}
+		}
+		return nullptr;
+	}
+}
+
+// The list's own scroller, once it has one: ViewChanging gives the view the
+// scroll is heading to, a frame ahead of ViewChanged (probe D1 - the picture
+// followed a little better).
+void ChatInfoPage::OnListLoaded(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (_scroller != nullptr)
+	{
+		return;
+	}
+	_scroller = ScrollerIn(Members);
+	if (_scroller == nullptr)
+	{
+		return;
+	}
+	WeakReference weak(this);
+	_changingToken = _scroller->ViewChanging += ref new EventHandler<ScrollViewerViewChangingEventArgs^>(
+		[weak](Object^, ScrollViewerViewChangingEventArgs^ args)
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->MoveHero(args->NextView->VerticalOffset);
+		}
+	});
+}
+
+// The picture stays behind at kParallax of the scroll and darkens to 0.6 as
+// the rows come over it (the mock-up: "the info slides over it as a sheet
+// over a sheet"); once only the hero's foot is left, its kept copy stands in (ShowPinned).
+void ChatInfoPage::MoveHero(double offset)
+{
+	const double height = Hero->Height;
+	const double at = offset < 0 ? 0 : (offset > height ? height : offset);
+	HeroParallaxMove->Y = at * kParallax;
+	HeroDim->Opacity = height > 0 ? 0.6 * at / height : 0;
+	const double strip = PinnedHeight();
+	_folded = height > strip && offset >= height - strip;
+	ShowPinned();
+}
+
+// The hero's foot: the name and the line under it over their part of the picture.
+double ChatInfoPage::PinnedHeight()
+{
+	return HeroText->ActualHeight + 12.8 + kPinnedTop;
+}
+
+// The foot stays at the page's top once the hero has scrolled up to it - a
+// copy that stands still, as the hero looks at that offset: its picture
+// behind by the parallax, dimmed as far. The list goes on under it.
+void ChatInfoPage::ShowPinned()
+{
+	const bool shown = _folded;
+	if (shown)
+	{
+		const double height = Hero->Height, strip = PinnedHeight(), away = height - strip;
+		Pinned->Height = strip;
+		PinnedClip->Rect = Rect(0, 0, static_cast<float>(Members->ActualWidth), static_cast<float>(strip));
+		PinnedBody->Height = height;
+		PinnedBody->Margin = Thickness(0, -away, 0, 0);
+		PinnedPhoto->Source = HeroPhoto->Source;
+		PinnedPhotoMove->Y = away * kParallax;
+		PinnedDim->Opacity = height > 0 ? 0.6 * away / height : 0;
+		PinnedName->Text = HeroName->Text;
+		PinnedSub->Text = HeroSub->Text;
+	}
+	Pinned->Visibility = Shown(shown);
+}
+
+// The full picture once the core has it (Profile.photo: WhatsApp's own size),
+// decoded at the hero's width; the 64x64 one meanwhile; else the default.
+void ChatInfoPage::ShowHero()
+{
+	if (_model == nullptr || Hero->ActualWidth <= 0)
+	{
+		return;
+	}
+	const bool group = _model->IsGroup();
+	const std::string &photo = _model->Profile().photo;
+	const std::string &avatar = group ? _model->Group().avatarPath : _model->Contact().avatarPath;
+	const std::string path = !photo.empty() ? photo : avatar;
+	if (path == _heroPath && HeroPhoto->Source != nullptr)
+	{
+		return;
+	}
+	_heroPath = path;
+	String^ uri = !path.empty() ? Sup::Controls::LocalUri(path) : nullptr;
+	if (uri == nullptr)
+	{
+		auto fallback = ref new Windows::UI::Xaml::Media::Imaging::BitmapImage();
+		fallback->UriSource = ref new Uri(group ? L"ms-appx:///Assets/Wa/default-group-icon.png"
+			: L"ms-appx:///Assets/Wa/default-contact-icon.png");
+		HeroPhoto->Source = fallback;
+		FitHero();
+		return;
+	}
+	const double scale = Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel;
+	WeakReference weak(this);
+	Sup::Controls::DecodePicture(uri, static_cast<int>((std::max)(Hero->ActualWidth, Hero->ActualHeight) * scale + 0.5),
+		[weak, path](Windows::UI::Xaml::Media::ImageSource^ image)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self != nullptr && image != nullptr && self->_heroPath == path)
+		{
+			self->HeroPhoto->Source = image;
+			self->FitHero();
+		}
+	});
+}
+
+// Leaving for a page opened from this one (the viewer, all the media, the
+// picker) the frame keeps this very page, and Back finds it as it was left -
+// scrolled where it was, which is also what the viewer's way back was
+// pictured over. Made anew on Back (not cached) it stood at its top, in
+// another state than the first time, and opening the viewer from it a second
+// time crashed (the phone, 2026-11-15). Not kept on the way back, nor for
+// another info page (a group's member): the frame caches by type and would
+// hand this page out for that one.
+void ChatInfoPage::OnNavigatingFrom(NavigatingCancelEventArgs^ e)
+{
+	Page::OnNavigatingFrom(e);
+	if (e->NavigationMode == NavigationMode::Back || e->SourcePageType.Name == ChatInfoPage::typeid->FullName)
+	{
+		NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;
+	}
+	else
+	{
+		g_kept = WeakReference(this);  // for Forget, should Back never come (App::ShowChat cuts the stack)
+	}
+}
+
+void ChatInfoPage::OnNavigatedTo(NavigationEventArgs^ e)
+{
+	Page::OnNavigatedTo(e);
+	if (_visited && e->NavigationMode == NavigationMode::New)
+	{
+		_presence = g_presence;  // a kept page handed out for another chat after all
+		g_presence = nullptr;
+	}
+	_visited = true;
+	String^ jid = dynamic_cast<String^>(e->Parameter);
+	_jid = jid != nullptr ? sup::data::utf8(jid->Data(), jid->Length()) : std::string();
+	AppHost &host = AppHost::Current();
+	_model.reset(new InfoModel(host.Client(), host.Reader()));
+	WeakReference weak(this);
+	_subscription = _model->Subscribe([weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->Show();
+		}
+	});
+	_chatsSubscription = host.Chats().Subscribe([weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowMute();
+		}
+	});
+	_languageSubscription = host.Localizer().Subscribe([weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowTexts();
+			self->Show();
+		}
+	});
+	_backToken = HardwareButtons::BackPressed += ref new EventHandler<BackPressedEventArgs^>([weak](Object^, BackPressedEventArgs^ args)
+	{
+		if (Sup::Controls::Overlay::Any())
+		{
+			return;  // a layer is up (Controls/Overlay): its Back
+		}
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self == nullptr)
+		{
+			return;
+		}
+		if (self->Frame != nullptr && self->Frame->CanGoBack)
+		{
+			args->Handled = true;
+			self->Frame->GoBack();  // the continuum back: the name into the chat's title
+		}
+	});
+	_model->Open(_jid);
+	String^ chat = Str(_jid);
+	Strip->Opened = [chat](MediaItem^ item, FrameworkElement^ cell)
+	{
+		ChatMediaPage::Morph(cell);
+		ChatMediaPage::Show(chat, item->Id());
+	};
+	Strip->More = [weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->OnMediaClick(nullptr, nullptr);
+		}
+	};
+	Strip->Changed = [weak]()
+	{
+		if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+		{
+			self->ShowMediaLabel();
+		}
+	};
+	Strip->Open(chat);
+	if (_jid.find("@g.us") == std::string::npos)
+	{
+		BookFooter::Fill(Book, _jid);
+		ShowCallLog();
+	}
+	ShowTexts();
+	Show();
+}
+
+void ChatInfoPage::OnNavigatedFrom(NavigationEventArgs^ e)
+{
+	Page::OnNavigatedFrom(e);
+	AppHost &host = AppHost::Current();
+	if (_model != nullptr)
+	{
+		_model->Unsubscribe(_subscription);
+		_model->Close();
+	}
+	host.Localizer().Unsubscribe(_languageSubscription);
+	host.Chats().Unsubscribe(_chatsSubscription);
+	_chatsSubscription = 0;
+	HardwareButtons::BackPressed -= _backToken;
+	_subscription = _languageSubscription = 0;
+	StopMarquee();
+	Strip->Close();
+	// The scroller's ViewChanging stays: a kept page comes back (it holds us weakly).
+}
+
+void ChatInfoPage::ShowTexts()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	ReadOnlyText->Text = loc.Get(L"ReadOnlyGroupInfoHelpText");
+	AddMember->Content = loc.GetLower(L"GroupAddParticipantAppBarButton");
+	MediaLabel->Text = loc.Lower(loc.Get(L"Media"));
+	CallsLabel->Text = loc.Lower(loc.Get(L"SupInfoCalls"));
+	MembersLabel->Text = loc.Lower(loc.Get(L"GroupInfoParticipants"));
+	Bar->PrimaryCommands->Clear();  // ShowBar makes it again, in this language
+	_muteButton = nullptr;
+}
+
+void ChatInfoPage::Show()
+{
+	if (_model == nullptr)
+	{
+		return;
+	}
+	AppHost &host = AppHost::Current();
+	Localizer &loc = host.Localizer();
+	const sup::wire::Profile &profile = _model->Profile();
+	const bool group = _model->IsGroup();
+	Loading->Visibility = Shown(!_model->Loaded());
+	// A group has no calls: its two, spaced as the four are.
+	ShowMute();
+
+	// The fields: a person's number and about, a group's description.
+	using Sup::Controls::InfoField;
+	Fields->Children->Clear();
+	if (!group)
+	{
+		Fields->Children->Append(InfoField::Make(loc.Get(L"SupInfoPhone"), Str(sup::data::phoneTitle(_jid)), nullptr));
+	}
+	if (!profile.about.empty())
+	{
+		Fields->Children->Append(InfoField::Make(loc.Get(L"SupInfoAbout"), Str(profile.about), nullptr));
+	}
+	ShowMediaLabel();
+
+	// 2.16's "groups in common": their names; a tap, them as a menu - one opens its chat.
+	CommonPart->Children->Clear();
+	const std::vector<sup::data::ChatRow> &common = _model->CommonGroups();
+	if (!group && !common.empty())
+	{
+		std::string names;
+		for (size_t i = 0; i < common.size(); ++i)
+		{
+			names += (i > 0 ? ", " : "") + common[i].title;
+		}
+		WeakReference weak(this);
+		CommonPart->Children->Append(InfoField::Make(loc.Get(L"GroupsInCommon"), Str(names), [weak]()
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (self == nullptr || self->_model == nullptr)
+			{
+				return;
+			}
+			auto menu = ref new MenuFlyout();
+			const std::vector<sup::data::ChatRow> &groups = self->_model->CommonGroups();
+			for (size_t i = 0; i < groups.size(); ++i)
+			{
+				auto item = ref new MenuFlyoutItem();
+				item->Text = Str(groups[i].title);
+				String^ jid = Str(groups[i].jid);
+				item->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^) { App::ShowChat(jid); });
+				menu->Items->Append(item);
+			}
+			if (menu->Items->Size > 0)
+			{
+				menu->ShowAt(self->CommonPart);
+			}
+		}, static_cast<unsigned>(common.size()).ToString()));
+	}
+
+	// Encryption, always on in Sup: a tap explains it (2.16's EncryptionPanel_Tap).
+	EncryptionPart->Children->Clear();
+	EncryptionPart->Children->Append(InfoField::Make(loc.Get(L"Encryption"),
+		loc.Get(group ? L"EncryptedGroup" : L"EncryptedIndividual"), [group]() { ExplainEncryption(group); }));
+	MembersHead->Visibility = Shown(group);
+	std::string title;
+	if (group)
+	{
+		const sup::data::GroupInfo &g = _model->Group();
+		title = !g.subject.empty() ? g.subject : sup::data::phoneTitle(_jid);
+		HeroSub->Text = loc.GetPlural(L"NumParticipantsPlural", static_cast<int64_t>(g.members.size()));
+		MembersCount->Text = static_cast<unsigned>(g.members.size()).ToString();
+		auto items = ref new Vector<Object^>();
+		for (size_t i = 0; i < g.members.size(); ++i)
+		{
+			const sup::data::MemberRow &m = g.members[i];
+			// 2.16: the address book's name, else the number with "~push name" in the corner.
+			String^ name = m.me ? loc.Get(L"You") : Str(!m.bookName.empty() ? m.bookName : sup::data::phoneTitle(m.jid));
+			String^ lower = !m.me && m.bookName.empty() && !m.notify.empty() ? Str("~" + m.notify) : L"";
+			items->Append(ref new ContactItem(Str(m.jid), name, m.role > 0 ? loc.Get(L"GroupAdmin") : L"", lower,
+				Sup::Controls::LocalUri(m.avatarPath), m.avatarKnown));
+		}
+		SetMembers(items);
+		Created->Text = profile.since > 0 ? loc.Format(L"TimeCreated", host.Format().LastSeen(profile.since)) : L"";
+		ReadOnlyBar->Visibility = Shown(g.chatId != 0 && !g.member);
+	}
+	else
+	{
+		const sup::data::ContactInfo &c = _model->Contact();
+		title = !c.name.empty() ? c.name : !c.notify.empty() ? c.notify : sup::data::phoneTitle(_jid);
+		// Who is online, as the chat's header said (the mock-up); the number is a field.
+		// shortcut: the presence the chat's header had as the page opened, not followed
+		// here; the page's own SubscribePresence when it matters.
+		HeroSub->Text = _presence != nullptr && !_presence->IsEmpty() ? _presence : loc.Get(L"SupInfoOffline");
+		Members->ItemsSource = nullptr;
+		Created->Text = L"";
+		ReadOnlyBar->Visibility = Shown(false);
+	}
+	HeroName->Text = AppHost::Current().ChatTitle(_jid, title);
+	FitName();
+	StartMarquee();
+	ShowHero();
+	ShowPinned();
+	ShowBar();
+}
+
+// The participants. The same people again (every Changed of sup.db reads them
+// anew): each row that differs is put in its place, the list stays where it
+// is read - a new list every time sent it back to its top, and with the
+// pictures coming one by one it would do so for every one of them.
+void ChatInfoPage::SetMembers(Windows::Foundation::Collections::IVector<Object^>^ items)
+{
+	auto now = dynamic_cast<Windows::Foundation::Collections::IVector<Object^>^>(Members->ItemsSource);
+	if (now == nullptr || now->Size != items->Size)
+	{
+		Members->ItemsSource = items;
+		return;
+	}
+	for (unsigned i = 0; i < items->Size; ++i)
+	{
+		if (!safe_cast<ContactItem^>(now->GetAt(i))->Same(safe_cast<ContactItem^>(items->GetAt(i))))
+		{
+			now->SetAt(i, items->GetAt(i));
+		}
+	}
+}
+
+// "media 12" over the strip; none, no field.
+void ChatInfoPage::ShowMediaLabel()
+{
+	const int count = Strip->Count();
+	MediaPart->Visibility = Shown(count > 0);
+	// shortcut: the count stops at MediaModel::kLimit (150), as the viewer does; a COUNT(*) read when it matters.
+	MediaCount->Text = count.ToString();
+}
+
+void ChatInfoPage::OnMediaClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	MediaListPage::Show(Str(_jid), HeroName->Text);
+}
+
+// 2.16's EncryptionPanel_Tap: the details and "learn more" (WhatsApp's FAQ in the browser).
+void ChatInfoPage::ExplainEncryption(bool group)
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new Windows::UI::Popups::MessageDialog(loc.Get(group ? L"EncryptedGroupDetails" : L"EncryptedIndividual"));
+	Windows::UI::Popups::IUICommand^ more = ref new Windows::UI::Popups::UICommand(loc.Get(L"LearnMoreButton"));
+	dialog->Commands->Append(ref new Windows::UI::Popups::UICommand(loc.Get(L"OkLower")));
+	dialog->Commands->Append(more);
+	dialog->DefaultCommandIndex = 0;
+	dialog->CancelCommandIndex = 0;
+	try
+	{
+		concurrency::create_task(dialog->ShowAsync()).then([more](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			Windows::UI::Popups::IUICommand^ answer;
+			try
+			{
+				answer = t.get();
+			}
+			catch (Exception^)
+			{
+				return;
+			}
+			if (answer == more)
+			{
+				concurrency::create_task(Windows::System::Launcher::LaunchUriAsync(
+					ref new Uri(L"https://www.whatsapp.com/faq/general/28030015/"))).then([](concurrency::task<bool> launched)
+				{
+					try
+					{
+						launched.get();
+					}
+					catch (Exception^)
+					{
+					}
+				});
+			}
+		});
+	}
+	catch (Exception^)
+	{
+		// Another dialog is up: nothing to do.
+	}
+}
+
+void ChatInfoPage::ShowCallLog()
+{
+	// Read once, as the page comes: a call made from here leaves the page anyway.
+	const std::string jid = _jid;
+	WeakReference weak(this);
+	AppHost::Current().Reader().run(sup::data::newJobToken(), [weak, jid](sqlite3 *db) -> std::function<void()>
+	{
+		sup::data::CallsResult calls;
+		std::string error;
+		if (!sup::data::readCalls(db, jid, -1, -1, kCallLogRows, &calls, &error))
+		{
+			OutputDebugStringA(("ChatInfoPage: " + error + "\n").c_str());
+			return std::function<void()>();
+		}
+		return [weak, calls]()
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (self == nullptr)
+			{
+				return;
+			}
+			AppHost &host = AppHost::Current();
+			// The calls tab's rows (CallLogModel::Detail): the newest three, the
+			// rest unrolled under them by the head's ring.
+			auto top = ref new Vector<Object^>(), rest = ref new Vector<Object^>();
+			for (size_t i = 0; i < calls.rows.size(); ++i)
+			{
+				(i < kCallsShown ? top : rest)->Append(CallLogModel::Detail(calls.rows[i], host.Localizer(), host.Format()));
+			}
+			self->CallTop->ItemsSource = top;
+			self->_restCalls = rest;
+			self->CallRows->ItemsSource = ref new Vector<Object^>();  // filled by the head's ring
+			self->CallsMoreTurn->ScaleY = 1;
+			self->CallLog->Visibility = Shown(top->Size > 0);
+			self->CallsMore->Visibility = Shown(rest->Size > 0);
+		};
+	}, []() {});
+}
+
+// The rest of the calls in place, or gone again (spec §6.4, the call log's
+// group in M2): added and removed rows, which CallRows' AddDeleteThemeTransition
+// shows and the Details' RepositionThemeTransition moves the fields under for.
+void ChatInfoPage::OnCallsClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	auto shown = dynamic_cast<Vector<Object^>^>(CallRows->ItemsSource);
+	if (shown == nullptr || _restCalls == nullptr || _restCalls->Size == 0)
+	{
+		return;
+	}
+	const bool open = shown->Size == 0;
+	CallsMoreTurn->ScaleY = open ? -1 : 1;  // the chevron up while they show
+	if (open)
+	{
+		for (unsigned i = 0; i < _restCalls->Size; ++i)
+		{
+			shown->Append(_restCalls->GetAt(i));
+		}
+	}
+	else
+	{
+		while (shown->Size > 0)
+		{
+			shown->RemoveAtEnd();  // one by one: a Clear is a reset, which the transition does not show
+		}
+	}
+}
+
+bool ChatInfoPage::WeAreAdmin() const
+{
+	const std::vector<sup::data::MemberRow> &members = _model->Group().members;
+	for (size_t i = 0; i < members.size(); ++i)
+	{
+		if (members[i].me)
+		{
+			return members[i].role > 0;
+		}
+	}
+	return false;
+}
+
+namespace
+{
+	void Tell(String^ text)
+	{
+		auto dialog = ref new Windows::UI::Popups::MessageDialog(text);
+		concurrency::create_task(dialog->ShowAsync()).then([](concurrency::task<Windows::UI::Popups::IUICommand^> t)
+		{
+			try
+			{
+				t.get();
+			}
+			catch (Exception^)
+			{
+			}
+		});
+	}
+}
+
+void ChatInfoPage::Act(int action, const std::string &value, const std::string &member, String^ failKey, String^ name)
+{
+	std::vector<std::string> members;
+	if (!member.empty())
+	{
+		members.push_back(member);
+	}
+	AppHost::Current().Client().GroupAction(_jid, action, value, members, [failKey, name](const sup::wire::Reply &reply)
+	{
+		if (!reply.ok())
+		{
+			Localizer &loc = AppHost::Current().Localizer();
+			Tell(failKey != nullptr ? loc.Format(failKey, name != nullptr ? name : L"") : Str(reply.error));
+		}
+	});
+}
+
+namespace
+{
+	AppBarButton^ BarButton(String^ label, IconElement^ icon, std::function<void()> click)
+	{
+		auto button = ref new AppBarButton();
+		button->Label = label;
+		button->Icon = icon;
+		button->Click += ref new RoutedEventHandler([click](Object^, RoutedEventArgs^) { click(); });
+		return button;
+	}
+
+	SymbolIcon^ Glyph(Symbol symbol)
+	{
+		auto icon = ref new SymbolIcon();
+		icon->Symbol = symbol;
+		return icon;
+	}
+
+	// A TextBox for a dialog, under its header.
+	TextBox^ DialogBox(String^ header, String^ text)
+	{
+		auto box = ref new TextBox();
+		box->Header = header;
+		box->PlaceholderText = header;  // what goes in it, as every box says
+		box->Text = text;
+		box->MaxLength = 100;
+		return box;
+	}
+}
+
+// The bar holds the page's actions (the user's, 2026-11-15: no row of them on
+// the page, and this order). A person: call, video, message, search; in its
+// menu mute / unmute, edit (their name in our WhatsApp, protocol 22 - the
+// phone's address book is not Sup's to change), share their card. A group:
+// message, search; in the menu mute / unmute and, while we are in it, edit
+// its subject and leave it. Mute says what a tap does (ShowMute).
+void ChatInfoPage::ShowBar()
+{
+	if (_model == nullptr)
+	{
+		return;
+	}
+	const bool group = _model->IsGroup();
+	const bool member = group && _model->Group().chatId != 0 && _model->Group().member;
+	AddMember->Visibility = Shown(member);
+	// Not over the viewer's picture flying home: the flight shows it as it ends.
+	if (!ChatMediaPage::KeepsBar(this))
+	{
+		Bar->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		Sup::Controls::BarRoom::Refit(this);  // the bar's room now: the list ends over it, not under
+	}
+	if (Bar->PrimaryCommands->Size > 0 && _barMember == member)
+	{
+		return;
+	}
+	_barMember = member;
+	Bar->PrimaryCommands->Clear();
+	Bar->SecondaryCommands->Clear();
+	Localizer &loc = AppHost::Current().Localizer();
+	WeakReference weak(this);
+	// One action: its handler, on the page if it is still there.
+	auto act = [weak](void (ChatInfoPage::*what)()) -> std::function<void()>
+	{
+		return [weak, what]()
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				(self->*what)();
+			}
+		};
+	};
+	auto menu = [this](String^ label, std::function<void()> click)
+	{
+		Bar->SecondaryCommands->Append(BarButton(label, nullptr, click));
+	};
+	auto searchIcon = ref new BitmapIcon();
+	searchIcon->UriSource = ref new Uri(L"ms-appx:///Assets/Wa/search.png");
+	if (!group)
+	{
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoCall"), Glyph(Symbol::Phone), act(&ChatInfoPage::Call)));
+		Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoVideo"), Glyph(Symbol::Video), act(&ChatInfoPage::Video)));
+	}
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"SupInfoMessage"), Glyph(Symbol::Message), act(&ChatInfoPage::Message)));
+	Bar->PrimaryCommands->Append(BarButton(loc.GetLower(L"Search"), searchIcon, act(&ChatInfoPage::Search)));
+	_muteButton = BarButton(L"", nullptr, act(&ChatInfoPage::ToggleMute));
+	Bar->SecondaryCommands->Append(_muteButton);
+	ShowMute();
+	if (!group)
+	{
+		menu(loc.GetLower(L"Edit"), act(&ChatInfoPage::EditName));
+		menu(loc.GetLower(L"ShareContact"), act(&ChatInfoPage::Share));
+	}
+	else if (member)
+	{
+		menu(loc.GetLower(L"Edit"), act(&ChatInfoPage::EditSubject));
+		menu(loc.GetLower(L"LeaveGroup"), act(&ChatInfoPage::ConfirmLeave));
+	}
+}
+
+void ChatInfoPage::Search()
+{
+	ChatPage::OpenOnSearch();
+	App::ShowChat(Str(_jid));
+}
+
+void ChatInfoPage::Share()
+{
+	CardSharing::ShareContact(Str(_jid));
+}
+
+// The group's first row: the recipient picker, then GroupAction Add.
+void ChatInfoPage::OnAddMemberClick(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	WeakReference weak(this);
+	RecipientPickerPage::Start(L"GroupAddParticipant", false, [weak](String^ jid, String^ title)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		auto frame = dynamic_cast<Windows::UI::Xaml::Controls::Frame^>(Window::Current->Content);
+		if (frame != nullptr && frame->CanGoBack)
+		{
+			frame->GoBack();  // the picker goes; the info page shows the new member by Changed
+		}
+		if (self != nullptr)
+		{
+			self->Act(sup::wire::GroupAction::Add, std::string(), sup::data::utf8(jid->Data(), jid->Length()),
+				L"GroupAddParticipantFailGeneric", title);
+		}
+	});
+}
+
+void ChatInfoPage::EditSubject()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto box = DialogBox(nullptr, HeroName->Text);
+	box->PlaceholderText = loc.Get(L"GroupInfoSubjectFull");
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"GroupInfoSubjectFull");
+	dialog->Content = box;
+	dialog->PrimaryButtonText = loc.Get(L"Done");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak, box](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() == ContentDialogResult::Primary && self != nullptr && !box->Text->IsEmpty())
+			{
+				self->Act(sup::wire::GroupAction::Subject, sup::data::utf8(box->Text->Data(), box->Text->Length()),
+					std::string(), nullptr, nullptr);
+			}
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+// A person's name in our WhatsApp: first and last, as WhatsApp Web asks them.
+void ChatInfoPage::EditName()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	// The name now, split at its first space.
+	std::wstring name = HeroName->Text->Data();
+	const size_t space = name.find(L' ');
+	auto first = DialogBox(loc.Get(L"SupInfoFirstName"), ref new String(name.substr(0, space).c_str()));
+	auto last = DialogBox(loc.Get(L"SupInfoLastName"),
+		space != std::wstring::npos ? ref new String(name.substr(space + 1).c_str()) : L"");
+	last->Margin = Thickness(0, 9.6, 0, 0);
+	auto boxes = ref new StackPanel();
+	boxes->Children->Append(first);
+	boxes->Children->Append(last);
+	auto dialog = ref new ContentDialog();
+	dialog->Title = loc.Get(L"Edit");
+	dialog->Content = boxes;
+	dialog->PrimaryButtonText = loc.Get(L"Done");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak, first, last](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() != ContentDialogResult::Primary || self == nullptr || first->Text->IsEmpty())
+			{
+				return;
+			}
+			const std::string firstName = sup::data::utf8(first->Text->Data(), first->Text->Length());
+			const std::string lastName = sup::data::utf8(last->Text->Data(), last->Text->Length());
+			AppHost::Current().Client().EditContact(self->_jid, firstName,
+				lastName.empty() ? firstName : firstName + " " + lastName, [](const sup::wire::Reply &reply)
+			{
+				if (!reply.ok())
+				{
+					Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
+				}
+			});
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void ChatInfoPage::ConfirmLeave()
+{
+	Localizer &loc = AppHost::Current().Localizer();
+	auto dialog = ref new ContentDialog();
+	auto body = ref new TextBlock();
+	body->Text = loc.Format(L"ConfirmLeaveGroup", HeroName->Text);
+	body->TextWrapping = TextWrapping::Wrap;
+	dialog->Content = body;
+	dialog->PrimaryButtonText = loc.GetLower(L"LeaveGroup");
+	dialog->SecondaryButtonText = loc.Get(L"Cancel");
+	WeakReference weak(this);
+	concurrency::create_task(dialog->ShowAsync()).then([weak](concurrency::task<ContentDialogResult> t)
+	{
+		try
+		{
+			ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+			if (t.get() == ContentDialogResult::Primary && self != nullptr)
+			{
+				self->Act(sup::wire::GroupAction::Leave, std::string(), std::string(), nullptr, nullptr);
+			}
+		}
+		catch (Exception^)
+		{
+		}
+	}, concurrency::task_continuation_context::use_current());
+}
+
+void ChatInfoPage::Message()
+{
+	App::ShowChat(Str(_jid));
+}
+
+void ChatInfoPage::Call()
+{
+	AppHost::Current().Calls().Place(_jid);
+}
+
+void ChatInfoPage::Video()
+{
+	AppHost::Current().Calls().Place(_jid, true);
+}
+
+// The chat's mute as the chat list knows it (its row, ChatListModel).
+bool ChatInfoPage::Muted() const
+{
+	ChatItem^ row = AppHost::Current().Chats().Find(Str(_jid));
+	return row != nullptr && row->Muted;
+}
+
+void ChatInfoPage::ShowMute()
+{
+	if (_muteButton == nullptr)
+	{
+		return;  // no bar yet: ShowBar comes here once it has made it
+	}
+	// In the bar's menu: what a tap does.
+	_muteButton->Label = AppHost::Current().Localizer().GetLower(Muted() ? L"Unmute" : L"MuteTitle");
+}
+
+void ChatInfoPage::ToggleMute()
+{
+	if (!Muted())
+	{
+		Views::ChatListPanel::ShowMuteMenu(Str(_jid), Members);  // over the page: a bar's button anchors no menu
+		return;
+	}
+	AppHost::Current().Client().ChatAction(_jid, sup::wire::ChatAction::Mute, 0, [](const sup::wire::Reply &reply)
+	{
+		if (!reply.ok())
+		{
+			Tell(AppHost::Current().Localizer().Get(L"SupChatActionFailed"));
+		}
+	});
+}
+
+// 2.16's GroupParticipantViewModel menu, the parts Sup can do: message them,
+// their info. Ours has none.
+void ChatInfoPage::OnMemberClick(Object^ sender, ItemClickEventArgs^ e)
+{
+	(void) sender;
+	ContactItem^ item = dynamic_cast<ContactItem^>(e->ClickedItem);
+	if (item == nullptr || item->Jid == Str(sup::data::bareJid(AppHost::Current().Client().CurrentState().me)))
+	{
+		return;
+	}
+	Localizer &loc = AppHost::Current().Localizer();
+	String^ jid = item->Jid;
+	auto menu = ref new MenuFlyout();
+	auto message = ref new MenuFlyoutItem();
+	message->Text = loc.Format(L"OpenSender", item->Name);
+	message->Click += ref new RoutedEventHandler([jid](Object^, RoutedEventArgs^) { App::ShowChat(jid); });
+	menu->Items->Append(message);
+	auto info = ref new MenuFlyoutItem();
+	info->Text = loc.Get(L"ViewContactDetails");
+	WeakReference weak(this);
+	info->Click += ref new RoutedEventHandler([weak, jid](Object^, RoutedEventArgs^)
+	{
+		ChatInfoPage^ self = weak.Resolve<ChatInfoPage>();
+		if (self != nullptr && self->Frame != nullptr)
+		{
+			Forget();
+			self->Frame->Navigate(ChatInfoPage::typeid, jid);
+		}
+	});
+	menu->Items->Append(info);
+	// An admin's: 2.16's make / dismiss admin and remove.
+	if (_model != nullptr && _model->IsGroup() && _model->Group().member && WeAreAdmin())
+	{
+		const std::string member = sup::data::utf8(jid->Data(), jid->Length());
+		String^ name = item->Name;
+		const bool admin = !item->UpperRight->IsEmpty();
+		auto role = ref new MenuFlyoutItem();
+		role->Text = loc.Get(admin ? L"DismissGroupAdmin" : L"MakeGroupAdmin");
+		role->Click += ref new RoutedEventHandler([weak, member, name, admin](Object^, RoutedEventArgs^)
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				self->Act(admin ? sup::wire::GroupAction::Demote : sup::wire::GroupAction::Promote, std::string(), member,
+					admin ? L"GroupDismissParticipantFail" : L"GroupPromoteParticipantFailGeneric", name);
+			}
+		});
+		menu->Items->Append(role);
+		auto remove = ref new MenuFlyoutItem();
+		remove->Text = loc.Format(L"RemoveFromGroup", name);
+		remove->Click += ref new RoutedEventHandler([weak, member, name](Object^, RoutedEventArgs^)
+		{
+			if (ChatInfoPage^ self = weak.Resolve<ChatInfoPage>())
+			{
+				self->Act(sup::wire::GroupAction::Remove, std::string(), member, L"GroupRemoveParticipantFailGeneric", name);
+			}
+		});
+		menu->Items->Append(remove);
+	}
+	auto container = dynamic_cast<FrameworkElement^>(Members->ContainerFromItem(item));
+	menu->ShowAt(container != nullptr ? container : static_cast<FrameworkElement^>(Members));
+}
+
+void ChatInfoPage::FitName()
+{
+	const float inf = std::numeric_limits<float>::infinity();
+	HeroName->Measure(Size(inf, inf));
+	NameRail->Height = HeroName->DesiredSize.Height;
+}
+
+// Held 1.5 s at each end, between them at 48 DIP a second, for as long as the
+// page shows; the rail clips it to the page's width meanwhile.
+void ChatInfoPage::StartMarquee()
+{
+	const double room = Hero->ActualWidth - 2 * 19.2;
+	if (room <= 0 || (_marquee != nullptr && room == _marqueeRoom && String::CompareOrdinal(HeroName->Text, _marqueeText) == 0))
+	{
+		return;
+	}
+	StopMarquee();
+	const float inf = std::numeric_limits<float>::infinity();
+	HeroName->Measure(Size(inf, inf));
+	const double over = HeroName->DesiredSize.Width - room;
+	if (over <= 0)
+	{
+		return;
+	}
+	_marqueeText = HeroName->Text;
+	_marqueeRoom = room;
+	auto clip = ref new Windows::UI::Xaml::Media::RectangleGeometry();
+	clip->Rect = Rect(0, -48, float(room), float(NameRail->Height + 96));  // the line's accents and tails stay
+	NameRail->Clip = clip;
+	const double hold = 1.5, run = over / 48;
+	auto a = ref new Windows::UI::Xaml::Media::Animation::DoubleAnimationUsingKeyFrames();
+	const double keys[][2] = { { 0, 0 }, { hold, 0 }, { hold + run, -over }, { 2 * hold + run, -over }, { 2 * hold + 2 * run, 0 } };
+	for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
+	{
+		auto key = ref new Windows::UI::Xaml::Media::Animation::LinearDoubleKeyFrame();
+		TimeSpan t;
+		t.Duration = static_cast<long long>(keys[i][0] * 10000000);
+		key->KeyTime = Windows::UI::Xaml::Media::Animation::KeyTimeHelper::FromTimeSpan(t);
+		key->Value = keys[i][1];
+		a->KeyFrames->Append(key);
+	}
+	_marquee = ref new Windows::UI::Xaml::Media::Animation::Storyboard();
+	_marquee->RepeatBehavior = Windows::UI::Xaml::Media::Animation::RepeatBehaviorHelper::Forever;
+	Windows::UI::Xaml::Media::Animation::Storyboard::SetTarget(a, HeroNameMove);
+	Windows::UI::Xaml::Media::Animation::Storyboard::SetTargetProperty(a, L"TranslateX");
+	_marquee->Children->Append(a);
+	_marquee->Begin();
+}
+
+void ChatInfoPage::StopMarquee()
+{
+	if (_marquee != nullptr)
+	{
+		_marquee->Stop();
+		_marquee = nullptr;
+	}
+	_marqueeText = nullptr;
+	NameRail->Clip = nullptr;
+}

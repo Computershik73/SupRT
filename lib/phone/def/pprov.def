@@ -1,0 +1,4 @@
+LIBRARY pprov.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

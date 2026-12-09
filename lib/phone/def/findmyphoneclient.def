@@ -1,0 +1,23 @@
+LIBRARY FindMyPhoneClient.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer
+    DoesMarketAllowLocationSync
+    DoesMarketAllowSms
+    EnableDisableLocationSync
+    EnableDisableMpn
+    GetAuthenticationServer
+    IsLocationSyncEnabled
+    IsLocationSyncOverridden
+    IsMpnEnabled
+    LocateDevice
+    LockDevice
+    RegisterDevice
+    RegisterDeviceOnLiveIdSetup
+    RingDevice
+    SaveConnectionStatus
+    SyncDeviceLocation
+    UpdateDeviceInfo
+    WipeDevice

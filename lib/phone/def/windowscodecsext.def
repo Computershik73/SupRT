@@ -1,0 +1,5 @@
+LIBRARY WINDOWSCODECSEXT.DLL
+EXPORTS
+    DllGetClassObject
+    IWICColorTransform_Initialize_Proxy
+    WICCreateColorTransform_Proxy

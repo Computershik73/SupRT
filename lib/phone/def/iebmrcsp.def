@@ -1,0 +1,4 @@
+LIBRARY IEBmrCsp.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

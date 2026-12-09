@@ -1,0 +1,4 @@
+LIBRARY PimIndexMaintenance.dll
+EXPORTS
+    ServiceMain
+    SvchostPushServiceGlobals

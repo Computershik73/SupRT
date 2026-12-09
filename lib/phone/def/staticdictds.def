@@ -1,0 +1,4 @@
+LIBRARY StaticDictDS.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject

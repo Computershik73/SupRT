@@ -1,0 +1,11 @@
+LIBRARY lfapi.dll
+EXPORTS
+    LocationClose
+    LocationIsMasterSwitchOn
+    LocationOpen
+    LocationRead
+    LocationRegister
+    LocationRequest
+    LocationRequestLatLon
+    LocationSuggestedQueryInterval
+    LocationUnregister

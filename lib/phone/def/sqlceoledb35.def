@@ -1,0 +1,7 @@
+LIBRARY sqlceoledb35.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain
+    DllRegisterServer
+    DllUnregisterServer

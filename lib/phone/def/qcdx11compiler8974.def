@@ -1,0 +1,4 @@
+LIBRARY qcdx11compiler8974.dll
+EXPORTS
+    LoadQCC
+    compile

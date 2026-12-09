@@ -1,0 +1,4 @@
+LIBRARY NETSETUPSVC.DLL
+EXPORTS
+    NetSetupServiceMain
+    SvchostPushServiceGlobals

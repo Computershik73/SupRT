@@ -1,0 +1,23 @@
+LIBRARY bnsclient.dll
+EXPORTS
+    BNSCCancelApplicationRequests
+    BNSCCreateNotification
+    BNSCDeleteNotification
+    BNSCDisableApplicationRequests
+    BNSCEnableApplicationRequests
+    BNSCGetBackgroundServiceId
+    BNSCGetBackgroundServiceProcessId
+    BNSCGetNotificationByID
+    BNSCGetNotificationByIndex
+    BNSCGetNotificationCount
+    BNSCGetPublicDeviceUniqueId
+    BNSCGetPublicDeviceUniqueIdEx
+    BNSCLaunchImmediateNotification
+    BNSCLaunchNotification
+    BNSCNotifyAgentRequestCompleted
+    BNSCNotifyDismiss
+    BNSCNotifyNabSyncMsg
+    BNSCNotifyOpenApp
+    BNSCNotifyPushMsg
+    BNSCNotifySnooze
+    BNSCUpdateNotification

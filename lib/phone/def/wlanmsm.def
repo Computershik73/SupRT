@@ -1,0 +1,5 @@
+LIBRARY WLANMSM.DLL
+EXPORTS
+    Dot11MsmDeInit
+    Dot11MsmInit
+    InitializeDll

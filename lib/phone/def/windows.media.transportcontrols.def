@@ -1,0 +1,5 @@
+LIBRARY Windows.Media.TransportControls.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetActivationFactory
+    DllGetClassObject

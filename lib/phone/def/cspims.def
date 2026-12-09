@@ -1,0 +1,5 @@
+LIBRARY CspIms.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    DllMain

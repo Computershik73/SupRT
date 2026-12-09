@@ -1,0 +1,3 @@
+LIBRARY LicenseInterop.dll
+EXPORTS
+    IsTrial

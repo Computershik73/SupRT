@@ -1,0 +1,13 @@
+LIBRARY DXTRANS.DLL
+EXPORTS
+    ?DXConstOverArray@@YAXPAVDXPMSAMPLE@@ABV1@K@Z
+    ?DXConstUnderArray@@YAXPAVDXPMSAMPLE@@ABV1@K@Z
+    ?DXDitherArray@@YAXPBUDXDITHERDESC@@@Z
+    ?DXLinearInterpolateArray@@YAXPBVDXBASESAMPLE@@PAUDXLIMAPINFO@@PAV1@K@Z
+    ?DXOverArray@@YAXPAVDXPMSAMPLE@@PBV1@K@Z
+    ?DXOverArrayMMX@@YAXPAVDXPMSAMPLE@@PBV1@K@Z
+    DllCanUnloadNow
+    DllEnumClassObjects
+    DllGetClassObject
+    DllRegisterServer
+    DllUnregisterServer

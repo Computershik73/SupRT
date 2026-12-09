@@ -1,0 +1,6 @@
+LIBRARY CommsMessageService.dll
+EXPORTS
+    DllCanUnloadNow
+    DllGetClassObject
+    ServiceMain
+    SvchostPushServiceGlobals

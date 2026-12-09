@@ -1,0 +1,3 @@
+LIBRARY COMPPKGSUP.DLL
+EXPORTS
+    InstantiateComponentFromPackage

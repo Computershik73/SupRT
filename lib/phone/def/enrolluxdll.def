@@ -1,0 +1,4 @@
+LIBRARY EnrollUXdll.dll
+EXPORTS
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded

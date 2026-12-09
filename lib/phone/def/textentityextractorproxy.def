@@ -1,0 +1,10 @@
+LIBRARY TextEntityExtractorProxy.dll
+EXPORTS
+    CancelOperations
+    CreateCreationContextInstance
+    CreateExecutionContextInstance
+    CreateTextEntityExtractorInstance
+    GetAvailableLocales
+    GetAvailableScenarios
+    GetAvailableSources
+    GetSupportedOptions

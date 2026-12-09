@@ -1,0 +1,26 @@
+LIBRARY GamesShared.dll
+EXPORTS
+    ?Create@SpotlightItem@@SAJPAPAV1@@Z
+    ?GetInstance@MarketplaceLookupHandler@@SA?AV?$UIXRefPtr@VMarketplaceLookupHandler@@@@XZ
+    ?GetInstance@XboxNowPlaying@@SA?AV?$UIXRefPtr@VXboxNowPlaying@@@@XZ
+    ?GetRandom@GamesSharedHelpers@@SANNN@Z
+    ?GetRandomInt@GamesSharedHelpers@@SAHHH@Z
+    ?GetUniformRandom@GamesSharedHelpers@@SANXZ
+    ?GetXboxCompanionAvailable@GamesSharedHelpers@@SA_NXZ
+    ?GetXboxCompanionDetailsEnabled@GamesSharedHelpers@@SA_NXZ
+    ?GetXboxLiveAvailable@GamesSharedHelpers@@SA_NXZ
+    ?LaunchGame@GameLauncher@@SAJKPAUIPMApplicationInfo@@PBG@Z
+    ?LaunchGameByGameID@GameLauncher@@SAJKKPBG@Z
+    ?LaunchMarketplace@@YAJKPBG@Z
+    ?LaunchMarketplaceLookup@MarketplaceLookupHandler@@SAXKK@Z
+    ?MakeAvatarUrl@GamesSharedHelpers@@SAJPBGPAPAUIUIXString@@@Z
+    ?MakeStringFromProperty@GamesSharedHelpers@@SAXPAUGF_ICollectionItem@@PBGPAPAUIUIXString@@@Z
+    ?Shutdown@MarketplaceLookupHandler@@SAXXZ
+    ?Shutdown@XboxNowPlaying@@SAXXZ
+    DllGetClassObject
+    GamesShared_Initialize
+    GamesShared_LaunchUriForGivenTask
+    GamesShared_Uninitialize
+    UIXGetSchemaFactory
+    UIXSchemaUnloaded
+    UIXSchemaUnloadedCallback

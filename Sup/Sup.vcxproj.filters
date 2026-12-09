@@ -1,0 +1,606 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Assets">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Fonts">
+      <UniqueIdentifier>{be77c0b0-3c77-514c-a8ef-00a87187cc6d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Probe">
+      <UniqueIdentifier>{1fd34a7b-2f6a-543c-9e4e-0e90568877b7}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Shadow">
+      <UniqueIdentifier>{5c1d6a0e-7f3b-4e2a-9d41-3b8e2f0a6c11}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Assets\Wa">
+      <UniqueIdentifier>{b62b9e5d-08f3-59ac-b625-dd2f218d22da}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Common">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Controls">
+      <UniqueIdentifier>{f93818ee-540e-4fe7-8330-36c25f5dfd4f}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Controls\Messages">
+      <UniqueIdentifier>{9c8afa48-94ee-5338-82ff-d63b5df6ddef}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Data">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000005}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Package">
+      <UniqueIdentifier>{22b6797c-7325-52dd-9720-288cc17a0486}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Package\supd">
+      <UniqueIdentifier>{acc46546-e0da-590b-a7b1-3c71ca0feea2}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Pages">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Platform">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000009}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Services">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000004}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000006}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\ipc">
+      <UniqueIdentifier>{6ff446d9-2132-5806-8eee-9083f085ed63}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\qr">
+      <UniqueIdentifier>{4314d720-c2f8-517f-91bf-594227711de4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared\wire">
+      <UniqueIdentifier>{a7410b2e-799b-5abc-bb18-ce2826efc14d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Strings">
+      <UniqueIdentifier>{a1e2b3c4-0001-4000-8000-000000000007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Themes">
+      <UniqueIdentifier>{e189ce1a-f768-4d99-bd7f-d582407aa128}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ViewModels">
+      <UniqueIdentifier>{c6501f7c-52f4-5c30-aa29-160fe56cabe9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Views">
+      <UniqueIdentifier>{a1174520-fc11-5eda-901f-61fc7e686ee8}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="Common\NavigationHelper.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="Common\RelayCommand.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="Common\SuspensionManager.h"><Filter>Common</Filter></ClInclude>
+    <ClInclude Include="App.xaml.h" />
+    <ClInclude Include="Pages\MainPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Services\AppHost.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\ControlClient.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\CoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\InProcCoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\SelfTest.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Platform\AppContainer.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\DesktopPartition.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\Proximity.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\Clipboard.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Platform\NamedPipe.h"><Filter>Platform</Filter></ClInclude>
+    <ClInclude Include="Services\PipeCoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\SwitchCoreLink.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="..\Shared\ipc\framestream.h"><Filter>Shared\ipc</Filter></ClInclude>
+    <ClInclude Include="Data\utf.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="..\Shared\sup_core.h"><Filter>Shared</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\wire.h"><Filter>Shared\wire</Filter></ClInclude>
+    <ClInclude Include="..\Shared\wire\protocol.h"><Filter>Shared\wire</Filter></ClInclude>
+    <ClInclude Include="Data\languages.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\setupflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\Injector.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Data\supdscript.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\cmdconsole.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\qr.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="..\Shared\qr\qrcodegen.h"><Filter>Shared\qr</Filter></ClInclude>
+    <ClInclude Include="Services\Localizer.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\Settings.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Controls\Loc.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Data\noisemath.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\selfwindow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\daypicker.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\callpalette.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\phoneformat.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\callview.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\screenflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\wizardflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\micflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\selfflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\viewerflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\bannerflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\supdflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\cameraflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\callflow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\hsm.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\resample.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\tones.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\plurals.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\reloadgate.h"><Filter>Data</Filter></ClInclude>
+    <None Include="Data\phoneformats.inc"><Filter>Data</Filter></None>
+    <None Include="Data\emojitables.inc"><Filter>Data</Filter></None>
+    <ClInclude Include="Services\SrwLock.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseRenderer.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseBackground.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoiseVs.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\NoisePs.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Motion.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\BarRoom.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Overlay.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\StepStrip.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\QuietTransitionInfo.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\FlowButton.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Services\NetworkMonitor.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Pages\SetupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Data\rows.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\preview.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\chattime.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\mainstatus.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\chatlistmerge.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\queries.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\reader.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\messagewindow.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\bubblelayout.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\emoji.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\phonematch.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\vcard.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\tilemath.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\viewerclose.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\mediagroup.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\mediabutton.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\richtext.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\Format.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\UiScheduler.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\TileLoader.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\PlaceFinder.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Data\tilequeue.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ChatItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ChatListModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ContactItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ContactListModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Controls\ChatItemControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\MainPageTitlePanel.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\UserItemControl.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\WaPageTitle.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="ViewModels\ContactGroups.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\PhoneContacts.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Views\PeopleList.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ChatListPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\JumpGrid.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\MetroMainView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Pages\SettingsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\CallScreenPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\BackgroundPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\DesignProbeSheetPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\DesignProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ProbePage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MessageItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MessageModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Controls\HoldGesture.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Views\MessageListView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Pages\ChatPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Controls\MessageBubble.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\MessageFooter.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\RichParagraph.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\TextMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\LargeEmojiMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\UnreadDividerView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\MessageMedia.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\ImageMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\AudioMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\DocumentMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\LayerPanel.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\AlbumMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\ContactMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\LocationMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\StickerMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\RevokedMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\UnsupportedMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\Messages\QuotedMessageView.h"><Filter>Controls\Messages</Filter></ClInclude>
+    <ClInclude Include="Controls\WaInputBox.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Views\ChatInputPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Services\PickerContinuation.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Controls\MediaCell.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Controls\InfoField.h"><Filter>Controls</Filter></ClInclude>
+    <ClInclude Include="Services\MediaActions.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\CallAudio.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\CallService.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\LiveTile.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\Forwarding.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MediaItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\MediaModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\InfoModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Pages\RecipientPickerPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\AboutPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Services\CardSharing.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\BookFooter.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\StickerCache.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Pages\NewGroupPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ArchivedChatsPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\MediaListPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\SearchPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\LocationPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ChatMediaPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ChatInfoPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Views\EmojiPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Services\VoiceRecorder.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Services\VoicePlayer.h"><Filter>Services</Filter></ClInclude>
+    <ClInclude Include="Pages\CropPage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Pages\ProfilePage.xaml.h"><Filter>Pages</Filter></ClInclude>
+    <ClInclude Include="Views\InAppBanner.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\BackgroundSetupView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\AttachPanel.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\MediaTabView.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\ProfilePhoto.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\MediaStrip.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\DayPicker.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Data\calllog.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\typing.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Data\tileid.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="ViewModels\TabHeader.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\CallLogItem.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="ViewModels\CallLogModel.h"><Filter>ViewModels</Filter></ClInclude>
+    <ClInclude Include="Views\StatusGrid.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Views\CallHistoryList.xaml.h"><Filter>Views</Filter></ClInclude>
+    <ClInclude Include="Data\annexb.h"><Filter>Data</Filter></ClInclude>
+    <ClInclude Include="Services\CallVideo.h"><Filter>Services</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="Pages\MainPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Themes\Generic.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\Sup.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\WhatsApp.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\Layers.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Themes\Messages.xaml"><Filter>Themes</Filter></Page>
+    <Page Include="Pages\SetupPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\ChatListPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\MetroMainView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\PeopleList.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\SettingsPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\CallScreenPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\BackgroundPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\DesignProbeSheetPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\DesignProbePage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ProbePage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\MessageListView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\ChatPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\ChatInputPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\AttachPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\MediaTabView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\ProfilePhoto.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\MediaStrip.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\DayPicker.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\RecipientPickerPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\AboutPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\NewGroupPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ArchivedChatsPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\MediaListPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\SearchPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\LocationPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ChatMediaPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ChatInfoPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\EmojiPanel.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Pages\CropPage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Pages\ProfilePage.xaml"><Filter>Pages</Filter></Page>
+    <Page Include="Views\InAppBanner.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\BackgroundSetupView.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\StatusGrid.xaml"><Filter>Views</Filter></Page>
+    <Page Include="Views\CallHistoryList.xaml"><Filter>Views</Filter></Page>
+  </ItemGroup>
+  <ItemGroup>
+    <AppxManifest Include="Package.appxmanifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="Assets\BadgeLogo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\BadgeLogo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\BadgeLogo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Logo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Logo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Logo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SmallLogo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SmallLogo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SmallLogo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SplashScreen.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SplashScreen.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\SplashScreen.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Square71x71Logo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Square71x71Logo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Square71x71Logo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\StoreLogo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\StoreLogo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\StoreLogo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\WideLogo.scale-100.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\WideLogo.scale-140.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\WideLogo.scale-240.png"><Filter>Assets</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-100.png"><Filter>Assets\Probe</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-140.png"><Filter>Assets\Probe</Filter></Image>
+    <Image Include="Assets\Probe\scale.scale-240.png"><Filter>Assets\Probe</Filter></Image>
+    <Image Include="Assets\Shadow\layer1.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
+    <Image Include="Assets\Shadow\layer2.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
+    <Image Include="Assets\Shadow\tile.scale-240.png"><Filter>Assets\Shadow</Filter></Image>
+    <Image Include="Assets\Wa\add.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\message.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mute-call.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\phone.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\speaker.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\wa-callscreen-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\default-contact-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\default-group-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-audio.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-blue-checks.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-blue-mic.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-check.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-clock.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-contact.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-doc.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-double-check.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-error.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-gif.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-green-mic.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-location.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-mic.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-mute.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-photo.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-pin.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-revoke.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-sticker.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-video.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\newgroup.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\search.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\title-msg.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\unread-arrow.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\audio.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\doc-doc.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\doc-file.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\doc-pdf.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\doc-ppt.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\doc-xls.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\download.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-check.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-clock.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-double-check.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\inline-solid-error.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\location.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-blue.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-recent.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-people.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-nature.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-activity.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-food.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-travel.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-objects.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-symbols.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-flags.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji-delete.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-red.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-subtle.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-white.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-green.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\mic-grey.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\play.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attachment.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\copy.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\delete.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\emoji.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\forward.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\keyboard.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\sendmsg.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\dismiss.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\overflowdots.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\media-overlay.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\icon-save.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\icon-contact.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\encrypted.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-camera.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-picture.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-doc.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-contact.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-audio.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\attach-location.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\whatsapp-icon.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\title-phone.scale-240.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\call-message.png"><Filter>Assets\Wa</Filter></Image>
+    <Image Include="Assets\Wa\call-video.png"><Filter>Assets\Wa</Filter></Image>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(SupCoreOut)SupCore.dll"><Filter>Package</Filter></None>
+    <None Include="$(SupCoreOut)sqlite3.dll"><Filter>Package</Filter></None>
+    <None Include="$(SupCoreOut)cacert.pem"><Filter>Package</Filter></None>
+    <None Include="WindowsPhoneReservedAppInfo.xml" />
+    <None Include="Controls\Noise.hlsl"><Filter>Controls</Filter></None>
+    <None Include="Assets\Wa\end_call.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\emoji_picker_model.json"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Wa\incoming.wav"><Filter>Assets\Wa</Filter></None>
+    <None Include="Assets\Fonts\TwemojiMozilla.ttf"><Filter>Assets\Fonts</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(SupDaemonOut)supd.exe"><Filter>Package\supd</Filter></None>
+    <None Include="$(SupDaemonOut)SupCore.dll"><Filter>Package\supd</Filter></None>
+    <None Include="$(SupDaemonOut)sqlite3.dll"><Filter>Package\supd</Filter></None>
+    <None Include="$(SupDaemonOut)cacert.pem"><Filter>Package\supd</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="App.xaml.cpp" />
+    <ClCompile Include="Pages\MainPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Common\NavigationHelper.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="Common\RelayCommand.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="Common\SuspensionManager.cpp"><Filter>Common</Filter></ClCompile>
+    <ClCompile Include="Services\AppHost.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\ControlClient.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\InProcCoreLink.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\PipeCoreLink.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\SelfTest.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="pch.cpp" />
+    <ClCompile Include="Services\Localizer.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\Settings.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\Injector.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Controls\Loc.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\NoiseRenderer.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\NoiseBackground.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Motion.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\BarRoom.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Overlay.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\StepStrip.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\FlowButton.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Services\NetworkMonitor.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Pages\SetupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Services\Format.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\UiScheduler.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\TileLoader.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Data\tilequeue.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="ViewModels\ChatItem.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\ChatListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\ContactListModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Controls\ChatItemControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\MainPageTitlePanel.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\UserItemControl.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\WaPageTitle.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="ViewModels\ContactGroups.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\PhoneContacts.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Views\PeopleList.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ChatListPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\JumpGrid.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\MetroMainView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Pages\SettingsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\CallScreenPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\BackgroundPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\DesignProbeSheetPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\DesignProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ProbePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Data\utf.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\phoneformat.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\wire.cpp"><Filter>Shared\wire</Filter></ClCompile>
+    <ClCompile Include="..\Shared\wire\protocol.cpp"><Filter>Shared\wire</Filter></ClCompile>
+    <ClCompile Include="..\Shared\ipc\framestream.cpp"><Filter>Shared\ipc</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Platform\AppContainer.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\Proximity.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\Clipboard.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Platform\NamedPipe.cpp"><Filter>Platform</Filter></ClCompile>
+    <ClCompile Include="Data\languages.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\setupflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\supdscript.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\cmdconsole.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\qr.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="..\Shared\qr\qrcodegen.c"><Filter>Shared\qr</Filter></ClCompile>
+    <ClCompile Include="Data\noisemath.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\selfwindow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\daypicker.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\callpalette.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\rows.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\preview.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\chattime.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\mainstatus.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\chatlistmerge.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\queries.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\reader.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\callview.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\screenflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\wizardflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\micflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\selfflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\viewerflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\bannerflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\supdflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\cameraflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\callflow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\resample.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\tones.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\plurals.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\reloadgate.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\messagewindow.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\bubblelayout.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\emoji.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\phonematch.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\vcard.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\tilemath.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\viewerclose.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\mediagroup.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\mediabutton.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\richtext.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MessageItem.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MessageModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Controls\HoldGesture.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Views\MessageListView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Pages\ChatPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Controls\MessageBubble.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\MessageFooter.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\RichParagraph.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\TextMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\LargeEmojiMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\UnreadDividerView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\MessageMedia.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\ImageMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\AudioMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\DocumentMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\LayerPanel.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\AlbumMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\ContactMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\LocationMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\StickerMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\RevokedMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\UnsupportedMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\Messages\QuotedMessageView.cpp"><Filter>Controls\Messages</Filter></ClCompile>
+    <ClCompile Include="Controls\WaInputBox.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Views\ChatInputPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Services\PickerContinuation.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Controls\MediaCell.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Controls\InfoField.cpp"><Filter>Controls</Filter></ClCompile>
+    <ClCompile Include="Services\MediaActions.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\CallAudio.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\CallService.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\LiveTile.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\Forwarding.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MediaItem.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\MediaModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="ViewModels\InfoModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Pages\RecipientPickerPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\AboutPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Services\CardSharing.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\BookFooter.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\StickerCache.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Pages\NewGroupPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ArchivedChatsPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\MediaListPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\SearchPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\LocationPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ChatMediaPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ChatInfoPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Views\EmojiPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Services\VoiceRecorder.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Services\VoicePlayer.cpp"><Filter>Services</Filter></ClCompile>
+    <ClCompile Include="Pages\CropPage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Pages\ProfilePage.xaml.cpp"><Filter>Pages</Filter></ClCompile>
+    <ClCompile Include="Views\InAppBanner.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\BackgroundSetupView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\AttachPanel.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\MediaTabView.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\ProfilePhoto.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\MediaStrip.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\DayPicker.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Data\calllog.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\typing.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Data\tileid.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="ViewModels\CallLogModel.cpp"><Filter>ViewModels</Filter></ClCompile>
+    <ClCompile Include="Views\StatusGrid.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Views\CallHistoryList.xaml.cpp"><Filter>Views</Filter></ClCompile>
+    <ClCompile Include="Data\annexb.cpp"><Filter>Data</Filter></ClCompile>
+    <ClCompile Include="Services\CallVideo.cpp"><Filter>Services</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <PRIResource Include="Strings\en-US\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\ru-RU\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\de-DE\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\es-ES\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\tr-TR\Resources.resw"><Filter>Strings</Filter></PRIResource>
+  </ItemGroup>
+</Project>
