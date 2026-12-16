@@ -42,6 +42,7 @@ namespace Sup
 		static Services::UiTheme LaunchTheme();
 
 	private:
+		void ApplyLaunchTheme();
 		// The window's content for any activation: the services, the frame, the
 		// first page; then chat (a JID, "" none) on top of the main page.
 		void Open(Windows::ApplicationModel::Activation::IActivatedEventArgs^ e, Platform::String^ arguments, Platform::String^ chat);
