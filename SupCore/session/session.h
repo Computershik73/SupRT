@@ -44,6 +44,7 @@ public:
     struct Options {
         std::string caFile;         // PEM bundle for baileys' TLS
         bool fetchVersion = true;   // ask web.whatsapp.com for the current WA Web version
+        std::string versionFile;    // SupRT: where the version is kept between starts (UTF-8; "": not kept)
         // Hooks, all on the session thread:
         std::function<void(wa::auth::Config &)> configure;  // before a socket is made
         std::function<void(Socket &)> attach;               // a new socket, before connect()
@@ -90,6 +91,7 @@ private:
     void publish();
     void finishLogout(bool tellWhatsApp);  // the socket's logout (when open), then everything local goes
     void beat();  // a heartbeat: ping, or reconnect a silent connection
+    void chooseVersion();  // the saved WA Web version, or a fetched one
 
     auth::AuthStore &auth_;
     Options opts_;
@@ -103,6 +105,7 @@ private:
     uint64_t gen_ = 0;                  // tags updates: late ones from a destroyed socket are ignored
     std::array<int, 3> version_;
     bool versionFetched_ = false;
+    bool versionRejected_ = false;  // WhatsApp answered 405: the saved version is no good
     bool wantConnected_ = false;
     bool suspended_ = false;  // SupRT: between suspend() and resume(), no socket
     int failures_ = 0;

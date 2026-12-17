@@ -1,10 +1,14 @@
 #include "session/session.h"
 
 #include <algorithm>
+#include <ctime>
+#include <fstream>
+#include <iterator>
 
 #include "auth/authstore.h"
 #include "config.h"
 #include "log/log.h"
+#include "paths.h"
 #include "logger.h"
 #include "session/heartbeat.h"
 #include "session/policy.h"
@@ -115,11 +119,9 @@ void Session::connectNow()
 {
     if (sock_ || !wantConnected_ || suspended_) return;
     retryAt_.reset();
-    if (opts_.fetchVersion && !versionFetched_) {  // blocks up to 10 s: this thread only
+    if (opts_.fetchVersion && !versionFetched_) {
         versionFetched_ = true;
-        SUP_LOG("wa") << "fetching the WA Web version";
-        if (std::optional<std::array<int, 3>> v = wa::socket::fetchLatestWaWebVersion(opts_.caFile, 10)) version_ = *v;
-        SUP_LOG("wa") << "WA Web version" << version_[0] << version_[1] << version_[2];
+        chooseVersion();
     }
 
     wa::auth::Config cfg;
@@ -152,6 +154,34 @@ void Session::connectNow()
         SUP_WARN("wa") << "connect failed:" << e.what();
         onClosed(0, e.what());
     }
+}
+
+// SupRT: the saved version when it is a week old at most and WhatsApp has not
+// refused it; otherwise fetched (blocks up to 10 s: this thread only) and saved.
+void Session::chooseVersion()
+{
+    const int64_t now = std::time(nullptr);
+    if (!opts_.versionFile.empty() && !versionRejected_) {
+        std::ifstream in(paths::fsPath(opts_.versionFile));
+        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (std::optional<SavedVersion> saved = parseSavedVersion(text)) {
+            version_ = saved->version;  // also the one to fall back on if the fetch fails
+            if (savedVersionFresh(*saved, now)) {
+                SUP_LOG("wa") << "WA Web version" << version_[0] << version_[1] << version_[2] << "(saved)";
+                return;
+            }
+        }
+    }
+    versionRejected_ = false;
+    SUP_LOG("wa") << "fetching the WA Web version";
+    if (std::optional<std::array<int, 3>> v = wa::socket::fetchLatestWaWebVersion(opts_.caFile, 10)) {
+        version_ = *v;
+        if (!opts_.versionFile.empty()) {
+            std::ofstream out(paths::fsPath(opts_.versionFile), std::ios::trunc);
+            out << formatSavedVersion({version_, now});
+        }
+    }
+    SUP_LOG("wa") << "WA Web version" << version_[0] << version_[1] << version_[2];
 }
 
 void Session::destroySocket()
@@ -211,7 +241,10 @@ void Session::onClosed(int reason, const std::string &error)
     SUP_LOG("wa") << "closed" << reason << error.c_str() << "->" << int(d.kind) << d.delayMs;
 
     if (d.kind == Decision::Reconnect) {
-        if (d.refetchVersion) versionFetched_ = false;
+        if (d.refetchVersion) {
+            versionFetched_ = false;
+            versionRejected_ = true;
+        }
         if (reason != 515) ++failures_;
         if (d.delayMs == 0) {
             connectNow();

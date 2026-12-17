@@ -195,6 +195,13 @@ void Messenger::configure(wa::auth::Config &cfg)
 void Messenger::attach(Socket &sock)
 {
     Socket *s = &sock;  // the handlers die with the socket
+    backlogDone_ = false;
+    settled_ = false;
+    sock.ev.on<wa::socket::ConnectionUpdate>([this](const wa::socket::ConnectionUpdate &u) {
+        if (!u.receivedPendingNotifications.value_or(false)) return;
+        backlogDone_ = true;
+        trySettle();
+    });
     // Consolidated batches (a whole history chunk at once): one writer operation each.
     sock.eventBuffer().process([this, s](const wa::EventBatch &b) {
         if (b.historySet && hooks_.sync)
@@ -299,6 +306,22 @@ void Messenger::onOpen()
         resendOutbox();
         watchPresence(watched_);
     });
+    // The rest waits for the offline messages (trySettle). Should the server never say
+    // they are in, 20 s is long enough to stop waiting.
+    if (std::shared_ptr<Socket> sock = socket_())
+        sock->schedule(std::chrono::seconds(20), [this] {
+            backlogDone_ = true;
+            trySettle();
+        });
+    trySettle();
+}
+
+// SupRT: on a slow line the groups' lists, names, avatars and stickers used to start with the
+// connection and share the few kB/s with the messages the person came for.
+void Messenger::trySettle()
+{
+    if (!online_ || !backlogDone_ || settled_.exchange(true)) return;
+    SUP_LOG("wa") << "connection settled: the jobs after it start";
     bulk_.post([this] { syncGroups(); });
     bulk_.post([this] { resolveLids(); });
     bulk_.post([this] { resolveNames(); });
@@ -307,6 +330,27 @@ void Messenger::onOpen()
         std::set<std::string> waiting;
         waiting.swap(avatarWaiting_);
         for (const std::string &jid : waiting) fetchAvatar(jid);
+    });
+}
+
+TaskNote Messenger::taskNote(const char *name)
+{
+    try {
+        db::Stmt s = reader().prepare("SELECT value FROM meta WHERE key = ?1");
+        s.bind(1, std::string("task.") + name);
+        if (s.step()) return parseTaskNote(std::string(s.text(0)));
+    } catch (const std::exception &e) {
+        SUP_WARN("wa") << "task note" << name << e.what();
+    }
+    return TaskNote();
+}
+
+void Messenger::noteTask(const char *name, const std::string &sig)
+{
+    const std::string key = std::string("task.") + name;
+    const std::string value = formatTaskNote({nowMs(), sig});
+    writer_.post([key, value](store::Txn &t) {
+        t.db().prepare("INSERT OR REPLACE INTO meta (key, value) VALUES (?1, ?2)").bind(1, key).bind(2, value).exec();
     });
 }
 
@@ -1286,7 +1330,11 @@ void Messenger::resolveLids()
         return;
     }
     resolve(unknown);
-    if (!unknown.empty() && online_) {
+    // SupRT: the same LIDs stay unknown for good (no number is told), and asking about them at every
+    // connect only crowds the line: once more only when the set of them changed, or after a day.
+    const std::string openSig = taskSignature(unknown);
+    const bool ask = !unknown.empty() && online_ && taskDue(taskNote("lids"), openSig, nowMs(), 24 * 3600 * 1000);
+    if (ask) {
         // SupRT: the server tells a number's LID, not a LID's number: ask it for
         // the numbers of our 1:1 chats whose LID we do not know (usync, in
         // chunks); baileys keeps what it learns, and the LIDs left resolve.
@@ -1301,16 +1349,19 @@ void Messenger::resolveLids()
             SUP_WARN("wa") << "numbers without a LID:" << e.what();
         }
         const size_t kChunk = 100;
+        bool failed = false;
         for (size_t i = 0; i < pns.size() && !stopping_; i += kChunk) {
             const std::vector<std::string> chunk(pns.begin() + i, pns.begin() + (std::min)(pns.size(), i + kChunk));
             try {
                 sock->signalRepository().lidMapping().getLIDsForPNs(chunk);
             } catch (const std::exception &e) {
                 SUP_WARN("wa") << "LIDs of numbers:" << e.what();
+                failed = true;
                 break;
             }
         }
         resolve(unknown);
+        if (!failed && !stopping_) noteTask("lids", taskSignature(unknown));
     }
     SUP_LOG("wa") << "LIDs resolved:" << pairs->size() << "left:" << unknown.size();
     if (pairs->empty()) return;
@@ -1343,6 +1394,12 @@ void Messenger::resolveNames()
         SUP_WARN("wa") << "nameless chats:" << e.what();
         return;
     }
+    // A person has no verified name and stays a number: they would be asked about at every connect.
+    // Asked again when the set of nameless chats changed, or after a day.
+    if (jids.empty() || !taskDue(taskNote("names"), taskSignature(jids), nowMs(), 24 * 3600 * 1000)) {
+        SUP_LOG("wa") << "nameless chats:" << jids.size() << "- asked lately, not again";
+        return;
+    }
     auto names = std::make_shared<std::vector<std::pair<std::string, std::string>>>();
     const size_t kBatch = 50;  // users per usync query
     for (size_t i = 0; i < jids.size() && !stopping_; i += kBatch) {
@@ -1356,6 +1413,14 @@ void Messenger::resolveNames()
         }
     }
     SUP_LOG("wa") << "nameless chats:" << jids.size() << "verified names:" << names->size();
+    {
+        std::set<std::string> named;
+        for (const auto &n : *names) named.insert(n.first);
+        std::vector<std::string> left;
+        for (const std::string &jid : jids)
+            if (!named.count(jid)) left.push_back(jid);
+        if (!stopping_) noteTask("names", taskSignature(left));
+    }
     if (names->empty()) return;
     writer_.post([names](store::Txn &t) {
         for (const auto &[jid, name] : *names) store::setVerifiedName(t, jid, name);
@@ -1495,6 +1560,12 @@ void Messenger::syncGroups()
 {
     std::shared_ptr<Socket> sock = socket_();
     if (!sock || !online_) return;
+    // Every group with every member in one answer: big, and a connection that drops often would
+    // fetch it again each time. Groups change on the phone, so not for longer than this.
+    if (!taskDue(taskNote("groups"), std::string(), nowMs(), 30 * 60 * 1000)) {
+        SUP_LOG("wa") << "groups: fetched lately, not again";
+        return;
+    }
     std::map<std::string, wa::GroupMetadata> groups;
     try {
         groups = sock->groupFetchAllParticipating();
@@ -1519,6 +1590,7 @@ void Messenger::syncGroups()
         list->push_back(std::move(out));
     }
     SUP_LOG("wa") << "groups:" << list->size();
+    noteTask("groups", std::string());
     writer_.post([list](store::Txn &t) {
         for (const Group &g : *list) store::setGroup(t, g.jid, g.subject, g.members);
     });

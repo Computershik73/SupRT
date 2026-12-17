@@ -230,6 +230,7 @@ bool CoreHost::start(std::string *error)
 
     session::Session::Options opts;
     opts.caFile = paths::utf8(config_.caFile);
+    opts.versionFile = paths::dataDir() + "/wa-version";
     // SupRT: no SUP_HEARTBEAT (no environment for a phone app): Sup's default window.
     opts.configure = [m, calls](wa::auth::Config &cfg) {
         m->configure(cfg);
