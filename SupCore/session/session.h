@@ -44,6 +44,9 @@ public:
     struct Options {
         std::string caFile;         // PEM bundle for baileys' TLS
         bool fetchVersion = true;   // ask web.whatsapp.com for the current WA Web version
+        // SupRT: where the address WhatsApp's server answered on is kept between starts (UTF-8; ""
+        // not kept): a cold start then needs no DNS lookup, which stalls for 4-5 s now and then.
+        std::string addressFile;
         std::string versionFile;    // SupRT: where the version is kept between starts (UTF-8; "": not kept)
         // Hooks, all on the session thread:
         std::function<void(wa::auth::Config &)> configure;  // before a socket is made
@@ -105,7 +108,12 @@ private:
     uint64_t gen_ = 0;                  // tags updates: late ones from a destroyed socket are ignored
     std::array<int, 3> version_;
     bool versionFetched_ = false;
-    bool versionRejected_ = false;  // WhatsApp answered 405: the saved version is no good
+    std::chrono::steady_clock::time_point connectBegan_;  // for the log: from connectNow() to "open"
+    std::chrono::steady_clock::time_point openedAt_;      // for the log: when the connection opened (none: not open)
+    long long versionMs_ = 0;                             // …of which choosing the WA Web version
+    bool versionRejected_ = false;
+    bool addressLoaded_ = false;
+    std::string addressSaved_;  // what addressFile holds (this process)  // WhatsApp answered 405: the saved version is no good
     bool wantConnected_ = false;
     bool suspended_ = false;  // SupRT: between suspend() and resume(), no socket
     int failures_ = 0;

@@ -102,6 +102,21 @@ std::vector<std::string> filesLike(const std::string &dir, const std::string &pr
     return out;
 }
 
+// SupRT: the phases and jobs are timed into core.log, to see where a slow line spends its time.
+struct Stopwatch {
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    long long ms() const
+    {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count();
+    }
+};
+
+long long steadyMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 int64_t nowMs()
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch())
@@ -110,6 +125,20 @@ int64_t nowMs()
 
 // Losing the connection mid-send leaves the message in the outbox; anything
 // else is a real failure.
+// What an upload is remembered by: the file's path, size and time, so an edited file is uploaded anew.
+std::string mediaCacheKey(const std::string &path)
+{
+    std::error_code ec;
+    const std::filesystem::path p = paths::fsPath(path);
+    const auto size = std::filesystem::file_size(p, ec);
+    if (ec) return std::string();
+    const auto time = std::filesystem::last_write_time(p, ec);
+    if (ec) return std::string();
+    return path + "|" + std::to_string(static_cast<unsigned long long>(size)) + "|" +
+           std::to_string(static_cast<long long>(
+               std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count()));
+}
+
 bool connectionError(const wa::WaError &e) { return e.statusCode == 428 || e.statusCode == 408; }
 
 // What we tell WhatsApp a local file is (the receiving phone opens it by this).
@@ -178,6 +207,8 @@ db::Db &Messenger::reader()
 
 void Messenger::configure(wa::auth::Config &cfg)
 {
+    if (!mediaCache_) mediaCache_ = wa::utils::makeMemoryMediaCache(std::chrono::hours(2));
+    cfg.mediaCache = mediaCache_;
     // Retries and poll votes need the original message: from message_raw.
     cfg.getMessage = [this](const wa::WAMessageKey &key) -> std::optional<proto::Message> {
         db::Stmt s = reader().prepare("SELECT r.proto FROM message_raw r JOIN messages m ON m.id = r.msg"
@@ -197,8 +228,12 @@ void Messenger::attach(Socket &sock)
     Socket *s = &sock;  // the handlers die with the socket
     backlogDone_ = false;
     settled_ = false;
+    attachedAtMs_ = steadyMs();
+    openedAtMs_ = 0;
+    backlogAtMs_ = 0;
     sock.ev.on<wa::socket::ConnectionUpdate>([this](const wa::socket::ConnectionUpdate &u) {
         if (!u.receivedPendingNotifications.value_or(false)) return;
+        backlogAtMs_ = steadyMs();
         backlogDone_ = true;
         trySettle();
     });
@@ -207,16 +242,21 @@ void Messenger::attach(Socket &sock)
         if (b.historySet && hooks_.sync)
             hooks_.sync(b.historySet->syncType.value_or(-1), b.historySet->progress ? int(*b.historySet->progress) : -1,
                         false);
+        Stopwatch sw;
         ingest::Canon canon = canonOf(s);
         auto batch = std::make_shared<store::Batch>(ingest::batch(b, canon));
         if (batch->empty()) return;
         SUP_LOG("wa") << "ingest:" << batch->chats.size() << "chats" << batch->messages.size() << "messages"
-                      << batch->updates.size() << "updates" << batch->notifyChats.size() << "to notify";
+                      << batch->updates.size() << "updates" << batch->notifyChats.size() << "to notify"
+                      << "(decoded in" << sw.ms() << "ms)";
         for (const store::ContactRec &c : batch->contacts)
             if (c.avatarChanged) avatars_.post([this, jid = c.jid] { avatarAsked_.erase(jid); });
         auto onAlerts = hooks_.alerts;
         writer_.post([batch, onAlerts](store::Txn &t) {
+            Stopwatch stored;
             store::apply(t, *batch);
+            if (batch->messages.size() >= 20 || stored.ms() >= 250)
+                SUP_NOTE("db") << "stored" << batch->messages.size() << "messages in" << stored.ms() << "ms";
             // Read back inside the same transaction: title, count and text agree
             // with what the batch just wrote.
             if (onAlerts && (!batch->notifyChats.empty() || !batch->readChats.empty())) {
@@ -292,6 +332,7 @@ void Messenger::attach(Socket &sock)
 
 void Messenger::onOpen()
 {
+    openedAtMs_ = steadyMs();
     online_ = true;
     const bool fg = foreground_;
     lane_.post([this, fg] {
@@ -321,16 +362,26 @@ void Messenger::onOpen()
 void Messenger::trySettle()
 {
     if (!online_ || !backlogDone_ || settled_.exchange(true)) return;
-    SUP_LOG("wa") << "connection settled: the jobs after it start";
-    bulk_.post([this] { syncGroups(); });
-    bulk_.post([this] { resolveLids(); });
-    bulk_.post([this] { resolveNames(); });
-    media_.post([this] { downloadStickers(); });
-    avatars_.post([this] {
+    // Times from the start of the connection: open, the end of the offline backlog (0: the 20 s fallback).
+    SUP_NOTE("wa") << "connection settled: open at +" << (openedAtMs_ - attachedAtMs_) << "ms, offline backlog"
+                  << (backlogAtMs_ ? "in at +" + std::to_string(backlogAtMs_ - attachedAtMs_) + "ms" : std::string("not told"))
+                  << "- the jobs after it start";
+    auto timed = [](const char *name, std::function<void()> job) {
+        return [name, job] {
+            Stopwatch sw;
+            job();
+            SUP_NOTE("wa") << "job" << name << sw.ms() << "ms";
+        };
+    };
+    bulk_.post(timed("groups", [this] { syncGroups(); }));
+    bulk_.post(timed("lids", [this] { resolveLids(); }));
+    bulk_.post(timed("names", [this] { resolveNames(); }));
+    media_.post(timed("stickers", [this] { downloadStickers(); }));
+    avatars_.post(timed("waiting avatars", [this] {
         std::set<std::string> waiting;
         waiting.swap(avatarWaiting_);
         for (const std::string &jid : waiting) fetchAvatar(jid);
-    });
+    }));
 }
 
 TaskNote Messenger::taskNote(const char *name)
@@ -519,7 +570,11 @@ void Messenger::sendMediaNow(const std::string &jid, const std::string &waId, in
     }
     try {
         wa::utils::MediaMessageInput in;
-        in.media = wa::utils::MediaInput::fromBytes(readFile(path));  // SupRT: see readFile()
+        Stopwatch sw;
+        wa::Bytes bytes = readFile(path);  // SupRT: see readFile()
+        const size_t sentBytes = bytes.size();
+        in.media = wa::utils::MediaInput::fromBytes(std::move(bytes));
+        in.cacheKey = mediaCacheKey(path);
         in.caption = caption;
         in.mimetype = mimeFor(path, type);
         if (thumb) {
@@ -552,7 +607,9 @@ void Messenger::sendMediaNow(const std::string &jid, const std::string &waId, in
             progress(static_cast<int64_t>(sent), static_cast<int64_t>(total));
         };
         sock->sendMessage(jid, content, opts);  // its echo and the server ack raise the status
-        SUP_LOG("wa") << "sent media" << waId.c_str();
+        const long long took = sw.ms();
+        SUP_NOTE("wa") << "sent media" << waId.c_str() << sentBytes << "bytes in" << took << "ms ("
+                      << (took ? static_cast<long long>(sentBytes) / took : 0) << "kB/s, the file read and encrypted too)";
     } catch (const wa::WaError &e) {
         SUP_WARN("wa") << "media send failed:" << e.statusCode << e.what();
         return fail(connectionError(e) ? -1 : int(db::MsgStatus::Error));
@@ -584,7 +641,9 @@ void Messenger::sendNow(const std::string &jid, const std::string &waId, const s
                     opts.quoted = wa::WAMessage::fromProto(std::move(info));
             }
         }
+        Stopwatch sw;
         sock->sendMessage(jid, content, opts);  // its echo and the server ack raise the status
+        SUP_NOTE("wa") << "sent text" << waId.c_str() << text.size() << "chars in" << sw.ms() << "ms";
     } catch (const wa::WaError &e) {
         SUP_WARN("wa") << "send failed:" << e.statusCode << e.what();
         if (connectionError(e)) {
@@ -996,6 +1055,7 @@ void Messenger::downloadMedia(int64_t msgId)
                     hooks_.progress(msgId, static_cast<int64_t>(received), total);
                 }
             };
+            Stopwatch sw;
             sock->downloadMediaMessage(wa::WAMessage::fromProto(info), [&](const uint8_t *data, size_t len) {
                 if (std::fwrite(data, 1, len, f) != len) throw std::runtime_error("cannot write " + tmp);
                 done += static_cast<int64_t>(len);
@@ -1007,7 +1067,8 @@ void Messenger::downloadMedia(int64_t msgId)
                 std::lock_guard<std::mutex> lk(dlMtx_);
                 downloaded_.insert(msgId);
             }
-            SUP_LOG("wa") << "downloaded" << msgId << done << "bytes";
+            SUP_NOTE("wa") << "downloaded" << msgId << done << "bytes in" << sw.ms() << "ms ("
+                          << (sw.ms() ? done / sw.ms() : 0) << "kB/s)";
             writer_.post([msgId, path](store::Txn &t) { store::setMediaState(t, msgId, int(db::MediaState::Done), path); });
         } catch (const std::exception &e) {
             if (f) std::fclose(f);
@@ -1090,6 +1151,7 @@ void Messenger::fetchAvatar(const std::string &jid)
             return;
         }
         std::optional<std::string> url;
+        Stopwatch queryTime;
         try {
             // Short: an unanswered query (WhatsApp's own account timed out after
             // the default 60 s on the device) must not hold up every other avatar.
@@ -1107,12 +1169,16 @@ void Messenger::fetchAvatar(const std::string &jid)
             writer_.post([jid](store::Txn &t) { store::setAvatar(t, jid, "none", ""); });
             return;
         }
+        const long long queried = queryTime.ms();
+        Stopwatch downloadTime;
         const wa::utils::HttpResult r = wa::utils::httpRequest("GET", *url, std::string(), sock->httpOptions());
         if (r.status != 200 || r.body.empty()) {
             SUP_WARN("wa") << "avatar download" << r.status << r.error.c_str();
             avatarAsked_.erase(jid);  // try again later
             return;
         }
+        SUP_LOG("wa") << "avatar" << jid.c_str() << "asked in" << queried << "ms, downloaded" << r.body.size() << "bytes in"
+                      << downloadTime.ms() << "ms";
         // 64x64, the size the list draws: the UI decodes a tiny file and never scales.
         std::string jpeg = r.body;
         try {

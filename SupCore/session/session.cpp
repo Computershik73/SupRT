@@ -8,6 +8,7 @@
 #include "auth/authstore.h"
 #include "config.h"
 #include "log/log.h"
+#include "net/net.h"
 #include "paths.h"
 #include "logger.h"
 #include "session/heartbeat.h"
@@ -119,9 +120,22 @@ void Session::connectNow()
 {
     if (sock_ || !wantConnected_ || suspended_) return;
     retryAt_.reset();
+    if (!addressLoaded_ && !opts_.addressFile.empty()) {  // the server's address from the last start
+        addressLoaded_ = true;
+        std::ifstream in(paths::fsPath(opts_.addressFile));
+        std::string ip;
+        if (std::getline(in, ip)) {
+            while (!ip.empty() && (ip.back() == '\r' || ip.back() == ' ')) ip.pop_back();
+            wa::net::setAddressHint("web.whatsapp.com", ip);  // refuses anything that is not an address
+            addressSaved_ = ip;
+        }
+    }
+    connectBegan_ = std::chrono::steady_clock::now();
+    versionMs_ = 0;
     if (opts_.fetchVersion && !versionFetched_) {
         versionFetched_ = true;
         chooseVersion();
+        versionMs_ = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - connectBegan_).count();
     }
 
     wa::auth::Config cfg;
@@ -227,6 +241,24 @@ void Session::onUpdate(uint64_t gen, const ConnectionUpdate &u)
             return;
         }
         setState(wire::Conn::Open);
+        openedAt_ = std::chrono::steady_clock::now();
+        if (!opts_.addressFile.empty()) {
+            const std::string ip = wa::net::addressHint("web.whatsapp.com");
+            if (!ip.empty() && ip != addressSaved_) {
+                std::ofstream out(paths::fsPath(opts_.addressFile), std::ios::trunc);
+                out << ip << "\n";
+                addressSaved_ = ip;
+            }
+        }
+        {
+            // Where the time to "open" went (-1: a phase the socket did not reach).
+            const Socket::ConnectTimings t = sock_->connectTimings();
+            const long long total = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                        std::chrono::steady_clock::now() - connectBegan_).count();
+            SUP_NOTE("wa") << "open after" << total << "ms: WA version" << versionMs_ << "ms, dns" << t.dnsMs << "ms, tcp"
+                           << t.tcpMs << "ms, tls" << t.tlsMs << "ms, upgrade" << t.upgradeMs << "ms, noise" << t.noiseMs
+                           << "ms, login" << t.loginMs << "ms, tries" << t.attempts << "(socket total" << t.totalMs << "ms)";
+        }
         if (opts_.onOpen) opts_.onOpen();
     } else if (*u.connection == "close") {
         onClosed(u.lastDisconnectReason.value_or(0), u.error.value_or(std::string()));
@@ -238,7 +270,18 @@ void Session::onClosed(int reason, const std::string &error)
     destroySocket();
     const bool registered = auth_.registered();
     const Decision d = decide(reason, registered, failures_);
-    SUP_LOG("wa") << "closed" << reason << error.c_str() << "->" << int(d.kind) << d.delayMs;
+    // Always logged: why the connection went and how long it had been open (a line per connection).
+    {
+        const long long openFor =
+            openedAt_ == std::chrono::steady_clock::time_point()
+                ? -1
+                : std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - openedAt_).count();
+        const std::string wasOpen = openFor < 0 ? std::string("never open") : std::to_string(openFor) + " s open";
+        SUP_NOTE("wa") << "closed" << reason << error.c_str() << "after" << wasOpen.c_str() << "->"
+                       << (d.kind == Decision::Reconnect ? "reconnect in" : d.kind == Decision::Stop ? "stop" : "wipe")
+                       << d.delayMs << "ms";
+        openedAt_ = std::chrono::steady_clock::time_point();
+    }
 
     if (d.kind == Decision::Reconnect) {
         if (d.refetchVersion) {

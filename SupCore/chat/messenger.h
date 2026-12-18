@@ -22,6 +22,7 @@ namespace wa::auth {
 struct Config;
 }
 namespace wa::utils {
+class MediaCache;
 struct ImageThumb;
 struct AnyMessageContent;
 }
@@ -169,8 +170,12 @@ private:
     std::map<std::thread::id, std::unique_ptr<db::Db>> readers_;
     std::atomic<bool> foreground_{false};  // written on main, read on the session thread
     std::atomic<bool> online_{false};      // logged in (not just the WebSocket up): lane reads
+    // SupRT: what has been uploaded, kept across reconnects: a media message whose connection dropped once
+    // the file was up (a photo takes minutes on EDGE) is sent again without uploading it again.
+    std::shared_ptr<wa::utils::MediaCache> mediaCache_;
     std::atomic<bool> backlogDone_{false}; // this connection's offline messages are in (or 20 s passed)
     std::atomic<bool> settled_{false};     // the jobs after the connection are posted
+    std::atomic<long long> attachedAtMs_{0}, openedAtMs_{0}, backlogAtMs_{0};  // steady ms, for the log's timings
     std::atomic<int64_t> serverOffsetMs_{0};  // server clock - ours, from each login
     std::set<std::string> sentThisConn_; // lane thread only: not re-sent from the outbox
     std::string watched_;                // lane thread only: the chat whose presence we follow
