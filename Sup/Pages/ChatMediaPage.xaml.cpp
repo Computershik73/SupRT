@@ -1211,6 +1211,12 @@ void ChatMediaPage::OnFlipSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 void ChatMediaPage::FitImage(MediaSlot &slot)
 {
 	const Rect fit = FitIn(Flip->ActualWidth, Flip->ActualHeight, AspectOf(slot.id));
+	if (slot.image->Width > 0 && (std::abs(slot.image->Width - fit.Width) > 0.5 || std::abs(slot.image->Height - fit.Height) > 0.5))
+	{
+		// shortcut: goes with Trace - does the file's own aspect move the picture after a swipe?
+		Trace("fit " + std::to_string(slot.image->Width) + "x" + std::to_string(slot.image->Height) + " -> " +
+			std::to_string(fit.Width) + "x" + std::to_string(fit.Height));
+	}
 	slot.image->Width = fit.Width;
 	slot.image->Height = fit.Height;
 	slot.view = sup::data::viewerPinch(slot.view, 1, 0, 0, 0, 0, fit.Width, fit.Height, Flip->ActualWidth, Flip->ActualHeight);
@@ -1513,7 +1519,16 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 			return;
 		}
 		const double from = strip->X;
-		const double end = to == at ? 0 : (to > at ? -Flip->ActualWidth : Flip->ActualWidth);
+		double end = 0;
+		if (to != at)
+		{
+			// The pages' own distance in the strip, not the FlipView's width: by the
+			// width the strip went a little past and jumped back as the page was selected.
+			const double here = _slots[at].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
+			const double there = _slots[to].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
+			end = from - (there - here);
+			Trace("swipe pitch " + std::to_string(there - here) + ", width " + std::to_string(Flip->ActualWidth));
+		}
 		strip->X = 0;  // where it rests once the page is selected
 		auto board = ref new Storyboard();
 		Sup::Controls::Motion::AddSlide(board, strip, L"X", from, end, 0, 0.25);
