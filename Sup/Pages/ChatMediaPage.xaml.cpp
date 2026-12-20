@@ -11,7 +11,6 @@
 #include "Data\utf.h"
 #include "Data\viewerclose.h"
 #include "Services\AppHost.h"
-#include "Services\CallAudio.h"
 #include "Services\UiScheduler.h"
 #include "Services\Forwarding.h"
 #include "Services\MediaActions.h"
@@ -60,25 +59,6 @@ namespace
 	const ManipulationModes kZoomModes = ManipulationModes::TranslateX | ManipulationModes::TranslateY |
 		ManipulationModes::Scale | ManipulationModes::TranslateInertia;
 	const double kFade = 0.25;
-
-	// shortcut: the viewer's gestures also go into CallAudio's recent log, which Settings'
-	// Self-test shows ("call-log viewer: ..."), while the double tap is checked on the phone
-	// without a debugger; drop it (and the calls below) once the gestures are settled.
-	void Trace(const std::string &line)
-	{
-		Sup::Services::CallAudio::Note("viewer: " + line);  // the debugger gets it from there too
-	}
-
-	std::string TypeName(Object^ o)
-	{
-		if (o == nullptr)
-		{
-			return "null";
-		}
-		Platform::String^ name = o->GetType()->FullName;
-		const std::wstring w(name->Data(), name->Length());
-		return std::string(w.begin(), w.end());  // type names are ASCII
-	}
 
 	String^ Str(const std::string &s)
 	{
@@ -634,7 +614,7 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_viewerPorts = std::make_shared<ViewerPortsImpl>(this);
 	_viewer = std::make_shared<sup::data::ViewerFlow>(*_viewerPorts, landing);
 	_viewer->setScheduler(UiScheduler());
-	_viewer->setTrace([](const std::string &line) { Trace("hsm " + line); });  // its states beside the gestures
+	_viewer->setTrace([](const std::string &line) { OutputDebugStringA(("hsm viewer: " + line + "\n").c_str()); });
 	_viewer->start();
 	_story = _jid == "status@broadcast";
 	SetStatusBar(false);
@@ -786,15 +766,14 @@ void ChatMediaPage::Sync()
 			slot.frame->Children->Append(slot.image);
 			// The page's own download / play ring and transfer, over its picture: they
 			// ride the swipe with it, a neighbour coming in with its own (ShowAction).
-			// A ring of 80 in the bar button's proportions (WaCircleButtonStyle's rule),
-			// its disc half black over the picture; play.png and download.png are bar
-			// pictures, stretched over it.
-			slot.actionIcon = ref new BitmapIcon();
+			// A ring of 80, the bubbles' own (WaMediaButtonStyle: pressed, the ring
+			// filled white, the icon black, as the app bar's) and their symbols
+			// (MessageMedia's), its disc half black over the picture.
+			slot.actionIcon = ref new SymbolIcon();
 			slot.action = ref new Button();
-			slot.action->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaCircleButtonStyle"));
+			slot.action->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaMediaButtonStyle"));
 			slot.action->Width = 80;
 			slot.action->Height = 80;
-			slot.action->Foreground = ref new SolidColorBrush(Windows::UI::Colors::White);
 			slot.action->Background = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x80, 0, 0, 0));
 			slot.action->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
 			slot.action->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
@@ -1161,7 +1140,7 @@ void ChatMediaPage::ShowAction(MediaSlot &slot, MediaItem^ item)
 	slot.action->Visibility = Shown(action);
 	if (action)
 	{
-		slot.actionIcon->UriSource = ref new Uri(here ? L"ms-appx:///Assets/Wa/play.png" : L"ms-appx:///Assets/Wa/download.png");
+		slot.actionIcon->Symbol = here ? Symbol::Play : Symbol::Download;
 	}
 }
 
@@ -1217,7 +1196,6 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
-	Trace("tap on " + TypeName(e->OriginalSource));
 	if (!_viewer || !_viewer->shown())
 	{
 		return;  // landing or leaving
@@ -1257,12 +1235,6 @@ void ChatMediaPage::OnFlipSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 void ChatMediaPage::FitImage(MediaSlot &slot)
 {
 	const Rect fit = FitIn(Flip->ActualWidth, Flip->ActualHeight, AspectOf(slot.id));
-	if (slot.image->Width > 0 && (std::abs(slot.image->Width - fit.Width) > 0.5 || std::abs(slot.image->Height - fit.Height) > 0.5))
-	{
-		// shortcut: goes with Trace - does the file's own aspect move the picture after a swipe?
-		Trace("fit " + std::to_string(slot.image->Width) + "x" + std::to_string(slot.image->Height) + " -> " +
-			std::to_string(fit.Width) + "x" + std::to_string(fit.Height));
-	}
 	slot.image->Width = fit.Width;
 	slot.image->Height = fit.Height;
 	slot.view = sup::data::viewerPinch(slot.view, 1, 0, 0, 0, 0, fit.Width, fit.Height, Flip->ActualWidth, Flip->ActualHeight);
@@ -1409,7 +1381,6 @@ void ChatMediaPage::OnGestureStarted(Object^ sender, ManipulationStartedRoutedEv
 	FinishSwipe();  // a swipe still sliding lands at once
 	_pinch = slot != nullptr && slot->view.zoom > 1.001;
 	_axis = 0;
-	Trace("gesture at " + std::to_string(slot ? slot->view.zoom : 0.0) + "x");
 }
 
 // The FlipView's strip of pages (its scroller's content), moved by the swipe at
@@ -1473,7 +1444,6 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 	if (!_pinch && e->Cumulative.Scale != 1)
 	{
 		_pinch = true;  // a second finger: from here the zoom's, the swipe and the drag dropped
-		Trace("pinch from " + std::to_string(slot->view.zoom) + "x");
 		if (_axis == 1)
 		{
 			if (TranslateTransform^ strip = Strip())
@@ -1502,10 +1472,6 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 			return;  // not yet told
 		}
 		_axis = std::abs(gone.X) > std::abs(gone.Y) ? 1 : 2;
-		if (_axis == 1 && Strip() == nullptr)
-		{
-			Trace("swipe: no strip");
-		}
 	}
 	if (_axis == 1)
 	{
@@ -1536,8 +1502,6 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 	}
 	if (_pinch)
 	{
-		Trace("gesture done at " + std::to_string(slot->view.zoom) + "x, " + std::to_string(slot->view.x) + "," +
-			std::to_string(slot->view.y));
 		if (slot->view.zoom < 1.1)
 		{
 			const sup::data::ViewerView rest = {1, 0, 0};
@@ -1557,7 +1521,6 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 			to = dx < 0 ? at + 1 : at - 1;
 		}
 		to = (std::max)(0, (std::min)(to, static_cast<int>(_slots.size()) - 1));
-		Trace("swipe done by " + std::to_string(dx) + " at " + std::to_string(vx) + ": page " + std::to_string(to));
 		TranslateTransform^ strip = Strip();
 		if (strip == nullptr)
 		{
@@ -1573,7 +1536,6 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 			const double here = _slots[at].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
 			const double there = _slots[to].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
 			end = here - there;  // both measured under the strip's move: their distance alone
-			Trace("swipe pitch " + std::to_string(there - here) + ", width " + std::to_string(Flip->ActualWidth));
 		}
 		strip->X = 0;  // where it rests once the page is selected
 		auto board = ref new Storyboard();
@@ -1621,8 +1583,6 @@ void ChatMediaPage::OnDoubleTapped(Object^ sender, DoubleTappedRoutedEventArgs^ 
 	(void) sender;
 	const int at = Flip->SelectedIndex;
 	MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;
-	Trace("double tap, page " + std::to_string(at) + (slot ? ", zoom " + std::to_string(slot->view.zoom) : std::string(", no page")) +
-		(_story ? ", story" : "") + (_viewer && _viewer->shown() ? "" : ", not shown"));
 	if (_story || slot == nullptr || !_viewer || !_viewer->shown())
 	{
 		return;

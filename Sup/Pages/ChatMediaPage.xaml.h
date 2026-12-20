@@ -105,7 +105,7 @@ namespace Sup
 			Windows::UI::Xaml::Controls::Image^ image;
 			sup::data::ViewerView view;  // its zoom and pan
 			Windows::UI::Xaml::Controls::Button^ action;  // its download / play ring
-			Windows::UI::Xaml::Controls::BitmapIcon^ actionIcon;
+			Windows::UI::Xaml::Controls::SymbolIcon^ actionIcon;
 			Windows::UI::Xaml::Controls::ProgressBar^ transfer;
 			int64_t id;
 			int asked;  // 0 nothing, 1 the preview, 2 the file

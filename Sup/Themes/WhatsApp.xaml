@@ -668,9 +668,11 @@
          icon is black - white, not the accent (the user's words), on every side
          and theme. Unlike WaCircleButtonStyle the whole square takes the touch:
          it lies on a picture that is a button of its own, and a press beside
-         the ring went to the picture. -->
+         the ring went to the picture. Background fills the disc under the ring
+         (none by default; the viewer's half black over the photo). -->
     <Style x:Key="WaMediaButtonStyle" TargetType="Button">
         <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Width" Value="38.5"/>
         <Setter Property="Height" Value="38.5"/>
@@ -705,6 +707,7 @@
                         </VisualStateManager.VisualStateGroups>
                         <Viewbox>
                             <Grid Width="38.5" Height="38.5">
+                                <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5" Fill="{TemplateBinding Background}"/>
                                 <Ellipse x:Name="Disc" UseLayoutRounding="False" Width="38.5" Height="38.5" Fill="White" Opacity="0"/>
                                 <Ellipse UseLayoutRounding="False" Width="38.5" Height="38.5" Stroke="{TemplateBinding Foreground}"
                                          StrokeThickness="2.5"/>
