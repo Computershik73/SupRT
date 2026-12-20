@@ -1526,7 +1526,7 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 			// width the strip went a little past and jumped back as the page was selected.
 			const double here = _slots[at].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
 			const double there = _slots[to].frame->TransformToVisual(Flip)->TransformPoint(Point(0, 0)).X;
-			end = from - (there - here);
+			end = here - there;  // both measured under the strip's move: their distance alone
 			Trace("swipe pitch " + std::to_string(there - here) + ", width " + std::to_string(Flip->ActualWidth));
 		}
 		strip->X = 0;  // where it rests once the page is selected
