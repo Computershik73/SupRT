@@ -89,10 +89,28 @@ namespace
 
 	const unsigned kLongSide = 1600;  // WhatsApp's own for a photo
 
-	// A JPEG made smaller into outbox as "name": the decoder's pixels scaled to
-	// kLongSide, its metadata (the EXIF orientation with it) carried over as it
-	// is - transcoding, so the scale is of the stored pixels, before any turn.
-	// Small enough already, or not a JPEG: copied as it is.
+	// EXIF's orientation (1-8) as the decoder's own flip and turn - flip first,
+	// then the turn clockwise, as BitmapTransform applies them.
+	void Orient(BitmapTransform^ t, unsigned orientation)
+	{
+		switch (orientation)
+		{
+		case 2: t->Flip = BitmapFlip::Horizontal; break;
+		case 3: t->Rotation = BitmapRotation::Clockwise180Degrees; break;
+		case 4: t->Flip = BitmapFlip::Vertical; break;
+		case 5: t->Flip = BitmapFlip::Horizontal; t->Rotation = BitmapRotation::Clockwise270Degrees; break;
+		case 6: t->Rotation = BitmapRotation::Clockwise90Degrees; break;
+		case 7: t->Flip = BitmapFlip::Horizontal; t->Rotation = BitmapRotation::Clockwise90Degrees; break;
+		case 8: t->Rotation = BitmapRotation::Clockwise270Degrees; break;
+		default: break;
+		}
+	}
+
+	// A JPEG made anew into outbox as "name": at most kLongSide on its long side,
+	// quality 0.8, and no metadata at all - not the place it was taken (GPS),
+	// nor the camera's. So EXIF's turn is put into the pixels (the decoder's
+	// transform: scale, flip, turn, all of the stored pixels). Not a JPEG: copied
+	// as it is.
 	task<StorageFile^> Shrink(StorageFile^ picked, StorageFolder^ outbox, String^ name)
 	{
 		const std::wstring lower = Lower(picked->Name);
@@ -102,57 +120,91 @@ namespace
 		{
 			return create_task(picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName));
 		}
-		auto decoder = std::make_shared<BitmapDecoder^>();
-		auto made = std::make_shared<StorageFile^>();
-		auto out = std::make_shared<Windows::Storage::Streams::IRandomAccessStream^>();
+		struct Work
+		{
+			BitmapDecoder^ decoder;
+			unsigned orientation, width, height;  // width, height: the result's
+			Array<uint8>^ pixels;
+			StorageFile^ made;
+			Windows::Storage::Streams::IRandomAccessStream^ out;
+		};
+		auto w = std::make_shared<Work>();
+		w->orientation = 1;
 		return create_task(picked->OpenReadAsync()).then([](Windows::Storage::Streams::IRandomAccessStreamWithContentType^ in)
 		{
 			return BitmapDecoder::CreateAsync(in);
-		}).then([picked, outbox, name, decoder, made, out](BitmapDecoder^ d) -> task<StorageFile^>
+		}).then([w](BitmapDecoder^ d)
 		{
-			*decoder = d;
-			const unsigned w = d->PixelWidth;
-			const unsigned h = d->PixelHeight;
-			if ((std::max)(w, h) <= kLongSide)
+			w->decoder = d;
+			auto names = ref new Platform::Collections::Vector<String^>();
+			names->Append(L"System.Photo.Orientation");
+			return create_task(d->BitmapProperties->GetPropertiesAsync(names));
+		}).then([w](task<BitmapPropertySet^> read)
+		{
+			try
 			{
-				return create_task(picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName));
+				BitmapPropertySet^ got = read.get();
+				if (got->HasKey(L"System.Photo.Orientation"))
+				{
+					w->orientation = safe_cast<uint16>(got->Lookup(L"System.Photo.Orientation")->Value);
+				}
 			}
-			return create_task(outbox->CreateFileAsync(name, CreationCollisionOption::GenerateUniqueName))
-				.then([made](StorageFile^ f)
+			catch (Exception^)
 			{
-				*made = f;
-				return f->OpenAsync(FileAccessMode::ReadWrite);
-			}).then([decoder, out](Windows::Storage::Streams::IRandomAccessStream^ s)
+				// no EXIF: as stored
+			}
+			const unsigned sw = w->decoder->PixelWidth;
+			const unsigned sh = w->decoder->PixelHeight;
+			const double f = (std::min)(1.0, static_cast<double>(kLongSide) / (std::max)(sw, sh));
+			auto t = ref new BitmapTransform();
+			t->ScaledWidth = (std::max)(1u, static_cast<unsigned>(sw * f + 0.5));
+			t->ScaledHeight = (std::max)(1u, static_cast<unsigned>(sh * f + 0.5));
+			t->InterpolationMode = BitmapInterpolationMode::Fant;
+			Orient(t, w->orientation);
+			const bool turned = w->orientation >= 5 && w->orientation <= 8;
+			w->width = turned ? t->ScaledHeight : t->ScaledWidth;
+			w->height = turned ? t->ScaledWidth : t->ScaledHeight;
+			return w->decoder->GetPixelDataAsync(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, t,
+				ExifOrientationMode::IgnoreExifOrientation, ColorManagementMode::ColorManageToSRgb);
+		}).then([w, outbox, name](PixelDataProvider^ data)
+		{
+			w->pixels = data->DetachPixelData();
+			w->decoder = nullptr;
+			return outbox->CreateFileAsync(name, CreationCollisionOption::GenerateUniqueName);
+		}).then([w](StorageFile^ f)
+		{
+			w->made = f;
+			return f->OpenAsync(FileAccessMode::ReadWrite);
+		}).then([w](Windows::Storage::Streams::IRandomAccessStream^ s)
+		{
+			w->out = s;
+			auto options = ref new BitmapPropertySet();
+			options->Insert(L"ImageQuality", ref new BitmapTypedValue(0.8f, Windows::Foundation::PropertyType::Single));
+			return BitmapEncoder::CreateAsync(BitmapEncoder::JpegEncoderId, s, options);
+		}).then([w](BitmapEncoder^ e)
+		{
+			e->SetPixelData(BitmapPixelFormat::Bgra8, BitmapAlphaMode::Ignore, w->width, w->height, 96, 96, w->pixels);
+			w->pixels = nullptr;
+			return e->FlushAsync();
+		}).then([w](task<void> flushed) -> StorageFile^
+		{
+			if (w->out != nullptr)
 			{
-				*out = s;
-				return BitmapEncoder::CreateForTranscodingAsync(s, *decoder);
-			}).then([w, h](BitmapEncoder^ e)
+				delete w->out;  // closed before the core reads it
+			}
+			try
 			{
-				const double f = static_cast<double>(kLongSide) / (std::max)(w, h);
-				e->BitmapTransform->ScaledWidth = (std::max)(1u, static_cast<unsigned>(w * f + 0.5));
-				e->BitmapTransform->ScaledHeight = (std::max)(1u, static_cast<unsigned>(h * f + 0.5));
-				e->BitmapTransform->InterpolationMode = BitmapInterpolationMode::Fant;
-				return e->FlushAsync();
-			}).then([made, out](task<void> flushed) -> StorageFile^
+				flushed.get();
+			}
+			catch (Exception^)
 			{
-				if (*out != nullptr)
+				if (w->made != nullptr)
 				{
-					delete *out;  // closed before the core reads it
+					w->made->DeleteAsync();  // a torn file is never sent
 				}
-				try
-				{
-					flushed.get();
-				}
-				catch (Exception^)
-				{
-					if (*made != nullptr)
-					{
-						(*made)->DeleteAsync();  // a torn file is never sent
-					}
-					throw;
-				}
-				return *made;
-			});
+				throw;
+			}
+			return w->made;
 		});
 	}
 }
