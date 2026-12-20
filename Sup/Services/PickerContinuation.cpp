@@ -51,6 +51,38 @@ namespace
 		const bool video = ext == L".mp4" || ext == L".3gp" || ext == L".mov" || ext == L".wmv";
 		return static_cast<int>(video ? sup::data::MsgType::Video : sup::data::MsgType::Image);
 	}
+
+	// A Lumia 1020 (and other PureView Lumias in Lumia Camera) keeps a 5 MP photo for
+	// the gallery, which is what the picker offers, and the full one beside it as
+	// "<name>__highres.jpg": that one is sent when it is there (SupRT PR #4 of
+	// T0biasCZe). Only the camera's own "WP_" files are tried: a missing file is an
+	// exception here (8.1 has no TryGetItemAsync). The core sends it as it is,
+	// not made smaller.
+	task<StorageFile^> FullResolution(StorageFile^ picked)
+	{
+		const std::wstring path(picked->Path->Data(), picked->Path->Length());
+		const std::wstring name = Lower(picked->Name);
+		const size_t dot = path.rfind(L'.');
+		const size_t slash = path.rfind(L'\\');
+		if (name.compare(0, 3, L"wp_") != 0 || name.find(L"__highres") != std::wstring::npos ||
+			dot == std::wstring::npos || (slash != std::wstring::npos && dot < slash))
+		{
+			return task_from_result(picked);
+		}
+		const std::wstring full = path.substr(0, dot) + L"__highres" + path.substr(dot);
+		return create_task(StorageFile::GetFileFromPathAsync(ref new String(full.c_str())))
+			.then([picked](task<StorageFile^> t) -> StorageFile^
+		{
+			try
+			{
+				return t.get();
+			}
+			catch (Exception^)
+			{
+				return picked;
+			}
+		});
+	}
 }
 
 void PickerContinuation::Pick(String^ jid, Kind kind)
@@ -114,15 +146,21 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 	}
 	StorageFile^ picked = args->Files->GetAt(0);
 	const int type = TypeOf(kind, picked->Name);
-	// "<ms>-<name>": two picks of one file do not overwrite each other.
-	String^ name = Format::NowMs().ToString() + L"-" + picked->Name;
-	create_task(ApplicationData::Current->LocalFolder->CreateFolderAsync(L"sup", CreationCollisionOption::OpenIfExists))
-		.then([](StorageFolder^ sup)
+	// A photo to send: its full resolution when the camera kept one (not for a
+	// profile or group picture or a sticker - those are cropped small anyway).
+	const bool photo = kind == Picture && type == static_cast<int>(sup::data::MsgType::Image);
+	task<StorageFile^> source = photo ? FullResolution(picked) : task_from_result(picked);
+	source.then([](StorageFile^ file)
 	{
-		return sup->CreateFolderAsync(L"outbox", CreationCollisionOption::OpenIfExists);
-	}).then([picked, name](StorageFolder^ outbox)
-	{
-		return picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName);
+		return create_task(ApplicationData::Current->LocalFolder->CreateFolderAsync(L"sup", CreationCollisionOption::OpenIfExists))
+			.then([](StorageFolder^ sup)
+		{
+			return sup->CreateFolderAsync(L"outbox", CreationCollisionOption::OpenIfExists);
+		}).then([file](StorageFolder^ outbox)
+		{
+			// "<ms>-<name>": two picks of one file do not overwrite each other.
+			return file->CopyAsync(outbox, Format::NowMs().ToString() + L"-" + file->Name, NameCollisionOption::GenerateUniqueName);
+		});
 	}).then([jid, type, kind](task<StorageFile^> t)
 	{
 		StorageFile^ copy;
