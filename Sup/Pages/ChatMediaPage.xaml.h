@@ -64,7 +64,9 @@
 // jumped off as it crossed the page's size, a pinch at an edge showed the
 // black, and ChangeView (the double tap) jumped without its animation and
 // dropped the offsets given with a new zoom. Zoomed in, the fingers are all the
-// zoom's: the FlipView turns at 1x only. A double tap zooms to 2.5x about the
+// zoom's: the FlipView turns at 1x only, by our swipe - the fingers at 1x are
+// ours too (System cannot go with Scale on 8.1), and the swipe moves the
+// FlipView's scroller. A double tap zooms to 2.5x about the
 // finger and back, a pinch let go under 1.1x goes back to 1x, both a slide of
 // the transform; no pinch closes.
 //
@@ -162,6 +164,9 @@ namespace Sup
 			void OnGestureCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnDoubleTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs^ e);
 			bool _pinch;  // the gesture under way is the zoom's (zoomed in, or a second finger)
+			int _axis;    // at 1x: 0 not yet told, 1 the swipe, 2 the drag up or down
+			double _swipeFrom;  // the FlipView's scroller where the swipe began
+			Windows::UI::Xaml::Controls::ScrollViewer^ FlipHost();
 
 			std::string _jid;
 			int64_t _currentId;

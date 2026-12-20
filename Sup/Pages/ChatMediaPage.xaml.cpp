@@ -51,10 +51,11 @@ namespace
 	const Point kHomeC1(0.1f, 0.9f), kHomeC2(0.2f, 1);
 	const double kCrossfade = 0.15;   // the thumbnail into the full picture at landing
 	const double kBack = 0.3;         // a picture let go too soon goes back
-	// The fingers at 1x: the drag up or down and the pinch; System leaves the
-	// sideways swipe to the FlipView (Hook).
-	const ManipulationModes kDragModes = ManipulationModes::TranslateY | ManipulationModes::TranslateRailsY |
-		ManipulationModes::Scale | ManipulationModes::System;
+	// The fingers at 1x: the swipe sideways, the drag up or down and the pinch, all
+	// ours - System cannot go with Scale on 8.1 ("Invalid ManipulationModes
+	// combination"), so the swipe drives the FlipView's scroller itself (Hook).
+	const ManipulationModes kDragModes = ManipulationModes::TranslateX | ManipulationModes::TranslateY |
+		ManipulationModes::Scale;
 	// Zoomed in: every finger the zoom's, the pan carried on when let go.
 	const ManipulationModes kZoomModes = ManipulationModes::TranslateX | ManipulationModes::TranslateY |
 		ManipulationModes::Scale | ManipulationModes::TranslateInertia;
@@ -464,7 +465,7 @@ namespace
 
 ChatMediaPage::ChatMediaPage()
 	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true),
-	_fromId(0), _morphed(false), _story(false), _pinch(false)
+	_fromId(0), _morphed(false), _story(false), _pinch(false), _axis(0), _swipeFrom(0)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // one viewer at a time, made anew
@@ -1291,12 +1292,13 @@ void ChatMediaPage::OnDeleteClick(Object^ sender, RoutedEventArgs^ e)
 	}
 }
 
-// A page's picture follows a finger up or down at 100 % - shrinking, the black
-// thinning - and closes past the threshold or on a flick (Data/viewerclose);
-// TranslateY with System: the FlipView keeps the sideways swipe (probe D3's
-// recipe, TranslateX there). A pinch is the zoom's, at any zoom; zoomed in, every
-// finger is the zoom's (kZoomModes) and the FlipView no longer turns. The frame,
-// not the image, takes the fingers: the black around the picture is its too.
+// At 1x a gesture is told by its first moves: sideways it is the swipe - the
+// FlipView's scroller follows the finger and, let go, goes to the next page past
+// 30 % of the width or on a flick, else back; up or down the picture follows
+// the finger, shrinking, and closes past the threshold or on a flick
+// (Data/viewerclose). A second finger makes it the zoom's, at any zoom; zoomed
+// in, every finger is the zoom's (kZoomModes) and nothing turns. The frame, not
+// the image, takes the fingers: the black around the picture is its too.
 void ChatMediaPage::Hook(MediaSlot &slot)
 {
 	slot.image->RenderTransformOrigin = Point(0.5f, 0.5f);
@@ -1348,7 +1350,14 @@ void ChatMediaPage::OnGestureStarted(Object^ sender, ManipulationStartedRoutedEv
 	(void) e;
 	MediaSlot *slot = SlotOf(sender);
 	_pinch = slot != nullptr && slot->view.zoom > 1.001;
+	_axis = 0;
 	Trace("gesture at " + std::to_string(slot ? slot->view.zoom : 0.0) + "x");
+}
+
+// The FlipView's own scroller: the swipe at 1x moves it (kDragModes says why).
+ScrollViewer^ ChatMediaPage::FlipHost()
+{
+	return dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(Flip, L"ScrollingHost"));
 }
 
 void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
@@ -1360,8 +1369,16 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 	}
 	if (!_pinch && e->Cumulative.Scale != 1)
 	{
-		_pinch = true;  // a second finger: from here the zoom's, the drag's move dropped
+		_pinch = true;  // a second finger: from here the zoom's, the swipe and the drag dropped
 		Trace("pinch from " + std::to_string(slot->view.zoom) + "x");
+		if (_axis == 1)
+		{
+			if (ScrollViewer^ host = FlipHost())
+			{
+				host->ChangeView(_swipeFrom, nullptr, nullptr, true);
+			}
+		}
+		_axis = 0;
 	}
 	if (_pinch)
 	{
@@ -1374,8 +1391,36 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 		ShowView(*slot);
 		return;
 	}
+	const Point gone = e->Cumulative.Translation;
+	if (_axis == 0)
+	{
+		if ((std::max)(std::abs(gone.X), std::abs(gone.Y)) < 6)
+		{
+			return;  // not yet told
+		}
+		_axis = std::abs(gone.X) > std::abs(gone.Y) ? 1 : 2;
+		ScrollViewer^ host = _axis == 1 ? FlipHost() : nullptr;
+		if (host != nullptr)
+		{
+			_swipeFrom = host->HorizontalOffset;
+			Trace("swipe from " + std::to_string(_swipeFrom) + " of " + std::to_string(host->ExtentWidth) + ", page " +
+				std::to_string(host->ViewportWidth));
+		}
+		else if (_axis == 1)
+		{
+			Trace("swipe: no ScrollingHost");
+		}
+	}
+	if (_axis == 1)
+	{
+		if (ScrollViewer^ host = FlipHost())
+		{
+			host->ChangeView(_swipeFrom - gone.X, nullptr, nullptr, true);
+		}
+		return;
+	}
 	const double height = Root->ActualHeight;
-	const double dy = e->Cumulative.Translation.Y;
+	const double dy = gone.Y;
 	auto move = safe_cast<CompositeTransform^>(slot->image->RenderTransform);
 	move->TranslateY = dy;
 	move->ScaleX = sup::data::viewerDragScale(dy, height);
@@ -1398,6 +1443,29 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 		{
 			const sup::data::ViewerView rest = {1, 0, 0};
 			StartZoom(*slot, rest);  // let go next to 1x: back to the whole picture, as Photos
+		}
+		return;
+	}
+	if (_axis == 1)
+	{
+		// Past 30 % of the page or flicked: the next page that way, the FlipView's
+		// own move from where the finger left it; else back.
+		const double dx = e->Cumulative.Translation.X, vx = e->Velocities.Linear.X;
+		const int at = Flip->SelectedIndex;
+		int to = at;
+		if (std::abs(dx) > 0.3 * Flip->ActualWidth || (std::abs(vx) > 0.5 && (vx > 0) == (dx > 0)))
+		{
+			to = dx < 0 ? at + 1 : at - 1;
+		}
+		to = (std::max)(0, (std::min)(to, static_cast<int>(_slots.size()) - 1));
+		Trace("swipe done by " + std::to_string(dx) + " at " + std::to_string(vx) + ": page " + std::to_string(to));
+		if (to != at)
+		{
+			Flip->SelectedIndex = to;
+		}
+		else if (ScrollViewer^ host = FlipHost())
+		{
+			host->ChangeView(_swipeFrom, nullptr, nullptr, false);
 		}
 		return;
 	}
