@@ -1,6 +1,6 @@
 # baileys-cpp's MLow table generator, built for the build machine: baileys runs
 # it while building, and a phone tree (ARM, the emulator's x86) cannot run its
-# own (src/voip/mlow/CMakeLists.txt, BAILEYS_MLOW_GEN_TABLES). The same three
+# own (src/voip/mlow/CMakeLists.txt, BAILEYS_MLOW_TABLES_GENERATOR). The same three
 # sources and strict FP as baileys builds them; zlib from deps/zlib.
 cmake_minimum_required(VERSION 3.24)
 project(mlow_host C CXX)

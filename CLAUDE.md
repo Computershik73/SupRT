@@ -348,7 +348,7 @@ tests/build.cmd
   (`sup_core_config::media`, `sup_core_media_post`), not frames; supd passes none, so calls are off
   there.
 - baileys builds its MLow tables with a generator it runs at build time; the phone trees take a
-  host build of it from `deps/mlow-host` (`BAILEYS_MLOW_GEN_TABLES`, like `protoc_host`).
+  host build of it from `deps/mlow-host` (`BAILEYS_MLOW_TABLES_GENERATOR`, like `protoc_host`).
 
 ## References (read-only — never edit them)
 
