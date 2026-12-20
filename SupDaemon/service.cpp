@@ -1,6 +1,7 @@
 #include "service.h"
 
 #include <windows.h>
+#include <sddl.h>
 
 #include <cstdio>
 
@@ -135,6 +136,7 @@ int doInstall(const std::string &dataDir, const std::string &image)
         return 1;
     }
     const std::wstring path = serviceCommandLine(exe, data);
+    openToUsers(exe.substr(0, exe.find_last_of(L'\\')));
     DeleteFileW(fuseFile(data).c_str());   // installed again: the user wants it tried again
     DeleteFileW(blockedFile(data).c_str());
     DeleteFileW(failsFile(data).c_str());
@@ -227,22 +229,57 @@ int doStatus()
     return 0;
 }
 
+namespace {
+
+// Every file (not folder) right in dir.
+template <class F> void eachFile(const std::wstring &dir, F f)
+{
+    WIN32_FIND_DATAW d;
+    HANDLE find = FindFirstFileW((dir + L"\\*").c_str(), &d);
+    if (find == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) f(dir + L"\\" + d.cFileName);
+    } while (FindNextFileW(find, &d));
+    FindClose(find);
+}
+
+} // namespace
+
 void forgetSelf(const std::wstring &exeDir)
 {
     doRemove();
-    WIN32_FIND_DATAW f;
-    HANDLE find = FindFirstFileW((exeDir + L"\\*").c_str(), &f);
-    if (find != INVALID_HANDLE_VALUE) {
-        do {
-            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            const std::wstring file = exeDir + L"\\" + f.cFileName;
-            if (!MoveFileExW(file.c_str(), NULL, MOVEFILE_DELAY_UNTIL_REBOOT))
-                say("supd: %ls not left for deletion: %lu\n", f.cFileName, GetLastError());
-        } while (FindNextFileW(find, &f));
-        FindClose(find);
-    }
+    eachFile(exeDir, [](const std::wstring &file) {
+        if (!MoveFileExW(file.c_str(), NULL, MOVEFILE_DELAY_UNTIL_REBOOT))
+            say("supd: %ls not left for deletion: %lu\n", file.c_str(), GetLastError());
+    });
     if (!MoveFileExW(exeDir.c_str(), NULL, MOVEFILE_DELAY_UNTIL_REBOOT))
         say("supd: its folder not left for deletion: %lu\n", GetLastError());
+}
+
+// supd's folder and files may be deleted by the phone's user too - over USB,
+// say - not by SYSTEM alone (the author's wish, 2026-12-20): a supd that
+// turned itself off (supd.blocked) has exited and holds none of them. Full
+// control for SYSTEM, Administrators, Users and Authenticated Users, given
+// as the whole DACL of the folder (inherited by what comes later) and of
+// every file in it. SetFileSecurityW, not SetNamedSecurityInfoW: that one
+// is NTMARTA's on the phone, the other KERNELBASE's. The owner stays SYSTEM:
+// one SID only, and it is the DACL that lets a user delete.
+void openToUsers(const std::wstring &dir)
+{
+    PSECURITY_DESCRIPTOR sd = NULL;
+    if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            L"D:(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;BU)(A;OICI;FA;;;AU)", SDDL_REVISION_1, &sd, NULL)) {
+        printf("folder not opened to users: %lu\n", GetLastError());
+        return;
+    }
+    int failed = 0;
+    eachFile(dir, [sd, &failed](const std::wstring &file) {
+        if (!SetFileSecurityW(file.c_str(), DACL_SECURITY_INFORMATION, sd)) ++failed;
+    });
+    if (!SetFileSecurityW(dir.c_str(), DACL_SECURITY_INFORMATION, sd)) ++failed;
+    LocalFree(sd);
+    if (failed) printf("folder opened to users but for %d item(s): %lu\n", failed, GetLastError());
+    else printf("folder open to users: %ls\n", dir.c_str());
 }
 
 int doRemove()

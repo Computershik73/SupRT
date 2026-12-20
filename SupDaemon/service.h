@@ -49,6 +49,8 @@ bool missingError(DWORD error);
 // The service deleted (it goes when it stops) and supd's folder - this exe's,
 // its core, app.dir - deleted at the next boot, the files before the folder.
 void forgetSelf(const std::wstring &exeDir);
+// supd's folder and files deletable by the phone's user, not SYSTEM alone (install).
+void openToUsers(const std::wstring &dir);
 
 // SCM lifecycle (device). Each prints a human line and returns a process code.
 // install(dataDir, "") registers this exe; a non-empty path registers that image.

@@ -211,6 +211,19 @@ void countFails(const std::wstring &dataDir, int rc)
 
 void guardedRelay(const std::wstring &dataDir, HANDLE stop)
 {
+    // Blocked or fused: off at once, before the boot's wait - an exited supd
+    // holds none of its files, which the user may then delete (openToUsers).
+    const std::wstring fuse = fuseFile(dataDir);
+    const std::wstring blocked = blockedFile(dataDir);
+    if (GetFileAttributesW(fuse.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        MoveFileExW(fuse.c_str(), blocked.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        say("supd: the phone went down while the core started last time (supd.fuse): off until installed again\n");
+        return;
+    }
+    if (GetFileAttributesW(blocked.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        say("supd: blocked (supd.blocked: a boot went down, or the core did not open): off until installed again\n");
+        return;
+    }
     const ULONGLONG up = GetTickCount64();
     if (up < kBootSettleMs) {
         say("supd: the core waits %llu s for the phone to boot\n", (kBootSettleMs - up) / 1000);
@@ -226,17 +239,6 @@ void guardedRelay(const std::wstring &dataDir, HANDLE stop)
             forget(app);
             return;
         }
-    }
-    const std::wstring fuse = fuseFile(dataDir);
-    const std::wstring blocked = blockedFile(dataDir);
-    if (GetFileAttributesW(fuse.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        MoveFileExW(fuse.c_str(), blocked.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-        say("supd: the phone went down while the core started last time (supd.fuse): off until installed again\n");
-        return;
-    }
-    if (GetFileAttributesW(blocked.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        say("supd: blocked (supd.blocked: a boot went down, or the core did not open): off until installed again\n");
-        return;
     }
     bool fused = up < kBootStartMs;
     if (fused) {
