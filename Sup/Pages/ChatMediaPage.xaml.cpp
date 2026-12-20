@@ -1313,9 +1313,12 @@ void ChatMediaPage::Hook(MediaSlot &slot)
 	slot.frame->ManipulationCompleted += ref new ManipulationCompletedEventHandler(this, &ChatMediaPage::OnGestureCompleted);
 }
 
-MediaSlot *ChatMediaPage::SlotOf(Object^ frame)
+MediaSlot *ChatMediaPage::SlotOf(Object^ sender)
 {
-	for (size_t i = 0; i < _slots.size(); ++i)
+	// As a Grid^: a Grid^ against the Object^ sender compares two interfaces of
+	// it and is never equal (every gesture was dropped so).
+	Grid^ frame = dynamic_cast<Grid^>(sender);
+	for (size_t i = 0; frame != nullptr && i < _slots.size(); ++i)
 	{
 		if (_slots[i].frame == frame)
 		{
