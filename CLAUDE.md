@@ -156,8 +156,8 @@ media as a strip (`Views/MediaStrip`; all of it `Pages/MediaListPage`), calls ad
 person's edit is their name in our WhatsApp over protocol 22's `EditContact` (baileys'
 `addOrEditContact`); the viewer full screen with the mock-up's chrome gone after 3 s, actions as
 rings on the picture, the thumbnail growing out of its bubble or cell and back (`ChatMediaPage::Morph`,
-`App::Seamless`, probe D5), closed by a drag (`Data/viewerclose`); zoom is the platform's `ScrollViewer`, 1x-4x, its image the picture's
-own rect (`ChatMediaPage::FitImage`), as in Photos, no rails, no turning past 1.5x (`viewerTurnsPages`), double tap 2.5x.
+`App::Seamless`, probe D5), closed by a drag (`Data/viewerclose`); zoom is our own, 1x-4x - the picture's transform moved by the page's manipulation through
+`viewerPinch` (the platform's `ScrollViewer` jumped on 8.1), held inside the picture's own rect (`ChatMediaPage::FitImage`), turning at 1x only, double tap 2.5x.
 After the phone (2026-11-15, modern Metro spec §6.4-6.5; built, waits for the phone): the hero in
 the picture's own shape (`ChatInfoPage::FitHero`), the actions spaced by one gap for any number
 (`LayActions`), heads as the main page's tabs (`Controls/InfoField`), calls as the calls tab's rows

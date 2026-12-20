@@ -1439,12 +1439,29 @@ TEST(ViewerClose, Scale)
     EXPECT_DOUBLE_EQ(0.5, sup::data::viewerDragScale(4000, 800));
 }
 
-TEST(ViewerClose, TurnsOnlyNearOne)
+TEST(ViewerClose, Pinch)
 {
-    EXPECT_TRUE(sup::data::viewerTurnsPages(1.0));
-    EXPECT_TRUE(sup::data::viewerTurnsPages(1.5));
-    EXPECT_FALSE(sup::data::viewerTurnsPages(1.6));
-    EXPECT_FALSE(sup::data::viewerTurnsPages(2.5));  // where a double tap puts it
+    using sup::data::ViewerView;
+    using sup::data::viewerPinch;
+    const ViewerView rest = {1, 0, 0};
+    // A 400x300 picture on a 400x700 page. Doubled about (100, 50) from the centre:
+    // that point of the picture stays under the fingers.
+    ViewerView v = viewerPinch(rest, 2, 100, 50, 100, 50, 400, 300, 400, 700);
+    EXPECT_DOUBLE_EQ(v.zoom, 2);
+    EXPECT_DOUBLE_EQ(v.x, -100);
+    EXPECT_DOUBLE_EQ(v.y, 0);  // 600 high on a 700 page: still centred, no black to pan into
+    // Past 4x nothing grows: the fingers only pan, and never past the edge.
+    v = viewerPinch({4, 0, 0}, 1.5, 0, 0, 1000, -1000, 400, 300, 400, 700);
+    EXPECT_DOUBLE_EQ(v.zoom, 4);
+    EXPECT_DOUBLE_EQ(v.x, 600);    // (400 * 4 - 400) / 2
+    EXPECT_DOUBLE_EQ(v.y, -250);   // (300 * 4 - 700) / 2
+    // Under 1 it stops at 1, centred.
+    v = viewerPinch({1.2, 30, 0}, 0.5, 0, 0, 0, 0, 400, 300, 400, 700);
+    EXPECT_DOUBLE_EQ(v.zoom, 1);
+    EXPECT_DOUBLE_EQ(v.x, 0);
+    // A pan at 2x follows the fingers.
+    v = viewerPinch({2, 0, 0}, 1, 10, 10, 60, 10, 400, 300, 400, 700);
+    EXPECT_DOUBLE_EQ(v.x, 50);
 }
 
 // ---- the media button (bubble parts design §4) -----------------------------------

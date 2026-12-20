@@ -18,9 +18,24 @@ bool viewerShouldClose(double dy, double height, double velocity);
 // The picture's scale while dragged: 1 at rest, half the drag's share of the
 // height less, never under 0.5.
 double viewerDragScale(double dy, double height);
-// Zoomed past 1.5x the viewer no longer turns to a neighbour at the picture's
-// edge: the finger only pans (the author's word, 2026-12-20). Up to it, a pan
-// that reaches the edge goes on into the swipe, as in Photos.
-bool viewerTurnsPages(double zoom);
+
+// The viewer's zoom is its own (2026-12-20): the platform's ScrollViewer on 8.1
+// centred a picture smaller than the page by layout while DirectManipulation
+// zoomed about the fingers, and the picture jumped off when it crossed the
+// page's size. A view: the zoom (1 to 4) and where the picture's centre stands
+// from the page's centre, DIP.
+struct ViewerView
+{
+    double zoom, x, y;
+};
+const double kViewerMaxZoom = 4;
+// The view after a pinch step: scaled by scale (clamped to 1..4) about the
+// fingers' centre, which went from (fromX, fromY) to (toX, toY) - both from the
+// page's centre - so the picture's point under the fingers stays under them;
+// then held inside the picture's edges (w x h at 1x on a pageW x pageH page): no
+// black past an edge, a picture smaller than the page centred. A double tap is
+// the same with from == to.
+ViewerView viewerPinch(ViewerView v, double scale, double fromX, double fromY, double toX, double toY,
+    double w, double h, double pageW, double pageH);
 
 }} // namespace sup::data

@@ -3,7 +3,7 @@
 // A chat's photos and videos one by one, full screen (modern Metro spec §6.5,
 // the mock-up's viewer; before it plan U4 task 10): a FlipView from older to
 // newer over MediaModel's viewer list, opened at "<jid>|<msgId>"; each page
-// zooms (a ScrollViewer, up to 4x). Over it the chrome - who sent it, "today
+// zooms (up to 4x, see below). Over it the chrome - who sent it, "today
 // 20:31 - 3 of 128", the caption, and the phone's own bar, translucent over
 // the picture as Photos' is: save / forward / share and, in its menu, delete
 // (Services/MediaActions). The bar is shown only after the page has arrived,
@@ -54,18 +54,19 @@
 // When the model's list changes (a photo came or was deleted) the pages are
 // made again and the one shown stays by its id.
 //
-// Zoom is the platform's, as in Photos: each page a ScrollViewer (1x to 4x,
-// DirectManipulation - inertia, the springs at the edges and at 1x), its
-// content the image sized to the picture's own rect and centred, so a zoomed
-// pan stops at the picture's edges. Hand-made zoom from raw pointer events
-// (SupRT PR #4) lost all that to the UI thread; what it fixed came from how
-// the scroller was set: the image sized to the page (the pan went into the
-// black bars), zoom under 1 (the picture slid to a corner and jumped back) and
-// the drag's TranslateY kept while zoomed (the vertical pan was not the
-// scroller's). No pinch closes: under 1 was the cause of the jump. Its rails
-// are off (they held a pan to one axis); past 1.5x the pan no longer chains
-// into the swipe (Data/viewerclose); a double tap zooms to 2.5x and back,
-// taken at the page with handledEventsToo (the scroller's own never came).
+// Zoom is our own (2026-12-20), 1x to 4x: the picture's CompositeTransform
+// moved by the frame's manipulation - the pinch about the fingers' centre, the
+// pan with the system's inertia - through Data/viewerclose's viewerPinch, which
+// holds it inside the picture's edges: no black past an edge, no spring past
+// 4x. The platform's ScrollViewer was tried first and given up after four
+// rounds on the phone: on 8.1 it centred a picture smaller than the page by
+// layout while DirectManipulation zoomed about the fingers, so the picture
+// jumped off as it crossed the page's size, a pinch at an edge showed the
+// black, and ChangeView (the double tap) jumped without its animation and
+// dropped the offsets given with a new zoom. Zoomed in, the fingers are all the
+// zoom's: the FlipView turns at 1x only. A double tap zooms to 2.5x about the
+// finger and back, a pinch let go under 1.1x goes back to 1x, both a slide of
+// the transform; no pinch closes.
 //
 // Statuses (opened on "status@broadcast", modern Metro §6.9): on top a segment
 // of 2.5 (the SDK's PhoneStrokeThickness) per status of the person shown,
@@ -87,6 +88,7 @@
 #include <vector>
 
 #include "Pages\ChatMediaPage.g.h"
+#include "Data\viewerclose.h"
 #include "Data\viewerflow.h"
 #include "ViewModels\MediaModel.h"
 
@@ -97,8 +99,9 @@ namespace Sup
 		// One page of the FlipView.
 		struct MediaSlot
 		{
-			Windows::UI::Xaml::Controls::ScrollViewer^ scroll;
+			Windows::UI::Xaml::Controls::Grid^ frame;  // the page: takes the fingers
 			Windows::UI::Xaml::Controls::Image^ image;
+			sup::data::ViewerView view;  // its zoom and pan
 			int64_t id;
 			int asked;  // 0 nothing, 1 the preview, 2 the file
 			int shown;
@@ -140,8 +143,9 @@ namespace Sup
 			void Linger();                 // the chrome's 3 s again (ViewerFlow's Keep)
 			bool Leaving() const { return _viewer && _viewer->leaving(); }
 			ViewModels::MediaItem^ Current();
-			void Hook(MediaSlot &slot);    // the drag and the pinch that close
-			MediaSlot *SlotOf(Platform::Object^ image);
+			void Hook(MediaSlot &slot);    // the drag that closes, the pinch that zooms
+			MediaSlot *SlotOf(Platform::Object^ frame);
+			void ShowView(MediaSlot &slot);
 			void FitImage(MediaSlot &slot);  // the image to its picture's rect on the page
 			double AspectOf(int64_t id);
 			void Leave();
@@ -153,12 +157,11 @@ namespace Sup
 			void OnForwardClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnShareClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnDeleteClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
-			void OnDragDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
-			void OnDragCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
-			void OnZoomed(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
+			void OnGestureStarted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationStartedRoutedEventArgs^ e);
+			void OnGestureDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
+			void OnGestureCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnDoubleTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs^ e);
-			void OnViewChanging(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs^ e);
-			bool _overTraced;  // shortcut: the overpan's trace, once a gesture; goes with Trace
+			bool _pinch;  // the gesture under way is the zoom's (zoomed in, or a second finger)
 
 			std::string _jid;
 			int64_t _currentId;
@@ -178,11 +181,9 @@ namespace Sup
 			Platform::WeakReference _source;  // the thumbnail, on the page under
 			// Statuses: the slots of the person shown, and the fill of the shown one.
 			bool _story;
-			// The double tap's zoom (StartZoom says how): the anchor is the picture's
-			// tapped point at 1x, kept under the finger; _zoomBoard the picture's
-			// slide into the new view, nullptr when none runs.
-			void StartZoom(Windows::UI::Xaml::Controls::ScrollViewer^ scroll, Windows::UI::Xaml::Controls::Image^ image,
-				double to, Windows::Foundation::Point anchor, Windows::Foundation::Point finger);
+			// A view reached by a slide (the double tap, a pinch let go near 1x);
+			// _zoomBoard nullptr when none runs.
+			void StartZoom(MediaSlot &slot, sup::data::ViewerView to);
 			void StopZoom();
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _zoomBoard;
 			std::vector<size_t> _run;
