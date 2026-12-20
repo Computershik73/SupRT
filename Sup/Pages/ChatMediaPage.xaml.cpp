@@ -1416,9 +1416,12 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 	}
 	if (_axis == 1)
 	{
-		if (ScrollViewer^ host = FlipHost())
+		ScrollViewer^ host = FlipHost();
+		if (host != nullptr && Flip->ActualWidth > 0)
 		{
-			host->ChangeView(_swipeFrom - gone.X, nullptr, nullptr, true);
+			// The FlipView's scroller counts in pages, not DIP (the phone's log: an
+			// extent of 23, a viewport of 1): the finger's way as a share of the page.
+			host->ChangeView(_swipeFrom - gone.X * host->ViewportWidth / Flip->ActualWidth, nullptr, nullptr, true);
 		}
 		return;
 	}
