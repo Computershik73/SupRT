@@ -18,5 +18,9 @@ bool viewerShouldClose(double dy, double height, double velocity);
 // The picture's scale while dragged: 1 at rest, half the drag's share of the
 // height less, never under 0.5.
 double viewerDragScale(double dy, double height);
+// Zoomed past 1.5x the viewer no longer turns to a neighbour at the picture's
+// edge: the finger only pans (the author's word, 2026-12-20). Up to it, a pan
+// that reaches the edge goes on into the swipe, as in Photos.
+bool viewerTurnsPages(double zoom);
 
 }} // namespace sup::data

@@ -1439,6 +1439,14 @@ TEST(ViewerClose, Scale)
     EXPECT_DOUBLE_EQ(0.5, sup::data::viewerDragScale(4000, 800));
 }
 
+TEST(ViewerClose, TurnsOnlyNearOne)
+{
+    EXPECT_TRUE(sup::data::viewerTurnsPages(1.0));
+    EXPECT_TRUE(sup::data::viewerTurnsPages(1.5));
+    EXPECT_FALSE(sup::data::viewerTurnsPages(1.6));
+    EXPECT_FALSE(sup::data::viewerTurnsPages(2.5));  // where a double tap puts it
+}
+
 // ---- the media button (bubble parts design §4) -----------------------------------
 
 namespace

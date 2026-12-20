@@ -62,7 +62,9 @@
 // the scroller was set: the image sized to the page (the pan went into the
 // black bars), zoom under 1 (the picture slid to a corner and jumped back) and
 // the drag's TranslateY kept while zoomed (the vertical pan was not the
-// scroller's). No pinch closes: under 1 was the cause of the jump.
+// scroller's). No pinch closes: under 1 was the cause of the jump. Its rails
+// are off (they held a pan to one axis); past 1.5x the pan no longer chains
+// into the swipe (Data/viewerclose); a double tap zooms to 2.5x and back.
 //
 // Statuses (opened on "status@broadcast", modern Metro §6.9): on top a segment
 // of 2.5 (the SDK's PhoneStrokeThickness) per status of the person shown,
@@ -153,6 +155,7 @@ namespace Sup
 			void OnDragDelta(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationDeltaRoutedEventArgs^ e);
 			void OnDragCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnZoomed(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
+			void OnDoubleTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs^ e);
 
 			std::string _jid;
 			int64_t _currentId;

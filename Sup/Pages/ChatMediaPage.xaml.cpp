@@ -757,6 +757,10 @@ void ChatMediaPage::Sync()
 			// its corner and jumped back (PR #4's report).
 			slot.scroll->MinZoomFactor = 1;
 			slot.scroll->MaxZoomFactor = 4;
+			// No rails: they hold a pan to the axis it began along, and a finger
+			// moved in a circle drew a cross.
+			slot.scroll->IsHorizontalRailEnabled = false;
+			slot.scroll->IsVerticalRailEnabled = false;
 			slot.scroll->HorizontalScrollBarVisibility = ScrollBarVisibility::Hidden;
 			slot.scroll->VerticalScrollBarVisibility = ScrollBarVisibility::Hidden;
 			slot.scroll->Content = slot.image;
@@ -1276,6 +1280,7 @@ void ChatMediaPage::Hook(MediaSlot &slot)
 	slot.image->ManipulationDelta += ref new ManipulationDeltaEventHandler(this, &ChatMediaPage::OnDragDelta);
 	slot.image->ManipulationCompleted += ref new ManipulationCompletedEventHandler(this, &ChatMediaPage::OnDragCompleted);
 	slot.scroll->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(this, &ChatMediaPage::OnZoomed);
+	slot.scroll->DoubleTapped += ref new DoubleTappedEventHandler(this, &ChatMediaPage::OnDoubleTapped);
 }
 
 MediaSlot *ChatMediaPage::SlotOf(Object^ image)
@@ -1338,16 +1343,47 @@ void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedE
 // the vertical pan from the scroller, which then moved the picture sideways
 // only, not under the finger (PR #4's report). Back at 1x the drag is its again.
 // The mode is read when a finger lands, so a change mid-gesture is safe.
+// Past Data/viewerclose's zoom the pan no longer chains into the FlipView's
+// swipe at the picture's edge: zoomed in, the finger only pans.
 void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
 {
 	(void) e;
 	auto scroll = safe_cast<ScrollViewer^>(sender);
+	const bool turns = sup::data::viewerTurnsPages(scroll->ZoomFactor);
+	if (scroll->IsHorizontalScrollChainingEnabled != turns)
+	{
+		scroll->IsHorizontalScrollChainingEnabled = turns;
+	}
 	auto image = dynamic_cast<Image^>(scroll->Content);
 	const ManipulationModes mode = scroll->ZoomFactor > 1.01f ? ManipulationModes::System : kDragModes;
 	if (image != nullptr && image->ManipulationMode != mode)
 	{
 		image->ManipulationMode = mode;
 	}
+}
+
+// A double tap zooms to 2.5x about the point under the finger, which stays
+// there (the offsets are that point's at the new zoom less where the finger
+// is; the scroller clamps them), or back to 1x - Photos' gesture, which the
+// platform's scroller does not have. Not over statuses: a tap's thirds turn them.
+void ChatMediaPage::OnDoubleTapped(Object^ sender, DoubleTappedRoutedEventArgs^ e)
+{
+	auto scroll = safe_cast<ScrollViewer^>(sender);
+	auto image = dynamic_cast<Image^>(scroll->Content);
+	if (_story || image == nullptr || !_viewer || !_viewer->shown())
+	{
+		return;
+	}
+	e->Handled = true;
+	if (scroll->ZoomFactor > 1.01f)
+	{
+		scroll->ChangeView(nullptr, nullptr, 1.0f);
+		return;
+	}
+	const float zoom = 2.5f;
+	const Point at = e->GetPosition(image);    // the picture's point, at 1x
+	const Point finger = e->GetPosition(scroll);
+	scroll->ChangeView(static_cast<double>(at.X * zoom - finger.X), static_cast<double>(at.Y * zoom - finger.Y), zoom);
 }
 
 double ChatMediaPage::AspectOf(int64_t id)

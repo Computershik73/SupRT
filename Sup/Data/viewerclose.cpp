@@ -18,4 +18,9 @@ double viewerDragScale(double dy, double height)
     return s < 0.5 ? 0.5 : s;
 }
 
+bool viewerTurnsPages(double zoom)
+{
+    return zoom <= 1.5;
+}
+
 }} // namespace sup::data
