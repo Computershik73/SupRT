@@ -34,6 +34,21 @@ std::wstring serviceCommandLine(const std::wstring &image, const std::wstring &d
 // says so (Services/SelfTest). install removes both.
 std::wstring fuseFile(const std::wstring &dataDir);
 std::wstring blockedFile(const std::wstring &dataDir);
+// How many starts in a row the core did not open (a number); at kMaxFails
+// supd blocks itself as the fuse does. install removes it too.
+std::wstring failsFile(const std::wstring &dataDir);
+const int kMaxFails = 3;
+int parseFails(const std::string &text);   // what failsFile holds; 0 for nothing readable
+
+// The app's install folder, written by the app's install script into app.dir
+// beside supd.exe (Sup/Data/supdscript). Gone, the app was uninstalled: supd
+// then removes its service and its files. Its first line, trimmed; "" if none.
+std::wstring parseAppDir(const std::string &text);
+// "Gone" only for an answer that says so - not found - never for access denied.
+bool missingError(DWORD error);
+// The service deleted (it goes when it stops) and supd's folder - this exe's,
+// its core, app.dir - deleted at the next boot, the files before the folder.
+void forgetSelf(const std::wstring &exeDir);
 
 // SCM lifecycle (device). Each prints a human line and returns a process code.
 // install(dataDir, "") registers this exe; a non-empty path registers that image.

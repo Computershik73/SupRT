@@ -47,3 +47,17 @@ TEST(SupdArgs, StopSignalsAConsole)
     CloseHandle(e);
     EXPECT_FALSE(signalConsoleStop());  // no console left to stop
 }
+
+// app.dir as cmd's echo writes it (CRLF, maybe a space); supd.fails as written,
+// or damaged. A path that cannot be read is never taken for gone.
+TEST(SupdArgs, AppDirFailsAndMissing)
+{
+    EXPECT_EQ(L"C:\Data\Programs\{X}\Install", parseAppDir("C:\Data\Programs\{X}\Install \r\n"));
+    EXPECT_EQ(L"", parseAppDir(""));
+    EXPECT_EQ(0, parseFails(""));
+    EXPECT_EQ(2, parseFails("2\n"));
+    EXPECT_EQ(1000, parseFails("99999999999999"));
+    EXPECT_TRUE(missingError(ERROR_FILE_NOT_FOUND));
+    EXPECT_TRUE(missingError(ERROR_PATH_NOT_FOUND));
+    EXPECT_FALSE(missingError(ERROR_ACCESS_DENIED));
+}

@@ -50,7 +50,7 @@ namespace Sup
 			void OnBackgroundToggled(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnCompressToggled(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ProbeInjector();
-			void ShowBlocked();  // supd keeps itself off since a boot went down (SupDaemon/supd.cpp)
+			void ShowBlocked();  // supd keeps itself off since a start failed (SupDaemon/supd.cpp)
 			void ShowSelfTest(const std::string &report);
 
 			void ShowTitle();

@@ -6253,6 +6253,6 @@ Hol sie dir gratis bei {0}</value>
     <value>fotos komprimieren</value>
   </data>
   <data name="SupBgBlocked" xml:space="preserve">
-    <value>aus, da das Telefon beim Start neu gestartet ist; aus- und einschalten, um es erneut zu versuchen</value>
+    <value>aus nach einem Fehler beim Start; aus- und einschalten, um es erneut zu versuchen</value>
   </data>
 </root>

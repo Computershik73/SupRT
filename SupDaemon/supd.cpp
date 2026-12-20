@@ -64,15 +64,35 @@ void openLog(const std::wstring &path)
            t.wSecond, GetTickCount64() / 1000);
 }
 
-// cacert.pem ships next to supd.exe (SupCore/out has it beside SupCore.dll).
-std::wstring caFileBesideExe()
+// supd.exe's folder, no slash at the end.
+std::wstring exeDir()
 {
     wchar_t self[MAX_PATH];
     const DWORD n = GetModuleFileNameW(NULL, self, MAX_PATH);
     std::wstring p(self, n);
     const size_t slash = p.find_last_of(L'\\');
-    return (slash == std::wstring::npos ? std::wstring() : p.substr(0, slash + 1)) + L"cacert.pem";
+    return slash == std::wstring::npos ? std::wstring() : p.substr(0, slash);
 }
+
+// cacert.pem ships next to supd.exe (SupCore/out has it beside SupCore.dll).
+std::wstring caFileBesideExe()
+{
+    return exeDir() + L"\\cacert.pem";
+}
+
+std::string readSmall(const std::wstring &path)
+{
+    std::string text;
+    FILE *f = _wfopen(path.c_str(), L"rb");
+    if (!f) return text;
+    char buf[1024];
+    const size_t got = fread(buf, 1, sizeof buf, f);
+    fclose(f);
+    return std::string(buf, got);
+}
+
+// The core's starts that failed in a row, kept in failsFile.
+const int kCoreFailed = 3;   // relay's answer for a core that did not open
 
 int relay(const std::wstring &dataDir, HANDLE stop)
 {
@@ -107,7 +127,7 @@ int relay(const std::wstring &dataDir, HANDLE stop)
     if (!ok) say("supd: core did not open in %ls\n", dataDir.c_str());
     ReleaseMutex(one);
     CloseHandle(one);
-    return ok ? 0 : 1;
+    return ok ? 0 : kCoreFailed;
 }
 
 // Started with the phone, supd put some Lumias (930, 735, 1520) into a boot
@@ -142,6 +162,53 @@ void sayMemory()
         ms.ullAvailPhys >> 20, ms.ullTotalPhys >> 20);
 }
 
+// The app uninstalled, supd would start with every boot for nothing, as SYSTEM,
+// and no one could remove it but by mass storage: it removes itself. The app's
+// install folder (app.dir) is the sign - not its data folder, which the core
+// holds open (sup.db) and an uninstall may leave half there. Gone only when
+// found gone twice kAppRecheckMs apart: an update may take the folder away
+// for a moment.
+const DWORD kAppRecheckMs = 5 * 60 * 1000;
+
+bool appGone(const std::wstring &app)
+{
+    if (app.empty()) return false;   // installed before app.dir: never known
+    return GetFileAttributesW(app.c_str()) == INVALID_FILE_ATTRIBUTES && missingError(GetLastError());
+}
+
+void forget(const std::wstring &app)
+{
+    say("supd: the app is gone (%ls): the service removed, its files at the next boot\n", app.c_str());
+    forgetSelf(exeDir());
+}
+
+// After the core's run: a core that did not open kMaxFails starts in a row (a
+// damaged sup.db, a broken folder) blocks supd as the fuse does - the app's
+// settings say so, and the switch off and on tries again.
+void countFails(const std::wstring &dataDir, int rc)
+{
+    const std::wstring fails = failsFile(dataDir);
+    if (rc != kCoreFailed) {
+        if (rc == 0) DeleteFileW(fails.c_str());
+        return;
+    }
+    const int n = parseFails(readSmall(fails)) + 1;
+    if (n >= kMaxFails) {
+        HANDLE f = CreateFileW(blockedFile(dataDir).c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS,
+                               FILE_FLAG_WRITE_THROUGH, NULL);
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        DeleteFileW(fails.c_str());
+        say("supd: the core did not open %d times in a row: off until installed again\n", n);
+        return;
+    }
+    FILE *f = _wfopen(fails.c_str(), L"wb");
+    if (f) {
+        fprintf(f, "%d\n", n);
+        fclose(f);
+    }
+    say("supd: the core did not open (%d of %d in a row)\n", n, kMaxFails);
+}
+
 void guardedRelay(const std::wstring &dataDir, HANDLE stop)
 {
     const ULONGLONG up = GetTickCount64();
@@ -149,6 +216,16 @@ void guardedRelay(const std::wstring &dataDir, HANDLE stop)
         say("supd: the core waits %llu s for the phone to boot\n", (kBootSettleMs - up) / 1000);
         if (WaitForSingleObject(stop, (DWORD)(kBootSettleMs - up)) == WAIT_OBJECT_0)
             return;
+    }
+    const std::wstring app = parseAppDir(readSmall(exeDir() + L"\\app.dir"));
+    if (appGone(app)) {
+        say("supd: the app's folder is not there (%ls): looked at again in %lu s\n", app.c_str(), kAppRecheckMs / 1000);
+        if (WaitForSingleObject(stop, kAppRecheckMs) == WAIT_OBJECT_0)
+            return;
+        if (appGone(app)) {
+            forget(app);
+            return;
+        }
     }
     const std::wstring fuse = fuseFile(dataDir);
     const std::wstring blocked = blockedFile(dataDir);
@@ -158,7 +235,7 @@ void guardedRelay(const std::wstring &dataDir, HANDLE stop)
         return;
     }
     if (GetFileAttributesW(blocked.c_str()) != INVALID_FILE_ATTRIBUTES) {
-        say("supd: blocked since a boot went down (supd.blocked): off until installed again\n");
+        say("supd: blocked (supd.blocked: a boot went down, or the core did not open): off until installed again\n");
         return;
     }
     bool fused = up < kBootStartMs;
@@ -167,8 +244,10 @@ void guardedRelay(const std::wstring &dataDir, HANDLE stop)
         if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
     }
     HANDLE done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    bool removed = false;   // the app found gone while the core ran
     std::thread watch([&] {
         HANDLE ends[2] = { stop, done };
+        bool missed = false;   // gone at the last look too
         for (;;) {
             const bool ended = WaitForMultipleObjects(2, ends, FALSE, fused ? kStableMs : kMemoryEveryMs) != WAIT_TIMEOUT;
             if (fused) {
@@ -178,16 +257,29 @@ void guardedRelay(const std::wstring &dataDir, HANDLE stop)
             }
             if (ended) break;
             sayMemory();
+            const bool gone = appGone(app);
+            if (gone && missed) {
+                removed = true;
+                SetEvent(stop);   // the core closes; supd then removes itself
+                break;
+            }
+            if (gone) say("supd: the app's folder is not there: looked at again in %lu s\n", kMemoryEveryMs / 1000);
+            missed = gone;
         }
     });
     if (fused) say("supd: the core opens (fuse for %lu s)\n", kStableMs / 1000);
     else say("supd: the core opens (started by hand: no fuse)\n");
     sayMemory();
-    relay(dataDir, stop);
+    const int rc = relay(dataDir, stop);
     say("supd: the core closed\n");
     SetEvent(done);
     watch.join();
     CloseHandle(done);
+    if (removed) {
+        forget(app);
+        return;
+    }
+    countFails(dataDir, rc);
 }
 
 } // namespace

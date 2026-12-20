@@ -95,7 +95,7 @@ namespace
 			SystemTimeToTzSpecificLocalTime(nullptr, &utc, &t);
 			char when[32];
 			sprintf_s(when, "%02u-%02u %02u:%02u", t.wMonth, t.wDay, t.wHour, t.wMinute);
-			out = Line("supd", false, std::string("off since ") + when + ": the phone went down while it started at boot. "
+			out = Line("supd", false, std::string("off since ") + when + ": a boot went down while it started, or its core did not open 3 times. "
 				"Settings: background off, then on, to try again");
 		}
 		else

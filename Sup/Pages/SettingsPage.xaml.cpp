@@ -192,8 +192,9 @@ void SettingsPage::ProbeInjector()
 	});
 }
 
-// supd.blocked: the phone went down while supd's core started at boot, and
-// supd stays off until installed again - the switch off and on (issue #2).
+// supd.blocked: the phone went down while supd's core started at boot (issue
+// #2), or the core did not open 3 starts in a row; supd stays off until
+// installed again - the switch off and on.
 // Said here, not only in the self-test: else background is just silently gone.
 void SettingsPage::ShowBlocked()
 {

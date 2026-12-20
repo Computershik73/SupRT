@@ -6253,6 +6253,6 @@ Obtenla gratis en {0}</value>
     <value>comprimir fotos</value>
   </data>
   <data name="SupBgBlocked" xml:space="preserve">
-    <value>desactivadas porque el teléfono se reinició al iniciarlas; desactiva y activa para intentarlo de nuevo</value>
+    <value>desactivadas tras un fallo al iniciar; desactiva y activa para intentarlo de nuevo</value>
   </data>
 </root>

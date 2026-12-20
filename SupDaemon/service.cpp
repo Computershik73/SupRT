@@ -63,6 +63,37 @@ std::wstring blockedFile(const std::wstring &dataDir)
     return dataDir + L"\\supd.blocked";
 }
 
+std::wstring failsFile(const std::wstring &dataDir)
+{
+    return dataDir + L"\\supd.fails";
+}
+
+int parseFails(const std::string &text)
+{
+    int n = 0;
+    for (char c : text) {
+        if (c < '0' || c > '9') break;
+        n = n * 10 + (c - '0');
+        if (n > 1000) return 1000;   // a damaged file: as many as it takes
+    }
+    return n;
+}
+
+std::wstring parseAppDir(const std::string &text)
+{
+    const size_t end = text.find_first_of("\r\n");
+    std::string line = text.substr(0, end);
+    while (!line.empty() && (line.back() == ' ' || line.back() == '\t')) line.pop_back();
+    size_t b = 0;
+    while (b < line.size() && (line[b] == ' ' || line[b] == '\t')) ++b;
+    return widen(line.substr(b));
+}
+
+bool missingError(DWORD error)
+{
+    return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+}
+
 // ----- SCM lifecycle (device) ---------------------------------------------
 
 namespace {
@@ -106,6 +137,7 @@ int doInstall(const std::string &dataDir, const std::string &image)
     const std::wstring path = serviceCommandLine(exe, data);
     DeleteFileW(fuseFile(data).c_str());   // installed again: the user wants it tried again
     DeleteFileW(blockedFile(data).c_str());
+    DeleteFileW(failsFile(data).c_str());
     SC_HANDLE scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_CREATE_SERVICE);
     if (!scm) { printf("no service manager: %lu\n", GetLastError()); return 1; }
     SC_HANDLE svc = CreateServiceW(scm, kServiceName, kServiceName, SERVICE_ALL_ACCESS,
@@ -193,6 +225,24 @@ int doStatus()
     else printf("state=%lu\n", ss.dwCurrentState);
     CloseServiceHandle(svc);
     return 0;
+}
+
+void forgetSelf(const std::wstring &exeDir)
+{
+    doRemove();
+    WIN32_FIND_DATAW f;
+    HANDLE find = FindFirstFileW((exeDir + L"\\*").c_str(), &f);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            const std::wstring file = exeDir + L"\\" + f.cFileName;
+            if (!MoveFileExW(file.c_str(), NULL, MOVEFILE_DELAY_UNTIL_REBOOT))
+                say("supd: %ls not left for deletion: %lu\n", f.cFileName, GetLastError());
+        } while (FindNextFileW(find, &f));
+        FindClose(find);
+    }
+    if (!MoveFileExW(exeDir.c_str(), NULL, MOVEFILE_DELAY_UNTIL_REBOOT))
+        say("supd: its folder not left for deletion: %lu\n", GetLastError());
 }
 
 int doRemove()

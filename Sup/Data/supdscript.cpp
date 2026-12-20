@@ -41,6 +41,9 @@ std::vector<Command> installScript(const std::string &packageDir, const std::str
     for (size_t i = 0; i < sizeof files / sizeof files[0]; ++i)
         copy += (i ? " && " : "") + std::string("copy /y \"") + packageDir + "\\" + files[i] + "\" \"" + dir + "\\\"";
     s.push_back(step(copy, true, 10));
+    // Where the app is installed, for supd to see it uninstalled (SupDaemon/supd.cpp
+    // appGone). No space before '>': echo would write it into the path.
+    s.push_back(step("echo " + packageDir + "> \"" + dir + "\\app.dir\"", true, 1));
     s.push_back(step(supd() + " install \"" + dataDir + "\"", true, 1));
     s.push_back(step(supd() + " start", true, 1));
     s.push_back(step(supd() + " status", true, 1));

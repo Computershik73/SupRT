@@ -179,7 +179,7 @@ TEST(SupdScript, InstallLinesAndChecks)
 {
     const std::vector<Command> s = installScript("C:\\Data\\Programs\\{X}\\Install",
         "C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup");
-    ASSERT_EQ(7u, s.size());
+    ASSERT_EQ(8u, s.size());
     EXPECT_EQ("md \"C:\\Data\\Users\\Public\\Documents\\SupRT\"", s[0].line);
     EXPECT_EQ("md \"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[1].line);
     EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" stop", s[2].line);
@@ -190,10 +190,11 @@ TEST(SupdScript, InstallLinesAndChecks)
               " && copy /y \"C:\\Data\\Programs\\{X}\\Install\\sqlite3.dll\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\""
               " && copy /y \"C:\\Data\\Programs\\{X}\\Install\\cacert.pem\" \"C:\\Data\\Users\\Public\\Documents\\SupRT\\\"",
               s[3].line);
+    EXPECT_EQ("echo C:\\Data\\Programs\\{X}\\Install> \"C:\\Data\\Users\\Public\\Documents\\SupRT\\app.dir\"", s[4].line);
     EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" install "
-              "\"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[4].line);
-    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" start", s[5].line);
-    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" status", s[6].line);
+              "\"C:\\Data\\Users\\DefApps\\APPDATA\\Local\\Packages\\P_1\\LocalState\\sup\"", s[5].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" start", s[6].line);
+    EXPECT_EQ("\"C:\\Data\\Users\\Public\\Documents\\SupRT\\supd.exe\" status", s[7].line);
     EXPECT_FALSE(s[0].check);
     EXPECT_FALSE(s[1].check);
     EXPECT_FALSE(s[2].check);
@@ -202,6 +203,7 @@ TEST(SupdScript, InstallLinesAndChecks)
     EXPECT_TRUE(s[4].check);
     EXPECT_TRUE(s[5].check);
     EXPECT_TRUE(s[6].check);
+    EXPECT_TRUE(s[7].check);
 }
 
 // Removing tolerates what is gone already; the folder still there is the

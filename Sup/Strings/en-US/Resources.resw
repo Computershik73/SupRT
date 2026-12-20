@@ -6217,6 +6217,6 @@ Get it for free at {0}</value>
     <value>compress photos</value>
   </data>
   <data name="SupBgBlocked" xml:space="preserve">
-    <value>off since the phone restarted while it was starting; turn it off and on to try again</value>
+    <value>off since it failed to start; turn it off and on to try again</value>
   </data>
 </root>
