@@ -61,8 +61,7 @@ namespace
 	// without a debugger; drop it (and the calls below) once the gestures are settled.
 	void Trace(const std::string &line)
 	{
-		OutputDebugStringA(("viewer: " + line + "\n").c_str());
-		Sup::Services::CallAudio::Note("viewer: " + line);
+		Sup::Services::CallAudio::Note("viewer: " + line);  // the debugger gets it from there too
 	}
 
 	std::string TypeName(Object^ o)
@@ -1409,18 +1408,26 @@ void ChatMediaPage::OnDoubleTapped(Object^ sender, DoubleTappedRoutedEventArgs^ 
 	}
 	e->Handled = true;
 	ScrollViewer^ scroll = slot->scroll;
-	if (scroll->ZoomFactor > 1.01f)
+	const bool in = scroll->ZoomFactor <= 1.01f;
+	const float zoom = in ? 2.5f : 1.0f;
+	double x = 0, y = 0;
+	if (in)
 	{
-		const bool went = scroll->ChangeView(nullptr, nullptr, 1.0f);
-		Trace(std::string("zoom out to 1x") + (went ? "" : ": refused"));
-		return;
+		const Point point = e->GetPosition(slot->image);  // the picture's point, at 1x
+		const Point finger = e->GetPosition(scroll);
+		x = point.X * zoom - finger.X;
+		y = point.Y * zoom - finger.Y;
 	}
-	const float zoom = 2.5f;
-	const Point point = e->GetPosition(slot->image);  // the picture's point, at 1x
-	const Point finger = e->GetPosition(scroll);
-	const double x = point.X * zoom - finger.X, y = point.Y * zoom - finger.Y;
-	const bool went = scroll->ChangeView(x, y, zoom);
-	Trace("zoom in to 2.5x at " + std::to_string(x) + "," + std::to_string(y) + (went ? "" : ": refused"));
+	// On the next pass, not here: on the phone a ChangeView made inside the gesture
+	// was taken (true) and then undone - DirectManipulation still held the tap's
+	// contact and put its own view back as it let it go.
+	Dispatcher->RunAsync(Windows::UI::Core::CoreDispatcherPriority::Low,
+		ref new Windows::UI::Core::DispatchedHandler([scroll, x, y, zoom]()
+	{
+		const bool went = scroll->ChangeView(x, y, zoom);
+		Trace("zoom to " + std::to_string(zoom) + "x at " + std::to_string(x) + "," + std::to_string(y) +
+			(went ? "" : ": refused"));
+	}));
 }
 
 double ChatMediaPage::AspectOf(int64_t id)
