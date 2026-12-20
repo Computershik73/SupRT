@@ -6256,4 +6256,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupSettingsCompress" xml:space="preserve">
     <value>fotoğrafları sıkıştır</value>
   </data>
+  <data name="SupBgBlocked" xml:space="preserve">
+    <value>başlarken telefon yeniden başladığı için kapalı; tekrar denemek için kapatıp açın</value>
+  </data>
 </root>

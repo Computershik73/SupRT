@@ -185,7 +185,37 @@ void SettingsPage::ProbeInjector()
 		Sup::Controls::Loc::SetKey(self->BackgroundNote, L"SupBgNeedsInjector");
 		self->BackgroundNote->Visibility = reachable ? Windows::UI::Xaml::Visibility::Collapsed
 			: Windows::UI::Xaml::Visibility::Visible;
+		if (reachable && AppHost::Current().Settings().Background())
+		{
+			self->ShowBlocked();
+		}
 	});
+}
+
+// supd.blocked: the phone went down while supd's core started at boot, and
+// supd stays off until installed again - the switch off and on (issue #2).
+// Said here, not only in the self-test: else background is just silently gone.
+void SettingsPage::ShowBlocked()
+{
+	WeakReference weak(this);
+	concurrency::create_task(Windows::Storage::ApplicationData::Current->LocalFolder->GetFileAsync(L"sup\\supd.blocked"))
+		.then([weak](concurrency::task<Windows::Storage::StorageFile^> found)
+	{
+		try
+		{
+			found.get();
+		}
+		catch (Exception^)
+		{
+			return;  // not blocked
+		}
+		SettingsPage^ self = weak.Resolve<SettingsPage>();
+		if (self != nullptr)
+		{
+			Sup::Controls::Loc::SetKey(self->BackgroundNote, L"SupBgBlocked");
+			self->BackgroundNote->Visibility = Windows::UI::Xaml::Visibility::Visible;
+		}
+	}, concurrency::task_continuation_context::use_current());
 }
 
 void SettingsPage::OnCompressToggled(Object^ sender, RoutedEventArgs^ e)

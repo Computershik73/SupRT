@@ -6252,4 +6252,7 @@ Obtenla gratis en {0}</value>
   <data name="SupSettingsCompress" xml:space="preserve">
     <value>comprimir fotos</value>
   </data>
+  <data name="SupBgBlocked" xml:space="preserve">
+    <value>desactivadas porque el teléfono se reinició al iniciarlas; desactiva y activa para intentarlo de nuevo</value>
+  </data>
 </root>

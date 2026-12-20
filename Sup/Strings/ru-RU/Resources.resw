@@ -6252,4 +6252,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupSettingsCompress" xml:space="preserve">
     <value>сжимать фото</value>
   </data>
+  <data name="SupBgBlocked" xml:space="preserve">
+    <value>выключены: телефон перезагрузился во время их запуска; выключите и включите, чтобы попробовать снова</value>
+  </data>
 </root>
