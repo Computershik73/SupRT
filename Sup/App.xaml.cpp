@@ -81,13 +81,6 @@ App::App()
 	Controls::MediaCell::Register();
 	Controls::MessageBubble::Register();
 	InitializeComponent();
-	if (g_launchTheme == Services::UiTheme::Black)
-	{
-		// Sup's chrome black as the page (the phone's own bars and menus keep
-		// theirs). One brush object for the whole app: XAML and code see it.
-		safe_cast<Windows::UI::Xaml::Media::SolidColorBrush^>(Resources->Lookup(L"WaChromeBrush"))->Color =
-			Windows::UI::Colors::Black;
-	}
 	Suspending += ref new SuspendingEventHandler(this, &App::OnSuspending);
 	Resuming += ref new EventHandler<Object^>(this, &App::OnResuming);
 }
@@ -119,6 +112,32 @@ void App::OnActivated(IActivatedEventArgs^ e)
 	Services::PickerContinuation::Continue(picked);
 }
 
+// Black is the dark theme with Sup's chrome black as the page (the phone's
+// own bars and menus keep theirs): the one WaChromeBrush of the app,
+// recoloured, so XAML and code see it. Not in App::App: no XAML object can be
+// made or changed there yet on the phone - Colors::Black, a new brush and the
+// parsed one's Color all threw E_UNEXPECTED (0x8000FFFF), and the app never
+// started on Black. Here, before the first page looks the brush up, it can.
+void App::ApplyLaunchTheme()
+{
+	if (g_launchTheme != Services::UiTheme::Black)
+	{
+		return;
+	}
+	try
+	{
+		safe_cast<Windows::UI::Xaml::Media::SolidColorBrush^>(Resources->Lookup(L"WaChromeBrush"))->Color =
+			Windows::UI::Colors::Black;
+	}
+	catch (Exception^ ex)
+	{
+		// The dark theme's grey then, rather than no app.
+		wchar_t code[16];
+		swprintf_s(code, L"%08X", static_cast<unsigned>(ex->HResult));
+		OutputDebugStringW((std::wstring(L"Sup black theme: 0x") + code + L"\n").c_str());
+	}
+}
+
 void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 {
 	// A toast's tap: launch is its chat's JID (SupDaemon/toastinfo). Running,
@@ -134,6 +153,8 @@ void App::Open(IActivatedEventArgs^ e, String^ arguments, String^ chat)
 		Window::Current->Activate();
 		return;
 	}
+	// The first activation of the process, before its first page.
+	ApplyLaunchTheme();
 	if (chat->IsEmpty())
 	{
 		chat = arguments;
