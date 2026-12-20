@@ -460,7 +460,7 @@ namespace
 
 ChatMediaPage::ChatMediaPage()
 	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true),
-	_fromId(0), _morphed(false), _story(false), _zoomFrom(1), _zoomTo(1), _zoomBegan(0)
+	_fromId(0), _morphed(false), _story(false), _overTraced(false)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // one viewer at a time, made anew
@@ -1307,6 +1307,33 @@ void ChatMediaPage::Hook(MediaSlot &slot)
 	slot.image->ManipulationDelta += ref new ManipulationDeltaEventHandler(this, &ChatMediaPage::OnDragDelta);
 	slot.image->ManipulationCompleted += ref new ManipulationCompletedEventHandler(this, &ChatMediaPage::OnDragCompleted);
 	slot.scroll->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(this, &ChatMediaPage::OnZoomed);
+	slot.scroll->ViewChanging += ref new EventHandler<ScrollViewerViewChangingEventArgs^>(this, &ChatMediaPage::OnViewChanging);
+}
+
+// shortcut: traces a view past the picture's edges or past 4x (DirectManipulation's
+// elastic, or something of ours), once a gesture; goes with Trace once the zoom is right.
+void ChatMediaPage::OnViewChanging(Object^ sender, ScrollViewerViewChangingEventArgs^ e)
+{
+	auto scroll = safe_cast<ScrollViewer^>(sender);
+	auto image = dynamic_cast<Image^>(scroll->Content);
+	if (_overTraced || image == nullptr)
+	{
+		return;
+	}
+	ScrollViewerView^ next = e->NextView;
+	const double z = next->ZoomFactor;
+	const double mostX = (std::max)(0.0, image->Width * z - scroll->ViewportWidth);
+	const double mostY = (std::max)(0.0, image->Height * z - scroll->ViewportHeight);
+	if (z > scroll->MaxZoomFactor + 0.01 || next->HorizontalOffset < -1 || next->VerticalOffset < -1 ||
+		next->HorizontalOffset > mostX + 1 || next->VerticalOffset > mostY + 1)
+	{
+		_overTraced = true;
+		auto move = safe_cast<CompositeTransform^>(image->RenderTransform);
+		Trace("over: " + std::to_string(z) + "x at " + std::to_string(next->HorizontalOffset) + "," +
+			std::to_string(next->VerticalOffset) + " of " + std::to_string(mostX) + "," + std::to_string(mostY) +
+			(e->IsInertial ? ", inertia" : "") + ", move " + std::to_string(move->TranslateX) + "," +
+			std::to_string(move->TranslateY) + " x" + std::to_string(move->ScaleX));
+	}
 }
 
 MediaSlot *ChatMediaPage::SlotOf(Object^ image)
@@ -1374,8 +1401,9 @@ void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedE
 void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
 {
 	auto scroll = safe_cast<ScrollViewer^>(sender);
-	if (!e->IsIntermediate && _zoomScroll == nullptr)  // a double tap's steps: its start and end only
+	if (!e->IsIntermediate)
 	{
+		_overTraced = false;
 		Trace("view " + std::to_string(scroll->ZoomFactor) + " at " + std::to_string(scroll->HorizontalOffset) + ","
 			+ std::to_string(scroll->VerticalOffset));
 	}
@@ -1389,6 +1417,21 @@ void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e
 	if (image != nullptr && image->ManipulationMode != mode)
 	{
 		image->ManipulationMode = mode;
+	}
+	// A pinch begun at 1x: the drag's TranslateY took its first moves, and zoomed
+	// in the drag's handlers no longer run to put it back - the picture stood off
+	// its place in the scroller, the black showing at an edge.
+	if (image != nullptr && scroll->ZoomFactor > 1.01f && _zoomBoard == nullptr)
+	{
+		auto move = safe_cast<CompositeTransform^>(image->RenderTransform);
+		if (move->TranslateX != 0 || move->TranslateY != 0 || move->ScaleX != 1 || move->ScaleY != 1)
+		{
+			Trace("drag's move left zoomed: " + std::to_string(move->TranslateY) + " x" + std::to_string(move->ScaleX));
+			move->TranslateX = 0;
+			move->TranslateY = 0;
+			move->ScaleX = 1;
+			move->ScaleY = 1;
+		}
 	}
 }
 
@@ -1429,71 +1472,76 @@ void ChatMediaPage::OnDoubleTapped(Object^ sender, DoubleTappedRoutedEventArgs^ 
 	}));
 }
 
-// ChangeView's own animation did not run on the phone - the view jumped - and the
-// offsets given with a new zoom were dropped (clamped to the old, unzoomed extent:
-// the tapped point did not stay under the finger). So the zoom goes a frame at a
-// time, 250 ms eased out, each step a small ChangeView without animation whose
-// offsets keep the tapped point under the finger. Any touch stops it (OnPressed).
+// ChangeView's own animation did not run on the phone (the view jumped), and
+// stepping ChangeView a frame at a time shook: each step laid the picture out
+// and centred it anew. So the new view is set at once - the zoom, then the
+// offsets that keep the tapped point under the finger (given with a new zoom
+// they were dropped, clamped to the old extent) - and the picture's own
+// transform, in its unzoomed coordinates about its middle, draws it where it
+// stood and slides to rest: a RenderTransform board, run off the UI thread.
+// The view read back, not the one asked: the slide always ends where the
+// picture is. Any touch stops it (OnPressed): Stop puts the picture at rest.
 void ChatMediaPage::StartZoom(ScrollViewer^ scroll, Image^ image, double to, Point anchor, Point finger)
 {
 	StopZoom();
-	_zoomScroll = scroll;
-	_zoomImage = image;
-	_zoomFrom = scroll->ZoomFactor;
-	_zoomTo = to;
-	_zoomAnchor = anchor;
-	_zoomFinger = finger;
-	_zoomBegan = GetTickCount64();
-	Trace("zoom from " + std::to_string(_zoomFrom) + "x to " + std::to_string(to) + "x");
-	if (!Sup::Controls::Motion::Enabled())
+	const double vw = scroll->ViewportWidth, vh = scroll->ViewportHeight;
+	const double w = image->Width, h = image->Height;
+	// Where the picture's left (top) edge stands on the page at zoom z and offset o:
+	// centred while smaller than the page, else moved by the offset.
+	auto edge = [](double size, double viewport, double z, double o)
 	{
-		_zoomBegan -= 250;  // the phone's "turn off animations": at once
-		StepZoom();
-		return;
-	}
-	WeakReference weak(this);
-	_zoomToken = CompositionTarget::Rendering += ref new EventHandler<Object^>([weak](Object^, Object^)
-	{
-		ChatMediaPage^ self = weak.Resolve<ChatMediaPage>();
-		if (self != nullptr && self->_zoomScroll != nullptr)
-		{
-			self->StepZoom();
-		}
-	});
-}
-
-void ChatMediaPage::StepZoom()
-{
-	ScrollViewer^ scroll = _zoomScroll;
-	const double t = (std::min)(1.0, static_cast<double>(GetTickCount64() - _zoomBegan) / 250.0);
-	const double eased = 1 - (1 - t) * (1 - t) * (1 - t);
-	const double z = _zoomFrom + (_zoomTo - _zoomFrom) * eased;
-	// The tapped point at z less where the finger is, within what the scroller has
-	// at z; a picture smaller than the page there is centred, with no offset.
-	auto offset = [z](double point, double finger, double size, double viewport)
+		return size * z < viewport ? (viewport - size * z) / 2 : -o;
+	};
+	// The offset that puts the tapped point under the finger at zoom z, within the extent.
+	auto offset = [](double point, double fingerAt, double size, double viewport, double z)
 	{
 		const double most = size * z - viewport;
-		return most <= 0 ? 0.0 : (std::max)(0.0, (std::min)(point * z - finger, most));
+		return most <= 0 ? 0.0 : (std::max)(0.0, (std::min)(point * z - fingerAt, most));
 	};
-	const double x = offset(_zoomAnchor.X, _zoomFinger.X, _zoomImage->Width, scroll->ViewportWidth);
-	const double y = offset(_zoomAnchor.Y, _zoomFinger.Y, _zoomImage->Height, scroll->ViewportHeight);
-	scroll->ChangeView(x, y, static_cast<float>(z), true);
-	if (t >= 1)
+	const double z0 = scroll->ZoomFactor;
+	const double l0 = edge(w, vw, z0, scroll->HorizontalOffset), t0 = edge(h, vh, z0, scroll->VerticalOffset);
+	const double x = offset(anchor.X, finger.X, w, vw, to), y = offset(anchor.Y, finger.Y, h, vh, to);
+	scroll->ChangeView(nullptr, nullptr, static_cast<float>(to), true);
+	scroll->UpdateLayout();  // the extent at the new zoom, or the offsets are clamped to the old one
+	scroll->ChangeView(x, y, nullptr, true);
+	const double z1 = scroll->ZoomFactor;
+	const double l1 = edge(w, vw, z1, scroll->HorizontalOffset), t1 = edge(h, vh, z1, scroll->VerticalOffset);
+	Trace("zoom " + std::to_string(z0) + "x -> " + std::to_string(z1) + "x, asked " + std::to_string(x) + "," +
+		std::to_string(y) + ", got " + std::to_string(scroll->HorizontalOffset) + "," + std::to_string(scroll->VerticalOffset));
+	if (z1 <= 0)
 	{
-		Trace("zoom done at " + std::to_string(z) + "x, " + std::to_string(x) + "," + std::to_string(y));
-		StopZoom();
+		return;
 	}
+	// The local transform that draws the picture as it stood: a point p shows at
+	// l1 + T(p) * z1 and stood at l0 + p * z0; T scales about the middle.
+	const double scale = z0 / z1;
+	const double tx = (l0 - l1) / z1 + w / 2 * (scale - 1), ty = (t0 - t1) / z1 + h / 2 * (scale - 1);
+	auto move = safe_cast<CompositeTransform^>(image->RenderTransform);
+	auto board = ref new Storyboard();
+	Sup::Controls::Motion::AddSlide(board, move, L"ScaleX", scale, 1, 0, 0.3);
+	Sup::Controls::Motion::AddSlide(board, move, L"ScaleY", scale, 1, 0, 0.3);
+	Sup::Controls::Motion::AddSlide(board, move, L"TranslateX", tx, 0, 0, 0.3);
+	Sup::Controls::Motion::AddSlide(board, move, L"TranslateY", ty, 0, 0, 0.3);
+	WeakReference weak(this);
+	board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
+	{
+		if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
+		{
+			self->StopZoom();
+		}
+	});
+	_zoomBoard = board;
+	board->Begin();  // the transform's own values are its rest (1, 0): Stop lands there
 }
 
 void ChatMediaPage::StopZoom()
 {
-	if (_zoomToken.Value != 0)
+	if (_zoomBoard != nullptr)
 	{
-		CompositionTarget::Rendering -= _zoomToken;
-		_zoomToken.Value = 0;
+		Storyboard^ board = _zoomBoard;
+		_zoomBoard = nullptr;
+		board->Stop();
 	}
-	_zoomScroll = nullptr;
-	_zoomImage = nullptr;
 }
 
 double ChatMediaPage::AspectOf(int64_t id)

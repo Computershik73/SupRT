@@ -157,6 +157,8 @@ namespace Sup
 			void OnDragCompleted(Platform::Object^ sender, Windows::UI::Xaml::Input::ManipulationCompletedRoutedEventArgs^ e);
 			void OnZoomed(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangedEventArgs^ e);
 			void OnDoubleTapped(Platform::Object^ sender, Windows::UI::Xaml::Input::DoubleTappedRoutedEventArgs^ e);
+			void OnViewChanging(Platform::Object^ sender, Windows::UI::Xaml::Controls::ScrollViewerViewChangingEventArgs^ e);
+			bool _overTraced;  // shortcut: the overpan's trace, once a gesture; goes with Trace
 
 			std::string _jid;
 			int64_t _currentId;
@@ -176,19 +178,13 @@ namespace Sup
 			Platform::WeakReference _source;  // the thumbnail, on the page under
 			// Statuses: the slots of the person shown, and the fill of the shown one.
 			bool _story;
-			// The double tap's zoom, stepped a frame at a time (OnDoubleTapped says why):
-			// _zoomScroll nullptr when none runs; the anchor is the picture's tapped
-			// point at 1x, kept under the finger.
+			// The double tap's zoom (StartZoom says how): the anchor is the picture's
+			// tapped point at 1x, kept under the finger; _zoomBoard the picture's
+			// slide into the new view, nullptr when none runs.
 			void StartZoom(Windows::UI::Xaml::Controls::ScrollViewer^ scroll, Windows::UI::Xaml::Controls::Image^ image,
 				double to, Windows::Foundation::Point anchor, Windows::Foundation::Point finger);
-			void StepZoom();
 			void StopZoom();
-			Windows::UI::Xaml::Controls::ScrollViewer^ _zoomScroll;
-			Windows::UI::Xaml::Controls::Image^ _zoomImage;
-			double _zoomFrom, _zoomTo;
-			Windows::Foundation::Point _zoomAnchor, _zoomFinger;
-			unsigned long long _zoomBegan;
-			Windows::Foundation::EventRegistrationToken _zoomToken;
+			Windows::UI::Xaml::Media::Animation::Storyboard^ _zoomBoard;
 			std::vector<size_t> _run;
 			Windows::UI::Xaml::Media::Animation::Storyboard^ _fill;
 			void ShowSegments();
