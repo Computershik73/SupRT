@@ -11,6 +11,7 @@
 #include "Data\utf.h"
 #include "Data\viewerclose.h"
 #include "Services\AppHost.h"
+#include "Services\CallAudio.h"
 #include "Services\UiScheduler.h"
 #include "Services\Forwarding.h"
 #include "Services\MediaActions.h"
@@ -54,6 +55,26 @@ namespace
 	const ManipulationModes kDragModes = ManipulationModes::TranslateY | ManipulationModes::TranslateRailsY |
 		ManipulationModes::System;
 	const double kFade = 0.25;
+
+	// shortcut: the viewer's gestures also go into CallAudio's recent log, which Settings'
+	// Self-test shows ("call-log viewer: ..."), while the double tap is checked on the phone
+	// without a debugger; drop it (and the calls below) once the gestures are settled.
+	void Trace(const std::string &line)
+	{
+		OutputDebugStringA(("viewer: " + line + "\n").c_str());
+		Sup::Services::CallAudio::Note("viewer: " + line);
+	}
+
+	std::string TypeName(Object^ o)
+	{
+		if (o == nullptr)
+		{
+			return "null";
+		}
+		Platform::String^ name = o->GetType()->FullName;
+		const std::wstring w(name->Data(), name->Length());
+		return std::string(w.begin(), w.end());  // type names are ASCII
+	}
 
 	String^ Str(const std::string &s)
 	{
@@ -444,6 +465,9 @@ ChatMediaPage::ChatMediaPage()
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // one viewer at a time, made anew
+	// handledEventsToo: on the phone a scroller's double tap never came - the FlipView (or the
+	// ScrollViewer) marks it handled on its way up. Taken at the page, for the page shown.
+	Root->AddHandler(UIElement::DoubleTappedEvent, ref new DoubleTappedEventHandler(this, &ChatMediaPage::OnDoubleTapped), true);
 	WeakReference weak(this);
 	// The bar's menu is open: the chrome stays under it (Linger reads IsOpen).
 	Bar->Opened += ref new EventHandler<Object^>([weak](Object^, Object^)
@@ -606,7 +630,7 @@ void ChatMediaPage::OnNavigatedTo(NavigationEventArgs^ e)
 	_viewerPorts = std::make_shared<ViewerPortsImpl>(this);
 	_viewer = std::make_shared<sup::data::ViewerFlow>(*_viewerPorts, landing);
 	_viewer->setScheduler(UiScheduler());
-	_viewer->setTrace([](const std::string &line) { OutputDebugStringA(("hsm viewer: " + line + "\n").c_str()); });
+	_viewer->setTrace([](const std::string &line) { Trace("hsm " + line); });  // its states beside the gestures
 	_viewer->start();
 	_story = _jid == "status@broadcast";
 	SetStatusBar(false);
@@ -1147,6 +1171,7 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 {
 	(void) sender;
 	(void) e;
+	Trace("tap on " + TypeName(e->OriginalSource));
 	if (!_viewer || !_viewer->shown())
 	{
 		return;  // landing or leaving
@@ -1280,7 +1305,6 @@ void ChatMediaPage::Hook(MediaSlot &slot)
 	slot.image->ManipulationDelta += ref new ManipulationDeltaEventHandler(this, &ChatMediaPage::OnDragDelta);
 	slot.image->ManipulationCompleted += ref new ManipulationCompletedEventHandler(this, &ChatMediaPage::OnDragCompleted);
 	slot.scroll->ViewChanged += ref new EventHandler<ScrollViewerViewChangedEventArgs^>(this, &ChatMediaPage::OnZoomed);
-	slot.scroll->DoubleTapped += ref new DoubleTappedEventHandler(this, &ChatMediaPage::OnDoubleTapped);
 }
 
 MediaSlot *ChatMediaPage::SlotOf(Object^ image)
@@ -1347,8 +1371,12 @@ void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedE
 // swipe at the picture's edge: zoomed in, the finger only pans.
 void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
 {
-	(void) e;
 	auto scroll = safe_cast<ScrollViewer^>(sender);
+	if (!e->IsIntermediate)
+	{
+		Trace("view " + std::to_string(scroll->ZoomFactor) + " at " + std::to_string(scroll->HorizontalOffset) + ","
+			+ std::to_string(scroll->VerticalOffset));
+	}
 	const bool turns = sup::data::viewerTurnsPages(scroll->ZoomFactor);
 	if (scroll->IsHorizontalScrollChainingEnabled != turns)
 	{
@@ -1362,28 +1390,37 @@ void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e
 	}
 }
 
-// A double tap zooms to 2.5x about the point under the finger, which stays
-// there (the offsets are that point's at the new zoom less where the finger
-// is; the scroller clamps them), or back to 1x - Photos' gesture, which the
-// platform's scroller does not have. Not over statuses: a tap's thirds turn them.
+// A double tap on the page shown zooms to 2.5x about the point under the
+// finger, which stays there (the offsets are that point's at the new zoom less
+// where the finger is; the scroller clamps them), and a double tap zoomed in
+// goes back to 1x - Photos' gesture, which the platform's scroller does not
+// have. Not over statuses: a tap's thirds turn them.
 void ChatMediaPage::OnDoubleTapped(Object^ sender, DoubleTappedRoutedEventArgs^ e)
 {
-	auto scroll = safe_cast<ScrollViewer^>(sender);
-	auto image = dynamic_cast<Image^>(scroll->Content);
-	if (_story || image == nullptr || !_viewer || !_viewer->shown())
+	(void) sender;
+	const int at = Flip->SelectedIndex;
+	MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;
+	Trace("double tap on " + TypeName(e->OriginalSource) + (e->Handled ? ", handled before us" : "") + ", page " +
+		std::to_string(at) + (slot ? ", zoom " + std::to_string(slot->scroll->ZoomFactor) : std::string(", no page")) +
+		(_story ? ", story" : "") + (_viewer && _viewer->shown() ? "" : ", not shown"));
+	if (_story || slot == nullptr || !_viewer || !_viewer->shown())
 	{
 		return;
 	}
 	e->Handled = true;
+	ScrollViewer^ scroll = slot->scroll;
 	if (scroll->ZoomFactor > 1.01f)
 	{
-		scroll->ChangeView(nullptr, nullptr, 1.0f);
+		const bool went = scroll->ChangeView(nullptr, nullptr, 1.0f);
+		Trace(std::string("zoom out to 1x") + (went ? "" : ": refused"));
 		return;
 	}
 	const float zoom = 2.5f;
-	const Point at = e->GetPosition(image);    // the picture's point, at 1x
+	const Point point = e->GetPosition(slot->image);  // the picture's point, at 1x
 	const Point finger = e->GetPosition(scroll);
-	scroll->ChangeView(static_cast<double>(at.X * zoom - finger.X), static_cast<double>(at.Y * zoom - finger.Y), zoom);
+	const double x = point.X * zoom - finger.X, y = point.Y * zoom - finger.Y;
+	const bool went = scroll->ChangeView(x, y, zoom);
+	Trace("zoom in to 2.5x at " + std::to_string(x) + "," + std::to_string(y) + (went ? "" : ": refused"));
 }
 
 double ChatMediaPage::AspectOf(int64_t id)
