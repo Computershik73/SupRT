@@ -1362,8 +1362,7 @@ void ChatMediaPage::OnGestureStarted(Object^ sender, ManipulationStartedRoutedEv
 
 // The FlipView's strip of pages (its scroller's content), moved by the swipe at
 // 1x (kDragModes says why). Not the scroller itself: its offsets snap to whole
-// pages (mandatory snap points) - a finger moving it moved nothing until let go -
-// and a page selected in code does not slide on the phone.
+// pages (mandatory snap points): a finger moving it moved nothing until let go.
 TranslateTransform^ ChatMediaPage::Strip()
 {
 	auto host = dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(Flip, L"ScrollingHost"));
@@ -1404,7 +1403,10 @@ void ChatMediaPage::FinishSwipe()
 	_swipeBoard = nullptr;
 	if (_swipeTo != Flip->SelectedIndex)
 	{
+		// Without the FlipView's own slide: it ran after ours, the page moving twice.
+		Flip->UseTouchAnimationsForAllNavigation = false;
 		Flip->SelectedIndex = _swipeTo;
+		Flip->UseTouchAnimationsForAllNavigation = true;
 	}
 	board->Stop();  // the strip's own X is 0: set before the board began
 }
