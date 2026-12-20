@@ -34,17 +34,8 @@
         <FlipView x:Name="Flip" Background="Transparent" SelectionChanged="OnSelectionChanged"
                   SizeChanged="OnFlipSizeChanged"/>
 
-        <!-- Download / play of the page shown, and its transfer. -->
-        <!-- A ring of 80 in the bar button's proportions (WaCircleButtonStyle's
-             rule), its disc half black over the picture; play.png and
-             download.png are bar pictures, stretched over it. -->
-        <Button x:Name="Action" Style="{StaticResource WaCircleButtonStyle}" Width="80" Height="80" Foreground="White"
-                Background="#80000000" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"
-                Click="OnActionClick">
-            <BitmapIcon x:Name="ActionIcon"/>
-        </Button>
-        <ProgressBar x:Name="Transfer" Width="160" HorizontalAlignment="Center" VerticalAlignment="Center"
-                     Foreground="White" Visibility="Collapsed" IsHitTestVisible="False"/>
+        <!-- Download / play and the transfer are each page's own, in its frame
+             (ChatMediaPage::Sync): they ride the swipe with the picture. -->
 
         <!-- Top: the bar's twin - black at the bar's 0.6, sliding in from the
              top edge as the bar does from the bottom (ChatMediaPage::ShowChrome),

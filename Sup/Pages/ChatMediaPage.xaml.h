@@ -104,6 +104,9 @@ namespace Sup
 			Windows::UI::Xaml::Controls::Grid^ frame;  // the page: takes the fingers
 			Windows::UI::Xaml::Controls::Image^ image;
 			sup::data::ViewerView view;  // its zoom and pan
+			Windows::UI::Xaml::Controls::Button^ action;  // its download / play ring
+			Windows::UI::Xaml::Controls::BitmapIcon^ actionIcon;
+			Windows::UI::Xaml::Controls::ProgressBar^ transfer;
 			int64_t id;
 			int asked;  // 0 nothing, 1 the preview, 2 the file
 			int shown;
@@ -142,6 +145,7 @@ namespace Sup
 			std::function<void(Windows::UI::Xaml::Media::ImageSource^)> Shower(int64_t id, int level);
 			void Listen(ViewModels::MediaItem^ item);
 			void ShowInfo();               // the chrome's texts and buttons for the page shown
+			void ShowAction(MediaSlot &slot, ViewModels::MediaItem^ item);  // a page's ring and transfer
 			void Linger();                 // the chrome's 3 s again (ViewerFlow's Keep)
 			bool Leaving() const { return _viewer && _viewer->leaving(); }
 			ViewModels::MediaItem^ Current();

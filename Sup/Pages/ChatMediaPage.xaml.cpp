@@ -784,6 +784,32 @@ void ChatMediaPage::Sync()
 			slot.frame = ref new Grid();
 			slot.frame->Background = ref new SolidColorBrush(Windows::UI::Colors::Transparent);  // hit: the black is the fingers' too
 			slot.frame->Children->Append(slot.image);
+			// The page's own download / play ring and transfer, over its picture: they
+			// ride the swipe with it, a neighbour coming in with its own (ShowAction).
+			// A ring of 80 in the bar button's proportions (WaCircleButtonStyle's rule),
+			// its disc half black over the picture; play.png and download.png are bar
+			// pictures, stretched over it.
+			slot.actionIcon = ref new BitmapIcon();
+			slot.action = ref new Button();
+			slot.action->Style = safe_cast<Windows::UI::Xaml::Style^>(Application::Current->Resources->Lookup(L"WaCircleButtonStyle"));
+			slot.action->Width = 80;
+			slot.action->Height = 80;
+			slot.action->Foreground = ref new SolidColorBrush(Windows::UI::Colors::White);
+			slot.action->Background = ref new SolidColorBrush(Windows::UI::ColorHelper::FromArgb(0x80, 0, 0, 0));
+			slot.action->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+			slot.action->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+			slot.action->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			slot.action->Content = slot.actionIcon;
+			slot.action->Click += ref new RoutedEventHandler(this, &ChatMediaPage::OnActionClick);
+			slot.frame->Children->Append(slot.action);
+			slot.transfer = ref new ProgressBar();
+			slot.transfer->Width = 160;
+			slot.transfer->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+			slot.transfer->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+			slot.transfer->Foreground = ref new SolidColorBrush(Windows::UI::Colors::White);
+			slot.transfer->Visibility = Windows::UI::Xaml::Visibility::Collapsed;
+			slot.transfer->IsHitTestVisible = false;
+			slot.frame->Children->Append(slot.transfer);
 			Hook(slot);
 			FitImage(slot);
 			auto page = ref new FlipViewItem();
@@ -1105,21 +1131,38 @@ void ChatMediaPage::ShowInfo()
 	Caption->Text = Str(row.caption);
 	Caption->Visibility = Shown(!row.caption.empty());
 
-	const bool moving = row.state == sup::data::MediaState::Loading || item->Progress >= 0;
 	const bool here = item->Downloaded();
 	SaveButton->IsEnabled = here;
 	ForwardButton->IsEnabled = here;
 	ShareButton->IsEnabled = here;
-	Transfer->Visibility = Shown(moving && !here);
-	Transfer->IsIndeterminate = item->Progress <= 0;
-	Transfer->Value = item->Progress > 0 ? item->Progress * 100 : 0;
-	const bool action = !here ? !moving : item->IsVideo;
-	Action->Visibility = Shown(action);
-	if (action)
+	// The page shown and its neighbours: one swiped in shows its own ring already.
+	const int at = Flip->SelectedIndex;
+	for (int i = (std::max)(0, at - 1); i <= at + 1 && i < static_cast<int>(_slots.size()); ++i)
 	{
-		ActionIcon->UriSource = ref new Uri(here ? L"ms-appx:///Assets/Wa/play.png" : L"ms-appx:///Assets/Wa/download.png");
+		ShowAction(_slots[i], _model->Find(_slots[i].id));
 	}
 	Linger();
+}
+
+// A page's ring: download while not here and not on its way, play for a video
+// that is here; the transfer while it comes.
+void ChatMediaPage::ShowAction(MediaSlot &slot, MediaItem^ item)
+{
+	if (item == nullptr)
+	{
+		return;
+	}
+	const bool moving = item->Row().state == sup::data::MediaState::Loading || item->Progress >= 0;
+	const bool here = item->Downloaded();
+	slot.transfer->Visibility = Shown(moving && !here);
+	slot.transfer->IsIndeterminate = item->Progress <= 0;
+	slot.transfer->Value = item->Progress > 0 ? item->Progress * 100 : 0;
+	const bool action = !here ? !moving : item->IsVideo;
+	slot.action->Visibility = Shown(action);
+	if (action)
+	{
+		slot.actionIcon->UriSource = ref new Uri(here ? L"ms-appx:///Assets/Wa/play.png" : L"ms-appx:///Assets/Wa/download.png");
+	}
 }
 
 // Shown or hidden over 250 ms; shown, it goes again after 3 s (Linger).
@@ -1152,8 +1195,11 @@ void ChatMediaPage::ShowChrome(bool shown)
 // is open.
 void ChatMediaPage::Linger()
 {
-	const bool held = Action->Visibility == Windows::UI::Xaml::Visibility::Visible ||
-		Transfer->Visibility == Windows::UI::Xaml::Visibility::Visible || Bar->IsOpen;
+	const int at = Flip->SelectedIndex;
+	const MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;
+	const bool held = Bar->IsOpen || (slot != nullptr &&
+		(slot->action->Visibility == Windows::UI::Xaml::Visibility::Visible ||
+		 slot->transfer->Visibility == Windows::UI::Xaml::Visibility::Visible));
 	if (_viewer)
 	{
 		_viewer->keep(held);
