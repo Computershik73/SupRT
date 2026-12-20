@@ -10,7 +10,9 @@
 #include "Services\AppHost.h"
 #include "Services\Format.h"
 
+#include <algorithm>
 #include <cwctype>
+#include <memory>
 #include <string>
 
 using namespace Sup::Services;
@@ -19,6 +21,7 @@ using namespace concurrency;
 using namespace Platform;
 using namespace Windows::ApplicationModel::Activation;
 using namespace Windows::Foundation::Collections;
+using namespace Windows::Graphics::Imaging;
 using namespace Windows::Storage;
 using namespace Windows::Storage::Pickers;
 
@@ -81,6 +84,75 @@ namespace
 			{
 				return picked;
 			}
+		});
+	}
+
+	const unsigned kLongSide = 1600;  // WhatsApp's own for a photo
+
+	// A JPEG made smaller into outbox as "name": the decoder's pixels scaled to
+	// kLongSide, its metadata (the EXIF orientation with it) carried over as it
+	// is - transcoding, so the scale is of the stored pixels, before any turn.
+	// Small enough already, or not a JPEG: copied as it is.
+	task<StorageFile^> Shrink(StorageFile^ picked, StorageFolder^ outbox, String^ name)
+	{
+		const std::wstring lower = Lower(picked->Name);
+		const size_t dot = lower.rfind(L'.');
+		const std::wstring ext = dot == std::wstring::npos ? std::wstring() : lower.substr(dot);
+		if (ext != L".jpg" && ext != L".jpeg")
+		{
+			return create_task(picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName));
+		}
+		auto decoder = std::make_shared<BitmapDecoder^>();
+		auto made = std::make_shared<StorageFile^>();
+		auto out = std::make_shared<Windows::Storage::Streams::IRandomAccessStream^>();
+		return create_task(picked->OpenReadAsync()).then([](Windows::Storage::Streams::IRandomAccessStreamWithContentType^ in)
+		{
+			return BitmapDecoder::CreateAsync(in);
+		}).then([picked, outbox, name, decoder, made, out](BitmapDecoder^ d) -> task<StorageFile^>
+		{
+			*decoder = d;
+			const unsigned w = d->PixelWidth;
+			const unsigned h = d->PixelHeight;
+			if ((std::max)(w, h) <= kLongSide)
+			{
+				return create_task(picked->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName));
+			}
+			return create_task(outbox->CreateFileAsync(name, CreationCollisionOption::GenerateUniqueName))
+				.then([made](StorageFile^ f)
+			{
+				*made = f;
+				return f->OpenAsync(FileAccessMode::ReadWrite);
+			}).then([decoder, out](Windows::Storage::Streams::IRandomAccessStream^ s)
+			{
+				*out = s;
+				return BitmapEncoder::CreateForTranscodingAsync(s, *decoder);
+			}).then([w, h](BitmapEncoder^ e)
+			{
+				const double f = static_cast<double>(kLongSide) / (std::max)(w, h);
+				e->BitmapTransform->ScaledWidth = (std::max)(1u, static_cast<unsigned>(w * f + 0.5));
+				e->BitmapTransform->ScaledHeight = (std::max)(1u, static_cast<unsigned>(h * f + 0.5));
+				e->BitmapTransform->InterpolationMode = BitmapInterpolationMode::Fant;
+				return e->FlushAsync();
+			}).then([made, out](task<void> flushed) -> StorageFile^
+			{
+				if (*out != nullptr)
+				{
+					delete *out;  // closed before the core reads it
+				}
+				try
+				{
+					flushed.get();
+				}
+				catch (Exception^)
+				{
+					if (*made != nullptr)
+					{
+						(*made)->DeleteAsync();  // a torn file is never sent
+					}
+					throw;
+				}
+				return *made;
+			});
 		});
 	}
 }
@@ -146,20 +218,24 @@ void PickerContinuation::Continue(FileOpenPickerContinuationEventArgs^ args)
 	}
 	StorageFile^ picked = args->Files->GetAt(0);
 	const int type = TypeOf(kind, picked->Name);
-	// A photo to send: its full resolution when the camera kept one (not for a
-	// profile or group picture or a sticker - those are cropped small anyway).
+	// A photo to send (not a profile or group picture or a sticker - those are
+	// cropped small anyway): made smaller, or, with compression off in settings,
+	// as it is and in its full resolution when the camera kept one.
 	const bool photo = kind == Picture && type == static_cast<int>(sup::data::MsgType::Image);
-	task<StorageFile^> source = photo ? FullResolution(picked) : task_from_result(picked);
-	source.then([](StorageFile^ file)
+	const bool shrink = photo && AppHost::Current().Settings().CompressPhotos();
+	task<StorageFile^> source = photo && !shrink ? FullResolution(picked) : task_from_result(picked);
+	source.then([shrink](StorageFile^ file)
 	{
 		return create_task(ApplicationData::Current->LocalFolder->CreateFolderAsync(L"sup", CreationCollisionOption::OpenIfExists))
 			.then([](StorageFolder^ sup)
 		{
 			return sup->CreateFolderAsync(L"outbox", CreationCollisionOption::OpenIfExists);
-		}).then([file](StorageFolder^ outbox)
+		}).then([file, shrink](StorageFolder^ outbox)
 		{
 			// "<ms>-<name>": two picks of one file do not overwrite each other.
-			return file->CopyAsync(outbox, Format::NowMs().ToString() + L"-" + file->Name, NameCollisionOption::GenerateUniqueName);
+			String^ name = Format::NowMs().ToString() + L"-" + file->Name;
+			return shrink ? Shrink(file, outbox, name)
+				: create_task(file->CopyAsync(outbox, name, NameCollisionOption::GenerateUniqueName));
 		});
 	}).then([jid, type, kind](task<StorageFile^> t)
 	{

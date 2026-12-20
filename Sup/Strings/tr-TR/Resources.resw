@@ -6253,4 +6253,7 @@ WhatsApp Messenger, önemsediğim kişilerle mesajlaşmak ve aramak için kullan
   <data name="SupPlaceHint" xml:space="preserve">
     <value>yer veya adres</value>
   </data>
+  <data name="SupSettingsCompress" xml:space="preserve">
+    <value>fotoğrafları sıkıştır</value>
+  </data>
 </root>

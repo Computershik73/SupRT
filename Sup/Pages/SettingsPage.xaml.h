@@ -48,6 +48,7 @@ namespace Sup
 			void OnProbeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnDesignProbeClick(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void OnBackgroundToggled(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
+			void OnCompressToggled(Platform::Object^ sender, Windows::UI::Xaml::RoutedEventArgs^ e);
 			void ProbeInjector();
 			void ShowSelfTest(const std::string &report);
 

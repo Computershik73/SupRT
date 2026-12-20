@@ -38,6 +38,11 @@ namespace Sup
 			// launch). Off by default; the toggle and supd's install come later.
 			bool Background() const;
 			void SetBackground(bool on);
+			// A photo picked to send goes at 1600 on its long side (on, the
+			// default, as WhatsApp's) or as it is, a Lumia's __highres too
+			// (Services/PickerContinuation).
+			bool CompressPhotos() const;
+			void SetCompressPhotos(bool on);
 			// When the call log was last looked at, ms (2.16's
 			// LastSeenMissedCallTimeUtc): later missed calls are counted in the title.
 			int64_t CallsSeenMs() const;

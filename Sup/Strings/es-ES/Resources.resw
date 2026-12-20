@@ -6249,4 +6249,7 @@ Obtenla gratis en {0}</value>
   <data name="SupPlaceHint" xml:space="preserve">
     <value>un lugar o una dirección</value>
   </data>
+  <data name="SupSettingsCompress" xml:space="preserve">
+    <value>comprimir fotos</value>
+  </data>
 </root>

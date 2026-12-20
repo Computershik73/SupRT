@@ -6213,4 +6213,7 @@ Get it for free at {0}</value>
   <data name="SupPlaceHint" xml:space="preserve">
     <value>a place or an address</value>
   </data>
+  <data name="SupSettingsCompress" xml:space="preserve">
+    <value>compress photos</value>
+  </data>
 </root>

@@ -85,6 +85,12 @@
                     </StackPanel>
                 </Button>
 
+                <ToggleSwitch CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="CompressSwitch" Toggled="OnCompressToggled" Margin="0,17.6,0,0">
+                    <ToggleSwitch.Header>
+                        <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupSettingsCompress"/>
+                    </ToggleSwitch.Header>
+                </ToggleSwitch>
+
                 <ToggleSwitch CommonNavigationTransitionInfo.IsStaggerElement="True" x:Name="BackgroundSwitch" IsEnabled="False" Toggled="OnBackgroundToggled" Margin="0,17.6,0,0">
                     <ToggleSwitch.Header>
                         <TextBlock Style="{StaticResource SettingsRowTitle}" c:Loc.Key="SupBgSetting"/>

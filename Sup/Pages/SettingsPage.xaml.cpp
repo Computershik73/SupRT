@@ -75,6 +75,7 @@ SettingsPage::SettingsPage()
 	const int language = sup::data::languageIndex(Utf8(host.Localizer().Language()));
 	LanguageValue->Text = Utf16(sup::data::kLanguages[language >= 0 ? language : 1].nativeName);  // 1: en-US
 	BackgroundSwitch->IsOn = host.Settings().Background();  // anew each visit: BackgroundPage may have changed it
+	CompressSwitch->IsOn = host.Settings().CompressPhotos();
 	ShowTheme();
 	_me = sup::data::bareJid(host.Client().CurrentState().me);
 	StateHead->Text = host.Localizer().GetLower(L"SupSettingsState");
@@ -185,6 +186,16 @@ void SettingsPage::ProbeInjector()
 		self->BackgroundNote->Visibility = reachable ? Windows::UI::Xaml::Visibility::Collapsed
 			: Windows::UI::Xaml::Visibility::Visible;
 	});
+}
+
+void SettingsPage::OnCompressToggled(Object^ sender, RoutedEventArgs^ e)
+{
+	(void) sender;
+	(void) e;
+	if (!_filling)
+	{
+		AppHost::Current().Settings().SetCompressPhotos(CompressSwitch->IsOn);
+	}
 }
 
 void SettingsPage::OnBackgroundToggled(Object^ sender, RoutedEventArgs^ e)

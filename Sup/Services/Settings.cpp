@@ -20,6 +20,7 @@ namespace
 	const wchar_t *const kSetupDone = L"setup.done";
 	const wchar_t *const kFirstSync = L"setup.firstSync";
 	const wchar_t *const kBackground = L"daemon.background";
+	const wchar_t *const kCompressPhotos = L"media.compress";
 	const wchar_t *const kCallsSeen = L"calls.seen";
 	const wchar_t *const kStatusesSeen = L"statuses.seen";
 	const wchar_t *const kBarHeight = L"ui.appbarheight";  // not ui.barheight: that one could hold the navigation bar too
@@ -120,6 +121,17 @@ bool Settings::Background() const
 void Settings::SetBackground(bool on)
 {
 	_values->Insert(ref new String(kBackground), PropertyValue::CreateBoolean(on));
+}
+
+bool Settings::CompressPhotos() const
+{
+	String^ k = ref new String(kCompressPhotos);
+	return !_values->HasKey(k) || safe_cast<bool>(_values->Lookup(k));  // on until turned off
+}
+
+void Settings::SetCompressPhotos(bool on)
+{
+	_values->Insert(ref new String(kCompressPhotos), PropertyValue::CreateBoolean(on));
 }
 
 int64_t Settings::CallsSeenMs() const

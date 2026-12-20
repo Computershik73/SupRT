@@ -6249,4 +6249,7 @@ WhatsApp Messenger - это быстрое, простое и безопасно
   <data name="SupPlaceHint" xml:space="preserve">
     <value>место или адрес</value>
   </data>
+  <data name="SupSettingsCompress" xml:space="preserve">
+    <value>сжимать фото</value>
+  </data>
 </root>
