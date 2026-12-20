@@ -465,7 +465,7 @@ namespace
 
 ChatMediaPage::ChatMediaPage()
 	: _currentId(0), _building(false), _modelSubscription(0), _thumbSubscription(0), _chrome(true),
-	_fromId(0), _morphed(false), _story(false), _pinch(false), _axis(0), _swipeFrom(0)
+	_fromId(0), _morphed(false), _story(false), _pinch(false), _axis(0), _swipeTo(0)
 {
 	InitializeComponent();
 	NavigationCacheMode = Navigation::NavigationCacheMode::Disabled;  // one viewer at a time, made anew
@@ -693,6 +693,7 @@ void ChatMediaPage::OnNavigatedFrom(NavigationEventArgs^ e)
 {
 	Page::OnNavigatedFrom(e);
 	StopZoom();
+	DropSwipe();
 	if (e->NavigationMode == NavigationMode::New && !Leaving())
 	{
 		// On to another page (forward's picker): Back from there makes the page anew.
@@ -767,6 +768,7 @@ void ChatMediaPage::Sync()
 		}
 		_building = true;
 		StopZoom();  // its picture goes
+		DropSwipe();  // and the page it slid to may be another
 		Flip->Items->Clear();
 		_slots.clear();
 		for (unsigned i = 0; i < items->Size; ++i)
@@ -1352,15 +1354,59 @@ void ChatMediaPage::OnGestureStarted(Object^ sender, ManipulationStartedRoutedEv
 {
 	(void) e;
 	MediaSlot *slot = SlotOf(sender);
+	FinishSwipe();  // a swipe still sliding lands at once
 	_pinch = slot != nullptr && slot->view.zoom > 1.001;
 	_axis = 0;
 	Trace("gesture at " + std::to_string(slot ? slot->view.zoom : 0.0) + "x");
 }
 
-// The FlipView's own scroller: the swipe at 1x moves it (kDragModes says why).
-ScrollViewer^ ChatMediaPage::FlipHost()
+// The FlipView's strip of pages (its scroller's content), moved by the swipe at
+// 1x (kDragModes says why). Not the scroller itself: its offsets snap to whole
+// pages (mandatory snap points) - a finger moving it moved nothing until let go -
+// and a page selected in code does not slide on the phone.
+TranslateTransform^ ChatMediaPage::Strip()
 {
-	return dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(Flip, L"ScrollingHost"));
+	auto host = dynamic_cast<ScrollViewer^>(Sup::Controls::Motion::TemplatePart(Flip, L"ScrollingHost"));
+	auto strip = host != nullptr ? dynamic_cast<UIElement^>(host->Content) : nullptr;
+	if (strip == nullptr)
+	{
+		return nullptr;
+	}
+	auto move = dynamic_cast<TranslateTransform^>(strip->RenderTransform);
+	if (move == nullptr)
+	{
+		move = ref new TranslateTransform();
+		strip->RenderTransform = move;
+	}
+	return move;
+}
+
+// The swipe's slide stopped where it is, no page selected: the pages are made anew or left.
+void ChatMediaPage::DropSwipe()
+{
+	if (_swipeBoard != nullptr)
+	{
+		Storyboard^ board = _swipeBoard;
+		_swipeBoard = nullptr;
+		board->Stop();
+	}
+}
+
+// The swipe's slide done (or cut short by a finger): the page it went to is
+// selected as the strip comes back to 0 - in the same pass, so nothing jumps.
+void ChatMediaPage::FinishSwipe()
+{
+	if (_swipeBoard == nullptr)
+	{
+		return;
+	}
+	Storyboard^ board = _swipeBoard;
+	_swipeBoard = nullptr;
+	if (_swipeTo != Flip->SelectedIndex)
+	{
+		Flip->SelectedIndex = _swipeTo;
+	}
+	board->Stop();  // the strip's own X is 0: set before the board began
 }
 
 void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventArgs^ e)
@@ -1376,9 +1422,9 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 		Trace("pinch from " + std::to_string(slot->view.zoom) + "x");
 		if (_axis == 1)
 		{
-			if (ScrollViewer^ host = FlipHost())
+			if (TranslateTransform^ strip = Strip())
 			{
-				host->ChangeView(_swipeFrom, nullptr, nullptr, true);
+				strip->X = 0;
 			}
 		}
 		_axis = 0;
@@ -1402,26 +1448,19 @@ void ChatMediaPage::OnGestureDelta(Object^ sender, ManipulationDeltaRoutedEventA
 			return;  // not yet told
 		}
 		_axis = std::abs(gone.X) > std::abs(gone.Y) ? 1 : 2;
-		ScrollViewer^ host = _axis == 1 ? FlipHost() : nullptr;
-		if (host != nullptr)
+		if (_axis == 1 && Strip() == nullptr)
 		{
-			_swipeFrom = host->HorizontalOffset;
-			Trace("swipe from " + std::to_string(_swipeFrom) + " of " + std::to_string(host->ExtentWidth) + ", page " +
-				std::to_string(host->ViewportWidth));
-		}
-		else if (_axis == 1)
-		{
-			Trace("swipe: no ScrollingHost");
+			Trace("swipe: no strip");
 		}
 	}
 	if (_axis == 1)
 	{
-		ScrollViewer^ host = FlipHost();
-		if (host != nullptr && Flip->ActualWidth > 0)
+		if (TranslateTransform^ strip = Strip())
 		{
-			// The FlipView's scroller counts in pages, not DIP (the phone's log: an
-			// extent of 23, a viewport of 1): the finger's way as a share of the page.
-			host->ChangeView(_swipeFrom - gone.X * host->ViewportWidth / Flip->ActualWidth, nullptr, nullptr, true);
+			// Past the first or the last page the strip gives a third of the way only.
+			const int at = Flip->SelectedIndex;
+			const bool none = gone.X > 0 ? at <= 0 : at + 1 >= static_cast<int>(_slots.size());
+			strip->X = none ? gone.X / 3 : gone.X;
 		}
 		return;
 	}
@@ -1454,8 +1493,8 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 	}
 	if (_axis == 1)
 	{
-		// Past 30 % of the page or flicked: the next page that way, the FlipView's
-		// own move from where the finger left it; else back.
+		// Past 30 % of the page or flicked: the strip slides on to the next page
+		// that way, else back; selected as it lands (FinishSwipe).
 		const double dx = e->Cumulative.Translation.X, vx = e->Velocities.Linear.X;
 		const int at = Flip->SelectedIndex;
 		int to = at;
@@ -1465,14 +1504,28 @@ void ChatMediaPage::OnGestureCompleted(Object^ sender, ManipulationCompletedRout
 		}
 		to = (std::max)(0, (std::min)(to, static_cast<int>(_slots.size()) - 1));
 		Trace("swipe done by " + std::to_string(dx) + " at " + std::to_string(vx) + ": page " + std::to_string(to));
-		if (to != at)
+		TranslateTransform^ strip = Strip();
+		if (strip == nullptr)
 		{
 			Flip->SelectedIndex = to;
+			return;
 		}
-		else if (ScrollViewer^ host = FlipHost())
+		const double from = strip->X;
+		const double end = to == at ? 0 : (to > at ? -Flip->ActualWidth : Flip->ActualWidth);
+		strip->X = 0;  // where it rests once the page is selected
+		auto board = ref new Storyboard();
+		Sup::Controls::Motion::AddSlide(board, strip, L"X", from, end, 0, 0.25);
+		WeakReference weak(this);
+		board->Completed += ref new EventHandler<Object^>([weak](Object^, Object^)
 		{
-			host->ChangeView(_swipeFrom, nullptr, nullptr, false);
-		}
+			if (ChatMediaPage^ self = weak.Resolve<ChatMediaPage>())
+			{
+				self->FinishSwipe();
+			}
+		});
+		_swipeBoard = board;
+		_swipeTo = to;
+		board->Begin();
 		return;
 	}
 	const double height = Root->ActualHeight;
