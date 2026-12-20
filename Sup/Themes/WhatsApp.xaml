@@ -10,7 +10,8 @@
          by name (Application Resources, the app's theme: a page held dark
          takes fixed colours instead, CallScreenPage). What lies on a bubble,
          the accent or a picture is the same in both and stays outside.
-         Black (Settings) recolours WaChromeBrush at launch (App::App).
+         Black (Settings) recolours WaChromeBrush at the first activation
+         (App::ApplyLaunchTheme; in App::App it threw).
          Inside a theme dictionary only literals: it is looked up on its own.
          WaAccentTextBrush: the accent as text (modern Metro mock-ups: counts,
          "typing...", missed calls, unread previews) - Sup's #086458 on black

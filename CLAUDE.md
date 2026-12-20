@@ -96,6 +96,13 @@ sends `TileState` (protocol 17) on change (`tile/tiles`, after every Changed flu
 Hello); the app puts it on the tile and the lock screen's badge (`Services/LiveTile`). supd does
 not post tiles yet (its probe P1 comes first). `Pages/AboutPage` (the main menu's "about"): the
 wizard's living background opened as a circle over the main page and closed onto it.
+On a slow line (2026-12-20, PR #8 of T0biasCZe, with baileys' connect work): the WA Web version and the
+servers' addresses are kept between starts (`wa-version` for a week; `wa-address`, baileys' `Config::addressCache`
+as `session/policy` `FileAddressCache`), connections are IPv4 only (`Config::ipFamily`: most Lumias have no IPv6
+on mobile data), the jobs after a connection wait for its offline messages or 20 s (`Messenger::trySettle`),
+groups are not fetched again within 30 min nor LIDs and names asked again for the same unresolved set within a
+day (`chat/taskgate`, `meta` `task.*`), an upload is kept 2 h for a resend after a dropped connection; core.log
+says where the time to "open" went and why a connection closed (`SUP_NOTE`, one line each).
 The first sync's status line says what the phone sends (chats, contacts, statuses, messages with
 their per cent) from the core's `SyncState` (protocol 18: baileys' history chunks and its "complete"/
 "paused"), ending on its done or, without it, on quiet (`Data/mainstatus` `SyncWatch`).

@@ -4,8 +4,12 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <map>
+#include <mutex>
 #include <optional>
 #include <string>
+
+#include "utils/cache_store.h"
 
 namespace wa::auth {
 struct Config;
@@ -69,6 +73,27 @@ std::optional<SavedVersion> parseSavedVersion(const std::string &text);  // null
 // Fresh: saved in the last kVersionMaxAgeSec, and not in the future (a clock set back).
 constexpr int64_t kVersionMaxAgeSec = 7 * 24 * 3600;
 bool savedVersionFresh(const SavedVersion &v, int64_t nowSec);
+
+// SupRT: baileys' remembered server addresses (Config::addressCache: host -> the IP it answered
+// on last) kept in a file between starts, so a cold start dials the last address without a DNS
+// lookup, which on a mobile link now and then stalls for 4-5 s. "host ip" a line. No expiry:
+// baileys reads every entry through its IP parser and falls back to a lookup when the address
+// does not answer, so a stale or damaged one costs a lookup, never a wrong host. The file is
+// written only when an address changes. Thread-safe (any socket's thread asks it).
+class FileAddressCache final : public wa::utils::CacheStore<std::string> {
+public:
+    explicit FileAddressCache(std::string file);  // UTF-8 path; read now
+    std::optional<std::string> get(const std::string &host) override;
+    void set(const std::string &host, const std::string &ip) override;
+    void del(const std::string &host) override;
+    void flushAll() override;
+
+private:
+    void save();  // under mtx_
+    std::mutex mtx_;
+    std::string file_;
+    std::map<std::string, std::string> entries_;
+};
 
 // "79001234567" from "+7 (900) 123-45-67".
 std::string phoneDigits(const std::string &phone);

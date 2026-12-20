@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 
 #include "binary/node.h"
 #include "config.h"
+#include "paths.h"
 
 namespace sup::session {
 
@@ -106,6 +109,53 @@ std::optional<SavedVersion> parseSavedVersion(const std::string &text)
 bool savedVersionFresh(const SavedVersion &v, int64_t nowSec)
 {
     return v.savedAt <= nowSec && nowSec - v.savedAt < kVersionMaxAgeSec;
+}
+
+FileAddressCache::FileAddressCache(std::string file) : file_(std::move(file))
+{
+    std::ifstream in(paths::fsPath(file_));
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream words(line);
+        std::string host, ip;
+        if (words >> host >> ip) entries_[host] = ip;
+    }
+}
+
+std::optional<std::string> FileAddressCache::get(const std::string &host)
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    const auto it = entries_.find(host);
+    if (it == entries_.end()) return std::nullopt;
+    return it->second;
+}
+
+void FileAddressCache::set(const std::string &host, const std::string &ip)
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    std::string &at = entries_[host];
+    if (at == ip) return;  // set again after every connect: no write for the same address
+    at = ip;
+    save();
+}
+
+void FileAddressCache::del(const std::string &host)
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    if (entries_.erase(host)) save();
+}
+
+void FileAddressCache::flushAll()
+{
+    std::lock_guard<std::mutex> lk(mtx_);
+    entries_.clear();
+    save();
+}
+
+void FileAddressCache::save()
+{
+    std::ofstream out(paths::fsPath(file_), std::ios::trunc);
+    for (const auto &[host, ip] : entries_) out << host << ' ' << ip << '\n';
 }
 
 std::string phoneDigits(const std::string &phone)

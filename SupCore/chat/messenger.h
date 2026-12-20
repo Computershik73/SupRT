@@ -175,7 +175,6 @@ private:
     std::shared_ptr<wa::utils::MediaCache> mediaCache_;
     std::atomic<bool> backlogDone_{false}; // this connection's offline messages are in (or 20 s passed)
     std::atomic<bool> settled_{false};     // the jobs after the connection are posted
-    std::atomic<long long> attachedAtMs_{0}, openedAtMs_{0}, backlogAtMs_{0};  // steady ms, for the log's timings
     std::atomic<int64_t> serverOffsetMs_{0};  // server clock - ours, from each login
     std::set<std::string> sentThisConn_; // lane thread only: not re-sent from the outbox
     std::string watched_;                // lane thread only: the chat whose presence we follow

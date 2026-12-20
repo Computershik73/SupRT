@@ -120,16 +120,8 @@ void Session::connectNow()
 {
     if (sock_ || !wantConnected_ || suspended_) return;
     retryAt_.reset();
-    if (!addressLoaded_ && !opts_.addressFile.empty()) {  // the server's address from the last start
-        addressLoaded_ = true;
-        std::ifstream in(paths::fsPath(opts_.addressFile));
-        std::string ip;
-        if (std::getline(in, ip)) {
-            while (!ip.empty() && (ip.back() == '\r' || ip.back() == ' ')) ip.pop_back();
-            wa::net::setAddressHint("web.whatsapp.com", ip);  // refuses anything that is not an address
-            addressSaved_ = ip;
-        }
-    }
+    if (!addresses_ && !opts_.addressFile.empty())  // the servers' addresses from the last start
+        addresses_ = std::make_shared<FileAddressCache>(opts_.addressFile);
     connectBegan_ = std::chrono::steady_clock::now();
     versionMs_ = 0;
     if (opts_.fetchVersion && !versionFetched_) {
@@ -141,6 +133,10 @@ void Session::connectNow()
     wa::auth::Config cfg;
     cfg.version = version_;
     cfg.tlsCaFile = opts_.caFile;
+    cfg.addressCache = addresses_;  // unset: baileys' own, for the process
+    // SupRT: IPv4 only. Most Lumias have no IPv6 on their mobile data, and an IPv6 route that
+    // never answers costs every connect and download its race (the author's word, 2026-12-20).
+    cfg.ipFamily = wa::net::IpFamily::V4;
     // A permanently "online" linked device stops the phone's push notifications:
     // presence follows the UI (SetForeground).
     cfg.markOnlineOnConnect = false;
@@ -242,14 +238,6 @@ void Session::onUpdate(uint64_t gen, const ConnectionUpdate &u)
         }
         setState(wire::Conn::Open);
         openedAt_ = std::chrono::steady_clock::now();
-        if (!opts_.addressFile.empty()) {
-            const std::string ip = wa::net::addressHint("web.whatsapp.com");
-            if (!ip.empty() && ip != addressSaved_) {
-                std::ofstream out(paths::fsPath(opts_.addressFile), std::ios::trunc);
-                out << ip << "\n";
-                addressSaved_ = ip;
-            }
-        }
         {
             // Where the time to "open" went (-1: a phase the socket did not reach).
             const Socket::ConnectTimings t = sock_->connectTimings();

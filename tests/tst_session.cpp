@@ -3,6 +3,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <fstream>
 #include <memory>
 #include <thread>
 
@@ -161,6 +162,31 @@ TEST(Session, savedVersion)
 
     for (const char *bad : {"", "garbage", "2 3000 1043857760", "0 0 0 0", "2 3000 -5 1766000000", "999 3000 1 1"})
         ASSERT_TRUE(!parseSavedVersion(bad).has_value());
+}
+
+// baileys' remembered addresses kept in a file: they come back in a new instance (a new start),
+// a line without an address is skipped, a host forgotten stays forgotten.
+TEST(Session, fileAddressCache)
+{
+    TempDir dir;
+    const std::string file = dir.file("wa-address");
+    {
+        std::ofstream(sup::paths::fsPath(file)) << "broken\n";
+        FileAddressCache c(file);
+        ASSERT_TRUE(!c.get("broken").has_value());
+        c.set("web.whatsapp.com", "157.240.1.53");
+        c.set("mmg.whatsapp.net", "31.13.72.52");
+        c.set("web.whatsapp.com", "157.240.1.53");  // again after every connect: same file
+    }
+    {
+        FileAddressCache c(file);
+        ASSERT_EQ(c.get("web.whatsapp.com").value_or(""), std::string("157.240.1.53"));
+        ASSERT_EQ(c.get("mmg.whatsapp.net").value_or(""), std::string("31.13.72.52"));
+        c.del("mmg.whatsapp.net");
+    }
+    FileAddressCache c(file);
+    ASSERT_TRUE(!c.get("mmg.whatsapp.net").has_value());
+    ASSERT_TRUE(c.get("web.whatsapp.com").has_value());
 }
 
 // The notes of the jobs after a connection: the same open question is not asked again for a
