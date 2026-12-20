@@ -38,10 +38,10 @@
 // moved) - if it is the one the viewer opened on and on screen; otherwise it
 // fades out with the black. A page's Back while the picture moves is held
 // (the frame's Navigating). Opened otherwise (no thumbnail), the frame's own
-// transition, both ways. Closed by Back, a drag up or down at 100 % past 18 %
+// transition, both ways. Closed by Back or a drag up or down at 100 % past 18 %
 // of the screen or flicked (the picture follows the finger, shrinking; the
-// black stays - nothing live is under a page), or a pinch that ends under 0.9
-// (Data/viewerclose). The status bar comes back as it starts going. Forward
+// black stays - nothing live is under a page; Data/viewerclose). The status
+// bar comes back as it starts going. Forward
 // opens the picker over it; Back from there makes the page anew (its cache
 // is off: one viewer at a time) at the picture it showed, with its way home.
 //
@@ -53,6 +53,16 @@
 // rest nothing - full pictures of a whole chat would not fit a 512 MB phone.
 // When the model's list changes (a photo came or was deleted) the pages are
 // made again and the one shown stays by its id.
+//
+// Zoom is the platform's, as in Photos: each page a ScrollViewer (1x to 4x,
+// DirectManipulation - inertia, the springs at the edges and at 1x), its
+// content the image sized to the picture's own rect and centred, so a zoomed
+// pan stops at the picture's edges. Hand-made zoom from raw pointer events
+// (SupRT PR #4) lost all that to the UI thread; what it fixed came from how
+// the scroller was set: the image sized to the page (the pan went into the
+// black bars), zoom under 1 (the picture slid to a corner and jumped back) and
+// the drag's TranslateY kept while zoomed (the vertical pan was not the
+// scroller's). No pinch closes: under 1 was the cause of the jump.
 //
 // Statuses (opened on "status@broadcast", modern Metro §6.9): on top a segment
 // of 2.5 (the SDK's PhoneStrokeThickness) per status of the person shown,
@@ -129,7 +139,7 @@ namespace Sup
 			ViewModels::MediaItem^ Current();
 			void Hook(MediaSlot &slot);    // the drag and the pinch that close
 			MediaSlot *SlotOf(Platform::Object^ image);
-			Windows::Foundation::Rect FitRect(double aspect);
+			void FitImage(MediaSlot &slot);  // the image to its picture's rect on the page
 			double AspectOf(int64_t id);
 			void Leave();
 			void OnSelectionChanged(Platform::Object^ sender, Windows::UI::Xaml::Controls::SelectionChangedEventArgs^ e);

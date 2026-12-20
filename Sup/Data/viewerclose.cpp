@@ -18,9 +18,4 @@ double viewerDragScale(double dy, double height)
     return s < 0.5 ? 0.5 : s;
 }
 
-bool viewerPinchCloses(double zoom)
-{
-    return zoom < 0.9;
-}
-
 }} // namespace sup::data

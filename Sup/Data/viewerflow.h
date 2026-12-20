@@ -6,7 +6,7 @@
 // _leaving, _chrome - and a timer the page stopped and started from seven
 // places (Linger), each checking the flags again.
 //
-// Root          Leave (Back, a drag or a pinch that closes, a story's end)
+// Root          Leave (Back, a drag that closes, a story's end)
 // │             -> Leaving
 // ├─ Arriving   came by the frame's transition: the chrome once the page is
 // │             there (Loaded: its bar after the frame's Navigated, where

@@ -1439,12 +1439,6 @@ TEST(ViewerClose, Scale)
     EXPECT_DOUBLE_EQ(0.5, sup::data::viewerDragScale(4000, 800));
 }
 
-TEST(ViewerClose, Pinch)
-{
-    EXPECT_TRUE(sup::data::viewerPinchCloses(0.85));
-    EXPECT_FALSE(sup::data::viewerPinchCloses(1.0));
-}
-
 // ---- the media button (bubble parts design §4) -----------------------------------
 
 namespace

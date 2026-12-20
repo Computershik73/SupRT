@@ -50,6 +50,9 @@ namespace
 	const Point kHomeC1(0.1f, 0.9f), kHomeC2(0.2f, 1);
 	const double kCrossfade = 0.15;   // the thumbnail into the full picture at landing
 	const double kBack = 0.3;         // a picture let go too soon goes back
+	// The picture's own manipulation at 1x: the drag up or down (Hook, OnZoomed).
+	const ManipulationModes kDragModes = ManipulationModes::TranslateY | ManipulationModes::TranslateRailsY |
+		ManipulationModes::System;
 	const double kFade = 0.25;
 
 	String^ Str(const std::string &s)
@@ -149,6 +152,13 @@ namespace
 		Rect from;
 	};
 	Resume g_resume = { false };
+
+	// One info for every navigation here, alive for the process: with a new one
+	// each time, the viewer opened again after Back crashed in Windows.UI.Xaml
+	// reading freed memory (0xDDDDDDDD) - the frame dropping the forward entry's
+	// info, a class of ours derived from its own, while it still used it
+	// (found by T0biasCZe, SupRT PR #4).
+	Sup::Controls::QuietTransitionInfo^ g_quiet;
 
 	// Where a picture of this aspect stands in w x h (Stretch Uniform).
 	Rect FitIn(double w, double h, double aspect)
@@ -546,7 +556,11 @@ void ChatMediaPage::Show(String^ jid, int64_t msgId)
 		}
 		ShowBar();  // the page goes in this same tick: its bar is back for its return
 		Windows::UI::Xaml::Controls::Frame^ frame = TheFrame();
-		if (frame == nullptr || !frame->Navigate(ChatMediaPage::typeid, parameter, ref new Sup::Controls::QuietTransitionInfo()))
+		if (g_quiet == nullptr)
+		{
+			g_quiet = ref new Sup::Controls::QuietTransitionInfo();
+		}
+		if (frame == nullptr || !frame->Navigate(ChatMediaPage::typeid, parameter, g_quiet))
 		{
 			CloseFlight();
 			SetStatusBar(true);
@@ -731,12 +745,17 @@ void ChatMediaPage::Sync()
 			slot.id = safe_cast<MediaItem^>(items->GetAt(i))->Id();
 			slot.asked = slot.shown = 0;
 			slot.image = ref new Image();
-			slot.image->Width = Flip->ActualWidth;
-			slot.image->Height = Flip->ActualHeight;
+			// Centred: the scroller keeps a picture smaller than the page in its
+			// middle at any zoom, not at its top left corner (FitImage sizes it).
+			slot.image->HorizontalAlignment = Windows::UI::Xaml::HorizontalAlignment::Center;
+			slot.image->VerticalAlignment = Windows::UI::Xaml::VerticalAlignment::Center;
+			FitImage(slot);
 			slot.scroll = ref new ScrollViewer();
 			slot.scroll->ZoomMode = ZoomMode::Enabled;
-			// Under 1 only to be let go: a pinch that ends there closes (OnZoomed).
-			slot.scroll->MinZoomFactor = 0.7f;
+			// Not under 1, as Photos: a pinch past it springs back by itself. Under 1
+			// it closed the viewer, and the picture, smaller than the page, slid to
+			// its corner and jumped back (PR #4's report).
+			slot.scroll->MinZoomFactor = 1;
 			slot.scroll->MaxZoomFactor = 4;
 			slot.scroll->HorizontalScrollBarVisibility = ScrollBarVisibility::Hidden;
 			slot.scroll->VerticalScrollBarVisibility = ScrollBarVisibility::Hidden;
@@ -946,6 +965,7 @@ std::function<void(ImageSource^)> ChatMediaPage::Shower(int64_t id, int level)
 			{
 				slot.image->Source = image;
 				slot.shown = level;
+				self->FitImage(slot);  // the file's own aspect, not the row's
 				if (id == self->_currentId && self->_viewer)
 				{
 					self->_viewer->pictured();  // landing: the flier waited for this picture
@@ -1148,11 +1168,22 @@ void ChatMediaPage::OnTapped(Object^ sender, TappedRoutedEventArgs^ e)
 void ChatMediaPage::OnFlipSizeChanged(Object^ sender, SizeChangedEventArgs^ e)
 {
 	(void) sender;
+	(void) e;
 	for (size_t i = 0; i < _slots.size(); ++i)
 	{
-		_slots[i].image->Width = e->NewSize.Width;
-		_slots[i].image->Height = e->NewSize.Height;
+		FitImage(_slots[i]);
 	}
+}
+
+// The image is the picture's own rect, not the page's: the scroller's content
+// is then the picture alone, so a zoomed pan stops at its edges, as in Photos.
+// Sized to the page, the image took the black bars beside the picture with it,
+// and the pan went on into them.
+void ChatMediaPage::FitImage(MediaSlot &slot)
+{
+	const Rect fit = FitIn(Flip->ActualWidth, Flip->ActualHeight, AspectOf(slot.id));
+	slot.image->Width = fit.Width;
+	slot.image->Height = fit.Height;
 }
 
 void ChatMediaPage::OnActionClick(Object^ sender, RoutedEventArgs^ e)
@@ -1235,12 +1266,11 @@ void ChatMediaPage::OnDeleteClick(Object^ sender, RoutedEventArgs^ e)
 // A page's picture follows a finger up or down at 100 % - shrinking, the black
 // thinning - and closes past the threshold or on a flick (Data/viewerclose);
 // TranslateY with System: the FlipView keeps the sideways swipe and the
-// scroller its pinch (probe D3's recipe, TranslateX there). Zoomed in, the
-// finger pans the picture as always.
+// scroller its pinch (probe D3's recipe, TranslateX there). Only at 1x: zoomed
+// in, the finger is the scroller's alone (OnZoomed).
 void ChatMediaPage::Hook(MediaSlot &slot)
 {
-	slot.image->ManipulationMode = ManipulationModes::TranslateY | ManipulationModes::TranslateRailsY |
-		ManipulationModes::System;
+	slot.image->ManipulationMode = kDragModes;
 	slot.image->RenderTransformOrigin = Point(0.5f, 0.5f);
 	slot.image->RenderTransform = ref new CompositeTransform();
 	slot.image->ManipulationDelta += ref new ManipulationDeltaEventHandler(this, &ChatMediaPage::OnDragDelta);
@@ -1304,28 +1334,20 @@ void ChatMediaPage::OnDragCompleted(Object^ sender, ManipulationCompletedRoutedE
 	board->Begin();
 }
 
-// A pinch that ended under 0.9 closes; between that and 1, back to 1.
+// Zoomed in, the picture gives up its own TranslateY (the drag down): it took
+// the vertical pan from the scroller, which then moved the picture sideways
+// only, not under the finger (PR #4's report). Back at 1x the drag is its again.
+// The mode is read when a finger lands, so a change mid-gesture is safe.
 void ChatMediaPage::OnZoomed(Object^ sender, ScrollViewerViewChangedEventArgs^ e)
 {
+	(void) e;
 	auto scroll = safe_cast<ScrollViewer^>(sender);
-	if (e->IsIntermediate || Leaving())
+	auto image = dynamic_cast<Image^>(scroll->Content);
+	const ManipulationModes mode = scroll->ZoomFactor > 1.01f ? ManipulationModes::System : kDragModes;
+	if (image != nullptr && image->ManipulationMode != mode)
 	{
-		return;
+		image->ManipulationMode = mode;
 	}
-	if (sup::data::viewerPinchCloses(scroll->ZoomFactor))
-	{
-		Leave();
-	}
-	else if (scroll->ZoomFactor < 1)
-	{
-		scroll->ChangeView(nullptr, nullptr, 1.0f);
-	}
-}
-
-// Where a picture of this aspect stands on the page (Stretch Uniform), in Root's coordinates.
-Rect ChatMediaPage::FitRect(double aspect)
-{
-	return FitIn(Root->ActualWidth, Root->ActualHeight, aspect);
 }
 
 double ChatMediaPage::AspectOf(int64_t id)
@@ -1364,7 +1386,7 @@ void ChatMediaPage::Landed()
 	RunFlight(board, []() { CloseFlight(); });
 }
 
-// Back, a drag or a pinch. Came by the frame's transition: back by it. Came
+// Back or a drag. Came by the frame's transition: back by it. Came
 // by a flight: the picture as it stands now goes over the pages, the frame
 // goes back quietly under the black, and the picture flies into its
 // thumbnail where that stands then - when it is the one the viewer opened on
@@ -1397,19 +1419,13 @@ void ChatMediaPage::GoAway()
 	MediaSlot *slot = at >= 0 && at < static_cast<int>(_slots.size()) ? &_slots[at] : nullptr;
 	g_flight.shade->Opacity = 1;
 	Rect fit;
-	double s = 1, sx = 0, sy = 0;
+	const double s = 1, sx = 0, sy = 0;  // fit is where the picture stands already
 	if (slot != nullptr && slot->image->Source != nullptr)
 	{
-		// The picture where it stands, as the finger left it (scaled around its middle).
-		auto move = safe_cast<CompositeTransform^>(slot->image->RenderTransform);
-		s = move->ScaleX;
-		const double dy = move->TranslateY;
-		const Rect root = InWindow(Root);
-		fit = FitRect(AspectOf(slot->id));
-		fit.X += root.X;
-		fit.Y += root.Y;
-		sx = (1 - s) * fit.Width / 2;
-		sy = dy + (1 - s) * fit.Height / 2;
+		// The picture where it stands on screen: the drag's transform and the
+		// scroller's zoom and pan are both in its bounds (the image is the
+		// picture's own rect, FitImage).
+		fit = InWindow(slot->image);
 		g_flight.flier->Source = slot->image->Source;
 		g_flight.flier->Clip = nullptr;
 		Canvas::SetLeft(g_flight.flier, fit.X);
