@@ -83,6 +83,20 @@ namespace
 			Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->RawPixelsPerViewPixel);
 	}
 
+	// How wide to decode the picture shown, for its zoom: 4x the screen's if the
+	// phone has room for it twice over (a decode needs more than the bitmap),
+	// else 2x. Too wide a decode is not an error one can catch: a 6x one crashed
+	// Windows.UI.Xaml with an access violation and no Sup frame in the stack.
+	int DecodeWidth(double aspect)
+	{
+		const int screen = ScreenPixels();
+		const double bitmap = 4.0 * screen * (4.0 * screen / (aspect > 0 ? aspect : 1.0)) * 4;  // bytes
+		const unsigned long long limit = Windows::System::MemoryManager::AppMemoryUsageLimit;
+		const unsigned long long used = Windows::System::MemoryManager::AppMemoryUsage;
+		const double free = limit > used ? static_cast<double>(limit - used) : 0;
+		return free >= 3 * bitmap ? 4 * screen : 2 * screen;
+	}
+
 	void SetStatusBar(bool shown)
 	{
 		StatusBar^ bar = StatusBar::GetForCurrentView();
@@ -1028,7 +1042,19 @@ void ChatMediaPage::Load(size_t at, int level)
 	const int width = ScreenPixels();
 	if (level == 2)
 	{
-		Sup::Controls::DecodePicture(file, 2 * width, Shower(slot.id, 2));
+		// A decode that fails (out of memory is one) leaves the preview; so it is
+		// tried once more at twice the screen, which is what the page used to ask.
+		const int wide = DecodeWidth(AspectOf(slot.id));
+		auto show = Shower(slot.id, 2);
+		Sup::Controls::DecodePicture(file, wide, [file, width, wide, show](ImageSource^ image)
+		{
+			if (image == nullptr && wide > 2 * width)
+			{
+				Sup::Controls::DecodePicture(file, 2 * width, show);
+				return;
+			}
+			show(image);
+		});
 	}
 	else if (!item->Thumb().empty())
 	{

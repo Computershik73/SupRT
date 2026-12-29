@@ -1450,11 +1450,11 @@ TEST(ViewerClose, Pinch)
     EXPECT_DOUBLE_EQ(v.zoom, 2);
     EXPECT_DOUBLE_EQ(v.x, -100);
     EXPECT_DOUBLE_EQ(v.y, 0);  // 600 high on a 700 page: still centred, no black to pan into
-    // Past 4x nothing grows: the fingers only pan, and never past the edge.
-    v = viewerPinch({4, 0, 0}, 1.5, 0, 0, 1000, -1000, 400, 300, 400, 700);
-    EXPECT_DOUBLE_EQ(v.zoom, 4);
-    EXPECT_DOUBLE_EQ(v.x, 600);    // (400 * 4 - 400) / 2
-    EXPECT_DOUBLE_EQ(v.y, -250);   // (300 * 4 - 700) / 2
+    // Past 8x nothing grows: the fingers only pan, and never past the edge.
+    v = viewerPinch({8, 0, 0}, 1.5, 0, 0, 1000, -1000, 400, 300, 400, 700);
+    EXPECT_DOUBLE_EQ(v.zoom, 8);
+    EXPECT_DOUBLE_EQ(v.x, 1000);   // past the fingers' way, short of (400 * 8 - 400) / 2
+    EXPECT_DOUBLE_EQ(v.y, -850);   // (300 * 8 - 700) / 2
     // Under 1 it stops at 1, centred.
     v = viewerPinch({1.2, 30, 0}, 0.5, 0, 0, 0, 0, 400, 300, 400, 700);
     EXPECT_DOUBLE_EQ(v.zoom, 1);
