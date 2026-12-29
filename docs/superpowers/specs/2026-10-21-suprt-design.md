@@ -620,7 +620,7 @@ Zune и общие контролы Sup.
 ## 9. Локализация
 
 - Языки v1: `ru-RU`, `en-US` (по умолчанию, как `DefaultLanguage` шаблона),
-  `de-DE`, `es-ES`, `tr-TR`; `Strings/<тег>/Resources.resw`, все в проекте как
+  `de-DE`, `es-ES`, `tr-TR`, `cs-CZ`; `Strings/<тег>/Resources.resw`, все в проекте как
   `PRIResource`.
 - Смена на лету: `Localizer` держит `ResourceContext` с явным `Languages`
   выбранного языка и `ResourceMap` `Resources`; вложенное свойство

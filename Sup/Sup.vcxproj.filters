@@ -602,5 +602,6 @@
     <PRIResource Include="Strings\de-DE\Resources.resw"><Filter>Strings</Filter></PRIResource>
     <PRIResource Include="Strings\es-ES\Resources.resw"><Filter>Strings</Filter></PRIResource>
     <PRIResource Include="Strings\tr-TR\Resources.resw"><Filter>Strings</Filter></PRIResource>
+    <PRIResource Include="Strings\cs-CZ\Resources.resw"><Filter>Strings</Filter></PRIResource>
   </ItemGroup>
 </Project>

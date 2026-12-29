@@ -16,6 +16,10 @@ assembly <lang>/WhatsAppCommon.resources.dll carries the language's strings as
 a .resources stream (System.Resources.ResourceWriter, version 1 or 2), read
 here without .NET. A key its translators left out is not written: the PRI then
 falls back to en-US, as .NET fell back to the neutral strings.
+
+cs-CZ is from WhatsApp 2.17.52's XAP, not 2.18's: what 2.17 lacks and Sup uses
+(DeleteForEveryoneButton, PinTitle...) was translated by hand, and a second
+import of 2.17 would drop it.
 """
 
 import re

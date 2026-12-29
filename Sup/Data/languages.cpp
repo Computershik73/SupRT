@@ -10,6 +10,7 @@ const LanguageInfo kLanguages[kLanguageCount] = {
     { "de-DE", "Deutsch" },
     { "es-ES", "Espa\xC3\xB1ol" },
     { "tr-TR", "T\xC3\xBCrk\xC3\xA7" "e" },
+    { "cs-CZ", "\xC4\x8C" "e\xC5\xA1tina" },  // Čeština
 };
 
 namespace {
