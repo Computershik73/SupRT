@@ -250,7 +250,6 @@ void MetroMainView::OnLoaded()
 			if (MetroMainView^ self = weak.Resolve<MetroMainView>())
 			{
 				self->ShowHeaders();
-				self->_barTab = -1;  // the labels in the new language
 				self->ShowAppBar();
 				self->ShowStatus();
 			}
@@ -423,10 +422,14 @@ void MetroMainView::ShowStatus()
 void MetroMainView::ShowAppBar()
 {
 	const int tab = Tabs->SelectedIndex < 0 ? kChats : Tabs->SelectedIndex;
-	if (_bar != nullptr && tab != _barTab)
+	// The language too: it is switched on Settings, while this view is unloaded
+	// and hears nothing, and the bar kept its old labels.
+	String^ language = AppHost::Current().Localizer().Language();
+	if (_bar != nullptr && (tab != _barTab || language != _barLanguage))
 	{
 		FillAppBar(tab);
 		_barTab = tab;
+		_barLanguage = language;
 	}
 }
 

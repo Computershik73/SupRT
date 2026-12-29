@@ -83,7 +83,8 @@ namespace Sup
 			void FillAppBar(int tab);
 
 			Windows::UI::Xaml::Controls::CommandBar^ _bar;  // the page's
-			int _barTab;  // whose commands _bar holds; -1 none (or another language)
+			int _barTab;  // whose commands _bar holds; -1 none
+			Platform::String^ _barLanguage;  // and the language of their labels
 			std::function<void()> _openSettings;
 			PeopleList^ _people;
 			Windows::Foundation::EventRegistrationToken _backToken;
