@@ -30,6 +30,30 @@ bool NetworkMonitor::HasInternet()
 	return profile != nullptr && profile->GetNetworkConnectivityLevel() == NetworkConnectivityLevel::InternetAccess;
 }
 
+bool NetworkMonitor::IsSlowMobile()
+{
+	try
+	{
+		ConnectionProfile^ profile = NetworkInformation::GetInternetConnectionProfile();
+		if (profile == nullptr || !profile->IsWwanConnectionProfile)
+		{
+			return false;  // Wi-Fi, or no profile
+		}
+		WwanConnectionProfileDetails^ details = profile->WwanConnectionProfileDetails;
+		if (details == nullptr)
+		{
+			return false;
+		}
+		const WwanDataClass dataClass = details->GetCurrentDataClass();
+		return dataClass == WwanDataClass::Gprs || dataClass == WwanDataClass::Edge ||
+			dataClass == WwanDataClass::Cdma1xRtt;
+	}
+	catch (Exception^)
+	{
+		return false;
+	}
+}
+
 void NetworkMonitor::Start(std::function<void(bool up)> changed)
 {
 	_changed = changed;
