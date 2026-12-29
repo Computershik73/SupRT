@@ -74,6 +74,7 @@ TEST(Languages, DefaultFromSystemTag)
     EXPECT_EQ(defaultLanguage("de-AT"), "de-DE");
     EXPECT_EQ(defaultLanguage("es-419"), "es-ES");
     EXPECT_EQ(defaultLanguage("tr"), "tr-TR");
+    EXPECT_EQ(defaultLanguage("cs"), "cs-CZ");
     EXPECT_EQ(defaultLanguage("EN-gb"), "en-US");
     EXPECT_EQ(defaultLanguage("fr-FR"), "en-US");
     EXPECT_EQ(defaultLanguage(""), "en-US");
@@ -603,6 +604,17 @@ TEST(Plurals, Russian)
     EXPECT_EQ(pluralCategory("ru", 12), 2);
     EXPECT_EQ(pluralCategory("ru", 0), 2);
     EXPECT_EQ(pluralCategory("ru", 111), 2);
+}
+
+TEST(Plurals, Czech)
+{
+    // Plurals.cs: cs sk - 21 is as 5, not as 1.
+    EXPECT_EQ(pluralCategory("cs", 1), 0);
+    EXPECT_EQ(pluralCategory("cs", 2), 1);
+    EXPECT_EQ(pluralCategory("cs", 4), 1);
+    EXPECT_EQ(pluralCategory("cs", 0), 2);
+    EXPECT_EQ(pluralCategory("cs", 5), 2);
+    EXPECT_EQ(pluralCategory("cs", 21), 2);
 }
 
 TEST(Plurals, TurkishAndUnknownHaveOneForm)

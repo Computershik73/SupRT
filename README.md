@@ -28,7 +28,7 @@ from Sup for MeeGo Harmattan; the protocol is
 - **Background**: the `supd` service keeps the connection and shows
   notifications while the app is closed.
 - **Themes**: same as the phone, dark, black, light. **Languages**: English,
-  Russian, German, Spanish and Turkish, switched on the fly.
+  Russian, German, Spanish, Turkish and Czech, switched on the fly.
 
 The look is "modern Metro": WhatsApp 2.16 for Windows Phone, carried forward
 into modern Metro (`docs/superpowers/specs/2026-11-13-modern-metro-design.md`).

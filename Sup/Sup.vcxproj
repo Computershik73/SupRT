@@ -1201,6 +1201,9 @@
     <PRIResource Include="Strings\tr-TR\Resources.resw">
       <DeploymentContent>true</DeploymentContent>
     </PRIResource>
+    <PRIResource Include="Strings\cs-CZ\Resources.resw">
+      <DeploymentContent>true</DeploymentContent>
+    </PRIResource>
   </ItemGroup>
 
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

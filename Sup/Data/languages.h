@@ -1,6 +1,6 @@
 #pragma once
 
-// The five interface languages of v1 (spec §9) and the one a first run starts
+// The six interface languages (spec §9) and the one a first run starts
 // with. Tags are the Strings\<tag> folders and what Settings stores; the
 // wizard lists each language under its own name, untranslated, so a person
 // who cannot read the current one still finds theirs.
@@ -18,7 +18,7 @@ struct LanguageInfo
     const char *nativeName;  // UTF-8, in the language itself
 };
 
-const int kLanguageCount = 5;
+const int kLanguageCount = 6;
 extern const LanguageInfo kLanguages[kLanguageCount];
 
 // By the primary subtag, case-insensitively ("de-AT" -> "de-DE"); a language
