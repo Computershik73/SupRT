@@ -29,6 +29,10 @@ namespace Sup
 			~NetworkMonitor();
 
 			static bool HasInternet();
+			// The phone's data connection is a slow one - GPRS, EDGE or CDMA 1x, a few tens of kbit/s
+			// up - and not Wi-Fi. For what is sent: a 10 MB photo takes minutes there. False when
+			// unknown (no profile, no mobile details), so a doubt keeps the full quality.
+			static bool IsSlowMobile();
 			// changed(up): on the UI thread, each time the value changes.
 			void Start(std::function<void(bool up)> changed);
 			bool IsUp() const { return _up; }

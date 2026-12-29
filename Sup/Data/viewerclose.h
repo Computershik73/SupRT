@@ -22,14 +22,14 @@ double viewerDragScale(double dy, double height);
 // The viewer's zoom is its own (2026-12-20): the platform's ScrollViewer on 8.1
 // centred a picture smaller than the page by layout while DirectManipulation
 // zoomed about the fingers, and the picture jumped off when it crossed the
-// page's size. A view: the zoom (1 to 4) and where the picture's centre stands
+// page's size. A view: the zoom (1 to 8) and where the picture's centre stands
 // from the page's centre, DIP.
 struct ViewerView
 {
     double zoom, x, y;
 };
-const double kViewerMaxZoom = 4;
-// The view after a pinch step: scaled by scale (clamped to 1..4) about the
+const double kViewerMaxZoom = 8;
+// The view after a pinch step: scaled by scale (clamped to 1..8) about the
 // fingers' centre, which went from (fromX, fromY) to (toX, toY) - both from the
 // page's centre - so the picture's point under the fingers stays under them;
 // then held inside the picture's edges (w x h at 1x on a pageW x pageH page): no

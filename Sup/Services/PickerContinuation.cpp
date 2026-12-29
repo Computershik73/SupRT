@@ -58,9 +58,10 @@ namespace
 	// A Lumia 1020 (and other PureView Lumias in Lumia Camera) keeps a 5 MP photo for
 	// the gallery, which is what the picker offers, and the full one beside it as
 	// "<name>__highres.jpg": that one is sent when it is there (SupRT PR #4 of
-	// T0biasCZe). Only the camera's own "WP_" files are tried: a missing file is an
-	// exception here (8.1 has no TryGetItemAsync). The core sends it as it is,
-	// not made smaller.
+	// T0biasCZe) - but not over GPRS or EDGE, where its 10 MB take 5-10 minutes and a
+	// dropped connection starts them again: the 5 MP one goes. Only the camera's own
+	// "WP_" files are tried: a missing file is an exception here (8.1 has no TryGetItemAsync).
+	// The core sends it as it is, not made smaller.
 	task<StorageFile^> FullResolution(StorageFile^ picked)
 	{
 		const std::wstring path(picked->Path->Data(), picked->Path->Length());
@@ -68,7 +69,8 @@ namespace
 		const size_t dot = path.rfind(L'.');
 		const size_t slash = path.rfind(L'\\');
 		if (name.compare(0, 3, L"wp_") != 0 || name.find(L"__highres") != std::wstring::npos ||
-			dot == std::wstring::npos || (slash != std::wstring::npos && dot < slash))
+			dot == std::wstring::npos || (slash != std::wstring::npos && dot < slash) ||
+			NetworkMonitor::IsSlowMobile())
 		{
 			return task_from_result(picked);
 		}
